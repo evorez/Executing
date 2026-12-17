@@ -480,8 +480,9 @@ fun CalendarScreen(
     var plannerWidgetEditMode by rememberSaveable { mutableStateOf(false) }
     var showPlannerWidgetGallery by rememberSaveable { mutableStateOf(false) }
     var plannerReplacingWidgetId by rememberSaveable { mutableStateOf<String?>(null) }
-    val plannerWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
-        UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
+    val plannerEdition = settings.appEdition
+    val plannerWidgetLayout = remember(settings.universalWidgetLayoutsJson, plannerEdition) {
+        UniversalWidgetLayoutStore.decodeForEdition(settings, plannerEdition)
     }
     val plannerBoardData = remember(settings, habits, logs, tasks, blocks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
@@ -604,7 +605,7 @@ fun CalendarScreen(
         ) {
             item(key = "classic_planner_top_widgets") {
                 UniversalWidgetBoardSection(
-                    hostEdition = AppEdition.CLASSIC,
+                    hostEdition = plannerEdition,
                     layout = plannerWidgetLayout,
                     data = plannerBoardData,
                     editMode = plannerWidgetEditMode,
@@ -623,7 +624,7 @@ fun CalendarScreen(
                         showPlannerWidgetGallery = true
                     },
                     onUpdateLayout = { next ->
-                        onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                        onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, plannerEdition, next) }
                     },
                     onToggleHabitToday = { h -> onToggleHabitOnDate(h, today.toString()) },
                     onToggleTask = onToggleTask,

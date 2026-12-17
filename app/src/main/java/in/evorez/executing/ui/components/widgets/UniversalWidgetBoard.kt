@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.components.widgets
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -14,10 +15,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,50 +36,50 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DragIndicator
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.LocalFireDepartment
+import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,6 +90,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
@@ -105,6 +107,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -114,6 +119,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import `in`.evorez.executing.data.db.FocusSessionEntity
+import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
@@ -122,6 +128,7 @@ import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
@@ -139,11 +146,6 @@ import `in`.evorez.executing.ui.screens.aura.AuraCard
 import `in`.evorez.executing.ui.screens.aura.LocalAuraColors
 import `in`.evorez.executing.ui.screens.aura.buildAuraPalette
 import `in`.evorez.executing.ui.screens.lumina.LocalLuminaColors
-import android.widget.Toast
-import androidx.compose.ui.platform.LocalContext
-import `in`.evorez.executing.widget.LauncherWidgetBindingStore
-import `in`.evorez.executing.widget.PinWidgetStatus
-import `in`.evorez.executing.widget.requestPinGalleryLauncherWidget
 import `in`.evorez.executing.ui.screens.lumina.LuminaGlassCard
 import `in`.evorez.executing.ui.screens.lumina.buildLuminaPalette
 import `in`.evorez.executing.ui.screens.mochi.LocalMochiColors
@@ -166,13 +168,11 @@ import `in`.evorez.executing.ui.screens.vertex.vertexColorsFor
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import `in`.evorez.executing.ui.theme.ThemeAccentCatalog
 import kotlinx.coroutines.delay
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 data class UniversalWidgetBoardData(
@@ -186,10 +186,12 @@ data class UniversalWidgetBoardData(
     val trackers: List<PersonalTrackerEntity> = emptyList(),
     val trackerLogs: List<TrackerLogEntity> = emptyList(),
     val journalEntries: List<JournalEntryEntity> = emptyList(),
+    val goals: List<GoalEntity> = emptyList(),
+    val rankingState: DisciplineRankingState? = null,
     val today: LocalDate = LocalDate.now()
 )
 
-private data class ComputedBoardMetrics(
+internal data class ComputedBoardMetrics(
     val today: LocalDate,
     val todayIso: String,
     val todayLogsMap: Map<Long, HabitLogEntity>,
@@ -209,7 +211,9 @@ private data class ComputedBoardMetrics(
     val bestTimeLabel: String
 )
 
-private data class WidgetSurfaceTokens(
+internal data class WidgetSurfaceTokens(
+    val surface: Color,
+    val border: Color,
     val inkPrimary: Color,
     val inkSecondary: Color,
     val inkMuted: Color,
@@ -226,7 +230,7 @@ private data class WidgetSurfaceTokens(
 )
 
 @Composable
-private fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoardMetrics {
+internal fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoardMetrics {
     val today = rememberCurrentLocalDate()
     val todayIso = remember(today) { today.toString() }
     val logsByDate = remember(data.allLogs) { data.allLogs.groupBy { it.dateIso } }
@@ -330,19 +334,25 @@ private fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoa
 }
 
 @Composable
-private fun resolveThemeSurfaceTokens(edition: AppEdition): WidgetSurfaceTokens {
+internal fun resolveThemeSurfaceTokens(
+    edition: AppEdition,
+    accentIntensityMultiplier: Float = 1f
+): WidgetSurfaceTokens {
     val resolved = ExecutingTheme.resolved
     val isDark = resolved.isDark
+    val effectiveAccentIntensity = (resolved.accentIntensity * accentIntensityMultiplier).coerceIn(0.3f, 1.8f)
     val accentOverride = ThemeAccentCatalog.resolveAccentOverrideOrNull(
         edition = edition,
         isDark = isDark,
         selectedId = resolved.editionAccentId,
-        accentIntensity = resolved.accentIntensity
+        accentIntensity = effectiveAccentIntensity
     )
     return when (edition) {
         AppEdition.AURA -> {
             val p = buildAuraPalette(isDark, accentOverride)
             WidgetSurfaceTokens(
+                surface = p.cardSurface,
+                border = p.cardBorder,
                 inkPrimary = p.inkPrimary,
                 inkSecondary = p.inkSecondary,
                 inkMuted = p.inkMuted,
@@ -361,6 +371,8 @@ private fun resolveThemeSurfaceTokens(edition: AppEdition): WidgetSurfaceTokens 
         AppEdition.MOCHI -> {
             val p = buildMochiPalette(isDark, accentOverride)
             WidgetSurfaceTokens(
+                surface = p.claySurface,
+                border = p.clayShadowLight,
                 inkPrimary = p.inkPrimary,
                 inkSecondary = p.inkSecondary,
                 inkMuted = p.inkMuted,
@@ -379,6 +391,8 @@ private fun resolveThemeSurfaceTokens(edition: AppEdition): WidgetSurfaceTokens 
         AppEdition.VERTEX -> {
             val p = vertexColorsFor(isDark, resolved.effectiveGlassIntensity, accentOverride)
             WidgetSurfaceTokens(
+                surface = p.cardBg,
+                border = p.cardBorder,
                 inkPrimary = p.inkPrimary,
                 inkSecondary = p.inkSecondary,
                 inkMuted = p.inkMuted,
@@ -397,6 +411,8 @@ private fun resolveThemeSurfaceTokens(edition: AppEdition): WidgetSurfaceTokens 
         AppEdition.NEON -> {
             val p = neonColorsFor(isDark, accentOverride)
             WidgetSurfaceTokens(
+                surface = p.cardBg,
+                border = p.borderSubtle,
                 inkPrimary = p.inkPrimary,
                 inkSecondary = p.inkSecondary,
                 inkMuted = p.inkMuted,
@@ -415,6 +431,8 @@ private fun resolveThemeSurfaceTokens(edition: AppEdition): WidgetSurfaceTokens 
         AppEdition.LUMINA -> {
             val p = buildLuminaPalette(isDark, accentOverride)
             WidgetSurfaceTokens(
+                surface = p.cardBg,
+                border = p.cardBorder,
                 inkPrimary = p.inkPrimary,
                 inkSecondary = p.inkSecondary,
                 inkMuted = p.inkMuted,
@@ -433,6 +451,8 @@ private fun resolveThemeSurfaceTokens(edition: AppEdition): WidgetSurfaceTokens 
         AppEdition.CLASSIC -> {
             val c = ExecutingTheme.colors
             WidgetSurfaceTokens(
+                surface = c.surfaceElevated,
+                border = c.borderSubtle,
                 inkPrimary = c.textPrimary,
                 inkSecondary = c.textSecondary,
                 inkMuted = c.textTertiary,
@@ -478,10 +498,18 @@ fun UniversalWidgetBoardSection(
     onToggleDiscipline: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val slotItems = remember(layout, placement) {
-        UniversalWidgetLayoutStore.forPlacement(layout, placement)
+    val session = LocalUniversalWidgetSession.current
+    val isSessionEditingHere = session != null && session.isEditing && session.editingEdition == hostEdition
+    val activeLayout = if (isSessionEditingHere) session!!.draftLayout else layout
+    val effectiveEditMode = isSessionEditingHere || editMode
+
+    val responsiveMaxColumns = if (LocalConfiguration.current.screenWidthDp < 340) 1 else 2
+    val slotItems = remember(activeLayout, placement, responsiveMaxColumns) {
+        UniversalWidgetLayoutStore.adaptResponsiveLayout(
+            UniversalWidgetLayoutStore.forPlacement(activeLayout, placement),
+            availableColumns = responsiveMaxColumns
+        )
     }
-    val customizationEnabled = data.settings.widgetCustomizationEnabled
     val hasUserSetWidgets = remember(
         data.settings.universalWidgetLayoutsJson,
         data.settings.mochiWidgetLayoutJson,
@@ -490,14 +518,11 @@ fun UniversalWidgetBoardSection(
         UniversalWidgetLayoutStore.hasUserSetWidgetsForEdition(data.settings, hostEdition)
     }
     val isAuraCoreHome = hostEdition == AppEdition.AURA && placement == UniversalWidgetPlacement.HOME_BOTTOM
-    val effectiveEditMode = editMode && customizationEnabled
 
-    if (!customizationEnabled) {
-        if (!((hasUserSetWidgets || isAuraCoreHome) && slotItems.isNotEmpty())) {
-            return
-        }
-    } else if (slotItems.isEmpty() && !effectiveEditMode && !showHeaderWhenEmpty) {
-        return
+    // Hide empty secondary slots during normal usage — zero clutter, zero repeated Done buttons
+    if (!effectiveEditMode && slotItems.isEmpty()) {
+        val shouldShowEmptyTarget = showHeaderWhenEmpty && (data.settings.widgetCustomizationEnabled || isAuraCoreHome || hasUserSetWidgets)
+        if (!shouldShowEmptyTarget) return
     }
 
     val haptics = LocalExecutingHaptics.current
@@ -515,35 +540,65 @@ fun UniversalWidgetBoardSection(
     var dragPointerRoot by remember { mutableStateOf(Offset.Zero) }
     var dragTouchOffsetInCard by remember { mutableStateOf(Offset.Zero) }
     var draggedCardSizePx by remember { mutableStateOf(IntSize.Zero) }
+    var preDragLayoutSnapshot by remember { mutableStateOf<List<UniversalWidgetInstance>?>(null) }
     var lastSwapTimeMs by remember { mutableLongStateOf(0L) }
 
-    val latestLayout by rememberUpdatedState(layout)
+    val latestLayout by rememberUpdatedState(activeLayout)
     val latestSlotItems by rememberUpdatedState(slotItems)
     val latestOnUpdate by rememberUpdatedState(onUpdateLayout)
-    val openGalleryHere = {
-        if (onOpenGalleryForPlacement != null) {
+
+    val triggerEnterEdit: () -> Unit = {
+        haptics.buttonPress()
+        if (session != null) {
+            session.enterEdit(hostEdition, layout, placement)
+        } else if (!data.settings.widgetLayoutLocked) {
+            onEnterEditMode()
+        }
+    }
+
+    val commitEditChange: (List<UniversalWidgetInstance>) -> Unit = { next ->
+        if (session != null && session.isEditing && session.editingEdition == hostEdition) {
+            session.applyChange(next)
+        } else {
+            latestOnUpdate(next)
+        }
+    }
+
+    val openGalleryHere: () -> Unit = {
+        haptics.buttonPress()
+        if (session != null) {
+            session.openGallery(hostEdition, placement)
+        } else if (onOpenGalleryForPlacement != null) {
             onOpenGalleryForPlacement(placement)
         } else {
             onOpenGallery()
         }
     }
 
-    // Clean up stale slot bounds
+    val openReplaceHere: (String) -> Unit = { widgetId ->
+        haptics.buttonPress()
+        if (session != null) {
+            session.openGallery(hostEdition, placement, replacingWidgetId = widgetId)
+        } else {
+            onReplaceWidget?.invoke(widgetId, placement)
+        }
+    }
+
     LaunchedEffect(slotItems) {
         val activeIds = slotItems.map { it.id }.toSet()
         slotBounds.keys.filter { it !in activeIds }.forEach { slotBounds.remove(it) }
     }
 
-    // Unrestricted auto-scroll near top/bottom edges while dragging so users can drag anywhere
+    // Automatic smooth edge scrolling while dragging
     LaunchedEffect(draggingId, lazyListState) {
         if (draggingId == null || lazyListState == null) return@LaunchedEffect
+        val edgePx = with(density) { 120.dp.toPx() }
         while (draggingId != null) {
             val y = dragPointerRoot.y
-            val edge = with(density) { 112.dp.toPx() }
-            if (y > 0f && y < edge + 90f) {
-                lazyListState.scrollBy(-18f)
-            } else if (y > screenHeightPx - edge - 80f) {
-                lazyListState.scrollBy(18f)
+            if (y > 0f && y < edgePx + 84f) {
+                lazyListState.scrollBy(-20f)
+            } else if (y > screenHeightPx - edgePx - 76f) {
+                lazyListState.scrollBy(20f)
             }
             delay(16L)
         }
@@ -551,7 +606,7 @@ fun UniversalWidgetBoardSection(
 
     fun tryLiveReorder(activeId: String, currentPointerRoot: Offset, touchOffset: Offset, cardSize: IntSize) {
         val now = System.currentTimeMillis()
-        if (now - lastSwapTimeMs < 180L) return
+        if (now - lastSwapTimeMs < 110L) return
 
         val subItems = latestSlotItems
         val curSubIdx = subItems.indexOfFirst { it.id == activeId }
@@ -584,25 +639,42 @@ fun UniversalWidgetBoardSection(
         if (targetSubIdx in subItems.indices && targetSubIdx != curSubIdx) {
             lastSwapTimeMs = now
             haptics.segmentSwitch()
-            latestOnUpdate(
-                UniversalWidgetLayoutStore.reorderWithinPlacement(
-                    items = latestLayout,
-                    placement = placement,
-                    fromSubIndex = curSubIdx,
-                    toSubIndex = targetSubIdx
-                )
+            val next = UniversalWidgetLayoutStore.reorderWithinPlacement(
+                items = latestLayout,
+                placement = placement,
+                fromSubIndex = curSubIdx,
+                toSubIndex = targetSubIdx
             )
+            if (session != null && session.isEditing && session.editingEdition == hostEdition) {
+                session.previewLiveReorder(next)
+            } else {
+                latestOnUpdate(next)
+            }
         }
     }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer { clip = false },
+            .graphicsLayer { clip = false }
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(
+                        label = if (effectiveEditMode) "Finish editing widgets" else "Edit widgets"
+                    ) {
+                        if (effectiveEditMode) {
+                            session?.commitAndExit() ?: onExitEditMode()
+                        } else {
+                            triggerEnterEdit()
+                        }
+                        true
+                    }
+                )
+            },
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Section header (hidden unless Widget Customization is enabled by the user)
-        if (customizationEnabled) {
+        // Edit-only slim slot header (hidden completely during normal usage!)
+        if (effectiveEditMode) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -610,150 +682,73 @@ fun UniversalWidgetBoardSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
-                ) {
-                    Text(
-                        text = sectionTitle,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = hostTokens.inkPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (effectiveEditMode) {
-                            "${placement.label} · Drag, replace, or move slots"
-                        } else {
-                            "Long-press & drag any widget anywhere"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = hostTokens.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (effectiveEditMode) {
-                        WidgetActionPill(
-                            label = "+ Add",
-                            bg = hostTokens.accentSoft,
-                            ink = hostTokens.accent,
-                            borderColor = hostTokens.accent.copy(alpha = 0.3f),
-                            onClick = {
-                                haptics.buttonPress()
-                                openGalleryHere()
-                            }
-                        )
-                        if (placement == UniversalWidgetPlacement.HOME_BOTTOM) {
-                            WidgetActionPill(
-                                label = "Reset",
-                                bg = hostTokens.trackBg,
-                                ink = hostTokens.inkPrimary,
-                                borderColor = hostTokens.inkMuted.copy(alpha = 0.25f),
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onUpdateLayout(UniversalWidgetLayoutStore.defaultLayoutFor(hostEdition))
-                                }
-                            )
-                        }
-                        WidgetActionPill(
-                            label = "Done",
-                            bg = hostTokens.accent,
-                            ink = Color.White,
-                            borderColor = Color.White.copy(alpha = 0.25f),
-                            onClick = {
-                                haptics.buttonPress()
-                                onExitEditMode()
-                            }
-                        )
-                    } else {
-                        WidgetActionPill(
-                            label = "Edit",
-                            bg = hostTokens.trackBg,
-                            ink = hostTokens.inkPrimary,
-                            borderColor = hostTokens.inkMuted.copy(alpha = 0.25f),
-                            onClick = {
-                                haptics.buttonPress()
-                                onEnterEditMode()
-                            }
-                        )
-                        WidgetActionPill(
-                            label = "+ Gallery",
-                            bg = hostTokens.accent,
-                            ink = Color.White,
-                            borderColor = Color.White.copy(alpha = 0.25f),
-                            onClick = {
-                                haptics.buttonPress()
-                                openGalleryHere()
-                            }
-                        )
-                    }
-                }
+                Text(
+                    text = placement.label,
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = hostTokens.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                WidgetActionPill(
+                    label = "+ Add here",
+                    bg = hostTokens.accentSoft,
+                    ink = hostTokens.accent,
+                    borderColor = hostTokens.accent.copy(alpha = 0.35f),
+                    onClick = openGalleryHere
+                )
             }
         }
 
         if (slotItems.isEmpty()) {
-            UniversalWidgetCardHost(
-                renderEdition = hostEdition,
-                cornerRadiusDp = 22,
-                selectedBorder = effectiveEditMode,
-                onClick = openGalleryHere
+            // Eligible empty area: long-press enters Edit Mode; in Edit Mode tap opens Gallery
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = if (effectiveEditMode) hostTokens.accentSoft.copy(alpha = 0.45f) else hostTokens.surface.copy(alpha = 0.5f),
+                border = BorderStroke(1.dp, if (effectiveEditMode) hostTokens.accent.copy(alpha = 0.5f) else hostTokens.border),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = {
+                            if (effectiveEditMode) openGalleryHere()
+                        },
+                        onLongClick = { triggerEnterEdit() }
+                    )
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = if (effectiveEditMode) "Add widget to ${placement.label}" else "No widgets pinned",
+                            text = if (effectiveEditMode) "Drop or add widget to ${placement.shortLabel}" else "Dashboard widgets",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = hostTokens.inkPrimary
                         )
                         Text(
-                            text = "Tap to pin or move widgets from any theme into this slot.",
-                            style = MaterialTheme.typography.bodySmall,
+                            text = if (effectiveEditMode) "Tap to add a widget here, or move any widget via •••" else "Long-press to customize widgets",
+                            style = MaterialTheme.typography.labelSmall,
                             color = hostTokens.inkSecondary
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(32.dp)
                             .clip(CircleShape)
-                            .background(hostTokens.accent),
+                            .background(hostTokens.accentSoft),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Add, contentDescription = "Add widget", tint = hostTokens.accent, modifier = Modifier.size(18.dp))
                     }
                 }
             }
             return
         }
 
-        // Pack into 2-column rows
-        val rows = remember(slotItems) {
-            val out = mutableListOf<List<Pair<Int, UniversalWidgetInstance>>>()
-            var i = 0
-            while (i < slotItems.size) {
-                val cur = slotItems[i]
-                if (cur.size.columnSpan >= 2) {
-                    out.add(listOf(i to cur))
-                    i += 1
-                } else {
-                    val next = slotItems.getOrNull(i + 1)
-                    if (next != null && next.size.columnSpan == 1) {
-                        out.add(listOf(i to cur, (i + 1) to next))
-                        i += 2
-                    } else {
-                        out.add(listOf(i to cur))
-                        i += 1
-                    }
-                }
-            }
-            out
+        val packedRows = remember(slotItems, responsiveMaxColumns) {
+            UniversalWidgetLayoutStore.packWidgetGridRows(slotItems, maxColumns = responsiveMaxColumns)
         }
 
         Box(
@@ -766,383 +761,502 @@ fun UniversalWidgetBoardSection(
                 }
         ) {
             Column(
-                modifier = Modifier.graphicsLayer { clip = false },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(
+                        animationSpec = if (resolved.reducedMotion) tween(0) else spring(dampingRatio = 0.85f, stiffness = 420f)
+                    )
+                    .graphicsLayer { clip = false },
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                rows.forEach { rowItems ->
+                packedRows.forEach { packedRow ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer { clip = false },
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        rowItems.forEach { (flatIndex, widget) ->
+                        packedRow.widgets.forEachIndexed { colIdx, widget ->
+                            val flatIndex = packedRow.startIndexInPlacement + colIdx
                             key(widget.id) {
-                            val isBeingDragged = draggingId == widget.id
-                            val renderEdition = if (widget.useOriginStyle) widget.kind.origin.edition else hostEdition
-                            val cardTokens = resolveThemeSurfaceTokens(renderEdition)
+                                val isBeingDragged = draggingId == widget.id
+                                val renderEdition = if (widget.useOriginStyle) widget.kind.origin.edition else hostEdition
+                                val cardTokens = resolveThemeSurfaceTokens(renderEdition, widget.style.accentIntensity)
+                                var showContextMenu by remember(widget.id) { mutableStateOf(false) }
+                                var showMoveSubmenu by remember(widget.id) { mutableStateOf(false) }
+                                var showResizeSubmenu by remember(widget.id) { mutableStateOf(false) }
+                                var resizePreviewSize by remember(widget.id) { mutableStateOf<UniversalWidgetSize?>(null) }
 
-                            val jiggleDeg = if (effectiveEditMode && !isBeingDragged && !resolved.reducedMotion && !resolved.liteMode) {
-                                val inf = rememberInfiniteTransition(label = "uw_jiggle_${widget.id}")
-                                inf.animateFloat(
-                                    initialValue = if (flatIndex % 2 == 0) -0.9f else 0.9f,
-                                    targetValue = if (flatIndex % 2 == 0) 0.9f else -0.9f,
-                                    animationSpec = infiniteRepeatable(
-                                        animation = tween(195, easing = FastOutSlowInEasing),
-                                        repeatMode = RepeatMode.Reverse
-                                    ),
-                                    label = "uw_jiggle_deg"
-                                ).value
-                            } else 0f
+                                val jiggleDeg = if (effectiveEditMode && !isBeingDragged && !resolved.reducedMotion && !resolved.liteMode) {
+                                    val inf = rememberInfiniteTransition(label = "uw_jiggle_${widget.id}")
+                                    inf.animateFloat(
+                                        initialValue = if (flatIndex % 2 == 0) -0.75f else 0.75f,
+                                        targetValue = if (flatIndex % 2 == 0) 0.75f else -0.75f,
+                                        animationSpec = infiniteRepeatable(
+                                            animation = tween(210, easing = FastOutSlowInEasing),
+                                            repeatMode = RepeatMode.Reverse
+                                        ),
+                                        label = "uw_jiggle_deg"
+                                    ).value
+                                } else 0f
 
-                            val effectiveHeight = when (widget.mode) {
-                                UniversalWidgetMode.COMPACT -> (widget.size.minHeightDp - 24).coerceAtLeast(88).dp
-                                UniversalWidgetMode.EXPANDED -> widget.size.minHeightDp.dp
-                            }
+                                val displaySize = resizePreviewSize ?: widget.size
+                                val effectiveHeight = when (widget.mode) {
+                                    UniversalWidgetMode.COMPACT -> (displaySize.minHeightDp - 20).coerceAtLeast(88).dp
+                                    UniversalWidgetMode.EXPANDED -> displaySize.minHeightDp.dp
+                                }
 
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .onGloballyPositioned { coords ->
-                                        slotBounds[widget.id] = coords.boundsInRoot()
-                                    }
-                                    .graphicsLayer {
-                                        rotationZ = jiggleDeg
-                                        alpha = if (isBeingDragged) 0.28f else 1f
-                                        clip = false
-                                    }
-                                    .pointerInput(widget.id, customizationEnabled, effectiveEditMode, slotItems.size) {
-                                        if (!customizationEnabled) return@pointerInput
-                                        if (effectiveEditMode) {
-                                            detectDragGestures(
-                                                onDragStart = { startOffset ->
-                                                    val bounds = slotBounds[widget.id]
-                                                    draggingId = widget.id
-                                                    dragTouchOffsetInCard = startOffset
-                                                    draggedCardSizePx = size
-                                                    dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
-                                                    haptics.buttonPress()
-                                                },
-                                                onDragEnd = {
-                                                    draggingId = null
-                                                },
-                                                onDragCancel = {
-                                                    draggingId = null
-                                                },
-                                                onDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    dragPointerRoot += dragAmount
-                                                    tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
-                                                }
-                                            )
-                                        } else {
-                                            detectDragGesturesAfterLongPress(
-                                                onDragStart = { startOffset ->
-                                                    val bounds = slotBounds[widget.id]
-                                                    onEnterEditMode()
-                                                    draggingId = widget.id
-                                                    dragTouchOffsetInCard = startOffset
-                                                    draggedCardSizePx = size
-                                                    dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
-                                                    haptics.buttonPress()
-                                                },
-                                                onDragEnd = {
-                                                    draggingId = null
-                                                },
-                                                onDragCancel = {
-                                                    draggingId = null
-                                                },
-                                                onDrag = { change, dragAmount ->
-                                                    change.consume()
-                                                    dragPointerRoot += dragAmount
-                                                    tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
-                                                }
-                                            )
-                                        }
-                                    }
-                            ) {
-                                UniversalWidgetCardHost(
-                                    renderEdition = renderEdition,
-                                    cornerRadiusDp = 22,
-                                    selectedBorder = effectiveEditMode || isBeingDragged,
+                                Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = effectiveHeight),
-                                    onClick = if (!effectiveEditMode) {
-                                        {
-                                            when (widget.kind) {
-                                                UniversalWidgetKind.MOCHI_QUICK_FOCUS,
-                                                UniversalWidgetKind.AURA_FOCUS_DISCIPLINE -> onOpenFocus()
-                                                UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> onLogHydration()
-                                                UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
-                                                UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
-                                                UniversalWidgetKind.MOCHI_STREAK_FLAME,
-                                                UniversalWidgetKind.LUMINA_ENERGY_CURVE,
-                                                UniversalWidgetKind.LUMINA_BEST_TIME,
-                                                UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
-                                                UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY -> onOpenInsights()
-                                                UniversalWidgetKind.AURA_TOP_PRIORITIES,
-                                                UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
-                                                UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE,
-                                                UniversalWidgetKind.MOCHI_TOP_PRIORITIES,
-                                                UniversalWidgetKind.MOCHI_DAILY_PROGRESS,
-                                                UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> onOpenHabits()
-                                                UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> onOpenGoals()
-                                                else -> {}
+                                        .weight(1f)
+                                        .onGloballyPositioned { coords ->
+                                            slotBounds[widget.id] = coords.boundsInRoot()
+                                        }
+                                        .graphicsLayer {
+                                            rotationZ = jiggleDeg
+                                            clip = false
+                                        }
+                                        .pointerInput(widget.id, effectiveEditMode, slotItems.size, data.settings.widgetLayoutLocked) {
+                                            if (data.settings.widgetLayoutLocked) return@pointerInput
+                                            if (effectiveEditMode) {
+                                                detectDragGestures(
+                                                    onDragStart = { startOffset ->
+                                                        val bounds = slotBounds[widget.id]
+                                                        preDragLayoutSnapshot = latestLayout
+                                                        draggingId = widget.id
+                                                        dragTouchOffsetInCard = startOffset
+                                                        draggedCardSizePx = size
+                                                        dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
+                                                        haptics.buttonPress()
+                                                    },
+                                                    onDragEnd = {
+                                                        val snap = preDragLayoutSnapshot
+                                                        if (snap != null && session != null && session.isEditing) {
+                                                            session.commitLiveReorder(snap)
+                                                        }
+                                                        preDragLayoutSnapshot = null
+                                                        draggingId = null
+                                                    },
+                                                    onDragCancel = {
+                                                        val snap = preDragLayoutSnapshot
+                                                        if (snap != null) {
+                                                            if (session != null && session.isEditing) {
+                                                                session.cancelLiveReorder(snap)
+                                                            } else {
+                                                                latestOnUpdate(snap)
+                                                            }
+                                                        }
+                                                        preDragLayoutSnapshot = null
+                                                        draggingId = null
+                                                    },
+                                                    onDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        dragPointerRoot += dragAmount
+                                                        tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
+                                                    }
+                                                )
+                                            } else {
+                                                detectDragGesturesAfterLongPress(
+                                                    onDragStart = { startOffset ->
+                                                        val bounds = slotBounds[widget.id]
+                                                        triggerEnterEdit()
+                                                        preDragLayoutSnapshot = latestLayout
+                                                        draggingId = widget.id
+                                                        dragTouchOffsetInCard = startOffset
+                                                        draggedCardSizePx = size
+                                                        dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
+                                                    },
+                                                    onDragEnd = {
+                                                        val snap = preDragLayoutSnapshot
+                                                        if (snap != null && session != null && session.isEditing) {
+                                                            session.commitLiveReorder(snap)
+                                                        }
+                                                        preDragLayoutSnapshot = null
+                                                        draggingId = null
+                                                    },
+                                                    onDragCancel = {
+                                                        val snap = preDragLayoutSnapshot
+                                                        if (snap != null) {
+                                                            if (session != null && session.isEditing) {
+                                                                session.cancelLiveReorder(snap)
+                                                            } else {
+                                                                latestOnUpdate(snap)
+                                                            }
+                                                        }
+                                                        preDragLayoutSnapshot = null
+                                                        draggingId = null
+                                                    },
+                                                    onDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        dragPointerRoot += dragAmount
+                                                        tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
+                                                    }
+                                                )
                                             }
                                         }
-                                    } else null
                                 ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        UniversalWidgetContent(
-                                            widget = widget,
-                                            renderEdition = renderEdition,
-                                            tokens = cardTokens,
-                                            data = data,
-                                            metrics = metrics,
-                                            onToggleHabitToday = onToggleHabitToday,
-                                            onToggleTask = onToggleTask,
-                                            onOpenHabitDetail = onOpenHabitDetail,
-                                            onOpenFocus = onOpenFocus,
-                                            onLogHydration = onLogHydration,
-                                            onToggleDiscipline = onToggleDiscipline,
-                                            onOpenHabits = onOpenHabits,
-                                            onOpenGoals = onOpenGoals
-                                        )
-
-                                        AnimatedVisibility(visible = effectiveEditMode) {
-                                            var showSlotMenu by remember(widget.id) { mutableStateOf(false) }
-                                            Column(
-                                                modifier = Modifier.padding(top = 10.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    if (isBeingDragged) {
+                                        // Live dashed destination placeholder
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = effectiveHeight)
+                                                .clip(RoundedCornerShape(widget.style.cornerRadiusDp.dp))
+                                                .background(cardTokens.accentSoft.copy(alpha = 0.32f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Canvas(modifier = Modifier.matchParentSize()) {
+                                                val radius = widget.style.cornerRadiusDp.dp.toPx()
+                                                drawRoundRect(
+                                                    color = cardTokens.accent.copy(alpha = 0.65f),
+                                                    cornerRadius = CornerRadius(radius, radius),
+                                                    style = Stroke(
+                                                        width = 2.dp.toPx(),
+                                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
+                                                    )
+                                                )
+                                            }
+                                            Text(
+                                                text = "Drop here",
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = cardTokens.accent
+                                            )
+                                        }
+                                    } else {
+                                        Box(modifier = Modifier.fillMaxWidth()) {
+                                            UniversalWidgetCardHost(
+                                                renderEdition = renderEdition,
+                                                styleConfig = widget.style,
+                                                selectedBorder = effectiveEditMode,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .heightIn(min = effectiveHeight),
+                                                onClick = if (effectiveEditMode) {
+                                                    {
+                                                        haptics.segmentSwitch()
+                                                        showContextMenu = true
+                                                    }
+                                                } else if (draggingId == null) {
+                                                    {
+                                                        when (widget.kind) {
+                                                            UniversalWidgetKind.MOCHI_QUICK_FOCUS,
+                                                            UniversalWidgetKind.AURA_FOCUS_DISCIPLINE -> onOpenFocus()
+                                                            UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> onLogHydration()
+                                                            UniversalWidgetKind.GOALS_PROGRESS -> onOpenGoals()
+                                                            UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
+                                                            UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
+                                                            UniversalWidgetKind.MOCHI_STREAK_FLAME,
+                                                            UniversalWidgetKind.LUMINA_ENERGY_CURVE,
+                                                            UniversalWidgetKind.LUMINA_BEST_TIME,
+                                                            UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
+                                                            UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY,
+                                                            UniversalWidgetKind.STREAK_REWARDS_BADGE -> onOpenInsights()
+                                                            UniversalWidgetKind.AURA_TOP_PRIORITIES,
+                                                            UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
+                                                            UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE,
+                                                            UniversalWidgetKind.MOCHI_TOP_PRIORITIES,
+                                                            UniversalWidgetKind.MOCHI_DAILY_PROGRESS,
+                                                            UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> onOpenHabits()
+                                                            UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> onOpenGoals()
+                                                            else -> {}
+                                                        }
+                                                    }
+                                                } else null
                                             ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
+                                                UniversalWidgetContent(
+                                                    widget = widget.copy(size = displaySize),
+                                                    renderEdition = renderEdition,
+                                                    tokens = cardTokens,
+                                                    data = data,
+                                                    metrics = metrics,
+                                                    onToggleHabitToday = onToggleHabitToday,
+                                                    onToggleTask = onToggleTask,
+                                                    onOpenHabitDetail = onOpenHabitDetail,
+                                                    onOpenFocus = onOpenFocus,
+                                                    onLogHydration = onLogHydration,
+                                                    onToggleDiscipline = onToggleDiscipline,
+                                                    onOpenHabits = onOpenHabits,
+                                                    onOpenGoals = onOpenGoals
+                                                )
+                                            }
+
+                                            // Edit-mode minimal controls: top-right contextual menu (•••), top-left drag grip, bottom-right interactive resize handle
+                                            if (effectiveEditMode) {
+                                                // Top-left subtle drag handle indicator
+                                                Box(
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopStart)
+                                                        .padding(6.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(cardTokens.surface.copy(alpha = 0.85f))
+                                                        .padding(horizontal = 5.dp, vertical = 3.dp)
                                                 ) {
-                                                    Row(
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .clip(RoundedCornerShape(10.dp))
-                                                                .background(cardTokens.trackBg)
-                                                                .padding(horizontal = 6.dp, vertical = 4.dp)
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.DragIndicator,
-                                                                contentDescription = "Drag anywhere",
-                                                                tint = cardTokens.inkPrimary,
-                                                                modifier = Modifier.size(14.dp)
-                                                            )
-                                                        }
-                                                        if (flatIndex > 0) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(24.dp)
-                                                                    .clip(CircleShape)
-                                                                    .background(cardTokens.trackBg)
-                                                                    .clickable {
-                                                                        haptics.segmentSwitch()
-                                                                        onUpdateLayout(
-                                                                            UniversalWidgetLayoutStore.reorderWithinPlacement(
-                                                                                layout,
-                                                                                placement,
-                                                                                flatIndex,
-                                                                                flatIndex - 1
-                                                                            )
-                                                                        )
-                                                                    },
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = cardTokens.inkPrimary, modifier = Modifier.size(13.dp))
-                                                            }
-                                                        }
-                                                        if (flatIndex < slotItems.lastIndex) {
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(24.dp)
-                                                                    .clip(CircleShape)
-                                                                    .background(cardTokens.trackBg)
-                                                                    .clickable {
-                                                                        haptics.segmentSwitch()
-                                                                        onUpdateLayout(
-                                                                            UniversalWidgetLayoutStore.reorderWithinPlacement(
-                                                                                layout,
-                                                                                placement,
-                                                                                flatIndex,
-                                                                                flatIndex + 1
-                                                                            )
-                                                                        )
-                                                                    },
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = cardTokens.inkPrimary, modifier = Modifier.size(13.dp))
-                                                            }
-                                                        }
-                                                    }
-
-                                                    Row(
-                                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        if (onReplaceWidget != null) {
-                                                            Surface(
-                                                                shape = RoundedCornerShape(999.dp),
-                                                                color = cardTokens.accentSoft,
-                                                                shadowElevation = 0.dp,
-                                                                modifier = Modifier.clickable {
-                                                                    haptics.buttonPress()
-                                                                    onReplaceWidget(widget.id, placement)
-                                                                }
-                                                            ) {
-                                                                Row(
-                                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                                                    verticalAlignment = Alignment.CenterVertically,
-                                                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                                                ) {
-                                                                    Icon(Icons.Outlined.SwapHoriz, contentDescription = "Replace", tint = cardTokens.accent, modifier = Modifier.size(11.dp))
-                                                                    Text(
-                                                                        text = "Replace",
-                                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                                        color = cardTokens.accent
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(24.dp)
-                                                                .clip(CircleShape)
-                                                                .background(cardTokens.danger.copy(alpha = 0.16f))
-                                                                .clickable {
-                                                                    haptics.buttonPress()
-                                                                    onUpdateLayout(UniversalWidgetLayoutStore.removeWidget(layout, widget.id))
-                                                                },
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(Icons.Outlined.Close, contentDescription = "Remove", tint = cardTokens.danger, modifier = Modifier.size(14.dp))
-                                                        }
-                                                    }
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.DragIndicator,
+                                                        contentDescription = "Drag to reorder",
+                                                        tint = cardTokens.inkSecondary,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
                                                 }
 
-                                                Row(
+                                                // Top-right contextual menu anchor (•••)
+                                                Box(
                                                     modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .horizontalScroll(rememberScrollState()),
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically
+                                                        .align(Alignment.TopEnd)
+                                                        .padding(6.dp)
                                                 ) {
-                                                    Box {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(999.dp),
-                                                            color = cardTokens.trackBg,
-                                                            shadowElevation = 0.dp,
-                                                            modifier = Modifier.clickable {
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = cardTokens.surface.copy(alpha = 0.92f),
+                                                        border = BorderStroke(1.dp, cardTokens.accent.copy(alpha = 0.35f)),
+                                                        modifier = Modifier
+                                                            .size(28.dp)
+                                                            .clickable {
                                                                 haptics.segmentSwitch()
-                                                                showSlotMenu = true
+                                                                showContextMenu = true
                                                             }
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                                            ) {
-                                                                Icon(Icons.Outlined.Place, contentDescription = "Move slot", tint = cardTokens.accent, modifier = Modifier.size(11.dp))
-                                                                Text(
-                                                                    text = widget.placement.shortLabel,
-                                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                                    color = cardTokens.inkPrimary
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.MoreHoriz,
+                                                                contentDescription = "Widget options",
+                                                                tint = cardTokens.inkPrimary,
+                                                                modifier = Modifier.size(16.dp)
+                                                            )
+                                                        }
+                                                    }
+
+                                                    DropdownMenu(
+                                                        expanded = showContextMenu,
+                                                        onDismissRequest = {
+                                                            showContextMenu = false
+                                                            showMoveSubmenu = false
+                                                            showResizeSubmenu = false
+                                                        }
+                                                    ) {
+                                                        DropdownMenuItem(
+                                                            text = { Text("Edit Widget", fontWeight = FontWeight.SemiBold) },
+                                                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                            onClick = {
+                                                                showContextMenu = false
+                                                                session?.openPersonalize(widget.id)
+                                                            }
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text("Resize (${widget.size.shortBadge})") },
+                                                            leadingIcon = { Icon(Icons.Outlined.AspectRatio, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                            trailingIcon = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                                            onClick = {
+                                                                showResizeSubmenu = !showResizeSubmenu
+                                                                showMoveSubmenu = false
+                                                            }
+                                                        )
+                                                        if (showResizeSubmenu) {
+                                                            widget.kind.supportedSizes.forEach { allowedSize ->
+                                                                DropdownMenuItem(
+                                                                    text = {
+                                                                        Text(
+                                                                            text = if (allowedSize == widget.size) "✓ ${allowedSize.label}" else "   ${allowedSize.label}",
+                                                                            fontWeight = if (allowedSize == widget.size) FontWeight.Bold else FontWeight.Normal
+                                                                        )
+                                                                    },
+                                                                    onClick = {
+                                                                        showContextMenu = false
+                                                                        showResizeSubmenu = false
+                                                                        haptics.segmentSwitch()
+                                                                        commitEditChange(UniversalWidgetLayoutStore.resize(latestLayout, widget.id, allowedSize))
+                                                                    }
                                                                 )
                                                             }
                                                         }
-                                                        DropdownMenu(
-                                                            expanded = showSlotMenu,
-                                                            onDismissRequest = { showSlotMenu = false }
-                                                        ) {
+                                                        DropdownMenuItem(
+                                                            text = { Text("Move To…") },
+                                                            leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                            trailingIcon = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                                            onClick = {
+                                                                showMoveSubmenu = !showMoveSubmenu
+                                                                showResizeSubmenu = false
+                                                            }
+                                                        )
+                                                        if (showMoveSubmenu) {
+                                                            if (flatIndex > 0) {
+                                                                DropdownMenuItem(
+                                                                    text = { Text("↑ Move Earlier on Tab") },
+                                                                    leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                                                    onClick = {
+                                                                        showContextMenu = false
+                                                                        showMoveSubmenu = false
+                                                                        haptics.segmentSwitch()
+                                                                        commitEditChange(
+                                                                            UniversalWidgetLayoutStore.reorderWithinPlacement(latestLayout, placement, flatIndex, flatIndex - 1)
+                                                                        )
+                                                                    }
+                                                                )
+                                                            }
+                                                            if (flatIndex < slotItems.lastIndex) {
+                                                                DropdownMenuItem(
+                                                                    text = { Text("↓ Move Later on Tab") },
+                                                                    leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                                                    onClick = {
+                                                                        showContextMenu = false
+                                                                        showMoveSubmenu = false
+                                                                        haptics.segmentSwitch()
+                                                                        commitEditChange(
+                                                                            UniversalWidgetLayoutStore.reorderWithinPlacement(latestLayout, placement, flatIndex, flatIndex + 1)
+                                                                        )
+                                                                    }
+                                                                )
+                                                            }
                                                             UniversalWidgetPlacement.entries.forEach { targetSlot ->
                                                                 DropdownMenuItem(
                                                                     text = {
                                                                         Text(
-                                                                            text = if (targetSlot == widget.placement) "✓ ${targetSlot.label}" else targetSlot.label,
+                                                                            text = if (targetSlot == widget.placement) "✓ ${targetSlot.label}" else "   ${targetSlot.label}",
                                                                             fontWeight = if (targetSlot == widget.placement) FontWeight.Bold else FontWeight.Normal
                                                                         )
                                                                     },
                                                                     onClick = {
-                                                                        showSlotMenu = false
+                                                                        showContextMenu = false
+                                                                        showMoveSubmenu = false
                                                                         haptics.buttonPress()
-                                                                        onUpdateLayout(
-                                                                            UniversalWidgetLayoutStore.setPlacement(layout, widget.id, targetSlot)
+                                                                        commitEditChange(
+                                                                            UniversalWidgetLayoutStore.setPlacement(latestLayout, widget.id, targetSlot)
                                                                         )
                                                                     }
                                                                 )
                                                             }
                                                         }
-                                                    }
-
-                                                    Surface(
-                                                        shape = RoundedCornerShape(999.dp),
-                                                        color = cardTokens.accentSoft,
-                                                        shadowElevation = 0.dp,
-                                                        modifier = Modifier.clickable {
-                                                            haptics.segmentSwitch()
-                                                            onUpdateLayout(UniversalWidgetLayoutStore.toggleMode(layout, widget.id))
+                                                        if (widget.kind.origin.edition != hostEdition) {
+                                                            DropdownMenuItem(
+                                                                text = {
+                                                                    Text(
+                                                                        if (widget.useOriginStyle) "Style: Follow Edition"
+                                                                        else "Style: Preserve ${widget.kind.origin.label}"
+                                                                    )
+                                                                },
+                                                                leadingIcon = { Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                                onClick = {
+                                                                    showContextMenu = false
+                                                                    haptics.segmentSwitch()
+                                                                    commitEditChange(UniversalWidgetLayoutStore.toggleOriginStyle(latestLayout, widget.id))
+                                                                }
+                                                            )
                                                         }
-                                                    ) {
-                                                        Text(
-                                                            text = widget.mode.label,
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                            color = cardTokens.accent,
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                        DropdownMenuItem(
+                                                            text = { Text("Replace") },
+                                                            leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                            onClick = {
+                                                                showContextMenu = false
+                                                                openReplaceHere(widget.id)
+                                                            }
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text("Duplicate") },
+                                                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                            onClick = {
+                                                                showContextMenu = false
+                                                                haptics.buttonPress()
+                                                                commitEditChange(UniversalWidgetLayoutStore.duplicateWidget(latestLayout, widget.id))
+                                                            }
+                                                        )
+                                                        DropdownMenuItem(
+                                                            text = { Text("Reset Style") },
+                                                            leadingIcon = { Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                                            onClick = {
+                                                                showContextMenu = false
+                                                                haptics.segmentSwitch()
+                                                                commitEditChange(UniversalWidgetLayoutStore.resetStyle(latestLayout, widget.id))
+                                                            }
+                                                        )
+                                                        HorizontalDivider()
+                                                        DropdownMenuItem(
+                                                            text = { Text("Remove", color = cardTokens.danger, fontWeight = FontWeight.SemiBold) },
+                                                            leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, tint = cardTokens.danger, modifier = Modifier.size(18.dp)) },
+                                                            onClick = {
+                                                                showContextMenu = false
+                                                                haptics.buttonPress()
+                                                                if (session != null && session.isEditing && session.editingEdition == hostEdition) {
+                                                                    session.removeWithUndoBanner(widget.id)
+                                                                } else {
+                                                                    commitEditChange(UniversalWidgetLayoutStore.removeWidget(latestLayout, widget.id))
+                                                                }
+                                                            }
                                                         )
                                                     }
-                                                    if (widget.kind.origin.edition != hostEdition) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(999.dp),
-                                                            color = cardTokens.trackBg,
-                                                            shadowElevation = 0.dp,
-                                                            modifier = Modifier.clickable {
-                                                                haptics.segmentSwitch()
-                                                                onUpdateLayout(UniversalWidgetLayoutStore.toggleOriginStyle(layout, widget.id))
-                                                            }
-                                                        ) {
-                                                            Row(
-                                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                                                verticalAlignment = Alignment.CenterVertically,
-                                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                                            ) {
-                                                                Icon(Icons.Outlined.Palette, contentDescription = null, tint = cardTokens.inkSecondary, modifier = Modifier.size(11.dp))
-                                                                Text(
-                                                                    text = if (widget.useOriginStyle) widget.kind.origin.label else hostEdition.name.lowercase().replaceFirstChar { it.uppercase() },
-                                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                                    color = cardTokens.inkPrimary
+                                                }
+
+                                                // Interactive bottom-right corner resize handle
+                                                if (widget.kind.supportedSizes.size > 1) {
+                                                    var accumDrag by remember(widget.id) { mutableStateOf(Offset.Zero) }
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .align(Alignment.BottomEnd)
+                                                            .padding(5.dp)
+                                                            .size(28.dp)
+                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .background(cardTokens.accentSoft.copy(alpha = 0.92f))
+                                                            .border(1.dp, cardTokens.accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                                            .pointerInput(widget.id, widget.size) {
+                                                                detectDragGestures(
+                                                                    onDragStart = {
+                                                                        accumDrag = Offset.Zero
+                                                                        resizePreviewSize = widget.size
+                                                                        haptics.buttonPress()
+                                                                    },
+                                                                    onDragEnd = {
+                                                                        val finalSize = resizePreviewSize
+                                                                        resizePreviewSize = null
+                                                                        if (finalSize != null && finalSize != widget.size) {
+                                                                            haptics.segmentSwitch()
+                                                                            commitEditChange(
+                                                                                UniversalWidgetLayoutStore.resize(latestLayout, widget.id, finalSize)
+                                                                            )
+                                                                        }
+                                                                    },
+                                                                    onDragCancel = {
+                                                                        resizePreviewSize = null
+                                                                        accumDrag = Offset.Zero
+                                                                    },
+                                                                    onDrag = { change, dragAmount ->
+                                                                        change.consume()
+                                                                        accumDrag += dragAmount
+                                                                        val snapped = snapResizeFromDelta(
+                                                                            current = widget.size,
+                                                                            supported = widget.kind.supportedSizes,
+                                                                            deltaPx = accumDrag,
+                                                                            thresholdPx = with(density) { 42.dp.toPx() }
+                                                                        )
+                                                                        if (snapped != resizePreviewSize) {
+                                                                            resizePreviewSize = snapped
+                                                                            haptics.segmentSwitch()
+                                                                        }
+                                                                    }
                                                                 )
-                                                            }
-                                                        }
+                                                            },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.OpenInFull,
+                                                            contentDescription = "Drag to resize",
+                                                            tint = cardTokens.accent,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
                                                     }
 
-                                                    Surface(
-                                                        shape = RoundedCornerShape(999.dp),
-                                                        color = cardTokens.trackBg,
-                                                        shadowElevation = 0.dp,
-                                                        modifier = Modifier.clickable {
-                                                            haptics.buttonPress()
-                                                            onUpdateLayout(UniversalWidgetLayoutStore.resize(layout, widget.id))
-                                                        }
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    // Live snap size indicator while dragging resize handle
+                                                    if (resizePreviewSize != null) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(999.dp),
+                                                            color = cardTokens.accent,
+                                                            modifier = Modifier
+                                                                .align(Alignment.BottomCenter)
+                                                                .padding(bottom = 8.dp)
                                                         ) {
-                                                            Icon(Icons.Outlined.OpenInFull, contentDescription = "Resize", tint = cardTokens.inkSecondary, modifier = Modifier.size(11.dp))
                                                             Text(
-                                                                text = widget.size.label,
+                                                                text = resizePreviewSize!!.label,
                                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                                color = cardTokens.inkPrimary
+                                                                color = Color.White,
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                                             )
                                                         }
                                                     }
@@ -1153,22 +1267,24 @@ fun UniversalWidgetBoardSection(
                                 }
                             }
                         }
+                        if (packedRow.widgets.size == 1 && packedRow.widgets.first().size.columnSpan == 1 && responsiveMaxColumns >= 2) {
+                            Spacer(modifier = Modifier.weight(1f))
                         }
                     }
                 }
             }
 
-            // Floating lifted card overlay — matches exact slot width and stays cleanly within board bounds
-            val activeDragWidget = draggingId?.let { id -> layout.firstOrNull { it.id == id } }
+            // Floating lifted card overlay — follows finger smoothly with zero DB writes
+            val activeDragWidget = draggingId?.let { id -> activeLayout.firstOrNull { it.id == id } }
             if (activeDragWidget != null && draggedCardSizePx.width > 0) {
                 val relOffset = dragPointerRoot - boardOriginInRoot - dragTouchOffsetInCard
                 val maxRelX = (boardSizePx.width - draggedCardSizePx.width).coerceAtLeast(0).toFloat()
                 val clampedX = relOffset.x.coerceIn(0f, maxRelX)
                 val dragEdition = if (activeDragWidget.useOriginStyle) activeDragWidget.kind.origin.edition else hostEdition
-                val dragTokens = resolveThemeSurfaceTokens(dragEdition)
+                val dragTokens = resolveThemeSurfaceTokens(dragEdition, activeDragWidget.style.accentIntensity)
                 val liftScale by animateFloatAsState(
-                    targetValue = if (resolved.reducedMotion) 1f else 1.03f,
-                    animationSpec = spring(dampingRatio = 0.7f, stiffness = 420f),
+                    targetValue = if (resolved.reducedMotion) 1f else 1.04f,
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
                     label = "floatingWidgetLift"
                 )
                 val widthDp = with(density) { draggedCardSizePx.width.toDp() }
@@ -1181,12 +1297,13 @@ fun UniversalWidgetBoardSection(
                         .graphicsLayer {
                             scaleX = liftScale
                             scaleY = liftScale
+                            shadowElevation = if (resolved.liteMode) 4f else 22f
                             clip = false
                         }
                 ) {
                     UniversalWidgetCardHost(
                         renderEdition = dragEdition,
-                        cornerRadiusDp = 22,
+                        styleConfig = activeDragWidget.style,
                         selectedBorder = true,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1212,10 +1329,38 @@ fun UniversalWidgetBoardSection(
     }
 }
 
+internal fun snapResizeFromDelta(
+    current: UniversalWidgetSize,
+    supported: List<UniversalWidgetSize>,
+    deltaPx: Offset,
+    thresholdPx: Float
+): UniversalWidgetSize {
+    if (supported.isEmpty()) return current
+    val colShift = when {
+        deltaPx.x > thresholdPx -> 2
+        deltaPx.x < -thresholdPx -> -2
+        else -> 0
+    }
+    val rowShift = when {
+        deltaPx.y > thresholdPx * 1.4f -> 2
+        deltaPx.y > thresholdPx * 0.7f -> 1
+        deltaPx.y < -thresholdPx * 1.4f -> -2
+        deltaPx.y < -thresholdPx * 0.7f -> -1
+        else -> 0
+    }
+    val targetCols = (current.gridCols + colShift).coerceIn(2, 4)
+    val targetRows = (current.gridRows + rowShift).coerceIn(1, 4)
+    return supported.minByOrNull { candidate ->
+        val colDist = kotlin.math.abs(candidate.gridCols - targetCols) * 3
+        val rowDist = kotlin.math.abs(candidate.gridRows - targetRows)
+        colDist + rowDist
+    } ?: current
+}
+
 @Composable
-private fun UniversalWidgetCardHost(
+internal fun UniversalWidgetCardHost(
     renderEdition: AppEdition,
-    cornerRadiusDp: Int = 22,
+    styleConfig: UniversalWidgetStyleConfig = UniversalWidgetStyleConfig(),
     selectedBorder: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
@@ -1223,22 +1368,32 @@ private fun UniversalWidgetCardHost(
 ) {
     val resolved = ExecutingTheme.resolved
     val isDark = resolved.isDark
+    val effectiveAccentIntensity = (resolved.accentIntensity * styleConfig.accentIntensity).coerceIn(0.3f, 1.8f)
+    val effectiveGlass = if (resolved.liteMode) 0f else (resolved.effectiveGlassIntensity * styleConfig.glassIntensity).coerceIn(0f, 1.5f)
+    val cornerDp = styleConfig.cornerRadiusDp.coerceIn(10, 32)
+    val surfaceAlpha = styleConfig.backgroundOpacity.coerceIn(0.35f, 1f)
     val accentOverride = ThemeAccentCatalog.resolveAccentOverrideOrNull(
         edition = renderEdition,
         isDark = isDark,
         selectedId = resolved.editionAccentId,
-        accentIntensity = resolved.accentIntensity
+        accentIntensity = effectiveAccentIntensity
     )
+
+    val hostModifier = modifier.graphicsLayer { alpha = surfaceAlpha }
 
     when (renderEdition) {
         AppEdition.AURA -> {
             val auraPalette = remember(isDark, accentOverride) { buildAuraPalette(isDark, accentOverride) }
             CompositionLocalProvider(LocalAuraColors provides auraPalette) {
                 AuraCard(
-                    modifier = modifier.then(
-                        if (selectedBorder) Modifier.border(1.5.dp, auraPalette.accent, RoundedCornerShape(cornerRadiusDp.dp)) else Modifier
+                    modifier = hostModifier.then(
+                        when {
+                            selectedBorder -> Modifier.border(1.5.dp, auraPalette.accent, RoundedCornerShape(cornerDp.dp))
+                            !styleConfig.showBorder -> Modifier
+                            else -> Modifier
+                        }
                     ),
-                    cornerRadius = cornerRadiusDp.dp,
+                    cornerRadius = cornerDp.dp,
                     onClick = onClick
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
@@ -1251,9 +1406,9 @@ private fun UniversalWidgetCardHost(
             val mochiPalette = remember(isDark, accentOverride) { buildMochiPalette(isDark, accentOverride) }
             CompositionLocalProvider(LocalMochiColors provides mochiPalette) {
                 MochiClayCard(
-                    modifier = modifier,
-                    cornerRadius = cornerRadiusDp.dp,
-                    elevated = true,
+                    modifier = hostModifier,
+                    cornerRadius = cornerDp.dp,
+                    elevated = !resolved.liteMode,
                     selectedBorder = selectedBorder,
                     padding = PaddingValues(14.dp),
                     onClick = onClick
@@ -1263,12 +1418,12 @@ private fun UniversalWidgetCardHost(
             }
         }
         AppEdition.VERTEX -> {
-            val vertexPalette = remember(isDark, resolved.effectiveGlassIntensity, accentOverride) {
-                vertexColorsFor(isDark, resolved.effectiveGlassIntensity, accentOverride)
+            val vertexPalette = remember(isDark, effectiveGlass, accentOverride) {
+                vertexColorsFor(isDark, effectiveGlass, accentOverride)
             }
             CompositionLocalProvider(LocalVertexColors provides vertexPalette) {
                 VertexGlassCard(
-                    modifier = modifier,
+                    modifier = hostModifier,
                     highlighted = selectedBorder,
                     onClick = onClick
                 ) {
@@ -1282,11 +1437,13 @@ private fun UniversalWidgetCardHost(
             val neonPalette = remember(isDark, accentOverride) { neonColorsFor(isDark, accentOverride) }
             CompositionLocalProvider(LocalNeonColors provides neonPalette) {
                 NeonGlassCard(
-                    modifier = modifier,
-                    cornerRadius = cornerRadiusDp.dp,
-                    borderBrush = if (selectedBorder) {
-                        Brush.linearGradient(listOf(neonPalette.cyan, neonPalette.magenta))
-                    } else null,
+                    modifier = hostModifier,
+                    cornerRadius = cornerDp.dp,
+                    borderBrush = when {
+                        selectedBorder -> Brush.linearGradient(listOf(neonPalette.cyan, neonPalette.magenta))
+                        !styleConfig.showBorder -> Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                        else -> null
+                    },
                     onClick = onClick
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
@@ -1299,9 +1456,13 @@ private fun UniversalWidgetCardHost(
             val luminaPalette = remember(isDark, accentOverride) { buildLuminaPalette(isDark, accentOverride) }
             CompositionLocalProvider(LocalLuminaColors provides luminaPalette) {
                 LuminaGlassCard(
-                    modifier = modifier,
-                    cornerRadius = cornerRadiusDp.dp,
-                    borderColor = if (selectedBorder) luminaPalette.violet else null,
+                    modifier = hostModifier,
+                    cornerRadius = cornerDp.dp,
+                    borderColor = when {
+                        selectedBorder -> luminaPalette.violet
+                        !styleConfig.showBorder -> Color.Transparent
+                        else -> null
+                    },
                     onClick = onClick
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
@@ -1313,10 +1474,10 @@ private fun UniversalWidgetCardHost(
         AppEdition.CLASSIC -> {
             val colors = ExecutingTheme.colors
             ExecutingCard(
-                modifier = modifier.then(
-                    if (selectedBorder) Modifier.border(1.5.dp, colors.accent, RoundedCornerShape(16.dp)) else Modifier
+                modifier = hostModifier.then(
+                    if (selectedBorder) Modifier.border(1.5.dp, colors.accent, RoundedCornerShape(cornerDp.dp)) else Modifier
                 ),
-                elevated = true,
+                elevated = !resolved.liteMode,
                 customPadding = PaddingValues(14.dp),
                 onClick = onClick
             ) {
@@ -1327,7 +1488,7 @@ private fun UniversalWidgetCardHost(
 }
 
 @Composable
-private fun UniversalWidgetContent(
+internal fun UniversalWidgetContent(
     widget: UniversalWidgetInstance,
     renderEdition: AppEdition,
     tokens: WidgetSurfaceTokens,
@@ -1342,33 +1503,37 @@ private fun UniversalWidgetContent(
     onOpenHabits: () -> Unit,
     onOpenGoals: () -> Unit
 ) {
-    val compact = widget.mode == UniversalWidgetMode.COMPACT
+    val compact = widget.mode == UniversalWidgetMode.COMPACT || widget.size == UniversalWidgetSize.SMALL
+    val expandedTall = widget.size == UniversalWidgetSize.TALL || widget.size == UniversalWidgetSize.EXPANDED
+    val showTitle = widget.style.showTitle
 
     when (widget.kind) {
         UniversalWidgetKind.AURA_EXECUTION_SCORE -> {
             val positive = metrics.scoreDelta >= 0
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Execution Score",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = tokens.inkPrimary
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (positive) tokens.mintSoft else tokens.flameSoft)
-                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                if (showTitle) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "${if (positive) "▲ +" else "▼ "}${metrics.scoreDelta}",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (positive) tokens.mint else tokens.flame
+                            text = "Execution Score",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = tokens.inkPrimary
                         )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (positive) tokens.mintSoft else tokens.flameSoft)
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "${if (positive) "▲ +" else "▼ "}${metrics.scoreDelta}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (positive) tokens.mint else tokens.flame
+                            )
+                        }
                     }
                 }
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -1384,19 +1549,36 @@ private fun UniversalWidgetContent(
                         modifier = Modifier.padding(bottom = 3.dp)
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(tokens.trackBg)
-                ) {
+                if (widget.style.graphStyle == WidgetGraphStyle.RING) {
+                    ExecutingProgressRing(
+                        progress = metrics.executionScore / 100f,
+                        centerLabel = "${metrics.executionScore}%",
+                        size = 56.dp,
+                        strokeWidth = 6.dp,
+                        progressColor = tokens.accent
+                    )
+                } else {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth((metrics.executionScore / 100f).coerceIn(0.05f, 1f))
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(8.dp)
                             .clip(RoundedCornerShape(999.dp))
-                            .background(Brush.horizontalGradient(listOf(tokens.accentDeep, tokens.accent)))
+                            .background(tokens.trackBg)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth((metrics.executionScore / 100f).coerceIn(0.05f, 1f))
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Brush.horizontalGradient(listOf(tokens.accentDeep, tokens.accent)))
+                        )
+                    }
+                }
+                if (expandedTall) {
+                    Text(
+                        text = "Today: ${metrics.completedTodayCount}/${metrics.totalTodayCount} · 30d: ${metrics.consistency30Pct}%",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.inkSecondary
                     )
                 }
             }
@@ -1433,35 +1615,46 @@ private fun UniversalWidgetContent(
 
         UniversalWidgetKind.AURA_TOP_PRIORITIES,
         UniversalWidgetKind.MOCHI_TOP_PRIORITIES -> {
-            val priorityHabits = remember(metrics.scheduledToday, data.activeHabits) {
-                val explicit = metrics.scheduledToday.filter { it.isTopThree }
-                if (explicit.isNotEmpty()) explicit.take(3)
-                else metrics.scheduledToday.take(3)
+            val priorityHabits = remember(metrics.scheduledToday, widget.style.dataSource) {
+                when (widget.style.dataSource) {
+                    WidgetDataSource.TOP_THREE -> metrics.scheduledToday.filter { it.isTopThree }
+                    WidgetDataSource.TIMED -> metrics.scheduledToday.filter { it.startTimeMinutes != null || it.reminderTimeMinutes != null }
+                    else -> {
+                        val explicit = metrics.scheduledToday.filter { it.isTopThree }
+                        if (explicit.isNotEmpty()) explicit else metrics.scheduledToday
+                    }
+                }
             }
-            val limit = if (compact) 2 else 3
+            val limit = when {
+                expandedTall -> 5
+                compact -> 2
+                else -> 3
+            }
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Outlined.Flag, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
+                if (showTitle) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Outlined.Flag, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = if (widget.kind == UniversalWidgetKind.AURA_TOP_PRIORITIES) "Top Priorities" else "Pinned Habits",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = tokens.inkPrimary
+                            )
+                        }
                         Text(
-                            text = if (widget.kind == UniversalWidgetKind.AURA_TOP_PRIORITIES) "Top 3 Priorities" else "Top Priorities",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = tokens.inkPrimary
+                            text = "${priorityHabits.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tokens.inkMuted
                         )
                     }
-                    Text(
-                        text = "${priorityHabits.size} pinned",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = tokens.inkMuted
-                    )
                 }
                 if (priorityHabits.isEmpty()) {
                     Text(
-                        text = "Pin habits in Tasks/Habits to track top priorities here.",
+                        text = "Pin habits in Tasks & Habits to track top priorities here.",
                         style = MaterialTheme.typography.bodySmall,
                         color = tokens.inkSecondary
                     )
@@ -1521,61 +1714,99 @@ private fun UniversalWidgetContent(
         }
 
         UniversalWidgetKind.AURA_FOCUS_DISCIPLINE -> {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(tokens.trackBg)
-                        .clickable { onOpenFocus() }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Focus", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
-                        Text("${data.settings.defaultPomodoroWorkMin}:00", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
-                    }
-                    Box(
+            if (widget.size == UniversalWidgetSize.SMALL || widget.size == UniversalWidgetSize.MEDIUM) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(tokens.accentDeep, tokens.accent))),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tokens.trackBg)
+                            .clickable { onOpenFocus() }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = "Focus", tint = Color.White, modifier = Modifier.size(18.dp))
+                        Column {
+                            Text("Focus", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                            Text("${data.settings.defaultPomodoroWorkMin}:00", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        }
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = "Focus", tint = tokens.accent, modifier = Modifier.size(18.dp))
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(tokens.trackBg)
+                            .clickable { onToggleDiscipline() }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(if (data.settings.disciplineModeEnabled) "Strict" else "Standard", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Icon(Icons.Outlined.Shield, contentDescription = "Discipline", tint = tokens.accent, modifier = Modifier.size(16.dp))
                     }
                 }
-
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(tokens.trackBg)
-                        .clickable { onToggleDiscipline() }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("Discipline", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
-                        Text(if (data.settings.disciplineModeEnabled) "Strict" else "On", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
-                    }
-                    Box(
+            } else {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(tokens.accentSoft),
-                        contentAlignment = Alignment.Center
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(tokens.trackBg)
+                            .clickable { onOpenFocus() }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Outlined.Shield, contentDescription = "Discipline", tint = tokens.accent, modifier = Modifier.size(16.dp))
+                        Column {
+                            Text("Focus", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                            Text("${data.settings.defaultPomodoroWorkMin}:00", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(Brush.linearGradient(listOf(tokens.accentDeep, tokens.accent))),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = "Focus", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(tokens.trackBg)
+                            .clickable { onToggleDiscipline() }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Discipline", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                            Text(if (data.settings.disciplineModeEnabled) "Strict" else "On", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(tokens.accentSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.Shield, contentDescription = "Discipline", tint = tokens.accent, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
         }
 
         UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE -> {
-            val daySpan = if (compact) 2 else 3
+            val daySpan = when {
+                expandedTall -> 4
+                compact -> 2
+                else -> 3
+            }
             val timelineDays = remember(metrics.today, daySpan) {
                 (daySpan downTo 0).map { metrics.today.plusDays(it.toLong()) }
             }
@@ -1592,31 +1823,33 @@ private fun UniversalWidgetContent(
             var completedExpanded by remember { mutableStateOf(false) }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Timeline",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.inkPrimary
-                    )
+                if (showTitle) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(tokens.accentSoft)
-                            .clickable { onOpenHabits() }
-                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Full Year",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = tokens.accent
+                            text = "Timeline",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = tokens.inkPrimary
                         )
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(14.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(tokens.accentSoft)
+                                .clickable { onOpenHabits() }
+                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "Tasks",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = tokens.accent
+                            )
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(14.dp))
+                        }
                     }
                 }
 
@@ -1642,7 +1875,6 @@ private fun UniversalWidgetContent(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Top
                     ) {
-                        // Timeline spine + node
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier.width(18.dp).padding(top = 3.dp)
@@ -1695,17 +1927,10 @@ private fun UniversalWidgetContent(
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = tokens.accent
                                     )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Add,
-                                        contentDescription = "Add",
-                                        tint = tokens.inkMuted,
-                                        modifier = Modifier.size(15.dp).clickable { onOpenHabits() }
-                                    )
                                 }
                             }
 
-                            activeList.take(if (compact) 2 else 3).forEach { habit ->
+                            activeList.take(if (compact) 1 else 2).forEach { habit ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1733,7 +1958,6 @@ private fun UniversalWidgetContent(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = tokens.inkMuted, modifier = Modifier.size(14.dp))
                                 }
                             }
 
@@ -1760,36 +1984,13 @@ private fun UniversalWidgetContent(
                                 }
                                 if (completedExpanded) {
                                     doneList.take(2).forEach { habit ->
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .then(
-                                                    if (dateEditable) Modifier.clickable { onToggleHabitToday(habit) }
-                                                    else Modifier
-                                                )
-                                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                                        ) {
-                                            if (dateEditable) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(15.dp)
-                                                        .clip(CircleShape)
-                                                        .background(tokens.mint),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(10.dp))
-                                                }
-                                            }
-                                            Text(
-                                                text = habit.name,
-                                                style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
-                                                color = tokens.inkMuted,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
+                                        Text(
+                                            text = "✓ ${habit.name}",
+                                            style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
+                                            color = tokens.inkMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
                                     }
                                 }
                             }
@@ -1797,40 +1998,24 @@ private fun UniversalWidgetContent(
                             val dayMood = moodByDate[iso]
                             val dayJournals = journalsByDate[iso].orEmpty()
                             if (dayMood != null || dayJournals.isNotEmpty()) {
-                                Column(
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(9.dp))
                                         .background(tokens.trackBg.copy(alpha = 0.45f))
-                                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     if (dayMood != null) {
-                                        Text(
-                                            text = "Mood ${MoodEmojis.emojiFor(dayMood)}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = tokens.inkSecondary
-                                        )
+                                        Text("Mood ${MoodEmojis.emojiFor(dayMood)}", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
                                     }
                                     if (dayJournals.isNotEmpty() && data.settings.canShowJournalPreviews() && !data.settings.hideSensitiveWidgets) {
-                                        dayJournals.take(1).forEach { entry ->
-                                            Text(
-                                                text = "📝 ${entry.content}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = tokens.inkPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    } else if (dayJournals.isNotEmpty()) {
                                         Text(
-                                            text = if (data.settings.appLockEnabled) {
-                                                "📝 ${dayJournals.size} protected note(s)"
-                                            } else {
-                                                "📝 ${dayJournals.size} journal ${if (dayJournals.size == 1) "entry" else "entries"}"
-                                            },
+                                            text = "📝 ${dayJournals.first().content}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = tokens.inkSecondary
+                                            color = tokens.inkPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -1856,24 +2041,26 @@ private fun UniversalWidgetContent(
                 (explicitBlocks + timedHabits).sortedBy { it.second.first }
             }
             val nowMinutes = remember { LocalTime.now().hour * 60 + LocalTime.now().minute }
-            val shown = blockItems.take(if (compact) 2 else 3)
+            val shown = blockItems.take(if (expandedTall) 5 else if (compact) 2 else 3)
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = metrics.today.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.inkPrimary
-                    )
-                    Text(
-                        text = formatTime12Hour(nowMinutes),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = tokens.accent
-                    )
+                if (showTitle) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = metrics.today.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = tokens.inkPrimary
+                        )
+                        Text(
+                            text = formatTime12Hour(nowMinutes),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = tokens.accent
+                        )
+                    }
                 }
 
                 if (shown.isEmpty()) {
@@ -1896,12 +2083,10 @@ private fun UniversalWidgetContent(
                         Icon(Icons.Outlined.Schedule, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(18.dp))
                     }
                 } else {
-                    shown.forEachIndexed { idx, (title, range, done) ->
+                    shown.forEach { (title, range, done) ->
                         val (startM, endM) = range
                         val durMin = (endM - startM).coerceAtLeast(15)
                         val durLabel = if (durMin >= 60) "${durMin / 60}h" + (if (durMin % 60 > 0) " ${durMin % 60}m" else "") else "${durMin}m"
-                        val capsuleHeight = (44f + ((durMin - 15).coerceIn(0, 120) / 120f) * 26f).dp
-
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1913,31 +2098,21 @@ private fun UniversalWidgetContent(
                                 color = if (!done && startM <= nowMinutes && nowMinutes < endM) tokens.accent else tokens.inkMuted,
                                 modifier = Modifier.width(52.dp)
                             )
-
                             Box(
                                 modifier = Modifier
-                                    .width(34.dp)
-                                    .height(capsuleHeight)
-                                    .clip(RoundedCornerShape(17.dp))
-                                    .background(
-                                        if (done) Brush.verticalGradient(listOf(tokens.mint, tokens.accentDeep))
-                                        else Brush.verticalGradient(listOf(tokens.accentSoft, tokens.trackBg))
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (done) tokens.mint else tokens.accent.copy(alpha = 0.32f),
-                                        RoundedCornerShape(17.dp)
-                                    ),
+                                    .width(28.dp)
+                                    .height(38.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(if (done) tokens.mintSoft else tokens.accentSoft),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = if (done) Icons.Outlined.Check else Icons.Outlined.Schedule,
                                     contentDescription = null,
-                                    tint = if (done) Color.White else tokens.accent,
-                                    modifier = Modifier.size(16.dp)
+                                    tint = if (done) tokens.mint else tokens.accent,
+                                    modifier = Modifier.size(14.dp)
                                 )
                             }
-
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "${formatTime12Hour(startM)} – ${formatTime12Hour(endM)} · $durLabel",
@@ -1957,47 +2132,6 @@ private fun UniversalWidgetContent(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .background(if (done) tokens.mint else Color.Transparent)
-                                    .border(1.4.dp, if (done) tokens.mint else tokens.inkMuted.copy(alpha = 0.5f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (done) {
-                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                                }
-                            }
-                        }
-
-                        if (idx < shown.lastIndex) {
-                            val nextStart = shown[idx + 1].second.first
-                            val gapMin = (nextStart - endM).coerceAtLeast(0)
-                            if (gapMin >= 5) {
-                                val gapStr = if (gapMin >= 60) "${gapMin / 60}h ${gapMin % 60}m gap" else "${gapMin} min gap"
-                                Row(
-                                    modifier = Modifier.padding(start = 60.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Canvas(modifier = Modifier.width(12.dp).height(14.dp)) {
-                                        drawLine(
-                                            color = tokens.inkMuted.copy(alpha = 0.45f),
-                                            start = Offset(size.width / 2f, 0f),
-                                            end = Offset(size.width / 2f, size.height),
-                                            strokeWidth = 1.4.dp.toPx(),
-                                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
-                                        )
-                                    }
-                                    Text(
-                                        text = gapStr,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = tokens.inkMuted
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -2011,7 +2145,9 @@ private fun UniversalWidgetContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Consistency", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                    if (showTitle) {
+                        Text("Consistency", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                    }
                     Text("${metrics.weeklyRatePercent}%", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
                     if (!compact) {
                         val deltaTxt = when {
@@ -2023,12 +2159,12 @@ private fun UniversalWidgetContent(
                     }
                 }
                 if (renderEdition == AppEdition.MOCHI) {
-                    MochiClayTarget3D(size = if (compact) 52.dp else 68.dp)
+                    MochiClayTarget3D(size = if (compact) 52.dp else 66.dp)
                 } else {
                     ExecutingProgressRing(
                         progress = metrics.weeklyRatePercent / 100f,
                         centerLabel = "${metrics.weeklyRatePercent}%",
-                        size = if (compact) 56.dp else 68.dp,
+                        size = if (compact) 54.dp else 66.dp,
                         strokeWidth = 6.dp,
                         progressColor = tokens.accent
                     )
@@ -2038,44 +2174,65 @@ private fun UniversalWidgetContent(
 
         UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Weekly Activity", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
-                    Text("This week", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                if (showTitle) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Weekly Activity", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text("${metrics.weeklyRatePercent}%", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.accent)
+                    }
                 }
-                if (renderEdition == AppEdition.MOCHI) {
-                    MochiClayWeeklyChart(dayValues = metrics.weekDayFractions, chartHeight = if (compact) 80.dp else 104.dp)
-                } else {
-                    val labels = listOf("M", "T", "W", "T", "F", "S", "S")
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(if (compact) 76.dp else 98.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        metrics.weekDayFractions.forEachIndexed { idx, frac ->
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                when (widget.style.graphStyle) {
+                    WidgetGraphStyle.LINE -> {
+                        MomentumWaveCanvas(metrics.weekDayFractions, tokens, heightDp = if (compact) 60 else 86)
+                    }
+                    WidgetGraphStyle.RING -> {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${metrics.completedTodayCount}/${metrics.totalTodayCount} today", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = tokens.inkPrimary)
+                            ExecutingProgressRing(
+                                progress = metrics.weeklyRatePercent / 100f,
+                                centerLabel = "${metrics.weeklyRatePercent}%",
+                                size = if (compact) 56.dp else 72.dp,
+                                strokeWidth = 6.dp,
+                                progressColor = tokens.accent
+                            )
+                        }
+                    }
+                    WidgetGraphStyle.BAR -> {
+                        if (renderEdition == AppEdition.MOCHI) {
+                            MochiClayWeeklyChart(dayValues = metrics.weekDayFractions, chartHeight = if (compact) 74.dp else 98.dp)
+                        } else {
+                            val labels = listOf("M", "T", "W", "T", "F", "S", "S")
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(if (compact) 70.dp else 94.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Bottom
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(tokens.trackBg),
-                                    contentAlignment = Alignment.BottomCenter
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .fillMaxHeight(frac.coerceIn(0.08f, 1f))
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(Brush.verticalGradient(listOf(tokens.accent, tokens.accentDeep)))
-                                    )
+                                metrics.weekDayFractions.forEachIndexed { idx, frac ->
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(tokens.trackBg),
+                                            contentAlignment = Alignment.BottomCenter
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .fillMaxHeight(frac.coerceIn(0.08f, 1f))
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(Brush.verticalGradient(listOf(tokens.accent, tokens.accentDeep)))
+                                            )
+                                        }
+                                        Text(labels.getOrElse(idx) { "" }, style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                                    }
                                 }
-                                Text(labels.getOrElse(idx) { "" }, style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                             }
                         }
                     }
@@ -2091,7 +2248,9 @@ private fun UniversalWidgetContent(
                     Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = tokens.flame, modifier = Modifier.size(22.dp))
                 }
                 Text("${metrics.bestStreak}", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
-                Text(if (compact) "Streak" else "Day Streak", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                if (showTitle) {
+                    Text(if (compact) "Streak" else "Day Streak", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                }
             }
         }
 
@@ -2103,7 +2262,9 @@ private fun UniversalWidgetContent(
                     } else {
                         Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(20.dp))
                     }
-                    Text("Focus", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                    if (showTitle) {
+                        Text("Focus", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                    }
                 }
                 Text(
                     text = if (data.settings.activeFocusRunning) "Active" else "${data.settings.defaultPomodoroWorkMin} min",
@@ -2120,7 +2281,9 @@ private fun UniversalWidgetContent(
             val frac = if (metrics.totalTodayCount == 0) 0f else metrics.completedTodayCount.toFloat() / metrics.totalTodayCount.toFloat()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Today's Progress", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    if (showTitle) {
+                        Text("Today's Progress", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    }
                     Text("${metrics.completedTodayCount} / ${metrics.totalTodayCount}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = tokens.accent)
                 }
                 if (renderEdition == AppEdition.MOCHI) {
@@ -2146,6 +2309,7 @@ private fun UniversalWidgetContent(
         }
 
         UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> {
+            val isMoodSource = widget.style.dataSource == WidgetDataSource.MOOD
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2153,29 +2317,53 @@ private fun UniversalWidgetContent(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (renderEdition == AppEdition.MOCHI) {
+                    if (renderEdition == AppEdition.MOCHI && !isMoodSource) {
                         MochiClayIcon3D(iconKey = "water", size = 24.dp)
                     } else {
-                        Icon(Icons.Outlined.WaterDrop, contentDescription = null, tint = tokens.sky, modifier = Modifier.size(20.dp))
+                        Icon(
+                            if (isMoodSource) Icons.Outlined.Bolt else Icons.Outlined.WaterDrop,
+                            contentDescription = null,
+                            tint = tokens.sky,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
-                    Text("Water", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                    if (showTitle) {
+                        Text(if (isMoodSource) "Mood" else "Water", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                    }
                 }
-                Text("${metrics.hydrationCount} / ${metrics.hydrationTarget}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
-                Text(if (compact) "Hydration" else "Tap to +1 glass", style = MaterialTheme.typography.labelSmall, color = tokens.sky)
+                if (isMoodSource) {
+                    val moodTrackerId = remember(data.trackers) { data.trackers.firstOrNull { it.key == "mood" }?.id }
+                    val todayMood = remember(moodTrackerId, data.trackerLogs, metrics.todayIso) {
+                        moodTrackerId?.let { id ->
+                            data.trackerLogs.firstOrNull { it.trackerId == id && it.dateIso == metrics.todayIso }?.value?.roundToInt()?.coerceIn(1, 5)
+                        }
+                    }
+                    Text(
+                        text = if (todayMood != null) MoodEmojis.emojiFor(todayMood) else "—",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = tokens.inkPrimary
+                    )
+                    Text("Mood check-in", style = MaterialTheme.typography.labelSmall, color = tokens.sky)
+                } else {
+                    Text("${metrics.hydrationCount} / ${metrics.hydrationTarget}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
+                    Text(if (compact) "Hydration" else "Tap to +1 glass", style = MaterialTheme.typography.labelSmall, color = tokens.sky)
+                }
             }
         }
 
         UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> {
-            val withReminders = remember(data.activeHabits) {
+            val withReminders = remember(data.activeHabits, compact, expandedTall) {
                 data.activeHabits
                     .filter { it.reminderMode != ReminderMode.NONE && it.reminderTimeMinutes != null }
                     .sortedBy { it.reminderTimeMinutes }
-                    .take(if (compact) 1 else 2)
+                    .take(if (expandedTall) 4 else if (compact) 1 else 2)
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
-                    Text("Reminders", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                if (showTitle) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
+                        Text("Reminders", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    }
                 }
                 if (withReminders.isEmpty()) {
                     Text("No active habit reminders", style = MaterialTheme.typography.bodySmall, color = tokens.inkMuted)
@@ -2193,18 +2381,24 @@ private fun UniversalWidgetContent(
         UniversalWidgetKind.VERTEX_EXECUTION_SCORE -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("VERTEX SCORE PULSE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                    if (showTitle) {
+                        Text("SCORE PULSE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                    }
                     Text("${metrics.executionScore}%", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = tokens.accent)
                 }
-                Row(modifier = Modifier.fillMaxWidth().height(if (compact) 32.dp else 44.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
-                    metrics.weekDayFractions.forEach { frac ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(frac.coerceIn(0.14f, 1f))
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(tokens.accent.copy(alpha = 0.35f + 0.65f * frac))
-                        )
+                if (widget.style.graphStyle == WidgetGraphStyle.LINE) {
+                    MomentumWaveCanvas(metrics.weekDayFractions, tokens, heightDp = if (compact) 32 else 44)
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth().height(if (compact) 32.dp else 44.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
+                        metrics.weekDayFractions.forEach { frac ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(frac.coerceIn(0.14f, 1f))
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(tokens.accent.copy(alpha = 0.35f + 0.65f * frac))
+                            )
+                        }
                     }
                 }
             }
@@ -2218,19 +2412,21 @@ private fun UniversalWidgetContent(
                         progress = frac,
                         centerLabel = if (metrics.totalTodayCount == 0) "No Data" else "${metrics.completedTodayCount}/${metrics.totalTodayCount}",
                         subLabel = "${metrics.completionPct}%",
-                        size = if (compact) 64.dp else 78.dp
+                        size = if (compact) 60.dp else 74.dp
                     )
                 } else {
                     ExecutingProgressRing(
                         progress = frac,
                         centerLabel = "${metrics.completionPct}%",
-                        size = if (compact) 60.dp else 72.dp,
+                        size = if (compact) 58.dp else 70.dp,
                         strokeWidth = 6.dp,
                         progressColor = tokens.accent
                     )
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Target Lock", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    if (showTitle) {
+                        Text("Target Lock", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    }
                     Text(
                         text = if (metrics.totalTodayCount == 0) "No tasks today" else "${(metrics.totalTodayCount - metrics.completedTodayCount).coerceAtLeast(0)} remaining",
                         style = MaterialTheme.typography.bodySmall,
@@ -2244,11 +2440,13 @@ private fun UniversalWidgetContent(
         UniversalWidgetKind.NEON_WEEK_MATRIX -> {
             val labels = listOf("M", "T", "W", "T", "F", "S", "S")
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = if (widget.kind == UniversalWidgetKind.NEON_WEEK_MATRIX) "WEEKLY MATRIX" else "Tactical Week",
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
-                    color = tokens.inkSecondary
-                )
+                if (showTitle) {
+                    Text(
+                        text = if (widget.kind == UniversalWidgetKind.NEON_WEEK_MATRIX) "WEEKLY MATRIX" else "Tactical Week",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp),
+                        color = tokens.inkSecondary
+                    )
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     metrics.weekDayFractions.forEachIndexed { idx, frac ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2278,7 +2476,7 @@ private fun UniversalWidgetContent(
                     NeonProgressRing(
                         percent = metrics.completionPct,
                         subtitle = "DAILY",
-                        size = if (compact) 80.dp else 98.dp,
+                        size = if (compact) 76.dp else 94.dp,
                         strokeDp = 8.dp,
                         hasData = metrics.totalTodayCount > 0
                     )
@@ -2286,7 +2484,7 @@ private fun UniversalWidgetContent(
                     ExecutingProgressRing(
                         progress = metrics.completionPct / 100f,
                         centerLabel = "${metrics.completionPct}%",
-                        size = if (compact) 74.dp else 90.dp,
+                        size = if (compact) 70.dp else 86.dp,
                         strokeWidth = 7.dp,
                         progressColor = tokens.accent
                     )
@@ -2296,7 +2494,9 @@ private fun UniversalWidgetContent(
 
         UniversalWidgetKind.NEON_TELEMETRY_STACK -> {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("TELEMETRY", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                if (showTitle) {
+                    Text("TELEMETRY", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Score", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                     Text("${metrics.executionScore}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = tokens.accent)
@@ -2314,29 +2514,26 @@ private fun UniversalWidgetContent(
 
         UniversalWidgetKind.LUMINA_ENERGY_CURVE -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Energy Wave", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
-                    Text("${metrics.weeklyRatePercent}% avg", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.accent)
+                if (showTitle) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Energy Wave", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text("${metrics.weeklyRatePercent}% avg", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.accent)
+                    }
                 }
-                Canvas(modifier = Modifier.fillMaxWidth().height(if (compact) 46.dp else 64.dp)) {
-                    val pts = metrics.weekDayFractions.ifEmpty { listOf(0.3f, 0.5f, 0.7f) }
-                    val stepX = if (pts.size <= 1) size.width else size.width / (pts.size - 1)
-                    val path = Path()
-                    pts.forEachIndexed { idx, v ->
-                        val x = idx * stepX
-                        val y = size.height - (v.coerceIn(0.08f, 1f) * size.height * 0.82f) - size.height * 0.08f
-                        if (idx == 0) path.moveTo(x, y) else {
-                            val prevX = (idx - 1) * stepX
-                            val prevY = size.height - (pts[idx - 1].coerceIn(0.08f, 1f) * size.height * 0.82f) - size.height * 0.08f
-                            val midX = (prevX + x) / 2f
-                            path.cubicTo(midX, prevY, midX, y, x, y)
+                if (widget.style.graphStyle == WidgetGraphStyle.BAR) {
+                    Row(modifier = Modifier.fillMaxWidth().height(if (compact) 46.dp else 64.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                        metrics.weekDayFractions.forEach { frac ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(frac.coerceIn(0.12f, 1f))
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Brush.verticalGradient(listOf(tokens.accent, tokens.sky)))
+                            )
                         }
                     }
-                    drawPath(
-                        path = path,
-                        brush = Brush.horizontalGradient(listOf(tokens.accentDeep, tokens.accent, tokens.sky)),
-                        style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                    )
+                } else {
+                    MomentumWaveCanvas(metrics.weekDayFractions, tokens, heightDp = if (compact) 46 else 64)
                 }
             }
         }
@@ -2345,23 +2542,29 @@ private fun UniversalWidgetContent(
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Outlined.Bolt, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(18.dp))
-                    Text("Peak Window", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                    if (showTitle) {
+                        Text("Peak Window", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                    }
                 }
                 Text(metrics.bestTimeLabel, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
-                Text("Optimal focus cadence", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                if (!compact) {
+                    Text("Optimal focus cadence", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                }
             }
         }
 
         UniversalWidgetKind.LUMINA_SUNRISE_RING -> {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Sunrise Momentum", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    if (showTitle) {
+                        Text("Sunrise Momentum", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    }
                     Text("${metrics.completedTodayCount} of ${metrics.totalTodayCount} completed", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                 }
                 ExecutingProgressRing(
                     progress = metrics.completionPct / 100f,
                     centerLabel = "${metrics.completionPct}%",
-                    size = if (compact) 54.dp else 66.dp,
+                    size = if (compact) 52.dp else 64.dp,
                     strokeWidth = 6.dp,
                     progressColor = tokens.accent
                 )
@@ -2370,12 +2573,29 @@ private fun UniversalWidgetContent(
 
         UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Quick Actions", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    QuickActionTile("Focus", Icons.Outlined.PlayArrow, tokens, Modifier.weight(1f), onOpenFocus)
-                    QuickActionTile("Habits", Icons.Outlined.CheckCircle, tokens, Modifier.weight(1f), onOpenHabits)
-                    QuickActionTile("Water", Icons.Outlined.WaterDrop, tokens, Modifier.weight(1f), onLogHydration)
-                    QuickActionTile("Goals", Icons.Outlined.Flag, tokens, Modifier.weight(1f), onOpenGoals)
+                if (showTitle) {
+                    Text("Quick Actions", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                }
+                if (widget.size == UniversalWidgetSize.SMALL || widget.size == UniversalWidgetSize.MEDIUM) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            QuickActionTile("Focus", Icons.Outlined.PlayArrow, tokens, Modifier.weight(1f), onOpenFocus)
+                            QuickActionTile("Habits", Icons.Outlined.CheckCircle, tokens, Modifier.weight(1f), onOpenHabits)
+                        }
+                        if (!compact) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                QuickActionTile("Water", Icons.Outlined.WaterDrop, tokens, Modifier.weight(1f), onLogHydration)
+                                QuickActionTile("Goals", Icons.Outlined.Flag, tokens, Modifier.weight(1f), onOpenGoals)
+                            }
+                        }
+                    }
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuickActionTile("Focus", Icons.Outlined.PlayArrow, tokens, Modifier.weight(1f), onOpenFocus)
+                        QuickActionTile("Habits", Icons.Outlined.CheckCircle, tokens, Modifier.weight(1f), onOpenHabits)
+                        QuickActionTile("Water", Icons.Outlined.WaterDrop, tokens, Modifier.weight(1f), onLogHydration)
+                        QuickActionTile("Goals", Icons.Outlined.Flag, tokens, Modifier.weight(1f), onOpenGoals)
+                    }
                 }
             }
         }
@@ -2383,7 +2603,9 @@ private fun UniversalWidgetContent(
         UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY -> {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Monthly Consistency", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    if (showTitle) {
+                        Text("Monthly Consistency", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    }
                     Text("Last 30 days execution rate", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                 }
                 Text("${metrics.consistency30Pct}%", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = tokens.accent)
@@ -2395,10 +2617,133 @@ private fun UniversalWidgetContent(
                 it.isNotBlank() && data.settings.todayIntentionDateIso == metrics.todayIso
             } ?: "Less intention. More execution."
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("TODAY'S INTENTION", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                if (showTitle) {
+                    Text("TODAY'S INTENTION", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                }
                 Text(intention, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = tokens.inkPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
+
+        UniversalWidgetKind.GOALS_PROGRESS -> {
+            val activeGoals = remember(data.goals) {
+                data.goals.filter { !it.isArchived && !it.isCompleted }
+            }
+            val limit = if (expandedTall) 4 else if (compact) 1 else 2
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showTitle) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(Icons.Outlined.Flag, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
+                            Text("Active Goals", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        }
+                        Text("${activeGoals.size}", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                    }
+                }
+                if (activeGoals.isEmpty()) {
+                    Text("Create a goal to track target milestones here.", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                } else {
+                    activeGoals.take(limit).forEach { goal ->
+                        val target = goal.targetValue?.takeIf { it > 0.0 } ?: 100.0
+                        val frac = (goal.currentValue / target).toFloat().coerceIn(0f, 1f)
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(goal.title, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = tokens.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Text("${(frac * 100).roundToInt()}%", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.accent)
+                            }
+                            Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)).background(tokens.trackBg)) {
+                                Box(modifier = Modifier.fillMaxWidth(frac.coerceIn(0.04f, 1f)).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(tokens.accent))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        UniversalWidgetKind.JOURNAL_REFLECTION -> {
+            val todayJournals = remember(data.journalEntries, metrics.todayIso) {
+                data.journalEntries.filter { it.dateIso == metrics.todayIso }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (showTitle) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Journal & Reflection", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text("${todayJournals.size} today", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                    }
+                }
+                if (data.settings.canShowJournalPreviews() && !data.settings.hideSensitiveWidgets && todayJournals.isNotEmpty()) {
+                    Text(
+                        text = todayJournals.first().content,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.inkPrimary,
+                        maxLines = if (compact) 2 else 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else if (todayJournals.isNotEmpty()) {
+                    Text(
+                        text = if (data.settings.appLockEnabled) "${todayJournals.size} protected reflection(s)" else "${todayJournals.size} reflection saved today",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.inkSecondary
+                    )
+                } else {
+                    Text("No reflection logged yet today.", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                }
+            }
+        }
+
+        UniversalWidgetKind.STREAK_REWARDS_BADGE -> {
+            val rankState = data.rankingState
+            val rankTitle = rankState?.highestEarnedRank?.title ?: "UNRANKED"
+            val nextRankTitle = rankState?.nextRank?.title ?: "MAX"
+            val progress = rankState?.progressToNextRank ?: 0f
+            val daysLeft = rankState?.daysRemainingToNextRank ?: 7
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(Icons.Outlined.WorkspacePremium, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(18.dp))
+                        Text(rankTitle, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
+                    }
+                    Text("${metrics.bestStreak}d streak", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.flame)
+                }
+                if (!compact) {
+                    Box(modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(999.dp)).background(tokens.trackBg)) {
+                        Box(modifier = Modifier.fillMaxWidth(progress.coerceIn(0.04f, 1f)).fillMaxHeight().clip(RoundedCornerShape(999.dp)).background(tokens.accent))
+                    }
+                    Text(
+                        text = if (rankState?.nextRank != null) "$daysLeft days to $nextRankTitle" else "All discipline ranks unlocked",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = tokens.inkSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MomentumWaveCanvas(
+    fractions: List<Float>,
+    tokens: WidgetSurfaceTokens,
+    heightDp: Int
+) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(heightDp.dp)) {
+        val pts = fractions.ifEmpty { listOf(0.3f, 0.5f, 0.7f) }
+        val stepX = if (pts.size <= 1) size.width else size.width / (pts.size - 1)
+        val path = Path()
+        pts.forEachIndexed { idx, v ->
+            val x = idx * stepX
+            val y = size.height - (v.coerceIn(0.08f, 1f) * size.height * 0.82f) - size.height * 0.08f
+            if (idx == 0) path.moveTo(x, y) else {
+                val prevX = (idx - 1) * stepX
+                val prevY = size.height - (pts[idx - 1].coerceIn(0.08f, 1f) * size.height * 0.82f) - size.height * 0.08f
+                val midX = (prevX + x) / 2f
+                path.cubicTo(midX, prevY, midX, y, x, y)
+            }
+        }
+        drawPath(
+            path = path,
+            brush = Brush.horizontalGradient(listOf(tokens.accentDeep, tokens.accent, tokens.sky)),
+            style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
     }
 }
 
@@ -2449,357 +2794,38 @@ private fun QuickActionTile(
 }
 
 @Composable
-private fun WidgetActionPill(
+internal fun WidgetActionPill(
     label: String,
     bg: Color,
     ink: Color,
-    borderColor: Color,
+    borderColor: Color = Color.Transparent,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     onClick: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
         color = bg,
-        border = BorderStroke(1.dp, borderColor),
+        border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null,
         shadowElevation = 0.dp,
         modifier = Modifier
             .defaultMinSize(minWidth = 46.dp)
             .clickable(onClick = onClick)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = ink,
-            maxLines = 1,
-            softWrap = false,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun UniversalWidgetGallerySheet(
-    hostEdition: AppEdition,
-    currentLayout: List<UniversalWidgetInstance>,
-    data: UniversalWidgetBoardData,
-    initialPlacement: UniversalWidgetPlacement = UniversalWidgetPlacement.HOME_BOTTOM,
-    replacingWidgetId: String? = null,
-    onAddWidget: (UniversalWidgetKind, Boolean) -> Unit = { _, _ -> },
-    onAddWidgetToPlacement: ((UniversalWidgetKind, Boolean, UniversalWidgetPlacement) -> Unit)? = null,
-    onReplaceWidget: ((String, UniversalWidgetKind, Boolean) -> Unit)? = null,
-    onDismiss: () -> Unit
-) {
-    val hostTokens = resolveThemeSurfaceTokens(hostEdition)
-    val colors = ExecutingTheme.colors
-    val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val metrics = rememberComputedMetrics(data)
-
-    var selectedFilter by remember { mutableStateOf<WidgetOriginTheme?>(null) }
-    var useOriginStyleOnAdd by remember { mutableStateOf(true) }
-    var targetPlacement by remember(initialPlacement) { mutableStateOf(initialPlacement) }
-
-    val filteredKinds = remember(selectedFilter) {
-        if (selectedFilter == null) UniversalWidgetKind.entries
-        else UniversalWidgetKind.entries.filter { it.origin == selectedFilter }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = colors.surfaceElevated,
-        contentColor = colors.textPrimary,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (replacingWidgetId != null) "Replace Widget" else "Widget Gallery",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = if (replacingWidgetId != null) {
-                            "Pick a widget to swap cleanly into ${targetPlacement.label}"
-                        } else {
-                            "Pin widgets anywhere — Home, Habits, Planner, or Insights"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary
-                    )
-                }
-
-                WidgetActionPill(
-                    label = if (useOriginStyleOnAdd) "Style: Origin" else "Style: Match",
-                    bg = hostTokens.accentSoft,
-                    ink = hostTokens.accent,
-                    borderColor = hostTokens.accent.copy(alpha = 0.35f),
-                    onClick = {
-                        haptics.segmentSwitch()
-                        useOriginStyleOnAdd = !useOriginStyleOnAdd
-                    }
-                )
+            if (icon != null) {
+                Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(13.dp))
             }
-
-            // Placement selector pills (when adding new widget)
-            if (replacingWidgetId == null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Place in:",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textTertiary,
-                        modifier = Modifier.padding(end = 2.dp)
-                    )
-                    UniversalWidgetPlacement.entries.forEach { slot ->
-                        GalleryFilterChip(
-                            label = slot.shortLabel,
-                            selected = targetPlacement == slot,
-                            accent = hostTokens.accent,
-                            trackBg = colors.surfaceRecessed,
-                            ink = colors.textSecondary,
-                            onClick = {
-                                haptics.segmentSwitch()
-                                targetPlacement = slot
-                            }
-                        )
-                    }
-                }
-            }
-
-            // Theme filter pills
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                GalleryFilterChip(
-                    label = "All (${UniversalWidgetKind.entries.size})",
-                    selected = selectedFilter == null,
-                    accent = hostTokens.accent,
-                    trackBg = colors.surfaceRecessed,
-                    ink = colors.textSecondary,
-                    onClick = {
-                        haptics.segmentSwitch()
-                        selectedFilter = null
-                    }
-                )
-                WidgetOriginTheme.entries.forEach { origin ->
-                    GalleryFilterChip(
-                        label = origin.label,
-                        selected = selectedFilter == origin,
-                        accent = hostTokens.accent,
-                        trackBg = colors.surfaceRecessed,
-                        ink = colors.textSecondary,
-                        onClick = {
-                            haptics.segmentSwitch()
-                            selectedFilter = origin
-                        }
-                    )
-                }
-            }
-
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                contentPadding = PaddingValues(bottom = 30.dp),
-                modifier = Modifier.heightIn(max = 500.dp)
-            ) {
-                items(filteredKinds, key = { it.name }) { kind ->
-                    val existingCount = currentLayout.count { it.kind == kind }
-                    val previewEdition = if (useOriginStyleOnAdd) kind.origin.edition else hostEdition
-                    val previewTokens = resolveThemeSurfaceTokens(previewEdition)
-                    val previewInstance = remember(kind, useOriginStyleOnAdd) {
-                        UniversalWidgetInstance(
-                            id = "preview_${kind.name}",
-                            kind = kind,
-                            size = kind.defaultSize,
-                            mode = UniversalWidgetMode.COMPACT,
-                            useOriginStyle = useOriginStyleOnAdd
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = colors.surface,
-                        border = BorderStroke(1.dp, colors.borderSubtle),
-                        shadowElevation = 0.dp
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = previewTokens.accentSoft,
-                                            shadowElevation = 0.dp
-                                        ) {
-                                            Text(
-                                                text = kind.origin.label.uppercase(),
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold, fontSize = 10.sp),
-                                                color = previewTokens.accent,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                            )
-                                        }
-                                        Text(
-                                            text = kind.defaultSize.label + if (existingCount > 0) " · $existingCount active" else "",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.textTertiary
-                                        )
-                                    }
-                                    Text(
-                                        text = kind.title,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = colors.textPrimary
-                                    )
-                                    Text(
-                                        text = kind.description,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.textSecondary
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.width(8.dp))
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (replacingWidgetId == null) {
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = previewTokens.accentSoft,
-                                            border = BorderStroke(1.dp, previewTokens.accent.copy(alpha = 0.35f)),
-                                            shadowElevation = 0.dp,
-                                            modifier = Modifier.clickable {
-                                                haptics.buttonPress()
-                                                val pinThemeKey = if (useOriginStyleOnAdd) {
-                                                    LauncherWidgetBindingStore.THEME_ORIGIN
-                                                } else {
-                                                    hostEdition.name
-                                                }
-                                                val status = requestPinGalleryLauncherWidget(context, kind, pinThemeKey)
-                                                val msg = if (status == PinWidgetStatus.REQUESTED) {
-                                                    "Pin ${kind.title} to your home screen."
-                                                } else {
-                                                    "Add via your launcher's Widgets menu (${kind.origin.label} Widget)."
-                                                }
-                                                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                                            }
-                                        ) {
-                                            Text(
-                                                text = "Home",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = previewTokens.accent,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = hostTokens.accent,
-                                        shadowElevation = 0.dp,
-                                        modifier = Modifier.clickable {
-                                            haptics.buttonPress()
-                                            if (replacingWidgetId != null && onReplaceWidget != null) {
-                                                onReplaceWidget(replacingWidgetId, kind, useOriginStyleOnAdd)
-                                            } else if (onAddWidgetToPlacement != null) {
-                                                onAddWidgetToPlacement(kind, useOriginStyleOnAdd, targetPlacement)
-                                            } else {
-                                                onAddWidget(kind, useOriginStyleOnAdd)
-                                            }
-                                        }
-                                    ) {
-                                        Text(
-                                            text = if (replacingWidgetId != null) "Replace" else "+ Add",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = Color.White,
-                                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            // Live Theme Preview Frame
-                            UniversalWidgetCardHost(
-                                renderEdition = previewEdition,
-                                cornerRadiusDp = 18,
-                                selectedBorder = false,
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                UniversalWidgetContent(
-                                    widget = previewInstance,
-                                    renderEdition = previewEdition,
-                                    tokens = previewTokens,
-                                    data = data,
-                                    metrics = metrics,
-                                    onToggleHabitToday = {},
-                                    onToggleTask = {},
-                                    onOpenHabitDetail = {},
-                                    onOpenFocus = {},
-                                    onLogHydration = {},
-                                    onToggleDiscipline = {},
-                                    onOpenHabits = {},
-                                    onOpenGoals = {}
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                color = ink,
+                maxLines = 1,
+                softWrap = false
+            )
         }
-    }
-}
-
-@Composable
-private fun GalleryFilterChip(
-    label: String,
-    selected: Boolean,
-    accent: Color,
-    trackBg: Color,
-    ink: Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) accent else trackBg,
-        shadowElevation = 0.dp,
-        modifier = Modifier.clickable(onClick = onClick)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-            color = if (selected) Color.White else ink,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-        )
     }
 }

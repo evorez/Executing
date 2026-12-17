@@ -175,6 +175,7 @@ import `in`.evorez.executing.ui.components.rememberUniversalCalendarController
 import `in`.evorez.executing.ui.components.rememberUniversalCompactTimelineState
 import `in`.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import `in`.evorez.executing.ui.components.universalCompactTimelineItems
+import `in`.evorez.executing.ui.components.widgets.LocalUniversalWidgetSession
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
@@ -256,7 +257,7 @@ fun LuminaEditionRoot(
     val luminaWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.LUMINA)
     }
-    val luminaBoardData = remember(settings, activeHabits, allHabits, allLogs, focusSessions, trackers, trackerLogs, journalEntries) {
+    val luminaBoardData = remember(settings, activeHabits, allHabits, allLogs, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -265,7 +266,9 @@ fun LuminaEditionRoot(
             focusSessions = focusSessions,
             trackers = trackers,
             trackerLogs = trackerLogs,
-            journalEntries = journalEntries
+            journalEntries = journalEntries,
+            goals = goals.map { it.goal },
+            rankingState = rankingState
         )
     }
     val luminaWidgetCtx = LuminaWidgetHostContext(
@@ -329,7 +332,8 @@ fun LuminaEditionRoot(
 
     val showBottomNav = !showCreateHabit
 
-    BackHandler(enabled = !showCreateHabit && currentTab != LuminaTab.TODAY) {
+    val activeWidgetSession = LocalUniversalWidgetSession.current
+    BackHandler(enabled = activeWidgetSession?.isEditing != true && !showCreateHabit && currentTab != LuminaTab.TODAY) {
         currentTab = LuminaTab.TODAY
     }
 
@@ -923,7 +927,7 @@ private fun LuminaTodayTab(
             LuminaWidgetSlot(
                 ctx = widgetCtx,
                 placement = UniversalWidgetPlacement.HOME_MIDDLE,
-                sectionTitle = "Between UI",
+                sectionTitle = "Inside Feed",
                 lazyListState = listState,
                 showHeaderWhenEmpty = false
             )
@@ -1604,11 +1608,21 @@ private fun LuminaCalendarTab(
             verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
         ) {
             item(key = "lumina_habits_widgets") {
-                Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
+                Column(
+                    modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     LuminaWidgetSlot(
                         ctx = widgetCtx,
                         placement = UniversalWidgetPlacement.HABITS_TOP,
-                        sectionTitle = "Tasks Widgets",
+                        sectionTitle = "Tasks & Habits",
+                        lazyListState = calListState,
+                        showHeaderWhenEmpty = false
+                    )
+                    LuminaWidgetSlot(
+                        ctx = widgetCtx,
+                        placement = UniversalWidgetPlacement.PLANNER_TOP,
+                        sectionTitle = "Planner",
                         lazyListState = calListState,
                         showHeaderWhenEmpty = false
                     )

@@ -162,7 +162,7 @@ fun StatsScreen(
     val statsWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val statsBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries) {
+    val statsBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries, goals) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -172,7 +172,8 @@ fun StatsScreen(
             focusSessions = focusSessions,
             trackers = trackers,
             trackerLogs = trackerLogs,
-            journalEntries = journalEntries
+            journalEntries = journalEntries,
+            goals = goals.map { it.goal }
         )
     }
 

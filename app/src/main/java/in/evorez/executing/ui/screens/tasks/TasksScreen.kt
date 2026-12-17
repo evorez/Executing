@@ -284,7 +284,7 @@ fun TasksScreen(
     val tasksWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val tasksBoardData = remember(settings, activeHabits, allKnownHabits, allLogs, trackers, trackerLogs, journalEntries) {
+    val tasksBoardData = remember(settings, activeHabits, allKnownHabits, allLogs, trackers, trackerLogs, journalEntries, goals) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -292,7 +292,8 @@ fun TasksScreen(
             allLogs = allLogs,
             trackers = trackers,
             trackerLogs = trackerLogs,
-            journalEntries = journalEntries
+            journalEntries = journalEntries,
+            goals = goals.map { it.goal }
         )
     }
     var selectedCategory by remember { mutableStateOf("All") }

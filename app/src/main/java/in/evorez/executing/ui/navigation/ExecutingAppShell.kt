@@ -116,6 +116,11 @@ import `in`.evorez.executing.ui.components.LocalSharedTransitionScope
 import `in`.evorez.executing.ui.components.SafeAreaInsets
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.widgets.LocalUniversalWidgetSession
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetEditSession
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
+import `in`.evorez.executing.ui.components.widgets.UniversalWidgetSessionOverlay
 import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.screens.habits.HabitDetailScreen
 import `in`.evorez.executing.ui.screens.habits.RoutinesScreen
@@ -654,6 +659,57 @@ fun ExecutingAppShell(
                         }
                     }
 
+                    val widgetSession = remember(viewModel) {
+                        UniversalWidgetEditSession(
+                            getSettings = { settingsState.value },
+                            onPersistLayout = { ed, next ->
+                                viewModel.updateSettings { s ->
+                                    UniversalWidgetLayoutStore.encodeForEdition(s, ed, next)
+                                }
+                            },
+                            onUpdateSettings = { transform -> viewModel.updateSettings(transform) }
+                        )
+                    }
+                    LaunchedEffect(liveSettings.appEdition) {
+                        if (widgetSession.isEditing && widgetSession.editingEdition != liveSettings.appEdition) {
+                            widgetSession.cancelEdit()
+                        }
+                    }
+                    BackHandler(enabled = widgetSession.isEditing) {
+                        widgetSession.cancelEdit()
+                    }
+                    val sharedWidgetBoardData = remember(
+                        liveSettings,
+                        liveActiveHabits,
+                        liveAllHabits,
+                        liveAllLogs,
+                        liveAllTasks,
+                        liveAllBlocks,
+                        liveFocusSessions,
+                        liveTrackers,
+                        liveTrackerLogs,
+                        liveJournalEntries,
+                        liveGoals,
+                        liveRankingState,
+                        celebrationToday
+                    ) {
+                        UniversalWidgetBoardData(
+                            settings = liveSettings,
+                            activeHabits = liveActiveHabits,
+                            allHabits = liveAllHabits,
+                            allLogs = liveAllLogs,
+                            allTasks = liveAllTasks,
+                            allBlocks = liveAllBlocks,
+                            focusSessions = liveFocusSessions,
+                            trackers = liveTrackers,
+                            trackerLogs = liveTrackerLogs,
+                            journalEntries = liveJournalEntries,
+                            goals = liveGoals.map { it.goal },
+                            rankingState = liveRankingState,
+                            today = celebrationToday
+                        )
+                    }
+
                     SharedTransitionLayout {
                         CompositionLocalProvider(
                             LocalExecutingColors provides liveColors,
@@ -664,7 +720,8 @@ fun ExecutingAppShell(
                             LocalExecutingBottomClearance provides dynamicBottomClearance,
                             LocalDismissSnackbar provides dismissSnackbar,
                             LocalSharedTransitionScope provides this,
-                            LocalAllowTaskSharedElements provides allowTaskSharedElements
+                            LocalAllowTaskSharedElements provides allowTaskSharedElements,
+                            LocalUniversalWidgetSession provides widgetSession
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1591,6 +1648,14 @@ fun ExecutingAppShell(
                                     }
                                 }
                             }
+
+                            UniversalWidgetSessionOverlay(
+                                session = widgetSession,
+                                settings = liveSettings,
+                                data = sharedWidgetBoardData,
+                                onUpdateSettings = { viewModel.updateSettings(it) },
+                                modifier = Modifier.align(Alignment.TopCenter)
+                            )
                         }
                     }
                     }

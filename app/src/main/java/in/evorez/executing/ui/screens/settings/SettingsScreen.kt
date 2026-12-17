@@ -128,6 +128,14 @@ fun SettingsScreen(
                     }
                     ExecutingHairlineDivider()
                     SettingsSwitchRow(
+                        title = "Lock Widget Layout",
+                        checked = settings.widgetLayoutLocked
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(widgetLayoutLocked = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
                         title = "Tab Labels",
                         checked = settings.showNavLabels
                     ) { v ->

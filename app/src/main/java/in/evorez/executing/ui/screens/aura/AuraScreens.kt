@@ -140,6 +140,7 @@ import `in`.evorez.executing.ui.components.rememberUniversalCalendarController
 import `in`.evorez.executing.ui.components.rememberUniversalCompactTimelineState
 import `in`.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import `in`.evorez.executing.ui.components.universalCompactTimelineItems
+import `in`.evorez.executing.ui.components.widgets.LocalUniversalWidgetSession
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
@@ -266,7 +267,7 @@ fun AuraEditionRoot(
     val widgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.AURA)
     }
-    val boardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries) {
+    val boardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -277,7 +278,9 @@ fun AuraEditionRoot(
             focusSessions = focusSessions,
             trackers = trackers,
             trackerLogs = trackerLogs,
-            journalEntries = journalEntries
+            journalEntries = journalEntries,
+            goals = goals.map { it.goal },
+            rankingState = rankingState
         )
     }
 
@@ -293,7 +296,8 @@ fun AuraEditionRoot(
         }
     }
 
-    BackHandler(enabled = searchOpen || widgetEditMode || currentTab != AuraTab.TODAY) {
+    val activeWidgetSession = LocalUniversalWidgetSession.current
+    BackHandler(enabled = activeWidgetSession?.isEditing != true && (searchOpen || widgetEditMode || currentTab != AuraTab.TODAY)) {
         when {
             searchOpen -> {
                 searchOpen = false
@@ -863,7 +867,7 @@ private fun AuraHomeTab(
             AuraWidgetSlot(
                 ctx = widgetCtx,
                 placement = UniversalWidgetPlacement.HOME_MIDDLE,
-                sectionTitle = "Between UI",
+                sectionTitle = "Inside Feed",
                 lazyListState = listState,
                 showHeaderWhenEmpty = false
             )

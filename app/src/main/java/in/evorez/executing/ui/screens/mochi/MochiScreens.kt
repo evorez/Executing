@@ -155,6 +155,7 @@ import `in`.evorez.executing.ui.components.rememberUniversalCalendarController
 import `in`.evorez.executing.ui.components.rememberUniversalCompactTimelineState
 import `in`.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import `in`.evorez.executing.ui.components.universalCompactTimelineItems
+import `in`.evorez.executing.ui.components.widgets.LocalUniversalWidgetSession
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
@@ -265,7 +266,7 @@ fun MochiEditionRoot(
     val widgetLayout = remember(settings.universalWidgetLayoutsJson, settings.mochiWidgetLayoutJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.MOCHI)
     }
-    val boardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries) {
+    val boardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -275,7 +276,9 @@ fun MochiEditionRoot(
             focusSessions = focusSessions,
             trackers = trackers,
             trackerLogs = trackerLogs,
-            journalEntries = journalEntries
+            journalEntries = journalEntries,
+            goals = goals.map { it.goal },
+            rankingState = rankingState
         )
     }
 
@@ -335,7 +338,8 @@ fun MochiEditionRoot(
 
     val showBottomNav = !showCreateHabit && !showFocusScreen
 
-    BackHandler(enabled = showCreateHabit || showFocusScreen || widgetEditMode || currentTab != MochiTab.HABITS) {
+    val activeWidgetSession = LocalUniversalWidgetSession.current
+    BackHandler(enabled = activeWidgetSession?.isEditing != true && (showCreateHabit || showFocusScreen || widgetEditMode || currentTab != MochiTab.HABITS)) {
         when {
             showCreateHabit -> {
                 showCreateHabit = false
@@ -1000,7 +1004,7 @@ private fun MochiHabitsTab(
                 MochiWidgetSlot(
                     ctx = widgetCtx,
                     placement = UniversalWidgetPlacement.HOME_MIDDLE,
-                    sectionTitle = "Between UI",
+                    sectionTitle = "Inside Feed",
                     lazyListState = listState,
                     showHeaderWhenEmpty = false
                 )

@@ -455,7 +455,7 @@ fun HomeScreen(
     val classicWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val classicBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs, journalEntries) {
+    val classicBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -465,7 +465,9 @@ fun HomeScreen(
             allBlocks = allBlocks,
             trackers = trackers,
             trackerLogs = trackerLogs,
-            journalEntries = journalEntries
+            journalEntries = journalEntries,
+            goals = goals.map { it.goal },
+            rankingState = rankingState
         )
     }
 
@@ -917,7 +919,7 @@ fun HomeScreen(
                     layout = classicWidgetLayout,
                     data = classicBoardData,
                     editMode = widgetEditMode,
-                    sectionTitle = "BETWEEN UI",
+                    sectionTitle = "Inside Feed",
                     lazyListState = homeListState,
                     placement = UniversalWidgetPlacement.HOME_MIDDLE,
                     showHeaderWhenEmpty = false,

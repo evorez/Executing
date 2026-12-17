@@ -182,6 +182,7 @@ import `in`.evorez.executing.ui.components.rememberUniversalCalendarController
 import `in`.evorez.executing.ui.components.rememberUniversalCompactTimelineState
 import `in`.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import `in`.evorez.executing.ui.components.universalCompactTimelineItems
+import `in`.evorez.executing.ui.components.widgets.LocalUniversalWidgetSession
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
@@ -300,7 +301,7 @@ fun VertexEditionRoot(
     val vertexWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.VERTEX)
     }
-    val vertexBoardData = remember(settings, activeHabits, allHabits, allLogs, trackers, trackerLogs, journalEntries) {
+    val vertexBoardData = remember(settings, activeHabits, allHabits, allLogs, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -308,7 +309,9 @@ fun VertexEditionRoot(
             allLogs = allLogs,
             trackers = trackers,
             trackerLogs = trackerLogs,
-            journalEntries = journalEntries
+            journalEntries = journalEntries,
+            goals = goals.map { it.goal },
+            rankingState = rankingState
         )
     }
     val vertexTodayLogs = remember(allLogs, vertexTodayIso) {
@@ -366,7 +369,8 @@ fun VertexEditionRoot(
         }
     )
 
-    BackHandler(enabled = activeSubScreen == VertexSettingsSubScreen.NONE && selectedTab != VertexTab.HOME) {
+    val activeWidgetSession = LocalUniversalWidgetSession.current
+    BackHandler(enabled = activeWidgetSession?.isEditing != true && activeSubScreen == VertexSettingsSubScreen.NONE && selectedTab != VertexTab.HOME) {
         selectedTab = VertexTab.HOME
     }
 
@@ -949,7 +953,7 @@ private fun VertexHomeTab(
             VertexWidgetSlot(
                 ctx = widgetCtx,
                 placement = UniversalWidgetPlacement.HOME_MIDDLE,
-                sectionTitle = "Between UI",
+                sectionTitle = "Inside Feed",
                 lazyListState = listState,
                 showHeaderWhenEmpty = false
             )

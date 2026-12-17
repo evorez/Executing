@@ -153,6 +153,7 @@ import `in`.evorez.executing.ui.components.rememberUniversalCalendarController
 import `in`.evorez.executing.ui.components.rememberUniversalCompactTimelineState
 import `in`.evorez.executing.ui.components.rememberUniversalProfilePhotoController
 import `in`.evorez.executing.ui.components.universalCompactTimelineItems
+import `in`.evorez.executing.ui.components.widgets.LocalUniversalWidgetSession
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
@@ -248,7 +249,7 @@ fun NeonEditionRoot(
     val neonWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.NEON)
     }
-    val neonBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries) {
+    val neonBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -259,7 +260,9 @@ fun NeonEditionRoot(
             focusSessions = focusSessions,
             trackers = trackers,
             trackerLogs = trackerLogs,
-            journalEntries = journalEntries
+            journalEntries = journalEntries,
+            goals = goals.map { it.goal },
+            rankingState = rankingState
         )
     }
     val neonWidgetCtx = NeonWidgetHostContext(
@@ -312,7 +315,8 @@ fun NeonEditionRoot(
         editingHabitId?.let { id -> allHabits.firstOrNull { it.id == id } }
     }
 
-    BackHandler(enabled = showCreateHabit || selectedTab != NeonTab.HOME) {
+    val activeWidgetSession = LocalUniversalWidgetSession.current
+    BackHandler(enabled = activeWidgetSession?.isEditing != true && (showCreateHabit || selectedTab != NeonTab.HOME)) {
         if (showCreateHabit) {
             showCreateHabit = false
             editingHabitId = null
@@ -909,7 +913,7 @@ private fun NeonHomeTab(
             NeonWidgetSlot(
                 ctx = widgetCtx,
                 placement = UniversalWidgetPlacement.HOME_MIDDLE,
-                sectionTitle = "BETWEEN UI",
+                sectionTitle = "Inside Feed",
                 lazyListState = listState,
                 showHeaderWhenEmpty = false
             )

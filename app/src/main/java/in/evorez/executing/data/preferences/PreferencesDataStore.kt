@@ -153,9 +153,13 @@ data class AppSettings(
     val activeFocusLinkedGoalId: Long = -1L,
     val activeFocusLabel: String = "",
     val launcherWidgetTheme: String = "FOLLOW_APP",
-    // Mochi Clay Widgets
+    // Mochi Clay Widgets & Phase 3 Universal Widget Customization
     val showClayWidgets: Boolean = false,
     val widgetCustomizationEnabled: Boolean = false,
+    val savedWidgetPresetsJson: String = "",
+    val widgetFavoriteKinds: Set<String> = emptySet(),
+    val widgetRecentKinds: List<String> = emptyList(),
+    val widgetLayoutLocked: Boolean = false,
     // Project Legacy Phase 01: Streak Engine & disabled Streak Rescue extension point
     val streakRescuedDateIsos: Set<String> = emptySet(),
     val streakHighestObservedDateIso: String = "",
@@ -279,6 +283,10 @@ class PreferencesRepository(private val context: Context) {
         val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
         val SHOW_CLAY_WIDGETS = booleanPreferencesKey("show_clay_widgets")
         val WIDGET_CUSTOMIZATION_ENABLED = booleanPreferencesKey("widget_customization_enabled")
+        val SAVED_WIDGET_PRESETS = stringPreferencesKey("saved_widget_presets_json")
+        val WIDGET_FAVORITE_KINDS = stringPreferencesKey("widget_favorite_kinds")
+        val WIDGET_RECENT_KINDS = stringPreferencesKey("widget_recent_kinds")
+        val WIDGET_LAYOUT_LOCKED = booleanPreferencesKey("widget_layout_locked")
         val STREAK_RESCUED_DATES = stringPreferencesKey("streak_rescued_dates")
         val STREAK_HIGHEST_DATE = stringPreferencesKey("streak_highest_observed_date")
         val STREAK_RESCUE_ENABLED = booleanPreferencesKey("streak_rescue_enabled")
@@ -421,6 +429,16 @@ class PreferencesRepository(private val context: Context) {
             launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP",
             showClayWidgets = p[Keys.SHOW_CLAY_WIDGETS] ?: false,
             widgetCustomizationEnabled = p[Keys.WIDGET_CUSTOMIZATION_ENABLED] ?: false,
+            savedWidgetPresetsJson = p[Keys.SAVED_WIDGET_PRESETS] ?: "",
+            widgetFavoriteKinds = parseStringSet(p[Keys.WIDGET_FAVORITE_KINDS]),
+            widgetRecentKinds = p[Keys.WIDGET_RECENT_KINDS]
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
+                ?.take(12)
+                ?: emptyList(),
+            widgetLayoutLocked = p[Keys.WIDGET_LAYOUT_LOCKED] ?: false,
             streakRescuedDateIsos = parseIsoDateSet(p[Keys.STREAK_RESCUED_DATES]),
             streakHighestObservedDateIso = p[Keys.STREAK_HIGHEST_DATE] ?: "",
             streakRescueEnabled = false, // Disabled in Phase 01 (future rewarded-ad extension point)
@@ -590,6 +608,10 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.LAUNCHER_WIDGET_THEME] = s.launcherWidgetTheme
         p[Keys.SHOW_CLAY_WIDGETS] = s.showClayWidgets
         p[Keys.WIDGET_CUSTOMIZATION_ENABLED] = s.widgetCustomizationEnabled
+        p[Keys.SAVED_WIDGET_PRESETS] = s.savedWidgetPresetsJson
+        p[Keys.WIDGET_FAVORITE_KINDS] = s.widgetFavoriteKinds.sorted().joinToString(",")
+        p[Keys.WIDGET_RECENT_KINDS] = s.widgetRecentKinds.distinct().take(12).joinToString(",")
+        p[Keys.WIDGET_LAYOUT_LOCKED] = s.widgetLayoutLocked
         p[Keys.STREAK_RESCUED_DATES] = s.streakRescuedDateIsos.sorted().joinToString(",")
         p[Keys.STREAK_HIGHEST_DATE] = s.streakHighestObservedDateIso
         p[Keys.STREAK_RESCUE_ENABLED] = false
