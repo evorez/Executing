@@ -1510,6 +1510,120 @@ internal fun UniversalWidgetContent(
     val showTitle = widget.style.showTitle
 
     when (widget.kind) {
+        UniversalWidgetKind.AURA_EXECUTION_SCORE,
+        UniversalWidgetKind.AURA_STAT_TRIO,
+        UniversalWidgetKind.AURA_TOP_PRIORITIES,
+        UniversalWidgetKind.MOCHI_TOP_PRIORITIES,
+        UniversalWidgetKind.AURA_FOCUS_DISCIPLINE -> UniversalWidgetAuraContent(
+            widget = widget,
+            renderEdition = renderEdition,
+            tokens = tokens,
+            data = data,
+            metrics = metrics,
+            compact = compact,
+            expandedTall = expandedTall,
+            showTitle = showTitle,
+            onToggleHabitToday = onToggleHabitToday,
+            onToggleTask = onToggleTask,
+            onOpenHabitDetail = onOpenHabitDetail,
+            onOpenFocus = onOpenFocus,
+            onToggleDiscipline = onToggleDiscipline,
+            onOpenHabits = onOpenHabits
+        )
+
+        UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
+        UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE -> UniversalWidgetAuraTimelineContent(
+            widget = widget,
+            renderEdition = renderEdition,
+            tokens = tokens,
+            data = data,
+            metrics = metrics,
+            compact = compact,
+            expandedTall = expandedTall,
+            showTitle = showTitle,
+            onToggleHabitToday = onToggleHabitToday,
+            onToggleTask = onToggleTask,
+            onOpenHabitDetail = onOpenHabitDetail,
+            onOpenFocus = onOpenFocus,
+            onToggleDiscipline = onToggleDiscipline,
+            onOpenHabits = onOpenHabits
+        )
+
+        UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
+        UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
+        UniversalWidgetKind.MOCHI_STREAK_FLAME,
+        UniversalWidgetKind.MOCHI_QUICK_FOCUS,
+        UniversalWidgetKind.MOCHI_DAILY_PROGRESS,
+        UniversalWidgetKind.MOCHI_HYDRATION_PULSE,
+        UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> UniversalWidgetMochiContent(
+            widget = widget,
+            renderEdition = renderEdition,
+            tokens = tokens,
+            data = data,
+            metrics = metrics,
+            compact = compact,
+            expandedTall = expandedTall,
+            showTitle = showTitle,
+            onOpenFocus = onOpenFocus,
+            onLogHydration = onLogHydration
+        )
+
+        UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
+        UniversalWidgetKind.VERTEX_HERO_RING,
+        UniversalWidgetKind.VERTEX_WEEK_STRIP,
+        UniversalWidgetKind.NEON_WEEK_MATRIX,
+        UniversalWidgetKind.NEON_PROGRESS_BENTO,
+        UniversalWidgetKind.NEON_TELEMETRY_STACK,
+        UniversalWidgetKind.LUMINA_ENERGY_CURVE,
+        UniversalWidgetKind.LUMINA_BEST_TIME,
+        UniversalWidgetKind.LUMINA_SUNRISE_RING -> UniversalWidgetVertexNeonLuminaContent(
+            widget = widget,
+            renderEdition = renderEdition,
+            tokens = tokens,
+            metrics = metrics,
+            compact = compact,
+            showTitle = showTitle
+        )
+
+        UniversalWidgetKind.CLASSIC_QUICK_ACTIONS,
+        UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY,
+        UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
+        UniversalWidgetKind.GOALS_PROGRESS,
+        UniversalWidgetKind.JOURNAL_REFLECTION,
+        UniversalWidgetKind.STREAK_REWARDS_BADGE -> UniversalWidgetClassicGoalsContent(
+            widget = widget,
+            tokens = tokens,
+            data = data,
+            metrics = metrics,
+            compact = compact,
+            expandedTall = expandedTall,
+            showTitle = showTitle,
+            onOpenFocus = onOpenFocus,
+            onLogHydration = onLogHydration,
+            onOpenHabits = onOpenHabits,
+            onOpenGoals = onOpenGoals
+        )
+    }
+}
+
+@Composable
+private fun UniversalWidgetAuraContent(
+    widget: UniversalWidgetInstance,
+    renderEdition: AppEdition,
+    tokens: WidgetSurfaceTokens,
+    data: UniversalWidgetBoardData,
+    metrics: ComputedBoardMetrics,
+    compact: Boolean,
+    expandedTall: Boolean,
+    showTitle: Boolean,
+    onToggleHabitToday: (HabitEntity) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
+    onOpenFocus: () -> Unit,
+    onToggleDiscipline: () -> Unit,
+    onOpenHabits: () -> Unit
+) {
+    when (widget.kind) {
         UniversalWidgetKind.AURA_EXECUTION_SCORE -> {
             val positive = metrics.scoreDelta >= 0
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1803,6 +1917,28 @@ internal fun UniversalWidgetContent(
             }
         }
 
+        else -> Unit
+    }
+}
+
+@Composable
+private fun UniversalWidgetAuraTimelineContent(
+    widget: UniversalWidgetInstance,
+    renderEdition: AppEdition,
+    tokens: WidgetSurfaceTokens,
+    data: UniversalWidgetBoardData,
+    metrics: ComputedBoardMetrics,
+    compact: Boolean,
+    expandedTall: Boolean,
+    showTitle: Boolean,
+    onToggleHabitToday: (HabitEntity) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
+    onOpenFocus: () -> Unit,
+    onToggleDiscipline: () -> Unit,
+    onOpenHabits: () -> Unit
+) {
+    when (widget.kind) {
         UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE -> {
             val daySpan = when {
                 expandedTall -> 4
@@ -2140,6 +2276,24 @@ internal fun UniversalWidgetContent(
             }
         }
 
+        else -> Unit
+    }
+}
+
+@Composable
+private fun UniversalWidgetMochiContent(
+    widget: UniversalWidgetInstance,
+    renderEdition: AppEdition,
+    tokens: WidgetSurfaceTokens,
+    data: UniversalWidgetBoardData,
+    metrics: ComputedBoardMetrics,
+    compact: Boolean,
+    expandedTall: Boolean,
+    showTitle: Boolean,
+    onOpenFocus: () -> Unit,
+    onLogHydration: () -> Unit
+) {
+    when (widget.kind) {
         UniversalWidgetKind.MOCHI_CONSISTENCY_RING -> {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -2380,6 +2534,20 @@ internal fun UniversalWidgetContent(
             }
         }
 
+        else -> Unit
+    }
+}
+
+@Composable
+private fun UniversalWidgetVertexNeonLuminaContent(
+    widget: UniversalWidgetInstance,
+    renderEdition: AppEdition,
+    tokens: WidgetSurfaceTokens,
+    metrics: ComputedBoardMetrics,
+    compact: Boolean,
+    showTitle: Boolean
+) {
+    when (widget.kind) {
         UniversalWidgetKind.VERTEX_EXECUTION_SCORE -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -2573,6 +2741,25 @@ internal fun UniversalWidgetContent(
             }
         }
 
+        else -> Unit
+    }
+}
+
+@Composable
+private fun UniversalWidgetClassicGoalsContent(
+    widget: UniversalWidgetInstance,
+    tokens: WidgetSurfaceTokens,
+    data: UniversalWidgetBoardData,
+    metrics: ComputedBoardMetrics,
+    compact: Boolean,
+    expandedTall: Boolean,
+    showTitle: Boolean,
+    onOpenFocus: () -> Unit,
+    onLogHydration: () -> Unit,
+    onOpenHabits: () -> Unit,
+    onOpenGoals: () -> Unit
+) {
+    when (widget.kind) {
         UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showTitle) {
@@ -2718,6 +2905,7 @@ internal fun UniversalWidgetContent(
                 }
             }
         }
+        else -> Unit
     }
 }
 
