@@ -818,7 +818,7 @@ fun HomeScreen(
                                             log = log,
                                             linkedTracker = linkedTr,
                                             waterCupSizeMl = settings.waterCupSizeMl,
-                                            onToggleBoolean = { onToggleHabit(task, today.toString()) },
+                                            onToggleBoolean = { onToggleHabit(task) },
                                             onQuickIncrement = { delta ->
                                                 phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
                                             },
@@ -1105,7 +1105,7 @@ fun HomeScreen(
                                                             log = todayLogsMap[task.id],
                                                             linkedTracker = linkedTr,
                                                             waterCupSizeMl = settings.waterCupSizeMl,
-                                                            onToggleBoolean = { onToggleHabit(task, today.toString()) },
+                                                            onToggleBoolean = { onToggleHabit(task) },
                                                             onQuickIncrement = { delta ->
                                                                 phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
                                                             },
