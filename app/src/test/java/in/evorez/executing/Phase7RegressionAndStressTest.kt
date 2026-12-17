@@ -196,7 +196,7 @@ class Phase7RegressionAndStressTest {
             assertThat(instance).isNotNull()
         }
         assertThat(UniversalWidgetKind.entries).hasSize(29)
-        assertThat(LauncherWidgetMetadata.all()).hasSize(29)
+        assertThat(LauncherWidgetMetadata.allSpecs()).hasSize(29)
         assertThat(LauncherWidgetBindingStore.allReceiverClasses()).hasSize(10)
     }
 

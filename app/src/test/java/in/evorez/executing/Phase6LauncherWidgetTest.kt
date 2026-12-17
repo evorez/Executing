@@ -460,8 +460,8 @@ class Phase6LauncherWidgetTest {
         assertThat(remaining).isEqualTo(23 * 60)
         assertThat(FocusTimerEngine.formatMmSs(remaining)).isEqualTo("23:00")
 
-        val mondaySettings = AppSettings(firstDayOfWeek = "MONDAY")
-        val sundaySettings = AppSettings(firstDayOfWeek = "SUNDAY")
+        val mondaySettings = AppSettings(weekStartDay = 1)
+        val sundaySettings = AppSettings(weekStartDay = 7)
         assertThat(mondaySettings.resolvedFirstDayOfWeek()).isEqualTo(DayOfWeek.MONDAY)
         assertThat(sundaySettings.resolvedFirstDayOfWeek()).isEqualTo(DayOfWeek.SUNDAY)
 
