@@ -431,41 +431,46 @@ object SmartPasteParser {
             changed = false
             guard++
 
-            markdownCheckboxRegex.matchEntire(working)?.let { m ->
-                val marker = m.groupValues[1]
+            val mdMatch = markdownCheckboxRegex.matchEntire(working)
+            if (mdMatch != null) {
+                val marker = mdMatch.groupValues[1]
                 if (marker.equals("x", ignoreCase = true) || marker == "✓" || marker == "✔") {
                     wasCompleted = true
                 }
-                working = m.groupValues[2].trim()
+                working = mdMatch.groupValues[2].trim()
                 kind = LineKind.CHECKLIST
                 changed = true
                 continue
             }
 
-            unicodeCheckboxDoneRegex.matchEntire(working)?.let { m ->
+            val uniDoneMatch = unicodeCheckboxDoneRegex.matchEntire(working)
+            if (uniDoneMatch != null) {
                 wasCompleted = true
-                working = m.groupValues[1].trim()
+                working = uniDoneMatch.groupValues[1].trim()
                 kind = LineKind.CHECKLIST
                 changed = true
                 continue
             }
 
-            unicodeCheckboxPendingRegex.matchEntire(working)?.let { m ->
-                working = m.groupValues[1].trim()
+            val uniPendMatch = unicodeCheckboxPendingRegex.matchEntire(working)
+            if (uniPendMatch != null) {
+                working = uniPendMatch.groupValues[1].trim()
                 kind = LineKind.CHECKLIST
                 changed = true
                 continue
             }
 
-            numberedListRegex.matchEntire(working)?.let { m ->
-                working = m.groupValues[3].trim()
+            val numMatch = numberedListRegex.matchEntire(working)
+            if (numMatch != null) {
+                working = numMatch.groupValues[3].trim()
                 if (kind == LineKind.PLAIN) kind = LineKind.STRUCTURED
                 changed = true
                 continue
             }
 
-            bulletListRegex.matchEntire(working)?.let { m ->
-                working = m.groupValues[1].trim()
+            val bulletMatch = bulletListRegex.matchEntire(working)
+            if (bulletMatch != null) {
+                working = bulletMatch.groupValues[1].trim()
                 if (kind == LineKind.PLAIN) kind = LineKind.STRUCTURED
                 changed = true
                 continue

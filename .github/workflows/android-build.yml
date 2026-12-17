@@ -196,6 +196,8 @@ jobs:
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SIGNING_CONFIGURED: ${{ steps.signing_check.outputs.signing_configured }}
+          MISSING_SECRETS: ${{ steps.signing_check.outputs.missing_secrets }}
         run: |
           python3 - <<'PY'
           import glob, hashlib, os, json, urllib.request, xml.etree.ElementTree as ET
@@ -262,7 +264,7 @@ jobs:
           summary = (
               f"### Release Candidate Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
               f"- Run URL: https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n"
-              f"- Signing status: `{meta.get('SIGNED_STATUS', 'unknown')}` (missing secrets: `{meta.get('MISSING_SECRETS', 'none')}`)\n"
+              f"- Signing configured: `{os.environ.get('SIGNING_CONFIGURED', 'unknown')}` | status: `{meta.get('SIGNED_STATUS', 'unknown')}` | missing secrets: `{os.environ.get('MISSING_SECRETS', meta.get('MISSING_SECRETS', 'unknown'))}`\n"
               f"- Debug unit tests (`testDebugUnitTest`): **{dt}** total (failures: {df}, errors: {de}, skipped: {ds})\n"
               f"- Release unit tests (`testReleaseUnitTest`, {rel_test_status}): **{rt}** total (failures: {rf}, errors: {re_}, skipped: {rs})\n"
               f"- Android Lint (`lintRelease`): **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
