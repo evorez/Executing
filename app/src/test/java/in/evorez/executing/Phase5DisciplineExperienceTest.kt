@@ -51,6 +51,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneOffset
@@ -177,7 +178,7 @@ class Phase5DisciplineExperienceTest {
         val afterBreak = DisciplineRankingEngine.evaluate(
             habits = listOf(habit),
             logs = logs,
-            persistedUnlockRecords = earned.reconciledRecords,
+            persistedRawRecords = earned.reconciledRecords,
             today = today
         )
         assertThat(afterBreak.state.highestEarnedRank).isEqualTo(DisciplineRank.DISCIPLINED)
@@ -187,7 +188,7 @@ class Phase5DisciplineExperienceTest {
         val afterUndo = DisciplineRankingEngine.evaluate(
             habits = listOf(habit),
             logs = reducedLogs,
-            persistedUnlockRecords = earned.reconciledRecords,
+            persistedRawRecords = earned.reconciledRecords,
             today = today
         )
         assertThat(afterUndo.state.highestEarnedRank).isEqualTo(DisciplineRank.UNRANKED)
@@ -214,7 +215,7 @@ class Phase5DisciplineExperienceTest {
 
         val logs = listOf(
             HabitLogEntity(habitId = 7L, dateIso = "2026-04-06", state = HabitDayState.COMPLETED, recordedValue = 5.0),
-            HabitLogEntity(habitId = 7L, dateIso = "2026-04-07", state = HabitDayState.PARTIAL, recordedValue = 2.0),
+            HabitLogEntity(habitId = 7L, dateIso = "2026-04-07", state = HabitDayState.PARTIALLY_COMPLETED, recordedValue = 2.0),
             // 2026-04-08 (Wed): MISSED (no log)
             HabitLogEntity(habitId = 7L, dateIso = "2026-04-09", state = HabitDayState.INTENTIONALLY_SKIPPED),
             // 2026-04-10 (Fri): RESCUED via policy below
@@ -229,6 +230,12 @@ class Phase5DisciplineExperienceTest {
 
         val enabledRescue = object : StreakRescuePolicy {
             override val isEnabled: Boolean = true
+            override fun canRescueDate(
+                date: LocalDate,
+                today: LocalDate,
+                rescuedDates: Set<LocalDate>,
+                genuineQualifyingDates: Set<LocalDate>
+            ): Boolean = true
         }
 
         val summary = StreakIntelligenceEngine.analyze(
@@ -301,16 +308,16 @@ class Phase5DisciplineExperienceTest {
             entitlementState = EntitlementResolver.resolve(emptyList(), nowMillis = now),
             nowMillis = now
         )
-        db.rewardRecordDao().upsertAll(initialRecords)
+        db.rewardDao().upsertAll(initialRecords)
 
-        val prodRepo = ExecutingRepository(db, FixedExecutingClock(now))
+        val prodRepo = ExecutingRepository(db, FixedExecutingClock(Instant.ofEpochMilli(now)))
         val prodClaim = prodRepo.claimTemporaryPremiumReward(
             rewardId = RewardRegistry.REWARD_120D_PREMIUM_LITE,
             entitlementAuthority = ProductionEntitlementAuthority,
             verificationProvider = ProductionRewardVerificationProvider
         )
         assertThat(prodClaim).isInstanceOf(RewardClaimResult.PendingVerification::class.java)
-        val prodEnt = EntitlementResolver.resolve(db.rewardRecordDao().getAllRewards(), nowMillis = now)
+        val prodEnt = EntitlementResolver.resolve(db.rewardDao().getAllRewards(), nowMillis = now)
         assertThat(prodEnt.effectiveTier).isEqualTo(AccessTier.FREE)
 
         val trustedVerifier = object : RewardVerificationProvider {
@@ -337,9 +344,9 @@ class Phase5DisciplineExperienceTest {
             }
         }
 
-        db.rewardRecordDao().upsertAll(initialRecords)
+        db.rewardDao().upsertAll(initialRecords)
         val consumed = linkedSetOf<String>()
-        val trustedRepo = ExecutingRepository(db, FixedExecutingClock(now))
+        val trustedRepo = ExecutingRepository(db, FixedExecutingClock(Instant.ofEpochMilli(now)))
         val firstClaim = trustedRepo.claimTemporaryPremiumReward(
             rewardId = RewardRegistry.REWARD_120D_PREMIUM_LITE,
             consumedRewardClaims = consumed,
@@ -358,14 +365,14 @@ class Phase5DisciplineExperienceTest {
         assertThat(duplicateClaim).isInstanceOf(RewardClaimResult.AlreadyClaimed::class.java)
 
         val activeEnt = EntitlementResolver.resolve(
-            db.rewardRecordDao().getAllRewards(),
+            db.rewardDao().getAllRewards(),
             authority = trustedAuthority,
             nowMillis = now + 5 * EntitlementResolver.MILLIS_PER_DAY
         )
         assertThat(activeEnt.effectiveTier).isEqualTo(AccessTier.PREMIUM_LITE)
 
         val expiredRecords = RewardsEngine.reconcileRecords(
-            existingRecords = db.rewardRecordDao().getAllRewards(),
+            existingRecords = db.rewardDao().getAllRewards(),
             rankingState = ranking,
             entitlementState = EntitlementResolver.resolve(emptyList()),
             consumedRewardClaims = consumed,
@@ -539,7 +546,7 @@ class Phase5DisciplineExperienceTest {
         val today = LocalDate.of(2026, 6, 1)
         val habit = dailyHabit(startDate = today.minusDays(400))
         val eval365 = DisciplineRankingEngine.evaluate(listOf(habit), completedLogs(1L, today, 365), today = today).state
-        val records365 = RewardsEngine.reconcileRecords(emptyList(), eval365, EntitlementResolver.resolve(emptyList()), 10_000L)
+        val records365 = RewardsEngine.reconcileRecords(emptyList(), eval365, EntitlementResolver.resolve(emptyList()), nowMillis = 10_000L)
         val snap365 = RewardsEngine.buildSnapshot(records365, 10_000L)
 
         val enabledHeader = RankHeaderDisplayModel.from(eval365, snap365, maxAuraEnabled = true)
