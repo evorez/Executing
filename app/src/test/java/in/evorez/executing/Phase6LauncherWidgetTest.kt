@@ -16,13 +16,13 @@ import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.FixedExecutingClock
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
-import `in`.evorez.executing.domain.model.LinkResolutionStrategy
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import `in`.evorez.executing.widget.AuraGalleryWidgetReceiver
 import `in`.evorez.executing.widget.ClassicGalleryWidgetReceiver
@@ -377,7 +377,7 @@ class Phase6LauncherWidgetTest {
         }
 
         val emblem = LauncherWidgetVisualRenderer.renderRankEmblemBitmap(
-            rank = DisciplineRank.EXECUTOR,
+            rank = DisciplineRank.THE_EXECUTOR,
             showMaxAura = true,
             sizePx = 128
         )
@@ -411,7 +411,7 @@ class Phase6LauncherWidgetTest {
                 dailyTarget = 2.5,
                 minScale = 0.0,
                 maxScale = 6.0,
-                stepSize = 0.25,
+                step = 0.25,
                 isEnabled = true
             )
         )
@@ -425,7 +425,7 @@ class Phase6LauncherWidgetTest {
                 linkedTrackerId = waterTrackerId
             )
         )
-        repo.linkHabitToTracker(waterHabitId, waterTrackerId, LinkResolutionStrategy.PREFER_HIGHER, today.toString(), 250)
+        repo.linkHabitToTracker(waterHabitId, waterTrackerId, LinkResolutionStrategy.USE_HIGHER_VALUE, today.toString(), 250)
 
         val tracker = db.personalTrackerDao().getTracker(waterTrackerId)!!
         val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, waterCupSizeMl = 500)
@@ -453,7 +453,7 @@ class Phase6LauncherWidgetTest {
             isRunning = true,
             startEpochMs = 10_000L,
             accumulatedMs = 60_000L,
-            nowMillis = 70_000L
+            nowEpochMs = 70_000L
         )
         assertThat(elapsed).isEqualTo(120_000L)
         val remaining = FocusTimerEngine.computeRemainingSeconds(FocusModeType.POMODORO, 25 * 60, elapsed)
