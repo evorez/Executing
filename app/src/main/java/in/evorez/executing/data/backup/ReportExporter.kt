@@ -33,6 +33,11 @@ data class ExecutionReportData(
 object ReportExporter {
 
     fun generatePngReportUri(context: Context, data: ExecutionReportData): Uri {
+        val file = generatePngReportFile(context, data)
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }
+
+    internal fun generatePngReportFile(context: Context, data: ExecutionReportData): File {
         val width = 1080
         val height = 1350
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -138,13 +143,18 @@ object ReportExporter {
                 out.flush()
             }
             cleanupOldReports(dir = dir, keepFile = file)
-            return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            return file
         } finally {
             bitmap.recycle()
         }
     }
 
     fun generatePdfReportUri(context: Context, data: ExecutionReportData): Uri {
+        val file = generatePdfReportFile(context, data)
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }
+
+    internal fun generatePdfReportFile(context: Context, data: ExecutionReportData): File {
         val pdf = PdfDocument()
         val pageInfo = PdfDocument.PageInfo.Builder(595, 842, 1).create()
         val page = pdf.startPage(pageInfo)
@@ -216,10 +226,10 @@ object ReportExporter {
                 out.flush()
             }
             cleanupOldReports(dir = dir, keepFile = file)
+            return file
         } finally {
             pdf.close()
         }
-        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
     private const val REPORT_FILE_PREFIX = "executing_report_"

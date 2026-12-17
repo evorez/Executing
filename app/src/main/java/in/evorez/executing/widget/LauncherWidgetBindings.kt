@@ -326,6 +326,11 @@ object LauncherWidgetBindingStore {
     }
 }
 
+private val widgetPinnedJson = Json {
+    ignoreUnknownKeys = true
+    encodeDefaults = true
+}
+
 class LauncherWidgetPinnedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val appWidgetId = intent.getIntExtra(
@@ -334,7 +339,7 @@ class LauncherWidgetPinnedReceiver : BroadcastReceiver() {
         )
         val configJson = intent.getStringExtra(EXTRA_PIN_CONFIG_JSON)
         val decodedConfig = configJson?.let {
-            runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<LauncherWidgetConfig>(it) }.getOrNull()
+            runCatching { widgetPinnedJson.decodeFromString<LauncherWidgetConfig>(it) }.getOrNull()
         }
         val kindRaw = intent.getStringExtra(EXTRA_PIN_KIND)
         val themeKey = intent.getStringExtra(EXTRA_PIN_THEME) ?: LauncherWidgetBindingStore.THEME_ORIGIN
@@ -396,7 +401,7 @@ fun requestPinConfiguredLauncherWidget(
         context,
         LauncherWidgetBindingStore.receiverClassForOrigin(edition)
     )
-    val encodedConfig = Json { encodeDefaults = true }.encodeToString(normalized)
+    val encodedConfig = widgetPinnedJson.encodeToString(normalized)
     val callbackIntent = Intent(context, LauncherWidgetPinnedReceiver::class.java).apply {
         putExtra(LauncherWidgetPinnedReceiver.EXTRA_PIN_KIND, normalized.kind.name)
         putExtra(LauncherWidgetPinnedReceiver.EXTRA_PIN_THEME, normalized.themeKey)

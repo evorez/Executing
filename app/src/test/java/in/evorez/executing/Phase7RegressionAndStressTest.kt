@@ -220,13 +220,14 @@ class Phase7RegressionAndStressTest {
         )
 
         repeat(7) { idx ->
-            val uri = if (idx % 2 == 0) {
-                ReportExporter.generatePngReportUri(context, data)
+            val file = if (idx % 2 == 0) {
+                ReportExporter.generatePngReportFile(context, data)
             } else {
-                ReportExporter.generatePdfReportUri(context, data)
+                ReportExporter.generatePdfReportFile(context, data)
             }
-            assertThat(uri.toString()).isNotEmpty()
-            Thread.sleep(5)
+            assertThat(file.exists()).isTrue()
+            assertThat(file.length()).isGreaterThan(0L)
+            Thread.sleep(15)
         }
 
         val remainingReports = reportsDir.listFiles { f ->

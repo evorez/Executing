@@ -444,7 +444,7 @@ class Phase6LauncherWidgetTest {
 
         val syncedHabitLog = db.habitLogDao().getLog(waterHabitId, today.toString())
         assertThat(syncedHabitLog?.recordedValue).isWithin(0.001).of(0.5)
-        assertThat(syncedHabitLog?.state).isEqualTo(HabitDayState.PENDING)
+        assertThat(syncedHabitLog?.state).isEqualTo(HabitDayState.PARTIALLY_COMPLETED)
     }
 
     @Test
