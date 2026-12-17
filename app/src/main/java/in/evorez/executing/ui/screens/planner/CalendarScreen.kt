@@ -81,6 +81,7 @@ import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
+import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
@@ -790,8 +791,8 @@ fun CalendarScreen(
                                 .padding(horizontal = 16.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val focusMinutes = ExecutionStatsCalculator.summarizeFocus(selFocus).totalMinutes
                             Text(
-                                val focusMinutes = ExecutionStatsCalculator.summarizeFocus(selFocus).totalMinutes
                                 text = "Focus ${focusMinutes}m · Trackers $selTrackerLogsSize · Notes $selJournalsSize",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.textSecondary
