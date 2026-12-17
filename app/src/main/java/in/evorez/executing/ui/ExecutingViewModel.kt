@@ -106,6 +106,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _currentDate = MutableStateFlow(clock.today())
     val currentDate: StateFlow<LocalDate> = _currentDate.asStateFlow()
+    private val _nowMillis = MutableStateFlow(clock.nowMillis())
+    private var lastObservedZoneId: java.time.ZoneId = clock.zoneId()
 
     val loadedSettings: StateFlow<AppSettings?> = prefs.settingsFlow
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -182,8 +184,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     val entitlementState: StateFlow<EntitlementState> = combine(
         rewardRecords,
-        currentDate
-    ) { records, _ ->
+        currentDate,
+        _nowMillis
+    ) { records, _, nowMs ->
         EntitlementResolver.resolve(
             rewardRecords = records,
             billingSnapshot = PlayBillingEntitlementSnapshot(),
@@ -192,13 +195,23 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 enforceThemeLocks = false
             ),
             authority = ProductionEntitlementAuthority,
-            nowMillis = clock.nowMillis()
+            nowMillis = nowMs
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntitlementState())
 
-    val rewardsSnapshot: StateFlow<RewardsEngineSnapshot> = rewardRecords
-        .map { records -> RewardsEngine.buildSnapshot(records, clock.nowMillis()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
+    val rewardsSnapshot: StateFlow<RewardsEngineSnapshot> = combine(
+        rewardRecords,
+        _nowMillis
+    ) { records, nowMs ->
+        RewardsEngine.buildSnapshot(records, nowMs)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
+
+    val isMaxAuraActive: StateFlow<Boolean> = combine(
+        rewardsSnapshot,
+        settings
+    ) { snapshot, currentSettings ->
+        snapshot.hasMaxAuraHolderCosmetic && currentSettings.maxAuraEnabled
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     val streakIntelligence: StateFlow<StreakIntelligenceSummary> = combine(
         allHabits,
@@ -346,6 +359,17 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setMaxAuraEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            if (!rewardsSnapshot.value.hasMaxAuraHolderCosmetic) {
+                _messages.tryEmit("Earn 365 genuine qualifying days to unlock Max Aura.")
+                return@launch
+            }
+            prefs.setMaxAuraEnabled(enabled)
+            _messages.tryEmit(if (enabled) "Max Aura visual treatment enabled." else "Max Aura visual treatment paused.")
+        }
+    }
+
     fun claimReward(rewardId: String) {
         viewModelScope.launch {
             val consumed = loadedSettings.value?.consumedRewardClaims ?: emptySet()
@@ -383,8 +407,11 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun refreshCurrentDate() {
+        _nowMillis.value = clock.nowMillis()
+        val observedZone = clock.zoneId()
         val observedToday = clock.today()
-        if (observedToday != _currentDate.value) {
+        if (observedToday != _currentDate.value || observedZone != lastObservedZoneId) {
+            lastObservedZoneId = observedZone
             _currentDate.value = observedToday
             refreshPlatform()
         }

@@ -50,6 +50,8 @@ import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
 import `in`.evorez.executing.ui.components.pressScale
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
@@ -89,6 +91,16 @@ fun SettingsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item(key = "profile_rank_badge_strip") {
+                val p4 = LocalPhase4Actions.current
+                ProfileFeaturedBadgeStrip(
+                    highestRank = p4?.highestEarnedRank ?: `in`.evorez.executing.domain.engine.DisciplineRank.UNRANKED,
+                    featuredRank = p4?.featuredBadgeRank,
+                    maxAuraActive = p4?.isMaxAuraActive == true,
+                    onClick = onOpenRanksAndRewards
+                )
+            }
+
             item(key = "appearance_group") {
                 SettingsGroupLabel("APPEARANCE")
                 Spacer(modifier = Modifier.height(6.dp))

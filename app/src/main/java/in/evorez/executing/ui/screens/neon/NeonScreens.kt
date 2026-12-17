@@ -143,6 +143,8 @@ import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalDismissSnackbar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
+import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
 import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.UniversalCalendarStyle
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
@@ -3418,85 +3420,101 @@ private fun NeonProfileTab(
     ) {
         // Cyberpunk Identity Hero Card
         item(key = "neon_profile_identity") {
-            NeonGlassCard(
-                cornerRadius = 20.dp,
-                borderBrush = Brush.horizontalGradient(listOf(palette.cyan, palette.magenta))
-            ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    NeonCyberCityHeaderArt(modifier = Modifier.matchParentSize())
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        val avatarShape = CyberChamferShape(cutDp = 12.dp, topLeftCut = true, topRightCut = false, bottomRightCut = true, bottomLeftCut = false)
-                        Box(
+            val neonPhase4 = LocalPhase4Actions.current
+            val neonMaxAura = neonPhase4?.isMaxAuraActive == true
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                NeonGlassCard(
+                    cornerRadius = 20.dp,
+                    borderBrush = Brush.horizontalGradient(listOf(palette.cyan, palette.magenta))
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        NeonCyberCityHeaderArt(modifier = Modifier.matchParentSize())
+                        Row(
                             modifier = Modifier
-                                .size(76.dp)
-                                .clip(avatarShape)
-                                .border(
-                                    width = 2.dp,
-                                    brush = Brush.linearGradient(listOf(palette.cyan, palette.magenta)),
-                                    shape = avatarShape
-                                )
-                                .clickable {
-                                    haptics.buttonPress()
-                                    neonPhotoController.openActionMenu()
-                                }
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            val bmp = avatarBitmap
-                            if (bmp != null) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = "Profile photo",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                NeonCyberExecutorAvatar()
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.clickable { showEditName = true }
+                            val avatarShape = CyberChamferShape(cutDp = 12.dp, topLeftCut = true, topRightCut = false, bottomRightCut = true, bottomLeftCut = false)
+                            MaxAuraAvatarFrame(
+                                enabled = neonMaxAura,
+                                size = 76.dp
                             ) {
-                                Text(
-                                    text = settings.userName.ifBlank { "Executor" },
-                                    fontFamily = ExecutingFonts.ManropeFamily,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 20.sp,
-                                    color = palette.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.cyan, modifier = Modifier.size(16.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(76.dp)
+                                        .clip(avatarShape)
+                                        .border(
+                                            width = 2.dp,
+                                            brush = Brush.linearGradient(listOf(palette.cyan, palette.magenta)),
+                                            shape = avatarShape
+                                        )
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            neonPhotoController.openActionMenu()
+                                        }
+                                ) {
+                                    val bmp = avatarBitmap
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp.asImageBitmap(),
+                                            contentDescription = "Profile photo",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    } else {
+                                        NeonCyberExecutorAvatar()
+                                    }
+                                }
                             }
-                            Text(
-                                text = "Build · Execute · Stay Locked In",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.inkSecondary
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                NeonBadgeChip(
-                                    text = "${currentBestStreak}D STREAK",
-                                    accent = palette.flameOrange
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.clickable { showEditName = true }
+                                ) {
+                                    Text(
+                                        text = settings.userName.ifBlank { "Executor" },
+                                        fontFamily = ExecutingFonts.ManropeFamily,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 20.sp,
+                                        color = palette.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.cyan, modifier = Modifier.size(16.dp))
+                                }
+                                Text(
+                                    text = "Build · Execute · Stay Locked In",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = palette.inkSecondary
                                 )
-                                NeonBadgeChip(
-                                    text = "${totalFocusMinutes / 60}H ${totalFocusMinutes % 60}M FOCUS",
-                                    accent = palette.lime
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    NeonBadgeChip(
+                                        text = "${currentBestStreak}D STREAK",
+                                        accent = palette.flameOrange
+                                    )
+                                    NeonBadgeChip(
+                                        text = "${totalFocusMinutes / 60}H ${totalFocusMinutes % 60}M FOCUS",
+                                        accent = palette.lime
+                                    )
+                                }
                             }
                         }
                     }
                 }
+
+                ProfileFeaturedBadgeStrip(
+                    highestRank = neonPhase4?.highestEarnedRank ?: `in`.evorez.executing.domain.engine.DisciplineRank.UNRANKED,
+                    featuredRank = neonPhase4?.featuredBadgeRank,
+                    maxAuraActive = neonMaxAura,
+                    onClick = onOpenRanksAndRewards
+                )
             }
         }
 

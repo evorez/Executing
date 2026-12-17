@@ -12,6 +12,7 @@ import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.RewardRecordEntity
+import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.domain.engine.DisciplineRank
@@ -21,6 +22,7 @@ import `in`.evorez.executing.domain.engine.EntitlementAuthority
 import `in`.evorez.executing.domain.engine.EntitlementGrant
 import `in`.evorez.executing.domain.engine.EntitlementResolver
 import `in`.evorez.executing.domain.engine.EntitlementSourceType
+import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.FixedExecutingClock
 import `in`.evorez.executing.domain.engine.ProductionEntitlementAuthority
 import `in`.evorez.executing.domain.engine.ProductionRewardVerificationProvider
@@ -34,6 +36,7 @@ import `in`.evorez.executing.domain.engine.StreakDayStatus
 import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
 import `in`.evorez.executing.domain.engine.StreakRescuePolicy
 import `in`.evorez.executing.domain.model.AccessTier
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
@@ -51,6 +54,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneOffset
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 class Phase5DisciplineExperienceTest {
@@ -465,5 +469,153 @@ class Phase5DisciplineExperienceTest {
         val generated = reportDir.listFiles()?.firstOrNull { it.name.startsWith("executing_rank_rank_6_sovereign_square_") }
         assertThat(generated).isNotNull()
         assertThat(generated!!.length()).isGreaterThan(0L)
+    }
+
+    @Test
+    fun `phase 5k calendar respects weekStartDay, preserves today completion, separates pre-start days, and aligns consistency`() {
+        assertThat(AppSettings(weekStartDay = 1).resolvedFirstDayOfWeek(Locale.US)).isEqualTo(DayOfWeek.MONDAY)
+        assertThat(AppSettings(weekStartDay = 7).resolvedFirstDayOfWeek(Locale.UK)).isEqualTo(DayOfWeek.SUNDAY)
+        assertThat(AppSettings(weekStartDay = 0).resolvedFirstDayOfWeek(Locale.US)).isEqualTo(DayOfWeek.SUNDAY)
+        assertThat(AppSettings(weekStartDay = 0).resolvedFirstDayOfWeek(Locale.UK)).isEqualTo(DayOfWeek.MONDAY)
+
+        // Registration starts April 10; today April 14 is completed.
+        val today = LocalDate.of(2026, 4, 14)
+        val start = LocalDate.of(2026, 4, 10)
+        val habit = dailyHabit(startDate = start)
+        val logs = listOf(
+            HabitLogEntity(habitId = 1L, dateIso = "2026-04-10", state = HabitDayState.COMPLETED, recordedValue = 1.0),
+            HabitLogEntity(habitId = 1L, dateIso = "2026-04-11", state = HabitDayState.COMPLETED, recordedValue = 1.0),
+            // 2026-04-12 missed, 2026-04-13 missed
+            HabitLogEntity(habitId = 1L, dateIso = "2026-04-14", state = HabitDayState.COMPLETED, recordedValue = 1.0)
+        )
+
+        val summary = StreakIntelligenceEngine.analyze(
+            habits = listOf(habit),
+            logs = logs,
+            selectedMonth = YearMonth.of(2026, 4),
+            today = today
+        )
+        val byIso = summary.currentMonthCalendar.days.associateBy { it.dateIso }
+
+        // Pre-registration date (April 5) must never be flagged as MISSED
+        assertThat(byIso["2026-04-05"]?.isBeforeUserHistory).isTrue()
+        assertThat(byIso["2026-04-05"]?.status).isNotEqualTo(StreakDayStatus.MISSED)
+
+        // Today completed keeps COMPLETED status while isToday flag stays true
+        assertThat(byIso["2026-04-14"]?.isToday).isTrue()
+        assertThat(byIso["2026-04-14"]?.status).isEqualTo(StreakDayStatus.COMPLETED)
+
+        // Sunday-first grid for April 2026 (April 1 = Wed -> 3 leading blanks vs 2 for Monday-first)
+        val sundayGrid = StreakIntelligenceEngine.buildMonthGrid(summary.currentMonthCalendar, DayOfWeek.SUNDAY)
+        assertThat(sundayGrid[0]).isNull()
+        assertThat(sundayGrid[1]).isNull()
+        assertThat(sundayGrid[2]).isNull()
+        assertThat(sundayGrid[3]?.dateIso).isEqualTo("2026-04-01")
+
+        // Consistency alignment with ExecutionStatsCalculator(includePendingAsScheduled = false)
+        val expectedHabitRate = ExecutionStatsCalculator.summarizeRange(
+            habits = listOf(habit),
+            logs = logs,
+            startDate = LocalDate.of(2026, 4, 1),
+            endDate = today,
+            today = today,
+            includePendingAsScheduled = false
+        ).ratePercent
+        assertThat(summary.currentMonthCalendar.habitConsistencyPercent).isEqualTo(expectedHabitRate)
+        assertThat(summary.currentMonthCalendar.consistencyPercent).isEqualTo(60)
+    }
+
+    @Test
+    fun `phase 5k max aura toggle, reward durations, share guard, and cache cleanup work as expected`() = runBlocking {
+        // Exact temporary Premium pass durations
+        assertThat(RewardRegistry.findById(RewardRegistry.REWARD_30D_FULL_PREMIUM)?.durationDays).isEqualTo(7)
+        assertThat(RewardRegistry.findById(RewardRegistry.REWARD_120D_PREMIUM_LITE)?.durationDays).isEqualTo(14)
+        assertThat(RewardRegistry.findById(RewardRegistry.REWARD_120D_PREMIUM_LITE)?.entitlementTier).isEqualTo(AccessTier.PREMIUM_LITE)
+        assertThat(RewardRegistry.findById(RewardRegistry.REWARD_180D_FULL_PREMIUM)?.durationDays).isEqualTo(14)
+        assertThat(RewardRegistry.findById(RewardRegistry.REWARD_180D_FULL_PREMIUM)?.entitlementTier).isEqualTo(AccessTier.FULL_PREMIUM)
+        assertThat(RewardRegistry.findById(RewardRegistry.REWARD_365D_FULL_PREMIUM)?.durationDays).isEqualTo(30)
+
+        // Max Aura toggle respects eligibility + user preference
+        val today = LocalDate.of(2026, 6, 1)
+        val habit = dailyHabit(startDate = today.minusDays(400))
+        val eval365 = DisciplineRankingEngine.evaluate(listOf(habit), completedLogs(1L, today, 365), today = today).state
+        val records365 = RewardsEngine.reconcileRecords(emptyList(), eval365, EntitlementResolver.resolve(emptyList()), 10_000L)
+        val snap365 = RewardsEngine.buildSnapshot(records365, 10_000L)
+
+        val enabledHeader = RankHeaderDisplayModel.from(eval365, snap365, maxAuraEnabled = true)
+        val disabledHeader = RankHeaderDisplayModel.from(eval365, snap365, maxAuraEnabled = false)
+        assertThat(enabledHeader.hasMaxAuraHolder).isTrue()
+        assertThat(disabledHeader.hasMaxAuraHolder).isFalse()
+
+        // Locked/unranked badges cannot be shared as earned
+        assertThat(
+            AchievementShareCardGenerator.canShareAsEarned(
+                DisciplineRank.UNRANKED,
+                setOf(DisciplineRank.INITIATE)
+            )
+        ).isFalse()
+        assertThat(
+            AchievementShareCardGenerator.canShareAsEarned(
+                DisciplineRank.THE_EXECUTOR,
+                setOf(DisciplineRank.INITIATE)
+            )
+        ).isFalse()
+
+        var rejectedUnranked = false
+        try {
+            AchievementShareCardGenerator.generatePngShareUri(
+                context = context,
+                data = AchievementShareCardData(
+                    rank = DisciplineRank.UNRANKED,
+                    currentStreakDays = 0,
+                    genuineQualifyingDays = 0,
+                    bestGenuineStreakDays = 0,
+                    showMaxAura = false
+                ),
+                format = ShareCardFormat.SQUARE
+            )
+        } catch (_: IllegalArgumentException) {
+            rejectedUnranked = true
+        }
+        assertThat(rejectedUnranked).isTrue()
+
+        // Edition cards + earned date render across all 6 editions & stale temporary share PNGs clean up
+        AppEdition.entries.forEach { edition ->
+            val bmp = AchievementShareCardGenerator.renderBitmap(
+                data = AchievementShareCardData(
+                    rank = DisciplineRank.ELITE,
+                    currentStreakDays = 92,
+                    genuineQualifyingDays = 90,
+                    bestGenuineStreakDays = 92,
+                    showMaxAura = false,
+                    unlockedDateIso = "2026-05-20",
+                    edition = edition
+                ),
+                format = ShareCardFormat.STORY,
+                scaleDivisor = 2
+            )
+            assertThat(bmp.width).isEqualTo(540)
+            assertThat(bmp.height).isEqualTo(960)
+            bmp.recycle()
+        }
+
+        val tempDir = File(context.cacheDir, "reports_cleanup_test").apply { mkdirs() }
+        val stale = File(tempDir, "executing_rank_rank_1_initiate_square_1.png").apply {
+            writeBytes(byteArrayOf(1, 2, 3))
+            setLastModified(1_000L)
+        }
+        val active = File(tempDir, "executing_rank_rank_4_elite_story_999.png").apply {
+            writeBytes(byteArrayOf(4, 5, 6))
+            setLastModified(100_000_000L)
+        }
+        val cleaned = AchievementShareCardGenerator.cleanupOldShareCards(
+            dir = tempDir,
+            keepFile = active,
+            nowMillis = 100_000_000L + 48L * 60L * 60L * 1000L
+        )
+        assertThat(cleaned).isEqualTo(1)
+        assertThat(stale.exists()).isFalse()
+        assertThat(active.exists()).isTrue()
+        tempDir.deleteRecursively()
     }
 }

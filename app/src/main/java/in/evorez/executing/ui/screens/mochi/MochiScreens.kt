@@ -147,6 +147,8 @@ import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalDismissSnackbar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
+import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
 import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.UniversalCalendarStyle
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
@@ -2548,6 +2550,8 @@ private fun MochiProfileTab(
     ) {
         // 1. Centered 3D Clay Profile Avatar + Name (airier clay layout matching 1576.png + no top header 2!)
         item(key = "mochi_profile_hero") {
+            val mochiPhase4 = LocalPhase4Actions.current
+            val mochiMaxAura = mochiPhase4?.isMaxAuraActive == true
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2556,13 +2560,18 @@ private fun MochiProfileTab(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
-                    MochiClayAvatarFrame(
-                        profilePhotoPath = settings.profilePhotoPath,
-                        userName = settings.userName,
+                    MaxAuraAvatarFrame(
+                        enabled = mochiMaxAura,
                         size = 92.dp,
-                        onClick = { photoController.openActionMenu() },
                         modifier = Modifier.align(Alignment.Center)
-                    )
+                    ) {
+                        MochiClayAvatarFrame(
+                            profilePhotoPath = settings.profilePhotoPath,
+                            userName = settings.userName,
+                            size = 92.dp,
+                            onClick = { photoController.openActionMenu() }
+                        )
+                    }
                     Surface(
                         shape = CircleShape,
                         color = palette.clayElevated,
@@ -2596,6 +2605,12 @@ private fun MochiProfileTab(
                     )
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.inkMuted, modifier = Modifier.size(16.dp))
                 }
+                ProfileFeaturedBadgeStrip(
+                    highestRank = mochiPhase4?.highestEarnedRank ?: `in`.evorez.executing.domain.engine.DisciplineRank.UNRANKED,
+                    featuredRank = mochiPhase4?.featuredBadgeRank,
+                    maxAuraActive = mochiMaxAura,
+                    onClick = onOpenRanksAndRewards
+                )
             }
         }
 

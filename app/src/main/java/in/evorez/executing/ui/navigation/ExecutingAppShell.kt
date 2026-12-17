@@ -271,6 +271,7 @@ fun ExecutingAppShell(
     val entitlementState by viewModel.entitlementState.collectAsStateWithLifecycle()
     val streakIntelligence by viewModel.streakIntelligence.collectAsStateWithLifecycle()
     val featuredBadgeRank by viewModel.featuredBadgeRank.collectAsStateWithLifecycle()
+    val isMaxAuraActive by viewModel.isMaxAuraActive.collectAsStateWithLifecycle()
     val pendingRankCelebration by viewModel.pendingRankCelebration.collectAsStateWithLifecycle()
     val pendingRankCelebrationQueue by viewModel.pendingRankCelebrationQueue.collectAsStateWithLifecycle()
 
@@ -452,6 +453,7 @@ fun ExecutingAppShell(
     val entitlementStateHolder = rememberUpdatedState(entitlementState)
     val streakIntelligenceState = rememberUpdatedState(streakIntelligence)
     val featuredBadgeRankState = rememberUpdatedState(featuredBadgeRank)
+    val isMaxAuraActiveState = rememberUpdatedState(isMaxAuraActive)
     val pendingRankCelebrationState = rememberUpdatedState(pendingRankCelebration)
     val pendingRankCelebrationQueueState = rememberUpdatedState(pendingRankCelebrationQueue)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
@@ -540,6 +542,7 @@ fun ExecutingAppShell(
                     val liveEntitlementState = entitlementStateHolder.value
                     val liveStreakIntelligence = streakIntelligenceState.value
                     val liveFeaturedBadgeRank = featuredBadgeRankState.value
+                    val liveIsMaxAuraActive = isMaxAuraActiveState.value
                     val livePendingRankCelebration = pendingRankCelebrationState.value
                     val livePendingRankCelebrationQueue = pendingRankCelebrationQueueState.value
                     val liveShowBottomBar = showBottomBarState.value
@@ -829,7 +832,9 @@ fun ExecutingAppShell(
                                     launchSingleTop = true
                                 }
                             },
-                            featuredBadgeRank = liveFeaturedBadgeRank
+                            featuredBadgeRank = liveFeaturedBadgeRank,
+                            highestEarnedRank = liveRankingState.highestEarnedRank,
+                            isMaxAuraActive = liveIsMaxAuraActive
                         )
                     }
 
@@ -1566,7 +1571,10 @@ fun ExecutingAppShell(
                                                 }
                                             },
                                             featuredBadgeRank = liveFeaturedBadgeRank,
-                                            onSelectFeaturedBadge = { rank -> viewModel.setFeaturedBadgeRank(rank) }
+                                            onSelectFeaturedBadge = { rank -> viewModel.setFeaturedBadgeRank(rank) },
+                                            maxAuraEnabled = liveSettings.maxAuraEnabled,
+                                            onToggleMaxAura = { enabled -> viewModel.setMaxAuraEnabled(enabled) },
+                                            activeEdition = liveSettings.appEdition
                                         )
                                     }
                                 }

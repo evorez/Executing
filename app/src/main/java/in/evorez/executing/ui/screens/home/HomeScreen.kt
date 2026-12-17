@@ -131,6 +131,8 @@ import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
+import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
 import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.TaskIconTile
@@ -1404,30 +1406,39 @@ fun HomeScreen(
                     modifier = Modifier.align(Alignment.Start)
                 )
 
-                Box(
-                    modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(colors.accentSoft)
-                        .border(ExecutingBorders.standard, colors.accentBorder, CircleShape)
-                        .clickable { launchSafePhotoPicker() },
-                    contentAlignment = Alignment.Center
+                val profilePhase4 = LocalPhase4Actions.current
+                val profileMaxAura = profilePhase4?.isMaxAuraActive == true
+                MaxAuraAvatarFrame(
+                    enabled = profileMaxAura,
+                    size = 84.dp,
+                    liteMode = settings.liteMode,
+                    reduceMotion = reducedMotion
                 ) {
-                    val bmp = sheetBitmap
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = "Profile photo",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.PhotoCamera,
-                            contentDescription = "Choose photo",
-                            tint = colors.accent,
-                            modifier = Modifier.size(28.dp)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(CircleShape)
+                            .background(colors.accentSoft)
+                            .border(ExecutingBorders.standard, colors.accentBorder, CircleShape)
+                            .clickable { launchSafePhotoPicker() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val bmp = sheetBitmap
+                        if (bmp != null) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = "Profile photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoCamera,
+                                contentDescription = "Choose photo",
+                                tint = colors.accent,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1467,44 +1478,17 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                ExecutingCard(
+                ProfileFeaturedBadgeStrip(
+                    highestRank = rankingState.highestEarnedRank,
+                    featuredRank = profilePhase4?.featuredBadgeRank,
+                    maxAuraActive = profileMaxAura,
+                    liteMode = settings.liteMode,
+                    reduceMotion = reducedMotion,
                     onClick = {
-                        haptics.buttonPress()
                         showProfileSheet = false
                         onOpenRanksAndRewards()
                     }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        val earnedRank = rankingState.highestEarnedRank
-                        DisciplineRankBadge(
-                            rank = earnedRank,
-                            size = 32.dp,
-                            unlocked = earnedRank != DisciplineRank.UNRANKED,
-                            liteMode = settings.liteMode,
-                            reduceMotion = reducedMotion
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Ranks & Rewards",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = if (earnedRank == DisciplineRank.UNRANKED) {
-                                    "Unranked"
-                                } else {
-                                    "RANK ${earnedRank.romanNumeral} · ${earnedRank.title}"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-                        }
-                    }
-                }
+                )
 
                 ExecutingCard(
                     onClick = {

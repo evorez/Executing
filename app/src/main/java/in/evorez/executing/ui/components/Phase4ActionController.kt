@@ -22,7 +22,9 @@ data class Phase4Actions(
     val linkHabitToTracker: (Long, Long, LinkResolutionStrategy, String) -> Unit = { _, _, _, _ -> },
     val unlinkHabitFromTracker: (Long) -> Unit = {},
     val openStreakDetails: () -> Unit = {},
-    val featuredBadgeRank: DisciplineRank? = null
+    val featuredBadgeRank: DisciplineRank? = null,
+    val highestEarnedRank: DisciplineRank = DisciplineRank.UNRANKED,
+    val isMaxAuraActive: Boolean = false
 )
 
 val LocalPhase4Actions = staticCompositionLocalOf<Phase4Actions?> { null }

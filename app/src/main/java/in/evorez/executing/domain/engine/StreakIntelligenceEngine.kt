@@ -43,7 +43,8 @@ data class MonthlyStreakCalendarData(
     val days: List<StreakCalendarDay>,
     val qualifyingDaysInMonth: Int,
     val scheduledDaysInMonth: Int,
-    val consistencyPercent: Int
+    val consistencyPercent: Int,
+    val habitConsistencyPercent: Int? = null
 )
 
 data class StreakIntelligenceSummary(
@@ -214,6 +215,8 @@ object StreakIntelligenceEngine {
         val logsByHabitAndDate: Map<Pair<Long, String>, HabitLogEntity>,
         val logsByDate: Map<String, List<HabitLogEntity>>,
         val tasksByDate: Map<String, List<TaskEntity>>,
+        val allHabits: List<HabitEntity>,
+        val allLogs: List<HabitLogEntity>,
         val activeHabits: List<HabitEntity>,
         val habitStartDates: Map<Long, LocalDate>,
         val habitEndDates: Map<Long, LocalDate?>,
@@ -266,6 +269,8 @@ object StreakIntelligenceEngine {
             logsByHabitAndDate = logs.associateBy { it.habitId to it.dateIso },
             logsByDate = logs.groupBy { it.dateIso },
             tasksByDate = tasks.groupBy { it.dateIso },
+            allHabits = habits,
+            allLogs = logs,
             activeHabits = activeHabits,
             habitStartDates = habitStartDates,
             habitEndDates = habitEndDates,
@@ -289,11 +294,12 @@ object StreakIntelligenceEngine {
         }
         val eligiblePastOrToday = days.filter { !it.date.isAfter(today) && !it.isBeforeUserHistory }
         val qualifyingInMonth = eligiblePastOrToday.count { it.status == StreakDayStatus.COMPLETED }
+        // Exclude still-open TODAY from missed/scheduled denominator until completed or partial,
+        // matching Home/Insights/Calendar (includePendingAsScheduled = false).
         val scheduledDaysInMonth = eligiblePastOrToday.count {
             it.status == StreakDayStatus.COMPLETED ||
                 it.status == StreakDayStatus.PARTIAL ||
-                it.status == StreakDayStatus.MISSED ||
-                (it.isToday && it.scheduledCount > 0)
+                it.status == StreakDayStatus.MISSED
         }
         val consistencyPercent = if (scheduledDaysInMonth <= 0) {
             if (qualifyingInMonth > 0) 100 else 0
@@ -302,12 +308,28 @@ object StreakIntelligenceEngine {
                 .toInt()
                 .coerceIn(0, 100)
         }
+        val monthStart = yearMonth.atDay(1)
+        val monthEnd = yearMonth.atEndOfMonth()
+        val effectiveEnd = if (monthEnd.isAfter(today)) today else monthEnd
+        val habitConsistencyPercent = if (monthStart.isAfter(today)) {
+            null
+        } else {
+            ExecutionStatsCalculator.summarizeRange(
+                habits = ctx.allHabits,
+                logs = ctx.allLogs,
+                startDate = monthStart,
+                endDate = effectiveEnd,
+                today = today,
+                includePendingAsScheduled = false
+            ).ratePercent
+        }
         return MonthlyStreakCalendarData(
             yearMonth = yearMonth,
             days = days,
             qualifyingDaysInMonth = qualifyingInMonth,
             scheduledDaysInMonth = scheduledDaysInMonth,
-            consistencyPercent = consistencyPercent
+            consistencyPercent = consistencyPercent,
+            habitConsistencyPercent = habitConsistencyPercent
         )
     }
 

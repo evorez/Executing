@@ -174,6 +174,8 @@ import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalDismissSnackbar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
+import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
 import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.UniversalCalendarStyle
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
@@ -2633,60 +2635,76 @@ private fun VertexMainSettingsTab(
 
         // Profile Card (1172.png Screen 1)
         item {
-            VertexGlassCard(highlighted = true, onClick = { showProfileDialog = true }) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(palette.cardBg, palette.accentSoft.copy(alpha = 0.55f))
-                            )
-                        )
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
+            val vertexPhase4 = LocalPhase4Actions.current
+            val vertexMaxAura = vertexPhase4?.isMaxAuraActive == true
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                VertexGlassCard(highlighted = true, onClick = { showProfileDialog = true }) {
+                    Row(
                         modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(palette.cardSoft)
-                            .border(1.5.dp, palette.accent.copy(alpha = 0.65f), CircleShape)
-                            .clickable { vertexPhotoController.openActionMenu() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val bmp = avatarBitmap
-                        if (bmp != null) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Profile avatar",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                            .fillMaxWidth()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(palette.cardBg, palette.accentSoft.copy(alpha = 0.55f))
+                                )
                             )
-                        } else {
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        MaxAuraAvatarFrame(
+                            enabled = vertexMaxAura,
+                            size = 56.dp
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.cardSoft)
+                                    .border(1.5.dp, palette.accent.copy(alpha = 0.65f), CircleShape)
+                                    .clickable { vertexPhotoController.openActionMenu() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val bmp = avatarBitmap
+                                if (bmp != null) {
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = "Profile avatar",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.accent
+                                    )
+                                }
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                text = initials,
+                                text = displayName,
                                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                color = palette.accent
+                                color = palette.inkPrimary
                             )
                         }
-                    }
 
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = displayName,
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkPrimary
+                        Icon(
+                            imageVector = Icons.Outlined.Edit,
+                            contentDescription = "Edit profile",
+                            tint = palette.accent,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-
-                    Icon(
-                        imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Edit profile",
-                        tint = palette.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
                 }
+
+                ProfileFeaturedBadgeStrip(
+                    highestRank = vertexPhase4?.highestEarnedRank ?: `in`.evorez.executing.domain.engine.DisciplineRank.UNRANKED,
+                    featuredRank = vertexPhase4?.featuredBadgeRank,
+                    maxAuraActive = vertexMaxAura,
+                    onClick = onOpenRanksAndRewards
+                )
             }
         }
 

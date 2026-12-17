@@ -68,6 +68,7 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.DisciplineBadgePalette
 import `in`.evorez.executing.ui.components.DisciplineRankBadge
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -83,13 +84,23 @@ fun StreakDetailsScreen(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
+    val settings = ExecutingTheme.settings
     val liteMode = ExecutingTheme.resolved.liteMode
     val haptics = LocalExecutingHaptics.current
+    val locale = Locale.getDefault()
+    val firstDayOfWeek = remember(settings.weekStartDay, locale) {
+        settings.resolvedFirstDayOfWeek(locale)
+    }
 
     val currentMonth = remember(intelligence.currentMonthCalendar.yearMonth) {
         intelligence.currentMonthCalendar.yearMonth
     }
-    var visibleMonth by remember(currentMonth) { mutableStateOf(currentMonth) }
+    var visibleMonthIso by rememberSaveable(currentMonth.toString()) {
+        mutableStateOf(currentMonth.toString())
+    }
+    val visibleMonth = remember(visibleMonthIso, currentMonth) {
+        runCatching { YearMonth.parse(visibleMonthIso) }.getOrDefault(currentMonth)
+    }
     var selectedDateIso by rememberSaveable(intelligence.todayIso) {
         mutableStateOf(intelligence.todayIso)
     }
@@ -98,8 +109,8 @@ fun StreakDetailsScreen(
     val displayedMonthData = remember(intelligence, visibleMonth) {
         intelligence.monthsByKey[visibleMonth] ?: intelligence.currentMonthCalendar
     }
-    val calendarCells = remember(displayedMonthData) {
-        StreakIntelligenceEngine.buildMonthGrid(displayedMonthData)
+    val calendarCells = remember(displayedMonthData, firstDayOfWeek) {
+        StreakIntelligenceEngine.buildMonthGrid(displayedMonthData, firstDayOfWeek)
     }
 
     val allKnownDays = remember(intelligence) {
@@ -215,7 +226,7 @@ fun StreakDetailsScreen(
                         selectedDateIso = day.dateIso
                         val parsedMonth = runCatching { YearMonth.from(day.date) }.getOrNull()
                         if (parsedMonth != null && parsedMonth in intelligence.monthsByKey) {
-                            visibleMonth = parsedMonth
+                            visibleMonthIso = parsedMonth.toString()
                         }
                     },
                     liteMode = liteMode
@@ -227,6 +238,7 @@ fun StreakDetailsScreen(
                 MonthlyStreakCalendarCard(
                     monthData = displayedMonthData,
                     cells = calendarCells,
+                    firstDayOfWeek = firstDayOfWeek,
                     selectedDateIso = selectedDateIso,
                     selectedDay = selectedDay,
                     canGoPrev = canGoPrev,
@@ -234,13 +246,13 @@ fun StreakDetailsScreen(
                     onPrevMonth = {
                         if (canGoPrev) {
                             haptics.buttonPress()
-                            visibleMonth = visibleMonth.minusMonths(1)
+                            visibleMonthIso = visibleMonth.minusMonths(1).toString()
                         }
                     },
                     onNextMonth = {
                         if (canGoNext) {
                             haptics.buttonPress()
-                            visibleMonth = visibleMonth.plusMonths(1)
+                            visibleMonthIso = visibleMonth.plusMonths(1).toString()
                         }
                     },
                     onSelectDay = { day ->
@@ -567,7 +579,7 @@ private fun LastSevenDaysCard(
                 days.forEach { day ->
                     val dayLetter = day.date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
                     val isSelected = day.dateIso == selectedDateIso
-                    val statusStyle = rememberStatusVisual(day.status, colors.isDark, colors.accent)
+                    val statusStyle = rememberDayVisual(day, colors.isDark, colors.accent)
 
                     Column(
                         modifier = Modifier
@@ -584,16 +596,25 @@ private fun LastSevenDaysCard(
                     ) {
                         Text(
                             text = dayLetter,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (day.isToday) FontWeight.ExtraBold else FontWeight.Medium
+                            ),
                             color = if (day.isToday) colors.accent else colors.textSecondary
                         )
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
+                                .then(
+                                    if (day.isToday) {
+                                        Modifier.border(1.5.dp, colors.accent, CircleShape).padding(2.dp)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                                 .clip(CircleShape)
                                 .background(statusStyle.fill)
                                 .border(
-                                    width = if (isSelected || day.isToday) 2.dp else 1.dp,
+                                    width = if (isSelected) 2.dp else 1.dp,
                                     color = if (isSelected) colors.textPrimary else statusStyle.border,
                                     shape = CircleShape
                                 ),
@@ -606,9 +627,13 @@ private fun LastSevenDaysCard(
                             )
                         }
                         Text(
-                            text = statusStyle.shortCode,
+                            text = if (day.isToday && statusStyle.shortCode != "Today") {
+                                "${statusStyle.shortCode}·T"
+                            } else {
+                                statusStyle.shortCode
+                            },
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
-                            color = colors.textTertiary,
+                            color = if (day.isToday) colors.accent else colors.textTertiary,
                             maxLines = 1
                         )
                     }
@@ -623,6 +648,7 @@ private fun LastSevenDaysCard(
 private fun MonthlyStreakCalendarCard(
     monthData: MonthlyStreakCalendarData,
     cells: List<StreakCalendarDay?>,
+    firstDayOfWeek: DayOfWeek,
     selectedDateIso: String,
     selectedDay: StreakCalendarDay?,
     canGoPrev: Boolean,
@@ -633,6 +659,7 @@ private fun MonthlyStreakCalendarCard(
     liteMode: Boolean
 ) {
     val colors = ExecutingTheme.colors
+    val locale = Locale.getDefault()
     val monthFormatter = remember { DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault()) }
     val monthTitle = remember(monthData.yearMonth) { monthData.yearMonth.format(monthFormatter) }
 
@@ -653,14 +680,15 @@ private fun MonthlyStreakCalendarCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = monthTitle,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
+                    val habitRateSuffix = monthData.habitConsistencyPercent?.let { " · Habit rate: $it%" } ?: ""
                     Text(
-                        text = "Monthly consistency: ${monthData.consistencyPercent}% (${monthData.qualifyingDaysInMonth}/${monthData.scheduledDaysInMonth})",
+                        text = "Monthly genuine days: ${monthData.consistencyPercent}% (${monthData.qualifyingDaysInMonth}/${monthData.scheduledDaysInMonth})$habitRateSuffix",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -684,8 +712,12 @@ private fun MonthlyStreakCalendarCard(
                 }
             }
 
-            // Weekday Header Row (Mon..Sun)
-            val weekdays = listOf("M", "T", "W", "T", "F", "S", "S")
+            // Weekday Header Row respecting resolvedFirstDayOfWeek (Monday / Sunday / Auto)
+            val weekdays = remember(firstDayOfWeek, locale) {
+                (0..6).map { offset ->
+                    firstDayOfWeek.plus(offset.toLong()).getDisplayName(TextStyle.NARROW, locale)
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -718,22 +750,28 @@ private fun MonthlyStreakCalendarCard(
                                 )
                             } else {
                                 val isSelected = day.dateIso == selectedDateIso
-                                val style = rememberStatusVisual(day.status, colors.isDark, colors.accent)
+                                val style = rememberDayVisual(day, colors.isDark, colors.accent)
 
+                                // Outer ring independently highlights TODAY while preserving the inner completion state fill/dot.
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .then(
+                                            if (day.isToday) {
+                                                Modifier
+                                                    .border(1.8.dp, colors.accent, RoundedCornerShape(11.dp))
+                                                    .padding(2.dp)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
+                                        .clip(RoundedCornerShape(9.dp))
                                         .background(style.fill)
                                         .border(
-                                            width = if (isSelected) 2.dp else if (day.isToday) 1.5.dp else 1.dp,
-                                            color = when {
-                                                isSelected -> colors.textPrimary
-                                                day.isToday -> colors.accent
-                                                else -> style.border
-                                            },
-                                            shape = RoundedCornerShape(10.dp)
+                                            width = if (isSelected) 2.dp else 1.dp,
+                                            color = if (isSelected) colors.textPrimary else style.border,
+                                            shape = RoundedCornerShape(9.dp)
                                         )
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
@@ -742,6 +780,16 @@ private fun MonthlyStreakCalendarCard(
                                         ) { onSelectDay(day) },
                                     contentAlignment = Alignment.Center
                                 ) {
+                                    if (day.isToday) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(3.dp)
+                                                .size(5.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.accent)
+                                        )
+                                    }
                                     Column(
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.Center
@@ -773,12 +821,12 @@ private fun MonthlyStreakCalendarCard(
             // Selected Day Breakdown Strip
             if (selectedDay != null) {
                 val dateFmt = remember { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.getDefault()) }
-                val style = rememberStatusVisual(selectedDay.status, colors.isDark, colors.accent)
+                val style = rememberDayVisual(selectedDay, colors.isDark, colors.accent)
 
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = colors.surfaceElevated,
-                    border = BorderStroke(1.dp, colors.borderSubtle),
+                    border = BorderStroke(1.dp, if (selectedDay.isToday) colors.accent.copy(alpha = 0.7f) else colors.borderSubtle),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -790,18 +838,40 @@ private fun MonthlyStreakCalendarCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = selectedDay.date.format(dateFmt),
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = selectedDay.date.format(dateFmt),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (selectedDay.isToday) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = colors.accent.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, colors.accent)
+                                    ) {
+                                        Text(
+                                            text = "TODAY",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                            color = colors.accent,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Surface(
                                 shape = RoundedCornerShape(999.dp),
                                 color = style.fill,
                                 border = BorderStroke(1.dp, style.border)
                             ) {
                                 Text(
-                                    text = statusLabel(selectedDay.status),
+                                    text = if (selectedDay.isBeforeUserHistory) "Before start" else statusLabel(selectedDay.status),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = style.content,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
@@ -817,7 +887,7 @@ private fun MonthlyStreakCalendarCard(
                 }
             }
 
-            // 8-State Differentiated Legend
+            // 8-State + Pre-Start + Today Ring Differentiated Legend
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -836,11 +906,29 @@ private fun MonthlyStreakCalendarCard(
                                 .border(1.dp, style.border, CircleShape)
                         )
                         Text(
-                            text = statusLabel(st),
+                            text = if (st == StreakDayStatus.TODAY) "Today (ring)" else statusLabel(st),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
                     }
+                }
+                val preStyle = rememberPreHistoryVisual(colors.isDark)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(preStyle.fill)
+                            .border(1.dp, preStyle.border, CircleShape)
+                    )
+                    Text(
+                        text = "Before start",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
                 }
             }
         }
@@ -854,6 +942,28 @@ private data class StatusVisualStyle(
     val dotColor: Color,
     val shortCode: String
 )
+
+@Composable
+private fun rememberPreHistoryVisual(isDark: Boolean): StatusVisualStyle = remember(isDark) {
+    StatusVisualStyle(
+        fill = Color.Transparent,
+        border = if (isDark) Color(0xFF232834) else Color(0xFFE2E8F0),
+        content = if (isDark) Color(0xFF64748B) else Color(0xFF94A3B8),
+        dotColor = Color.Transparent,
+        shortCode = "Pre"
+    )
+}
+
+@Composable
+private fun rememberDayVisual(
+    day: StreakCalendarDay,
+    isDark: Boolean,
+    accent: Color
+): StatusVisualStyle = if (day.isBeforeUserHistory) {
+    rememberPreHistoryVisual(isDark)
+} else {
+    rememberStatusVisual(day.status, isDark, accent)
+}
 
 @Composable
 private fun rememberStatusVisual(

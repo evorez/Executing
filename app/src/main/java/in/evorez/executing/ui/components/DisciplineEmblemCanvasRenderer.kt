@@ -122,7 +122,8 @@ object DisciplineEmblemCanvasRenderer {
             shader = LinearGradient(0f, 0f, s, s, 0xFF334155.toInt(), 0xFF1E293B.toInt(), Shader.TileMode.CLAMP)
         }
         canvas.drawPath(path, p)
-        canvas.drawPath(path, strokePaint(s * 0.05f, 0xFF64748B.toInt()))
+        canvas.drawPath(path, strokePaint(s * 0.055f, 0xFF64748B.toInt()))
+        canvas.drawLine(s * 0.50f, s * 0.24f, s * 0.50f, s * 0.74f, strokePaint(s * 0.04f, 0xFF475569.toInt()))
     }
 
     private fun drawInitiate(canvas: Canvas, s: Float) {

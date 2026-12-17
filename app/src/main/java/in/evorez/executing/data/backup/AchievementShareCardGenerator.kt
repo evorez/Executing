@@ -14,9 +14,13 @@ import android.graphics.Typeface
 import android.net.Uri
 import androidx.core.content.FileProvider
 import `in`.evorez.executing.domain.engine.DisciplineRank
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.ui.components.DisciplineEmblemCanvasRenderer
 import java.io.File
 import java.io.FileOutputStream
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 enum class ShareCardFormat(
     val widthPx: Int,
@@ -48,10 +52,35 @@ data class AchievementShareCardData(
     val genuineQualifyingDays: Int,
     val bestGenuineStreakDays: Int,
     val showMaxAura: Boolean,
-    val includeStreakNumbers: Boolean = true
+    val includeStreakNumbers: Boolean = true,
+    val unlockedDateIso: String? = null,
+    val edition: AppEdition = AppEdition.CLASSIC
+)
+
+private data class EditionSharePalette(
+    val label: String,
+    val canvasBg: Int,
+    val cardTop: Int,
+    val cardBottom: Int,
+    val cellBg: Int,
+    val cellBorder: Int,
+    val borderTint: Int,
+    val primaryText: Int,
+    val secondaryText: Int,
+    val mutedText: Int,
+    val brandAccent: Int
 )
 
 object AchievementShareCardGenerator {
+
+    private const val SHARE_FILE_PREFIX = "executing_rank_"
+    private const val MAX_SHARE_FILE_AGE_MS = 24L * 60L * 60L * 1000L
+    private const val KEEP_NEWEST_SHARE_FILES = 5
+
+    fun canShareAsEarned(
+        rank: DisciplineRank,
+        unlockedRanks: Set<DisciplineRank>
+    ): Boolean = rank != DisciplineRank.UNRANKED && rank in unlockedRanks
 
     fun renderBitmap(
         data: AchievementShareCardData,
@@ -74,20 +103,52 @@ object AchievementShareCardGenerator {
         data: AchievementShareCardData,
         format: ShareCardFormat
     ): Uri {
+        require(data.rank != DisciplineRank.UNRANKED) {
+            "Locked or unranked badges cannot be shared as earned achievement cards."
+        }
         val bitmap = renderBitmap(data = data, format = format, scaleDivisor = 1)
         return try {
             val dir = File(context.cacheDir, "reports").apply { mkdirs() }
             val slug = data.rank.id.lowercase()
             val fmt = format.name.lowercase()
-            val file = File(dir, "executing_rank_${slug}_${fmt}_${System.currentTimeMillis()}.png")
+            val file = File(dir, "${SHARE_FILE_PREFIX}${slug}_${fmt}_${System.currentTimeMillis()}.png")
             FileOutputStream(file).use { out ->
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                 out.flush()
             }
+            cleanupOldShareCards(
+                dir = dir,
+                keepFile = file,
+                nowMillis = System.currentTimeMillis()
+            )
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         } finally {
             bitmap.recycle()
         }
+    }
+
+    fun cleanupOldShareCards(
+        dir: File,
+        keepFile: File? = null,
+        nowMillis: Long = System.currentTimeMillis(),
+        maxAgeMillis: Long = MAX_SHARE_FILE_AGE_MS,
+        keepNewest: Int = KEEP_NEWEST_SHARE_FILES
+    ): Int {
+        if (!dir.exists() || !dir.isDirectory) return 0
+        val candidates = dir.listFiles { f ->
+            f.isFile && f.name.startsWith(SHARE_FILE_PREFIX) && f.name.endsWith(".png")
+        }?.sortedByDescending { it.lastModified() }.orEmpty()
+
+        var deleted = 0
+        candidates.forEachIndexed { index, candidate ->
+            if (keepFile != null && candidate.absolutePath == keepFile.absolutePath) return@forEachIndexed
+            val isStale = (nowMillis - candidate.lastModified()) > maxAgeMillis
+            val exceedsCap = index >= keepNewest
+            if (isStale || exceedsCap) {
+                if (candidate.delete()) deleted++
+            }
+        }
+        return deleted
     }
 
     fun buildSystemShareIntent(uri: Uri, rank: DisciplineRank): Intent {
@@ -115,55 +176,67 @@ object AchievementShareCardGenerator {
         val isStory = format == ShareCardFormat.STORY
         val accentHex = rankPrimaryHex(data.rank)
         val highlightHex = rankHighlightHex(data.rank)
+        val editionPalette = paletteForEdition(data.edition, accentHex, highlightHex)
 
-        // Base obsidian canvas with subtle atmospheric gradient
-        canvas.drawColor(Color.parseColor("#080A0F"))
+        // Edition-aware canvas backdrop & atmospheric glow
+        canvas.drawColor(editionPalette.canvasBg)
         val ambientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 w * 0.5f,
                 if (isStory) h * 0.36f else h * 0.34f,
-                w * 0.72f,
+                w * 0.78f,
                 intArrayOf(
-                    Color.argb(46, Color.red(accentHex), Color.green(accentHex), Color.blue(accentHex)),
+                    Color.argb(56, Color.red(accentHex), Color.green(accentHex), Color.blue(accentHex)),
+                    Color.argb(28, Color.red(editionPalette.brandAccent), Color.green(editionPalette.brandAccent), Color.blue(editionPalette.brandAccent)),
                     Color.TRANSPARENT
                 ),
-                null,
+                floatArrayOf(0f, 0.55f, 1f),
                 Shader.TileMode.CLAMP
             )
         }
         canvas.drawRect(0f, 0f, w, h, ambientPaint)
 
-        // Outer editorial frame
+        // Outer editorial frame styled to active edition
         val margin = 56f
+        val frameCorner = when (data.edition) {
+            AppEdition.MOCHI -> 64f
+            AppEdition.NEON -> 28f
+            else -> 48f
+        }
         val frameRect = RectF(margin, margin, w - margin, h - margin)
         val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
                 0f, margin, w, h - margin,
-                intArrayOf(Color.parseColor("#11151E"), Color.parseColor("#0B0E14")),
+                intArrayOf(editionPalette.cardTop, editionPalette.cardBottom),
                 null,
                 Shader.TileMode.CLAMP
             )
         }
-        canvas.drawRoundRect(frameRect, 48f, 48f, framePaint)
+        canvas.drawRoundRect(frameRect, frameCorner, frameCorner, framePaint)
 
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2.5f
-            color = Color.argb(120, Color.red(highlightHex), Color.green(highlightHex), Color.blue(highlightHex))
+            strokeWidth = 3f
+            shader = LinearGradient(
+                margin, margin, w - margin, h - margin,
+                intArrayOf(editionPalette.borderTint, highlightHex, editionPalette.brandAccent),
+                null,
+                Shader.TileMode.CLAMP
+            )
         }
-        canvas.drawRoundRect(frameRect, 48f, 48f, borderPaint)
+        canvas.drawRoundRect(frameRect, frameCorner, frameCorner, borderPaint)
 
-        // Top Wordmark: EXECUTING (with crimson X)
+        // Top Wordmark: EXECUTING (with crimson/edition-accented X)
         val wordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F8FAFC")
-            textSize = 40f
+            color = editionPalette.primaryText
+            textSize = 42f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.22f
         }
         val xPaint = Paint(wordPaint).apply {
-            color = Color.parseColor("#F34C55")
+            color = editionPalette.brandAccent
         }
-        val topY = if (isStory) 168f else 132f
+        val topY = if (isStory) 162f else 128f
         val eWidth = wordPaint.measureText("E")
         val xWidth = xPaint.measureText("X")
         val tailWidth = wordPaint.measureText("ECUTING")
@@ -175,21 +248,21 @@ object AchievementShareCardGenerator {
 
         val subHeaderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = accentHex
-            textSize = 24f
+            textSize = 23f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.18f
         }
         canvas.drawText(
-            "DISCIPLINE MILESTONE RECORD",
+            "DISCIPLINE MILESTONE · ${editionPalette.label}",
             w / 2f,
             topY + 46f,
             subHeaderPaint
         )
 
-        // High-DPI Native Vector Emblem
-        val emblemCenterY = if (isStory) h * 0.37f else h * 0.38f
-        val emblemSize = if (isStory) 450f else 330f
+        // High-DPI Native Vector Emblem matching DisciplineRankBadge
+        val emblemCenterY = if (isStory) h * 0.365f else h * 0.37f
+        val emblemSize = if (isStory) 440f else 310f
         DisciplineEmblemCanvasRenderer.drawEmblem(
             canvas = canvas,
             rank = data.rank,
@@ -200,10 +273,10 @@ object AchievementShareCardGenerator {
         )
 
         // Rank Title & Milestone
-        val titleY = emblemCenterY + emblemSize * 0.62f
+        val titleY = emblemCenterY + emblemSize * 0.61f
         val rankTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#F8FAFC")
-            textSize = if (isStory) 66f else 54f
+            color = editionPalette.primaryText
+            textSize = if (isStory) 64f else 52f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             letterSpacing = 0.06f
@@ -217,7 +290,7 @@ object AchievementShareCardGenerator {
 
         val badgeSubtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = highlightHex
-            textSize = if (isStory) 30f else 26f
+            textSize = if (isStory) 29f else 25f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
@@ -226,12 +299,48 @@ object AchievementShareCardGenerator {
         } else {
             "${data.rank.badgeTitle} · ${data.rank.requiredDays}-Day Genuine Milestone"
         }
-        canvas.drawText(milestoneLine, w / 2f, titleY + 50f, badgeSubtitlePaint)
+        canvas.drawText(milestoneLine, w / 2f, titleY + 48f, badgeSubtitlePaint)
+
+        // Earned Date pill (when available)
+        val formattedDate = formatEarnedDate(data.unlockedDateIso)
+        var afterDateY = titleY + 62f
+        if (formattedDate != null) {
+            val dateText = "EARNED ON $formattedDate"
+            val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = editionPalette.secondaryText
+                textSize = if (isStory) 24f else 21f
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                letterSpacing = 0.12f
+            }
+            val pillW = datePaint.measureText(dateText) + 56f
+            val pillH = if (isStory) 48f else 42f
+            val pillTop = titleY + 72f
+            val pillRect = RectF(w / 2f - pillW / 2f, pillTop, w / 2f + pillW / 2f, pillTop + pillH)
+            canvas.drawRoundRect(
+                pillRect,
+                pillH / 2f,
+                pillH / 2f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = editionPalette.cellBg }
+            )
+            canvas.drawRoundRect(
+                pillRect,
+                pillH / 2f,
+                pillH / 2f,
+                Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 1.5f
+                    color = editionPalette.cellBorder
+                }
+            )
+            canvas.drawText(dateText, w / 2f, pillTop + pillH * 0.66f, datePaint)
+            afterDateY = pillTop + pillH + 14f
+        }
 
         // Optional Streak Metrics Trio (strictly numeric, zero personal tasks/habits)
         if (data.includeStreakNumbers) {
-            val statsTop = if (isStory) titleY + 130f else titleY + 95f
-            val boxH = if (isStory) 196f else 156f
+            val statsTop = if (isStory) afterDateY + 34f else afterDateY + 18f
+            val boxH = if (isStory) 186f else 140f
             val boxW = (w - margin * 2f - 88f - 32f) / 3f
             val startX = margin + 44f
             val metrics = listOf(
@@ -243,47 +352,156 @@ object AchievementShareCardGenerator {
                 val left = startX + idx * (boxW + 16f)
                 val rect = RectF(left, statsTop, left + boxW, statsTop + boxH)
                 val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#161C27")
+                    color = editionPalette.cellBg
                 }
                 val cellBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
                     strokeWidth = 1.5f
-                    color = Color.parseColor("#283244")
+                    color = editionPalette.cellBorder
                 }
                 canvas.drawRoundRect(rect, 24f, 24f, cellPaint)
                 canvas.drawRoundRect(rect, 24f, 24f, cellBorder)
 
                 val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#F8FAFC")
-                    textSize = if (isStory) 50f else 42f
+                    color = editionPalette.primaryText
+                    textSize = if (isStory) 48f else 38f
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                 }
                 val lblPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.parseColor("#94A3B8")
-                    textSize = 18f
+                    color = editionPalette.secondaryText
+                    textSize = 17f
                     textAlign = Paint.Align.CENTER
                     typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
                     letterSpacing = 0.08f
                 }
                 val cx = rect.centerX()
                 canvas.drawText(value, cx, rect.centerY() - 2f, valPaint)
-                canvas.drawText(label, cx, rect.centerY() + 36f, lblPaint)
+                canvas.drawText(label, cx, rect.centerY() + 34f, lblPaint)
             }
         }
 
-        // Footer
-        val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#64748B")
-            textSize = 24f
+        // Brand Footer: Motto + EVOREZ LABS signature
+        val mottoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = editionPalette.secondaryText
+            textSize = if (isStory) 25f else 22f
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.ITALIC)
         }
+        val sigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = editionPalette.mutedText
+            textSize = if (isStory) 21f else 19f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            letterSpacing = 0.22f
+        }
+        val footerBottom = h - margin - 42f
         canvas.drawText(
-            "Less intention. More execution.  ·  Offline Local Record",
+            "Less intention. More execution.",
             w / 2f,
-            h - margin - 48f,
-            footerPaint
+            footerBottom - 36f,
+            mottoPaint
+        )
+        canvas.drawText(
+            "EVOREZ LABS  ·  EXECUTING",
+            w / 2f,
+            footerBottom,
+            sigPaint
+        )
+    }
+
+    private fun formatEarnedDate(iso: String?): String? {
+        val raw = iso?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        return runCatching {
+            LocalDate.parse(raw)
+                .format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US))
+                .uppercase(Locale.US)
+        }.getOrElse { raw.uppercase(Locale.US) }
+    }
+
+    private fun paletteForEdition(
+        edition: AppEdition,
+        rankAccent: Int,
+        rankHighlight: Int
+    ): EditionSharePalette = when (edition) {
+        AppEdition.CLASSIC -> EditionSharePalette(
+            label = "CLASSIC EDITION",
+            canvasBg = Color.parseColor("#080A0F"),
+            cardTop = Color.parseColor("#11151E"),
+            cardBottom = Color.parseColor("#0B0E14"),
+            cellBg = Color.parseColor("#161C27"),
+            cellBorder = Color.parseColor("#283244"),
+            borderTint = Color.argb(140, Color.red(rankHighlight), Color.green(rankHighlight), Color.blue(rankHighlight)),
+            primaryText = Color.parseColor("#F8FAFC"),
+            secondaryText = Color.parseColor("#94A3B8"),
+            mutedText = Color.parseColor("#64748B"),
+            brandAccent = Color.parseColor("#F34C55")
+        )
+        AppEdition.VERTEX -> EditionSharePalette(
+            label = "VERTEX EDITION",
+            canvasBg = Color.parseColor("#070B14"),
+            cardTop = Color.parseColor("#10192D"),
+            cardBottom = Color.parseColor("#0A101E"),
+            cellBg = Color.parseColor("#15223B"),
+            cellBorder = Color.parseColor("#2D436E"),
+            borderTint = Color.parseColor("#60A5FA"),
+            primaryText = Color.parseColor("#F8FAFC"),
+            secondaryText = Color.parseColor("#93C5FD"),
+            mutedText = Color.parseColor("#64748B"),
+            brandAccent = Color.parseColor("#3B82F6")
+        )
+        AppEdition.NEON -> EditionSharePalette(
+            label = "NEON EDITION",
+            canvasBg = Color.parseColor("#05070D"),
+            cardTop = Color.parseColor("#0B1020"),
+            cardBottom = Color.parseColor("#140B24"),
+            cellBg = Color.parseColor("#11182C"),
+            cellBorder = Color.parseColor("#22D3EE"),
+            borderTint = Color.parseColor("#22D3EE"),
+            primaryText = Color.parseColor("#F8FAFC"),
+            secondaryText = Color.parseColor("#A5F3FC"),
+            mutedText = Color.parseColor("#E879F9"),
+            brandAccent = Color.parseColor("#00F0FF")
+        )
+        AppEdition.LUMINA -> EditionSharePalette(
+            label = "LUMINA EDITION",
+            canvasBg = Color.parseColor("#0D0B14"),
+            cardTop = Color.parseColor("#181326"),
+            cardBottom = Color.parseColor("#100D1B"),
+            cellBg = Color.parseColor("#221C35"),
+            cellBorder = Color.parseColor("#4C3D75"),
+            borderTint = Color.parseColor("#A78BFA"),
+            primaryText = Color.parseColor("#F5F3FF"),
+            secondaryText = Color.parseColor("#C4B5FD"),
+            mutedText = Color.parseColor("#8B5CF6"),
+            brandAccent = Color.parseColor("#A78BFA")
+        )
+        AppEdition.MOCHI -> EditionSharePalette(
+            label = "MOCHI EDITION",
+            canvasBg = Color.parseColor("#141118"),
+            cardTop = Color.parseColor("#231D28"),
+            cardBottom = Color.parseColor("#19141E"),
+            cellBg = Color.parseColor("#2D2534"),
+            cellBorder = Color.parseColor("#4D3E59"),
+            borderTint = Color.parseColor("#FDBA74"),
+            primaryText = Color.parseColor("#FFF7ED"),
+            secondaryText = Color.parseColor("#FDBA74"),
+            mutedText = Color.parseColor("#F97316"),
+            brandAccent = Color.parseColor("#FB923C")
+        )
+        AppEdition.AURA -> EditionSharePalette(
+            label = "AURA EDITION",
+            canvasBg = Color.parseColor("#0B0C10"),
+            cardTop = Color.parseColor("#191612"),
+            cardBottom = Color.parseColor("#0E0E12"),
+            cellBg = Color.parseColor("#231E18"),
+            cellBorder = Color.parseColor("#574630"),
+            borderTint = rankAccent,
+            primaryText = Color.parseColor("#FFFBEB"),
+            secondaryText = Color.parseColor("#FDE68A"),
+            mutedText = Color.parseColor("#F59E0B"),
+            brandAccent = Color.parseColor("#F59E0B")
         )
     }
 

@@ -75,6 +75,8 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
 import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
 import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
 import `in`.evorez.executing.ui.components.outwardGlassShadow
 import `in`.evorez.executing.ui.navigation.EditionNavItem
 import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
@@ -559,42 +561,48 @@ fun AuraTopBrandBar(
                 }
 
                 Box {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(palette.accentMid, palette.accentDeep)
-                                )
-                            )
-                            .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
-                            .clickable { menuExpanded = true },
-                        contentAlignment = Alignment.Center
+                    val auraMaxActive = LocalPhase4Actions.current?.isMaxAuraActive == true
+                    MaxAuraAvatarFrame(
+                        enabled = auraMaxActive,
+                        size = 34.dp
                     ) {
-                        if (avatarBitmap != null) {
-                            Image(
-                                bitmap = avatarBitmap.asImageBitmap(),
-                                contentDescription = "Profile photo",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else if (userInitials.isNotBlank()) {
-                            Text(
-                                text = userInitials.take(2),
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp
-                                ),
-                                color = Color.White
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.AccountCircle,
-                                contentDescription = "Profile & Settings",
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp)
-                            )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(palette.accentMid, palette.accentDeep)
+                                    )
+                                )
+                                .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                                .clickable { menuExpanded = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (avatarBitmap != null) {
+                                Image(
+                                    bitmap = avatarBitmap.asImageBitmap(),
+                                    contentDescription = "Profile photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else if (userInitials.isNotBlank()) {
+                                Text(
+                                    text = userInitials.take(2),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = Color.White
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.AccountCircle,
+                                    contentDescription = "Profile & Settings",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
 
@@ -610,6 +618,14 @@ fun AuraTopBrandBar(
                         DropdownMenuItem(
                             text = { Text("Profile Photo", color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onProfilePhotoClick() }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                val p4 = LocalPhase4Actions.current
+                                val badgeLabel = p4?.featuredBadgeRank?.title ?: p4?.highestEarnedRank?.title ?: "Unranked"
+                                Text("Ranks & Rewards · $badgeLabel", color = palette.inkPrimary)
+                            },
+                            onClick = { menuExpanded = false; onOpenRanksAndRewards() }
                         )
                         DropdownMenuItem(
                             text = { Text("Focus Timer", color = palette.inkPrimary) },

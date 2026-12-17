@@ -360,10 +360,15 @@ object BackupManager {
                         }
                     )
             } ?: ""
+            val hasRestoredMaxAura = sanitizedRewards.any { r ->
+                r.rewardId == RewardRegistry.REWARD_365D_MAX_AURA_COSMETIC &&
+                    r.status == RewardLifecycleStatus.COMPLETED
+            } || "rank_8_the_executor" in body.settings.rankUnlockRecords.keys
             val sanitizedSettings = body.settings.copy(
                 consumedRewardClaims = mergedConsumedClaims,
                 celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
                 featuredBadgeRankId = validRestoredFeaturedId,
+                maxAuraEnabled = if (hasRestoredMaxAura) body.settings.maxAuraEnabled else true,
                 cloudSyncEnabled = body.settings.cloudSyncEnabled && restoredHasSyncUri,
                 lastCloudSyncAtMillis = if (restoredHasSyncUri) body.settings.lastCloudSyncAtMillis else 0L
             )

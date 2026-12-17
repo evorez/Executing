@@ -166,6 +166,8 @@ import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalDismissSnackbar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
+import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
 import `in`.evorez.executing.ui.components.SmartNextActionCard
 import `in`.evorez.executing.ui.components.UniversalCalendarStyle
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
@@ -3253,43 +3255,59 @@ private fun LuminaProfileTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            LuminaGlassCard(cornerRadius = 22.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(palette.violetSoft)
-                            .border(2.dp, palette.violet.copy(alpha = 0.45f), CircleShape)
-                            .clickable { luminaPhotoController.openActionMenu() },
-                        contentAlignment = Alignment.Center
+            val luminaPhase4 = LocalPhase4Actions.current
+            val luminaMaxAura = luminaPhase4?.isMaxAuraActive == true
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                LuminaGlassCard(cornerRadius = 22.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        if (avatarBitmap != null) {
-                            Image(
-                                bitmap = avatarBitmap!!.asImageBitmap(),
-                                contentDescription = "Avatar",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = palette.violet, modifier = Modifier.size(38.dp))
+                        MaxAuraAvatarFrame(
+                            enabled = luminaMaxAura,
+                            size = 64.dp
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.violetSoft)
+                                    .border(2.dp, palette.violet.copy(alpha = 0.45f), CircleShape)
+                                    .clickable { luminaPhotoController.openActionMenu() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (avatarBitmap != null) {
+                                    Image(
+                                        bitmap = avatarBitmap!!.asImageBitmap(),
+                                        contentDescription = "Avatar",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = palette.violet, modifier = Modifier.size(38.dp))
+                                }
+                            }
                         }
-                    }
 
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = settings.userName.ifBlank { "Tap to set your name" },
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = palette.inkPrimary
-                        )
-                    }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                text = settings.userName.ifBlank { "Tap to set your name" },
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                color = palette.inkPrimary
+                            )
+                        }
 
-                    LuminaCircleIconBtn(Icons.Outlined.Edit) { showNameDialog = true }
+                        LuminaCircleIconBtn(Icons.Outlined.Edit) { showNameDialog = true }
+                    }
                 }
+
+                ProfileFeaturedBadgeStrip(
+                    highestRank = luminaPhase4?.highestEarnedRank ?: `in`.evorez.executing.domain.engine.DisciplineRank.UNRANKED,
+                    featuredRank = luminaPhase4?.featuredBadgeRank,
+                    maxAuraActive = luminaMaxAura,
+                    onClick = onOpenRanksAndRewards
+                )
             }
         }
 

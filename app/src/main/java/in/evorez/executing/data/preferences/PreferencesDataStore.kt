@@ -172,6 +172,8 @@ data class AppSettings(
     val celebratedRankIds: Set<String> = emptySet(),
     // Phase 5: Optional featured profile badge selection (empty = automatic highest earned rank)
     val featuredBadgeRankId: String = "",
+    // Phase 5K: Optional Max Aura customization toggle (effective only for eligible 365-day Executors)
+    val maxAuraEnabled: Boolean = true,
     // Phase 2C: Full daily completion celebration shown at most once per qualifying date
     val lastCelebratedAllDoneDateIso: String = "",
     // Phase 4: Smart Quick Actions, Linked Trackers, Focus Guard & Day Closing
@@ -307,6 +309,7 @@ class PreferencesRepository(private val context: Context) {
         val CONSUMED_REWARD_CLAIMS = stringPreferencesKey("consumed_reward_claims")
         val CELEBRATED_RANK_IDS = stringPreferencesKey("celebrated_rank_ids")
         val FEATURED_BADGE_RANK_ID = stringPreferencesKey("featured_badge_rank_id")
+        val MAX_AURA_ENABLED = booleanPreferencesKey("max_aura_enabled")
         val WATER_CUP_SIZE_ML = intPreferencesKey("water_cup_size_ml")
         val SHOW_SMART_NEXT_ACTION = booleanPreferencesKey("show_smart_next_action")
         val SHOW_DAY_CLOSING_PROMPT = booleanPreferencesKey("show_day_closing_prompt")
@@ -469,6 +472,7 @@ class PreferencesRepository(private val context: Context) {
             consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS]),
             celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS]),
             featuredBadgeRankId = p[Keys.FEATURED_BADGE_RANK_ID] ?: "",
+            maxAuraEnabled = p[Keys.MAX_AURA_ENABLED] ?: true,
             lastCelebratedAllDoneDateIso = p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] ?: "",
             waterCupSizeMl = (p[Keys.WATER_CUP_SIZE_ML] ?: 250).coerceIn(50, 1000),
             showSmartNextAction = p[Keys.SHOW_SMART_NEXT_ACTION] ?: true,
@@ -652,6 +656,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.CONSUMED_REWARD_CLAIMS] = s.consumedRewardClaims.sorted().joinToString(",")
         p[Keys.CELEBRATED_RANK_IDS] = s.celebratedRankIds.sorted().joinToString(",")
         p[Keys.FEATURED_BADGE_RANK_ID] = s.featuredBadgeRankId
+        p[Keys.MAX_AURA_ENABLED] = s.maxAuraEnabled
         p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] = s.lastCelebratedAllDoneDateIso
         p[Keys.WATER_CUP_SIZE_ML] = s.waterCupSizeMl.coerceIn(50, 1000)
         p[Keys.SHOW_SMART_NEXT_ACTION] = s.showSmartNextAction
@@ -691,6 +696,14 @@ class PreferencesRepository(private val context: Context) {
             val clean = rankId.trim()
             if (p[Keys.FEATURED_BADGE_RANK_ID].orEmpty() != clean) {
                 p[Keys.FEATURED_BADGE_RANK_ID] = clean
+            }
+        }
+    }
+
+    suspend fun setMaxAuraEnabled(enabled: Boolean) {
+        context.executingDataStore.edit { p ->
+            if (p[Keys.MAX_AURA_ENABLED] != enabled) {
+                p[Keys.MAX_AURA_ENABLED] = enabled
             }
         }
     }
