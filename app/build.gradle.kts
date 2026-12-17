@@ -118,6 +118,9 @@ tasks.configureEach {
     if (name == "kspReleaseKotlin") {
         mustRunAfter("kspDebugKotlin")
     }
+    if (name == "compileReleaseKotlin") {
+        mustRunAfter("compileDebugKotlin")
+    }
 }
 
 dependencies {

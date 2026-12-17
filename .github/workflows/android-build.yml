@@ -99,7 +99,8 @@ jobs:
           ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.home }}/.robolectric-deps
         run: |
           set -o pipefail
-          gradle kspReleaseKotlin compileReleaseKotlin compileDebugUnitTestKotlin testDebugUnitTest lintRelease assembleRelease --no-daemon --console=plain 2>&1 | tee gradle_build.log
+          gradle kspReleaseKotlin compileReleaseKotlin lintRelease assembleRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_build.log
+          gradle compileDebugUnitTestKotlin testDebugUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee -a gradle_build.log
 
       - name: Clean Up Temporary Release Signing Keystore
         if: always()
