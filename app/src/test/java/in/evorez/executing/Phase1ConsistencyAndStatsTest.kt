@@ -313,10 +313,10 @@ class Phase1ConsistencyAndStatsTest {
 
     @Test
     fun focusTimerEngine_detectsCountdownCompletionInPomodoroAndCountdown() {
-        assertFalse(FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, 1500, 1499))
-        assertTrue(FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, 1500, 1500))
-        assertTrue(FocusTimerEngine.isCountdownFinished(FocusModeType.COUNTDOWN, 900, 901))
-        assertFalse(FocusTimerEngine.isCountdownFinished(FocusModeType.STOPWATCH, 900, 900))
+        assertFalse(FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, 1500, 1499_000L))
+        assertTrue(FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, 1500, 1500_000L))
+        assertTrue(FocusTimerEngine.isCountdownFinished(FocusModeType.COUNTDOWN, 900, 901_000L))
+        assertFalse(FocusTimerEngine.isCountdownFinished(FocusModeType.STOPWATCH, 900, 900_000L))
     }
 
     @Test
