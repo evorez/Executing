@@ -189,6 +189,7 @@ private enum class MochiStatusPeriod(val label: String, val days: Long) {
 fun MochiEditionRoot(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     allTasks: List<TaskEntity>,
@@ -256,17 +257,18 @@ fun MochiEditionRoot(
         dismissSnackbar()
     }
 
-    val editingHabit = remember(editingHabitId, activeHabits) {
-        editingHabitId?.let { id -> activeHabits.firstOrNull { it.id == id } }
+    val editingHabit = remember(editingHabitId, allHabits) {
+        editingHabitId?.let { id -> allHabits.firstOrNull { it.id == id } }
     }
 
     val widgetLayout = remember(settings.universalWidgetLayoutsJson, settings.mochiWidgetLayoutJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.MOCHI)
     }
-    val boardData = remember(settings, activeHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries) {
+    val boardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
+            allHabits = allHabits,
             allLogs = allLogs,
             allTasks = allTasks,
             focusSessions = focusSessions,
@@ -483,6 +485,7 @@ fun MochiEditionRoot(
                                 MochiTab.HABITS -> MochiHabitsTab(
                                     settings = settings,
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
                                     focusSessions = focusSessions,
@@ -527,6 +530,7 @@ fun MochiEditionRoot(
 
                                 MochiTab.PLAN -> MochiPlanTab(
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
                                     journalEntries = journalEntries,
@@ -553,6 +557,7 @@ fun MochiEditionRoot(
 
                                 MochiTab.STATUS -> MochiStatusTab(
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
                                     focusSessions = focusSessions,
                                     widgetCtx = mochiWidgetCtx,
@@ -700,6 +705,7 @@ private fun MochiWidgetSlot(
 private fun MochiHabitsTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     focusSessions: List<FocusSessionEntity>,
@@ -730,11 +736,14 @@ private fun MochiHabitsTab(
     }
 
     val logsByDate = remember(allLogs) { allLogs.groupBy { it.dateIso } }
-    val selectedLogsMap = remember(logsByDate, selectedDateIso) {
-        (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
+    val logsByDateAndHabit = remember(allLogs) {
+        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
-    val scheduledHabits = remember(activeHabits, selectedDate) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    val selectedLogsMap = remember(logsByDateAndHabit, selectedDateIso) {
+        logsByDateAndHabit[selectedDateIso].orEmpty()
+    }
+    val scheduledHabits = remember(allHabits, selectedLogsMap, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
             .sortedWith(compareByDescending<HabitEntity> { it.isTopThree }.thenBy { it.sortOrder }.thenBy { it.id })
     }
     val completedCount = remember(scheduledHabits, selectedLogsMap, selectedDate, today) {
@@ -743,8 +752,8 @@ private fun MochiHabitsTab(
         }
     }
     val completionFraction = if (scheduledHabits.isEmpty()) 0f else completedCount.toFloat() / scheduledHabits.size.toFloat()
-    val canCompleteSelectedDate = remember(selectedDateIso) {
-        HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+    val canCompleteSelectedDate = remember(selectedDateIso, today) {
+        HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso, today)
     }
 
     val bestStreak = remember(activeHabits, allLogs, today) {
@@ -755,30 +764,32 @@ private fun MochiHabitsTab(
     }
     val weekStart = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
     val weekDays = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
-    val weekFractions = remember(activeHabits, logsByDate, weekDays, today) {
+    val weekFractions = remember(allHabits, logsByDateAndHabit, weekDays, today) {
         weekDays.map { d ->
             val dIso = d.toString()
-            val dLogs = (logsByDate[dIso] ?: emptyList()).associateBy { it.habitId }
-            val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+            val dLogs = logsByDateAndHabit[dIso].orEmpty()
+            val dSched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
             if (dSched.isEmpty()) 0f
             else dSched.count { h ->
                 HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], today) == HabitDayState.COMPLETED
             }.toFloat() / dSched.size.toFloat()
         }
     }
-    val thisWeekSummary = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(6), today, today)
+    val thisWeekSummary = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(6), today, today)
     }
-    val prevWeekSummary = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(13), today.minusDays(7), today)
+    val prevWeekSummary = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(13), today.minusDays(7), today)
     }
-    val weekDelta = (thisWeekSummary.ratePercent ?: 0) - (prevWeekSummary.ratePercent ?: 0)
+    val weekDelta: Int? = if (thisWeekSummary.ratePercent != null && prevWeekSummary.ratePercent != null) {
+        thisWeekSummary.ratePercent - prevWeekSummary.ratePercent
+    } else null
 
-    val todayLogsMap = remember(logsByDate, todayIso) {
-        (logsByDate[todayIso] ?: emptyList()).associateBy { it.habitId }
+    val todayLogsMap = remember(logsByDateAndHabit, todayIso) {
+        logsByDateAndHabit[todayIso].orEmpty()
     }
-    val todaySched = remember(activeHabits, today) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
+    val todaySched = remember(allHabits, todayLogsMap, today) {
+        HabitScheduleEngine.habitsForDate(allHabits, todayLogsMap, today)
     }
     val todayDone = remember(todaySched, todayLogsMap, today) {
         todaySched.count { h ->
@@ -803,9 +814,6 @@ private fun MochiHabitsTab(
             isDark = palette.isDark,
             isLite = settings.liteMode
         )
-    }
-    val logsByDateAndHabit = remember(allLogs) {
-        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
     val tasksByDate = remember(allTasks) { allTasks.groupBy { it.dateIso } }
     val mochiMoodTrackerId = remember(trackers) { trackers.firstOrNull { it.key == "mood" }?.id }
@@ -876,7 +884,7 @@ private fun MochiHabitsTab(
             universalCompactTimelineItems(
                 state = mochiTimelineState,
                 style = mochiTimelineStyle,
-                habits = activeHabits,
+                habits = allHabits,
                 logsByDateAndHabit = logsByDateAndHabit,
                 tasksByDate = tasksByDate,
                 onToggleHabitOnDate = { h, d ->
@@ -905,8 +913,8 @@ private fun MochiHabitsTab(
                 today = today,
                 dayCompletionRatio = { day ->
                     val iso = day.toString()
-                    val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
-                    val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+                    val dLogs = logsByDateAndHabit[iso].orEmpty()
+                    val dSched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, day)
                     if (dSched.isEmpty()) null
                     else dSched.count { h ->
                         HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
@@ -1318,6 +1326,7 @@ private fun MochiHabitRowCard(
 @Composable
 private fun MochiPlanTab(
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     journalEntries: List<JournalEntryEntity> = emptyList(),
@@ -1356,8 +1365,8 @@ private fun MochiPlanTab(
     val selectedLogsMap = remember(logsByDate, selectedDateIso) {
         (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
     }
-    val scheduledHabits = remember(activeHabits, selectedDate) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    val scheduledHabits = remember(allHabits, selectedLogsMap, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
     }
     val dayTasks = remember(allTasks, selectedDateIso) {
         allTasks.filter { it.dateIso == selectedDateIso }
@@ -1413,11 +1422,11 @@ private fun MochiPlanTab(
                     tertiaryDotColor = palette.purpleBottom,
                     cellCornerRadius = 12.dp
                 ),
-                visualCacheKey = Triple(activeHabits, logsByDate, journalsByDate),
+                visualCacheKey = Triple(allHabits, logsByDate, journalsByDate),
                 dayVisualFor = { day: LocalDate ->
                     val iso = day.toString()
                     val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
-                    val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+                    val dSched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, day)
                     val done = dSched.count { h ->
                         HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
                     }
@@ -1635,6 +1644,7 @@ private fun MochiPlanTab(
 @Composable
 private fun MochiStatusTab(
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     focusSessions: List<FocusSessionEntity>,
     widgetCtx: MochiWidgetHostContext,
@@ -1649,20 +1659,25 @@ private fun MochiStatusTab(
     val statusListState = rememberLazyListState()
     var period by rememberSaveable { mutableStateOf(MochiStatusPeriod.WEEK) }
 
-    val summary = remember(activeHabits, allLogs, period, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(period.days - 1), today, today)
+    val hasHistory = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
     }
-    val prevSummary = remember(activeHabits, allLogs, period, today) {
+    val summary = remember(allHabits, allLogs, period, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(period.days - 1), today, today)
+    }
+    val prevSummary = remember(allHabits, allLogs, period, today) {
         ExecutionStatsCalculator.summarizeRange(
-            activeHabits,
+            allHabits,
             allLogs,
             today.minusDays(period.days * 2 - 1),
             today.minusDays(period.days),
             today
         )
     }
-    val ratePercent = summary.ratePercent ?: 0
-    val delta = ratePercent - (prevSummary.ratePercent ?: 0)
+    val ratePercent: Int? = if (hasHistory) summary.ratePercent else null
+    val delta: Int? = if (hasHistory && ratePercent != null && prevSummary.ratePercent != null && prevSummary.scheduledCount >= 4) {
+        ratePercent - prevSummary.ratePercent
+    } else null
     val bestStreak = remember(activeHabits, allLogs, today) {
         val byHabit = allLogs.groupBy { it.habitId }
         activeHabits.maxOfOrNull { h ->
@@ -1673,10 +1688,10 @@ private fun MochiStatusTab(
     val weekStart = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
     val weekDays = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
     val logsByDate = remember(allLogs) { allLogs.groupBy { it.dateIso } }
-    val weekFractions = remember(activeHabits, logsByDate, weekDays, today) {
+    val weekFractions = remember(allHabits, logsByDate, weekDays, today) {
         weekDays.map { d ->
             val dLogs = (logsByDate[d.toString()] ?: emptyList()).associateBy { it.habitId }
-            val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+            val dSched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
             if (dSched.isEmpty()) 0f
             else dSched.count { h ->
                 HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], today) == HabitDayState.COMPLETED
@@ -1744,11 +1759,14 @@ private fun MochiStatusTab(
         // Hero Consistency Clay Card (#DCCBF7 with glossy Fluent Emoji 3D Bullseye)
         item(key = "mochi_consistency_hero") {
             val deltaLabel = when {
-                delta > 0 -> "↑ +$delta% this week"
-                delta < 0 -> "↓ $delta% this week"
-                else -> "0% this week"
+                !hasHistory || ratePercent == null -> "Collecting data (${ExecutionStatsCalculator.MIN_HISTORY_DAYS_FOR_RATE} active days needed)"
+                delta == null -> "No prior period comparison yet"
+                delta > 0 -> "↑ +$delta% vs prior period"
+                delta < 0 -> "↓ $delta% vs prior period"
+                else -> "Steady vs prior period"
             }
             val deltaColor = when {
+                delta == null -> palette.inkSecondary
                 delta > 0 -> Color(0xFF1EA861)
                 delta < 0 -> palette.flameOrange
                 else -> palette.inkSecondary
@@ -1770,7 +1788,7 @@ private fun MochiStatusTab(
                             color = palette.inkPrimary
                         )
                         Text(
-                            text = "$ratePercent%",
+                            text = ratePercent?.let { "$it%" } ?: "—",
                             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.inkPrimary
                         )
@@ -1960,7 +1978,8 @@ private fun MochiStatusTab(
         items(activeHabits, key = { "mochi_stat_habit_${it.id}" }) { habit ->
             val hLogs = allLogs.filter { it.habitId == habit.id }
             val hStreak = StreakCalculator.calculate(habit, hLogs, today).currentStreak
-            val hSummary = ExecutionStatsCalculator.summarizeRange(listOf(habit), allLogs, today.minusDays(29), today, today)
+            val hSummary = ExecutionStatsCalculator.summarizeRange(listOf(habit), hLogs, today.minusDays(29), today, today)
+            val hasHabitHistory = ExecutionStatsCalculator.hasSufficientHistory(habit, hLogs, today)
             MochiClayCard(
                 cornerRadius = 20.dp,
                 padding = PaddingValues(14.dp),
@@ -1975,7 +1994,11 @@ private fun MochiStatusTab(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(habit.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         Text(
-                            text = "${hSummary.ratePercent ?: 0}% · 30-day rate",
+                            text = if (hasHabitHistory) {
+                                hSummary.ratePercent?.let { "$it% · 30-day rate" } ?: "No scheduled days"
+                            } else {
+                                "Collecting history"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.inkSecondary
                         )
@@ -2049,8 +2072,8 @@ private fun MochiFocusTab(
     val progress = (1f - (remainingSec.toFloat() / plannedSeconds.toFloat())).coerceIn(0f, 1f)
     val today = rememberCurrentLocalDate()
     val todayIso = remember(today) { today.toString() }
-    val todayFocusMin = remember(focusSessions, todayIso) {
-        focusSessions.filter { it.dateIso == todayIso }.sumOf { it.elapsedSeconds } / 60
+    val todayFocusMin = remember(focusSessions, today) {
+        ExecutionStatsCalculator.summarizeFocus(focusSessions, today, today).totalMinutes
     }
 
     LazyColumn(
@@ -2618,7 +2641,9 @@ private fun MochiAchievementsSheet(
     val palette = LocalMochiColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val totalCompleted = remember(allLogs) { allLogs.count { it.state == HabitDayState.COMPLETED } }
-    val totalFocusMin = remember(focusSessions) { focusSessions.sumOf { it.elapsedSeconds } / 60 }
+    val totalFocusMin = remember(focusSessions) {
+        ExecutionStatsCalculator.summarizeFocus(focusSessions).totalMinutes
+    }
 
     val milestones = listOf(
         Triple("First Step", "Complete 1 habit", totalCompleted >= 1),

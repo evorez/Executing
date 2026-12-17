@@ -83,9 +83,11 @@ class ExecutingRepository(
     fun observeAllLogs(): Flow<List<HabitLogEntity>> = habitLogDao.observeAllLogs()
 
     suspend fun saveHabit(habit: HabitEntity): Long {
+        val effectiveTime = habit.startTimeMinutes ?: habit.reminderTimeMinutes
         val normalizedReminder = habit.copy(
-            reminderEnabled = habit.reminderMode != ReminderMode.NONE && habit.startTimeMinutes != null,
-            reminderTimeMinutes = if (habit.reminderMode != ReminderMode.NONE) habit.startTimeMinutes else null,
+            startTimeMinutes = effectiveTime,
+            reminderEnabled = habit.reminderMode != ReminderMode.NONE && effectiveTime != null,
+            reminderTimeMinutes = if (habit.reminderMode != ReminderMode.NONE) effectiveTime else null,
             durationMinutes = habit.durationMinutes.coerceIn(5, 720)
         )
         return if (normalizedReminder.id == 0L) {

@@ -158,6 +158,7 @@ import java.util.Locale
 fun HomeScreen(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     allTasks: List<TaskEntity>,
@@ -204,9 +205,8 @@ fun HomeScreen(
         allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
     }
 
-    val scheduledToday = remember(activeHabits, today) {
-        activeHabits
-            .filter { HabitScheduleEngine.isScheduledOn(it, today) }
+    val scheduledToday = remember(allHabits, todayLogsMap, today) {
+        HabitScheduleEngine.habitsForDate(allHabits, todayLogsMap, today)
             .sortedWith(
                 compareByDescending<HabitEntity> { it.isTopThree }
                     .thenBy { it.sortOrder }
@@ -218,8 +218,8 @@ fun HomeScreen(
         scheduledToday.filter { it.isTopThree }.take(3)
     }
 
-    val todayUnifiedStats = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.computeStats(activeHabits, allLogs, today, today, today = today)
+    val todayUnifiedStats = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.computeStats(allHabits, allLogs, today, today, today = today)
     }
     val todaySummary = todayUnifiedStats.completionSummary
     val completedToday = todaySummary.completedCount
@@ -448,10 +448,11 @@ fun HomeScreen(
     val classicWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val classicBoardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs, journalEntries) {
+    val classicBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
+            allHabits = allHabits,
             allLogs = allLogs,
             allTasks = allTasks,
             allBlocks = allBlocks,
@@ -533,9 +534,12 @@ fun HomeScreen(
                             weekDays.forEach { d ->
                                 val isFuture = d.isAfter(today)
                                 val isToday = d == today
-                                val daySummary = remember(activeHabits, allLogs, d, today, isFuture) {
+                                val daySummary = remember(allHabits, allLogs, d, today, isFuture) {
                                     if (isFuture) null
-                                    else AnalyticsCalculator.completionSummaryForRange(activeHabits, allLogs, d, d, today)
+                                    else {
+                                        val dLogs = allLogs.filter { it.dateIso == d.toString() }.associateBy { it.habitId }
+                                        ExecutionStatsCalculator.summarizeDay(allHabits, dLogs, d, today)
+                                    }
                                 }
                                 val isFull = daySummary != null && daySummary.scheduledCount > 0 &&
                                     daySummary.completedCount == daySummary.scheduledCount

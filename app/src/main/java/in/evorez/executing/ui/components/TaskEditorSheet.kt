@@ -552,9 +552,9 @@ fun TaskEditorSheet(
                         DayOfWeek.entries.forEachIndexed { idx, dow ->
                             if (dow in selectedDays) mask = mask or (1 shl idx)
                         }
-                        val rawTarget = targetStr.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
-                        val resolvedType = if (type == HabitType.NUMERICAL && rawTarget <= 1.0) HabitType.BOOLEAN else type
-                        val target = if (resolvedType == HabitType.BOOLEAN || resolvedType == HabitType.AVOIDANCE) 1.0 else rawTarget
+        val rawTarget = targetStr.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
+        val resolvedType = type
+        val target = if (resolvedType == HabitType.BOOLEAN || resolvedType == HabitType.AVOIDANCE) 1.0 else rawTarget
                         val effectiveStartTime = if (reminderMode != ReminderMode.NONE) {
                             startTimeMinutes ?: 9 * 60
                         } else {

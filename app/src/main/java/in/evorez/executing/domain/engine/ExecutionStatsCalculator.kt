@@ -1,15 +1,26 @@
 package `in`.evorez.executing.domain.engine
 
+import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
+import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
+
+data class FocusSummary(
+    val totalSessions: Int,
+    val completedSessions: Int,
+    val totalMinutes: Int,
+    val totalSeconds: Int
+)
 
 data class UnifiedExecutionStats(
     val completionSummary: CompletionSummary,
@@ -488,5 +499,139 @@ object ExecutionStatsCalculator {
             effectiveReflectionWeight = effWeights["reflection"] ?: 0,
             explanation = explanation
         )
+    }
+
+    /**
+     * Evaluates a single calendar [date] consistently with [HabitScheduleEngine.habitsForDate].
+     * Future dates return ratePercent = null and 0 completed so upcoming dates never appear failed.
+     */
+    fun summarizeDay(
+        habits: List<HabitEntity>,
+        logsForDate: Map<Long, HabitLogEntity>,
+        date: LocalDate,
+        today: LocalDate = LocalDate.now(),
+        includePendingAsScheduled: Boolean = true
+    ): CompletionSummary {
+        val dayHabits = HabitScheduleEngine.habitsForDate(habits, logsForDate, date)
+        if (dayHabits.isEmpty()) {
+            return CompletionSummary(0, 0, 0, 0.0, null, 0f)
+        }
+        if (date.isAfter(today)) {
+            return CompletionSummary(
+                completedCount = 0,
+                scheduledCount = dayHabits.size,
+                skippedCount = 0,
+                earnedPoints = 0.0,
+                ratePercent = null,
+                fraction = 0f
+            )
+        }
+        var scheduled = 0
+        var completed = 0
+        var skipped = 0
+        var earnedPoints = 0.0
+        dayHabits.forEach { habit ->
+            val log = logsForDate[habit.id]
+            when (HabitScheduleEngine.resolveDayState(habit, date, log, today)) {
+                HabitDayState.COMPLETED -> {
+                    scheduled++
+                    completed++
+                    earnedPoints += 1.0
+                }
+                HabitDayState.PARTIALLY_COMPLETED -> {
+                    scheduled++
+                    earnedPoints += HabitScheduleEngine.progressFraction(habit, log)
+                        .toDouble().coerceIn(0.1, 0.99)
+                }
+                HabitDayState.MISSED -> scheduled++
+                HabitDayState.PENDING -> if (includePendingAsScheduled) scheduled++
+                HabitDayState.INTENTIONALLY_SKIPPED -> skipped++
+                HabitDayState.NOT_SCHEDULED -> Unit
+            }
+        }
+        val ratePercent = if (scheduled == 0) {
+            null
+        } else {
+            ((earnedPoints * 100.0) / scheduled).roundToInt().coerceIn(0, 100)
+        }
+        val fraction = if (scheduled == 0) 0f else (earnedPoints / scheduled).toFloat().coerceIn(0f, 1f)
+        return CompletionSummary(
+            completedCount = completed,
+            scheduledCount = scheduled,
+            skippedCount = skipped,
+            earnedPoints = earnedPoints,
+            ratePercent = ratePercent,
+            fraction = fraction
+        )
+    }
+
+    /**
+     * Authoritative Focus Timer summary. Counts only recorded Focus Timer work sessions
+     * (never manual duration habits, break phases, or untapped presets).
+     */
+    fun summarizeFocus(
+        focusSessions: List<FocusSessionEntity>,
+        startDate: LocalDate? = null,
+        endDate: LocalDate? = null
+    ): FocusSummary {
+        val workSessions = focusSessions.filter { session ->
+            if (session.phase != FocusSessionPhase.WORK) return@filter false
+            if (startDate == null && endDate == null) return@filter true
+            val d = runCatching { LocalDate.parse(session.dateIso) }.getOrNull() ?: return@filter false
+            val afterStart = startDate == null || !d.isBefore(startDate)
+            val beforeEnd = endDate == null || !d.isAfter(endDate)
+            afterStart && beforeEnd
+        }
+        val totalSeconds = workSessions.sumOf { it.elapsedSeconds.coerceAtLeast(0) }
+        val completedSessions = workSessions.count { it.completed }
+        return FocusSummary(
+            totalSessions = workSessions.size,
+            completedSessions = completedSessions,
+            totalMinutes = totalSeconds / 60,
+            totalSeconds = totalSeconds
+        )
+    }
+
+    /**
+     * Evidence-based peak execution window. Requires at least [minEvidenceCount] real completed
+     * timed events (completed focus work sessions or completed timed habits) before returning a
+     * recommendation. Returns null when evidence is insufficient rather than guessing "Mornings".
+     */
+    fun computeBestTimeWindow(
+        habits: List<HabitEntity>,
+        logs: List<HabitLogEntity>,
+        focusSessions: List<FocusSessionEntity>,
+        minEvidenceCount: Int = 3,
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): String? {
+        val habitById = habits.associateBy { it.id }
+        val evidenceMinutes = mutableListOf<Int>()
+
+        focusSessions
+            .asSequence()
+            .filter { it.phase == FocusSessionPhase.WORK && (it.completed || it.elapsedSeconds >= 60) && it.startedAtMillis > 0L }
+            .forEach { session ->
+                val zdt = Instant.ofEpochMilli(session.startedAtMillis).atZone(zoneId)
+                evidenceMinutes += zdt.hour * 60 + zdt.minute
+            }
+
+        logs
+            .asSequence()
+            .filter { it.state == HabitDayState.COMPLETED }
+            .forEach { log ->
+                val habit = habitById[log.habitId] ?: return@forEach
+                val scheduledMin = habit.reminderTimeMinutes ?: habit.startTimeMinutes
+                if (scheduledMin != null) {
+                    evidenceMinutes += scheduledMin
+                }
+            }
+
+        if (evidenceMinutes.size < minEvidenceCount) return null
+        val avg = evidenceMinutes.average()
+        return when {
+            avg < 12 * 60 -> "Mornings"
+            avg < 17 * 60 -> "Afternoons"
+            else -> "Evenings"
+        }
     }
 }

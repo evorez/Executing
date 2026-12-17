@@ -163,8 +163,8 @@ data class AppSettings(
     val consumedRewardClaims: Set<String> = emptySet(),
     // Project Legacy Phase 04: Rank unlock celebration deduplication across restarts
     val celebratedRankIds: Set<String> = emptySet(),
-    // Google Drive Cloud Sync
-    val cloudSyncEnabled: Boolean = true,
+    // Google Drive Manual Export / Sync
+    val cloudSyncEnabled: Boolean = false,
     val cloudSyncUri: String = "",
     val lastCloudSyncAtMillis: Long = 0L
 )
@@ -410,7 +410,7 @@ class PreferencesRepository(private val context: Context) {
             rankUnlockRecords = parseRankUnlockRecords(p[Keys.RANK_UNLOCK_RECORDS]),
             consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS]),
             celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS]),
-            cloudSyncEnabled = p[Keys.CLOUD_SYNC_ENABLED] ?: true,
+            cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
             lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L
         )

@@ -230,7 +230,10 @@ fun TasksScreen(
     val listState = rememberLazyListState()
 
     val today = rememberCurrentLocalDate()
-    var selectedDate by remember { mutableStateOf(today) }
+    var selectedDateIso by rememberSaveable { mutableStateOf(today.toString()) }
+    val selectedDate = remember(selectedDateIso, today) {
+        runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
+    }
     val selectedIso = selectedDate.toString()
     val isFutureSelected = selectedDate.isAfter(today)
     val canCompleteSelectedDate = HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today)
@@ -281,10 +284,11 @@ fun TasksScreen(
     val tasksWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val tasksBoardData = remember(settings, activeHabits, allLogs, trackers, trackerLogs, journalEntries) {
+    val tasksBoardData = remember(settings, activeHabits, allKnownHabits, allLogs, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
+            allHabits = allKnownHabits,
             allLogs = allLogs,
             trackers = trackers,
             trackerLogs = trackerLogs,
@@ -323,8 +327,11 @@ fun TasksScreen(
         allLogs.filter { it.state == HabitDayState.COMPLETED }.map { it.habitId }.toSet()
     }
 
-    val dayTasks = remember(activeHabits, selectedDate) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    val allKnownHabits = remember(activeHabits, archivedHabits) {
+        (activeHabits + archivedHabits).distinctBy { it.id }
+    }
+    val dayTasks = remember(allKnownHabits, logsForSelectedDate, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allKnownHabits, logsForSelectedDate, selectedDate)
     }
     val timedTasks = remember(dayTasks) {
         dayTasks
@@ -344,7 +351,13 @@ fun TasksScreen(
         }
     }
 
-    val sourceList = if (showArchived) archivedHabits else activeHabits
+    val sourceList = remember(showArchived, archivedHabits, activeHabits, dayTasks, selectedDate, today) {
+        when {
+            showArchived -> archivedHabits
+            selectedDate != today -> dayTasks
+            else -> (activeHabits + dayTasks).distinctBy { it.id }
+        }
+    }
     var habitStatsById by remember { mutableStateOf<Map<Long, HabitStatsSummary>>(emptyMap()) }
     LaunchedEffect(sourceList, allLogs, today) {
         habitStatsById = withContext(Dispatchers.Default) {
@@ -503,19 +516,20 @@ fun TasksScreen(
                     useShortWeekdayLabels = true
                 ),
                 today = today,
-                visualCacheKey = Triple(activeHabits, tasksCalLogsByHabitDate, classicJournalsByDate),
+                visualCacheKey = Triple(allKnownHabits, tasksCalLogsByHabitDate, classicJournalsByDate),
                 onDateSelected = { day ->
-                    selectedDate = day
+                    selectedDateIso = day.toString()
                 },
                 onDateLongClick = { day ->
-                    selectedDate = day
+                    selectedDateIso = day.toString()
                     showFutureDateSheet = true
                 },
                 dayVisualFor = { d ->
                     val iso = d.toString()
-                    val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                    val dayLogMap = classicLogsByDateAndHabit[iso].orEmpty()
+                    val sched = HabitScheduleEngine.habitsForDate(allKnownHabits, dayLogMap, d)
                     val done = sched.count {
-                        HabitScheduleEngine.resolveDayState(it, d, tasksCalLogsByHabitDate[it.id to iso], today) == HabitDayState.COMPLETED
+                        HabitScheduleEngine.resolveDayState(it, d, dayLogMap[it.id], today) == HabitDayState.COMPLETED
                     }
                     val status = when {
                         sched.isNotEmpty() && done == sched.size -> CalendarCompletionStatus.ALL_DONE
@@ -548,7 +562,7 @@ fun TasksScreen(
                     item {
                         ExecutingPillChip("Today", false, {
                             haptics.calendarSelect()
-                            selectedDate = today
+                            selectedDateIso = today.toString()
                         })
                     }
                 }
@@ -676,14 +690,14 @@ fun TasksScreen(
                 universalCompactTimelineItems(
                     state = classicTimelineState,
                     style = classicTimelineStyle,
-                    habits = activeHabits,
+                    habits = allKnownHabits,
                     logsByDateAndHabit = classicLogsByDateAndHabit,
                     tasksByDate = classicTasksByDate,
                     onToggleHabitOnDate = { h, d -> onToggleHabitOnDate(h, d.toString()) },
                     onToggleTask = onToggleTask,
                     onOpenHabitDetail = onOpenHabitDetail,
                     onQuickAddForDate = { d ->
-                        selectedDate = d
+                        selectedDateIso = d.toString()
                         openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null)
                     },
                     keyPrefix = "classic_tl",

@@ -330,7 +330,8 @@ private fun prepareCalendarData(
         for (ph in parsedHabits) {
             val h = ph.habit
             val log = dLogMap[h.id]
-            if ((!h.isArchived || log != null) && (ph.isScheduledOn(date, iso) || log != null)) {
+            val hasRecord = HabitScheduleEngine.hasHistoricalRecord(log)
+            if ((!h.isArchived || hasRecord) && (ph.isScheduledOn(date, iso) || hasRecord)) {
                 val state = ph.resolveDayState(date, iso, log, today)
                 if (state != HabitDayState.INTENTIONALLY_SKIPPED && state != HabitDayState.NOT_SCHEDULED) {
                     scheduledCount++
@@ -382,7 +383,8 @@ private fun prepareCalendarData(
     for (ph in parsedHabits) {
         val h = ph.habit
         val log = selLogMap[h.id]
-        if ((!h.isArchived || log != null) && (ph.isScheduledOn(selectedDate, selIso) || log != null)) {
+        val hasRecord = HabitScheduleEngine.hasHistoricalRecord(log)
+        if ((!h.isArchived || hasRecord) && (ph.isScheduledOn(selectedDate, selIso) || hasRecord)) {
             val rawState = ph.resolveDayState(selectedDate, selIso, log, today)
             val displayState = if (isFutureDate && rawState == HabitDayState.MISSED) {
                 HabitDayState.PENDING
@@ -484,6 +486,7 @@ fun CalendarScreen(
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = habits.filter { !it.isArchived },
+            allHabits = habits,
             allLogs = logs,
             allTasks = tasks,
             allBlocks = blocks,
@@ -653,12 +656,13 @@ fun CalendarScreen(
                             )
                         } else {
                             val iso = date.toString()
-                            val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, date) }
+                            val dayLogMap = logs.filter { it.dateIso == iso }.associateBy { it.habitId }
+                            val scheduled = HabitScheduleEngine.habitsForDate(habits, dayLogMap, date)
                             val done = scheduled.count {
-                                HabitScheduleEngine.resolveDayState(it, date, logsByHabitDate[it.id to iso], today) == HabitDayState.COMPLETED
+                                HabitScheduleEngine.resolveDayState(it, date, dayLogMap[it.id], today) == HabitDayState.COMPLETED
                             }
                             val missed = scheduled.count {
-                                HabitScheduleEngine.resolveDayState(it, date, logsByHabitDate[it.id to iso], today) == HabitDayState.MISSED
+                                HabitScheduleEngine.resolveDayState(it, date, dayLogMap[it.id], today) == HabitDayState.MISSED
                             }
                             val status = when {
                                 scheduled.isNotEmpty() && done == scheduled.size -> CalendarCompletionStatus.ALL_DONE
@@ -787,7 +791,8 @@ fun CalendarScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "Focus ${selFocus.sumOf { it.elapsedSeconds } / 60}m · Trackers $selTrackerLogsSize · Notes $selJournalsSize",
+                                val focusMinutes = ExecutionStatsCalculator.summarizeFocus(selFocus).totalMinutes
+                                text = "Focus ${focusMinutes}m · Trackers $selTrackerLogsSize · Notes $selJournalsSize",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.textSecondary
                             )

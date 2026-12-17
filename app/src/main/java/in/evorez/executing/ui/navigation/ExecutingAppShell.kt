@@ -806,6 +806,7 @@ fun ExecutingAppShell(
                                             AppEdition.VERTEX -> VertexEditionRoot(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
+                                                allHabits = liveAllHabits,
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
                                                 allTasks = liveAllTasks,
@@ -879,6 +880,7 @@ fun ExecutingAppShell(
                                             AppEdition.LUMINA -> LuminaEditionRoot(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
+                                                allHabits = liveAllHabits,
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
                                                 focusSessions = liveFocusSessions,
@@ -919,6 +921,7 @@ fun ExecutingAppShell(
                                             AppEdition.MOCHI -> MochiEditionRoot(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
+                                                allHabits = liveAllHabits,
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
                                                 allTasks = liveAllTasks,
@@ -962,6 +965,7 @@ fun ExecutingAppShell(
                                             AppEdition.AURA -> AuraEditionRoot(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
+                                                allHabits = liveAllHabits,
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
                                                 allTasks = liveAllTasks,
@@ -999,6 +1003,7 @@ fun ExecutingAppShell(
                                             AppEdition.CLASSIC -> HomeScreen(
                                                 settings = liveSettings,
                                                 activeHabits = liveActiveHabits,
+                                                allHabits = liveAllHabits,
                                                 allLogs = liveAllLogs,
                                                 goals = liveGoals,
                                                 allTasks = liveAllTasks,

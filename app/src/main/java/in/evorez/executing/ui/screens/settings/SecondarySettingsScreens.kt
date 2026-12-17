@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -248,6 +249,8 @@ fun BackupRestoreScreen(
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
     var isWorking by remember { mutableStateOf(false) }
+    var workingLabel by remember { mutableStateOf<String?>(null) }
+    var cloudSyncFailed by remember { mutableStateOf(false) }
     var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
     var pendingPreview by remember { mutableStateOf<BackupPreview?>(null) }
     var showClearConfirm by remember { mutableStateOf(false) }
@@ -255,9 +258,15 @@ fun BackupRestoreScreen(
     val cloudSyncSaver = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            statusIsError = false
+            statusMsg = "Google Drive linking cancelled — existing sync state unchanged."
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             isWorking = true
+            workingLabel = "Linking & exporting JSON to Google Drive..."
+            cloudSyncFailed = false
             runCatching {
                 runCatching {
                     context.contentResolver.takePersistableUriPermission(
@@ -269,7 +278,7 @@ fun BackupRestoreScreen(
                 withContext(Dispatchers.IO) {
                     val out = context.contentResolver.openOutputStream(uri, "wt")
                         ?: context.contentResolver.openOutputStream(uri)
-                        ?: throw IOException("Unable to open output stream for Google Drive sync destination.")
+                        ?: throw IOException("Unable to open output stream for Google Drive destination.")
                     out.use { stream ->
                         stream.write(jsonStr.toByteArray(Charsets.UTF_8))
                         stream.flush()
@@ -283,13 +292,18 @@ fun BackupRestoreScreen(
                         lastCloudSyncAtMillis = nowMs
                     )
                 }
-            }.onSuccess {
+                nowMs
+            }.onSuccess { nowMs ->
+                val fmt = SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()).format(Date(nowMs))
                 statusIsError = false
-                statusMsg = "Google Drive cloud sync linked & synced successfully."
+                cloudSyncFailed = false
+                statusMsg = "Google Drive file linked & exported at $fmt."
             }.onFailure { err ->
                 statusIsError = true
-                statusMsg = "Google Drive sync failed: ${err.readableMessage()}"
+                cloudSyncFailed = true
+                statusMsg = "Google Drive export failed: ${err.readableMessage()}"
             }
+            workingLabel = null
             isWorking = false
         }
     }
@@ -302,13 +316,15 @@ fun BackupRestoreScreen(
         } else {
             scope.launch {
                 isWorking = true
+                workingLabel = "Exporting JSON to linked Google Drive file..."
+                cloudSyncFailed = false
                 runCatching {
                     val uri = Uri.parse(uriStr)
                     val jsonStr = onCreateBackupJson()
                     withContext(Dispatchers.IO) {
                         val out = context.contentResolver.openOutputStream(uri, "wt")
                             ?: context.contentResolver.openOutputStream(uri)
-                            ?: throw IOException("Permission to Google Drive file expired. Please link again.")
+                            ?: throw IOException("Permission to Google Drive file expired. Please re-link.")
                         out.use { stream ->
                             stream.write(jsonStr.toByteArray(Charsets.UTF_8))
                             stream.flush()
@@ -316,13 +332,18 @@ fun BackupRestoreScreen(
                     }
                     val nowMs = System.currentTimeMillis()
                     onUpdateSettings { it.copy(cloudSyncEnabled = true, lastCloudSyncAtMillis = nowMs) }
-                }.onSuccess {
+                    nowMs
+                }.onSuccess { nowMs ->
+                    val fmt = SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()).format(Date(nowMs))
                     statusIsError = false
-                    statusMsg = "Synced to Google Drive successfully."
+                    cloudSyncFailed = false
+                    statusMsg = "Exported to Google Drive at $fmt."
                 }.onFailure { err ->
                     statusIsError = true
-                    statusMsg = "Sync failed: ${err.readableMessage()}"
+                    cloudSyncFailed = true
+                    statusMsg = "Google Drive export failed: ${err.readableMessage()}"
                 }
+                workingLabel = null
                 isWorking = false
             }
         }
@@ -331,9 +352,14 @@ fun BackupRestoreScreen(
     val backupSaver = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            statusIsError = false
+            statusMsg = "JSON backup export cancelled."
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             isWorking = true
+            workingLabel = "Generating full JSON backup..."
             runCatching {
                 val jsonStr = onCreateBackupJson()
                 withContext(Dispatchers.IO) {
@@ -352,6 +378,7 @@ fun BackupRestoreScreen(
                 statusIsError = true
                 statusMsg = "Backup export failed: ${err.readableMessage()}"
             }
+            workingLabel = null
             isWorking = false
         }
     }
@@ -359,9 +386,14 @@ fun BackupRestoreScreen(
     val csvSaver = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            statusIsError = false
+            statusMsg = "CSV export cancelled."
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             isWorking = true
+            workingLabel = "Exporting CSV..."
             runCatching {
                 val csv = onCreateCsv()
                 withContext(Dispatchers.IO) {
@@ -380,6 +412,7 @@ fun BackupRestoreScreen(
                 statusIsError = true
                 statusMsg = "CSV export failed: ${err.readableMessage()}"
             }
+            workingLabel = null
             isWorking = false
         }
     }
@@ -387,9 +420,14 @@ fun BackupRestoreScreen(
     val backupOpener = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+        if (uri == null) {
+            statusIsError = false
+            statusMsg = "Backup selection cancelled — existing data unchanged."
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             isWorking = true
+            workingLabel = "Validating backup checksum..."
             runCatching {
                 withContext(Dispatchers.IO) {
                     val input = context.contentResolver.openInputStream(uri)
@@ -413,6 +451,7 @@ fun BackupRestoreScreen(
                 statusIsError = true
                 statusMsg = "Could not read selected file: ${err.readableMessage()}"
             }
+            workingLabel = null
             isWorking = false
         }
     }
@@ -441,6 +480,24 @@ fun BackupRestoreScreen(
                 }
             }
 
+            if (isWorking && workingLabel != null) {
+                item {
+                    ExecutingCard(elevated = true) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = workingLabel!!,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textPrimary
+                            )
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = colors.accent
+                            )
+                        }
+                    }
+                }
+            }
+
             if (statusMsg != null) {
                 item {
                     ExecutingCard(accentBorder = statusIsError) {
@@ -454,6 +511,25 @@ fun BackupRestoreScreen(
             }
 
             item {
+                val isDriveLinked = settings.cloudSyncUri.isNotBlank()
+                val isSyncActive = settings.cloudSyncEnabled && isDriveLinked
+                val badgeText = when {
+                    isWorking -> "SYNCING"
+                    cloudSyncFailed -> "FAILED"
+                    !isDriveLinked -> "UNLINKED"
+                    isSyncActive -> "LINKED"
+                    else -> "OFF"
+                }
+                val badgeBg = when {
+                    cloudSyncFailed -> colors.danger.copy(alpha = 0.14f)
+                    isSyncActive -> colors.success.copy(alpha = 0.14f)
+                    else -> colors.surfaceMuted
+                }
+                val badgeFg = when {
+                    cloudSyncFailed -> colors.danger
+                    isSyncActive -> colors.success
+                    else -> colors.textSecondary
+                }
                 ExecutingCard(elevated = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -461,58 +537,86 @@ fun BackupRestoreScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "GOOGLE DRIVE CLOUD SYNC",
+                            "MANUAL GOOGLE DRIVE EXPORT",
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                             color = colors.accent
                         )
                         Surface(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = if (settings.cloudSyncEnabled) colors.success.copy(alpha = 0.14f) else colors.surfaceMuted
+                            color = badgeBg
                         ) {
                             Text(
-                                text = if (settings.cloudSyncEnabled) "ON" else "OFF",
+                                text = badgeText,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (settings.cloudSyncEnabled) colors.success else colors.textSecondary,
+                                color = badgeFg,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     SettingsSwitchRow(
-                        title = "Cloud Sync to Google Drive",
-                        checked = settings.cloudSyncEnabled
+                        title = "Enable Linked Drive Export",
+                        checked = isSyncActive
                     ) { enabled ->
-                        onUpdateSettings { it.copy(cloudSyncEnabled = enabled) }
-                    }
-                    if (settings.lastCloudSyncAtMillis > 0L) {
-                        val fmt = remember(settings.lastCloudSyncAtMillis) {
-                            SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault())
-                                .format(Date(settings.lastCloudSyncAtMillis))
+                        if (enabled && !isDriveLinked) {
+                            AppLockManager.suppressNextRelockForSystemActivity()
+                            cloudSyncSaver.launch("executing_gdrive_sync.json")
+                        } else {
+                            cloudSyncFailed = false
+                            onUpdateSettings { it.copy(cloudSyncEnabled = enabled) }
                         }
-                        Text(
-                            text = "Last synced: $fmt",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                    } else {
-                        Text(
-                            text = "Android Auto Backup to Google Drive is enabled. Link a Drive file below for manual/instant JSON sync.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
                     }
+                    when {
+                        !isDriveLinked -> {
+                            Text(
+                                text = "Google Drive file is not linked yet. Link a Drive document below for manual JSON export.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        !isSyncActive -> {
+                            Text(
+                                text = "Linked Google Drive export is paused. Turn it on above to export to your linked file.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        settings.lastCloudSyncAtMillis > 0L -> {
+                            val fmt = remember(settings.lastCloudSyncAtMillis) {
+                                SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault())
+                                    .format(Date(settings.lastCloudSyncAtMillis))
+                            }
+                            Text(
+                                text = "Last confirmed Drive export: $fmt",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        else -> {
+                            Text(
+                                text = "Google Drive file linked. Tap below to run your first manual JSON export.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
                     Button(
                         onClick = { syncLinkedCloudNow() },
-                        enabled = !isWorking,
+                        enabled = !isWorking && (!isDriveLinked || isSyncActive),
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                     ) {
-                        Text(if (settings.cloudSyncUri.isBlank()) "Link Google Drive & Sync" else "Sync to Google Drive Now")
+                        Text(
+                            when {
+                                !isDriveLinked -> "Link Google Drive File & Export"
+                                cloudSyncFailed -> "Retry Google Drive Export"
+                                else -> "Export to Google Drive Now"
+                            }
+                        )
                     }
-                    if (settings.cloudSyncUri.isNotBlank()) {
+                    if (isDriveLinked) {
                         Spacer(modifier = Modifier.height(8.dp))
                         OutlinedButton(
                             onClick = {

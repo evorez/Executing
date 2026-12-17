@@ -549,7 +549,7 @@ fun VertexGlassCard(
 
 @Composable
 fun VertexExecutionScoreCard(
-    scorePercent: Int,
+    scorePercent: Int?,
     deltaLabel: String,
     barHeights: List<Float>,
     modifier: Modifier = Modifier,
@@ -584,7 +584,7 @@ fun VertexExecutionScoreCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "$scorePercent%",
+                        text = scorePercent?.let { "$it%" } ?: "—",
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.ExtraBold,
                             fontFeatureSettings = "tnum"

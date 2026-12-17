@@ -182,6 +182,7 @@ private enum class AuraPlannerMode(val label: String) {
 fun AuraEditionRoot(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     allTasks: List<TaskEntity>,
@@ -265,10 +266,11 @@ fun AuraEditionRoot(
     val widgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.AURA)
     }
-    val boardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries) {
+    val boardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
+            allHabits = allHabits,
             allLogs = allLogs,
             allTasks = allTasks,
             allBlocks = allBlocks,
@@ -448,6 +450,7 @@ fun AuraEditionRoot(
                                 selectedDate = selectedDate,
                                 onSelectDate = { selectedDateIso = it.toString() },
                                 activeHabits = activeHabits,
+                                allHabits = allHabits,
                                 allLogs = allLogs,
                                 allTasks = allTasks,
                                 trackers = trackers,
@@ -480,6 +483,7 @@ fun AuraEditionRoot(
                                 selectedDate = selectedDate,
                                 onSelectDate = { selectedDateIso = it.toString() },
                                 activeHabits = activeHabits,
+                                allHabits = allHabits,
                                 allLogs = allLogs,
                                 allTasks = allTasks,
                                 allBlocks = allBlocks,
@@ -512,7 +516,11 @@ fun AuraEditionRoot(
                             AuraTab.INSIGHTS -> AuraInsightsTab(
                                 settings = settings,
                                 activeHabits = activeHabits,
+                                allHabits = allHabits,
                                 allLogs = allLogs,
+                                allTasks = allTasks,
+                                journalEntries = journalEntries,
+                                trackerLogs = trackerLogs,
                                 focusSessions = focusSessions,
                                 widgetCtx = widgetCtx,
                                 bottomClearance = bottomClearance,
@@ -882,6 +890,7 @@ private fun AuraHabitsTab(
     selectedDate: LocalDate,
     onSelectDate: (LocalDate) -> Unit,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     trackers: List<PersonalTrackerEntity> = emptyList(),
@@ -933,6 +942,10 @@ private fun AuraHabitsTab(
     val filteredHabits = remember(activeHabits, selectedCategory) {
         if (selectedCategory == "All") activeHabits
         else activeHabits.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+    }
+    val timelineHabits = remember(allHabits, selectedCategory) {
+        if (selectedCategory == "All") allHabits
+        else allHabits.filter { it.category.equals(selectedCategory, ignoreCase = true) }
     }
 
     val timelineStyle = remember(palette, resolved.liteMode) {
@@ -1051,7 +1064,7 @@ private fun AuraHabitsTab(
                 universalCompactTimelineItems(
                 state = timelineState,
                 style = timelineStyle,
-                habits = filteredHabits,
+                habits = timelineHabits,
                 logsByDateAndHabit = logsByDateAndHabit,
                 tasksByDate = tasksByDate,
                 onToggleHabitOnDate = onToggleHabitOnDate,
@@ -1365,6 +1378,7 @@ private fun AuraPlannerTab(
     selectedDate: LocalDate,
     onSelectDate: (LocalDate) -> Unit,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     allBlocks: List<PlannerBlockEntity>,
@@ -1396,7 +1410,7 @@ private fun AuraPlannerTab(
     }
     val weekDays = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
 
-    val timelineItems = remember(selectedDate, selectedIso, activeHabits, allLogs, allTasks, allBlocks, today) {
+    val timelineItems = remember(selectedDate, selectedIso, allHabits, allLogs, allTasks, allBlocks, today) {
         val dateEditable = HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today)
         val dayLogs = allLogs.filter { it.dateIso == selectedIso }.associateBy { it.habitId }
         val blocksForDay = allBlocks.filter { b ->
@@ -1414,8 +1428,7 @@ private fun AuraPlannerTab(
                 onOpenDetail = onOpenFocus
             )
         }
-        val habitBlocks = activeHabits
-            .filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+        val habitBlocks = HabitScheduleEngine.habitsForDate(allHabits, dayLogs, selectedDate)
             .mapIndexedNotNull { idx, h ->
                 val start = h.startTimeMinutes ?: h.reminderTimeMinutes ?: return@mapIndexedNotNull null
                 val done = HabitScheduleEngine.resolveDayState(h, selectedDate, dayLogs[h.id], today) == HabitDayState.COMPLETED
@@ -2071,8 +2084,8 @@ private fun AuraPlannerTab(
                 val weekDays = (0..6).map { weekStart.plusDays(it.toLong()) }
                 items(weekDays) { day ->
                     val iso = day.toString()
-                    val schedHabits = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
                     val dayLogsMap = allLogs.filter { it.dateIso == iso }.associateBy { it.habitId }
+                    val schedHabits = HabitScheduleEngine.habitsForDate(allHabits, dayLogsMap, day)
                     val dayBlocks = allBlocks.filter { it.dateIso == iso }
                     val scheduledCount = schedHabits.size + dayBlocks.size
                     val doneCount = schedHabits.count {
@@ -2384,7 +2397,11 @@ private fun AuraPlannerBlockSheet(
 private fun AuraInsightsTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
+    allTasks: List<TaskEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
     focusSessions: List<FocusSessionEntity>,
     widgetCtx: AuraWidgetHostContext,
     bottomClearance: androidx.compose.ui.unit.Dp,
@@ -2400,27 +2417,43 @@ private fun AuraInsightsTab(
     val prevStart = remember(periodStart, range) { periodStart.minusDays(range.days) }
     val prevEnd = remember(periodStart) { periodStart.minusDays(1) }
 
-    val currentSummary = remember(activeHabits, allLogs, periodStart, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, periodStart, today, today)
+    val hasHistory = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
     }
-    val prevSummary = remember(activeHabits, allLogs, prevStart, prevEnd, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, prevStart, prevEnd, today)
+    val currentSummary = remember(allHabits, allLogs, periodStart, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, periodStart, today, today)
     }
-    val currentRate = currentSummary.ratePercent ?: 0
-    val delta = currentRate - (prevSummary.ratePercent ?: 0)
+    val prevSummary = remember(allHabits, allLogs, prevStart, prevEnd, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, prevStart, prevEnd, today)
+    }
+    val currentRate: Int? = if (hasHistory) currentSummary.ratePercent else null
+    val delta: Int? = if (hasHistory && currentRate != null && prevSummary.ratePercent != null && prevSummary.scheduledCount >= 4) {
+        currentRate - prevSummary.ratePercent
+    } else null
 
-    val score = remember(activeHabits, allLogs, periodStart, today, settings.scoreWeights, currentRate) {
-        ExecutionScoreCalculator.calculateForRange(
+    val score: Int? = remember(
+        allHabits,
+        allLogs,
+        allTasks,
+        journalEntries,
+        trackerLogs,
+        periodStart,
+        today,
+        settings.scoreWeights,
+        hasHistory
+    ) {
+        if (!hasHistory) null
+        else ExecutionScoreCalculator.calculateForRange(
             startDate = periodStart,
             endDate = today,
-            habits = activeHabits,
+            habits = allHabits,
             logs = allLogs,
-            tasks = emptyList(),
-            journalEntries = emptyList(),
-            trackerLogs = emptyList(),
+            tasks = allTasks,
+            journalEntries = journalEntries,
+            trackerLogs = trackerLogs,
             weights = settings.scoreWeights,
             today = today
-        ).totalScore ?: currentRate
+        ).totalScore
     }
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
@@ -2430,13 +2463,13 @@ private fun AuraInsightsTab(
         } ?: 0
     }
 
-    val sparkPoints = remember(activeHabits, allLogs, periodStart, today, range) {
+    val sparkPoints = remember(allHabits, allLogs, periodStart, today, range) {
         val buckets = 7
         val step = (range.days / buckets).coerceAtLeast(1L)
         (0 until buckets).map { idx ->
             val bStart = periodStart.plusDays(idx * step)
             val bEnd = if (idx == buckets - 1) today else bStart.plusDays(step - 1)
-            (ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, bStart, bEnd, today).ratePercent ?: 0) / 100f
+            (ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, bStart, bEnd, today).ratePercent ?: 0) / 100f
         }
     }
 
@@ -2450,7 +2483,7 @@ private fun AuraInsightsTab(
             .take(5)
     }
 
-    val heatmapGrid = remember(activeHabits, allLogs, today) {
+    val heatmapGrid = remember(allHabits, allLogs, today) {
         val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).minusWeeks(4)
         val logsByIso = allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
         (0 until 7).map { row ->
@@ -2459,10 +2492,10 @@ private fun AuraInsightsTab(
                 if (d.isAfter(today)) {
                     -1f
                 } else {
-                    val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                    val dLogs = logsByIso[d.toString()].orEmpty()
+                    val sched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
                     if (sched.isEmpty()) 0f
                     else {
-                        val dLogs = logsByIso[d.toString()].orEmpty()
                         val done = sched.count {
                             HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED
                         }
@@ -2567,7 +2600,7 @@ private fun AuraInsightsTab(
                     ) {
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                text = "$score",
+                                text = score?.toString() ?: "—",
                                 fontSize = 31.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.inkPrimary
@@ -2581,10 +2614,19 @@ private fun AuraInsightsTab(
                         }
 
                         Text(
-                            text = "${if (delta >= 0) "▲ +" else "▼ "}$delta from last ${range.label}",
+                            text = when {
+                                !hasHistory -> "Collecting data"
+                                delta == null -> "No prior period data"
+                                delta >= 0 -> "▲ +$delta from last ${range.label}"
+                                else -> "▼ $delta from last ${range.label}"
+                            },
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (delta >= 0) palette.mintInk else palette.peachInk
+                            color = when {
+                                delta == null -> palette.inkSecondary
+                                delta >= 0 -> palette.mintInk
+                                else -> palette.peachInk
+                            }
                         )
                     }
 
@@ -2596,7 +2638,7 @@ private fun AuraInsightsTab(
                             .fillMaxWidth()
                             .height(74.dp)
                     ) {
-                        val pts = if (sparkPoints.size >= 2) sparkPoints else listOf(0.4f, 0.6f)
+                        val pts = if (sparkPoints.size >= 2) sparkPoints else listOf(0f, 0f)
                         val w = size.width
                         val h = size.height
                         val padY = 10.dp.toPx()
@@ -2658,7 +2700,7 @@ private fun AuraInsightsTab(
                 AuraStatPillCard(
                     icon = Icons.Outlined.TrackChanges,
                     iconTint = palette.accent,
-                    value = "${currentRate}%",
+                    value = currentRate?.let { "${it}%" } ?: "—",
                     label = "Consistency",
                     modifier = Modifier.weight(1f)
                 )

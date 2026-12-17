@@ -178,6 +178,7 @@ import kotlin.math.roundToInt
 data class UniversalWidgetBoardData(
     val settings: AppSettings,
     val activeHabits: List<HabitEntity>,
+    val allHabits: List<HabitEntity> = activeHabits,
     val allLogs: List<HabitLogEntity>,
     val allTasks: List<TaskEntity> = emptyList(),
     val allBlocks: List<PlannerBlockEntity> = emptyList(),
@@ -233,8 +234,8 @@ private fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoa
     val todayLogsMap = remember(logsByDate, todayIso) {
         logsByDate[todayIso].orEmpty().associateBy { it.habitId }
     }
-    val scheduledToday = remember(data.activeHabits, today) {
-        data.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
+    val scheduledToday = remember(data.allHabits, todayLogsMap, today) {
+        HabitScheduleEngine.habitsForDate(data.allHabits, todayLogsMap, today)
     }
     val completedToday = remember(scheduledToday, todayLogsMap, today) {
         scheduledToday.count { h ->
@@ -248,41 +249,51 @@ private fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoa
             StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak
         } ?: 0
     }
-    val consistency30 = remember(data.activeHabits, data.allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(data.activeHabits, data.allLogs, today.minusDays(29), today, today).ratePercent ?: 0
+    val consistency30 = remember(data.allHabits, data.allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(data.allHabits, data.allLogs, today.minusDays(29), today, today).ratePercent ?: 0
     }
     val todayTasks = remember(data.allTasks, todayIso) {
         data.allTasks.filter { it.dateIso == todayIso }
     }
-    val executionScore = remember(data.activeHabits, todayLogsMap, todayTasks, today, data.settings.scoreWeights, completionPct) {
+    val executionScore = remember(
+        data.allHabits,
+        todayLogsMap,
+        todayTasks,
+        data.journalEntries,
+        data.trackerLogs,
+        today,
+        todayIso,
+        data.settings.scoreWeights,
+        completionPct
+    ) {
         ExecutionScoreCalculator.calculateForDate(
             date = today,
-            habits = data.activeHabits,
+            habits = data.allHabits,
             logsForDate = todayLogsMap.values.toList(),
             tasksForDate = todayTasks,
-            journalEntriesForDate = emptyList(),
-            trackerLogsForDate = emptyList(),
+            journalEntriesForDate = data.journalEntries.filter { it.dateIso == todayIso },
+            trackerLogsForDate = data.trackerLogs.filter { it.dateIso == todayIso },
             weights = data.settings.scoreWeights,
             today = today
         ).totalScore ?: completionPct
     }
     val weekStart = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
     val weekDays = remember(weekStart) { (0..6).map { weekStart.plusDays(it.toLong()) } }
-    val weekFractions = remember(data.activeHabits, logsByDate, weekDays, today) {
+    val weekFractions = remember(data.allHabits, logsByDate, weekDays, today) {
         weekDays.map { d ->
             val dLogs = logsByDate[d.toString()].orEmpty().associateBy { it.habitId }
-            val dSched = data.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+            val dSched = HabitScheduleEngine.habitsForDate(data.allHabits, dLogs, d)
             if (dSched.isEmpty()) 0f
             else dSched.count { h ->
                 HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], today) == HabitDayState.COMPLETED
             }.toFloat() / dSched.size.toFloat()
         }
     }
-    val thisWeekRate = remember(data.activeHabits, data.allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(data.activeHabits, data.allLogs, today.minusDays(6), today, today).ratePercent ?: 0
+    val thisWeekRate = remember(data.allHabits, data.allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(data.allHabits, data.allLogs, today.minusDays(6), today, today).ratePercent ?: 0
     }
-    val prevWeekRate = remember(data.activeHabits, data.allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(data.activeHabits, data.allLogs, today.minusDays(13), today.minusDays(7), today).ratePercent ?: 0
+    val prevWeekRate = remember(data.allHabits, data.allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(data.allHabits, data.allLogs, today.minusDays(13), today.minusDays(7), today).ratePercent ?: 0
     }
     val weekDelta = thisWeekRate - prevWeekRate
     val waterTracker = remember(data.trackers) {
@@ -293,17 +304,8 @@ private fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoa
         if (waterTracker == null) 0
         else data.trackerLogs.firstOrNull { it.trackerId == waterTracker.id && it.dateIso == todayIso }?.value?.toInt() ?: 0
     }
-    val bestTimeLabel = remember(data.activeHabits) {
-        val mins = data.activeHabits.mapNotNull { it.reminderTimeMinutes ?: it.startTimeMinutes }
-        if (mins.isEmpty()) "Mornings"
-        else {
-            val avg = mins.average()
-            when {
-                avg < 12 * 60 -> "Mornings"
-                avg < 17 * 60 -> "Afternoons"
-                else -> "Evenings"
-            }
-        }
+    val bestTimeLabel = remember(data.allLogs, data.focusSessions) {
+        ExecutionStatsCalculator.computeBestTimeWindow(data.allLogs, data.focusSessions) ?: "Building"
     }
     return ComputedBoardMetrics(
         today = today,
@@ -1621,8 +1623,8 @@ private fun UniversalWidgetContent(
                     val iso = day.toString()
                     val isToday = day == metrics.today
                     val dateEditable = HabitScheduleEngine.isCompletionAllowedForDate(day, metrics.today)
-                    val sched = data.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
                     val dayLogs = logsByDate[iso].orEmpty()
+                    val sched = HabitScheduleEngine.habitsForDate(data.allHabits, dayLogs, day)
                     val doneCount = sched.count {
                         HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], metrics.today) == HabitDayState.COMPLETED
                     }

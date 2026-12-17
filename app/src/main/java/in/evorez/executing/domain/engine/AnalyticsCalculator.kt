@@ -104,19 +104,8 @@ object AnalyticsCalculator {
         val curPct = completionRateForRange(habits, logs, curStart, today, today) ?: 0
         val prevPct = completionRateForRange(habits, logs, prevStart, prevEnd, today) ?: 0
 
-        val curFocus = focusSessions
-            .filter {
-                val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
-                d != null && !d.isBefore(curStart) && !d.isAfter(today)
-            }
-            .sumOf { it.elapsedSeconds } / 60
-
-        val prevFocus = focusSessions
-            .filter {
-                val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
-                d != null && !d.isBefore(prevStart) && !d.isAfter(prevEnd)
-            }
-            .sumOf { it.elapsedSeconds } / 60
+        val curFocus = ExecutionStatsCalculator.summarizeFocus(focusSessions, curStart, today).totalMinutes
+        val prevFocus = ExecutionStatsCalculator.summarizeFocus(focusSessions, prevStart, prevEnd).totalMinutes
 
         return PeriodComparison(
             currentPeriodPercent = curPct,

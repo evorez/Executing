@@ -124,10 +124,7 @@ fun WeeklyReviewScreen(
     val ratePct: Int? = unifiedStats.completionSummary.ratePercent
 
     val focusMins = remember(focusSessions, startDate, today) {
-        focusSessions.filter {
-            val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
-            d != null && !d.isBefore(startDate) && !d.isAfter(today)
-        }.sumOf { it.elapsedSeconds } / 60
+        ExecutionStatsCalculator.summarizeFocus(focusSessions, startDate, today).totalMinutes
     }
 
     val rangeTasks = remember(tasks, startDate, today) {

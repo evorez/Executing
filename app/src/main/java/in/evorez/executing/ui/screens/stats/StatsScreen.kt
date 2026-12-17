@@ -158,10 +158,11 @@ fun StatsScreen(
     val statsWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val statsBoardData = remember(settings, activeHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries) {
+    val statsBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
+            allHabits = allHabits,
             allLogs = allLogs,
             allTasks = allTasks,
             focusSessions = focusSessions,
@@ -175,6 +176,7 @@ fun StatsScreen(
     var periodTab by remember { mutableIntStateOf(0) }
     var periodOffset by remember { mutableIntStateOf(0) }
     var showWeightDialog by remember { mutableStateOf(false) }
+    var showScoreInfoDialog by remember { mutableStateOf(false) }
 
     val (rangeStart, rangeEnd, rangeLabel) = remember(periodTab, periodOffset, today) {
         when (periodTab) {
@@ -400,10 +402,7 @@ fun StatsScreen(
     val disciplineDaysThisMonth = snapshot.disciplineDaysThisMonth
 
     val periodFocusMinutes = remember(focusSessions, rangeStart, effectiveEnd) {
-        focusSessions.filter {
-            val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
-            d != null && !d.isBefore(rangeStart) && !d.isAfter(effectiveEnd)
-        }.sumOf { it.elapsedSeconds } / 60
+        ExecutionStatsCalculator.summarizeFocus(focusSessions, rangeStart, effectiveEnd).totalMinutes
     }
 
     Column(
@@ -551,7 +550,11 @@ fun StatsScreen(
                         ExecutingProgressRing(
                             progress = (displayScore ?: 0) / 100f,
                             centerLabel = displayScore?.let { "$it" } ?: "",
-                            centerSubLabel = if (!snapshot.sufficientAppHistory || displayScore == null) "No Data" else "/ 100",
+                            centerSubLabel = when {
+                                !snapshot.sufficientAppHistory -> "Collecting"
+                                displayScore == null -> "No Data"
+                                else -> "/ 100"
+                            },
                             size = 92.dp,
                             strokeWidth = 7.dp,
                             progressColor = if ((displayScore ?: 0) >= 80) colors.success else colors.accent
@@ -572,39 +575,57 @@ fun StatsScreen(
                                         .size(28.dp)
                                         .clip(RoundedCornerShape(9.dp))
                                         .background(colors.surfaceRecessed)
-                                        .clickable { showWeightDialog = true },
+                                        .clickable { showScoreInfoDialog = true },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Info,
-                                        contentDescription = "Customize weights",
+                                        contentDescription = "How Execution Score is calculated",
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(15.dp)
                                     )
                                 }
                             }
-                            val scoreDelta = if (displayScore != null && previousPeriodScore.totalScore != null) {
-                                displayScore - previousPeriodScore.totalScore
-                            } else {
-                                null
-                            }
-                            if (scoreDelta != null) {
-                                val sign = if (scoreDelta > 0) "+" else ""
-                                val periodWord = if (periodTab == 0) "last week" else "last month"
-                                val deltaTint = when {
-                                    scoreDelta > 0 -> colors.success
-                                    scoreDelta < 0 -> colors.warning
-                                    else -> colors.textSecondary
-                                }
+                            if (!snapshot.sufficientAppHistory) {
                                 Text(
-                                    text = "$sign$scoreDelta pts vs $periodWord",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
-                                    color = deltaTint,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                        .background(deltaTint.copy(alpha = 0.12f))
-                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    text = "Collecting data · needs at least ${ExecutionStatsCalculator.MIN_HISTORY_DAYS_FOR_RATE} active days",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary
                                 )
+                            } else {
+                                val scoreDelta = if (displayScore != null && previousPeriodScore.totalScore != null) {
+                                    displayScore - previousPeriodScore.totalScore
+                                } else {
+                                    null
+                                }
+                                if (scoreDelta != null) {
+                                    val sign = if (scoreDelta > 0) "+" else ""
+                                    val periodWord = when (periodTab) {
+                                        0 -> "last week"
+                                        1 -> "last month"
+                                        else -> "last year"
+                                    }
+                                    val deltaTint = when {
+                                        scoreDelta > 0 -> colors.success
+                                        scoreDelta < 0 -> colors.warning
+                                        else -> colors.textSecondary
+                                    }
+                                    Text(
+                                        text = "$sign$scoreDelta pts vs $periodWord",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
+                                        color = deltaTint,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                            .background(deltaTint.copy(alpha = 0.12f))
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                } else if (displayScore == null) {
+                                    Text(
+                                        text = "No scheduled tasks or priorities in this period.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textTertiary
+                                    )
+                                }
                             }
                         }
                     }
@@ -613,28 +634,46 @@ fun StatsScreen(
 
             // Score Breakdown
             item(key = "score_breakdown") {
+                val hasScoreData = snapshot.sufficientAppHistory && avgScore != null
+                val habitRowLabel = if (hasScoreData && periodScore.habitScore != null) {
+                    "Tasks · ${periodScore.effectiveHabitWeight}% active"
+                } else {
+                    "Tasks · ${normW.habitWeight}%"
+                }
+                val priorityRowLabel = if (hasScoreData && periodScore.priorityScore != null) {
+                    "Top 3 · ${periodScore.effectivePriorityWeight}% active"
+                } else {
+                    "Top 3 · ${normW.priorityWeight}%"
+                }
+                val reflectionRowLabel = if (hasScoreData && periodScore.reflectionScore != null) {
+                    "Logs · ${periodScore.effectiveReflectionWeight}% active"
+                } else {
+                    "Logs · ${normW.reflectionWeight}%"
+                }
+                val pendingNote = if (!snapshot.sufficientAppHistory) "Collecting data" else "No items"
+
                 ExecutingCard(customPadding = PaddingValues(16.dp)) {
                     StatsSectionTitle("Score breakdown")
                     Spacer(modifier = Modifier.height(10.dp))
                     BreakdownRow(
-                        label = "Tasks · ${normW.habitWeight}%",
+                        label = habitRowLabel,
                         percent = if (snapshot.sufficientAppHistory) periodScore.habitScore else null,
                         points = if (snapshot.sufficientAppHistory) periodScore.habitPointsContributed else null,
-                        emptyNote = if (!snapshot.sufficientAppHistory) "No data" else "—"
+                        emptyNote = pendingNote
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     BreakdownRow(
-                        label = "Top 3 · ${normW.priorityWeight}%",
-                        percent = periodScore.priorityScore,
-                        points = periodScore.priorityPointsContributed,
-                        emptyNote = "—"
+                        label = priorityRowLabel,
+                        percent = if (snapshot.sufficientAppHistory) periodScore.priorityScore else null,
+                        points = if (snapshot.sufficientAppHistory) periodScore.priorityPointsContributed else null,
+                        emptyNote = pendingNote
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     BreakdownRow(
-                        label = "Logs · ${normW.reflectionWeight}%",
-                        percent = periodScore.reflectionScore,
-                        points = periodScore.reflectionPointsContributed,
-                        emptyNote = "—"
+                        label = reflectionRowLabel,
+                        percent = if (snapshot.sufficientAppHistory) periodScore.reflectionScore else null,
+                        points = if (snapshot.sufficientAppHistory) periodScore.reflectionPointsContributed else null,
+                        emptyNote = pendingNote
                     )
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -648,9 +687,9 @@ fun StatsScreen(
                             color = colors.textSecondary
                         )
                         Text(
-                            text = avgScore?.let { "$it / 100" } ?: "—",
+                            text = if (hasScoreData) "$avgScore / 100" else if (!snapshot.sufficientAppHistory) "Collecting data" else "No data",
                             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
-                            color = colors.accent
+                            color = if (hasScoreData) colors.accent else colors.textTertiary
                         )
                     }
                 }
@@ -1313,6 +1352,55 @@ fun StatsScreen(
             }
 
         }
+    }
+
+    if (showScoreInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showScoreInfoDialog = false },
+            shape = RoundedCornerShape(ExecutingRadii.lg),
+            containerColor = colors.surfaceElevated,
+            title = { Text("How Execution Score Works", color = colors.textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Your Execution Score (0–100) combines three weighted signals over the selected period:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        text = "• Tasks (${normW.habitWeight}% base): Scheduled completions & partial progress (rest days and skips excluded).\n" +
+                            "• Top 3 Priorities (${normW.priorityWeight}% base): Completed priority tasks.\n" +
+                            "• Logs (${normW.reflectionWeight}% base): Days with a journal note or tracker entry.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = if (!snapshot.sufficientAppHistory) {
+                            "Status: Collecting data. At least ${ExecutionStatsCalculator.MIN_HISTORY_DAYS_FOR_RATE} active days are needed before scoring begins."
+                        } else {
+                            periodScore.explanation
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { showScoreInfoDialog = false },
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                ) { Text("Got it") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showScoreInfoDialog = false
+                        showWeightDialog = true
+                    }
+                ) { Text("Customize weights", color = colors.accent) }
+            }
+        )
     }
 
     if (showWeightDialog) {

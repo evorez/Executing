@@ -203,6 +203,31 @@ object HabitScheduleEngine {
         highestObservedDate: LocalDate? = null
     ): CompletionEligibility = checkCompletionEligibility(dateIso, clock.today(), highestObservedDate)
 
+    fun hasHistoricalRecord(log: HabitLogEntity?): Boolean {
+        if (log == null) return false
+        return log.state != HabitDayState.PENDING ||
+            log.recordedValue > 0.0 ||
+            log.note.isNotBlank()
+    }
+
+    /**
+     * Authoritative resolver for the habits belonging to a specific calendar [date].
+     * Includes archived habits or habits whose start date/schedule later changed if
+     * they already have a recorded historical log on [date], ensuring Day Summary
+     * totals and task lists agree across every screen and edition.
+     */
+    fun habitsForDate(
+        habits: List<HabitEntity>,
+        logsForDate: Map<Long, HabitLogEntity>,
+        date: LocalDate
+    ): List<HabitEntity> {
+        return habits.filter { habit ->
+            val log = logsForDate[habit.id]
+            val hasRecord = hasHistoricalRecord(log)
+            (!habit.isArchived || hasRecord) && (isScheduledOn(habit, date) || hasRecord)
+        }
+    }
+
     fun progressFraction(habit: HabitEntity, log: HabitLogEntity?): Float {
         if (log == null) return 0f
         if (log.state == HabitDayState.COMPLETED) return 1f

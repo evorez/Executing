@@ -385,17 +385,19 @@ private suspend fun loadUniversalGlanceSnapshot(
     val db = ExecutingDatabase.getInstance(context)
     val today = LocalDate.now()
     val todayIso = today.toString()
-    val activeHabits = db.habitDao().getActiveHabits()
+    val allHabits = db.habitDao().getAllHabits()
+    val activeHabits = allHabits.filter { !it.isArchived }
     val allLogs = db.habitLogDao().getAllLogs()
     val allTasksToday = db.taskDao().getTasksForDate(todayIso)
     val todayBlocks = db.plannerBlockDao().getBlocksForDate(todayIso)
     val allJournals = db.journalDao().getAllEntries()
     val trackers = db.personalTrackerDao().getAllTrackers()
     val trackerLogs = db.personalTrackerDao().getAllTrackerLogs()
+    val focusSessions = db.focusSessionDao().getAllSessions()
 
     val logsByDate = allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     val todayLogsMap = logsByDate[todayIso].orEmpty()
-    val scheduledToday = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
+    val scheduledToday = HabitScheduleEngine.habitsForDate(allHabits, todayLogsMap, today)
     val completedIds = scheduledToday.filter {
         HabitScheduleEngine.resolveDayState(it, today, todayLogsMap[it.id], today) == HabitDayState.COMPLETED
     }.map { it.id }.toSet()
@@ -406,12 +408,12 @@ private suspend fun loadUniversalGlanceSnapshot(
         StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).currentStreak
     } ?: 0
     val consistency30Pct = ExecutionStatsCalculator.summarizeRange(
-        activeHabits, allLogs, today.minusDays(29), today, today
+        allHabits, allLogs, today.minusDays(29), today, today
     ).ratePercent ?: 0
 
     val executionScore = ExecutionScoreCalculator.calculateForDate(
         date = today,
-        habits = activeHabits,
+        habits = allHabits,
         logsForDate = todayLogsMap.values.toList(),
         tasksForDate = allTasksToday,
         journalEntriesForDate = allJournals.filter { it.dateIso == todayIso },
@@ -425,14 +427,14 @@ private suspend fun loadUniversalGlanceSnapshot(
     val weekDayLabels = weekDays.map { it.dayOfWeek.name.take(1) }
     val weekDayFractions = weekDays.map { d ->
         val dLogs = logsByDate[d.toString()].orEmpty()
-        val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+        val sched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
         if (sched.isEmpty()) 0f
         else sched.count {
             HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED
         }.toFloat() / sched.size.toFloat()
     }
-    val thisWeekRate = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(6), today, today).ratePercent ?: 0
-    val prevWeekRate = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(13), today.minusDays(7), today).ratePercent ?: 0
+    val thisWeekRate = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(6), today, today).ratePercent ?: 0
+    val prevWeekRate = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(13), today.minusDays(7), today).ratePercent ?: 0
 
     val waterTracker = trackers.firstOrNull {
         it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
@@ -445,15 +447,7 @@ private suspend fun loadUniversalGlanceSnapshot(
         trackerLogs.firstOrNull { it.trackerId == m.id && it.dateIso == todayIso }?.value?.roundToInt()?.coerceIn(1, 5)
     }
 
-    val mins = activeHabits.mapNotNull { it.reminderTimeMinutes ?: it.startTimeMinutes }
-    val bestTimeLabel = if (mins.isEmpty()) "Mornings" else {
-        val avg = mins.average()
-        when {
-            avg < 12 * 60 -> "Mornings"
-            avg < 17 * 60 -> "Afternoons"
-            else -> "Evenings"
-        }
-    }
+    val bestTimeLabel = ExecutionStatsCalculator.computeBestTimeWindow(allLogs, focusSessions) ?: "Building"
 
     return UniversalGlanceSnapshot(
         prefs = prefs,
@@ -1178,9 +1172,8 @@ class HabitChecklistWidget : GlanceAppWidget() {
         val palette = resolveGlancePalette(context, prefs)
         val today = LocalDate.now()
         val todayIso = today.toString()
-        val habits = db.habitDao().getActiveHabits()
-            .filter { HabitScheduleEngine.isScheduledOn(it, today) }
         val logsByHabit = db.habitLogDao().getLogsForDate(todayIso).associateBy { it.habitId }
+        val habits = HabitScheduleEngine.habitsForDate(db.habitDao().getAllHabits(), logsByHabit, today)
 
         provideContent {
             HabitChecklistContent(
@@ -1386,11 +1379,11 @@ class TopPrioritiesWidget : GlanceAppWidget() {
         val today = LocalDate.now()
         val todayIso = today.toString()
         val nowMinutes = LocalTime.now().let { it.hour * 60 + it.minute }
-        val activeHabits = db.habitDao().getActiveHabits()
-            .filter { HabitScheduleEngine.isScheduledOn(it, today) }
-        val completedIds = db.habitLogDao().getLogsForDate(todayIso)
-            .filter { it.state == HabitDayState.COMPLETED }
-            .map { it.habitId }
+        val todayLogsMap = db.habitLogDao().getLogsForDate(todayIso).associateBy { it.habitId }
+        val activeHabits = HabitScheduleEngine.habitsForDate(db.habitDao().getAllHabits(), todayLogsMap, today)
+        val completedIds = todayLogsMap
+            .filterValues { it.state == HabitDayState.COMPLETED }
+            .keys
             .toSet()
         val top3 = activeHabits.filter { it.isTopThree }.take(3)
         val nextTimed = activeHabits

@@ -157,7 +157,7 @@ fun MochiCreateHabitScreen(
     var intervalDays by rememberSaveable(initial?.id) { mutableIntStateOf(parsedInitialSpec.intervalDays.coerceIn(2, 30)) }
 
     var reminderEnabled by rememberSaveable(initial?.id) {
-        mutableStateOf(initial != null && initial.reminderMode != ReminderMode.NONE)
+        mutableStateOf(initial != null && (initial.reminderEnabled || initial.reminderMode != ReminderMode.NONE))
     }
     var reminderAlarm by rememberSaveable(initial?.id) {
         mutableStateOf(initial?.reminderMode == ReminderMode.ALARM)
@@ -631,20 +631,53 @@ fun MochiCreateHabitScreen(
                 enabled = trimmedName.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
-                    val scheduleSpec = when (freqTab) {
-                        MochiFreqTab.DAILY -> HabitScheduleSpec(type = ScheduleType.DAILY)
-                        MochiFreqTab.WEEKLY -> HabitScheduleSpec(
-                            type = ScheduleType.SELECTED_WEEKDAYS,
-                            weekdays = selectedWeekdays
+                    val preserveUnmappedCustom = initial != null &&
+                        freqTab == MochiFreqTab.CUSTOM &&
+                        initial.scheduleType !in listOf(
+                            ScheduleType.DAILY,
+                            ScheduleType.SELECTED_WEEKDAYS,
+                            ScheduleType.WEEKLY_FREQUENCY,
+                            ScheduleType.ONCE,
+                            ScheduleType.EVERY_N_DAYS,
+                            ScheduleType.MONTHLY_FREQUENCY
                         )
-                        MochiFreqTab.CUSTOM -> when (customScheduleType) {
+                    val scheduleSpec = when {
+                        preserveUnmappedCustom -> HabitScheduleSpec(
+                            type = initial!!.scheduleType,
+                            weekdays = HabitScheduleEngine.daysFromMask(initial.scheduleDaysMask),
+                            targetPerPeriod = initial.frequencyTarget,
+                            intervalDays = initial.intervalDays,
+                            customDatesIso = initial.customDatesCsv
+                                .split(",")
+                                .map { it.trim() }
+                                .filter { it.isNotEmpty() }
+                                .toSet()
+                        )
+                        freqTab == MochiFreqTab.DAILY -> HabitScheduleSpec(type = ScheduleType.DAILY)
+                        freqTab == MochiFreqTab.WEEKLY -> if (initial?.scheduleType == ScheduleType.WEEKLY_FREQUENCY) {
+                            HabitScheduleSpec(
+                                type = ScheduleType.WEEKLY_FREQUENCY,
+                                weekdays = selectedWeekdays,
+                                targetPerPeriod = weeklyTarget
+                            )
+                        } else {
+                            HabitScheduleSpec(
+                                type = ScheduleType.SELECTED_WEEKDAYS,
+                                weekdays = selectedWeekdays
+                            )
+                        }
+                        else -> when (customScheduleType) {
                             ScheduleType.ONCE -> HabitScheduleSpec(
                                 type = ScheduleType.ONCE,
-                                customDatesIso = setOf(defaultDateIso)
+                                customDatesIso = setOf(initial?.startDateIso ?: defaultDateIso)
                             )
                             ScheduleType.WEEKLY_FREQUENCY -> HabitScheduleSpec(
                                 type = ScheduleType.WEEKLY_FREQUENCY,
                                 targetPerPeriod = weeklyTarget
+                            )
+                            ScheduleType.MONTHLY_FREQUENCY -> HabitScheduleSpec(
+                                type = ScheduleType.MONTHLY_FREQUENCY,
+                                targetPerPeriod = initial?.frequencyTarget ?: 12
                             )
                             else -> HabitScheduleSpec(
                                 type = ScheduleType.EVERY_N_DAYS,
@@ -677,7 +710,7 @@ fun MochiCreateHabitScreen(
                         type = habitType,
                         targetValue = parsedTarget,
                         unit = resolvedUnit,
-                        durationMinutes = durationMin,
+                        durationMinutes = if (habitType == HabitType.DURATION) durationMin else (initial?.durationMinutes ?: durationMin),
                         scheduleType = scheduleSpec.type,
                         scheduleDaysMask = HabitScheduleEngine.maskFromDays(scheduleSpec.weekdays),
                         frequencyTarget = scheduleSpec.targetPerPeriod,

@@ -148,6 +148,7 @@ import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.withBaseAppearanceMode
 import `in`.evorez.executing.data.preferences.withUnifiedDarkMode
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.HabitStatsSummary
@@ -227,6 +228,7 @@ private enum class VertexSettingsSubScreen {
 fun VertexEditionRoot(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     allTasks: List<TaskEntity> = emptyList(),
@@ -295,10 +297,11 @@ fun VertexEditionRoot(
     val vertexWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.VERTEX)
     }
-    val vertexBoardData = remember(settings, activeHabits, allLogs, trackers, trackerLogs, journalEntries) {
+    val vertexBoardData = remember(settings, activeHabits, allHabits, allLogs, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
+            allHabits = allHabits,
             allLogs = allLogs,
             trackers = trackers,
             trackerLogs = trackerLogs,
@@ -396,30 +399,67 @@ fun VertexEditionRoot(
         }
     }
 
-    val executionSummary = remember(activeHabits, logsByDate, today) {
-        var scheduled = 0
-        var completed = 0
+    val hasHistory = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
+    }
+
+    val executionSummary = remember(
+        allHabits,
+        allLogs,
+        allTasks,
+        journalEntries,
+        trackerLogs,
+        settings.scoreWeights,
+        today,
+        hasHistory
+    ) {
         val dailyBars = (4 downTo 0).map { offset ->
             val d = today.minusDays(offset.toLong())
-            val dLogs = logsByDate[d.toString()].orEmpty()
-            val s = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-            val c = s.count { dLogs[it.id]?.state == HabitDayState.COMPLETED }
-            scheduled += s.size
-            completed += c
-            if (s.isEmpty()) 0.25f else (c.toFloat() / s.size.toFloat()).coerceAtLeast(0.15f)
+            ExecutionStatsCalculator.summarizeDay(allHabits, allLogs, d, today).fraction
         }
-        val pct = if (scheduled == 0) 0 else ((completed.toFloat() / scheduled.toFloat()) * 100).toInt()
-        val todaySched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
-        val todayLogs = logsByDate[today.toString()].orEmpty()
-        val todayDone = todaySched.count { todayLogs[it.id]?.state == HabitDayState.COMPLETED }
-        val todayPct = if (todaySched.isEmpty()) 0 else ((todayDone.toFloat() / todaySched.size.toFloat()) * 100).toInt()
-        val delta = todayPct - pct
-        val deltaStr = when {
-            delta > 0 -> "▲ +${delta}%"
-            delta < 0 -> "▼ ${delta}%"
-            else -> "0%"
+        if (!hasHistory) {
+            Triple<Int?, String, List<Float>>(null, "Collecting data", dailyBars)
+        } else {
+            val currentRangeScore = ExecutionScoreCalculator.calculateForRange(
+                startDate = today.minusDays(4),
+                endDate = today,
+                habits = allHabits,
+                logs = allLogs,
+                tasks = allTasks,
+                journalEntries = journalEntries,
+                trackerLogs = trackerLogs,
+                weights = settings.scoreWeights,
+                today = today
+            ).totalScore
+            val prevRangeSummary = ExecutionStatsCalculator.summarizeRange(
+                allHabits,
+                allLogs,
+                today.minusDays(9),
+                today.minusDays(5),
+                today
+            )
+            val prevRangeScore = if (prevRangeSummary.scheduledCount >= 3) {
+                ExecutionScoreCalculator.calculateForRange(
+                    startDate = today.minusDays(9),
+                    endDate = today.minusDays(5),
+                    habits = allHabits,
+                    logs = allLogs,
+                    tasks = allTasks,
+                    journalEntries = journalEntries,
+                    trackerLogs = trackerLogs,
+                    weights = settings.scoreWeights,
+                    today = today
+                ).totalScore
+            } else null
+            val deltaStr = when {
+                currentRangeScore == null -> "Collecting data"
+                prevRangeScore == null -> "Active"
+                currentRangeScore - prevRangeScore > 0 -> "▲ +${currentRangeScore - prevRangeScore}%"
+                currentRangeScore - prevRangeScore < 0 -> "▼ ${currentRangeScore - prevRangeScore}%"
+                else -> "Steady"
+            }
+            Triple(currentRangeScore, deltaStr, dailyBars)
         }
-        Triple(pct, deltaStr, dailyBars)
     }
 
     val currentSettings = ExecutingTheme.settings
@@ -549,6 +589,7 @@ fun VertexEditionRoot(
                             VertexTab.HOME -> VertexHomeTab(
                                 settings = settings,
                                 activeHabits = activeHabits,
+                                allHabits = allHabits,
                                 logsByDate = logsByDate,
                                 statsByHabit = statsByHabit,
                                 executionSummary = executionSummary,
@@ -581,6 +622,7 @@ fun VertexEditionRoot(
 
                             VertexTab.CALENDAR -> VertexCalendarTab(
                                 activeHabits = activeHabits,
+                                allHabits = allHabits,
                                 logsByDate = logsByDate,
                                 statsByHabit = statsByHabit,
                                 allLogs = allLogs,
@@ -620,6 +662,7 @@ fun VertexEditionRoot(
 
                             VertexTab.STATS -> VertexStatsTab(
                                 activeHabits = activeHabits,
+                                allHabits = allHabits,
                                 allLogs = allLogs,
                                 logsByDate = logsByDate,
                                 statsByHabit = statsByHabit,
@@ -757,9 +800,10 @@ private fun VertexWidgetSlot(
 private fun VertexHomeTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, HabitStatsSummary>,
-    executionSummary: Triple<Int, String, List<Float>>,
+    executionSummary: Triple<Int?, String, List<Float>>,
     today: LocalDate,
     bottomClearance: Dp = 104.dp,
     widgetCtx: VertexWidgetHostContext,
@@ -776,14 +820,18 @@ private fun VertexHomeTab(
 
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val todayItems = remember(activeHabits, today) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, today) }
+    val todayItems = remember(allHabits, todayLogs, today) {
+        HabitScheduleEngine.habitsForDate(allHabits, todayLogs, today)
     }
-    val completedItems = remember(todayItems, todayLogs) {
-        todayItems.filter { todayLogs[it.id]?.state == HabitDayState.COMPLETED }
+    val completedItems = remember(todayItems, todayLogs, today) {
+        todayItems.filter {
+            HabitScheduleEngine.resolveDayState(it, today, todayLogs[it.id], today) == HabitDayState.COMPLETED
+        }
     }
-    val remainingItems = remember(todayItems, todayLogs) {
-        todayItems.filter { todayLogs[it.id]?.state != HabitDayState.COMPLETED }
+    val remainingItems = remember(todayItems, todayLogs, today) {
+        todayItems.filter {
+            HabitScheduleEngine.resolveDayState(it, today, todayLogs[it.id], today) != HabitDayState.COMPLETED
+        }
     }
 
     val totalCount = todayItems.size
@@ -929,8 +977,10 @@ private fun VertexHomeTab(
                             weekDays.forEach { d ->
                                 val isToday = d == today
                                 val dLogs = logsByDate[d.toString()].orEmpty()
-                                val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-                                val completed = scheduled.count { dLogs[it.id]?.state == HabitDayState.COMPLETED }
+                                val scheduled = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
+                                val completed = scheduled.count {
+                                    HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED
+                                }
                                 val allDone = scheduled.isNotEmpty() && completed == scheduled.size
                                 val partial = completed > 0 && !allDone
 
@@ -1343,6 +1393,7 @@ private fun vertexScheduleShortLabel(habit: HabitEntity): String = when (habit.s
 @Composable
 private fun VertexCalendarTab(
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, HabitStatsSummary>,
     allLogs: List<HabitLogEntity> = emptyList(),
@@ -1373,19 +1424,21 @@ private fun VertexCalendarTab(
 
     val selectedIso = remember(selectedDate) { selectedDate.toString() }
     val selectedDayLogs = logsByDate[selectedIso].orEmpty()
-    val selectedScheduled = remember(activeHabits, selectedDate) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    val selectedScheduled = remember(allHabits, selectedDayLogs, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allHabits, selectedDayLogs, selectedDate)
     }
-    val selectedDoneCount = remember(selectedScheduled, selectedDayLogs) {
-        selectedScheduled.count { selectedDayLogs[it.id]?.state == HabitDayState.COMPLETED }
+    val selectedDoneCount = remember(selectedScheduled, selectedDayLogs, selectedDate, today) {
+        selectedScheduled.count {
+            HabitScheduleEngine.resolveDayState(it, selectedDate, selectedDayLogs[it.id], today) == HabitDayState.COMPLETED
+        }
     }
     var filter by rememberSaveable { mutableStateOf(VertexTaskFilter.ALL) }
     var manageTaskActions by rememberSaveable { mutableStateOf(false) }
     var completedTasksExpanded by rememberSaveable { mutableStateOf(true) }
-    val filteredAllTasks = remember(activeHabits, filter, selectedDate) {
+    val filteredAllTasks = remember(activeHabits, allHabits, filter, selectedDate, selectedDayLogs) {
         when (filter) {
             VertexTaskFilter.ALL -> activeHabits
-            VertexTaskFilter.TODAY -> activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+            VertexTaskFilter.TODAY -> HabitScheduleEngine.habitsForDate(allHabits, selectedDayLogs, selectedDate)
             VertexTaskFilter.RECURRING -> activeHabits.filter { it.scheduleType != ScheduleType.ONCE }
         }
     }
@@ -1495,7 +1548,7 @@ private fun VertexCalendarTab(
             universalCompactTimelineItems(
                 state = vertexTimelineState,
                 style = vertexTimelineStyle,
-                habits = activeHabits,
+                habits = allHabits,
                 logsByDateAndHabit = timelineLogsByDate,
                 tasksByDate = tasksByDate,
                 onToggleHabitOnDate = { h, d ->
@@ -1585,7 +1638,7 @@ private fun VertexCalendarTab(
                 controller = calendarController,
                 style = vertexCalStyle,
                 today = today,
-                visualCacheKey = Triple(activeHabits, logsByDate, journalsByDate),
+                visualCacheKey = Triple(allHabits, logsByDate, journalsByDate),
                 onDateLongClick = { d ->
                     haptics.buttonPress()
                     longPressedDate = d
@@ -1593,8 +1646,10 @@ private fun VertexCalendarTab(
                 dayVisualFor = { d ->
                     val dIso = d.toString()
                     val dLogs = logsByDate[dIso].orEmpty()
-                    val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-                    val done = scheduled.count { dLogs[it.id]?.state == HabitDayState.COMPLETED }
+                    val scheduled = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
+                    val done = scheduled.count {
+                        HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED
+                    }
                     val ratio = if (scheduled.isEmpty()) 0f else done.toFloat() / scheduled.size.toFloat()
                     val status = when {
                         d.isAfter(today) && scheduled.isNotEmpty() -> CalendarCompletionStatus.PLANNED
@@ -2003,10 +2058,11 @@ private enum class VertexStatsPeriod(val label: String, val days: Int) {
 @Composable
 private fun VertexStatsTab(
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     logsByDate: Map<String, Map<Long, HabitLogEntity>>,
     statsByHabit: Map<Long, HabitStatsSummary>,
-    executionSummary: Triple<Int, String, List<Float>>,
+    executionSummary: Triple<Int?, String, List<Float>>,
     today: LocalDate,
     widgetCtx: VertexWidgetHostContext,
     bottomClearance: Dp = 104.dp,
@@ -2020,20 +2076,17 @@ private fun VertexStatsTab(
     val rangeDates = remember(today, period) {
         ((period.days - 1) downTo 0).map { today.minusDays(it.toLong()) }
     }
+    val hasHistory = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
+    }
 
-    val periodStats = remember(activeHabits, logsByDate, rangeDates) {
-        var scheduled = 0
-        var completed = 0
+    val periodStats = remember(allHabits, allLogs, rangeDates, today, period) {
+        val startDate = today.minusDays(period.days - 1L)
+        val rangeSummary = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, startDate, today, today)
         val dailyRatios = rangeDates.map { d ->
-            val dLogs = logsByDate[d.toString()].orEmpty()
-            val daySched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-            val dayDone = daySched.count { dLogs[it.id]?.state == HabitDayState.COMPLETED }
-            scheduled += daySched.size
-            completed += dayDone
-            if (daySched.isEmpty()) 0f else dayDone.toFloat() / daySched.size.toFloat()
+            ExecutionStatsCalculator.summarizeDay(allHabits, allLogs, d, today).fraction
         }
-        val pct: Int? = if (scheduled == 0) null else ((completed.toFloat() / scheduled.toFloat()) * 100).toInt()
-        Triple(completed, pct, dailyRatios)
+        Triple(rangeSummary.completedCount, rangeSummary.ratePercent, dailyRatios)
     }
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
@@ -2122,12 +2175,17 @@ private fun VertexStatsTab(
             ) {
                 VertexGlassCard(modifier = Modifier.weight(1f)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val displayRate = if (hasHistory) periodStats.second else null
                         Text(
-                            text = periodStats.second?.let { "$it%" } ?: "No Data",
+                            text = displayRate?.let { "$it%" } ?: "—",
                             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (periodStats.second != null) palette.accent else palette.inkSecondary
+                            color = if (displayRate != null) palette.accent else palette.inkSecondary
                         )
-                        Text("Completion Rate", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                        Text(
+                            text = if (hasHistory) "Completion Rate" else "Collecting data",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
                     }
                 }
                 VertexGlassCard(modifier = Modifier.weight(1f)) {
@@ -2293,7 +2351,7 @@ private fun VertexStatsTab(
 private fun VertexMainSettingsTab(
     settings: AppSettings,
     goalsCount: Int,
-    executionSummary: Triple<Int, String, List<Float>>,
+    executionSummary: Triple<Int?, String, List<Float>>,
     bottomClearance: Dp = 104.dp,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenSubScreen: (VertexSettingsSubScreen) -> Unit,

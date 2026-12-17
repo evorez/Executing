@@ -436,7 +436,7 @@ fun LazyListScope.universalCompactTimelineItems(
         val iso = day.toString()
         val dateEditable = HabitScheduleEngine.isCompletionAllowedForDate(day, state.today)
         val dayLogs = logsByDateAndHabit[iso].orEmpty()
-        val dayHabits = habits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+        val dayHabits = HabitScheduleEngine.habitsForDate(habits, dayLogs, day)
         val dayTasks = tasksByDate[iso].orEmpty()
         val totalCount = dayHabits.size + dayTasks.size
         val dayMood = moodByDate[iso]
@@ -454,7 +454,7 @@ fun LazyListScope.universalCompactTimelineItems(
         val activeTasks = if (dayTasks.isEmpty()) emptyList() else dayTasks.filter { !it.isCompleted }
         val completedCount = doneHabits.size + doneTasks.size
         val activeCount = activeHabits.size + activeTasks.size
-        val completionPercent = if (totalCount > 0) ((completedCount * 100f) / totalCount).roundToInt() else null
+        val completionPercent = if (totalCount > 0 && !day.isAfter(state.today)) ((completedCount * 100f) / totalCount).roundToInt() else null
         val dayExpanded = state.expandedDays[iso] == true
         val completedExpanded = state.expandedCompletedDays[iso] == true
 

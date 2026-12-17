@@ -46,6 +46,7 @@ import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FlashOn
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lock
@@ -246,10 +247,11 @@ fun NeonEditionRoot(
     val neonWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.NEON)
     }
-    val neonBoardData = remember(settings, activeHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs) {
+    val neonBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
+            allHabits = allHabits,
             allLogs = allLogs,
             allTasks = allTasks,
             allBlocks = allBlocks,
@@ -376,8 +378,19 @@ fun NeonEditionRoot(
 
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (showCreateHabit) {
+                            val todayForEdit = rememberCurrentLocalDate()
+                            val editingStreak = remember(editingHabit, allLogs, todayForEdit) {
+                                editingHabit?.let { h ->
+                                    StreakCalculator.calculate(
+                                        h,
+                                        allLogs.filter { it.habitId == h.id },
+                                        todayForEdit
+                                    ).currentStreak
+                                } ?: 0
+                            }
                             NeonCreateHabitScreen(
                                 initial = editingHabit,
+                                currentStreak = editingStreak,
                                 defaultDateIso = selectedDateIso,
                                 bottomClearance = bottomClearance,
                                 onCancelEdit = {
@@ -397,6 +410,7 @@ fun NeonEditionRoot(
                                 NeonTab.HOME -> NeonHomeTab(
                                     settings = settings,
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
                                     journalEntries = journalEntries,
@@ -454,6 +468,7 @@ fun NeonEditionRoot(
 
                                 NeonTab.PLAN -> NeonPlanTab(
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
                                     allBlocks = allBlocks,
@@ -488,6 +503,7 @@ fun NeonEditionRoot(
                                 NeonTab.STATUS -> NeonStatusTab(
                                     settings = settings,
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
                                     goals = goals,
@@ -619,6 +635,7 @@ private fun NeonWidgetSlot(
 private fun NeonHomeTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     journalEntries: List<JournalEntryEntity>,
@@ -649,16 +666,20 @@ private fun NeonHomeTab(
     }
 
     val logByHabitAndDate = remember(allLogs) { allLogs.associateBy { it.habitId to it.dateIso } }
+    val logsByDateMap = remember(allLogs) {
+        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
+    }
+    val selectedLogsMap = remember(logsByDateMap, selectedDateIso) { logsByDateMap[selectedDateIso].orEmpty() }
 
-    val scheduledForDate = remember(activeHabits, selectedDate) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    val scheduledForDate = remember(allHabits, selectedLogsMap, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
     }
     val completedForDate = remember(scheduledForDate, logByHabitAndDate, selectedDateIso, selectedDate, today) {
         scheduledForDate.count {
             HabitScheduleEngine.resolveDayState(it, selectedDate, logByHabitAndDate[it.id to selectedDateIso], today) == HabitDayState.COMPLETED
         }
     }
-    val pct = if (scheduledForDate.isNotEmpty()) ((completedForDate * 100f) / scheduledForDate.size).toInt() else 0
+    val pct = if (scheduledForDate.isNotEmpty() && !selectedDate.isAfter(today)) ((completedForDate * 100f) / scheduledForDate.size).toInt() else 0
 
     val tasksForDate = remember(allTasks, selectedDateIso) {
         allTasks.filter { it.dateIso == selectedDateIso }
@@ -668,13 +689,13 @@ private fun NeonHomeTab(
         activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
     }
 
-    val hasHistory = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.hasSufficientAppHistory(activeHabits, allLogs, today)
+    val hasHistory = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
     }
 
     val todayScore = remember(
         selectedDate,
-        activeHabits,
+        allHabits,
         allLogs,
         allTasks,
         journalEntries,
@@ -687,7 +708,7 @@ private fun NeonHomeTab(
         else {
             ExecutionScoreCalculator.calculateForDate(
                 date = selectedDate,
-                habits = activeHabits,
+                habits = allHabits,
                 logsForDate = allLogs.filter { it.dateIso == selectedDateIso },
                 tasksForDate = allTasks.filter { it.dateIso == selectedDateIso },
                 journalEntriesForDate = journalEntries.filter { it.dateIso == selectedDateIso },
@@ -816,12 +837,13 @@ private fun NeonHomeTab(
                         weekDays.forEach { d ->
                             val iso = d.toString()
                             val selected = iso == selectedDateIso
-                            val dayScheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                            val dayLogMap = logsByDateMap[iso].orEmpty()
+                            val dayScheduled = HabitScheduleEngine.habitsForDate(allHabits, dayLogMap, d)
                             val dayDone = dayScheduled.isNotEmpty() && dayScheduled.all {
-                                HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
+                                HabitScheduleEngine.resolveDayState(it, d, dayLogMap[it.id], today) == HabitDayState.COMPLETED
                             }
                             val dayPartial = !dayDone && dayScheduled.any {
-                                HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
+                                HabitScheduleEngine.resolveDayState(it, d, dayLogMap[it.id], today) == HabitDayState.COMPLETED
                             }
                             Column(
                                 modifier = Modifier
@@ -1848,6 +1870,7 @@ private fun NeonHabitsTab(
 @Composable
 private fun NeonPlanTab(
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     allBlocks: List<PlannerBlockEntity>,
@@ -1903,9 +1926,12 @@ private fun NeonPlanTab(
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
 
     val logByHabitAndDate = remember(allLogs) { allLogs.associateBy { it.habitId to it.dateIso } }
-    val selectedDayHabits = remember(activeHabits, selectedDate) {
-        activeHabits
-            .filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    val logsByDateMap = remember(allLogs) {
+        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
+    }
+    val selectedLogsMap = remember(logsByDateMap, selectedDateIso) { logsByDateMap[selectedDateIso].orEmpty() }
+    val selectedDayHabits = remember(allHabits, selectedLogsMap, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
             .sortedWith(compareBy<HabitEntity> { it.startTimeMinutes ?: it.reminderTimeMinutes ?: Int.MAX_VALUE }.thenBy { it.sortOrder })
     }
     val topThreeHabits = remember(selectedDayHabits) {
@@ -2033,7 +2059,7 @@ private fun NeonPlanTab(
                 controller = neonCalController,
                 style = neonCalStyle,
                 today = today,
-                visualCacheKey = Triple(activeHabits, logByHabitAndDate, neonJournalsByDate),
+                visualCacheKey = Triple(allHabits, logByHabitAndDate, neonJournalsByDate),
                 onDateSelected = { d -> onSelectDateIso(d.toString()) },
                 onDateLongClick = { d ->
                     haptics.buttonPress()
@@ -2041,9 +2067,10 @@ private fun NeonPlanTab(
                 },
                 dayVisualFor = { d ->
                     val iso = d.toString()
-                    val scheduled = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                    val dayLogMap = logsByDateMap[iso].orEmpty()
+                    val scheduled = HabitScheduleEngine.habitsForDate(allHabits, dayLogMap, d)
                     val doneCount = scheduled.count {
-                        HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to iso], today) == HabitDayState.COMPLETED
+                        HabitScheduleEngine.resolveDayState(it, d, dayLogMap[it.id], today) == HabitDayState.COMPLETED
                     }
                     val status = when {
                         scheduled.isNotEmpty() && doneCount == scheduled.size -> CalendarCompletionStatus.ALL_DONE
@@ -2531,6 +2558,7 @@ private fun NeonPlanTab(
 private fun NeonStatusTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     goals: List<GoalWithMilestones>,
@@ -2551,18 +2579,22 @@ private fun NeonStatusTab(
     val today = rememberCurrentLocalDate()
     val statusListState = rememberLazyListState()
     var period by rememberSaveable { mutableStateOf(NeonStatusPeriod.WEEK) }
+    var showScoreInfoDialog by remember { mutableStateOf(false) }
 
     val startDate = remember(today, period) { today.minusDays(period.days - 1) }
     val prevStartDate = remember(startDate, period) { startDate.minusDays(period.days) }
     val prevEndDate = remember(startDate) { startDate.minusDays(1) }
 
     val logByHabitAndDate = remember(allLogs) { allLogs.associateBy { it.habitId to it.dateIso } }
-    val hasHistory = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.hasSufficientAppHistory(activeHabits, allLogs, today)
+    val logsByDateMap = remember(allLogs) {
+        allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
+    }
+    val hasHistory = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
     }
 
     val stats = remember(
-        activeHabits,
+        allHabits,
         allLogs,
         startDate,
         today,
@@ -2572,7 +2604,7 @@ private fun NeonStatusTab(
         settings.scoreWeights
     ) {
         ExecutionStatsCalculator.computeStats(
-            habits = activeHabits,
+            habits = allHabits,
             logs = allLogs,
             startDate = startDate,
             endDate = today,
@@ -2584,8 +2616,8 @@ private fun NeonStatusTab(
         )
     }
 
-    val prevSummary = remember(activeHabits, allLogs, prevStartDate, prevEndDate, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, prevStartDate, prevEndDate, today)
+    val prevSummary = remember(allHabits, allLogs, prevStartDate, prevEndDate, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, prevStartDate, prevEndDate, today)
     }
 
     val hasPrevComparison = remember(hasHistory, stats, prevSummary) {
@@ -2601,38 +2633,32 @@ private fun NeonStatusTab(
     val allTimeBestStreak = remember(activeHabits, allLogs, today) {
         activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).longestStreak } ?: 0
     }
-    val totalCompletedCount = remember(allLogs, startDate) {
+    val totalCompletedCount = remember(allLogs, startDate, today) {
         allLogs.count { l ->
             l.state == HabitDayState.COMPLETED &&
-                runCatching { !LocalDate.parse(l.dateIso).isBefore(startDate) }.getOrDefault(false)
+                runCatching {
+                    val d = LocalDate.parse(l.dateIso)
+                    !d.isBefore(startDate) && !d.isAfter(today)
+                }.getOrDefault(false)
         }
     }
-    val focusMinutesInPeriod = remember(focusSessions, activeHabits, allLogs, startDate) {
-        val sessionMin = focusSessions.filter { s ->
-            s.completed && runCatching { !LocalDate.parse(s.dateIso).isBefore(startDate) }.getOrDefault(false)
-        }.sumOf { it.elapsedSeconds / 60 }
-        val durationHabitMin = activeHabits.filter { it.type == HabitType.DURATION }.sumOf { h ->
-            val cnt = allLogs.count { l ->
-                l.habitId == h.id && l.state == HabitDayState.COMPLETED &&
-                    runCatching { !LocalDate.parse(l.dateIso).isBefore(startDate) }.getOrDefault(false)
-            }
-            cnt * h.targetValue.toInt()
-        }
-        sessionMin + durationHabitMin
+    val focusMinutesInPeriod = remember(focusSessions, startDate, today) {
+        ExecutionStatsCalculator.summarizeFocus(focusSessions, startDate, today).totalMinutes
     }
 
     // Weekly / 7-bucket bar chart values (Mon..Sun for WEEK, or 7 chronological buckets for 30d/90d)
     val monday = remember(today) { today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
-    val chartBars = remember(period, monday, today, activeHabits, logByHabitAndDate) {
+    val chartBars = remember(period, monday, today, allHabits, allLogs, logsByDateMap) {
         if (period == NeonStatusPeriod.WEEK) {
             val fmt = DateTimeFormatter.ofPattern("EEE")
             (0..6).map { offset ->
                 val d = monday.plusDays(offset.toLong())
                 val rate = if (d.isAfter(today)) 0f else {
-                    val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                    val dLogs = logsByDateMap[d.toString()].orEmpty()
+                    val sched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
                     if (sched.isEmpty()) 0f
                     else sched.count {
-                        HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to d.toString()], today) == HabitDayState.COMPLETED
+                        HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED
                     }.toFloat() / sched.size.toFloat()
                 }
                 d.format(fmt) to rate.coerceIn(0f, 1f)
@@ -2642,21 +2668,22 @@ private fun NeonStatusTab(
             (0 until 7).map { idx ->
                 val bStart = startDate.plusDays(idx * bucketDays)
                 val bEnd = minOf(bStart.plusDays(bucketDays - 1), today)
-                val summary = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, bStart, bEnd, today)
+                val summary = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, bStart, bEnd, today)
                 "W${idx + 1}" to summary.fraction.coerceIn(0f, 1f)
             }
         }
     }
 
     // 30-day heat grid (real daily ratios)
-    val heat30Days = remember(today, activeHabits, logByHabitAndDate) {
+    val heat30Days = remember(today, allHabits, logsByDateMap) {
         (29L downTo 0L).map { ago ->
             val d = today.minusDays(ago)
-            val sched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+            val dLogs = logsByDateMap[d.toString()].orEmpty()
+            val sched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, d)
             if (sched.isEmpty()) 0f
             else {
                 val done = sched.count {
-                    HabitScheduleEngine.resolveDayState(it, d, logByHabitAndDate[it.id to d.toString()], today) == HabitDayState.COMPLETED
+                    HabitScheduleEngine.resolveDayState(it, d, dLogs[it.id], today) == HabitDayState.COMPLETED
                 }
                 (done.toFloat() / sched.size.toFloat()).coerceIn(0f, 1f)
             }
@@ -2746,20 +2773,33 @@ private fun NeonStatusTab(
                 NeonGlassCard(
                     cornerRadius = 18.dp,
                     borderBrush = Brush.horizontalGradient(listOf(palette.cyan.copy(alpha = 0.55f), palette.magenta.copy(alpha = 0.55f))),
-                    modifier = Modifier.weight(1.15f)
+                    modifier = Modifier.weight(1.15f),
+                    onClick = { showScoreInfoDialog = true }
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(
-                            text = "EXECUTION SCORE",
-                            fontFamily = ExecutingFonts.IbmPlexMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.7.sp,
-                            color = palette.inkSecondary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "EXECUTION SCORE",
+                                fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.7.sp,
+                                color = palette.inkSecondary
+                            )
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = "How Execution Score works",
+                                tint = palette.cyan,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                         Row(
                             verticalAlignment = Alignment.Bottom,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -3000,31 +3040,40 @@ private fun NeonStatusTab(
 
         // Genuine Habit Consistency Highlights + Weekly Review + Focus Studio
         item(key = "neon_status_insights") {
-            val topHabit = activeHabits.maxByOrNull { h ->
-                ExecutionStatsCalculator.summarizeRange(listOf(h), allLogs, startDate, today, today).ratePercent ?: -1
+            val qualifiedRates = activeHabits.mapNotNull { h ->
+                val hLogs = allLogs.filter { it.habitId == h.id }
+                if (!ExecutionStatsCalculator.hasSufficientHistory(h, hLogs, today)) return@mapNotNull null
+                val summary = ExecutionStatsCalculator.summarizeRange(listOf(h), hLogs, startDate, today, today)
+                val rate = summary.ratePercent ?: return@mapNotNull null
+                if (summary.scheduledCount < 3) return@mapNotNull null
+                h to rate
             }
-            val lowHabit = activeHabits.minByOrNull { h ->
-                ExecutionStatsCalculator.summarizeRange(listOf(h), allLogs, startDate, today, today).ratePercent ?: 101
-            }
+            val topHabit = qualifiedRates.maxByOrNull { it.second }
+            val lowHabit = qualifiedRates.filter { it.second < 85 }.minByOrNull { it.second }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 NeonSectionHeader(title = "PERFORMANCE SIGNALS")
-                if (topHabit != null) {
-                    val topRate = ExecutionStatsCalculator.summarizeRange(listOf(topHabit), allLogs, startDate, today, today).ratePercent
+                if (topHabit == null) {
+                    NeonInsightBanner(
+                        icon = Icons.Outlined.AutoAwesome,
+                        accent = palette.cyan,
+                        title = "Collecting data",
+                        subtitle = "Complete at least ${ExecutionStatsCalculator.MIN_HISTORY_DAYS_FOR_RATE} active days to unlock habit consistency signals."
+                    )
+                } else {
                     NeonInsightBanner(
                         icon = Icons.Outlined.EmojiEvents,
                         accent = palette.lime,
                         title = "Strongest consistency",
-                        subtitle = "${topHabit.name} · ${topRate?.let { "$it%" } ?: "Collecting history"}"
+                        subtitle = "${topHabit.first.name} · ${topHabit.second}%"
                     )
-                }
-                if (lowHabit != null && lowHabit.id != topHabit?.id) {
-                    val lowRate = ExecutionStatsCalculator.summarizeRange(listOf(lowHabit), allLogs, startDate, today, today).ratePercent
-                    NeonInsightBanner(
-                        icon = Icons.Outlined.TrendingUp,
-                        accent = palette.magenta,
-                        title = "Needs attention",
-                        subtitle = "${lowHabit.name} · ${lowRate?.let { "$it%" } ?: "Just started"}"
-                    )
+                    if (lowHabit != null && lowHabit.first.id != topHabit.first.id) {
+                        NeonInsightBanner(
+                            icon = Icons.Outlined.TrendingUp,
+                            accent = palette.magenta,
+                            title = "Needs attention",
+                            subtitle = "${lowHabit.first.name} · ${lowHabit.second}%"
+                        )
+                    }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenWeeklyReview) {
@@ -3042,6 +3091,30 @@ private fun NeonStatusTab(
                 }
             }
         }
+    }
+
+    if (showScoreInfoDialog) {
+        AlertDialog(
+            onDismissRequest = { showScoreInfoDialog = false },
+            containerColor = palette.cardBg,
+            title = { Text("How Execution Score Works", color = palette.inkPrimary) },
+            text = {
+                Text(
+                    text = if (!hasHistory) {
+                        "Your Execution Score (0–100) combines weighted habit completion, Top 3 priorities, and journal/tracker logs. Collecting data — at least ${ExecutionStatsCalculator.MIN_HISTORY_DAYS_FOR_RATE} active days are required."
+                    } else {
+                        stats.periodScore.explanation
+                    },
+                    color = palette.inkSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showScoreInfoDialog = false }) {
+                    Text("Got it", color = palette.cyan)
+                }
+            }
+        )
     }
 }
 
@@ -3187,7 +3260,7 @@ private fun NeonProfileTab(
         }
     }
     val totalFocusMinutes = remember(focusSessions) {
-        focusSessions.filter { it.completed }.sumOf { it.elapsedSeconds / 60 }
+        ExecutionStatsCalculator.summarizeFocus(focusSessions).totalMinutes
     }
 
     var showEditName by rememberSaveable { mutableStateOf(false) }

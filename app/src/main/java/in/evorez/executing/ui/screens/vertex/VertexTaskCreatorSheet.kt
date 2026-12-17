@@ -129,12 +129,13 @@ fun VertexTaskCreatorSheet(
     }
 
     var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
-    var selectedCategory by remember(initial) {
-        mutableStateOf(
-            VertexCategories.firstOrNull { it.name.equals(initial?.category, ignoreCase = true) }
-                ?: VertexCategories.first()
-        )
+    val initialCategoryMatch = remember(initial) {
+        VertexCategories.firstOrNull { it.name.equals(initial?.category, ignoreCase = true) }
     }
+    var selectedCategory by remember(initial) {
+        mutableStateOf(initialCategoryMatch ?: VertexCategories.first())
+    }
+    var categoryModified by remember(initial) { mutableStateOf(false) }
     var selectedColorKey by remember(initial) {
         mutableStateOf(initial?.colorKey ?: VertexSwatches.first().key)
     }
@@ -143,10 +144,12 @@ fun VertexTaskCreatorSheet(
             when (initial?.type) {
                 HabitType.DURATION -> VertexGoalKind.DURATION
                 HabitType.NUMERICAL -> VertexGoalKind.COUNT
-                else -> if (defaultScheduleType == ScheduleType.ONCE) VertexGoalKind.NONE else VertexGoalKind.COUNT
+                HabitType.BOOLEAN, HabitType.AVOIDANCE -> VertexGoalKind.NONE
+                null -> if (defaultScheduleType == ScheduleType.ONCE) VertexGoalKind.NONE else VertexGoalKind.COUNT
             }
         )
     }
+    var goalModified by remember(initial) { mutableStateOf(false) }
     var targetValue by remember(initial) {
         mutableIntStateOf((initial?.targetValue?.toInt() ?: if (goalKind == VertexGoalKind.DURATION) 20 else 1).coerceAtLeast(1))
     }
@@ -163,6 +166,7 @@ fun VertexTaskCreatorSheet(
             }
         )
     }
+    var scheduleModified by remember(initial) { mutableStateOf(false) }
     var hourlyInterval by remember(initial) {
         mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12))
     }
@@ -194,11 +198,11 @@ fun VertexTaskCreatorSheet(
         }
     }
 
-    val goalUnitLabel = when (goalKind) {
-        VertexGoalKind.COUNT -> if (targetValue == 1) "time" else "times"
-        VertexGoalKind.DURATION -> "min"
-        VertexGoalKind.NONE -> "check-in"
-    }
+                        val goalUnitLabel = when (goalKind) {
+                            VertexGoalKind.COUNT -> initial?.unit?.takeIf { it.isNotBlank() } ?: if (targetValue == 1) "time" else "times"
+                            VertexGoalKind.DURATION -> initial?.unit?.takeIf { it.isNotBlank() } ?: "min"
+                            VertexGoalKind.NONE -> "check-in"
+                        }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -366,6 +370,7 @@ fun VertexTaskCreatorSheet(
                             modifier = Modifier.clickable {
                                 haptics.buttonPress()
                                 scheduleChoice = choice
+                                scheduleModified = true
                             },
                             shape = RoundedCornerShape(12.dp),
                             color = if (selected) palette.accentSoft else palette.cardSoft,
@@ -538,6 +543,7 @@ fun VertexTaskCreatorSheet(
                                 .clickable {
                                     haptics.buttonPress()
                                     goalKind = kind
+                                    goalModified = true
                                     if (kind == VertexGoalKind.DURATION && targetValue < 5) targetValue = 20
                                     if (kind == VertexGoalKind.COUNT && targetValue > 20) targetValue = 1
                                 },
@@ -651,6 +657,7 @@ fun VertexTaskCreatorSheet(
                                         .clickable {
                                             haptics.buttonPress()
                                             selectedCategory = preset
+                                            categoryModified = true
                                         },
                                     shape = RoundedCornerShape(14.dp),
                                     color = if (selected) palette.accentSoft else palette.cardSoft,
@@ -727,27 +734,60 @@ fun VertexTaskCreatorSheet(
                     val trimmed = title.trim()
                     if (trimmed.isNotEmpty()) {
                         haptics.saveSuccess()
-                        val mappedType = when (goalKind) {
-                            VertexGoalKind.COUNT -> if (targetValue > 1) HabitType.NUMERICAL else HabitType.BOOLEAN
-                            VertexGoalKind.DURATION -> HabitType.DURATION
-                            VertexGoalKind.NONE -> HabitType.BOOLEAN
+                        val mappedType = when {
+                            !goalModified && initial?.type == HabitType.AVOIDANCE -> HabitType.AVOIDANCE
+                            goalKind == VertexGoalKind.COUNT -> HabitType.NUMERICAL
+                            goalKind == VertexGoalKind.DURATION -> HabitType.DURATION
+                            else -> HabitType.BOOLEAN
                         }
-                        val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
-                            name = trimmed,
-                            category = selectedCategory.name,
-                            currentKey = selectedCategory.iconKey
-                        )
+                        val resolvedCategory = if (!categoryModified && initial != null && initial.category.isNotBlank()) {
+                            initial.category
+                        } else {
+                            selectedCategory.name
+                        }
+                        val resolvedUnit = when (mappedType) {
+                            HabitType.DURATION -> initial?.unit?.takeIf { it.isNotBlank() } ?: "min"
+                            HabitType.NUMERICAL -> initial?.unit.orEmpty()
+                            HabitType.BOOLEAN, HabitType.AVOIDANCE -> ""
+                        }
+                        val resolvedIconKey = if (initial != null && !categoryModified && initial.iconKey.isNotBlank()) {
+                            initial.iconKey
+                        } else {
+                            `in`.evorez.executing.ui.components.inferHabitIconKey(
+                                name = trimmed,
+                                category = resolvedCategory,
+                                currentKey = selectedCategory.iconKey
+                            )
+                        }
+                        val resolvedScheduleType = if (!scheduleModified && initial != null) initial.scheduleType else scheduleChoice.type
+                        val resolvedFrequencyTarget = if (!scheduleModified && initial != null) {
+                            initial.frequencyTarget
+                        } else {
+                            when (scheduleChoice) {
+                                VertexScheduleChoice.WEEKLY -> initial?.frequencyTarget?.takeIf { it > 0 } ?: 3
+                                VertexScheduleChoice.MONTHLY -> initial?.frequencyTarget?.takeIf { it > 0 } ?: 12
+                                else -> initial?.frequencyTarget ?: 1
+                            }
+                        }
+                        val resolvedStartDate = if (!scheduleModified && initial != null) {
+                            initial.startDateIso
+                        } else if (scheduleChoice == VertexScheduleChoice.TODAY || scheduleChoice == VertexScheduleChoice.YEARLY || initial == null) {
+                            selectedDateIso
+                        } else {
+                            initial.startDateIso
+                        }
                         val base = initial ?: HabitEntity(
                             name = trimmed,
-                            category = selectedCategory.name,
+                            category = resolvedCategory,
                             iconKey = resolvedIconKey,
                             colorKey = selectedColorKey,
                             type = mappedType,
                             targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),
-                            unit = if (goalKind == VertexGoalKind.DURATION) "min" else "",
-                            scheduleType = scheduleChoice.type,
-                            startDateIso = selectedDateIso,
+                            unit = resolvedUnit,
+                            scheduleType = resolvedScheduleType,
+                            startDateIso = resolvedStartDate,
                             startTimeMinutes = if (reminderEnabled) reminderMinutes else null,
+                            durationMinutes = if (mappedType == HabitType.DURATION) targetValue else 30,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
@@ -756,20 +796,17 @@ fun VertexTaskCreatorSheet(
                         onSave(
                             base.copy(
                                 name = trimmed,
-                                category = selectedCategory.name,
+                                category = resolvedCategory,
                                 iconKey = resolvedIconKey,
                                 colorKey = selectedColorKey,
                                 type = mappedType,
                                 targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),
-                                unit = if (goalKind == VertexGoalKind.DURATION) "min" else "",
-                                scheduleType = scheduleChoice.type,
-                                intervalDays = if (scheduleChoice == VertexScheduleChoice.HOURLY) hourlyInterval else base.intervalDays,
-                                frequencyTarget = when (scheduleChoice) {
-                                    VertexScheduleChoice.WEEKLY -> 3
-                                    VertexScheduleChoice.MONTHLY -> 12
-                                    else -> base.frequencyTarget
-                                },
-                                startDateIso = if (scheduleChoice == VertexScheduleChoice.TODAY || scheduleChoice == VertexScheduleChoice.YEARLY || initial == null) selectedDateIso else base.startDateIso,
+                                unit = resolvedUnit,
+                                durationMinutes = if (mappedType == HabitType.DURATION) targetValue else base.durationMinutes,
+                                scheduleType = resolvedScheduleType,
+                                intervalDays = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else base.intervalDays,
+                                frequencyTarget = resolvedFrequencyTarget,
+                                startDateIso = resolvedStartDate,
                                 startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
                                 reminderEnabled = reminderEnabled,
                                 reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,

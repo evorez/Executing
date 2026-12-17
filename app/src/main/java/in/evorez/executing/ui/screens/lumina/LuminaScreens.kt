@@ -201,6 +201,7 @@ import java.time.temporal.TemporalAdjusters
 fun LuminaEditionRoot(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
     focusSessions: List<FocusSessionEntity>,
@@ -254,10 +255,11 @@ fun LuminaEditionRoot(
     val luminaWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.LUMINA)
     }
-    val luminaBoardData = remember(settings, activeHabits, allLogs, focusSessions, trackers, trackerLogs, journalEntries) {
+    val luminaBoardData = remember(settings, activeHabits, allHabits, allLogs, focusSessions, trackers, trackerLogs, journalEntries) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
+            allHabits = allHabits,
             allLogs = allLogs,
             focusSessions = focusSessions,
             trackers = trackers,
@@ -310,8 +312,8 @@ fun LuminaEditionRoot(
     }
     var editingHabitId by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    val editingHabit = remember(editingHabitId, activeHabits) {
-        editingHabitId?.let { id -> activeHabits.firstOrNull { it.id == id } }
+    val editingHabit = remember(editingHabitId, allHabits) {
+        editingHabitId?.let { id -> allHabits.firstOrNull { it.id == id } }
     }
 
     val hasPendingReminders = remember(activeHabits, allLogs) {
@@ -400,7 +402,11 @@ fun LuminaEditionRoot(
                                 LuminaTab.TODAY -> LuminaTodayTab(
                                     settings = settings,
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
+                                    allTasks = allTasks,
+                                    journalEntries = journalEntries,
+                                    trackerLogs = trackerLogs,
                                     focusSessions = focusSessions,
                                     selectedDateIso = selectedDateIso,
                                     widgetCtx = luminaWidgetCtx,
@@ -422,6 +428,7 @@ fun LuminaEditionRoot(
 
                                 LuminaTab.CALENDAR -> LuminaCalendarTab(
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
                                     allTasks = allTasks,
                                     trackers = trackers,
@@ -450,7 +457,11 @@ fun LuminaEditionRoot(
                                 LuminaTab.INSIGHTS -> LuminaInsightsTab(
                                     settings = settings,
                                     activeHabits = activeHabits,
+                                    allHabits = allHabits,
                                     allLogs = allLogs,
+                                    allTasks = allTasks,
+                                    journalEntries = journalEntries,
+                                    trackerLogs = trackerLogs,
                                     focusSessions = focusSessions,
                                     widgetCtx = luminaWidgetCtx,
                                     onJumpToCalendar = { currentTab = LuminaTab.CALENDAR },
@@ -575,7 +586,11 @@ private fun LuminaWidgetSlot(
 private fun LuminaTodayTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
+    allTasks: List<TaskEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
     focusSessions: List<FocusSessionEntity>,
     selectedDateIso: String,
     widgetCtx: LuminaWidgetHostContext,
@@ -605,8 +620,8 @@ private fun LuminaTodayTab(
         (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
     }
 
-    val scheduledHabits = remember(activeHabits, selectedDate) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    val scheduledHabits = remember(allHabits, selectedLogsMap, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
     }
     val completedCount = remember(scheduledHabits, selectedLogsMap, selectedDate, today) {
         scheduledHabits.count { h ->
@@ -621,50 +636,57 @@ private fun LuminaTodayTab(
         activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak } ?: 0
     }
 
-    val energyScore = remember(activeHabits, selectedLogsMap, selectedDate, today, settings.scoreWeights, completionPercent) {
-        val score = ExecutionScoreCalculator.calculateForDate(
+    val hasHistory = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
+    }
+    val energyScore: Int? = remember(
+        allHabits,
+        selectedLogsMap,
+        allTasks,
+        journalEntries,
+        trackerLogs,
+        selectedDate,
+        selectedDateIso,
+        today,
+        settings.scoreWeights,
+        hasHistory
+    ) {
+        if (!hasHistory) null
+        else ExecutionScoreCalculator.calculateForDate(
             date = selectedDate,
-            habits = activeHabits,
+            habits = allHabits,
             logsForDate = selectedLogsMap.values.toList(),
-            tasksForDate = emptyList(),
-            journalEntriesForDate = emptyList(),
-            trackerLogsForDate = emptyList(),
+            tasksForDate = allTasks.filter { it.dateIso == selectedDateIso },
+            journalEntriesForDate = journalEntries.filter { it.dateIso == selectedDateIso },
+            trackerLogsForDate = trackerLogs.filter { it.dateIso == selectedDateIso },
             weights = settings.scoreWeights,
             today = today
         ).totalScore
-        score ?: completionPercent
     }
 
-    val weekCurve = remember(activeHabits, allLogs, weekDays, today) {
+    val weekCurve = remember(allHabits, logsByDate, weekDays, today) {
         weekDays.map { day ->
             val iso = day.toString()
-            val dLogs = allLogs.filter { it.dateIso == iso }.associateBy { it.habitId }
-            val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+            val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
+            val dSched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, day)
             if (dSched.isEmpty()) 0f
             else dSched.count { h ->
                 HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
             }.toFloat() / dSched.size.toFloat()
         }
     }
-    val thisWeekSummary = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(6), today, today)
+    val thisWeekSummary = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(6), today, today)
     }
-    val prevWeekSummary = remember(activeHabits, allLogs, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, today.minusDays(13), today.minusDays(7), today)
+    val prevWeekSummary = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(13), today.minusDays(7), today)
     }
-    val weekDelta = (thisWeekSummary.ratePercent ?: 0) - (prevWeekSummary.ratePercent ?: 0)
+    val weekDelta: Int? = if (hasHistory && thisWeekSummary.ratePercent != null && prevWeekSummary.ratePercent != null && prevWeekSummary.scheduledCount >= 4) {
+        thisWeekSummary.ratePercent - prevWeekSummary.ratePercent
+    } else null
 
-    val bestTimeLabel = remember(activeHabits) {
-        val mins = activeHabits.mapNotNull { it.reminderTimeMinutes ?: it.startTimeMinutes }
-        if (mins.isEmpty()) "Mornings"
-        else {
-            val avg = mins.average()
-            when {
-                avg < 12 * 60 -> "Mornings"
-                avg < 17 * 60 -> "Afternoons"
-                else -> "Evenings"
-            }
-        }
+    val bestTimeLabel: String? = remember(allLogs, focusSessions) {
+        ExecutionStatsCalculator.computeBestTimeWindow(allLogs, focusSessions)
     }
 
     val listState = rememberLazyListState()
@@ -697,7 +719,7 @@ private fun LuminaTodayTab(
                             val iso = day.toString()
                             val isSelected = iso == selectedDateIso
                             val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
-                            val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, day) }
+                            val dSched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, day)
                             val allDone = dSched.isNotEmpty() && dSched.all { h ->
                                 HabitScheduleEngine.resolveDayState(h, day, dLogs[h.id], today) == HabitDayState.COMPLETED
                             }
@@ -833,7 +855,7 @@ private fun LuminaTodayTab(
                                     }
                                     Column {
                                         Text(
-                                            text = "$energyScore/100",
+                                            text = energyScore?.let { "$it/100" } ?: "—",
                                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                                             color = palette.inkPrimary,
                                             maxLines = 1
@@ -870,12 +892,14 @@ private fun LuminaTodayTab(
                                     )
                                     Text(
                                         text = when {
+                                            weekDelta == null -> "—"
                                             weekDelta > 0 -> "↑ +$weekDelta%"
                                             weekDelta < 0 -> "↓ $weekDelta%"
                                             else -> "0%"
                                         },
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = when {
+                                            weekDelta == null -> palette.inkMuted
                                             weekDelta > 0 -> palette.emerald
                                             weekDelta < 0 -> palette.orange
                                             else -> palette.inkSecondary
@@ -1089,7 +1113,7 @@ private fun LuminaTodayTab(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Outlined.Lightbulb, contentDescription = null, tint = Color(0xFFEAB308), modifier = Modifier.size(17.dp))
                                 Text(
-                                    text = "Best time: ${bestTimeLabel.lowercase()}",
+                                    text = bestTimeLabel?.let { "Best time: ${it.lowercase()}" } ?: "Building pattern",
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                     color = palette.inkPrimary,
                                     maxLines = 1,
@@ -1097,7 +1121,9 @@ private fun LuminaTodayTab(
                                 )
                             }
                             Text(
-                                text = "Focus consistency peaks when you follow your ${bestTimeLabel.lowercase()} rhythm.",
+                                text = bestTimeLabel?.let {
+                                    "Your completed logs and focus sessions peak in the ${it.lowercase()}."
+                                } ?: "Complete a few habits or focus sessions to uncover your peak time of day.",
                                 style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp),
                                 color = palette.inkSecondary
                             )
@@ -1384,6 +1410,7 @@ private fun LuminaTodayHabitRow(
 @Composable
 private fun LuminaCalendarTab(
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
     allTasks: List<TaskEntity>,
     trackers: List<PersonalTrackerEntity> = emptyList(),
@@ -1440,8 +1467,8 @@ private fun LuminaCalendarTab(
     val selectedDayLogs = remember(logsByDate, selectedDateIso) {
         (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
     }
-    val selectedDayHabits = remember(activeHabits, selectedDate) {
-        activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, selectedDate) }
+    val selectedDayHabits = remember(allHabits, selectedDayLogs, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allHabits, selectedDayLogs, selectedDate)
     }
 
     val currentStreak = remember(activeHabits, logsByHabit, today) {
@@ -1450,9 +1477,9 @@ private fun LuminaCalendarTab(
     val bestStreak = remember(activeHabits, logsByHabit, today) {
         activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).longestStreak } ?: 0
     }
-    val monthRate = remember(activeHabits, allLogs, visibleMonth, today) {
+    val monthRate = remember(allHabits, allLogs, visibleMonth, today) {
         ExecutionStatsCalculator.summarizeRange(
-            activeHabits,
+            allHabits,
             allLogs,
             visibleMonth.atDay(1),
             visibleMonth.atEndOfMonth().let { if (it.isAfter(today)) today else it },
@@ -1568,7 +1595,7 @@ private fun LuminaCalendarTab(
             universalCompactTimelineItems(
                 state = luminaTimelineState,
                 style = luminaTimelineStyle,
-                habits = activeHabits,
+                habits = allHabits,
                 logsByDateAndHabit = logsByDateAndHabit,
                 tasksByDate = tasksByDate,
                 onToggleHabitOnDate = { h, d ->
@@ -1631,7 +1658,7 @@ private fun LuminaCalendarTab(
                 controller = luminaCalController,
                 style = luminaCalStyle,
                 today = today,
-                visualCacheKey = Triple(activeHabits, logsByDate, luminaJournalsByDate),
+                visualCacheKey = Triple(allHabits, logsByDate, luminaJournalsByDate),
                 onDateSelected = { d -> onSelectDate(d.toString()) },
                 onDateLongClick = { d ->
                     haptics.buttonPress()
@@ -1640,7 +1667,7 @@ private fun LuminaCalendarTab(
                 dayVisualFor = { date ->
                     val iso = date.toString()
                     val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
-                    val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, date) }
+                    val dSched = HabitScheduleEngine.habitsForDate(allHabits, dLogs, date)
                     val doneCount = dSched.count { h ->
                         HabitScheduleEngine.resolveDayState(h, date, dLogs[h.id], today) == HabitDayState.COMPLETED
                     }
@@ -2154,7 +2181,11 @@ private fun LuminaCalendarTab(
 private fun LuminaInsightsTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
+    allHabits: List<HabitEntity> = activeHabits,
     allLogs: List<HabitLogEntity>,
+    allTasks: List<TaskEntity> = emptyList(),
+    journalEntries: List<JournalEntryEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
     focusSessions: List<FocusSessionEntity>,
     widgetCtx: LuminaWidgetHostContext,
     onJumpToCalendar: () -> Unit,
@@ -2171,52 +2202,64 @@ private fun LuminaInsightsTab(
     val prevStart = remember(periodStart, periodDays) { periodStart.minusDays(periodDays.toLong()) }
     val prevEnd = remember(periodStart) { periodStart.minusDays(1) }
 
-    val currentSummary = remember(activeHabits, allLogs, periodStart, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, periodStart, today, today)
+    val hasHistory = remember(allHabits, allLogs, today) {
+        ExecutionStatsCalculator.hasSufficientAppHistory(allHabits, allLogs, today)
     }
-    val previousSummary = remember(activeHabits, allLogs, prevStart, prevEnd, today) {
-        ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, prevStart, prevEnd, today)
+    val currentSummary = remember(allHabits, allLogs, periodStart, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, periodStart, today, today)
     }
-    val currentRate = currentSummary.ratePercent ?: 0
-    val rateDelta = currentRate - (previousSummary.ratePercent ?: 0)
+    val previousSummary = remember(allHabits, allLogs, prevStart, prevEnd, today) {
+        ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, prevStart, prevEnd, today)
+    }
+    val currentRate: Int? = if (hasHistory) currentSummary.ratePercent else null
+    val rateDelta: Int? = if (hasHistory && currentRate != null && previousSummary.ratePercent != null && previousSummary.scheduledCount >= 4) {
+        currentRate - previousSummary.ratePercent
+    } else null
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
     val bestStreak = remember(activeHabits, logsByHabit, today) {
         activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak } ?: 0
     }
     val periodFocusMinutes = remember(focusSessions, periodStart, today) {
-        val startIso = periodStart.toString()
-        val endIso = today.toString()
-        focusSessions
-            .filter { it.dateIso in startIso..endIso }
-            .sumOf { (it.elapsedSeconds / 60).coerceAtLeast(if (it.completed) 1 else 0) }
+        ExecutionStatsCalculator.summarizeFocus(focusSessions, periodStart, today).totalMinutes
     }
-    val energyScore = remember(activeHabits, allLogs, periodStart, today, settings.scoreWeights, currentSummary) {
-        ExecutionScoreCalculator.calculateForRange(
+    val energyScore: Int? = remember(
+        allHabits,
+        allLogs,
+        allTasks,
+        journalEntries,
+        trackerLogs,
+        periodStart,
+        today,
+        settings.scoreWeights,
+        hasHistory
+    ) {
+        if (!hasHistory) null
+        else ExecutionScoreCalculator.calculateForRange(
             startDate = periodStart,
             endDate = today,
-            habits = activeHabits,
+            habits = allHabits,
             logs = allLogs,
-            tasks = emptyList(),
-            journalEntries = emptyList(),
-            trackerLogs = emptyList(),
+            tasks = allTasks,
+            journalEntries = journalEntries,
+            trackerLogs = trackerLogs,
             weights = settings.scoreWeights,
             today = today
-        ).totalScore ?: currentRate
+        ).totalScore
     }
 
-    val trendPoints = remember(activeHabits, allLogs, weeklyScope, today) {
+    val trendPoints = remember(allHabits, allLogs, weeklyScope, today) {
         if (weeklyScope) {
             (6 downTo 0).map { offset ->
                 val d = today.minusDays(offset.toLong())
-                val rate = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, d, d, today).ratePercent ?: 0
+                val rate = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, d, d, today).ratePercent ?: 0
                 d.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } to rate
             }
         } else {
             (3 downTo 0).map { w ->
                 val end = today.minusDays((w * 7).toLong())
                 val start = end.minusDays(6)
-                val rate = ExecutionStatsCalculator.summarizeRange(activeHabits, allLogs, start, end, today).ratePercent ?: 0
+                val rate = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, start, end, today).ratePercent ?: 0
                 "W${4 - w}" to rate
             }
         }
@@ -2224,18 +2267,23 @@ private fun LuminaInsightsTab(
 
     val categoryRates = remember(activeHabits, allLogs, periodStart, today) {
         activeHabits.groupBy { it.category.ifBlank { "General" } }.map { (cat, list) ->
-            val rate = ExecutionStatsCalculator.summarizeRange(list, allLogs, periodStart, today, today).ratePercent ?: 0
+            val rate = ExecutionStatsCalculator.summarizeRange(list, allLogs, periodStart, today, today).ratePercent
             Triple(cat, list.first(), rate)
-        }.sortedByDescending { it.third }.take(4)
+        }.sortedByDescending { it.third ?: -1 }.take(4)
     }
 
-    val habitPerformances = remember(activeHabits, logsByHabit, today) {
-        activeHabits.map { h ->
-            h to StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today)
-        }.sortedByDescending { it.second.completionRatePercent }
+    val habitPerformances = remember(activeHabits, logsByHabit, periodStart, today) {
+        activeHabits.mapNotNull { h ->
+            val hLogs = logsByHabit[h.id].orEmpty()
+            if (!ExecutionStatsCalculator.hasSufficientHistory(h, hLogs, today)) return@mapNotNull null
+            val summary = ExecutionStatsCalculator.summarizeRange(listOf(h), hLogs, periodStart, today, today)
+            val rate = summary.ratePercent ?: return@mapNotNull null
+            if (summary.scheduledCount < 3) return@mapNotNull null
+            h to rate
+        }.sortedByDescending { it.second }
     }
     val mostConsistent = habitPerformances.firstOrNull()
-    val needsAttention = habitPerformances.lastOrNull()?.takeIf { habitPerformances.size > 1 && it.second.completionRatePercent < 80 }
+    val needsAttention = habitPerformances.lastOrNull()?.takeIf { habitPerformances.size > 1 && it.second < 80 }
 
     LazyColumn(
         state = insightsListState,
@@ -2320,12 +2368,12 @@ private fun LuminaInsightsTab(
                     cornerRadius = 22.dp
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        val hasPeriodData = currentSummary.scheduledCount > 0
+                        val hasPeriodData = hasHistory && currentRate != null
                         LuminaProgressRing(
-                            progress = if (hasPeriodData) currentRate / 100f else 0f,
-                            percentText = if (hasPeriodData) "$currentRate%" else "No Data",
-                            subtitleText = if (hasPeriodData) "Completion" else "No tasks",
-                            deltaText = if (hasPeriodData) {
+                            progress = if (hasPeriodData) (currentRate ?: 0) / 100f else 0f,
+                            percentText = if (hasPeriodData) "${currentRate}%" else "—",
+                            subtitleText = if (hasPeriodData) "Completion" else "Collecting data",
+                            deltaText = if (hasPeriodData && rateDelta != null) {
                                 when {
                                     rateDelta > 0 -> "↑ +$rateDelta%"
                                     rateDelta < 0 -> "↓ $rateDelta%"
@@ -2374,7 +2422,7 @@ private fun LuminaInsightsTab(
                             icon = Icons.Outlined.Spa,
                             tint = palette.emerald,
                             bg = palette.emeraldSoft,
-                            value = "$energyScore/100",
+                            value = energyScore?.let { "$it/100" } ?: "—",
                             label = "Energy Score"
                         )
                     }
@@ -2404,16 +2452,19 @@ private fun LuminaInsightsTab(
                             )
                         }
                         val trendPillBg = when {
+                            rateDelta == null -> palette.cardSoft
                             rateDelta > 0 -> palette.emeraldSoft
                             rateDelta < 0 -> palette.peachSoft
                             else -> palette.cardSoft
                         }
                         val trendPillText = when {
+                            rateDelta == null -> "Collecting data"
                             rateDelta > 0 -> "↑ +$rateDelta% vs. prev"
                             rateDelta < 0 -> "↓ $rateDelta% vs. prev"
                             else -> "0% vs. prev"
                         }
                         val trendPillColor = when {
+                            rateDelta == null -> palette.inkSecondary
                             rateDelta > 0 -> palette.emerald
                             rateDelta < 0 -> palette.orange
                             else -> palette.inkSecondary
@@ -2497,14 +2548,14 @@ private fun LuminaInsightsTab(
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .fillMaxWidth((rate / 100f).coerceAtLeast(0.06f))
+                                                .fillMaxWidth(((rate ?: 0) / 100f).coerceIn(0f, 1f))
                                                 .fillMaxHeight()
                                                 .clip(RoundedCornerShape(999.dp))
                                                 .background(palette.violet)
                                         )
                                     }
                                     Text(
-                                        text = "$rate%",
+                                        text = rate?.let { "$it%" } ?: "—",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp),
                                         color = palette.inkSecondary
                                     )
@@ -2532,7 +2583,7 @@ private fun LuminaInsightsTab(
                             color = palette.inkSecondary
                         )
                         LuminaConsistencyHeatmap(
-                            activeHabits = activeHabits,
+                            activeHabits = allHabits,
                             allLogs = allLogs,
                             today = today
                         )
@@ -2566,14 +2617,15 @@ private fun LuminaInsightsTab(
                         Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Text("Most consistent", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text(
-                                text = mostConsistent?.first?.name ?: "Build your first habit",
+                                text = mostConsistent?.first?.name ?: "Collecting data",
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.emerald,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = mostConsistent?.let { "${it.second.completionRatePercent}% completion rate" } ?: "Start tracking today",
+                                text = mostConsistent?.let { "${it.second}% completion rate" }
+                                    ?: "Complete ${ExecutionStatsCalculator.MIN_HISTORY_DAYS_FOR_RATE}+ active days",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary,
                                 maxLines = 2,
@@ -2624,7 +2676,8 @@ private fun LuminaInsightsTab(
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = needsAttention?.let { "At ${it.second.completionRatePercent}% — try an easier target" } ?: "No lagging habits right now",
+                                text = needsAttention?.let { "At ${it.second}% — try an easier target" }
+                                    ?: if (mostConsistent == null) "More history needed" else "No lagging habits right now",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary,
                                 maxLines = 2,
@@ -2721,8 +2774,8 @@ private fun LuminaFocusTab(
     val progress = ((plannedSeconds - remainingSec).toFloat() / plannedSeconds.toFloat()).coerceIn(0f, 1f)
     val today = rememberCurrentLocalDate()
     val todayIso = remember(today) { today.toString() }
-    val todayFocusMin = remember(focusSessions, todayIso) {
-        focusSessions.filter { it.dateIso == todayIso }.sumOf { (it.elapsedSeconds / 60).coerceAtLeast(if (it.completed) 1 else 0) }
+    val todayFocusMin = remember(focusSessions, today) {
+        ExecutionStatsCalculator.summarizeFocus(focusSessions, today, today).totalMinutes
     }
 
     LazyColumn(
@@ -3515,7 +3568,7 @@ private fun LuminaConsistencyHeatmap(
                     val date = today.minusDays(offset.toLong())
                     val iso = date.toString()
                     val dLogs = (logsByDate[iso] ?: emptyList()).associateBy { it.habitId }
-                    val dSched = activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, date) }
+                    val dSched = HabitScheduleEngine.habitsForDate(activeHabits, dLogs, date)
                     val rate = if (dSched.isEmpty()) 0f
                     else dSched.count { h ->
                         HabitScheduleEngine.resolveDayState(h, date, dLogs[h.id], today) == HabitDayState.COMPLETED

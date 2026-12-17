@@ -114,6 +114,7 @@ private val NeonSwatches = listOf(
 @Composable
 fun NeonCreateHabitScreen(
     initial: HabitEntity? = null,
+    currentStreak: Int = 0,
     defaultDateIso: String = LocalDate.now().toString(),
     bottomClearance: Dp = 104.dp,
     onCancelEdit: (() -> Unit)? = null,
@@ -130,7 +131,7 @@ fun NeonCreateHabitScreen(
 
     var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var iconKey by remember(initial) {
-        mutableStateOf(initial?.iconKey?.takeIf { it in NeonIconChoices } ?: "laptop")
+        mutableStateOf(initial?.iconKey?.takeIf { it.isNotBlank() } ?: "laptop")
     }
     var iconManuallyPicked by remember(initial) { mutableStateOf(initial != null) }
     var showAllIcons by remember { mutableStateOf(false) }
@@ -146,9 +147,12 @@ fun NeonCreateHabitScreen(
             }
         )
     }
+    var scheduleModified by remember(initial) { mutableStateOf(false) }
     var showAllSchedules by remember { mutableStateOf(false) }
     var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
-    var reminderEnabled by remember(initial) { mutableStateOf(initial?.reminderEnabled ?: true) }
+    var reminderEnabled by remember(initial) {
+        mutableStateOf(initial?.let { it.reminderEnabled || it.reminderMode != ReminderMode.NONE } ?: true)
+    }
     var reminderMode by remember(initial) {
         mutableStateOf(
             when {
@@ -159,21 +163,30 @@ fun NeonCreateHabitScreen(
             }
         )
     }
-    var reminderMinutes by remember(initial) { mutableIntStateOf(initial?.reminderTimeMinutes ?: (10 * 60)) }
+    var reminderMinutes by remember(initial) {
+        mutableIntStateOf(initial?.reminderTimeMinutes ?: initial?.startTimeMinutes ?: (10 * 60))
+    }
     var goalType by remember(initial) {
         mutableStateOf(
             when (initial?.type) {
                 HabitType.NUMERICAL -> NeonGoalType.COUNT
-                HabitType.BOOLEAN -> NeonGoalType.NONE
+                HabitType.BOOLEAN, HabitType.AVOIDANCE -> NeonGoalType.NONE
                 else -> NeonGoalType.DURATION
             }
         )
     }
+    var goalModified by remember(initial) { mutableStateOf(false) }
     var targetValue by remember(initial) {
-        mutableIntStateOf((initial?.targetValue?.toInt() ?: 60).coerceAtLeast(1))
+        mutableIntStateOf(
+            when (initial?.type) {
+                HabitType.DURATION -> (initial.targetValue.takeIf { it > 1.0 }?.toInt() ?: initial.durationMinutes).coerceAtLeast(1)
+                else -> (initial?.targetValue?.toInt() ?: 60).coerceAtLeast(1)
+            }
+        )
     }
+    var unit by remember(initial) { mutableStateOf(initial?.unit ?: "") }
     var selectedCategory by remember(initial) {
-        mutableStateOf(initial?.category?.takeIf { it in NeonCategories } ?: "Productivity")
+        mutableStateOf(initial?.category?.takeIf { it.isNotBlank() } ?: "Productivity")
     }
     var showCategories by remember { mutableStateOf(false) }
     var selectedColorKey by remember(initial) {
@@ -181,6 +194,19 @@ fun NeonCreateHabitScreen(
     }
 
     val activeSwatch = NeonSwatches.firstOrNull { it.first == selectedColorKey }?.second ?: palette.cyan
+    val previewScheduleLabel = remember(initial, scheduleChoice, scheduleModified) {
+        if (!scheduleModified && initial != null) {
+            when (initial.scheduleType) {
+                ScheduleType.SELECTED_WEEKDAYS -> "Weekdays"
+                ScheduleType.EVERY_N_DAYS -> "Every ${initial.intervalDays}d"
+                ScheduleType.CUSTOM -> "Custom"
+                else -> scheduleChoice.label
+            }
+        } else {
+            scheduleChoice.label
+        }
+    }
+    val previewUnitSuffix = unit.trim().ifBlank { if (targetValue == 1) "time" else "times" }
 
     LazyColumn(
         modifier = Modifier
@@ -195,14 +221,14 @@ fun NeonCreateHabitScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (initial == null) "Create Habit" else "Edit Habit",
                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                         color = palette.inkPrimary
                     )
                     Text(
-                        text = "Set up a new routine.",
+                        text = if (initial == null) "Set up a new routine." else "Update settings while keeping your history and streak.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary
                     )
@@ -277,15 +303,19 @@ fun NeonCreateHabitScreen(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.flameOrange, modifier = Modifier.size(13.dp))
-                                        Text("0-day streak", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = palette.inkPrimary)
+                                        Text(
+                                            text = if (initial != null) "$currentStreak-day streak" else "New habit",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                            color = palette.inkPrimary
+                                        )
                                     }
                                 }
                             }
                             Text(
-                                text = "$selectedCategory · ${scheduleChoice.label}" +
+                                text = "$selectedCategory · $previewScheduleLabel" +
                                     when (goalType) {
-                                        NeonGoalType.DURATION -> " · ${targetValue} min"
-                                        NeonGoalType.COUNT -> " · ${targetValue}x"
+                                        NeonGoalType.DURATION -> " · $targetValue ${unit.trim().ifBlank { "min" }}"
+                                        NeonGoalType.COUNT -> " · $targetValue $previewUnitSuffix"
                                         NeonGoalType.NONE -> ""
                                     },
                                 style = MaterialTheme.typography.labelSmall,
@@ -461,6 +491,7 @@ fun NeonCreateHabitScreen(
                                     .clickable {
                                         haptics.segmentSwitch()
                                         scheduleChoice = choice
+                                        scheduleModified = true
                                     }
                             ) {
                                 Text(
@@ -481,7 +512,10 @@ fun NeonCreateHabitScreen(
                                     shape = RoundedCornerShape(8.dp),
                                     color = if (active) palette.cyan.copy(alpha = 0.2f) else palette.cardSoft,
                                     border = BorderStroke(1.dp, if (active) palette.cyan else palette.cardBorder),
-                                    modifier = Modifier.clickable { hourlyInterval = hrs }
+                                    modifier = Modifier.clickable {
+                                        hourlyInterval = hrs
+                                        scheduleModified = true
+                                    }
                                 ) {
                                     Text("${hrs}h", style = MaterialTheme.typography.labelSmall, color = if (active) palette.cyan else palette.inkPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                                 }
@@ -534,33 +568,49 @@ fun NeonCreateHabitScreen(
             }
         }
 
-        // Goal Type
+        // Goal Type (spacious card so labels never truncate)
         item {
-            NeonSettingRowCard(
-                icon = Icons.Outlined.TrackChanges,
-                title = "Goal Type",
-                subtitle = "What are you tracking?"
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(NeonGoalType.COUNT, NeonGoalType.DURATION, NeonGoalType.NONE).forEach { gt ->
-                        val selected = goalType == gt
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .then(
-                                    if (selected) Modifier.background(Brush.horizontalGradient(listOf(palette.cyan, palette.violet)))
-                                    else Modifier.background(palette.cardSoft).border(1.dp, palette.cardBorder, RoundedCornerShape(999.dp))
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    goalType = gt
-                                    if (gt == NeonGoalType.COUNT && targetValue <= 1) targetValue = 2
-                                    if (gt == NeonGoalType.DURATION && targetValue < 10) targetValue = 30
-                                    if (gt == NeonGoalType.NONE) targetValue = 1
-                                }
-                                .padding(horizontal = 11.dp, vertical = 7.dp)
-                        ) {
-                            Text(gt.label, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (selected) Color.White else palette.inkSecondary)
+            NeonGlassCard(cornerRadius = 16.dp) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        NeonRowLeadIcon(Icons.Outlined.TrackChanges)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Goal Type", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text("What are you tracking?", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(NeonGoalType.COUNT, NeonGoalType.DURATION, NeonGoalType.NONE).forEach { gt ->
+                            val selected = goalType == gt
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .then(
+                                        if (selected) Modifier.background(Brush.horizontalGradient(listOf(palette.cyan, palette.violet)))
+                                        else Modifier.background(palette.cardSoft).border(1.dp, palette.cardBorder, RoundedCornerShape(999.dp))
+                                    )
+                                    .clickable {
+                                        haptics.segmentSwitch()
+                                        goalType = gt
+                                        goalModified = true
+                                        if (gt == NeonGoalType.COUNT && targetValue <= 1 && initial?.type != HabitType.NUMERICAL) targetValue = 2
+                                        if (gt == NeonGoalType.DURATION) {
+                                            if (targetValue < 10) targetValue = 30
+                                            if (unit.isBlank()) unit = "min"
+                                        }
+                                        if (gt == NeonGoalType.NONE) targetValue = 1
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            ) {
+                                Text(gt.label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = if (selected) Color.White else palette.inkSecondary)
+                            }
                         }
                     }
                 }
@@ -570,37 +620,78 @@ fun NeonCreateHabitScreen(
         // Duration or Count stepper
         if (goalType != NeonGoalType.NONE) {
             item {
-                NeonSettingRowCard(
-                    icon = Icons.Outlined.HourglassEmpty,
-                    title = if (goalType == NeonGoalType.DURATION) "Duration" else "Target Count",
-                    subtitle = "How much each time?"
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        NeonCircleIconButton(
-                            icon = Icons.Outlined.Remove,
-                            contentDescription = "Decrease",
-                            onClick = {
-                                haptics.buttonPress()
-                                val step = if (goalType == NeonGoalType.DURATION) 5 else 1
-                                targetValue = (targetValue - step).coerceAtLeast(1)
-                            },
-                            size = 30.dp
-                        )
-                        Text(
-                            text = if (goalType == NeonGoalType.DURATION) "$targetValue min" else "$targetValue",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = palette.inkPrimary
-                        )
-                        NeonCircleIconButton(
-                            icon = Icons.Outlined.Add,
-                            contentDescription = "Increase",
-                            onClick = {
-                                haptics.buttonPress()
-                                val step = if (goalType == NeonGoalType.DURATION) 5 else 1
-                                targetValue = (targetValue + step).coerceAtMost(360)
-                            },
-                            size = 30.dp
-                        )
+                NeonGlassCard(cornerRadius = 16.dp) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            NeonRowLeadIcon(Icons.Outlined.HourglassEmpty)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(if (goalType == NeonGoalType.DURATION) "Duration" else "Target Count", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("How much each time?", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                NeonCircleIconButton(
+                                    icon = Icons.Outlined.Remove,
+                                    contentDescription = "Decrease",
+                                    onClick = {
+                                        haptics.buttonPress()
+                                        val step = if (goalType == NeonGoalType.DURATION) 5 else 1
+                                        targetValue = (targetValue - step).coerceAtLeast(1)
+                                    },
+                                    size = 30.dp
+                                )
+                                Text(
+                                    text = if (goalType == NeonGoalType.DURATION) "$targetValue min" else "$targetValue",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.inkPrimary
+                                )
+                                NeonCircleIconButton(
+                                    icon = Icons.Outlined.Add,
+                                    contentDescription = "Increase",
+                                    onClick = {
+                                        haptics.buttonPress()
+                                        val step = if (goalType == NeonGoalType.DURATION) 5 else 1
+                                        targetValue = (targetValue + step).coerceAtMost(360)
+                                    },
+                                    size = 30.dp
+                                )
+                            }
+                        }
+                        if (goalType == NeonGoalType.COUNT) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("Unit", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
+                                Box(
+                                    modifier = Modifier
+                                        .width(155.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.cardSoft)
+                                        .border(1.dp, palette.cardBorder, RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                                ) {
+                                    BasicTextField(
+                                        value = unit,
+                                        onValueChange = { unit = it },
+                                        singleLine = true,
+                                        textStyle = MaterialTheme.typography.bodySmall.copy(color = palette.inkPrimary, fontWeight = FontWeight.SemiBold),
+                                        cursorBrush = SolidColor(palette.cyan),
+                                        decorationBox = { inner ->
+                                            if (unit.isEmpty()) {
+                                                Text("cups, pages, times", style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+                                            }
+                                            inner()
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -627,13 +718,16 @@ fun NeonCreateHabitScreen(
                         ) {
                             Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Outlined.WorkOutline, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(14.dp))
-                                Text(selectedCategory, style = MaterialTheme.typography.labelMedium, color = palette.inkPrimary)
+                                Text(selectedCategory, style = MaterialTheme.typography.labelMedium, color = palette.inkPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                     AnimatedVisibility(visible = showCategories) {
+                        val categoryChoices = remember(selectedCategory) {
+                            (listOf(selectedCategory) + NeonCategories).distinct()
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            NeonCategories.forEach { cat ->
+                            categoryChoices.forEach { cat ->
                                 val active = selectedCategory == cat
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
@@ -704,23 +798,47 @@ fun NeonCreateHabitScreen(
                     .clickable(enabled = enabled) {
                         haptics.saveSuccess()
                         val trimmed = title.trim()
-                        val mappedType = when (goalType) {
-                            NeonGoalType.COUNT -> if (targetValue > 1) HabitType.NUMERICAL else HabitType.BOOLEAN
-                            NeonGoalType.DURATION -> HabitType.DURATION
-                            NeonGoalType.NONE -> HabitType.BOOLEAN
+                        val mappedType = when {
+                            !goalModified && initial?.type == HabitType.AVOIDANCE -> HabitType.AVOIDANCE
+                            goalType == NeonGoalType.COUNT -> HabitType.NUMERICAL
+                            goalType == NeonGoalType.DURATION -> HabitType.DURATION
+                            else -> HabitType.BOOLEAN
+                        }
+                        val resolvedTarget = if (goalType == NeonGoalType.NONE) 1.0 else targetValue.toDouble()
+                        val resolvedUnit = when (mappedType) {
+                            HabitType.DURATION -> unit.trim().ifBlank { "min" }
+                            HabitType.NUMERICAL -> unit.trim()
+                            HabitType.BOOLEAN, HabitType.AVOIDANCE -> ""
                         }
                         val resolvedIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(trimmed, selectedCategory, "")
+                        val resolvedScheduleType = if (!scheduleModified && initial != null) initial.scheduleType else scheduleChoice.type
+                        val resolvedInterval = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else (initial?.intervalDays ?: 2)
+                        val resolvedFrequencyTarget = if (!scheduleModified && initial != null) {
+                            initial.frequencyTarget
+                        } else {
+                            when (scheduleChoice) {
+                                NeonScheduleChoice.WEEKLY -> initial?.frequencyTarget?.takeIf { it > 0 } ?: 3
+                                NeonScheduleChoice.MONTHLY -> initial?.frequencyTarget?.takeIf { it > 0 } ?: 12
+                                else -> initial?.frequencyTarget ?: 1
+                            }
+                        }
+                        val resolvedStartDate = when {
+                            initial == null -> defaultDateIso
+                            scheduleModified && (scheduleChoice == NeonScheduleChoice.TODAY || scheduleChoice == NeonScheduleChoice.YEARLY) -> defaultDateIso
+                            else -> initial.startDateIso
+                        }
                         val base = initial ?: HabitEntity(
                             name = trimmed,
                             category = selectedCategory,
                             iconKey = resolvedIconKey,
                             colorKey = selectedColorKey,
                             type = mappedType,
-                            targetValue = if (goalType == NeonGoalType.NONE) 1.0 else targetValue.toDouble(),
-                            unit = if (goalType == NeonGoalType.DURATION) "min" else "",
-                            scheduleType = scheduleChoice.type,
-                            startDateIso = defaultDateIso,
+                            targetValue = resolvedTarget,
+                            unit = resolvedUnit,
+                            scheduleType = resolvedScheduleType,
+                            startDateIso = resolvedStartDate,
                             startTimeMinutes = if (reminderEnabled) reminderMinutes else null,
+                            durationMinutes = if (mappedType == HabitType.DURATION) targetValue else 30,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE
@@ -733,16 +851,13 @@ fun NeonCreateHabitScreen(
                                 iconKey = resolvedIconKey,
                                 colorKey = selectedColorKey,
                                 type = mappedType,
-                                targetValue = if (goalType == NeonGoalType.NONE) 1.0 else targetValue.toDouble(),
-                                unit = if (goalType == NeonGoalType.DURATION) "min" else "",
-                                scheduleType = scheduleChoice.type,
-                                intervalDays = if (scheduleChoice == NeonScheduleChoice.HOURLY) hourlyInterval else base.intervalDays,
-                                frequencyTarget = when (scheduleChoice) {
-                                    NeonScheduleChoice.WEEKLY -> 3
-                                    NeonScheduleChoice.MONTHLY -> 12
-                                    else -> base.frequencyTarget
-                                },
-                                startDateIso = if (scheduleChoice == NeonScheduleChoice.TODAY || scheduleChoice == NeonScheduleChoice.YEARLY || initial == null) defaultDateIso else base.startDateIso,
+                                targetValue = resolvedTarget,
+                                unit = resolvedUnit,
+                                durationMinutes = if (mappedType == HabitType.DURATION) targetValue else base.durationMinutes,
+                                scheduleType = resolvedScheduleType,
+                                intervalDays = resolvedInterval,
+                                frequencyTarget = resolvedFrequencyTarget,
+                                startDateIso = resolvedStartDate,
                                 startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
                                 reminderEnabled = reminderEnabled,
                                 reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
@@ -755,7 +870,7 @@ fun NeonCreateHabitScreen(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Outlined.Add, contentDescription = null, tint = if (enabled) Color(0xFF050814) else palette.inkMuted, modifier = Modifier.size(20.dp))
                     Text(
-                        text = if (initial == null) "CREATE MISSION" else "SAVE MISSION",
+                        text = if (initial == null) "CREATE HABIT" else "SAVE CHANGES",
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp),
                         color = if (enabled) Color(0xFF050814) else palette.inkMuted
                     )

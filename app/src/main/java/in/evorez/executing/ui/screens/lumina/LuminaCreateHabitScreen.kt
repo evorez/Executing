@@ -133,7 +133,7 @@ fun LuminaCreateHabitScreen(
     var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var notes by remember(initial) { mutableStateOf(initial?.notes ?: "") }
     var iconKey by remember(initial) {
-        mutableStateOf(initial?.iconKey?.takeIf { it in LuminaIconChoices } ?: "laptop")
+        mutableStateOf(initial?.iconKey?.takeIf { it.isNotBlank() } ?: "laptop")
     }
     var iconManuallyPicked by remember(initial) { mutableStateOf(initial != null) }
     var showAllIcons by remember { mutableStateOf(false) }
@@ -150,6 +150,7 @@ fun LuminaCreateHabitScreen(
             }
         )
     }
+    var scheduleModified by remember(initial) { mutableStateOf(false) }
     var showAllSchedules by remember { mutableStateOf(false) }
     var selectedDaysMask by remember(initial) {
         mutableIntStateOf(
@@ -166,7 +167,9 @@ fun LuminaCreateHabitScreen(
         )
     }
     var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
-    var reminderEnabled by remember(initial) { mutableStateOf(initial?.reminderEnabled ?: true) }
+    var reminderEnabled by remember(initial) {
+        mutableStateOf(initial?.let { it.reminderEnabled || it.reminderMode != ReminderMode.NONE } ?: true)
+    }
     var reminderMode by remember(initial) {
         mutableStateOf(
             when {
@@ -177,7 +180,9 @@ fun LuminaCreateHabitScreen(
             }
         )
     }
-    var reminderMinutes by remember(initial) { mutableIntStateOf(initial?.reminderTimeMinutes ?: (11 * 60)) }
+    var reminderMinutes by remember(initial) {
+        mutableIntStateOf(initial?.reminderTimeMinutes ?: initial?.startTimeMinutes ?: (11 * 60))
+    }
     val notifController = rememberNotificationPermissionController { transform ->
         val updated = transform(`in`.evorez.executing.data.preferences.AppSettings())
         if (updated.notificationsEnabled) {
@@ -194,20 +199,22 @@ fun LuminaCreateHabitScreen(
         mutableStateOf(
             when (initial?.type) {
                 HabitType.NUMERICAL -> LuminaGoalType.COUNT
-                HabitType.BOOLEAN -> LuminaGoalType.NONE
+                HabitType.BOOLEAN, HabitType.AVOIDANCE -> LuminaGoalType.NONE
                 else -> LuminaGoalType.DURATION
             }
         )
     }
+    var goalModified by remember(initial) { mutableStateOf(false) }
     var targetValue by remember(initial) {
         mutableIntStateOf(
             when (initial?.type) {
-                HabitType.NUMERICAL -> initial.targetValue.toInt().coerceIn(1, 200)
-                HabitType.DURATION -> initial.durationMinutes.coerceIn(5, 240)
+                HabitType.NUMERICAL -> initial.targetValue.toInt().coerceIn(1, 360)
+                HabitType.DURATION -> (initial.targetValue.takeIf { it > 1.0 }?.toInt() ?: initial.durationMinutes).coerceIn(5, 360)
                 else -> 50
             }
         )
     }
+    var unit by remember(initial) { mutableStateOf(initial?.unit ?: "") }
     var category by remember(initial) {
         mutableStateOf(initial?.category?.takeIf { it.isNotBlank() } ?: "Work & Productivity")
     }
@@ -242,8 +249,8 @@ fun LuminaCreateHabitScreen(
     }
 
     val targetChipLabel = when (goalType) {
-        LuminaGoalType.DURATION -> "$targetValue min"
-        LuminaGoalType.COUNT -> "$targetValue times"
+        LuminaGoalType.DURATION -> "$targetValue ${unit.trim().ifBlank { "min" }}"
+        LuminaGoalType.COUNT -> "$targetValue ${unit.trim().ifBlank { if (targetValue == 1) "time" else "times" }}"
         LuminaGoalType.NONE -> "None"
     }
 
@@ -288,7 +295,7 @@ fun LuminaCreateHabitScreen(
                         color = palette.inkPrimary
                     )
                     Text(
-                        text = "Build a better routine, one habit at a time.",
+                        text = if (initial != null) "Update settings while keeping your history and streak." else "Build a better routine, one habit at a time.",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary
                     )
@@ -647,6 +654,7 @@ fun LuminaCreateHabitScreen(
                                     modifier = Modifier.clickable {
                                         haptics.segmentSwitch()
                                         scheduleChoice = opt
+                                        scheduleModified = true
                                     }
                                 ) {
                                     Text(
@@ -690,6 +698,7 @@ fun LuminaCreateHabitScreen(
                                     modifier = Modifier.clickable {
                                         haptics.segmentSwitch()
                                         scheduleChoice = opt
+                                        scheduleModified = true
                                     }
                                 ) {
                                     Text(
@@ -841,6 +850,7 @@ fun LuminaCreateHabitScreen(
                                     modifier = Modifier.clickable {
                                         haptics.segmentSwitch()
                                         goalType = gt
+                                        goalModified = true
                                         if (gt == LuminaGoalType.DURATION && targetValue < 5) targetValue = 30
                                         if (gt == LuminaGoalType.COUNT && targetValue > 20) targetValue = 8
                                     }
@@ -1121,48 +1131,56 @@ fun LuminaCreateHabitScreen(
                     )
                     .clickable {
                         haptics.saveSuccess()
-                        val resolvedType = when (goalType) {
-                            LuminaGoalType.DURATION -> HabitType.DURATION
-                            LuminaGoalType.COUNT -> if (targetValue <= 1) HabitType.BOOLEAN else HabitType.NUMERICAL
-                            LuminaGoalType.NONE -> HabitType.BOOLEAN
+                        val resolvedType = when {
+                            !goalModified && initial?.type == HabitType.AVOIDANCE -> HabitType.AVOIDANCE
+                            goalType == LuminaGoalType.DURATION -> HabitType.DURATION
+                            goalType == LuminaGoalType.COUNT -> HabitType.NUMERICAL
+                            else -> HabitType.BOOLEAN
                         }
-                        val entity = HabitEntity(
-                            id = initial?.id ?: 0L,
+                        val resolvedUnit = when (resolvedType) {
+                            HabitType.DURATION -> unit.trim().ifBlank { "min" }
+                            HabitType.NUMERICAL -> unit.trim().ifBlank { "times" }
+                            HabitType.BOOLEAN, HabitType.AVOIDANCE -> ""
+                        }
+                        val resolvedScheduleType = if (!scheduleModified && initial != null) initial.scheduleType else scheduleChoice.type
+                        val resolvedDaysMask = when {
+                            scheduleChoice == LuminaScheduleChoice.WEEKLY -> selectedDaysMask
+                            initial != null -> initial.scheduleDaysMask
+                            else -> 0b1111111
+                        }
+                        val resolvedFreqTarget = if (!scheduleModified && initial != null) {
+                            initial.frequencyTarget
+                        } else {
+                            when (scheduleChoice) {
+                                LuminaScheduleChoice.WEEKLY -> initial?.frequencyTarget?.takeIf { it > 0 } ?: 5
+                                LuminaScheduleChoice.MONTHLY -> initial?.frequencyTarget?.takeIf { it > 0 } ?: 12
+                                else -> initial?.frequencyTarget ?: 1
+                            }
+                        }
+                        val base = initial ?: HabitEntity(name = title.trim().ifEmpty { "Deep Work" }, startDateIso = defaultDateIso)
+                        val entity = base.copy(
                             name = title.trim().ifEmpty { "Deep Work" },
-                            description = notes.trim(),
+                            description = notes.trim().ifEmpty { base.description },
                             category = category,
                             iconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title.trim(), category, ""),
                             colorKey = colorKey,
                             type = resolvedType,
                             targetValue = when (resolvedType) {
-                                HabitType.DURATION -> targetValue.toDouble()
-                                HabitType.NUMERICAL -> targetValue.toDouble()
+                                HabitType.DURATION, HabitType.NUMERICAL -> targetValue.toDouble()
                                 else -> 1.0
                             },
-                            unit = when (resolvedType) {
-                                HabitType.DURATION -> "min"
-                                HabitType.NUMERICAL -> "times"
-                                else -> ""
-                            },
-                            scheduleType = scheduleChoice.type,
-                            scheduleDaysMask = if (scheduleChoice == LuminaScheduleChoice.WEEKLY) selectedDaysMask else (initial?.scheduleDaysMask ?: 0b1111111),
-                            frequencyTarget = when (scheduleChoice) {
-                                LuminaScheduleChoice.WEEKLY -> 5
-                                LuminaScheduleChoice.MONTHLY -> 12
-                                else -> 1
-                            },
-                            intervalDays = if (scheduleChoice == LuminaScheduleChoice.HOURLY) hourlyInterval else (initial?.intervalDays ?: 2),
-                            startDateIso = initial?.startDateIso ?: defaultDateIso,
-                            startTimeMinutes = if (reminderEnabled) reminderMinutes else null,
-                            durationMinutes = if (resolvedType == HabitType.DURATION) targetValue else 30,
+                            unit = resolvedUnit,
+                            scheduleType = resolvedScheduleType,
+                            scheduleDaysMask = resolvedDaysMask,
+                            frequencyTarget = resolvedFreqTarget,
+                            intervalDays = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else base.intervalDays,
+                            startDateIso = base.startDateIso,
+                            startTimeMinutes = if (reminderEnabled) reminderMinutes else base.startTimeMinutes,
+                            durationMinutes = if (resolvedType == HabitType.DURATION) targetValue else base.durationMinutes,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
-                            notes = notes.trim(),
-                            linkedGoalId = initial?.linkedGoalId,
-                            sortOrder = initial?.sortOrder ?: 0,
-                            isArchived = initial?.isArchived ?: false,
-                            createdAtMillis = initial?.createdAtMillis ?: System.currentTimeMillis()
+                            notes = notes.trim()
                         )
                         if (reminderEnabled) onEnsureRemindersEnabled()
                         onSave(entity)
@@ -1192,7 +1210,7 @@ fun LuminaCreateHabitScreen(
             taskTitle = title.trim().ifBlank { "New Habit" },
             taskSubtitle = "${scheduleChoice.label} habit",
             taskIconKey = iconKey,
-            taskCategory = "Wellness",
+            taskCategory = category,
             repeatLabel = when (scheduleChoice) {
                 LuminaScheduleChoice.DAILY -> "Every day"
                 LuminaScheduleChoice.TODAY -> "Today only"
