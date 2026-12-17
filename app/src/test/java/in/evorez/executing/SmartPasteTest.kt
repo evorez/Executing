@@ -406,7 +406,7 @@ class SmartPasteTest {
             logs = allLogs,
             today = today
         )
-        assertThat(ranking.genuineQualifyingDays).isEqualTo(0)
+        assertThat(ranking.state.totalGenuineQualifyingDays).isEqualTo(0)
         assertThat(db.rewardDao().getAllRewards()).isEmpty()
     }
 
