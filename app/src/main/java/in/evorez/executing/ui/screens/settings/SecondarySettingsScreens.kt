@@ -757,14 +757,20 @@ fun BackupRestoreScreen(
 
     if (pendingPreview != null && pendingRestoreJson != null) {
         val p = pendingPreview!!
+        val warningSection = if (p.warnings.isNotEmpty()) {
+            "\n\nCompatibility notices:\n" + p.warnings.joinToString("\n") { "• $it" }
+        } else {
+            ""
+        }
         ExecutingConfirmDialog(
             title = "Restore Backup?",
             message = "Backup format v${p.schemaVersion}\n" +
                 "Tasks: ${p.habitCount} · Logs: ${p.habitLogCount}\n" +
                 "Goals: ${p.goalCount} · Priorities: ${p.taskCount}\n" +
                 "Planner Blocks: ${p.blockCount} · Journal: ${p.journalCount}\n" +
-                "Focus Sessions: ${p.focusSessionCount}\n\n" +
-                "This safely replaces your current local records.",
+                "Focus Sessions: ${p.focusSessionCount}" +
+                warningSection +
+                "\n\nThis safely replaces your current local records.",
             confirmLabel = "Restore Now",
             isDestructive = true,
             onConfirm = {

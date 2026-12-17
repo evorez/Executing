@@ -798,8 +798,8 @@ class ExecutingRepository(
 
     /**
      * Explicit Day Closing rollover: moves only user-selected unfinished ONCE habits and Tasks
-     * to [targetDateIso]. Deduplicates against items already on [targetDateIso], never
-     * auto-transfers, and never marks future items complete.
+     * to [targetDateIso]. Preserves distinct items sharing identical titles, never auto-transfers,
+     * and never marks future items complete.
      */
     suspend fun rolloverDayClosingSelection(
         onceHabitIds: List<Long>,
@@ -811,38 +811,23 @@ class ExecutingRepository(
         if (targetDate.isBefore(today)) return
         val todayIso = today.toString()
         db.withTransaction {
-            val existingOnceNamesOnTarget = habitDao.getActiveHabits()
-                .filter { it.scheduleType == ScheduleType.ONCE && it.startDateIso == targetDateIso }
-                .map { it.name.trim().lowercase() }
-                .toMutableSet()
-
             onceHabitIds.distinct().forEach { hid ->
                 val h = habitDao.getHabit(hid) ?: return@forEach
-                val normName = h.name.trim().lowercase()
                 if (!h.isArchived &&
                     h.scheduleType == ScheduleType.ONCE &&
                     h.startDateIso <= todayIso &&
-                    h.startDateIso < targetDateIso &&
-                    existingOnceNamesOnTarget.add(normName)
+                    h.startDateIso < targetDateIso
                 ) {
                     habitDao.update(h.copy(startDateIso = targetDateIso))
                 }
             }
             if (taskIds.isNotEmpty()) {
-                val allTasks = taskDao.getAllTasks()
-                val allTasksById = allTasks.associateBy { it.id }
-                val existingOpenTitlesOnTarget = allTasks
-                    .filter { !it.isCompleted && it.dateIso == targetDateIso }
-                    .map { it.title.trim().lowercase() }
-                    .toMutableSet()
-
+                val allTasksById = taskDao.getAllTasks().associateBy { it.id }
                 taskIds.distinct().forEach { tid ->
                     val t = allTasksById[tid] ?: return@forEach
-                    val normTitle = t.title.trim().lowercase()
                     if (!t.isCompleted &&
                         t.dateIso <= todayIso &&
-                        t.dateIso < targetDateIso &&
-                        existingOpenTitlesOnTarget.add(normTitle)
+                        t.dateIso < targetDateIso
                     ) {
                         taskDao.update(t.copy(dateIso = targetDateIso))
                     }

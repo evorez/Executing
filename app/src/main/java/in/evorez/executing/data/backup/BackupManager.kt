@@ -28,6 +28,7 @@ import `in`.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import java.security.MessageDigest
@@ -62,7 +63,7 @@ data class BackupEnvelope(
     val data: BackupDataBody
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 1
+        const val CURRENT_SCHEMA_VERSION = 2
     }
 }
 
@@ -76,7 +77,9 @@ data class BackupPreview(
     val blockCount: Int,
     val journalCount: Int,
     val focusSessionCount: Int,
-    val routineCount: Int
+    val routineCount: Int,
+    val isLegacyV1Migration: Boolean = false,
+    val warnings: List<String> = emptyList()
 )
 
 sealed class BackupValidationResult {
@@ -143,12 +146,13 @@ object BackupManager {
         if (envelope.checksumSha256.isBlank()) {
             return BackupValidationResult.Invalid("Backup integrity check failed (missing checksum). Existing data was left untouched.")
         }
-        val computedHash = sha256(canonicalJson.encodeToString(envelope.data))
-        val rawDataCompactHash = runCatching {
-            val rootObj = Json.parseToJsonElement(rawJson).jsonObject
-            val dataObj = rootObj["data"]?.jsonObject
-            if (dataObj != null) sha256(canonicalJson.encodeToString(JsonObject.serializer(), dataObj)) else null
+        val rootDataObj = runCatching {
+            Json.parseToJsonElement(rawJson).jsonObject["data"]?.jsonObject
         }.getOrNull()
+        val computedHash = sha256(canonicalJson.encodeToString(envelope.data))
+        val rawDataCompactHash = rootDataObj?.let { dataObj ->
+            runCatching { sha256(canonicalJson.encodeToString(JsonObject.serializer(), dataObj)) }.getOrNull()
+        }
         val checksumMatches = computedHash.equals(envelope.checksumSha256, ignoreCase = true) ||
             (rawDataCompactHash != null && rawDataCompactHash.equals(envelope.checksumSha256, ignoreCase = true))
         if (!checksumMatches) {
@@ -156,23 +160,30 @@ object BackupManager {
         }
 
         val d = envelope.data
-        val habitIds = d.habits.map { it.id }
-        if (habitIds.size != habitIds.distinct().size) {
+        if (hasDuplicateNonZeroIds(d.habits.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate habit IDs). Existing data was left untouched.")
         }
-        val trackerIds = d.personalTrackers.map { it.id }
-        if (trackerIds.size != trackerIds.distinct().size) {
+        if (hasDuplicateNonZeroIds(d.personalTrackers.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate tracker IDs). Existing data was left untouched.")
         }
         val trackerKeys = d.personalTrackers.map { it.key.trim() }
         if (trackerKeys.any { it.isEmpty() } || trackerKeys.size != trackerKeys.distinct().size) {
             return BackupValidationResult.Invalid("Backup data is corrupted (invalid or duplicate tracker keys). Existing data was left untouched.")
         }
-        if (d.goals.map { it.id }.let { it.size != it.distinct().size }) {
+        if (hasDuplicateNonZeroIds(d.goals.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate goal IDs). Existing data was left untouched.")
         }
-        if (d.routines.map { it.id }.let { it.size != it.distinct().size }) {
+        if (hasDuplicateNonZeroIds(d.routines.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate routine IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.tasks.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate task IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.plannerBlocks.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate planner block IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.focusSessions.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate focus session IDs). Existing data was left untouched.")
         }
         if (d.habitLogs.any { it.dateIso.isBlank() } ||
             d.trackerLogs.any { it.dateIso.isBlank() } ||
@@ -194,6 +205,10 @@ object BackupManager {
         if (hasInvalidNumbers) {
             return BackupValidationResult.Invalid("Backup data is corrupted (invalid numeric value). Existing data was left untouched.")
         }
+
+        val isLegacyV1 = detectLegacyRoomV1Backup(envelope.schemaVersion, d, rootDataObj)
+        val warnings = collectPreviewWarnings(d, isLegacyV1)
+
         return BackupValidationResult.Valid(
             envelope = envelope,
             preview = BackupPreview(
@@ -206,7 +221,9 @@ object BackupManager {
                 blockCount = d.plannerBlocks.size,
                 journalCount = d.journalEntries.size,
                 focusSessionCount = d.focusSessions.size,
-                routineCount = d.routines.size
+                routineCount = d.routines.size,
+                isLegacyV1Migration = isLegacyV1,
+                warnings = warnings
             )
         )
     }
@@ -214,7 +231,8 @@ object BackupManager {
     suspend fun restoreFromJson(
         rawJson: String,
         db: ExecutingDatabase,
-        prefs: PreferencesRepository
+        prefs: PreferencesRepository,
+        onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) }
     ): Result<BackupPreview> {
         val validation = validateAndPreview(rawJson)
         if (validation is BackupValidationResult.Invalid) {
@@ -335,90 +353,116 @@ object BackupManager {
                     it.routineId in validRoutineIds && it.habitId in validHabitIds
                 }
                 if (validCrossRefs.isNotEmpty()) db.routineDao().insertCrossRefs(validCrossRefs)
-                // Migrate legacy v1 blocks/tasks into unified habits if present in older backups
-                val existingHabitsById = db.habitDao().getAllHabits().associateBy { it.id }.toMutableMap()
-                var nextOrder = (existingHabitsById.values.maxOfOrNull { it.sortOrder } ?: -1) + 1
-                body.plannerBlocks.forEach { block ->
-                    val linked = block.linkedHabitId?.let { existingHabitsById[it] }
-                    val dur = (block.endMinutes - block.startMinutes).coerceAtLeast(15)
-                    val targetId = if (linked != null) {
-                        if (linked.startTimeMinutes == null) {
-                            val updated = linked.copy(
-                                startTimeMinutes = block.startMinutes,
-                                durationMinutes = dur,
-                                reminderEnabled = block.reminderEnabled || linked.reminderEnabled,
-                                reminderTimeMinutes = if (block.reminderEnabled) block.startMinutes else linked.reminderTimeMinutes,
-                                reminderMode = if (block.reminderEnabled) ReminderMode.NOTIFICATION else linked.reminderMode
+
+                if (valid.preview.isLegacyV1Migration) {
+                    // Migrate genuinely legacy Room-v1 blocks/tasks into unified habits
+                    val existingHabitsById = db.habitDao().getAllHabits().associateBy { it.id }.toMutableMap()
+                    var nextOrder = (existingHabitsById.values.maxOfOrNull { it.sortOrder } ?: -1) + 1
+                    body.plannerBlocks.forEach { block ->
+                        val linked = block.linkedHabitId?.let { existingHabitsById[it] }
+                        val dur = (block.endMinutes - block.startMinutes).coerceAtLeast(15)
+                        val targetId = if (linked != null) {
+                            if (linked.startTimeMinutes == null) {
+                                val updated = linked.copy(
+                                    startTimeMinutes = block.startMinutes,
+                                    durationMinutes = dur,
+                                    reminderEnabled = block.reminderEnabled || linked.reminderEnabled,
+                                    reminderTimeMinutes = if (block.reminderEnabled) block.startMinutes else linked.reminderTimeMinutes,
+                                    reminderMode = if (block.reminderEnabled) ReminderMode.NOTIFICATION else linked.reminderMode
+                                )
+                                db.habitDao().update(updated)
+                                existingHabitsById[linked.id] = updated
+                            }
+                            linked.id
+                        } else {
+                            val isRec = block.recurrenceMask != 0
+                            db.habitDao().insert(
+                                HabitEntity(
+                                    name = block.title,
+                                    description = block.notes,
+                                    category = block.category.ifBlank { "Planning" },
+                                    scheduleType = if (isRec) ScheduleType.SELECTED_WEEKDAYS else ScheduleType.ONCE,
+                                    scheduleDaysMask = if (isRec) block.recurrenceMask else 0b1111111,
+                                    startDateIso = block.dateIso,
+                                    startTimeMinutes = block.startMinutes,
+                                    durationMinutes = dur,
+                                    reminderEnabled = block.reminderEnabled,
+                                    reminderTimeMinutes = if (block.reminderEnabled) block.startMinutes else null,
+                                    reminderMode = if (block.reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE,
+                                    notes = block.notes,
+                                    linkedGoalId = block.linkedGoalId?.takeIf { it in validGoalIds },
+                                    sortOrder = nextOrder++
+                                )
                             )
-                            db.habitDao().update(updated)
-                            existingHabitsById[linked.id] = updated
                         }
-                        linked.id
-                    } else {
-                        val isRec = block.recurrenceMask != 0
-                        db.habitDao().insert(
-                            HabitEntity(
-                                name = block.title,
-                                description = block.notes,
-                                category = block.category.ifBlank { "Planning" },
-                                scheduleType = if (isRec) ScheduleType.SELECTED_WEEKDAYS else ScheduleType.ONCE,
-                                scheduleDaysMask = if (isRec) block.recurrenceMask else 0b1111111,
-                                startDateIso = block.dateIso,
-                                startTimeMinutes = block.startMinutes,
-                                durationMinutes = dur,
-                                reminderEnabled = block.reminderEnabled,
-                                reminderTimeMinutes = if (block.reminderEnabled) block.startMinutes else null,
-                                reminderMode = if (block.reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE,
-                                notes = block.notes,
-                                linkedGoalId = block.linkedGoalId,
-                                sortOrder = nextOrder++
+                        if (block.isCompleted) {
+                            db.habitLogDao().upsert(
+                                HabitLogEntity(habitId = targetId, dateIso = block.dateIso, state = HabitDayState.COMPLETED, recordedValue = 1.0)
                             )
-                        )
-                    }
-                    if (block.isCompleted) {
-                        db.habitLogDao().upsert(
-                            HabitLogEntity(habitId = targetId, dateIso = block.dateIso, state = HabitDayState.COMPLETED, recordedValue = 1.0)
-                        )
-                    }
-                }
-                body.tasks.forEach { task ->
-                    val linked = task.linkedHabitId?.let { existingHabitsById[it] }
-                    val targetId = if (linked != null) {
-                        if (task.isTopThree && !linked.isTopThree) {
-                            val updated = linked.copy(isTopThree = true)
-                            db.habitDao().update(updated)
-                            existingHabitsById[linked.id] = updated
                         }
-                        linked.id
-                    } else {
-                        db.habitDao().insert(
-                            HabitEntity(
-                                name = task.title,
-                                description = task.notes,
-                                category = "Planning",
-                                scheduleType = ScheduleType.ONCE,
-                                startDateIso = task.dateIso,
-                                isTopThree = task.isTopThree,
-                                notes = task.notes,
-                                linkedGoalId = task.linkedGoalId,
-                                sortOrder = nextOrder++
+                    }
+                    body.tasks.forEach { task ->
+                        val linked = task.linkedHabitId?.let { existingHabitsById[it] }
+                        val targetId = if (linked != null) {
+                            if (task.isTopThree && !linked.isTopThree) {
+                                val updated = linked.copy(isTopThree = true)
+                                db.habitDao().update(updated)
+                                existingHabitsById[linked.id] = updated
+                            }
+                            linked.id
+                        } else {
+                            db.habitDao().insert(
+                                HabitEntity(
+                                    name = task.title,
+                                    description = task.notes,
+                                    category = "Planning",
+                                    scheduleType = ScheduleType.ONCE,
+                                    startDateIso = task.dateIso,
+                                    isTopThree = task.isTopThree,
+                                    notes = task.notes,
+                                    linkedGoalId = task.linkedGoalId?.takeIf { it in validGoalIds },
+                                    sortOrder = nextOrder++
+                                )
                             )
+                        }
+                        if (task.isCompleted) {
+                            db.habitLogDao().upsert(
+                                HabitLogEntity(habitId = targetId, dateIso = task.dateIso, state = HabitDayState.COMPLETED, recordedValue = 1.0)
+                            )
+                        }
+                    }
+                } else {
+                    // Preserve original TaskEntity & PlannerBlockEntity records, IDs, ordering, links, and Tomorrow's Top 3
+                    val sanitizedTasks = body.tasks.map { t ->
+                        t.copy(
+                            linkedHabitId = t.linkedHabitId?.takeIf { it in validHabitIds },
+                            linkedGoalId = t.linkedGoalId?.takeIf { it in validGoalIds }
                         )
                     }
-                    if (task.isCompleted) {
-                        db.habitLogDao().upsert(
-                            HabitLogEntity(habitId = targetId, dateIso = task.dateIso, state = HabitDayState.COMPLETED, recordedValue = 1.0)
+                    if (sanitizedTasks.isNotEmpty()) db.taskDao().insertAll(sanitizedTasks)
+                    val validTaskIds = db.taskDao().getAllTasks().map { it.id }.toSet()
+                    val sanitizedBlocks = body.plannerBlocks.map { b ->
+                        b.copy(
+                            linkedHabitId = b.linkedHabitId?.takeIf { it in validHabitIds },
+                            linkedTaskId = b.linkedTaskId?.takeIf { it in validTaskIds },
+                            linkedGoalId = b.linkedGoalId?.takeIf { it in validGoalIds }
                         )
                     }
+                    if (sanitizedBlocks.isNotEmpty()) db.plannerBlockDao().insertAll(sanitizedBlocks)
                 }
+
                 if (body.journalEntries.isNotEmpty()) db.journalDao().insertAll(body.journalEntries)
                 val validTrackerLogs = body.trackerLogs.filter { it.trackerId in validTrackerIds }
                 if (validTrackerLogs.isNotEmpty()) db.personalTrackerDao().insertLogs(validTrackerLogs)
                 val finalHabitIds = db.habitDao().getAllHabits().map { it.id }.toSet()
+                val finalTaskIds = db.taskDao().getAllTasks().map { it.id }.toSet()
+                val finalBlockIds = db.plannerBlockDao().getAllBlocks().map { it.id }.toSet()
                 val sanitizedFocusSessions = body.focusSessions.map { s ->
                     s.copy(
                         linkedHabitId = s.linkedHabitId?.takeIf { it in finalHabitIds },
-                        linkedGoalId = s.linkedGoalId?.takeIf { it in validGoalIds }
+                        linkedTaskId = s.linkedTaskId?.takeIf { it in finalTaskIds },
+                        linkedGoalId = s.linkedGoalId?.takeIf { it in validGoalIds },
+                        linkedBlockId = s.linkedBlockId?.takeIf { it in finalBlockIds }
                     )
                 }
                 if (sanitizedFocusSessions.isNotEmpty()) db.focusSessionDao().insertAll(sanitizedFocusSessions)
@@ -434,7 +478,7 @@ object BackupManager {
                 lastCloudSyncAtMillis = if (restoredHasSyncUri) body.settings.lastCloudSyncAtMillis else 0L
             )
             try {
-                prefs.replaceAll(sanitizedSettings)
+                onReplaceSettings(sanitizedSettings)
             } catch (prefsErr: Throwable) {
                 runCatching {
                     db.withTransaction {
@@ -470,6 +514,82 @@ object BackupManager {
             ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
         }
         prefs.replaceAll(AppSettings(onboardingCompleted = true))
+    }
+
+    private fun hasDuplicateNonZeroIds(ids: List<Long>): Boolean {
+        val nonZero = ids.filter { it > 0L }
+        return nonZero.size != nonZero.distinct().size
+    }
+
+    private fun detectLegacyRoomV1Backup(
+        schemaVersion: Int,
+        data: BackupDataBody,
+        rootDataObj: JsonObject?
+    ): Boolean {
+        if (schemaVersion != 1) return false
+        if (data.tasks.isEmpty() && data.plannerBlocks.isEmpty()) return false
+        val habitsJson = (rootDataObj?.get("habits") as? JsonArray)?.mapNotNull { it as? JsonObject }.orEmpty()
+        val unifiedHabitKeys = setOf("startTimeMinutes", "durationMinutes", "reminderMode", "isTopThree")
+        if (habitsJson.isNotEmpty()) {
+            return habitsJson.none { obj -> unifiedHabitKeys.any { it in obj } }
+        }
+        val settingsObj = rootDataObj?.get("settings") as? JsonObject ?: return false
+        val postV1SettingKeys = setOf(
+            "appEdition",
+            "streakHighestObservedDateIso",
+            "rankUnlockRecords",
+            "waterCupSizeMl",
+            "dayClosingCompletedDateIso",
+            "activeFocusMode",
+            "showSmartNextAction"
+        )
+        return postV1SettingKeys.none { it in settingsObj }
+    }
+
+    private fun collectPreviewWarnings(
+        d: BackupDataBody,
+        isLegacyV1: Boolean
+    ): List<String> {
+        val warnings = mutableListOf<String>()
+        if (isLegacyV1) {
+            warnings += "Legacy v1 backup: pre-v2 tasks and planner blocks will be converted into unified habits."
+        }
+        val goalIds = d.goals.map { it.id }.filter { it > 0L }.toSet()
+        val habitIds = d.habits.map { it.id }.filter { it > 0L }.toSet()
+        val routineIds = d.routines.map { it.id }.filter { it > 0L }.toSet()
+        val taskIds = d.tasks.map { it.id }.filter { it > 0L }.toSet()
+        val blockIds = d.plannerBlocks.map { it.id }.filter { it > 0L }.toSet()
+        val trackerIds = d.personalTrackers.map { it.id }.filter { it > 0L }.toSet()
+
+        val orphanMilestones = d.milestones.count { it.goalId !in goalIds }
+        val orphanHabitLogs = d.habitLogs.count { it.habitId !in habitIds }
+        val orphanCrossRefs = d.routineCrossRefs.count { it.routineId !in routineIds || it.habitId !in habitIds }
+        val orphanTrackerLogs = if (trackerIds.isNotEmpty()) d.trackerLogs.count { it.trackerId !in trackerIds } else 0
+        val orphanTrackerLinks = if (trackerIds.isNotEmpty()) {
+            d.habits.count { it.linkedTrackerId != null && it.linkedTrackerId !in trackerIds }
+        } else {
+            d.habits.count { it.linkedTrackerId != null && it.linkedTrackerId > 5L }
+        }
+        val orphanGoalLinks = d.habits.count { it.linkedGoalId != null && it.linkedGoalId !in goalIds } +
+            d.tasks.count { it.linkedGoalId != null && it.linkedGoalId !in goalIds } +
+            d.plannerBlocks.count { it.linkedGoalId != null && it.linkedGoalId !in goalIds } +
+            d.focusSessions.count { it.linkedGoalId != null && it.linkedGoalId !in goalIds }
+        val orphanHabitRefs = d.tasks.count { it.linkedHabitId != null && it.linkedHabitId !in habitIds } +
+            d.plannerBlocks.count { it.linkedHabitId != null && it.linkedHabitId !in habitIds } +
+            d.focusSessions.count { it.linkedHabitId != null && it.linkedHabitId !in habitIds }
+        val orphanTaskBlockRefs = d.plannerBlocks.count { it.linkedTaskId != null && it.linkedTaskId !in taskIds } +
+            d.focusSessions.count { it.linkedTaskId != null && it.linkedTaskId !in taskIds } +
+            d.focusSessions.count { it.linkedBlockId != null && it.linkedBlockId !in blockIds }
+
+        val droppedChildRecords = orphanMilestones + orphanHabitLogs + orphanCrossRefs + orphanTrackerLogs
+        if (droppedChildRecords > 0) {
+            warnings += "$droppedChildRecords orphan record(s) (missing parent habit, goal, routine, or tracker) will be skipped."
+        }
+        val clearedLinks = orphanTrackerLinks + orphanGoalLinks + orphanHabitRefs + orphanTaskBlockRefs
+        if (clearedLinks > 0) {
+            warnings += "$clearedLinks missing relationship link(s) (goal, tracker, habit, or task reference) will be cleared safely."
+        }
+        return warnings
     }
 
     private fun sha256(input: String): String {

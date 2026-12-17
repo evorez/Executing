@@ -8,16 +8,22 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
+import `in`.evorez.executing.data.backup.BackupEnvelope
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupValidationResult
+import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.DatabaseMigrations
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.ReviewRecordEntity
+import `in`.evorez.executing.data.db.RewardRecordEntity
+import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
@@ -30,10 +36,16 @@ import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.SmartNextKind
+import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase
+import `in`.evorez.executing.domain.model.GoalHorizon
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.JournalStyle
+import `in`.evorez.executing.domain.model.RewardLifecycleStatus
+import `in`.evorez.executing.domain.model.RewardType
+import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -551,21 +563,22 @@ class Phase4SmartActionsAndSyncTest {
     }
 
     @Test
-    fun `dayClosing rollover prevents duplicates and never silently overwrites tomorrow priorities`() = runTest {
+    fun `dayClosing rollover preserves distinct tasks with identical titles and never overwrites tomorrow priorities`() = runTest {
         val today = LocalDate.now()
         val todayIso = today.toString()
         val tomorrowIso = today.plusDays(1).toString()
 
         val selectedOnceId = repo.saveHabit(HabitEntity(name = "Selected Once", scheduleType = ScheduleType.ONCE, startDateIso = todayIso))
-        val dupOnceId = repo.saveHabit(HabitEntity(name = "Already Tomorrow", scheduleType = ScheduleType.ONCE, startDateIso = todayIso))
-        repo.saveHabit(HabitEntity(name = "Already Tomorrow", scheduleType = ScheduleType.ONCE, startDateIso = tomorrowIso))
+        val sameTitleOnceId = repo.saveHabit(HabitEntity(name = "Already Tomorrow", scheduleType = ScheduleType.ONCE, startDateIso = todayIso))
+        val existingTomorrowOnceId = repo.saveHabit(HabitEntity(name = "Already Tomorrow", scheduleType = ScheduleType.ONCE, startDateIso = tomorrowIso))
         val recurringId = repo.saveHabit(HabitEntity(name = "Recurring", scheduleType = ScheduleType.DAILY, startDateIso = todayIso))
 
         val taskId = repo.saveTask(TaskEntity(title = "Task to Rollover", dateIso = todayIso, isCompleted = false))
-        val dupTaskId = repo.saveTask(TaskEntity(title = "Ship v1", dateIso = todayIso, isCompleted = false))
+        val distinctSameTitleTask1 = repo.saveTask(TaskEntity(title = "Ship v1", notes = "Backend checklist", dateIso = todayIso, isCompleted = false))
+        val distinctSameTitleTask2 = repo.saveTask(TaskEntity(title = "Ship v1", notes = "Release notes", dateIso = todayIso, isCompleted = false))
 
         // Existing priority on tomorrow with notes must NOT be silently overwritten
-        repo.saveTask(
+        val existingTomorrowTopId = repo.saveTask(
             TaskEntity(
                 title = "Ship v1",
                 notes = "Keep this note intact",
@@ -577,18 +590,34 @@ class Phase4SmartActionsAndSyncTest {
         )
 
         repo.rolloverDayClosingSelection(
-            onceHabitIds = listOf(selectedOnceId, dupOnceId, recurringId),
-            taskIds = listOf(taskId, dupTaskId),
+            onceHabitIds = listOf(selectedOnceId, sameTitleOnceId, recurringId),
+            taskIds = listOf(taskId, distinctSameTitleTask1, distinctSameTitleTask2),
+            targetDateIso = tomorrowIso
+        )
+        // Re-running rollover on the same IDs is idempotent
+        repo.rolloverDayClosingSelection(
+            onceHabitIds = listOf(selectedOnceId, sameTitleOnceId, recurringId),
+            taskIds = listOf(taskId, distinctSameTitleTask1, distinctSameTitleTask2),
             targetDateIso = tomorrowIso
         )
 
         assertThat(db.habitDao().getHabit(selectedOnceId)?.startDateIso).isEqualTo(tomorrowIso)
-        // Duplicate ONCE habit on tomorrow stays on todayIso rather than duplicating on tomorrowIso
-        assertThat(db.habitDao().getHabit(dupOnceId)?.startDateIso).isEqualTo(todayIso)
+        // Distinct ONCE habit with same title is moved cleanly instead of being silently dropped
+        assertThat(db.habitDao().getHabit(sameTitleOnceId)?.startDateIso).isEqualTo(tomorrowIso)
+        assertThat(db.habitDao().getHabit(existingTomorrowOnceId)?.startDateIso).isEqualTo(tomorrowIso)
         assertThat(db.habitDao().getHabit(recurringId)?.startDateIso).isEqualTo(todayIso)
+
+        // All three selected tasks move to tomorrowIso with their distinct IDs and notes intact
         assertThat(db.taskDao().getTask(taskId)?.dateIso).isEqualTo(tomorrowIso)
-        // Duplicate open task stays on todayIso instead of duplicating "Ship v1" on tomorrowIso
-        assertThat(db.taskDao().getTask(dupTaskId)?.dateIso).isEqualTo(todayIso)
+        assertThat(db.taskDao().getTask(distinctSameTitleTask1)?.dateIso).isEqualTo(tomorrowIso)
+        assertThat(db.taskDao().getTask(distinctSameTitleTask1)?.notes).isEqualTo("Backend checklist")
+        assertThat(db.taskDao().getTask(distinctSameTitleTask2)?.dateIso).isEqualTo(tomorrowIso)
+        assertThat(db.taskDao().getTask(distinctSameTitleTask2)?.notes).isEqualTo("Release notes")
+
+        // Existing tomorrow Top 3 task retains its exact note, priority flag, and order
+        val existingTop = db.taskDao().getTask(existingTomorrowTopId)!!
+        assertThat(existingTop.notes).isEqualTo("Keep this note intact")
+        assertThat(existingTop.isTopThree).isTrue()
 
         // Calling saveTomorrowTopThree with replaceExisting = false preserves existing priority & notes and appends new ones
         repo.saveTomorrowTopThree(tomorrowIso, listOf("Walk 5k"), replaceExisting = false)
@@ -797,5 +826,341 @@ class Phase4SmartActionsAndSyncTest {
         val badBackupJson = """{"app":"EXECUTING","vendor":"EVOREZ LABS","schemaVersion":1,"exportedAtMillis":1765000000000,"checksumSha256":"$badSha","data":$badDataJson}"""
         val badResult = BackupManager.validateAndPreview(badBackupJson)
         assertThat(badResult).isInstanceOf(BackupValidationResult.Invalid::class.java)
+    }
+
+    @Test
+    fun `backup v2 preserves tasks plannerBlocks top3 relationships and is idempotent on double restore`() = runTest {
+        ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
+        val waterTracker = db.personalTrackerDao().getTrackerByKey("water")!!
+        val goalId = repo.saveGoal(
+            GoalEntity(title = "Run Half Marathon", horizon = GoalHorizon.QUARTERLY, targetValue = 21.1, currentValue = 10.0, unit = "km"),
+            milestoneTitles = listOf("5km baseline", "10km tempo")
+        )
+        val habitId = repo.saveHabit(
+            HabitEntity(
+                name = "Morning Hydration",
+                type = HabitType.NUMERICAL,
+                targetValue = 2000.0,
+                unit = "ml",
+                startDateIso = "2026-12-01",
+                linkedGoalId = goalId,
+                linkedTrackerId = waterTracker.id,
+                sortOrder = 2
+            )
+        )
+        repo.logHabitValueGuarded(db.habitDao().getHabit(habitId)!!, "2026-12-10", 1500.0, waterCupSizeMl = 250)
+        val routineId = repo.saveRoutine(RoutineEntity(name = "AM Routine", sortOrder = 0), listOf(habitId))
+
+        // Standalone tasks including Tomorrow's Top 3 with links, notes, ordering, and completion state
+        val topTask1Id = repo.saveTask(
+            TaskEntity(
+                title = "Finalize architecture spec",
+                notes = "Keep exact priority notes",
+                dateIso = "2026-12-12",
+                isTopThree = true,
+                priorityOrder = 0,
+                deadlineIso = "2026-12-13",
+                isCompleted = false,
+                linkedHabitId = habitId,
+                linkedGoalId = goalId
+            )
+        )
+        val topTask2Id = repo.saveTask(
+            TaskEntity(
+                title = "Tempo run 8km",
+                notes = "Track splits",
+                dateIso = "2026-12-12",
+                isTopThree = true,
+                priorityOrder = 1,
+                isCompleted = true,
+                completedAtMillis = 1765450000000L,
+                linkedGoalId = goalId
+            )
+        )
+        val blockId = repo.savePlannerBlock(
+            PlannerBlockEntity(
+                title = "Deep Focus Block",
+                category = "Engineering",
+                notes = "No notifications",
+                dateIso = "2026-12-11",
+                startMinutes = 540,
+                endMinutes = 630,
+                reminderEnabled = true,
+                linkedHabitId = habitId,
+                linkedTaskId = topTask1Id,
+                linkedGoalId = goalId,
+                isCompleted = true
+            )
+        )
+        repo.saveJournalEntry(JournalEntryEntity(dateIso = "2026-12-11", title = "Debrief", content = "Steady progress", style = JournalStyle.DAILY_DEBRIEF, isDailyDebrief = true))
+        repo.recordFocusSession(
+            FocusSessionEntity(
+                dateIso = "2026-12-11",
+                mode = FocusModeType.POMODORO,
+                phase = FocusSessionPhase.WORK,
+                plannedSeconds = 1500,
+                elapsedSeconds = 1500,
+                startedAtMillis = 1765440000000L,
+                endedAtMillis = 1765441500000L,
+                completed = true,
+                linkedHabitId = habitId,
+                linkedTaskId = topTask1Id,
+                linkedGoalId = goalId,
+                linkedBlockId = blockId,
+                label = "Spec Session"
+            )
+        )
+        repo.saveCustomTemplate(CustomTemplateEntity(name = "Race Prep", description = "Custom", category = "Fitness", payloadJson = "{}"))
+        repo.saveReview(ReviewRecordEntity(periodKey = "2026-W50", reviewType = "WEEKLY", summaryJson = "{}", reflectionText = "Good week"))
+        db.rewardDao().upsert(
+            RewardRecordEntity(
+                rewardId = "streak_7_theme",
+                milestoneId = "streak_7",
+                rewardType = RewardType.THEME_TRIAL,
+                entitlementTier = AccessTier.PRO,
+                durationDays = 7,
+                status = RewardLifecycleStatus.EARNED,
+                earnedAtMillis = 1765400000000L,
+                verificationStatus = RewardVerificationStatus.UNVERIFIED
+            )
+        )
+        prefs.update { it.copy(onboardingCompleted = true, waterCupSizeMl = 350, userName = "Aarav") }
+
+        val exported = BackupManager.createBackupJson(db, prefs)
+        val preview = (BackupManager.validateAndPreview(exported) as BackupValidationResult.Valid).preview
+        assertThat(preview.schemaVersion).isEqualTo(BackupEnvelope.CURRENT_SCHEMA_VERSION)
+        assertThat(preview.schemaVersion).isEqualTo(2)
+        assertThat(preview.isLegacyV1Migration).isFalse()
+        assertThat(preview.warnings).isEmpty()
+        assertThat(preview.taskCount).isEqualTo(2)
+        assertThat(preview.blockCount).isEqualTo(1)
+
+        // Wipe, restore, and then restore a second time to verify idempotency
+        BackupManager.clearAllUserData(db, prefs)
+        assertThat(BackupManager.restoreFromJson(exported, db, prefs).isSuccess).isTrue()
+        assertThat(BackupManager.restoreFromJson(exported, db, prefs).isSuccess).isTrue()
+
+        // Verify TaskEntity & PlannerBlockEntity were NOT converted into HabitEntity
+        assertThat(db.habitDao().getAllHabits()).hasSize(1)
+        assertThat(db.habitDao().getHabit(habitId)?.linkedTrackerId).isEqualTo(waterTracker.id)
+        assertThat(db.habitDao().getHabit(habitId)?.linkedGoalId).isEqualTo(goalId)
+        assertThat(db.goalDao().getAllMilestones()).hasSize(2)
+        assertThat(db.routineDao().getRoutine(routineId)?.name).isEqualTo("AM Routine")
+        assertThat(db.routineDao().getAllCrossRefs()).hasSize(1)
+
+        val restoredTasks = db.taskDao().getAllTasks().sortedBy { it.priorityOrder }
+        assertThat(restoredTasks).hasSize(2)
+        assertThat(restoredTasks[0].id).isEqualTo(topTask1Id)
+        assertThat(restoredTasks[0].isTopThree).isTrue()
+        assertThat(restoredTasks[0].dateIso).isEqualTo("2026-12-12")
+        assertThat(restoredTasks[0].notes).isEqualTo("Keep exact priority notes")
+        assertThat(restoredTasks[0].deadlineIso).isEqualTo("2026-12-13")
+        assertThat(restoredTasks[0].linkedHabitId).isEqualTo(habitId)
+        assertThat(restoredTasks[0].linkedGoalId).isEqualTo(goalId)
+        assertThat(restoredTasks[1].id).isEqualTo(topTask2Id)
+        assertThat(restoredTasks[1].isCompleted).isTrue()
+        assertThat(restoredTasks[1].completedAtMillis).isEqualTo(1765450000000L)
+
+        val restoredBlocks = db.plannerBlockDao().getAllBlocks()
+        assertThat(restoredBlocks).hasSize(1)
+        assertThat(restoredBlocks[0].id).isEqualTo(blockId)
+        assertThat(restoredBlocks[0].startMinutes).isEqualTo(540)
+        assertThat(restoredBlocks[0].endMinutes).isEqualTo(630)
+        assertThat(restoredBlocks[0].linkedTaskId).isEqualTo(topTask1Id)
+        assertThat(restoredBlocks[0].linkedHabitId).isEqualTo(habitId)
+        assertThat(restoredBlocks[0].linkedGoalId).isEqualTo(goalId)
+        assertThat(restoredBlocks[0].isCompleted).isTrue()
+
+        val restoredSession = db.focusSessionDao().getAllSessions().single()
+        assertThat(restoredSession.linkedTaskId).isEqualTo(topTask1Id)
+        assertThat(restoredSession.linkedBlockId).isEqualTo(blockId)
+        assertThat(db.journalDao().getAllEntries()).hasSize(1)
+        assertThat(db.customTemplateDao().getAllTemplates()).hasSize(1)
+        assertThat(db.reviewRecordDao().getAllReviews()).hasSize(1)
+        assertThat(db.rewardDao().getReward("streak_7_theme")?.status).isEqualTo(RewardLifecycleStatus.EARNED)
+        assertThat(prefs.getSnapshot().waterCupSizeMl).isEqualTo(350)
+        assertThat(prefs.getSnapshot().userName).isEqualTo("Aarav")
+    }
+
+    @Test
+    fun `modern schemaVersion 1 backup preserves tasks without legacy migration while genuine v1 warns and migrates`() = runTest {
+        // 1. Modern post-v1 schemaVersion=1 backup (contains unified habit/settings keys) preserves TaskEntity
+        val modernV1Data = """{"habits":[{"id":7,"name":"Read","startDateIso":"2026-12-10","startTimeMinutes":480,"durationMinutes":30,"reminderMode":"NONE","isTopThree":false}],"tasks":[{"id":21,"title":"Tomorrow Priority 1","notes":"Preserve me","dateIso":"2026-12-12","isTopThree":true,"priorityOrder":0,"isCompleted":false}],"plannerBlocks":[{"id":31,"title":"Block 1","dateIso":"2026-12-11","startMinutes":600,"endMinutes":660,"isCompleted":false}],"settings":{"onboardingCompleted":true,"appEdition":"CLASSIC","waterCupSizeMl":250}}"""
+        val modernV1Sha = MessageDigest.getInstance("SHA-256")
+            .digest(modernV1Data.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val modernV1Json = """{"app":"EXECUTING","vendor":"EVOREZ LABS","schemaVersion":1,"exportedAtMillis":1765000000000,"checksumSha256":"$modernV1Sha","data":$modernV1Data}"""
+
+        val modernValidation = BackupManager.validateAndPreview(modernV1Json) as BackupValidationResult.Valid
+        assertThat(modernValidation.preview.isLegacyV1Migration).isFalse()
+        assertThat(modernValidation.preview.warnings).isEmpty()
+        assertThat(BackupManager.restoreFromJson(modernV1Json, db, prefs).isSuccess).isTrue()
+        assertThat(db.habitDao().getAllHabits()).hasSize(1)
+        assertThat(db.taskDao().getAllTasks().single().title).isEqualTo("Tomorrow Priority 1")
+        assertThat(db.plannerBlockDao().getAllBlocks().single().title).isEqualTo("Block 1")
+
+        // 2. Genuine legacy Room-v1 backup (no unified habit keys) warns user and migrates legacy tasks/blocks
+        val legacyV1Data = """{"habits":[{"id":5,"name":"Water","startDateIso":"2026-12-01","linkedTrackerId":999}],"tasks":[{"id":12,"title":"Legacy Task","dateIso":"2026-12-01","isTopThree":true,"isCompleted":true}],"plannerBlocks":[{"id":15,"title":"Legacy Block","dateIso":"2026-12-01","startMinutes":540,"endMinutes":600,"isCompleted":false}],"settings":{"onboardingCompleted":true}}"""
+        val legacyV1Sha = MessageDigest.getInstance("SHA-256")
+            .digest(legacyV1Data.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val legacyV1Json = """{"app":"EXECUTING","vendor":"EVOREZ LABS","schemaVersion":1,"exportedAtMillis":1765000000000,"checksumSha256":"$legacyV1Sha","data":$legacyV1Data}"""
+
+        val legacyValidation = BackupManager.validateAndPreview(legacyV1Json) as BackupValidationResult.Valid
+        assertThat(legacyValidation.preview.isLegacyV1Migration).isTrue()
+        assertThat(legacyValidation.preview.warnings.joinToString("\n")).contains("Legacy v1 backup")
+        assertThat(legacyValidation.preview.warnings.joinToString("\n")).contains("cleared safely")
+
+        assertThat(BackupManager.restoreFromJson(legacyV1Json, db, prefs).isSuccess).isTrue()
+        val migratedHabits = db.habitDao().getAllHabits()
+        assertThat(migratedHabits.map { it.name }).containsExactly("Water", "Legacy Block", "Legacy Task")
+        assertThat(migratedHabits.first { it.name == "Water" }.linkedTrackerId).isNull()
+    }
+
+    @Test
+    fun `restoreFromJson rolls back all DB tables and relationships when preferences replace fails`() = runTest {
+        ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
+        val waterTracker = db.personalTrackerDao().getTrackerByKey("water")!!
+        val originalGoalId = repo.saveGoal(GoalEntity(title = "Original Goal"), milestoneTitles = listOf("Milestone A"))
+        val originalHabitId = repo.saveHabit(
+            HabitEntity(
+                name = "Original Linked Habit",
+                type = HabitType.NUMERICAL,
+                targetValue = 2.0,
+                unit = "L",
+                startDateIso = "2026-12-10",
+                linkedGoalId = originalGoalId,
+                linkedTrackerId = waterTracker.id
+            )
+        )
+        repo.logHabitValueGuarded(db.habitDao().getHabit(originalHabitId)!!, "2026-12-11", 1.25, waterCupSizeMl = 250)
+        val originalTaskId = repo.saveTask(
+            TaskEntity(
+                title = "Original Top Priority",
+                notes = "Must survive rollback",
+                dateIso = "2026-12-12",
+                isTopThree = true,
+                linkedHabitId = originalHabitId,
+                linkedGoalId = originalGoalId
+            )
+        )
+        val originalBlockId = repo.savePlannerBlock(
+            PlannerBlockEntity(
+                title = "Original Block",
+                dateIso = "2026-12-11",
+                startMinutes = 600,
+                endMinutes = 660,
+                linkedTaskId = originalTaskId
+            )
+        )
+        db.rewardDao().upsert(
+            RewardRecordEntity(
+                rewardId = "orig_reward",
+                milestoneId = "streak_7",
+                rewardType = RewardType.BADGE,
+                status = RewardLifecycleStatus.EARNED
+            )
+        )
+        prefs.update { it.copy(onboardingCompleted = true, waterCupSizeMl = 300, userName = "OriginalUser") }
+
+        // Build a different valid backup payload to attempt restoring
+        val newBackupData = """{"habits":[{"id":88,"name":"Incoming Habit","startDateIso":"2026-12-11"}],"tasks":[{"id":99,"title":"Incoming Task","dateIso":"2026-12-12"}],"settings":{"onboardingCompleted":true,"waterCupSizeMl":500,"userName":"IncomingUser"}}"""
+        val newSha = MessageDigest.getInstance("SHA-256")
+            .digest(newBackupData.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val newBackupJson = """{"app":"EXECUTING","vendor":"EVOREZ LABS","schemaVersion":2,"exportedAtMillis":1765000000000,"checksumSha256":"$newSha","data":$newBackupData}"""
+
+        val result = BackupManager.restoreFromJson(
+            rawJson = newBackupJson,
+            db = db,
+            prefs = prefs,
+            onReplaceSettings = { throw IllegalStateException("Simulated DataStore write failure") }
+        )
+
+        assertThat(result.isFailure).isTrue()
+        // Verify full DB + preferences recovery
+        assertThat(db.goalDao().getAllGoals().map { it.title }).containsExactly("Original Goal")
+        assertThat(db.goalDao().getAllMilestones().map { it.title }).containsExactly("Milestone A")
+        val recoveredHabit = db.habitDao().getAllHabits().single()
+        assertThat(recoveredHabit.id).isEqualTo(originalHabitId)
+        assertThat(recoveredHabit.linkedGoalId).isEqualTo(originalGoalId)
+        assertThat(recoveredHabit.linkedTrackerId).isEqualTo(waterTracker.id)
+        assertThat(db.habitLogDao().getLog(originalHabitId, "2026-12-11")?.recordedValue).isWithin(0.01).of(1.25)
+        assertThat(db.personalTrackerDao().getLog(waterTracker.id, "2026-12-11")?.value).isWithin(0.01).of(1.25)
+        val recoveredTask = db.taskDao().getAllTasks().single()
+        assertThat(recoveredTask.id).isEqualTo(originalTaskId)
+        assertThat(recoveredTask.notes).isEqualTo("Must survive rollback")
+        assertThat(recoveredTask.linkedGoalId).isEqualTo(originalGoalId)
+        assertThat(db.plannerBlockDao().getAllBlocks().single().id).isEqualTo(originalBlockId)
+        assertThat(db.rewardDao().getReward("orig_reward")?.status).isEqualTo(RewardLifecycleStatus.EARNED)
+        assertThat(prefs.getSnapshot().userName).isEqualTo("OriginalUser")
+        assertThat(prefs.getSnapshot().waterCupSizeMl).isEqualTo(300)
+    }
+
+    @Test
+    fun `changing water cup size preserves historical hydration volume and paused focus anchor prevents duplicates`() = runTest {
+        ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
+        val waterTracker = db.personalTrackerDao().getTrackerByKey("water")!!
+        val habitId = repo.saveHabit(
+            HabitEntity(
+                name = "Drink Water",
+                type = HabitType.NUMERICAL,
+                targetValue = 2000.0,
+                unit = "ml",
+                startDateIso = "2026-12-09",
+                linkedTrackerId = waterTracker.id
+            )
+        )
+
+        // Day 1 logged with 200 ml cup size (2 cups = 400 ml / 0.4 L)
+        val day1Iso = "2026-12-09"
+        repeat(2) {
+            val delta = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(waterTracker, waterCupSizeMl = 200)
+            repo.incrementTrackerValueWithLinkedHabits(waterTracker.id, day1Iso, delta, waterCupSizeMl = 200)
+        }
+        assertThat(db.personalTrackerDao().getLog(waterTracker.id, day1Iso)?.value).isWithin(0.001).of(0.4)
+        assertThat(db.habitLogDao().getLog(habitId, day1Iso)?.recordedValue).isWithin(0.01).of(400.0)
+
+        // User changes waterCupSizeMl from 200 ml -> 500 ml; Day 1 physical volume must stay 0.4 L / 400 ml
+        prefs.update { it.copy(waterCupSizeMl = 500) }
+        val day2Iso = "2026-12-10"
+        val delta500 = LinkedTrackerEngine.waterCupDeltaInTrackerUnit(waterTracker, waterCupSizeMl = prefs.getSnapshot().waterCupSizeMl)
+        repo.incrementTrackerValueWithLinkedHabits(waterTracker.id, day2Iso, delta500, waterCupSizeMl = 500)
+
+        assertThat(db.personalTrackerDao().getLog(waterTracker.id, day1Iso)?.value).isWithin(0.001).of(0.4)
+        assertThat(db.habitLogDao().getLog(habitId, day1Iso)?.recordedValue).isWithin(0.01).of(400.0)
+        assertThat(db.personalTrackerDao().getLog(waterTracker.id, day2Iso)?.value).isWithin(0.001).of(0.5)
+        assertThat(db.habitLogDao().getLog(habitId, day2Iso)?.recordedValue).isWithin(0.01).of(500.0)
+
+        // Paused focus recovery preserves exact elapsed seconds across process death, and duplicate finish with same anchor is ignored
+        val pausedState = FocusTimerEngine.initial(FocusModeType.POMODORO, workMinutes = 25)
+            .let { FocusTimerEngine.start(it) }
+            .let { FocusTimerEngine.tick(it, deltaSeconds = 600) }
+            .let { FocusTimerEngine.pause(it) }
+        val serialized = FocusTimerEngine.serializeState(pausedState)
+        val restored = FocusTimerEngine.restoreState(serialized)!!
+        assertThat(restored.isRunning).isFalse()
+        assertThat(restored.elapsedPhaseSeconds).isEqualTo(600)
+        assertThat(restored.remainingSeconds).isEqualTo(900)
+
+        val focusHabitId = repo.saveHabit(
+            HabitEntity(name = "Deep Reading", type = HabitType.DURATION, targetValue = 30.0, unit = "min", startDateIso = day2Iso)
+        )
+        val stableAnchorMs = 1765460000000L
+        val session = FocusSessionEntity(
+            dateIso = day2Iso,
+            mode = FocusModeType.POMODORO,
+            phase = FocusSessionPhase.WORK,
+            plannedSeconds = 1500,
+            elapsedSeconds = 1500,
+            startedAtMillis = stableAnchorMs,
+            endedAtMillis = stableAnchorMs + 1_500_000L,
+            completed = true,
+            linkedHabitId = focusHabitId
+        )
+        assertThat(repo.recordFocusSessionAndCreditHabitOnce(session, updateLinkedHabit = true)).isTrue()
+        assertThat(repo.recordFocusSessionAndCreditHabitOnce(session, updateLinkedHabit = true)).isFalse()
+        assertThat(db.focusSessionDao().getAllSessions().count { it.startedAtMillis == stableAnchorMs }).isEqualTo(1)
+        assertThat(db.habitLogDao().getLog(focusHabitId, day2Iso)?.recordedValue).isWithin(0.01).of(25.0)
     }
 }
