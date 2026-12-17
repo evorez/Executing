@@ -200,16 +200,16 @@ class Phase1ConsistencyAndStatsTest {
     @Test
     fun computeBestTimeWindow_returnsNullWithoutEvidence_andComputesBucketWithEvidence() {
         val zone = ZoneId.of("UTC")
-        val habits = listOf(habit(1L), habit(2L), habit(3L))
+        val morningHabits = listOf(habit(1L, startTimeMinutes = 9 * 60), habit(2L), habit(3L))
         assertNull(
             ExecutionStatsCalculator.computeBestTimeWindow(
-                habits = habits,
+                habits = morningHabits,
                 logs = listOf(
                     HabitLogEntity(
                         habitId = 1L,
                         dateIso = "2026-12-11",
                         state = HabitDayState.COMPLETED,
-                        completedAtMillis = ZonedDateTime.of(2026, 12, 11, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
+                        updatedAtMillis = ZonedDateTime.of(2026, 12, 11, 9, 0, 0, 0, zone).toInstant().toEpochMilli()
                     )
                 ),
                 focusSessions = emptyList(),
@@ -218,18 +218,19 @@ class Phase1ConsistencyAndStatsTest {
             )
         )
 
+        val afternoonHabits = (1L..3L).map { id -> habit(id, startTimeMinutes = 14 * 60 + 30) }
         val afternoonLogs = (1..3).map { idx ->
             HabitLogEntity(
                 habitId = idx.toLong(),
                 dateIso = "2026-12-11",
                 state = HabitDayState.COMPLETED,
-                completedAtMillis = ZonedDateTime.of(2026, 12, 11, 14, 30, 0, 0, zone).toInstant().toEpochMilli()
+                updatedAtMillis = ZonedDateTime.of(2026, 12, 11, 14, 30, 0, 0, zone).toInstant().toEpochMilli()
             )
         }
         assertEquals(
             "Afternoons",
             ExecutionStatsCalculator.computeBestTimeWindow(
-                habits = habits,
+                habits = afternoonHabits,
                 logs = afternoonLogs,
                 focusSessions = emptyList(),
                 minEvidenceCount = 3,
@@ -396,7 +397,7 @@ class Phase1ConsistencyAndStatsTest {
         val future = LocalDate.of(2026, 12, 14)
         val h = habit(1L, startDateIso = "2026-12-01")
         val state = HabitScheduleEngine.resolveDayState(h, future, null, today)
-        assertEquals(HabitDayState.SCHEDULED, state)
+        assertEquals(HabitDayState.PENDING, state)
         assertNull(AnalyticsCalculator.completionRateForRange(listOf(h), emptyList(), future, future, today))
     }
 }
