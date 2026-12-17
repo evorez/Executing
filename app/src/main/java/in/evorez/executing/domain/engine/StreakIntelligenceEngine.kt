@@ -360,7 +360,7 @@ object StreakIntelligenceEngine {
         val completedCount = completedHabitLogs + completedTasks
 
         val partialLogs = dayLogs.count {
-            it.state == HabitDayState.PARTIAL ||
+            it.state == HabitDayState.PARTIALLY_COMPLETED ||
                 (it.state == HabitDayState.PENDING && it.recordedValue > 0.0)
         }
         val intentionallySkippedLogs = dayLogs.count { it.state == HabitDayState.INTENTIONALLY_SKIPPED }

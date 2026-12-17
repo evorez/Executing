@@ -20,6 +20,7 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus

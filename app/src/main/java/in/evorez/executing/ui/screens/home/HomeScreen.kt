@@ -425,6 +425,7 @@ fun HomeScreen(
             exit = fadeOut() + slideOutVertically { -it / 2 }
         ) {
             streakBannerTarget?.let { (hId, hName) ->
+                val bannerPhase4 = LocalPhase4Actions.current
                 val liveStreak = (todayUnifiedStats.habitStats[hId]?.currentStreak ?: 0).coerceAtLeast(1)
                 Row(
                     modifier = Modifier
@@ -435,7 +436,7 @@ fun HomeScreen(
                         .border(ExecutingBorders.hairline, flameAmber.copy(alpha = 0.45f), RoundedCornerShape(ExecutingRadii.pill))
                         .clickable {
                             haptics.buttonPress()
-                            phase4Actions?.openStreakDetails?.invoke()
+                            bannerPhase4?.openStreakDetails?.invoke()
                         }
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
