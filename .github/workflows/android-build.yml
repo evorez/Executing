@@ -6,6 +6,12 @@ on:
       - "main"
       - "arena/**"
   workflow_dispatch:
+    inputs:
+      publish_prerelease:
+        description: "Build release APK and publish a GitHub prerelease"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -51,14 +57,40 @@ jobs:
             cp "$HOME/.executing-ci/debug.keystore" "$HOME/.android/debug.keystore"
           fi
 
-      - name: Run Unit Tests, Lint & Build Release APK
+      - name: Run KSP, Kotlin Compilation, Unit Tests, Lint & Debug APK Assembly
         id: gradle_build
         run: |
           set -o pipefail
-          gradle testDebugUnitTest lintDebug assembleRelease --no-daemon --console=plain 2>&1 | tee gradle_build.log
+          EXTRA_TASK=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.publish_prerelease }}" = "true" ]; then
+            EXTRA_TASK="assembleRelease"
+          fi
+          gradle kspDebugKotlin compileDebugKotlin testDebugUnitTest lintDebug assembleDebug $EXTRA_TASK --no-daemon --console=plain 2>&1 | tee gradle_build.log
           if [ ! -f "$HOME/.executing-ci/debug.keystore" ] && [ -f "$HOME/.android/debug.keystore" ]; then
             cp "$HOME/.android/debug.keystore" "$HOME/.executing-ci/debug.keystore"
           fi
+
+      - name: Inspect Debug APK Size, Checksum & Signing Certificate
+        id: inspect_debug_apk
+        run: |
+          DEBUG_APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -f "$DEBUG_APK"
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          ls -lh "$DEBUG_APK"
+          sha256sum "$DEBUG_APK"
+          "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$DEBUG_APK" | tee debug_cert_info.txt
+
+      - name: Upload Verification Debug APK & Reports Artifact (No Public Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: executing-phase3k-debug-apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/reports/lint-results-debug.xml
+            debug_cert_info.txt
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Report Failure Details to Commit Comment
         if: failure()
@@ -95,7 +127,68 @@ jobs:
           urllib.request.urlopen(req)
           PY
 
-      - name: Prepare & Sign EXECUTING-release.apk
+      - name: Report Test, Lint & Debug APK Summary to Commit Comment
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import glob, hashlib, json, os, urllib.request, xml.etree.ElementTree as ET
+          files = sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml"))
+          total_tests = total_fail = total_err = total_skip = 0
+          lines = []
+          for f in files:
+              root = ET.parse(f).getroot()
+              name = root.attrib.get("name", os.path.basename(f))
+              t = int(root.attrib.get("tests", 0))
+              fl = int(root.attrib.get("failures", 0))
+              er = int(root.attrib.get("errors", 0))
+              sk = int(root.attrib.get("skipped", 0))
+              total_tests += t; total_fail += fl; total_err += er; total_skip += sk
+              lines.append(f"- `{name}`: {t} tests, {fl} failures, {er} errors, {sk} skipped")
+
+          lint_errors = lint_warnings = 0
+          if os.path.exists("app/build/reports/lint-results-debug.xml"):
+              lroot = ET.parse("app/build/reports/lint-results-debug.xml").getroot()
+              for issue in lroot.findall("issue"):
+                  sev = issue.attrib.get("severity", "")
+                  if sev in ("Error", "Fatal"):
+                      lint_errors += 1
+                  elif sev == "Warning":
+                      lint_warnings += 1
+
+          apk_path = "app/build/outputs/apk/debug/app-debug.apk"
+          apk_bytes = open(apk_path, "rb").read()
+          apk_sha = hashlib.sha256(apk_bytes).hexdigest()
+          cert_info = open("debug_cert_info.txt").read().strip() if os.path.exists("debug_cert_info.txt") else "unavailable"
+
+          summary = (
+              f"### Phase 3K Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
+              f"- Run URL: https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n"
+              f"- Tasks: `kspDebugKotlin`, `compileDebugKotlin`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`\n"
+              f"- Unit tests: **{total_tests}** total (failures: {total_fail}, errors: {total_err}, skipped: {total_skip})\n"
+              f"- Android Lint: **{lint_errors}** errors/fatal, **{lint_warnings}** warnings\n"
+              f"- Debug APK (`app-debug.apk`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
+              f"- Signing Cert:\n```\n{cert_info}\n```\n\n"
+              + "\n".join(lines)
+          )
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",
+              data=json.dumps({"body": summary}).encode(),
+              headers={
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+          urllib.request.urlopen(req)
+          PY
+
+      - name: Prepare & Publish Prerelease APK (Manual Dispatch Only)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_prerelease == true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           RELEASE_UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
           RELEASE_SIGNED_CANDIDATE="app/build/outputs/apk/release/app-release.apk"
@@ -122,60 +215,10 @@ jobs:
               --key-pass pass:executing-ci-pass \
               --out EXECUTING-release.apk \
               EXECUTING-release-aligned.apk
-            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs EXECUTING-release.apk
           fi
-
-          ls -lh EXECUTING-release.apk
-          sha256sum EXECUTING-release.apk
-
-      - name: Report Test & APK Summary to Commit Comment
-        if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 - <<'PY'
-          import glob, hashlib, json, os, urllib.request, xml.etree.ElementTree as ET
-          files = sorted(glob.glob("app/build/test-results/testDebugUnitTest/*.xml"))
-          total_tests = total_fail = total_err = total_skip = 0
-          lines = []
-          for f in files:
-              root = ET.parse(f).getroot()
-              name = root.attrib.get("name", os.path.basename(f))
-              t = int(root.attrib.get("tests", 0))
-              fl = int(root.attrib.get("failures", 0))
-              er = int(root.attrib.get("errors", 0))
-              sk = int(root.attrib.get("skipped", 0))
-              total_tests += t; total_fail += fl; total_err += er; total_skip += sk
-              lines.append(f"- `{name}`: {t} tests, {fl} failures, {er} errors, {sk} skipped")
-          rel_bytes = open("EXECUTING-release.apk", "rb").read()
-          rel_sha = hashlib.sha256(rel_bytes).hexdigest()
-          summary = (
-              f"### CI Build & Test Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
-              f"- Total unit tests: **{total_tests}** (failures: {total_fail}, errors: {total_err}, skipped: {total_skip})\n"
-              f"- Release APK (`EXECUTING-release.apk`): **{len(rel_bytes)} bytes** ({len(rel_bytes)/1024/1024:.2f} MiB), SHA-256: `{rel_sha}`\n\n"
-              + "\n".join(lines)
-          )
-          req = urllib.request.Request(
-              f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",
-              data=json.dumps({"body": summary}).encode(),
-              headers={
-                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
-                  "Accept": "application/vnd.github+json",
-                  "Content-Type": "application/json"
-              },
-              method="POST"
-          )
-          urllib.request.urlopen(req)
-          PY
-
-      - name: Publish Prerelease APK
-        if: startsWith(github.ref, 'refs/heads/arena/')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
           TAG="preview-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" EXECUTING-release.apk \
             --target "$GITHUB_SHA" \
             --title "EXECUTING Preview Build #${GITHUB_RUN_NUMBER}" \
-            --notes "Automated release APK build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA})." \
+            --notes "Manual release APK build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA})." \
             --prerelease
