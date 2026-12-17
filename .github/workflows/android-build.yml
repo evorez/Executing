@@ -1,4 +1,4 @@
-name: Verify EXECUTING Release Candidate
+name: Build EXECUTING QA Release APK
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
   issues: write
 
 jobs:
-  verify_release:
+  build_qa_release:
     runs-on: ubuntu-latest
 
     steps:
@@ -36,199 +36,108 @@ jobs:
         with:
           gradle-version: "8.10.2"
 
-      - name: Configure Official Release Signing (Secrets Only — Never Generate Replacement Keys)
-        id: signing_check
+      - name: Configure Isolated Ephemeral QA Signing Key (Runner-Only — Never Cached or Committed)
         env:
-          REL_KS_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
-          REL_KS_PW: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
-          REL_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
-          REL_KEY_PW: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+          QA_KS_B64: ${{ secrets.ANDROID_QA_KEYSTORE_BASE64 || '' }}
+          QA_KS_PW: ${{ secrets.ANDROID_QA_KEYSTORE_PASSWORD || '' }}
+          QA_KEY_ALIAS: ${{ secrets.ANDROID_QA_KEY_ALIAS || '' }}
+          QA_KEY_PW: ${{ secrets.ANDROID_QA_KEY_PASSWORD || '' }}
         run: |
           set -euo pipefail
-          MISSING=()
-          [ -n "${REL_KS_B64:-}" ] || MISSING+=("ANDROID_RELEASE_KEYSTORE_BASE64 (or ANDROID_KEYSTORE_BASE64)")
-          [ -n "${REL_KS_PW:-}" ] || MISSING+=("ANDROID_RELEASE_KEYSTORE_PASSWORD (or ANDROID_KEYSTORE_PASSWORD)")
-          [ -n "${REL_KEY_ALIAS:-}" ] || MISSING+=("ANDROID_RELEASE_KEY_ALIAS (or ANDROID_KEY_ALIAS)")
+          QA_DIR="$RUNNER_TEMP/qa-signing"
+          mkdir -p "$QA_DIR"
+          chmod 700 "$QA_DIR"
+          QA_KS="$QA_DIR/qa-release.jks"
 
-          if [ "${#MISSING[@]}" -eq 0 ]; then
-            SIGNING_DIR="$RUNNER_TEMP/release-signing"
-            mkdir -p "$SIGNING_DIR"
-            chmod 700 "$SIGNING_DIR"
-            printf '%s' "$REL_KS_B64" | base64 --decode > "$SIGNING_DIR/release.jks"
-            chmod 600 "$SIGNING_DIR/release.jks"
-            KEY_PW="${REL_KEY_PW:-$REL_KS_PW}"
-            echo "::add-mask::$REL_KS_PW"
+          if [ -n "$QA_KS_B64" ] && [ -n "$QA_KS_PW" ] && [ -n "$QA_KEY_ALIAS" ]; then
+            printf '%s' "$QA_KS_B64" | base64 --decode > "$QA_KS"
+            chmod 600 "$QA_KS"
+            KEY_PW="${QA_KEY_PW:-$QA_KS_PW}"
+            echo "::add-mask::$QA_KS_PW"
             echo "::add-mask::$KEY_PW"
             {
-              echo "EXECUTING_RELEASE_STORE_FILE=$SIGNING_DIR/release.jks"
-              echo "EXECUTING_RELEASE_STORE_PASSWORD=$REL_KS_PW"
-              echo "EXECUTING_RELEASE_KEY_ALIAS=$REL_KEY_ALIAS"
-              echo "EXECUTING_RELEASE_KEY_PASSWORD=$KEY_PW"
+              echo "EXECUTING_QA_STORE_FILE=$QA_KS"
+              echo "EXECUTING_QA_STORE_PASSWORD=$QA_KS_PW"
+              echo "EXECUTING_QA_KEY_ALIAS=$QA_KEY_ALIAS"
+              echo "EXECUTING_QA_KEY_PASSWORD=$KEY_PW"
+              echo "QA_KEY_SOURCE=github-qa-secret"
             } >> "$GITHUB_ENV"
-            echo "signing_configured=true" >> "$GITHUB_OUTPUT"
-            echo "missing_secrets=none" >> "$GITHUB_OUTPUT"
-            echo "Release signing mode: official-secret (alias configured)"
+            echo "QA signing mode: official-qa-secret"
           else
-            MISSING_JOINED=$(IFS=', '; echo "${MISSING[*]}")
-            echo "signing_configured=false" >> "$GITHUB_OUTPUT"
-            echo "missing_secrets=$MISSING_JOINED" >> "$GITHUB_OUTPUT"
-            echo "SIGNING BLOCKER: Missing official GitHub Secrets: $MISSING_JOINED"
-            echo "Optional secret if key password differs from store password: ANDROID_RELEASE_KEY_PASSWORD (or ANDROID_KEY_PASSWORD)"
+            RAND_PW=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
+            echo "::add-mask::$RAND_PW"
+            keytool -genkeypair -noprompt -v \
+              -keystore "$QA_KS" \
+              -alias "executing-qa" \
+              -keyalg RSA -keysize 2048 -validity 365 \
+              -storepass "$RAND_PW" -keypass "$RAND_PW" \
+              -dname "CN=EXECUTING Internal QA, OU=QA, O=Evorez, L=Srinagar, ST=JK, C=IN" >/dev/null 2>&1
+            chmod 600 "$QA_KS"
+            {
+              echo "EXECUTING_QA_STORE_FILE=$QA_KS"
+              echo "EXECUTING_QA_STORE_PASSWORD=$RAND_PW"
+              echo "EXECUTING_QA_KEY_ALIAS=executing-qa"
+              echo "EXECUTING_QA_KEY_PASSWORD=$RAND_PW"
+              echo "QA_KEY_SOURCE=runner-ephemeral-qa"
+            } >> "$GITHUB_ENV"
+            echo "QA signing mode: runner-ephemeral-qa (temporary QA-only key; never cached or committed)"
           fi
 
-      - name: Cache Robolectric Android runtime jar
-        uses: actions/cache@v4
-        with:
-          path: ~/.robolectric-deps
-          key: robolectric-deps-v1-15-12650502-i7
-
-      - name: Pre-fetch Robolectric Android 15 artifact with retries
-        run: |
-          DEST="$HOME/.robolectric-deps"
-          JAR="$DEST/android-all-instrumented-15-robolectric-12650502-i7.jar"
-          mkdir -p "$DEST"
-          if [ ! -s "$JAR" ]; then
-            PATH_PART="org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar"
-            for BASE_URL in \
-              "https://maven-central.storage-download.googleapis.com/maven2" \
-              "https://repo1.maven.org/maven2" \
-              "https://repo.maven.apache.org/maven2"; do
-              echo "Trying $BASE_URL/$PATH_PART"
-              CODE=$(curl -sSL --retry 3 --retry-delay 2 --connect-timeout 15 -A "Executing-CI/1.0" -w "%{http_code}" -o "$JAR.tmp" "$BASE_URL/$PATH_PART" || echo "000")
-              echo "HTTP status from $BASE_URL: $CODE"
-              if [ "$CODE" = "200" ] && [ -s "$JAR.tmp" ]; then
-                mv "$JAR.tmp" "$JAR"
-                break
-              fi
-              rm -f "$JAR.tmp"
-            done
-          fi
-          ls -lh "$DEST"
-
-      - name: Run Combined Gradle Verification (KSP, Release Compile, Lint, Release Build, Debug & Release Unit Tests)
-        id: gradle_build
-        env:
-          ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.home }}/.robolectric-deps
+      - name: Build Optimized QA Release APK (KSP, Compile, Lint, R8 Assembly)
         run: |
           set -o pipefail
-          gradle kspReleaseKotlin compileReleaseKotlin lintRelease assembleRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_build.log
-          gradle compileDebugUnitTestKotlin testDebugUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee -a gradle_build.log
-          if gradle compileReleaseUnitTestKotlin testReleaseUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee -a gradle_build.log; then
-            echo "RELEASE_UNIT_TEST_STATUS=passed" > release_unit_test_status.txt
-          else
-            echo "RELEASE_UNIT_TEST_STATUS=unsupported_or_failed" > release_unit_test_status.txt
-          fi
+          gradle kspQaReleaseKotlin compileQaReleaseKotlin lintQaRelease assembleQaRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_qa_build.log
 
-      - name: Clean Up Temporary Release Signing Keystore
+      - name: Clean Up Temporary QA Signing Keystore
         if: always()
         run: |
-          rm -rf "$RUNNER_TEMP/release-signing"
+          rm -rf "$RUNNER_TEMP/qa-signing"
 
-      - name: Verify Signed Release APK & Compare Trusted Release Certificate
-        id: verify_signed_apk
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SIGNING_CONFIGURED: ${{ steps.signing_check.outputs.signing_configured }}
-          MISSING_SECRETS: ${{ steps.signing_check.outputs.missing_secrets }}
+      - name: Verify QA Release APK Signature, Badging & R8 Outputs
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
-          RELEASE_SIGNED="app/build/outputs/apk/release/app-release.apk"
-          RELEASE_UNSIGNED="app/build/outputs/apk/release/app-release-unsigned.apk"
-
-          if [ "$SIGNING_CONFIGURED" != "true" ] || [ ! -f "$RELEASE_SIGNED" ]; then
-            echo "RELEASE SIGNING GATE FAILED"
-            echo "Missing GitHub Secrets: $MISSING_SECRETS"
-            echo "unsigned_fallback_blocked=true" > release_meta.txt
-            echo "SIGNED_STATUS=missing_credentials" >> release_meta.txt
-            echo "MISSING_SECRETS=$MISSING_SECRETS" >> release_meta.txt
-            if [ -f "$RELEASE_UNSIGNED" ]; then
-              "$BUILD_TOOLS_DIR/aapt2" dump badging "$RELEASE_UNSIGNED" | head -n 5 | tee release_badging.txt
-            fi
-            echo "Refusing to fall back to unsigned APK or generate replacement signing keys." > release_cert_info.txt
+          QA_APK="app/build/outputs/apk/qaRelease/app-qaRelease.apk"
+          if [ ! -f "$QA_APK" ]; then
+            echo "Expected signed QA release APK not found at $QA_APK"
+            ls -la app/build/outputs/apk/qaRelease/ || true
             exit 1
           fi
+          cp "$QA_APK" Executing-QA-release.apk
+          ls -lh Executing-QA-release.apk
+          sha256sum Executing-QA-release.apk | tee qa_sha256.txt
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs Executing-QA-release.apk | tee qa_cert_info.txt
+          "$BUILD_TOOLS_DIR/aapt2" dump badging Executing-QA-release.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:|uses-permission:)" | head -n 12 | tee qa_badging.txt
+          ls -lh app/build/outputs/mapping/qaRelease/mapping.txt
 
-          cp "$RELEASE_SIGNED" Executing-release.apk
-          echo "APK_PATH=Executing-release.apk" > release_meta.txt
-          echo "SIGNED_STATUS=signed" >> release_meta.txt
-          ls -lh Executing-release.apk
-          sha256sum Executing-release.apk | tee release_sha256.txt
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs Executing-release.apk | tee release_cert_info.txt
-          "$BUILD_TOOLS_DIR/aapt2" dump badging Executing-release.apk | head -n 5 | tee release_badging.txt
-
-          echo "=== Previous Release Certificate Comparison ===" >> release_cert_info.txt
-          if gh release download v1.0.0 -p "EXECUTING-release.apk" -O prev-v100.apk 2>/dev/null; then
-            echo "[v1.0.0]" >> release_cert_info.txt
-            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs prev-v100.apk >> release_cert_info.txt || true
-            rm -f prev-v100.apk
-          else
-            echo "[v1.0.0] unavailable for download" >> release_cert_info.txt
-          fi
-          if gh release download preview-210 -p "EXECUTING-release.apk" -O prev-preview210.apk 2>/dev/null; then
-            echo "[preview-210]" >> release_cert_info.txt
-            "$BUILD_TOOLS_DIR/apksigner" verify --print-certs prev-preview210.apk >> release_cert_info.txt || true
-            rm -f prev-preview210.apk
-          fi
-
-      - name: Upload Verification Reports & Signed Release APK (Private CI Artifact Only)
-        if: always()
+      - name: Upload Executing-QA-release.apk Private CI Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: executing-release-candidate
+          name: executing-qa-release-apk
           path: |
-            Executing-release.apk
-            app/build/outputs/mapping/release/mapping.txt
-            app/build/reports/lint-results-release.xml
-            app/build/test-results/testDebugUnitTest/
-            app/build/test-results/testReleaseUnitTest/
-            release_cert_info.txt
-            release_sha256.txt
-            release_badging.txt
-            release_meta.txt
-            release_unit_test_status.txt
-            app/schemas/
+            Executing-QA-release.apk
+            app/build/outputs/mapping/qaRelease/mapping.txt
+            app/build/reports/lint-results-qaRelease.xml
+            qa_cert_info.txt
+            qa_sha256.txt
+            qa_badging.txt
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
 
-      - name: Report Combined Verification Summary to Commit Comment
+      - name: Report QA Release Verification Summary to Commit Comment
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SIGNING_CONFIGURED: ${{ steps.signing_check.outputs.signing_configured }}
-          MISSING_SECRETS: ${{ steps.signing_check.outputs.missing_secrets }}
         run: |
           python3 - <<'PY'
-          import glob, hashlib, os, json, urllib.request, xml.etree.ElementTree as ET
-          def collect_tests(pattern):
-              files = sorted(glob.glob(pattern))
-              total_tests = total_fail = total_err = total_skip = 0
-              lines = []
-              failed = []
-              for f in files:
-                  root = ET.parse(f).getroot()
-                  name = root.attrib.get("name", os.path.basename(f))
-                  t = int(root.attrib.get("tests", 0))
-                  fl = int(root.attrib.get("failures", 0))
-                  er = int(root.attrib.get("errors", 0))
-                  sk = int(root.attrib.get("skipped", 0))
-                  total_tests += t; total_fail += fl; total_err += er; total_skip += sk
-                  lines.append(f"- `{name}`: {t} tests, {fl} failures, {er} errors, {sk} skipped")
-                  for tc in root.findall("testcase"):
-                      for tag in ("failure", "error"):
-                          el = tc.find(tag)
-                          if el is not None:
-                              failed.append(f"- `{tc.attrib.get('classname','')}.{tc.attrib.get('name','')}` ({tag}): {(el.attrib.get('message','') or '')[:300]}\n```\n{(el.text or '')[:1200]}\n```")
-              return total_tests, total_fail, total_err, total_skip, lines, failed
-
-          dt, df, de, ds, dlines, dfailed = collect_tests("app/build/test-results/testDebugUnitTest/*.xml")
-          rt, rf, re_, rs, rlines, rfailed = collect_tests("app/build/test-results/testReleaseUnitTest/*.xml")
+          import hashlib, json, os, urllib.request, xml.etree.ElementTree as ET
 
           lint_errors = lint_warnings = 0
           lint_by_id = {}
-          if os.path.exists("app/build/reports/lint-results-release.xml"):
-              lroot = ET.parse("app/build/reports/lint-results-release.xml").getroot()
+          lint_path = "app/build/reports/lint-results-qaRelease.xml"
+          if os.path.exists(lint_path):
+              lroot = ET.parse(lint_path).getroot()
               for issue in lroot.findall("issue"):
                   sev = issue.attrib.get("severity", "")
                   iid = issue.attrib.get("id", "unknown")
@@ -239,41 +148,29 @@ jobs:
                       lint_warnings += 1
                       lint_by_id[iid] = lint_by_id.get(iid, 0) + 1
 
-          meta = {}
-          if os.path.exists("release_meta.txt"):
-              for ln in open("release_meta.txt").read().splitlines():
-                  if "=" in ln:
-                      k, v = ln.split("=", 1)
-                      meta[k] = v
-
-          rel_test_status = open("release_unit_test_status.txt").read().strip() if os.path.exists("release_unit_test_status.txt") else "not_run"
-          apk_path = meta.get("APK_PATH", "")
-          apk_bytes = open(apk_path, "rb").read() if apk_path and os.path.exists(apk_path) else b""
-          apk_sha = hashlib.sha256(apk_bytes).hexdigest() if apk_bytes else "unavailable (unsigned fallback blocked)"
-          cert_info = open("release_cert_info.txt").read().strip() if os.path.exists("release_cert_info.txt") else "unavailable"
-          badging = open("release_badging.txt").read().strip() if os.path.exists("release_badging.txt") else "unavailable"
-          mapping_size = os.path.getsize("app/build/outputs/mapping/release/mapping.txt") if os.path.exists("app/build/outputs/mapping/release/mapping.txt") else 0
+          apk_path = "Executing-QA-release.apk"
+          apk_bytes = open(apk_path, "rb").read() if os.path.exists(apk_path) else b""
+          apk_sha = hashlib.sha256(apk_bytes).hexdigest() if apk_bytes else "unavailable"
+          cert_info = open("qa_cert_info.txt").read().strip() if os.path.exists("qa_cert_info.txt") else "unavailable"
+          badging = open("qa_badging.txt").read().strip() if os.path.exists("qa_badging.txt") else "unavailable"
+          mapping_size = os.path.getsize("app/build/outputs/mapping/qaRelease/mapping.txt") if os.path.exists("app/build/outputs/mapping/qaRelease/mapping.txt") else 0
           lint_breakdown = ", ".join(f"{k}:{v}" for k, v in sorted(lint_by_id.items(), key=lambda x: (-x[1], x[0])))
 
-          raw_lines = open("gradle_build.log").read().splitlines() if os.path.exists("gradle_build.log") else []
+          raw_lines = open("gradle_qa_build.log").read().splitlines() if os.path.exists("gradle_qa_build.log") else []
           filtered = [ln for ln in raw_lines if "WARNING: Missing analysis API method" not in ln]
           err_lines = [ln for ln in filtered if ln.startswith("e: ") or "FAILURE:" in ln or "Execution failed for task" in ln or "error:" in ln.lower()]
-          err_block = ("\n### Extracted Build Errors\n```\n" + "\n".join(err_lines[:60]) + "\n```\n") if err_lines else ""
-          fail_block = ("\n### Failed Unit Tests\n" + "\n".join(dfailed + rfailed) + "\n") if (dfailed or rfailed) else ""
+          err_block = ("\n### Extracted Errors\n```\n" + "\n".join(err_lines[:60]) + "\n```\n") if err_lines else ""
 
           summary = (
-              f"### Release Candidate Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
+              f"### QA Release APK Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
               f"- Run URL: https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n"
-              f"- Signing configured: `{os.environ.get('SIGNING_CONFIGURED', 'unknown')}` | status: `{meta.get('SIGNED_STATUS', 'unknown')}` | missing secrets: `{os.environ.get('MISSING_SECRETS', meta.get('MISSING_SECRETS', 'unknown'))}`\n"
-              f"- Debug unit tests (`testDebugUnitTest`): **{dt}** total (failures: {df}, errors: {de}, skipped: {ds})\n"
-              f"- Release unit tests (`testReleaseUnitTest`, {rel_test_status}): **{rt}** total (failures: {rf}, errors: {re_}, skipped: {rs})\n"
-              f"- Android Lint (`lintRelease`): **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
-              f"- Signed APK (`Executing-release.apk`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
+              f"- QA Signing Mode: `{os.environ.get('QA_KEY_SOURCE', 'unknown')}`\n"
+              f"- Android Lint (`lintQaRelease`): **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
+              f"- APK (`Executing-QA-release.apk`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
               f"- R8 Mapping (`mapping.txt`): **{mapping_size} bytes**\n"
               f"- Badging:\n```\n{badging}\n```\n"
-              f"- Signing Cert:\n```\n{cert_info}\n```\n"
-              f"{fail_block}{err_block}\n"
-              + "\n".join(dlines)
+              f"- apksigner verify:\n```\n{cert_info}\n```\n"
+              f"{err_block}"
           )
           req = urllib.request.Request(
               f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",

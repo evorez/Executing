@@ -27,7 +27,10 @@ android {
     val releaseStorePath = System.getenv("EXECUTING_RELEASE_STORE_FILE")?.takeIf {
         it.isNotBlank() && file(it).exists()
     }
-    if (debugStorePath != null || releaseStorePath != null) {
+    val qaStorePath = System.getenv("EXECUTING_QA_STORE_FILE")?.takeIf {
+        it.isNotBlank() && file(it).exists()
+    }
+    if (debugStorePath != null || releaseStorePath != null || qaStorePath != null) {
         signingConfigs {
             if (debugStorePath != null) {
                 create("ciDebug") {
@@ -45,6 +48,14 @@ android {
                     keyPassword = System.getenv("EXECUTING_RELEASE_KEY_PASSWORD") ?: storePassword
                 }
             }
+            if (qaStorePath != null) {
+                create("ciQa") {
+                    storeFile = file(qaStorePath)
+                    storePassword = System.getenv("EXECUTING_QA_STORE_PASSWORD") ?: ""
+                    keyAlias = System.getenv("EXECUTING_QA_KEY_ALIAS") ?: ""
+                    keyPassword = System.getenv("EXECUTING_QA_KEY_PASSWORD") ?: storePassword
+                }
+            }
         }
     }
 
@@ -58,6 +69,20 @@ android {
             )
             if (releaseStorePath != null) {
                 signingConfig = signingConfigs.getByName("ciRelease")
+            }
+        }
+        create("qaRelease") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (qaStorePath != null) {
+                signingConfig = signingConfigs.getByName("ciQa")
+            } else {
+                signingConfig = null
             }
         }
         debug {
