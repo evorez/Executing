@@ -29,6 +29,7 @@ import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 data class RankHeaderDisplayModel(
     val rank: DisciplineRank,
+    val displayRank: DisciplineRank,
     val isUnranked: Boolean,
     val label: String,
     val hasClaimableReward: Boolean,
@@ -37,9 +38,15 @@ data class RankHeaderDisplayModel(
     companion object {
         fun from(
             rankingState: DisciplineRankingState,
-            rewardsSnapshot: RewardsEngineSnapshot
+            rewardsSnapshot: RewardsEngineSnapshot,
+            featuredRank: DisciplineRank? = null
         ): RankHeaderDisplayModel {
             val rank = rankingState.highestEarnedRank
+            val validFeatured = featuredRank?.takeIf { candidate ->
+                candidate != DisciplineRank.UNRANKED &&
+                    rankingState.unlockedBadges.any { it.rank == candidate }
+            }
+            val displayRank = validFeatured ?: rank
             val isUnranked = rank == DisciplineRank.UNRANKED
             val label = if (isUnranked) {
                 "UNRANKED"
@@ -48,6 +55,7 @@ data class RankHeaderDisplayModel(
             }
             return RankHeaderDisplayModel(
                 rank = rank,
+                displayRank = displayRank,
                 isUnranked = isUnranked,
                 label = label,
                 hasClaimableReward = rewardsSnapshot.claimableRewardsCount > 0,
@@ -71,12 +79,13 @@ fun HomeRankHeaderBadge(
     modifier: Modifier = Modifier,
     liteMode: Boolean = ExecutingTheme.resolved.liteMode,
     reduceMotion: Boolean = ExecutingTheme.reduceMotion,
-    fillWidth: Boolean = true
+    fillWidth: Boolean = true,
+    featuredRank: DisciplineRank? = LocalPhase4Actions.current?.featuredBadgeRank
 ) {
     val haptics = LocalExecutingHaptics.current
     val interactionSource = remember { MutableInteractionSource() }
-    val model = RankHeaderDisplayModel.from(rankingState, rewardsSnapshot)
-    val badgeColors = DisciplineBadgePalette.colorsFor(model.rank)
+    val model = RankHeaderDisplayModel.from(rankingState, rewardsSnapshot, featuredRank)
+    val badgeColors = DisciplineBadgePalette.colorsFor(model.displayRank)
 
     val containerBg = when {
         model.hasMaxAuraHolder -> Color(0xFF0E1016)
@@ -111,10 +120,13 @@ fun HomeRankHeaderBadge(
                         onClick()
                     }
                     .semantics {
-                        contentDescription = if (model.isUnranked) {
-                            "Rank badge Unranked. Tap to open Ranks and Rewards"
-                        } else {
-                            "Rank badge ${model.rank.romanNumeral} ${model.rank.title}. Tap to open Ranks and Rewards"
+                        contentDescription = when {
+                            model.isUnranked ->
+                                "Rank badge Unranked. Tap to open Ranks and Rewards"
+                            model.displayRank != model.rank ->
+                                "Featured badge ${model.displayRank.title}, Rank ${model.rank.romanNumeral} ${model.rank.title}. Tap to open Ranks and Rewards"
+                            else ->
+                                "Rank badge ${model.rank.romanNumeral} ${model.rank.title}. Tap to open Ranks and Rewards"
                         }
                     }
             ) {
@@ -123,11 +135,12 @@ fun HomeRankHeaderBadge(
                     contentAlignment = Alignment.Center
                 ) {
                     DisciplineRankBadge(
-                        rank = model.rank,
+                        rank = model.displayRank,
                         size = 28.dp,
                         unlocked = !model.isUnranked,
                         liteMode = liteMode,
-                        reduceMotion = reduceMotion
+                        reduceMotion = reduceMotion,
+                        showMaxAuraEffect = model.hasMaxAuraHolder && model.displayRank.hasExclusiveAura
                     )
                 }
             }

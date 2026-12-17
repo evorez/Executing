@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
@@ -645,15 +646,26 @@ fun StatsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val phase4Actions = LocalPhase4Actions.current
                     val execDisplay = periodScore.habitScore?.let { "$it%" } ?: "—"
                     ExecutingCard(customPadding = PaddingValues(12.dp), modifier = Modifier.weight(1f)) {
                         ScoreMetric(execDisplay, "Completion", Modifier.fillMaxWidth())
                     }
                     ExecutingCard(customPadding = PaddingValues(12.dp), modifier = Modifier.weight(1f)) {
-                        ScoreMetric("${topStreak}d", "Current streak", Modifier.fillMaxWidth())
+                        ScoreMetric(
+                            "${topStreak}d",
+                            "Current streak",
+                            Modifier.fillMaxWidth(),
+                            onClick = { phase4Actions?.openStreakDetails?.invoke() }
+                        )
                     }
                     ExecutingCard(customPadding = PaddingValues(12.dp), modifier = Modifier.weight(1f)) {
-                        ScoreMetric("${bestStreak365}d", "Best streak", Modifier.fillMaxWidth())
+                        ScoreMetric(
+                            "${bestStreak365}d",
+                            "Best streak",
+                            Modifier.fillMaxWidth(),
+                            onClick = { phase4Actions?.openStreakDetails?.invoke() }
+                        )
                     }
                 }
             }
@@ -1514,13 +1526,19 @@ private fun BreakdownRow(label: String, percent: Int?, points: Int?, emptyNote: 
 }
 
 @Composable
-private fun ScoreMetric(value: String, label: String, modifier: Modifier = Modifier) {
+private fun ScoreMetric(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
+) {
     val colors = ExecutingTheme.colors
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(colors.surfaceRecessed)
             .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(14.dp))
+            .let { mod -> if (onClick != null) mod.clickable(onClick = onClick) else mod }
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {

@@ -145,6 +145,7 @@ import `in`.evorez.executing.ui.screens.planner.GoalDetailScreen
 import `in`.evorez.executing.ui.screens.planner.GoalsScreen
 import `in`.evorez.executing.ui.screens.rewards.PremiumPlansScreen
 import `in`.evorez.executing.ui.screens.rewards.RanksAndRewardsScreen
+import `in`.evorez.executing.ui.screens.rewards.StreakDetailsScreen
 import `in`.evorez.executing.ui.screens.tasks.TasksScreen
 import `in`.evorez.executing.ui.screens.templates.TemplatesScreen
 import `in`.evorez.executing.ui.screens.settings.AboutScreen
@@ -268,7 +269,10 @@ fun ExecutingAppShell(
     val rankingState by viewModel.rankingState.collectAsStateWithLifecycle()
     val rewardsSnapshot by viewModel.rewardsSnapshot.collectAsStateWithLifecycle()
     val entitlementState by viewModel.entitlementState.collectAsStateWithLifecycle()
+    val streakIntelligence by viewModel.streakIntelligence.collectAsStateWithLifecycle()
+    val featuredBadgeRank by viewModel.featuredBadgeRank.collectAsStateWithLifecycle()
     val pendingRankCelebration by viewModel.pendingRankCelebration.collectAsStateWithLifecycle()
+    val pendingRankCelebrationQueue by viewModel.pendingRankCelebrationQueue.collectAsStateWithLifecycle()
 
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -446,7 +450,10 @@ fun ExecutingAppShell(
     val rankingStateHolder = rememberUpdatedState(rankingState)
     val rewardsSnapshotState = rememberUpdatedState(rewardsSnapshot)
     val entitlementStateHolder = rememberUpdatedState(entitlementState)
+    val streakIntelligenceState = rememberUpdatedState(streakIntelligence)
+    val featuredBadgeRankState = rememberUpdatedState(featuredBadgeRank)
     val pendingRankCelebrationState = rememberUpdatedState(pendingRankCelebration)
+    val pendingRankCelebrationQueueState = rememberUpdatedState(pendingRankCelebrationQueue)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
     val isNavVisibleState = rememberUpdatedState(isNavVisible)
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
@@ -531,7 +538,10 @@ fun ExecutingAppShell(
                     val liveRankingState = rankingStateHolder.value
                     val liveRewardsSnapshot = rewardsSnapshotState.value
                     val liveEntitlementState = entitlementStateHolder.value
+                    val liveStreakIntelligence = streakIntelligenceState.value
+                    val liveFeaturedBadgeRank = featuredBadgeRankState.value
                     val livePendingRankCelebration = pendingRankCelebrationState.value
+                    val livePendingRankCelebrationQueue = pendingRankCelebrationQueueState.value
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
                     val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
@@ -739,7 +749,7 @@ fun ExecutingAppShell(
                         )
                     }
 
-                    val phase4Actions = remember(viewModel, navController, celebrationTodayIso) {
+                    val phase4Actions = remember(viewModel, navController, celebrationTodayIso, liveFeaturedBadgeRank) {
                         Phase4Actions(
                             openQuickLogForHabit = { habit, dateIso ->
                                 quickNumericRequest = habit to dateIso
@@ -813,7 +823,13 @@ fun ExecutingAppShell(
                             },
                             unlinkHabitFromTracker = { habitId ->
                                 viewModel.unlinkHabitFromTracker(habitId)
-                            }
+                            },
+                            openStreakDetails = {
+                                navController.navigate(Routes.STREAK_DETAILS) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            featuredBadgeRank = liveFeaturedBadgeRank
                         )
                     }
 
@@ -1543,7 +1559,29 @@ fun ExecutingAppShell(
                                             entitlementState = liveEntitlementState,
                                             onBack = { navController.popBackStack() },
                                             onClaimReward = { rewardId -> viewModel.claimReward(rewardId) },
-                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
+                                            onOpenStreakDetails = {
+                                                navController.navigate(Routes.STREAK_DETAILS) {
+                                                    launchSingleTop = true
+                                                }
+                                            },
+                                            featuredBadgeRank = liveFeaturedBadgeRank,
+                                            onSelectFeaturedBadge = { rank -> viewModel.setFeaturedBadgeRank(rank) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.STREAK_DETAILS) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        StreakDetailsScreen(
+                                            intelligence = liveStreakIntelligence,
+                                            rankingState = liveRankingState,
+                                            onBack = { navController.popBackStack() },
+                                            onOpenRanksAndRewards = {
+                                                navController.navigate(Routes.RANKS_REWARDS) {
+                                                    launchSingleTop = true
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -1684,9 +1722,10 @@ fun ExecutingAppShell(
                             )
 
                             RankUnlockCelebrationOverlay(
-                                unlockedRank = livePendingRankCelebration,
+                                unlockedRank = if (!showCompletionCelebration) livePendingRankCelebration else null,
                                 liteMode = liveSettings.liteMode,
                                 reducedMotion = liveReduceMotion,
+                                remainingQueuedCount = (livePendingRankCelebrationQueue.size - 1).coerceAtLeast(0),
                                 onContinue = { viewModel.dismissRankCelebration() },
                                 onViewReward = {
                                     viewModel.dismissRankCelebration()

@@ -2880,6 +2880,7 @@ private fun AuraInsightsTab(
 
         // 3 Stat Chips (Current Streak | Best Streak | Consistency)
         item {
+            val phase4Actions = LocalPhase4Actions.current
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -2889,6 +2890,7 @@ private fun AuraInsightsTab(
                     iconTint = Color(0xFFF97316),
                     value = "${bestStreak}d",
                     label = "Current Streak",
+                    onClick = { phase4Actions?.openStreakDetails?.invoke() },
                     modifier = Modifier.weight(1f)
                 )
                 AuraStatPillCard(
@@ -2896,6 +2898,7 @@ private fun AuraInsightsTab(
                     iconTint = palette.mintInk,
                     value = "${bestAllTimeStreak}d",
                     label = "Best Streak",
+                    onClick = { phase4Actions?.openStreakDetails?.invoke() },
                     modifier = Modifier.weight(1f)
                 )
                 AuraStatPillCard(
@@ -3152,10 +3155,18 @@ private fun AuraStatPillCard(
     iconTint: Color,
     value: String,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     val palette = LocalAuraColors.current
-    AuraCard(cornerRadius = 18.dp, modifier = modifier) {
+    AuraCard(
+        cornerRadius = 18.dp,
+        modifier = if (onClick != null) {
+            modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)
+        } else {
+            modifier
+        }
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

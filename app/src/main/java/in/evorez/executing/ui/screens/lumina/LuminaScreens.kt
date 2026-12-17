@@ -857,7 +857,13 @@ private fun LuminaTodayTab(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            LuminaGlassCard(modifier = Modifier.weight(1f).height(76.dp), cornerRadius = 18.dp) {
+                            LuminaGlassCard(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(76.dp),
+                                cornerRadius = 18.dp,
+                                onClick = { phase4Actions?.openStreakDetails?.invoke() }
+                            ) {
                                 Row(
                                     modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,

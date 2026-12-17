@@ -93,7 +93,7 @@ object RewardRegistry {
             milestoneId = DisciplineRank.ELITE.id,
             requiredDays = 90,
             title = "Elite Badge",
-            description = "Golden Crest badge unlocked for 90 days of genuine execution.",
+            description = "Precision-crafted Golden Emblem badge unlocked for 90 days of genuine execution.",
             rewardType = RewardType.BADGE,
             autoUnlock = true,
             relatedRank = DisciplineRank.ELITE
@@ -104,7 +104,7 @@ object RewardRegistry {
             milestoneId = DisciplineRank.ASCENDANT.id,
             requiredDays = 120,
             title = "Ascendant Badge",
-            description = "Cyan Energy Insignia badge unlocked for 120 days of genuine execution.",
+            description = "Amethyst Crystal & Ascending Wings badge unlocked for 120 days of genuine execution.",
             rewardType = RewardType.BADGE,
             autoUnlock = true,
             relatedRank = DisciplineRank.ASCENDANT
@@ -127,7 +127,7 @@ object RewardRegistry {
             milestoneId = DisciplineRank.SOVEREIGN.id,
             requiredDays = 180,
             title = "Sovereign Badge",
-            description = "Amethyst Royal Emblem badge unlocked for 180 days of genuine execution.",
+            description = "Royal Sapphire & Platinum Crown badge unlocked for 180 days of genuine execution.",
             rewardType = RewardType.BADGE,
             autoUnlock = true,
             relatedRank = DisciplineRank.SOVEREIGN
@@ -150,7 +150,7 @@ object RewardRegistry {
             milestoneId = DisciplineRank.IMMORTAL.id,
             requiredDays = 240,
             title = "Immortal Badge",
-            description = "Crimson Infinity Crest badge unlocked for 240 days of genuine execution.",
+            description = "Dark Titanium & Luminous Emerald Crest unlocked for 240 days of genuine execution.",
             rewardType = RewardType.BADGE,
             autoUnlock = true,
             relatedRank = DisciplineRank.IMMORTAL
@@ -161,7 +161,7 @@ object RewardRegistry {
             milestoneId = DisciplineRank.THE_EXECUTOR.id,
             requiredDays = 365,
             title = "The Executor Badge",
-            description = "Legendary Obsidian & Gold Insignia unlocked for 365 days of genuine execution.",
+            description = "Obsidian, Platinum & Golden Legendary Crest unlocked for 365 days of genuine execution.",
             rewardType = RewardType.BADGE,
             autoUnlock = true,
             relatedRank = DisciplineRank.THE_EXECUTOR

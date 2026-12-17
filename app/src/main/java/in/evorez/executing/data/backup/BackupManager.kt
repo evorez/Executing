@@ -350,9 +350,20 @@ object BackupManager {
                 settings = existingSettings
             )
             val restoredHasSyncUri = body.settings.cloudSyncUri.isNotBlank()
+            val validRestoredFeaturedId = body.settings.featuredBadgeRankId.trim().takeIf { fid ->
+                fid.isNotEmpty() && (
+                    fid in body.settings.rankUnlockRecords.keys ||
+                        sanitizedRewards.any { r ->
+                            r.milestoneId == fid &&
+                                r.rewardType == RewardType.BADGE &&
+                                r.status == RewardLifecycleStatus.COMPLETED
+                        }
+                    )
+            } ?: ""
             val sanitizedSettings = body.settings.copy(
                 consumedRewardClaims = mergedConsumedClaims,
                 celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
+                featuredBadgeRankId = validRestoredFeaturedId,
                 cloudSyncEnabled = body.settings.cloudSyncEnabled && restoredHasSyncUri,
                 lastCloudSyncAtMillis = if (restoredHasSyncUri) body.settings.lastCloudSyncAtMillis else 0L
             )
@@ -662,7 +673,8 @@ object BackupManager {
             "activeFocusMode",
             "showSmartNextAction",
             "consumedRewardClaims",
-            "celebratedRankIds"
+            "celebratedRankIds",
+            "featuredBadgeRankId"
         )
         if (settingsObj != null && postV1SettingKeys.any { it in settingsObj }) {
             return false

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.SmartNextRecommendation
 
@@ -19,7 +20,9 @@ data class Phase4Actions(
     val executeSmartNextAction: (SmartNextRecommendation) -> Unit = {},
     val openSmartNextDetails: (SmartNextRecommendation) -> Unit = {},
     val linkHabitToTracker: (Long, Long, LinkResolutionStrategy, String) -> Unit = { _, _, _, _ -> },
-    val unlinkHabitFromTracker: (Long) -> Unit = {}
+    val unlinkHabitFromTracker: (Long) -> Unit = {},
+    val openStreakDetails: () -> Unit = {},
+    val featuredBadgeRank: DisciplineRank? = null
 )
 
 val LocalPhase4Actions = staticCompositionLocalOf<Phase4Actions?> { null }

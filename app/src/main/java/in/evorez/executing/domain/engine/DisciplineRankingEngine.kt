@@ -62,7 +62,7 @@ enum class DisciplineRank(
         romanNumeral = "IV",
         title = "ELITE",
         requiredDays = 90,
-        badgeTitle = "Golden Crest",
+        badgeTitle = "Precision Golden Emblem",
         subtitle = "Rank IV · 90 Days"
     ),
     ASCENDANT(
@@ -71,7 +71,7 @@ enum class DisciplineRank(
         romanNumeral = "V",
         title = "ASCENDANT",
         requiredDays = 120,
-        badgeTitle = "Cyan Energy Insignia",
+        badgeTitle = "Amethyst Crystal & Wings",
         subtitle = "Rank V · 120 Days"
     ),
     SOVEREIGN(
@@ -80,7 +80,7 @@ enum class DisciplineRank(
         romanNumeral = "VI",
         title = "SOVEREIGN",
         requiredDays = 180,
-        badgeTitle = "Amethyst Royal Emblem",
+        badgeTitle = "Sapphire & Platinum Crown",
         subtitle = "Rank VI · 180 Days"
     ),
     IMMORTAL(
@@ -89,7 +89,7 @@ enum class DisciplineRank(
         romanNumeral = "VII",
         title = "IMMORTAL",
         requiredDays = 240,
-        badgeTitle = "Crimson Infinity Crest",
+        badgeTitle = "Titanium & Emerald Crest",
         subtitle = "Rank VII · 240 Days"
     ),
     THE_EXECUTOR(
@@ -98,7 +98,7 @@ enum class DisciplineRank(
         romanNumeral = "VIII",
         title = "THE EXECUTOR",
         requiredDays = 365,
-        badgeTitle = "Obsidian & Gold Insignia",
+        badgeTitle = "Obsidian, Platinum & Gold Crest",
         subtitle = "Rank VIII · Max Aura Holder"
     );
 

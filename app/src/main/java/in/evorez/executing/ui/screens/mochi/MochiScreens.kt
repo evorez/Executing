@@ -287,6 +287,7 @@ fun MochiEditionRoot(
         )
     }
 
+    val phase4Actions = LocalPhase4Actions.current
     val today = rememberCurrentLocalDate()
     val todayIso = remember(today) { today.toString() }
     val bestStreak = remember(activeHabits, allLogs, today) {
@@ -410,7 +411,11 @@ fun MochiEditionRoot(
                                 hasPendingReminders = hasPendingReminders,
                                 onStreakClick = {
                                     showCreateHabit = false
-                                    currentTab = MochiTab.STATUS
+                                    if (phase4Actions != null) {
+                                        phase4Actions.openStreakDetails()
+                                    } else {
+                                        currentTab = MochiTab.STATUS
+                                    }
                                 },
                                 onCalendarClick = {
                                     showCreateHabit = false
@@ -2596,11 +2601,17 @@ private fun MochiProfileTab(
 
         // 2. 3-tile Clay Lifetime Row (Streak / Done / Success matching 1576.png)
         item(key = "mochi_profile_stats") {
+            val phase4Actions = LocalPhase4Actions.current
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
+                MochiClayCard(
+                    cornerRadius = 22.dp,
+                    padding = PaddingValues(14.dp),
+                    onClick = { phase4Actions?.openStreakDetails?.invoke() },
+                    modifier = Modifier.weight(1f)
+                ) {
                     MochiClayFlame3D(size = 24.dp, animate = bestStreak > 0)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("$bestStreak", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)

@@ -963,7 +963,12 @@ private fun VertexHomeTab(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(99.dp),
-                                    color = palette.flameSoft
+                                    color = palette.flameSoft,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .clickable {
+                                            phase4Actions?.openStreakDetails?.invoke()
+                                        }
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),

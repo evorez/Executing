@@ -821,7 +821,8 @@ private fun NeonHomeTab(
                         icon = Icons.Outlined.LocalFireDepartment,
                         accent = palette.flameOrange,
                         value = "$bestStreak Day",
-                        label = "STREAK"
+                        label = "STREAK",
+                        onClick = { phase4Actions?.openStreakDetails?.invoke() }
                     )
                     NeonBentoStatCard(
                         icon = Icons.Outlined.Bolt,
@@ -1227,12 +1228,18 @@ private fun NeonBentoStatCard(
     icon: ImageVector,
     accent: Color,
     value: String,
-    label: String
+    label: String,
+    onClick: (() -> Unit)? = null
 ) {
     val palette = LocalNeonColors.current
     NeonGlassCard(
         cornerRadius = 14.dp,
-        borderBrush = Brush.horizontalGradient(listOf(accent.copy(alpha = 0.55f), palette.cardBorder))
+        borderBrush = Brush.horizontalGradient(listOf(accent.copy(alpha = 0.55f), palette.cardBorder)),
+        modifier = if (onClick != null) {
+            Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+        } else {
+            Modifier
+        }
     ) {
         Row(
             modifier = Modifier

@@ -52,6 +52,8 @@ import `in`.evorez.executing.domain.engine.RewardClaimResult
 import `in`.evorez.executing.domain.engine.RewardsEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
+import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
 import `in`.evorez.executing.domain.engine.SystemExecutingClock
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.BaseAppearance
@@ -198,8 +200,49 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         .map { records -> RewardsEngine.buildSnapshot(records, clock.nowMillis()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
 
-    private val _pendingRankCelebration = MutableStateFlow<DisciplineRank?>(null)
-    val pendingRankCelebration: StateFlow<DisciplineRank?> = _pendingRankCelebration.asStateFlow()
+    val streakIntelligence: StateFlow<StreakIntelligenceSummary> = combine(
+        allHabits,
+        allLogs,
+        allTasks,
+        settings,
+        _rankingState,
+        currentDate
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val habits = values[0] as List<HabitEntity>
+        @Suppress("UNCHECKED_CAST")
+        val logs = values[1] as List<HabitLogEntity>
+        @Suppress("UNCHECKED_CAST")
+        val tasks = values[2] as List<TaskEntity>
+        val currentSettings = values[3] as AppSettings
+        val currentRanking = values[4] as DisciplineRankingState
+        val today = values[5] as LocalDate
+        StreakIntelligenceEngine.analyze(
+            habits = habits,
+            logs = logs,
+            tasks = tasks,
+            rescuedDateIsos = currentSettings.streakRescuedDateIsos,
+            rankingState = currentRanking,
+            today = today,
+            highestObservedDate = parseIsoDateOrNull(currentSettings.streakHighestObservedDateIso),
+            rescuePolicy = DisabledStreakRescuePolicy
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StreakIntelligenceSummary())
+
+    val featuredBadgeRank: StateFlow<DisciplineRank?> = combine(
+        settings,
+        _rankingState
+    ) { currentSettings, currentRanking ->
+        val selectedId = currentSettings.featuredBadgeRankId.trim()
+        if (selectedId.isEmpty()) null
+        else currentRanking.unlockedBadges.firstOrNull { it.rank.id == selectedId }?.rank
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _pendingRankCelebrationQueue = MutableStateFlow<List<DisciplineRank>>(emptyList())
+    val pendingRankCelebrationQueue: StateFlow<List<DisciplineRank>> = _pendingRankCelebrationQueue.asStateFlow()
+    val pendingRankCelebration: StateFlow<DisciplineRank?> = _pendingRankCelebrationQueue
+        .map { it.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
@@ -245,14 +288,21 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 if (currentSettings.celebratedRankIds.any { it !in evaluation.reconciledRecords.keys }) {
                     prefs.pruneCelebratedRanksTo(evaluation.reconciledRecords.keys)
                 }
+                val unlockedIds = evaluation.state.unlockedBadges.map { it.rank.id }.toSet()
+                if (currentSettings.featuredBadgeRankId.isNotBlank() &&
+                    currentSettings.featuredBadgeRankId !in unlockedIds
+                ) {
+                    prefs.setFeaturedBadgeRankId("")
+                }
                 if (currentSettings.onboardingCompleted) {
+                    val alreadyQueued = _pendingRankCelebrationQueue.value.map { it.id }.toSet()
                     val uncelebrated = evaluation.state.newlyUnlockedRanks
-                        .filter { it.id !in currentSettings.celebratedRankIds }
+                        .filter { it.id !in currentSettings.celebratedRankIds && it.id !in alreadyQueued }
+                        .sortedBy { it.tier }
                     if (uncelebrated.isNotEmpty()) {
-                        val highestNew = uncelebrated.maxByOrNull { it.tier }
-                        if (highestNew != null) {
-                            _pendingRankCelebration.value = highestNew
-                        }
+                        _pendingRankCelebrationQueue.value = (_pendingRankCelebrationQueue.value + uncelebrated)
+                            .distinctBy { it.id }
+                            .sortedBy { it.tier }
                         prefs.markRanksCelebrated(uncelebrated.map { it.id }.toSet())
                     }
                 }
@@ -273,7 +323,27 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun dismissRankCelebration() {
-        _pendingRankCelebration.value = null
+        val current = _pendingRankCelebrationQueue.value
+        if (current.isNotEmpty()) {
+            _pendingRankCelebrationQueue.value = current.drop(1)
+        }
+    }
+
+    fun setFeaturedBadgeRank(rank: DisciplineRank?) {
+        viewModelScope.launch {
+            if (rank == null || rank == DisciplineRank.UNRANKED) {
+                prefs.setFeaturedBadgeRankId("")
+                _messages.tryEmit("Featured profile badge reset to your highest earned rank.")
+                return@launch
+            }
+            val isUnlocked = _rankingState.value.unlockedBadges.any { it.rank == rank }
+            if (!isUnlocked) {
+                _messages.tryEmit("Unlock ${rank.title} (${rank.requiredDays}d) before featuring this badge.")
+                return@launch
+            }
+            prefs.setFeaturedBadgeRankId(rank.id)
+            _messages.tryEmit("${rank.title} equipped as featured profile badge.")
+        }
     }
 
     fun claimReward(rewardId: String) {

@@ -431,6 +431,10 @@ fun HomeScreen(
                         .clip(RoundedCornerShape(ExecutingRadii.pill))
                         .background(flameAmber.copy(alpha = 0.16f))
                         .border(ExecutingBorders.hairline, flameAmber.copy(alpha = 0.45f), RoundedCornerShape(ExecutingRadii.pill))
+                        .clickable {
+                            haptics.buttonPress()
+                            phase4Actions?.openStreakDetails?.invoke()
+                        }
                         .padding(horizontal = 14.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -693,6 +697,10 @@ fun HomeScreen(
                                             if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.45f) else colors.borderSubtle,
                                             RoundedCornerShape(ExecutingRadii.pill)
                                         )
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            phase4Actions?.openStreakDetails?.invoke()
+                                        }
                                         .padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
