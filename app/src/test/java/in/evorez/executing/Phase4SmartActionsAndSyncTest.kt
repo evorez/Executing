@@ -113,6 +113,7 @@ class Phase4SmartActionsAndSyncTest {
             key = "water",
             name = "Water Intake",
             unit = "L",
+            dailyTarget = 2.5,
             minScale = 0.0,
             maxScale = 6.0,
             step = 0.25
@@ -122,6 +123,7 @@ class Phase4SmartActionsAndSyncTest {
             key = "sleep",
             name = "Sleep Duration",
             unit = "hrs",
+            dailyTarget = 7.5,
             minScale = 0.0,
             maxScale = 14.0,
             step = 0.5
@@ -131,6 +133,7 @@ class Phase4SmartActionsAndSyncTest {
             key = "mood",
             name = "Mood",
             unit = "/ 5",
+            dailyTarget = 4.0,
             minScale = 1.0,
             maxScale = 5.0,
             step = 1.0
@@ -836,7 +839,7 @@ class Phase4SmartActionsAndSyncTest {
         ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
         val waterTracker = db.personalTrackerDao().getTrackerByKey("water")!!
         val goalId = repo.saveGoal(
-            GoalEntity(title = "Run Half Marathon", horizon = GoalHorizon.QUARTERLY, targetValue = 21.1, currentValue = 10.0, unit = "km"),
+            GoalEntity(title = "Run Half Marathon", horizon = GoalHorizon.LONG_TERM, targetValue = 21.1, currentValue = 10.0, unit = "km"),
             milestoneTitles = listOf("5km baseline", "10km tempo")
         )
         val habitId = repo.saveHabit(
@@ -895,7 +898,7 @@ class Phase4SmartActionsAndSyncTest {
                 isCompleted = true
             )
         )
-        repo.saveJournalEntry(JournalEntryEntity(dateIso = "2026-12-11", title = "Debrief", content = "Steady progress", style = JournalStyle.DAILY_DEBRIEF, isDailyDebrief = true))
+        repo.saveJournalEntry(JournalEntryEntity(dateIso = "2026-12-11", title = "Debrief", content = "Steady progress", style = JournalStyle.DAILY_REFLECTION, isDailyDebrief = true))
         repo.recordFocusSession(
             FocusSessionEntity(
                 dateIso = "2026-12-11",
@@ -919,8 +922,8 @@ class Phase4SmartActionsAndSyncTest {
             RewardRecordEntity(
                 rewardId = "streak_7_theme",
                 milestoneId = "streak_7",
-                rewardType = RewardType.THEME_TRIAL,
-                entitlementTier = AccessTier.PRO,
+                rewardType = RewardType.PERMANENT_COSMETIC,
+                entitlementTier = AccessTier.PREMIUM_LITE,
                 durationDays = 7,
                 status = RewardLifecycleStatus.EARNED,
                 earnedAtMillis = 1765400000000L,
@@ -1136,20 +1139,43 @@ class Phase4SmartActionsAndSyncTest {
         assertThat(db.habitLogDao().getLog(habitId, day2Iso)?.recordedValue).isWithin(0.01).of(500.0)
 
         // Paused focus recovery preserves exact elapsed seconds across process death, and duplicate finish with same anchor is ignored
-        val pausedState = FocusTimerEngine.initial(FocusModeType.POMODORO, workMinutes = 25)
-            .let { FocusTimerEngine.start(it) }
-            .let { FocusTimerEngine.tick(it, deltaSeconds = 600) }
-            .let { FocusTimerEngine.pause(it) }
-        val serialized = FocusTimerEngine.serializeState(pausedState)
-        val restored = FocusTimerEngine.restoreState(serialized)!!
-        assertThat(restored.isRunning).isFalse()
-        assertThat(restored.elapsedPhaseSeconds).isEqualTo(600)
-        assertThat(restored.remainingSeconds).isEqualTo(900)
+        val stableAnchorMs = 1765460000000L
+        prefs.update {
+            it.copy(
+                activeFocusMode = FocusModeType.POMODORO.name,
+                activeFocusRunning = false,
+                activeFocusStartEpochMs = 0L,
+                activeFocusAccumulatedMs = 600_000L,
+                activeFocusPlannedSeconds = 1500,
+                activeFocusSessionAnchorMs = stableAnchorMs
+            )
+        }
+        val restoredPrefs = prefs.getSnapshot()
+        val pausedElapsedMs = FocusTimerEngine.computeElapsedMillis(
+            isRunning = restoredPrefs.activeFocusRunning,
+            startEpochMs = restoredPrefs.activeFocusStartEpochMs,
+            accumulatedMs = restoredPrefs.activeFocusAccumulatedMs,
+            nowEpochMs = stableAnchorMs + 3_600_000L
+        )
+        assertThat(pausedElapsedMs).isEqualTo(600_000L)
+        assertThat(
+            FocusTimerEngine.computeRemainingSeconds(
+                mode = FocusModeType.POMODORO,
+                plannedSeconds = restoredPrefs.activeFocusPlannedSeconds,
+                elapsedMillis = pausedElapsedMs
+            )
+        ).isEqualTo(900)
+        assertThat(
+            FocusTimerEngine.isCountdownFinished(
+                mode = FocusModeType.POMODORO,
+                plannedSeconds = restoredPrefs.activeFocusPlannedSeconds,
+                elapsedMillis = pausedElapsedMs
+            )
+        ).isFalse()
 
         val focusHabitId = repo.saveHabit(
             HabitEntity(name = "Deep Reading", type = HabitType.DURATION, targetValue = 30.0, unit = "min", startDateIso = day2Iso)
         )
-        val stableAnchorMs = 1765460000000L
         val session = FocusSessionEntity(
             dateIso = day2Iso,
             mode = FocusModeType.POMODORO,
