@@ -197,8 +197,9 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
             }
 
             val canAccessWorkspace = !settings.appLockEnabled || isUnlocked
-            val activeGoals by produceState(initialValue = emptyList<GoalEntity>(), key1 = canAccessWorkspace) {
-                value = if (!canAccessWorkspace) {
+            var activeGoals by remember { mutableStateOf<List<GoalEntity>>(emptyList()) }
+            LaunchedEffect(canAccessWorkspace) {
+                activeGoals = if (!canAccessWorkspace) {
                     emptyList()
                 } else {
                     withContext(Dispatchers.IO) {
