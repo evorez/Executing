@@ -8,13 +8,19 @@ on:
         required: true
         default: "yes"
         type: string
+  pull_request:
+    types: [labeled]
+    branches:
+      - "main"
 
 permissions:
   contents: read
 
 jobs:
   build_unsigned_release:
-    if: inputs.confirm_unsigned_release == 'yes'
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.confirm_unsigned_release == 'yes') ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'release-unsigned-offline')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -24,6 +30,7 @@ jobs:
       - name: Checkout repository (no credential persistence)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Set up JDK 17
@@ -295,6 +302,7 @@ with open(e["OUT_META_PATH"], "w", encoding="utf-8") as fh:
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           V_APK_BYTES: ${{ steps.validate_apk.outputs.apk_bytes }}
           V_PREV_DIFF: ${{ steps.validate_apk.outputs.prev_diff_bytes }}
           V_MAPPING_BYTES: ${{ steps.validate_apk.outputs.mapping_bytes }}
@@ -346,7 +354,7 @@ with open(e["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
 
 body = {
     "name": "Offline-Release-Validation",
-    "head_sha": e["GITHUB_SHA"],
+    "head_sha": e.get("PR_HEAD_SHA") or e["GITHUB_SHA"],
     "status": "completed",
     "conclusion": "success" if apk_bytes else "failure",
     "output": {
