@@ -116,132 +116,142 @@ jobs:
           OUT_APK="$OUT_APK" \
           ZIPALIGN_WAS_NEEDED="$ZIPALIGN_WAS_NEEDED" \
           python3 -c '
-          import os, re, zipfile
+          import os, re, traceback, zipfile
 
           e = os.environ
           rt = e["RUNNER_TEMP"]
           stage_dir = e["STAGE_DIR"]
           out_apk = e["OUT_APK"]
 
-          # 1. Confirm no JAR signature entries in META-INF
-          with zipfile.ZipFile(out_apk, "r") as zf:
-              sig_files = [n for n in zf.namelist() if re.match(r"^META-INF/.*\.(RSA|DSA|EC|SF)$", n, re.IGNORECASE)]
-              if sig_files:
-                  raise SystemExit(f"SECURITY GATE FAILED: signature entries present: {sig_files}")
+          try:
+              # 1. Confirm no JAR signature entries in META-INF
+              with zipfile.ZipFile(out_apk, "r") as zf:
+                  sig_files = [n for n in zf.namelist() if re.match(r"^META-INF/.*\.(RSA|DSA|EC|SF)$", n, re.IGNORECASE)]
+                  if sig_files:
+                      raise SystemExit(f"SECURITY GATE FAILED: signature entries present: {sig_files}")
 
-          apksigner_out = open(os.path.join(rt, "apksigner_check.txt"), encoding="utf-8", errors="ignore").read().strip()
-          badging = open(os.path.join(rt, "badging.txt"), encoding="utf-8", errors="ignore").read()
-          xmltree = open(os.path.join(rt, "manifest_xmltree.txt"), encoding="utf-8", errors="ignore").read()
-          zip_tail = "\n".join(open(os.path.join(rt, "zipalign_final.txt"), encoding="utf-8", errors="ignore").read().splitlines()[-3:])
-          unzip_msg = open(os.path.join(rt, "unzip_integrity.txt"), encoding="utf-8", errors="ignore").read().strip()
+              apksigner_out = open(os.path.join(rt, "apksigner_check.txt"), encoding="utf-8", errors="ignore").read().strip()
+              badging = open(os.path.join(rt, "badging.txt"), encoding="utf-8", errors="ignore").read()
+              xmltree = open(os.path.join(rt, "manifest_xmltree.txt"), encoding="utf-8", errors="ignore").read()
+              zip_tail = "\n".join(open(os.path.join(rt, "zipalign_final.txt"), encoding="utf-8", errors="ignore").read().splitlines()[-3:])
+              unzip_msg = open(os.path.join(rt, "unzip_integrity.txt"), encoding="utf-8", errors="ignore").read().strip()
 
-          def first_line(prefix):
+              def first_line(prefix):
+                  for ln in badging.splitlines():
+                      if ln.startswith(prefix):
+                          return ln
+                  return ""
+
+              pkg_line = first_line("package:")
+              sdk_line = first_line("sdkVersion:")
+              tsdk_line = first_line("targetSdkVersion:")
+              lbl_line = first_line("application-label:")
+              app_line = first_line("application:")
+              perms = [ln for ln in badging.splitlines() if ln.startswith("uses-permission:")]
+
+              assert f"name={chr(39)}in.evorez.executing{chr(39)}" in pkg_line, f"Unexpected package: {pkg_line}"
+              assert f"versionCode={chr(39)}17{chr(39)}" in pkg_line, f"Unexpected versionCode: {pkg_line}"
+              assert f"versionName={chr(39)}1.0.0.1{chr(39)}" in pkg_line, f"Unexpected versionName: {pkg_line}"
+              assert f"{chr(39)}26{chr(39)}" in sdk_line, f"Unexpected minSdk: {sdk_line}"
               for ln in badging.splitlines():
-                  if ln.startswith(prefix):
-                      return ln
-              return ""
+                  if ln.startswith("application-debuggable"):
+                      raise SystemExit("SECURITY GATE FAILED: application-debuggable present!")
 
-          pkg_line = first_line("package:")
-          sdk_line = first_line("sdkVersion:")
-          tsdk_line = first_line("targetSdkVersion:")
-          lbl_line = first_line("application-label:")
-          app_line = first_line("application:")
-          perms = [ln for ln in badging.splitlines() if ln.startswith("uses-permission:")]
+              # Extract receiver names from xmltree cleanly
+              receivers = []
+              in_receiver = False
+              rec_indent = 0
+              for ln in xmltree.splitlines():
+                  m_elem = re.match(r"^(\s*)E:\s+(\S+)", ln)
+                  if m_elem:
+                      indent = len(m_elem.group(1))
+                      tag = m_elem.group(2)
+                      if tag == "receiver":
+                          in_receiver = True
+                          rec_indent = indent
+                      elif in_receiver and indent <= rec_indent:
+                          in_receiver = False
+                      continue
+                  if in_receiver and "android:name" in ln:
+                      m_raw = re.search(r"Raw:\s+\"([^\"]+)\"", ln)
+                      if m_raw and m_raw.group(1) not in receivers:
+                          receivers.append(m_raw.group(1))
 
-          assert f"name={chr(39)}in.evorez.executing{chr(39)}" in pkg_line, f"Unexpected package: {pkg_line}"
-          assert f"versionCode={chr(39)}17{chr(39)}" in pkg_line, f"Unexpected versionCode: {pkg_line}"
-          assert f"versionName={chr(39)}1.0.0.1{chr(39)}" in pkg_line, f"Unexpected versionName: {pkg_line}"
-          assert f"{chr(39)}26{chr(39)}" in sdk_line, f"Unexpected minSdk: {sdk_line}"
-          for ln in badging.splitlines():
-              if ln.startswith("application-debuggable"):
-                  raise SystemExit("SECURITY GATE FAILED: application-debuggable present!")
+              mapping_file = "app/build/outputs/mapping/release/mapping.txt"
+              resources_file = "app/build/outputs/mapping/release/resources.txt"
+              if not os.path.exists(mapping_file) or os.path.getsize(mapping_file) == 0:
+                  raise SystemExit("ERROR: R8 mapping.txt missing or empty!")
+              mapping_bytes = os.path.getsize(mapping_file)
+              res_bytes = os.path.getsize(resources_file) if os.path.exists(resources_file) else 0
 
-          # Extract receiver names from xmltree cleanly
-          receivers = []
-          in_receiver = False
-          rec_indent = 0
-          for ln in xmltree.splitlines():
-              m_elem = re.match(r"^(\s*)E:\s+(\S+)", ln)
-              if m_elem:
-                  indent = len(m_elem.group(1))
-                  tag = m_elem.group(2)
-                  if tag == "receiver":
-                      in_receiver = True
-                      rec_indent = indent
-                  elif in_receiver and indent <= rec_indent:
-                      in_receiver = False
-                  continue
-              if in_receiver and "android:name" in ln:
-                  m_raw = re.search(r"Raw:\s+\"([^\"]+)\"", ln)
-                  if m_raw and m_raw.group(1) not in receivers:
-                      receivers.append(m_raw.group(1))
+              glog = open("gradle_unsigned_release.log", encoding="utf-8", errors="ignore").read() if os.path.exists("gradle_unsigned_release.log") else ""
+              r8_count = len(re.findall(r"> Task :app:minifyReleaseWithR8", glog))
+              shrink_count = len(re.findall(r"> Task :app:(shrinkReleaseRes|optimizeReleaseResources)", glog))
+              assert r8_count >= 1, "R8 task did not run!"
+              assert shrink_count >= 1, "Resource shrinking task did not run!"
 
-          mapping_file = "app/build/outputs/mapping/release/mapping.txt"
-          resources_file = "app/build/outputs/mapping/release/resources.txt"
-          if not os.path.exists(mapping_file) or os.path.getsize(mapping_file) == 0:
-              raise SystemExit("ERROR: R8 mapping.txt missing or empty!")
-          mapping_bytes = os.path.getsize(mapping_file)
-          res_bytes = os.path.getsize(resources_file) if os.path.exists(resources_file) else 0
+              apk_bytes = os.path.getsize(out_apk)
+              sha_txt = open(os.path.join(stage_dir, "SHA256SUMS.txt"), encoding="utf-8").read().strip()
+              apk_sha256 = sha_txt.split()[0]
+              diff_bytes = apk_bytes - 7156602
 
-          glog = open("gradle_unsigned_release.log", encoding="utf-8", errors="ignore").read() if os.path.exists("gradle_unsigned_release.log") else ""
-          r8_count = len(re.findall(r"> Task :app:minifyReleaseWithR8", glog))
-          shrink_count = len(re.findall(r"> Task :app:(shrinkReleaseRes|optimizeReleaseResources)", glog))
-          assert r8_count >= 1, "R8 task did not run!"
-          assert shrink_count >= 1, "Resource shrinking task did not run!"
+              g_sha = e.get("GITHUB_SHA", "")
+              g_run = e.get("GITHUB_RUN_ID", "")
+              z_re = e.get("ZIPALIGN_WAS_NEEDED", "")
+              rec_csv = ", ".join(receivers)
 
-          apk_bytes = os.path.getsize(out_apk)
-          sha_txt = open(os.path.join(stage_dir, "SHA256SUMS.txt"), encoding="utf-8").read().strip()
-          apk_sha256 = sha_txt.split()[0]
-          diff_bytes = apk_bytes - 7156602
+              meta_lines = [
+                  "EXECUTING BY EVOREZ — Official Release APK Metadata (Unsigned for Offline Signing)",
+                  f"Commit SHA: {g_sha}",
+                  f"GitHub Run ID: {g_run}",
+                  "Filename: Executing-1.0.0.1-release-unsigned.apk",
+                  f"Size Bytes: {apk_bytes}",
+                  f"SHA-256: {apk_sha256}",
+                  f"Package Badging: {pkg_line}",
+                  f"Min SDK: {sdk_line}",
+                  f"Target SDK: {tsdk_line}",
+                  f"App Label: {lbl_line}",
+                  f"App Entry: {app_line}",
+                  "Debuggable: false",
+                  f"Unsigned Check (apksigner verify): {apksigner_out}",
+                  f"Archive Integrity: {unzip_msg}",
+                  f"Zipalign: re_aligned={z_re} | {zip_tail}",
+                  f"R8 Mapping Bytes (excluded from artifact): {mapping_bytes} (task_count={r8_count})",
+                  f"Resource Shrinking: resources_log_bytes={res_bytes} (task_count={shrink_count})",
+                  f"Manifest Receivers ({len(receivers)}): {rec_csv}",
+                  "Permissions:",
+                  *perms,
+                  "",
+                  "Offline Signing Steps (Termux / Local Android SDK build-tools):",
+                  "1. Verify checksum: sha256sum -c SHA256SUMS.txt",
+                  "2. Sign with owner keystore:",
+                  "   apksigner sign --ks <your-release.jks> --ks-key-alias <alias> --out Executing-1.0.0.1-release-signed.apk Executing-1.0.0.1-release-unsigned.apk",
+                  "3. Verify signature:",
+                  "   apksigner verify --verbose --print-certs Executing-1.0.0.1-release-signed.apk",
+              ]
+              with open(os.path.join(stage_dir, "APK-METADATA.txt"), "w", encoding="utf-8") as fh:
+                  fh.write("\n".join(meta_lines) + "\n")
 
-          g_sha = e.get("GITHUB_SHA", "")
-          g_run = e.get("GITHUB_RUN_ID", "")
-          z_re = e.get("ZIPALIGN_WAS_NEEDED", "")
-          rec_csv = ", ".join(receivers)
-
-          meta_lines = [
-              "EXECUTING BY EVOREZ — Official Release APK Metadata (Unsigned for Offline Signing)",
-              f"Commit SHA: {g_sha}",
-              f"GitHub Run ID: {g_run}",
-              "Filename: Executing-1.0.0.1-release-unsigned.apk",
-              f"Size Bytes: {apk_bytes}",
-              f"SHA-256: {apk_sha256}",
-              f"Package Badging: {pkg_line}",
-              f"Min SDK: {sdk_line}",
-              f"Target SDK: {tsdk_line}",
-              f"App Label: {lbl_line}",
-              f"App Entry: {app_line}",
-              "Debuggable: false",
-              f"Unsigned Check (apksigner verify): {apksigner_out}",
-              f"Archive Integrity: {unzip_msg}",
-              f"Zipalign: re_aligned={z_re} | {zip_tail}",
-              f"R8 Mapping Bytes (excluded from artifact): {mapping_bytes} (task_count={r8_count})",
-              f"Resource Shrinking: resources_log_bytes={res_bytes} (task_count={shrink_count})",
-              f"Manifest Receivers ({len(receivers)}): {rec_csv}",
-              "Permissions:",
-              *perms,
-              "",
-              "Offline Signing Steps (Termux / Local Android SDK build-tools):",
-              "1. Verify checksum: sha256sum -c SHA256SUMS.txt",
-              "2. Sign with owner keystore:",
-              "   apksigner sign --ks <your-release.jks> --ks-key-alias <alias> --out Executing-1.0.0.1-release-signed.apk Executing-1.0.0.1-release-unsigned.apk",
-              "3. Verify signature:",
-              "   apksigner verify --verbose --print-certs Executing-1.0.0.1-release-signed.apk",
-          ]
-          with open(os.path.join(stage_dir, "APK-METADATA.txt"), "w", encoding="utf-8") as fh:
-              fh.write("\n".join(meta_lines) + "\n")
-
-          with open(e["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
-              fh.write(f"apk_bytes={apk_bytes}\n")
-              fh.write(f"apk_sha256={apk_sha256}\n")
-              fh.write(f"prev_diff_bytes={diff_bytes}\n")
-              fh.write(f"mapping_bytes={mapping_bytes}\n")
-              fh.write(f"resources_log_bytes={res_bytes}\n")
-              fh.write(f"receiver_count={len(receivers)}\n")
-              fh.write(f"zipalign_realigned={z_re}\n")
-              fh.write(f"r8_task_ran={r8_count}\n")
-              fh.write(f"shrink_task_ran={shrink_count}\n")
-          print("Validation passed:", apk_bytes, "bytes, sha256=", apk_sha256, "receivers=", len(receivers))
+              with open(e["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+                  fh.write(f"apk_bytes={apk_bytes}\n")
+                  fh.write(f"apk_sha256={apk_sha256}\n")
+                  fh.write(f"prev_diff_bytes={diff_bytes}\n")
+                  fh.write(f"mapping_bytes={mapping_bytes}\n")
+                  fh.write(f"resources_log_bytes={res_bytes}\n")
+                  fh.write(f"receiver_count={len(receivers)}\n")
+                  fh.write(f"zipalign_realigned={z_re}\n")
+                  fh.write(f"r8_task_ran={r8_count}\n")
+                  fh.write(f"shrink_task_ran={shrink_count}\n")
+              print("Validation passed:", apk_bytes, "bytes, sha256=", apk_sha256, "receivers=", len(receivers))
+          except BaseException as exc:
+              tb = traceback.format_exc()
+              bad_preview = open(os.path.join(rt, "badging.txt"), encoding="utf-8", errors="ignore").read()[:1200] if os.path.exists(os.path.join(rt, "badging.txt")) else "no badging"
+              map_dir = str(os.listdir("app/build/outputs/mapping/release")) if os.path.isdir("app/build/outputs/mapping/release") else "no mapping/release dir"
+              err_msg = f"EXC: {exc}\nTRACEBACK:\n{tb}\nMAPPING_DIR: {map_dir}\nBADGING:\n{bad_preview}\n"
+              with open(os.path.join(rt, "validation_error.txt"), "w", encoding="utf-8") as fh:
+                  fh.write(err_msg)
+              print(err_msg)
+              raise
           '
 
       - name: Evaluate Secure Artifact Delivery Policy (Public vs Private Repository)
@@ -320,9 +330,10 @@ jobs:
           e = os.environ
           rt = e["RUNNER_TEMP"]
           meta_path = os.path.join(rt, "offline-release-bundle", "APK-METADATA.txt")
+          err_path = os.path.join(rt, "validation_error.txt")
           sha_path = os.path.join(rt, "offline-release-bundle", "SHA256SUMS.txt")
           zip_path = os.path.join(rt, "zipalign_final.txt")
-          meta = open(meta_path, encoding="utf-8").read().strip() if os.path.exists(meta_path) else "metadata unavailable"
+          meta = open(meta_path, encoding="utf-8").read().strip() if os.path.exists(meta_path) else (open(err_path, encoding="utf-8").read().strip() if os.path.exists(err_path) else "metadata unavailable")
           sha = open(sha_path, encoding="utf-8").read().strip() if os.path.exists(sha_path) else "sha unavailable"
           zip_tail = "\n".join(open(zip_path, encoding="utf-8", errors="ignore").read().splitlines()[-5:]) if os.path.exists(zip_path) else "unavailable"
 
