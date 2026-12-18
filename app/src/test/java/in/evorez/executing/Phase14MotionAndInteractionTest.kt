@@ -6,7 +6,7 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.withResetAppearance
 import `in`.evorez.executing.data.preferences.withUnifiedDarkMode
-import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
+import `in`.evorez.executing.domain.engine.DisciplineRankRegistry
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.SmartPasteParser
@@ -349,8 +349,8 @@ class Phase14MotionAndInteractionTest {
         assertTrue(StreakMilestonePolicy.isSeventhDayMilestone(7))
         assertTrue(StreakMilestonePolicy.isSeventhDayMilestone(14))
 
-        val rank1 = DisciplineRankingEngine.rankForStreakDays(7)
-        val rank0 = DisciplineRankingEngine.rankForStreakDays(6)
+        val rank1 = DisciplineRankRegistry.rankForStreakDays(7)
+        val rank0 = DisciplineRankRegistry.rankForStreakDays(6)
         assertTrue(rank1.ordinal >= rank0.ordinal)
     }
 
@@ -424,7 +424,7 @@ class Phase14MotionAndInteractionTest {
             phase4Actions = actions,
             candidate = newHabit,
             alreadySavedHabitId = persistedId,
-            postSaveLink = Triple(7L, LinkResolutionStrategy.USE_HIGHER, "2026-12-11"),
+            postSaveLink = Triple(7L, LinkResolutionStrategy.USE_HIGHER_VALUE, "2026-12-11"),
             onRecordPersistedHabitId = { persistedId = it },
             onSuccessHaptic = { hapticCount++ },
             onPersistedClose = { closedWithId = it },
@@ -446,7 +446,7 @@ class Phase14MotionAndInteractionTest {
             phase4Actions = actions,
             candidate = newHabit,
             alreadySavedHabitId = persistedId,
-            postSaveLink = Triple(7L, LinkResolutionStrategy.USE_HIGHER, "2026-12-11"),
+            postSaveLink = Triple(7L, LinkResolutionStrategy.USE_HIGHER_VALUE, "2026-12-11"),
             onRecordPersistedHabitId = { persistedId = it },
             onSuccessHaptic = { hapticCount++ },
             onPersistedClose = { closedWithId = it },

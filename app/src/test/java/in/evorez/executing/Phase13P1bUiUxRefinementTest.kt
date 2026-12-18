@@ -323,13 +323,13 @@ class Phase13P1bUiUxRefinementTest {
     fun widgetCustomizationPolicyPreservesDefaultOffAndIgnoresLegacyLock() {
         val defaultSettings = AppSettings()
         assertFalse(defaultSettings.widgetCustomizationEnabled)
-        assertFalse(WidgetCustomizationPolicy.canCustomizeWidgets(defaultSettings))
+        assertFalse(WidgetCustomizationPolicy.isCustomizationEnabled(defaultSettings))
 
         val enabledWithLegacyLock = AppSettings(
             widgetCustomizationEnabled = true,
             widgetLayoutLocked = true
         )
-        assertTrue(WidgetCustomizationPolicy.canCustomizeWidgets(enabledWithLegacyLock))
+        assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(enabledWithLegacyLock))
     }
 
     // 19. BackupManager detects encrypted portable vs plaintext JSON vs unknown formats
@@ -366,7 +366,7 @@ class Phase13P1bUiUxRefinementTest {
         val task = TaskEntity(
             id = 99L,
             title = "Write Architecture Spec",
-            dueDateIso = "2026-12-11"
+            dateIso = "2026-12-11"
         )
         val taskFocus = SmartNextActionEngine.recommendNext(
             today = today,

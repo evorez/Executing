@@ -198,7 +198,7 @@ class Phase12PerformanceAndCustomizationPolicyTest {
 
         // Pure UI/motion/haptic toggles must not trigger widget or alarm churn
         val visualOnly = base.copy(
-            hapticIntensity = HapticIntensity.STRONG,
+            hapticIntensity = HapticIntensity.STANDARD,
             reducedMotion = true,
             highRefreshRatePreferred = false
         )
