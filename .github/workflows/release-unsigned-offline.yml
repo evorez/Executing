@@ -275,10 +275,42 @@ jobs:
             echo "mode=private-repo-direct" >> "$GITHUB_OUTPUT"
           elif [ -n "$OWNER_AGE_RECIPIENT" ]; then
             if ! command -v age >/dev/null 2>&1; then
-              sudo apt-get update -qq && sudo apt-get install -y -qq age
+              if ! (sudo apt-get update -o Acquire::Retries=3 -qq && sudo apt-get install -y -qq age) >/tmp/age_install.log 2>&1; then
+                echo "apt-get install age failed; falling back to official FiloSottile/age release binary"
+                cat /tmp/age_install.log | tail -n 20 || true
+                mkdir -p "$RUNNER_TEMP/age-bin"
+                curl -fsSL "https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz" -o "$RUNNER_TEMP/age.tar.gz"
+                tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP/age-bin"
+                export PATH="$RUNNER_TEMP/age-bin/age:$PATH"
+              fi
             fi
-            (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.1-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
-              age -r "$OWNER_AGE_RECIPIENT" -o "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.age"
+
+            RECIP_FILE="$RUNNER_TEMP/age_recipient.txt"
+            rm -f "$RECIP_FILE"
+            RECIP_PATH="$RECIP_FILE" python3 -c '
+          import os, re
+          raw = os.environ.get("OWNER_AGE_RECIPIENT", "")
+          m = re.search(r"age1[0-9a-z]{50,}", raw.strip())
+          if not m:
+              raise SystemExit("DELIVERY GATE ERROR: OWNER_AGE_RECIPIENT does not contain a valid age1... public recipient.")
+          p = os.environ["RECIP_PATH"]
+          with open(p, "w", encoding="utf-8") as fh:
+              fh.write(m.group(0) + "\n")
+          os.chmod(p, 0o600)
+          ' 2> "$RUNNER_TEMP/delivery_error.txt" || {
+              cat "$RUNNER_TEMP/delivery_error.txt"
+              exit 1
+            }
+
+            if ! (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.1-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
+              age -R "$RECIP_FILE" -o "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.age" 2> "$RUNNER_TEMP/age_err.txt"; then
+              sed -E 's/age1[0-9a-z]+/[REDACTED_RECIPIENT]/g' "$RUNNER_TEMP/age_err.txt" > "$RUNNER_TEMP/delivery_error.txt"
+              cat "$RUNNER_TEMP/delivery_error.txt"
+              rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt"
+              exit 1
+            fi
+            rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt"
+            test -s "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.age"
             cp "$STAGE_DIR/SHA256SUMS.txt" "$DELIVERY_DIR/"
             cp "$STAGE_DIR/APK-METADATA.txt" "$DELIVERY_DIR/"
             echo "allow_upload=true" >> "$GITHUB_OUTPUT"
@@ -331,9 +363,14 @@ jobs:
           rt = e["RUNNER_TEMP"]
           meta_path = os.path.join(rt, "offline-release-bundle", "APK-METADATA.txt")
           err_path = os.path.join(rt, "validation_error.txt")
+          deliv_err_path = os.path.join(rt, "delivery_error.txt")
           sha_path = os.path.join(rt, "offline-release-bundle", "SHA256SUMS.txt")
           zip_path = os.path.join(rt, "zipalign_final.txt")
           meta = open(meta_path, encoding="utf-8").read().strip() if os.path.exists(meta_path) else (open(err_path, encoding="utf-8").read().strip() if os.path.exists(err_path) else "metadata unavailable")
+          if os.path.exists(deliv_err_path):
+              meta += "\n\nDELIVERY_ERROR:\n" + open(deliv_err_path, encoding="utf-8").read().strip()
+          upload_dir = os.path.join(rt, "offline-release-upload")
+          uploaded_files = sorted(f"{fn} ({os.path.getsize(os.path.join(upload_dir, fn))} B)" for fn in os.listdir(upload_dir)) if os.path.isdir(upload_dir) else []
           sha = open(sha_path, encoding="utf-8").read().strip() if os.path.exists(sha_path) else "sha unavailable"
           zip_tail = "\n".join(open(zip_path, encoding="utf-8", errors="ignore").read().splitlines()[-5:]) if os.path.exists(zip_path) else "unavailable"
 
@@ -356,6 +393,7 @@ jobs:
           summary = (
               f"### Official Unsigned Release APK Validation (Run #{run_num})\n"
               f"- Delivery Gate Mode: `{mode}` (`allow_upload={allow_upload}`)\n"
+              f"- Staged Upload Files: `{uploaded_files}`\n"
               f"- APK Size: **{apk_bytes} bytes** (diff vs 7,156,602 B: `{prev_diff}` bytes)\n"
               f"- R8 Mapping (`mapping.txt`, excluded from artifact): **{mapping_bytes} bytes**\n"
               f"- Resource Shrinking Log (`resources.txt`): **{res_bytes} bytes**\n"
@@ -371,7 +409,7 @@ jobs:
               "name": "Offline-Release-Validation",
               "head_sha": e.get("PR_HEAD_SHA") or e["GITHUB_SHA"],
               "status": "completed",
-              "conclusion": "success" if apk_bytes else "failure",
+              "conclusion": "success" if (apk_bytes and mode) else "failure",
               "output": {
                   "title": f"Unsigned Release APK {apk_label} B | Delivery={mode}",
                   "summary": summary[:60000],
