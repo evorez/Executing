@@ -3,6 +3,9 @@ package `in`.evorez.executing.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -215,6 +218,23 @@ private suspend fun requireUnlockedForWidgetMutation(
         context.startActivity(intent)
     }
     return false
+}
+
+private fun blockReasonFeedback(reason: HabitScheduleEngine.CompletionDateBlockReason): String = when (reason) {
+    HabitScheduleEngine.CompletionDateBlockReason.ALLOWED -> ""
+    HabitScheduleEngine.CompletionDateBlockReason.FUTURE_DATE -> "Future dates cannot be logged yet."
+    HabitScheduleEngine.CompletionDateBlockReason.BEFORE_YESTERDAY -> "Only today and yesterday can be updated from widgets."
+    HabitScheduleEngine.CompletionDateBlockReason.CLOCK_ROLLBACK_DETECTED -> "Clock change detected; open app to verify date."
+    HabitScheduleEngine.CompletionDateBlockReason.INVALID_DATE_FORMAT -> "Invalid task date."
+}
+
+private fun showWidgetFeedbackToast(context: Context, message: String) {
+    if (message.isBlank()) return
+    runCatching {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
+        }
+    }
 }
 
 class ToggleHabitWidgetAction : ActionCallback {

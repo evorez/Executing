@@ -33,6 +33,7 @@ import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
 import `in`.evorez.executing.domain.engine.ProductionEntitlementAuthority
 import `in`.evorez.executing.domain.engine.ProductionRewardVerificationProvider
+import `in`.evorez.executing.domain.engine.SmartPasteParser
 import `in`.evorez.executing.domain.engine.RewardClaimResult
 import `in`.evorez.executing.domain.engine.RewardClaimVerificationOutcome
 import `in`.evorez.executing.domain.engine.RewardClaimVerificationRequest

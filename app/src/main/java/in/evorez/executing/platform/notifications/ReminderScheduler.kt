@@ -674,7 +674,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                                     unlockIntent,
                                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                                 )
-                                val channelId = NotificationChannels.habitChannelId(snapshot.notificationImportance)
+                                val channelId = NotificationChannels.HABITS_CHANNEL_ID
                                 val feedbackNotif = NotificationCompat.Builder(context, channelId)
                                     .setSmallIcon(R.drawable.ic_stat_executing)
                                     .setContentTitle("EXECUTING Locked")

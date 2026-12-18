@@ -145,7 +145,7 @@ class AlarmRingingService : Service() {
                     }
                     if (blockedByAppLock && payload != null) {
                         val unlockIntent = Intent(applicationContext, AlarmActivity::class.java).apply {
-                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            setFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                             putExtra(EXTRA_HABIT_ID, payload.habitId)
                             putExtra(EXTRA_TITLE, payload.title)
                             putExtra(EXTRA_TIME_LABEL, payload.timeLabel)

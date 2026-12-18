@@ -1350,7 +1350,7 @@ private fun EncryptedBackupCreatePasswordDialog(
             onDismiss()
         },
         containerColor = colors.surfaceElevated,
-        shape = RoundedCornerShape(ExecutingRadii.dialog),
+        shape = RoundedCornerShape(ExecutingRadii.lg),
         title = {
             Text(
                 text = "Encrypt Backup with Password",
@@ -1491,7 +1491,7 @@ private fun EncryptedBackupDecryptPasswordDialog(
             }
         },
         containerColor = colors.surfaceElevated,
-        shape = RoundedCornerShape(ExecutingRadii.dialog),
+        shape = RoundedCornerShape(ExecutingRadii.lg),
         title = {
             Text(
                 text = "Unlock Encrypted Backup",
