@@ -76,13 +76,14 @@ jobs:
               rm -f "$JAR.tmp"
             done
           fi
+          test -s "$JAR"
           ls -lh "$DEST"
 
       - name: Run Combined KSP, Compile, Lint & Unit Tests (Debug + Release)
-        env:
-          ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.home }}/.robolectric-deps
         run: |
           set -o pipefail
+          export ROBOLECTRIC_DEPENDENCY_DIR="$HOME/.robolectric-deps"
+          test -s "$ROBOLECTRIC_DEPENDENCY_DIR/android-all-instrumented-15-robolectric-12650502-i7.jar"
           gradle kspDebugKotlin kspReleaseKotlin compileDebugKotlin compileReleaseKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin lintRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_combined_compile.log
           gradle testDebugUnitTest testReleaseUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_unit_tests.log
 
