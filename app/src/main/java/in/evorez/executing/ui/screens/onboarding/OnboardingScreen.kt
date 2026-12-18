@@ -319,8 +319,8 @@ fun OnboardingScreen(
 
     val isPage1 = currentPage == 0
     val isDarkPreview = when (selectedBase) {
-        BaseAppearance.DARK, BaseAppearance.AMOLED -> true
-        BaseAppearance.LIGHT -> false
+        BaseAppearance.AMOLED -> true
+        BaseAppearance.WHITE -> false
         BaseAppearance.SYSTEM -> isSystemInDarkTheme()
     }
     val page4Style = remember(selectedEdition, isDarkPreview, selectedAccent, colors) {
@@ -1270,8 +1270,8 @@ private fun OnboardingPage3MakeItYours(
     }
 
     val isDarkPreview = when (selectedBase) {
-        BaseAppearance.DARK, BaseAppearance.AMOLED -> true
-        BaseAppearance.LIGHT -> false
+        BaseAppearance.AMOLED -> true
+        BaseAppearance.WHITE -> false
         BaseAppearance.SYSTEM -> isSystemInDarkTheme()
     }
 
@@ -1411,8 +1411,8 @@ private fun OnboardingPage3MakeItYours(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            BaseAppearance.LIGHT to "Light",
-                            BaseAppearance.DARK to "Dark",
+                            BaseAppearance.WHITE to "Light",
+                            BaseAppearance.AMOLED to "Dark",
                             BaseAppearance.SYSTEM to "System"
                         ).forEach { (base, label) ->
                             val picked = selectedBase == base
@@ -2064,9 +2064,8 @@ private fun OnboardingPage4FirstMission(
         OnboardingEngine.editionCatalog().firstOrNull { it.edition == selectedEdition }?.title ?: "Classic"
     }
     val baseLabel = when (selectedBase) {
-        BaseAppearance.LIGHT -> "Light"
-        BaseAppearance.DARK -> "Dark"
-        BaseAppearance.AMOLED -> "AMOLED"
+        BaseAppearance.WHITE -> "Light"
+        BaseAppearance.AMOLED -> "Dark"
         BaseAppearance.SYSTEM -> "System"
     }
     var editingHabitId by rememberSaveable { mutableStateOf<String?>(null) }

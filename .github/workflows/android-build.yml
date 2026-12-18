@@ -165,8 +165,8 @@ jobs:
           for logp in ("gradle_combined_compile.log", "gradle_unit_tests.log"):
               if os.path.exists(logp):
                   lines = open(logp, encoding="utf-8", errors="ignore").read().splitlines()
-                  tail_lines.append(f"=== {logp} (last 60 lines) ===")
-                  tail_lines.extend(lines[-60:])
+                  tail_lines.append(f"=== {logp} (last 250 lines) ===")
+                  tail_lines.extend(lines[-250:])
           body = {
               "name": "H3-Combined-Report",
               "head_sha": os.environ["GITHUB_SHA"],

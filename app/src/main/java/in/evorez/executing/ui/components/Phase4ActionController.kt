@@ -19,11 +19,14 @@ import kotlin.coroutines.cancellation.CancellationException
 data class Phase4Actions(
     val openQuickLogForHabit: (HabitEntity, String) -> Unit = { _, _ -> },
     val openQuickLogForTracker: (PersonalTrackerEntity, String) -> Unit = { _, _ -> },
-    val incrementHabitQuickly: (Long, String, Double) -> Unit = { _, _, _ -> },
+    val incrementHabitQuickly: (HabitEntity, String, Double) -> Unit = { _, _, _ -> },
     val incrementTrackerQuickly: (Long, String, Double) -> Unit = { _, _, _ -> },
+    val launchFocusForHabit: (HabitEntity, Double) -> Unit = { _, _ -> },
     val openCreateHabitFromTemplate: (String) -> Unit = {},
     val openDayClosing: () -> Unit = {},
+    val dismissSmartNextAction: (String) -> Unit = {},
     val executeSmartNextAction: (SmartNextRecommendation) -> Unit = {},
+    val openSmartNextDetails: (SmartNextRecommendation) -> Unit = {},
     val linkHabitToTracker: (Long, Long, LinkResolutionStrategy, String) -> Unit = { _, _, _, _ -> },
     val unlinkHabitFromTracker: (Long) -> Unit = {},
     val openStreakDetails: () -> Unit = {},
@@ -33,7 +36,7 @@ data class Phase4Actions(
     val savePlannerBlockGuarded: (suspend (PlannerBlockEntity) -> Result<Long>)? = null,
     val linkHabitToTrackerGuarded: (suspend (Long, Long, LinkResolutionStrategy, String) -> Result<Unit>)? = null,
     val featuredBadgeRank: DisciplineRank? = null,
-    val highestEarnedRank: DisciplineRank? = null,
+    val highestEarnedRank: DisciplineRank = DisciplineRank.UNRANKED,
     val isMaxAuraActive: Boolean = false
 )
 
