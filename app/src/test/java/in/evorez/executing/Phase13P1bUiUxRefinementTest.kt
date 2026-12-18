@@ -312,7 +312,7 @@ class Phase13P1bUiUxRefinementTest {
             settings = AppSettings(
                 showSmartNextAction = true,
                 dismissedNextActionDateIso = "2026-12-11",
-                dismissedNextActionKeys = setOf("habit_11")
+                dismissedNextActionKeys = setOf("habit:11")
             )
         )
         assertNull(rec)
@@ -353,7 +353,7 @@ class Phase13P1bUiUxRefinementTest {
     @Test
     fun smartPasteParserExtractsMultilineChecklistItems() {
         val result = SmartPasteParser.parse(
-            rawText = "- Buy groceries\n- Finish P1-B report\n- Hydrate 2L"
+            rawText = "- [ ] Buy groceries\n- [ ] Finish P1-B report\n- [ ] Hydrate 2L"
         )
         assertEquals(SmartPasteDetectedFormat.CHECKLIST, result.detectedFormat)
         assertEquals(3, result.items.size)

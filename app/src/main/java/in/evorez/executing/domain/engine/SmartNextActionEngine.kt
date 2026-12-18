@@ -55,6 +55,7 @@ object SmartNextActionEngine {
 
         val scheduledHabits = HabitScheduleEngine.habitsForDate(habits, todayLogs, today)
         val candidates = mutableListOf<SmartNextRecommendation>()
+        val unbadgedKeys = mutableSetOf<String>()
 
         // 0. Active or paused Focus session (habit-, task-, goal-linked, or unlinked)
         if (settings.activeFocusRunning || settings.activeFocusAccumulatedMs > 0L) {
@@ -141,6 +142,7 @@ object SmartNextActionEngine {
             }
 
             if (reasons.isEmpty()) {
+                unbadgedKeys += "habit:${habit.id}"
                 reasons += habit.category.ifBlank { "Scheduled today" }
             }
 
@@ -187,6 +189,7 @@ object SmartNextActionEngine {
                 score += 150
                 reasons += "Carry-over"
             } else if (reasons.isEmpty()) {
+                unbadgedKeys += "task:${task.id}"
                 reasons += "Priority today"
             }
             candidates += SmartNextRecommendation(
@@ -249,9 +252,7 @@ object SmartNextActionEngine {
         val actionableCount = sorted.count { it.kind != SmartNextKind.DAY_CLOSING }
         return if (actionableCount == 1) {
             sorted.map { rec ->
-                if (rec.kind != SmartNextKind.DAY_CLOSING &&
-                    rec.reasonTag.equals("Scheduled today", ignoreCase = true)
-                ) {
+                if (rec.kind != SmartNextKind.DAY_CLOSING && rec.key in unbadgedKeys) {
                     rec.copy(reasonTag = "One priority remains")
                 } else {
                     rec
