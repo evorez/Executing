@@ -300,7 +300,7 @@ class Phase10SelectiveEncryptionTest {
         // Also check legacy BackupManager compatibility with plaintext records
         val backup = BackupManager.createBackupJson(db, prefs)
         assertThat(BackupManager.validateAndPreview(backup, fixedDate))
-            .isInstanceOf(in.evorez.executing.data.backup.BackupValidationResult.Valid::class.java)
+            .isInstanceOf(`in`.evorez.executing.data.backup.BackupValidationResult.Valid::class.java)
     }
 
     @Test

@@ -406,7 +406,7 @@ class Phase8SecurityRegressionTest {
             highestObservedDate = LocalDate.of(2026, 12, 15)
         )
         assertThat(rollbackOutcome.allowed).isFalse()
-        assertThat(rollbackOutcome.reason).isEqualTo(HabitScheduleEngine.CompletionDateBlockReason.CLOCK_ROLLED_BACK)
+        assertThat(rollbackOutcome.reason).isEqualTo(HabitScheduleEngine.CompletionDateBlockReason.CLOCK_ROLLBACK_DETECTED)
 
         // Direct saveTask cannot pre-complete a future or stale task
         val futureTaskId = repo.saveTask(
