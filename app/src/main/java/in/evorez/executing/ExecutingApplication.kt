@@ -6,7 +6,9 @@ import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
+import `in`.evorez.executing.data.security.SelectiveEncryptionMigrationCoordinator
 import `in`.evorez.executing.platform.notifications.NotificationChannels
+import `in`.evorez.executing.platform.security.SelectiveEncryptionConfig
 import `in`.evorez.executing.widget.LauncherWidgetVisualRenderer
 import `in`.evorez.executing.widget.WidgetRefreshScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -26,10 +28,16 @@ class ExecutingApplication : Application() {
     val pendingRestoreRecovery: Deferred<Boolean> by lazy {
         appScope.async {
             val journalFile = BackupManager.defaultRestoreJournalFile(this@ExecutingApplication)
-            if (!journalFile.exists()) {
+            val deletionFile = BackupManager.pendingDeletionFileFor(journalFile)
+            if (!journalFile.exists() && !deletionFile.exists()) {
                 false
             } else {
-                BackupManager.recoverPendingRestoreIfNeeded(database, preferences, journalFile)
+                BackupManager.recoverPendingRestoreIfNeeded(
+                    db = database,
+                    prefs = preferences,
+                    journalFile = journalFile,
+                    context = this@ExecutingApplication
+                )
             }
         }
     }
@@ -39,6 +47,15 @@ class ExecutingApplication : Application() {
         NotificationChannels.ensureCreated(this)
         appScope.launch {
             pendingRestoreRecovery.await()
+            if (SelectiveEncryptionConfig.ENABLE_SELECTIVE_ENCRYPTION) {
+                val migrationJournal = SelectiveEncryptionMigrationCoordinator.defaultJournalFile(this@ExecutingApplication)
+                if (migrationJournal.exists()) {
+                    SelectiveEncryptionMigrationCoordinator().migratePlaintextRecordsIfEnabled(
+                        db = database,
+                        journalFile = migrationJournal
+                    )
+                }
+            }
             WidgetRefreshScheduler.scheduleNextMidnightRefresh(applicationContext)
         }
     }

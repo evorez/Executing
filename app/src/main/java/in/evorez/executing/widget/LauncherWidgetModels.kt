@@ -2,11 +2,31 @@ package `in`.evorez.executing.widget
 
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetSize
 import `in`.evorez.executing.ui.components.widgets.WidgetOriginTheme
 import kotlinx.serialization.Serializable
+
+object LauncherWidgetPrivacyPolicy {
+    /**
+     * Resolves whether sensitive details (task/habit/goal/focus/tracker labels) must be hidden
+     * on home-screen widgets. App Lock takes precedence over weaker global or per-widget overrides.
+     */
+    fun resolveHideDetails(
+        config: LauncherWidgetConfig,
+        settings: AppSettings
+    ): Boolean {
+        if (settings.appLockEnabled) return true
+        return config.hideSensitiveOverride ?: settings.hideSensitiveWidgets
+    }
+
+    fun resolveJournalHideDetails(
+        config: LauncherWidgetConfig,
+        settings: AppSettings
+    ): Boolean = resolveHideDetails(config, settings) || !settings.canShowJournalPreviews()
+}
 
 @Serializable
 enum class LauncherWidgetSizeTier(
@@ -355,7 +375,8 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.WIDE_4X1,
                 LauncherWidgetSizeTier.STANDARD_4X2
             ),
-            isRecommended = true
+            isRecommended = true,
+            supportsPrivacyOverride = true
         ),
         UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE to LauncherWidgetSpec(
             kind = UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
@@ -400,7 +421,8 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.WIDE_4X1,
                 LauncherWidgetSizeTier.STANDARD_4X2
             ),
-            isRecommended = true
+            isRecommended = true,
+            supportsPrivacyOverride = true
         ),
         UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY to LauncherWidgetSpec(
             kind = UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
@@ -458,7 +480,8 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.SQUARE_2X2,
                 LauncherWidgetSizeTier.WIDE_4X1,
                 LauncherWidgetSizeTier.STANDARD_4X2
-            )
+            ),
+            supportsPrivacyOverride = true
         ),
         UniversalWidgetKind.MOCHI_DAILY_PROGRESS to LauncherWidgetSpec(
             kind = UniversalWidgetKind.MOCHI_DAILY_PROGRESS,
@@ -471,7 +494,8 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.SQUARE_2X2,
                 LauncherWidgetSizeTier.WIDE_4X1,
                 LauncherWidgetSizeTier.STANDARD_4X2
-            )
+            ),
+            supportsPrivacyOverride = true
         ),
         UniversalWidgetKind.MOCHI_HYDRATION_PULSE to LauncherWidgetSpec(
             kind = UniversalWidgetKind.MOCHI_HYDRATION_PULSE,
@@ -486,7 +510,8 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.STANDARD_4X2
             ),
             isRecommended = true,
-            supportsTrackerPicker = true
+            supportsTrackerPicker = true,
+            supportsPrivacyOverride = true
         ),
         UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS to LauncherWidgetSpec(
             kind = UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS,
@@ -528,7 +553,8 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.SQUARE_2X2,
                 LauncherWidgetSizeTier.WIDE_4X1,
                 LauncherWidgetSizeTier.STANDARD_4X2
-            )
+            ),
+            supportsPrivacyOverride = true
         ),
         UniversalWidgetKind.VERTEX_WEEK_STRIP to LauncherWidgetSpec(
             kind = UniversalWidgetKind.VERTEX_WEEK_STRIP,
@@ -552,7 +578,8 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.SQUARE_2X2,
                 LauncherWidgetSizeTier.WIDE_4X1,
                 LauncherWidgetSizeTier.STANDARD_4X2
-            )
+            ),
+            supportsPrivacyOverride = true
         ),
         UniversalWidgetKind.NEON_TELEMETRY_STACK to LauncherWidgetSpec(
             kind = UniversalWidgetKind.NEON_TELEMETRY_STACK,
@@ -613,7 +640,8 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.SQUARE_2X2,
                 LauncherWidgetSizeTier.WIDE_4X1,
                 LauncherWidgetSizeTier.STANDARD_4X2
-            )
+            ),
+            supportsPrivacyOverride = true
         ),
         UniversalWidgetKind.CLASSIC_QUICK_ACTIONS to LauncherWidgetSpec(
             kind = UniversalWidgetKind.CLASSIC_QUICK_ACTIONS,

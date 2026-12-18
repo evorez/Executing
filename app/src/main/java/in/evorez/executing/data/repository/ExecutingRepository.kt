@@ -18,6 +18,7 @@ import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.templates.TemplateHabitItem
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
@@ -47,7 +48,10 @@ import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
@@ -116,7 +120,8 @@ data class SmartPasteUndoOutcome(
 
 class ExecutingRepository(
     private val db: ExecutingDatabase,
-    private val clock: ExecutingClock = SystemExecutingClock
+    private val clock: ExecutingClock = SystemExecutingClock,
+    private val fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector()
 ) {
 
     private val habitDao = db.habitDao()
@@ -135,28 +140,44 @@ class ExecutingRepository(
 
     // --- Habits ---
     fun observeActiveHabits(): Flow<List<HabitEntity>> = habitDao.observeActiveHabits()
+        .map { list -> list.map(fieldProtector::unprotectHabit) }
+        .flowOn(Dispatchers.Default)
     fun observeArchivedHabits(): Flow<List<HabitEntity>> = habitDao.observeArchivedHabits()
+        .map { list -> list.map(fieldProtector::unprotectHabit) }
+        .flowOn(Dispatchers.Default)
     fun observeAllHabits(): Flow<List<HabitEntity>> = habitDao.observeAllHabits()
+        .map { list -> list.map(fieldProtector::unprotectHabit) }
+        .flowOn(Dispatchers.Default)
     fun observeHabit(id: Long): Flow<HabitEntity?> = habitDao.observeHabit(id)
+        .map { it?.let(fieldProtector::unprotectHabit) }
+        .flowOn(Dispatchers.Default)
     fun observeLogsForDate(dateIso: String): Flow<List<HabitLogEntity>> = habitLogDao.observeLogsForDate(dateIso)
+        .map { list -> list.map(fieldProtector::unprotectHabitLog) }
+        .flowOn(Dispatchers.Default)
     fun observeLogsForHabit(habitId: Long): Flow<List<HabitLogEntity>> = habitLogDao.observeLogsForHabit(habitId)
+        .map { list -> list.map(fieldProtector::unprotectHabitLog) }
+        .flowOn(Dispatchers.Default)
     fun observeAllLogs(): Flow<List<HabitLogEntity>> = habitLogDao.observeAllLogs()
+        .map { list -> list.map(fieldProtector::unprotectHabitLog) }
+        .flowOn(Dispatchers.Default)
 
     suspend fun saveHabit(
         habit: HabitEntity,
         syncTrackerOnNewLinkDateIso: String? = null,
         waterCupSizeMl: Int = 250
     ): Long {
-        val normalizedReminder = normalizeHabitForSave(habit)
-        val savedId = if (normalizedReminder.id == 0L) {
+        val normalized = normalizeHabitForSave(habit)
+        val savedId = if (normalized.id == 0L) {
             val nextOrder = habitDao.getActiveHabits().size
-            habitDao.insert(normalizedReminder.copy(sortOrder = nextOrder))
+            insertHabitProtected(normalized.copy(sortOrder = nextOrder))
         } else {
-            habitDao.update(normalizedReminder)
-            normalizedReminder.id
+            val existingRaw = habitDao.getHabit(normalized.id)
+            val protectedHabit = fieldProtector.protectHabit(normalized, existingRaw = existingRaw)
+            habitDao.update(protectedHabit)
+            protectedHabit.id
         }
-        val trackerId = normalizedReminder.linkedTrackerId
-        if (normalizedReminder.id == 0L && trackerId != null && !syncTrackerOnNewLinkDateIso.isNullOrBlank()) {
+        val trackerId = normalized.linkedTrackerId
+        if (normalized.id == 0L && trackerId != null && !syncTrackerOnNewLinkDateIso.isNullOrBlank()) {
             val savedHabit = habitDao.getHabit(savedId)
             val parsedDate = runCatching { LocalDate.parse(syncTrackerOnNewLinkDateIso) }.getOrNull()
             if (savedHabit != null && parsedDate != null &&
@@ -198,7 +219,12 @@ class ExecutingRepository(
     }
 
     suspend fun toggleHabitTopThree(habit: HabitEntity) {
-        habitDao.update(habit.copy(isTopThree = !habit.isTopThree))
+        val existingRaw = if (habit.id != 0L) habitDao.getHabit(habit.id) else null
+        val safeHabit = fieldProtector.protectHabit(
+            habit.copy(isTopThree = !habit.isTopThree),
+            existingRaw = existingRaw
+        )
+        habitDao.update(safeHabit)
     }
 
     suspend fun rolloverOnceTasks(taskIds: List<Long>, targetDateIso: String) {
@@ -214,7 +240,7 @@ class ExecutingRepository(
 
     suspend fun duplicateHabit(habit: HabitEntity): Long {
         val nextOrder = habitDao.getActiveHabits().size
-        return habitDao.insert(
+        return insertHabitProtected(
             habit.copy(
                 id = 0,
                 name = "${habit.name} (Copy)",
@@ -222,6 +248,61 @@ class ExecutingRepository(
                 createdAtMillis = System.currentTimeMillis()
             )
         )
+    }
+
+    private suspend fun insertHabitProtected(habit: HabitEntity): Long {
+        if (!fieldProtector.isEncryptionEnabled) {
+            return habitDao.insert(habit)
+        }
+        return db.withTransaction {
+            val newId = habitDao.insert(habit.copy(notes = "", description = ""))
+            habitDao.update(fieldProtector.protectHabit(habit.copy(id = newId)))
+            newId
+        }
+    }
+
+    private suspend fun insertGoalProtected(goal: GoalEntity): Long {
+        if (!fieldProtector.isEncryptionEnabled) {
+            return goalDao.insertGoal(goal)
+        }
+        val newId = goalDao.insertGoal(goal.copy(notes = "", description = ""))
+        goalDao.updateGoal(fieldProtector.protectGoal(goal.copy(id = newId)))
+        return newId
+    }
+
+    private suspend fun insertTaskProtected(task: TaskEntity): Long {
+        if (!fieldProtector.isEncryptionEnabled) {
+            return taskDao.insert(task)
+        }
+        return db.withTransaction {
+            val newId = taskDao.insert(task.copy(notes = ""))
+            taskDao.update(fieldProtector.protectTask(task.copy(id = newId)))
+            newId
+        }
+    }
+
+    private suspend fun insertPlannerBlockProtected(block: PlannerBlockEntity): Long {
+        if (!fieldProtector.isEncryptionEnabled) {
+            return plannerDao.insert(block)
+        }
+        return db.withTransaction {
+            val newId = plannerDao.insert(block.copy(notes = ""))
+            plannerDao.update(fieldProtector.protectPlannerBlock(block.copy(id = newId)))
+            newId
+        }
+    }
+
+    private suspend fun insertJournalProtected(entry: JournalEntryEntity): Long {
+        if (!fieldProtector.isEncryptionEnabled) {
+            return journalDao.upsert(entry)
+        }
+        return db.withTransaction {
+            val newId = journalDao.upsert(
+                entry.copy(title = "", content = "", tagsCsv = "", promptUsed = null)
+            )
+            journalDao.upsert(fieldProtector.protectJournalEntry(entry.copy(id = newId)))
+            newId
+        }
     }
 
     suspend fun setHabitArchived(habitId: Long, archived: Boolean) = habitDao.setArchived(habitId, archived)
@@ -366,15 +447,19 @@ class ExecutingRepository(
         if (state == HabitDayState.PENDING && note.isBlank() && existing?.note.isNullOrBlank()) {
             habitLogDao.deleteForHabitOnDate(habit.id, dateIso)
         } else {
+            val rawNote = if (note.isNotBlank()) note else existing?.note.orEmpty()
             habitLogDao.upsert(
-                HabitLogEntity(
-                    id = existing?.id ?: 0,
-                    habitId = habit.id,
-                    dateIso = dateIso,
-                    state = state,
-                    recordedValue = sanitized,
-                    note = note.ifBlank { existing?.note.orEmpty() },
-                    updatedAtMillis = clock.nowMillis()
+                fieldProtector.protectHabitLog(
+                    HabitLogEntity(
+                        id = existing?.id ?: 0,
+                        habitId = habit.id,
+                        dateIso = dateIso,
+                        state = state,
+                        recordedValue = sanitized,
+                        note = rawNote,
+                        updatedAtMillis = clock.nowMillis()
+                    ),
+                    existingRaw = if (note.isBlank()) existing else null
                 )
             )
         }
@@ -741,13 +826,21 @@ class ExecutingRepository(
 
     // --- Goals & Milestones ---
     fun observeActiveGoals(): Flow<List<GoalWithMilestones>> = goalDao.observeActiveGoalsWithMilestones()
+        .map { list -> list.map { it.copy(goal = fieldProtector.unprotectGoal(it.goal)) } }
+        .flowOn(Dispatchers.Default)
     fun observeGoal(id: Long): Flow<GoalWithMilestones?> = goalDao.observeGoalWithMilestones(id)
+        .map { gm -> gm?.copy(goal = fieldProtector.unprotectGoal(gm.goal)) }
+        .flowOn(Dispatchers.Default)
 
     suspend fun saveGoal(goal: GoalEntity, milestoneTitles: List<String>? = null): Long {
         return db.withTransaction {
-            val gid = if (goal.id == 0L) goalDao.insertGoal(goal) else {
-                goalDao.updateGoal(goal)
-                goal.id
+            val gid = if (goal.id == 0L) {
+                insertGoalProtected(goal)
+            } else {
+                val existingRaw = goalDao.getGoal(goal.id)
+                val protectedGoal = fieldProtector.protectGoal(goal, existingRaw = existingRaw)
+                goalDao.updateGoal(protectedGoal)
+                protectedGoal.id
             }
             if (milestoneTitles != null && goal.id == 0L) {
                 val items = milestoneTitles.filter { it.isNotBlank() }.mapIndexed { idx, t ->
@@ -773,15 +866,39 @@ class ExecutingRepository(
 
     // --- Tasks & Top 3 Priorities ---
     fun observeTasksForDate(dateIso: String): Flow<List<TaskEntity>> = taskDao.observeTasksForDate(dateIso)
+        .map { list -> list.map(fieldProtector::unprotectTask) }
+        .flowOn(Dispatchers.Default)
     fun observeUnfinishedPastTasks(todayIso: String): Flow<List<TaskEntity>> = taskDao.observeUnfinishedPastTasks(todayIso)
+        .map { list -> list.map(fieldProtector::unprotectTask) }
+        .flowOn(Dispatchers.Default)
     fun observeAllTasks(): Flow<List<TaskEntity>> = taskDao.observeAllTasks()
+        .map { list -> list.map(fieldProtector::unprotectTask) }
+        .flowOn(Dispatchers.Default)
 
-    suspend fun saveTask(task: TaskEntity): Long {
-        return if (task.id == 0L) {
-            taskDao.insert(task)
+    suspend fun saveTask(task: TaskEntity, highestObservedDate: LocalDate? = null): Long {
+        val existing = if (task.id != 0L) taskDao.getTask(task.id) else null
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(
+            dateIso = task.dateIso,
+            today = clock.today(),
+            highestObservedDate = highestObservedDate
+        )
+        val guardedTask = if (
+            task.isCompleted &&
+            (existing == null || !existing.isCompleted || existing.dateIso != task.dateIso) &&
+            !eligibility.allowed
+        ) {
+            task.copy(
+                isCompleted = existing?.isCompleted ?: false,
+                completedAtMillis = existing?.completedAtMillis
+            )
         } else {
-            taskDao.update(task)
-            task.id
+            task
+        }
+        return if (guardedTask.id == 0L) {
+            insertTaskProtected(guardedTask)
+        } else {
+            taskDao.update(fieldProtector.protectTask(guardedTask, existingRaw = existing))
+            guardedTask.id
         }
     }
 
@@ -795,13 +912,16 @@ class ExecutingRepository(
             highestObservedDate = highestObservedDate
         )
         if (!eligibility.allowed) return eligibility
+        val existingRaw = if (task.id != 0L) taskDao.getTask(task.id) else null
         val next = !task.isCompleted
-        taskDao.update(
+        val safeTask = fieldProtector.protectTask(
             task.copy(
                 isCompleted = next,
                 completedAtMillis = if (next) clock.nowMillis() else null
-            )
+            ),
+            existingRaw = existingRaw
         )
+        taskDao.update(safeTask)
         return eligibility
     }
 
@@ -825,26 +945,66 @@ class ExecutingRepository(
 
     // --- Planner Blocks ---
     fun observeBlocksForDate(dateIso: String): Flow<List<PlannerBlockEntity>> = plannerDao.observeBlocksForDate(dateIso)
+        .map { list -> list.map(fieldProtector::unprotectPlannerBlock) }
+        .flowOn(Dispatchers.Default)
     fun observeBlocksBetween(startIso: String, endIso: String): Flow<List<PlannerBlockEntity>> =
         plannerDao.observeBlocksBetween(startIso, endIso)
+            .map { list -> list.map(fieldProtector::unprotectPlannerBlock) }
+            .flowOn(Dispatchers.Default)
     fun observeAllBlocks(): Flow<List<PlannerBlockEntity>> = plannerDao.observeAllBlocks()
+        .map { list -> list.map(fieldProtector::unprotectPlannerBlock) }
+        .flowOn(Dispatchers.Default)
 
-    suspend fun savePlannerBlock(block: PlannerBlockEntity): Long {
-        return if (block.id == 0L) {
-            plannerDao.insert(block)
+    suspend fun savePlannerBlock(
+        block: PlannerBlockEntity,
+        highestObservedDate: LocalDate? = null
+    ): Long {
+        val existing = if (block.id != 0L) plannerDao.getBlock(block.id) else null
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(
+            dateIso = block.dateIso,
+            today = clock.today(),
+            highestObservedDate = highestObservedDate
+        )
+        val guardedBlock = if (
+            block.isCompleted &&
+            (existing == null || !existing.isCompleted || existing.dateIso != block.dateIso) &&
+            !eligibility.allowed
+        ) {
+            block.copy(isCompleted = existing?.isCompleted ?: false)
         } else {
-            plannerDao.update(block)
-            block.id
+            block
+        }
+        return if (guardedBlock.id == 0L) {
+            insertPlannerBlockProtected(guardedBlock)
+        } else {
+            plannerDao.update(fieldProtector.protectPlannerBlock(guardedBlock, existingRaw = existing))
+            guardedBlock.id
         }
     }
     suspend fun deletePlannerBlock(id: Long) = plannerDao.delete(id)
 
-    suspend fun togglePlannerBlock(block: PlannerBlockEntity): Boolean {
-        val parsed = runCatching { LocalDate.parse(block.dateIso) }.getOrNull() ?: return false
-        if (parsed.isAfter(clock.today())) return false
-        plannerDao.update(block.copy(isCompleted = !block.isCompleted))
-        return true
+    suspend fun togglePlannerBlockGuarded(
+        block: PlannerBlockEntity,
+        highestObservedDate: LocalDate? = null
+    ): HabitScheduleEngine.CompletionEligibility {
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(
+            dateIso = block.dateIso,
+            today = clock.today(),
+            highestObservedDate = highestObservedDate
+        )
+        if (!eligibility.allowed) return eligibility
+        val existingRaw = if (block.id != 0L) plannerDao.getBlock(block.id) else null
+        plannerDao.update(
+            fieldProtector.protectPlannerBlock(
+                block.copy(isCompleted = !block.isCompleted),
+                existingRaw = existingRaw
+            )
+        )
+        return eligibility
     }
+
+    suspend fun togglePlannerBlock(block: PlannerBlockEntity): Boolean =
+        togglePlannerBlockGuarded(block).allowed
 
     /**
      * Explicit Day Closing rollover: moves only user-selected unfinished ONCE habits and Tasks
@@ -951,10 +1111,20 @@ class ExecutingRepository(
 
     // --- Journal & Daily Debrief ---
     fun observeAllJournalEntries(): Flow<List<JournalEntryEntity>> = journalDao.observeAllEntries()
+        .map { list -> list.map(fieldProtector::unprotectJournalEntry) }
+        .flowOn(Dispatchers.Default)
     fun observeJournalForDate(dateIso: String): Flow<List<JournalEntryEntity>> = journalDao.observeEntriesForDate(dateIso)
+        .map { list -> list.map(fieldProtector::unprotectJournalEntry) }
+        .flowOn(Dispatchers.Default)
 
     suspend fun saveJournalEntry(entry: JournalEntryEntity): Long {
-        return journalDao.upsert(entry.copy(updatedAtMillis = System.currentTimeMillis()))
+        val updated = entry.copy(updatedAtMillis = System.currentTimeMillis())
+        return if (updated.id == 0L) {
+            insertJournalProtected(updated)
+        } else {
+            val existingRaw = journalDao.getEntry(updated.id)
+            journalDao.upsert(fieldProtector.protectJournalEntry(updated, existingRaw = existingRaw))
+        }
     }
 
     suspend fun saveDailyDebrief(
@@ -972,20 +1142,23 @@ class ExecutingRepository(
             if (improveTomorrow.isNotBlank()) appendLine("What I will improve tomorrow:\n$improveTomorrow")
         }.trim()
         val existing = journalDao.getDebriefForDate(dateIso)
-        return journalDao.upsert(
-            JournalEntryEntity(
-                id = existing?.id ?: 0,
-                dateIso = dateIso,
-                title = "Daily Debrief · $dateIso",
-                content = body,
-                style = JournalStyle.DAILY_REFLECTION,
-                tagsCsv = "debrief",
-                moodLevel = moodLevel,
-                isDailyDebrief = true,
-                createdAtMillis = existing?.createdAtMillis ?: System.currentTimeMillis(),
-                updatedAtMillis = System.currentTimeMillis()
-            )
+        val rawEntry = JournalEntryEntity(
+            id = existing?.id ?: 0,
+            dateIso = dateIso,
+            title = "Daily Debrief · $dateIso",
+            content = body,
+            style = JournalStyle.DAILY_REFLECTION,
+            tagsCsv = "debrief",
+            moodLevel = moodLevel,
+            isDailyDebrief = true,
+            createdAtMillis = existing?.createdAtMillis ?: System.currentTimeMillis(),
+            updatedAtMillis = System.currentTimeMillis()
         )
+        return if (rawEntry.id == 0L) {
+            insertJournalProtected(rawEntry)
+        } else {
+            journalDao.upsert(fieldProtector.protectJournalEntry(rawEntry, existingRaw = existing))
+        }
     }
 
     suspend fun deleteJournalEntry(id: Long) = journalDao.delete(id)
@@ -994,7 +1167,11 @@ class ExecutingRepository(
     fun observeAllTrackers(): Flow<List<PersonalTrackerEntity>> = trackerDao.observeAllTrackers()
     fun observeEnabledTrackers(): Flow<List<PersonalTrackerEntity>> = trackerDao.observeEnabledTrackers()
     fun observeTrackerLogsForDate(dateIso: String): Flow<List<TrackerLogEntity>> = trackerDao.observeLogsForDate(dateIso)
+        .map { list -> list.map(fieldProtector::unprotectTrackerLog) }
+        .flowOn(Dispatchers.Default)
     fun observeAllTrackerLogs(): Flow<List<TrackerLogEntity>> = trackerDao.observeAllTrackerLogs()
+        .map { list -> list.map(fieldProtector::unprotectTrackerLog) }
+        .flowOn(Dispatchers.Default)
 
     suspend fun setTrackerEnabled(tracker: PersonalTrackerEntity, enabled: Boolean) {
         trackerDao.updateTracker(tracker.copy(isEnabled = enabled))
@@ -1133,14 +1310,18 @@ class ExecutingRepository(
         if (clampedValue <= 0.0 && note.isBlank() && prevTrackerLog?.note.isNullOrBlank()) {
             trackerDao.deleteLog(tracker.id, dateIso)
         } else {
+            val rawNote = if (note.isNotBlank()) note else prevTrackerLog?.note.orEmpty()
             trackerDao.upsertLog(
-                TrackerLogEntity(
-                    id = prevTrackerLog?.id ?: 0,
-                    trackerId = tracker.id,
-                    dateIso = dateIso,
-                    value = clampedValue,
-                    note = note.ifBlank { prevTrackerLog?.note.orEmpty() },
-                    updatedAtMillis = clock.nowMillis()
+                fieldProtector.protectTrackerLog(
+                    TrackerLogEntity(
+                        id = prevTrackerLog?.id ?: 0,
+                        trackerId = tracker.id,
+                        dateIso = dateIso,
+                        value = clampedValue,
+                        note = rawNote,
+                        updatedAtMillis = clock.nowMillis()
+                    ),
+                    existingRaw = if (note.isBlank()) prevTrackerLog else null
                 )
             )
         }
@@ -1463,6 +1644,11 @@ class ExecutingRepository(
         if (cleanEntries.isEmpty()) {
             return SmartPasteBatchOutcome.InvalidInput("No tasks selected to import")
         }
+        if (cleanEntries.size > SmartPasteParser.MAX_PARSED_ITEMS) {
+            return SmartPasteBatchOutcome.InvalidInput(
+                "Smart Paste batch exceeds the ${SmartPasteParser.MAX_PARSED_ITEMS}-item limit"
+            )
+        }
 
         val cleanCategory = bulkSettings.category.trim().ifBlank { "General" }
         val effectiveReminderTime = if (bulkSettings.reminderMode != ReminderMode.NONE) {
@@ -1628,7 +1814,7 @@ class ExecutingRepository(
                     if (existing != null) {
                         routineHabitIds += existing.id
                     } else {
-                        val hid = habitDao.insert(
+                        val hid = insertHabitProtected(
                             HabitEntity(
                                 name = item.name,
                                 description = item.description,
@@ -1732,9 +1918,14 @@ class ExecutingRepository(
 
     // --- Reviews ---
     fun observeAllReviews(): Flow<List<ReviewRecordEntity>> = reviewDao.observeAllReviews()
+        .map { list -> list.map(fieldProtector::unprotectReviewRecord) }
+        .flowOn(Dispatchers.Default)
     suspend fun getReview(periodKey: String, reviewType: String): ReviewRecordEntity? =
-        reviewDao.getReview(periodKey, reviewType)
-    suspend fun saveReview(review: ReviewRecordEntity): Long = reviewDao.upsert(review)
+        reviewDao.getReview(periodKey, reviewType)?.let(fieldProtector::unprotectReviewRecord)
+    suspend fun saveReview(review: ReviewRecordEntity): Long {
+        val existingRaw = if (review.id != 0L) reviewDao.getReview(review.periodKey, review.reviewType) else null
+        return reviewDao.upsert(fieldProtector.protectReviewRecord(review, existingRaw = existingRaw))
+    }
 
     // --- Rewards & Entitlements (Project Legacy Phase 03) ---
     fun observeRewardRecords(): Flow<List<RewardRecordEntity>> = rewardDao.observeAllRewards()

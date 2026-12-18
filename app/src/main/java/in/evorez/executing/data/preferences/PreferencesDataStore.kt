@@ -192,7 +192,8 @@ data class AppSettings(
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
     val cloudSyncUri: String = "",
-    val lastCloudSyncAtMillis: Long = 0L
+    val lastCloudSyncAtMillis: Long = 0L,
+    val lastLocalBackupAtMillis: Long = 0L
 ) {
     fun resolvedFirstDayOfWeek(locale: java.util.Locale = java.util.Locale.getDefault()): java.time.DayOfWeek = when (weekStartDay) {
         1 -> java.time.DayOfWeek.MONDAY
@@ -325,6 +326,7 @@ class PreferencesRepository(private val context: Context) {
         val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
         val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
         val LAST_CLOUD_SYNC_MS = longPreferencesKey("last_cloud_sync_ms")
+        val LAST_LOCAL_BACKUP_MS = longPreferencesKey("last_local_backup_ms")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -488,7 +490,8 @@ class PreferencesRepository(private val context: Context) {
             activeFocusSessionAnchorMs = p[Keys.AF_SESSION_ANCHOR_MS] ?: 0L,
             cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
-            lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L
+            lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L,
+            lastLocalBackupAtMillis = p[Keys.LAST_LOCAL_BACKUP_MS] ?: 0L
         )
     }
 
@@ -673,6 +676,13 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
         p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis
+        p[Keys.LAST_LOCAL_BACKUP_MS] = s.lastLocalBackupAtMillis
+    }
+
+    suspend fun recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) {
+        context.executingDataStore.edit { p ->
+            p[Keys.LAST_LOCAL_BACKUP_MS] = millis
+        }
     }
 
     suspend fun markRanksCelebrated(rankIds: Set<String>) {

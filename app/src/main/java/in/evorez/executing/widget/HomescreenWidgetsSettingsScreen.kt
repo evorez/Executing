@@ -172,7 +172,11 @@ fun HomescreenWidgetsSettingsScreen(
                         Button(
                             onClick = {
                                 AppLockManager.suppressNextRelockForSystemActivity()
-                                context.startActivity(ExecutingWidgetConfigureActivity.createBrowseIntent(context))
+                                runCatching {
+                                    context.startActivity(ExecutingWidgetConfigureActivity.createBrowseIntent(context))
+                                }.onFailure {
+                                    AppLockManager.clearSuppressRelock()
+                                }
                             },
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -241,9 +245,13 @@ fun HomescreenWidgetsSettingsScreen(
                         settings = settings,
                         onEdit = {
                             AppLockManager.suppressNextRelockForSystemActivity()
-                            context.startActivity(
-                                ExecutingWidgetConfigureActivity.createReconfigureIntent(context, info.appWidgetId)
-                            )
+                            runCatching {
+                                context.startActivity(
+                                    ExecutingWidgetConfigureActivity.createReconfigureIntent(context, info.appWidgetId)
+                                )
+                            }.onFailure {
+                                AppLockManager.clearSuppressRelock()
+                            }
                         },
                         onPinCopy = {
                             val status = requestPinConfiguredLauncherWidget(context, info.config)

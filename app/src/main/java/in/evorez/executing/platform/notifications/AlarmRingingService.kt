@@ -18,6 +18,7 @@ import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.widget.WidgetRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,7 @@ class AlarmRingingService : Service() {
         const val EXTRA_TITLE = "extra_alarm_title"
         const val EXTRA_TIME_LABEL = "extra_alarm_time_label"
         const val EXTRA_DATE_ISO = "extra_alarm_date_iso"
+        internal const val EXTRA_AUTH_GRANT = "extra_alarm_auth_grant"
 
         private const val ALARM_NOTIF_ID = 98_201
         private const val MAX_RING_MS = 3 * 60 * 1000L
@@ -105,18 +107,27 @@ class AlarmRingingService : Service() {
             }
             ACTION_COMPLETE_ALARM -> {
                 val payload = currentPayload ?: extractPayload(intent)
+                val authGrant = intent.getStringExtra(EXTRA_AUTH_GRANT)
                 scope.launch(Dispatchers.IO) {
+                    var blockedByAppLock = false
                     if (payload != null && payload.habitId > 0L) {
                         runCatching {
                             val db = ExecutingDatabase.getInstance(applicationContext)
                             val prefs = PreferencesRepository(applicationContext)
                             val snapshot = prefs.getSnapshot()
+                            val targetDateIso = payload.dateIso.ifBlank { LocalDate.now().toString() }
+                            val isAuthorized = !snapshot.appLockEnabled ||
+                                AppLockManager.consumeOneTimeAlarmGrant(authGrant, payload.habitId, targetDateIso) ||
+                                AppLockManager.isUnlocked.value
+                            if (!isAuthorized) {
+                                blockedByAppLock = true
+                                return@runCatching
+                            }
                             val highest = snapshot.streakHighestObservedDateIso
                                 .takeIf { it.isNotBlank() }
                                 ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
                             val habit = db.habitDao().getHabit(payload.habitId)
                             if (habit != null) {
-                                val targetDateIso = payload.dateIso.ifBlank { LocalDate.now().toString() }
                                 val outcome = ExecutingRepository(db).setHabitExplicitStateGuarded(
                                     habitId = habit.id,
                                     dateIso = targetDateIso,
@@ -132,7 +143,18 @@ class AlarmRingingService : Service() {
                             WidgetRefresher.refreshAll(applicationContext)
                         }
                     }
-                    stopRingingAndFinish(reschedule = true)
+                    if (blockedByAppLock && payload != null) {
+                        val unlockIntent = Intent(applicationContext, AlarmActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                            putExtra(EXTRA_HABIT_ID, payload.habitId)
+                            putExtra(EXTRA_TITLE, payload.title)
+                            putExtra(EXTRA_TIME_LABEL, payload.timeLabel)
+                            putExtra(EXTRA_DATE_ISO, payload.dateIso)
+                        }
+                        runCatching { applicationContext.startActivity(unlockIntent) }
+                    } else {
+                        stopRingingAndFinish(reschedule = true)
+                    }
                 }
                 return START_NOT_STICKY
             }
@@ -146,11 +168,18 @@ class AlarmRingingService : Service() {
                 currentPayload = payload
                 _activeAlarm.value = payload
                 scope.launch {
-                    val hideContent = runCatching {
-                        PreferencesRepository(applicationContext).getSnapshot().hideNotificationContent
-                    }.getOrDefault(false)
+                    val snapshot = runCatching {
+                        PreferencesRepository(applicationContext).getSnapshot()
+                    }.getOrNull()
+                    val hideContent = (snapshot?.hideNotificationContent == true) ||
+                        (snapshot?.appLockEnabled == true)
+                    val allowQuickComplete = snapshot?.appLockEnabled != true
                     NotificationChannels.ensureCreated(applicationContext)
-                    val notif = buildAlarmNotification(payload, hideContent)
+                    val notif = buildAlarmNotification(
+                        payload = payload,
+                        hideContent = hideContent,
+                        allowQuickComplete = allowQuickComplete
+                    )
                     startForeground(ALARM_NOTIF_ID, notif)
                     startAudioAndVibration()
                     autoStopJob?.cancel()
@@ -175,7 +204,8 @@ class AlarmRingingService : Service() {
 
     private fun buildAlarmNotification(
         payload: ActiveAlarmPayload,
-        hideContent: Boolean
+        hideContent: Boolean,
+        allowQuickComplete: Boolean
     ): android.app.Notification {
         val fullScreenIntent = Intent(this, AlarmActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
@@ -234,16 +264,21 @@ class AlarmRingingService : Service() {
 
         val builder = NotificationCompat.Builder(this, NotificationChannels.ALARM_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_executing)
-            .setContentTitle(payload.title)
-            .setContentText(displayBody)
+            .setContentTitle(if (hideContent) "EXECUTING Alarm" else payload.title)
+            .setContentText(if (hideContent) "Scheduled task alarm" else displayBody)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(fullScreenPi)
             .setFullScreenIntent(fullScreenPi, true)
-            .addAction(0, "Mark Done", donePi)
-            .addAction(0, "Snooze 10m", snoozePi)
+
+        if (allowQuickComplete) {
+            builder.addAction(0, "Mark Done", donePi)
+        } else {
+            builder.addAction(0, "Unlock & Complete", fullScreenPi)
+        }
+        builder.addAction(0, "Snooze 10m", snoozePi)
             .addAction(0, "Stop", stopPi)
 
         if (hideContent) {

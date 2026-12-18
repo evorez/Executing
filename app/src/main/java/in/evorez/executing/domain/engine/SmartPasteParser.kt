@@ -52,10 +52,15 @@ data class SmartPasteParseResult(
     val detectedFormat: SmartPasteDetectedFormat,
     val completedSourceCount: Int,
     val internalDuplicateCount: Int,
-    val ignoredLinesCount: Int
+    val ignoredLinesCount: Int,
+    val limitExceededMessage: String? = null
 )
 
 object SmartPasteParser {
+
+    const val MAX_INPUT_CHARS: Int = 200_000
+    const val MAX_PARSED_ITEMS: Int = 1_000
+    const val MAX_SAVED_STATE_CHARS: Int = 32_768
 
     private val markdownHeadingRegex = Regex("^\\s{0,3}#{1,6}(?:\\s+.*)?$")
     private val decorativeSeparatorRegex = Regex("^[\\s\\-=*_~•·─━═┌┐└┘│|+─]+$")
@@ -119,10 +124,29 @@ object SmartPasteParser {
                 ignoredLinesCount = 0
             )
         }
+        if (rawText.length > MAX_INPUT_CHARS) {
+            return SmartPasteParseResult(
+                items = emptyList(),
+                detectedFormat = SmartPasteDetectedFormat.EMPTY,
+                completedSourceCount = 0,
+                internalDuplicateCount = 0,
+                ignoredLinesCount = 0,
+                limitExceededMessage = "Input is ${rawText.length} characters (limit is $MAX_INPUT_CHARS). Please split your paste into smaller batches — nothing was truncated."
+            )
+        }
 
         val normalizedInput = rawText.replace("\r\n", "\n").replace('\r', '\n')
         var ignoredCount = 0
         val rawUnits = ArrayList<StrippedLine>()
+        var itemLimitExceeded = false
+        fun addUnit(unit: StrippedLine): Boolean {
+            if (rawUnits.size >= MAX_PARSED_ITEMS) {
+                itemLimitExceeded = true
+                return false
+            }
+            rawUnits.add(unit)
+            return true
+        }
 
         var sawChecklist = false
         var sawStructured = false
@@ -146,7 +170,7 @@ object SmartPasteParser {
                         .joinToString(" ")
                         .trim()
                     if (merged.isNotBlank()) {
-                        rawUnits.add(StrippedLine(merged, wasCompleted = false, kind = LineKind.PLAIN))
+                        if (!addUnit(StrippedLine(merged, wasCompleted = false, kind = LineKind.PLAIN))) break
                     }
                 }
             }
@@ -167,7 +191,7 @@ object SmartPasteParser {
                     }
                     val stripped = stripStructuralPrefix(trimmed)
                     if (stripped.text.isNotBlank()) {
-                        rawUnits.add(stripped)
+                        if (!addUnit(stripped)) break
                     }
                 }
             }
@@ -181,14 +205,14 @@ object SmartPasteParser {
                     }
                     val stripped = stripStructuralPrefix(line)
                     if (stripped.text.isNotBlank()) {
-                        rawUnits.add(stripped)
+                        if (!addUnit(stripped)) break
                     }
                 }
             }
 
             SmartPasteSeparatorMode.COMMAS -> {
                 val lines = normalizedInput.split('\n')
-                for (line in lines) {
+                outerComma@ for (line in lines) {
                     if (shouldIgnoreLine(line)) {
                         if (line.isNotBlank()) ignoredCount++
                         continue
@@ -197,13 +221,13 @@ object SmartPasteParser {
                     if (stripped.text.isBlank()) continue
                     if (stripped.kind != LineKind.PLAIN) {
                         // Protect structured list items from comma splitting
-                        rawUnits.add(stripped)
+                        if (!addUnit(stripped)) break@outerComma
                     } else {
                         val parts = splitProtected(stripped.text, ',')
                         for (part in parts) {
                             val cleanPart = stripStructuralPrefix(part).text.trim()
                             if (cleanPart.isNotBlank()) {
-                                rawUnits.add(StrippedLine(cleanPart, stripped.wasCompleted, LineKind.PLAIN))
+                                if (!addUnit(StrippedLine(cleanPart, stripped.wasCompleted, LineKind.PLAIN))) break@outerComma
                             }
                         }
                     }
@@ -212,7 +236,7 @@ object SmartPasteParser {
 
             SmartPasteSeparatorMode.SEMICOLONS -> {
                 val lines = normalizedInput.split('\n')
-                for (line in lines) {
+                outerSemi@ for (line in lines) {
                     if (shouldIgnoreLine(line)) {
                         if (line.isNotBlank()) ignoredCount++
                         continue
@@ -220,13 +244,13 @@ object SmartPasteParser {
                     val stripped = stripStructuralPrefix(line)
                     if (stripped.text.isBlank()) continue
                     if (stripped.kind != LineKind.PLAIN) {
-                        rawUnits.add(stripped)
+                        if (!addUnit(stripped)) break@outerSemi
                     } else {
                         val parts = splitProtected(stripped.text, ';')
                         for (part in parts) {
                             val cleanPart = stripStructuralPrefix(part).text.trim()
                             if (cleanPart.isNotBlank()) {
-                                rawUnits.add(StrippedLine(cleanPart, stripped.wasCompleted, LineKind.PLAIN))
+                                if (!addUnit(StrippedLine(cleanPart, stripped.wasCompleted, LineKind.PLAIN))) break@outerSemi
                             }
                         }
                     }
@@ -236,7 +260,7 @@ object SmartPasteParser {
             SmartPasteSeparatorMode.AUTO_DETECT -> {
                 val lines = normalizedInput.split('\n')
                 var plainLineCount = 0
-                for (line in lines) {
+                outerAuto@ for (line in lines) {
                     if (shouldIgnoreLine(line)) {
                         if (line.isNotBlank()) ignoredCount++
                         continue
@@ -246,11 +270,11 @@ object SmartPasteParser {
                     when (stripped.kind) {
                         LineKind.CHECKLIST -> {
                             sawChecklist = true
-                            rawUnits.add(stripped)
+                            if (!addUnit(stripped)) break@outerAuto
                         }
                         LineKind.STRUCTURED -> {
                             sawStructured = true
-                            rawUnits.add(stripped)
+                            if (!addUnit(stripped)) break@outerAuto
                         }
                         LineKind.PLAIN -> {
                             plainLineCount++
@@ -266,11 +290,11 @@ object SmartPasteParser {
                                         for (cp in commaParts) {
                                             val t = cp.trim()
                                             if (t.isNotBlank()) {
-                                                rawUnits.add(StrippedLine(t, sub.wasCompleted, LineKind.PLAIN))
+                                                if (!addUnit(StrippedLine(t, sub.wasCompleted, LineKind.PLAIN))) break@outerAuto
                                             }
                                         }
                                     } else if (sub.text.isNotBlank()) {
-                                        rawUnits.add(StrippedLine(sub.text, sub.wasCompleted, LineKind.PLAIN))
+                                        if (!addUnit(StrippedLine(sub.text, sub.wasCompleted, LineKind.PLAIN))) break@outerAuto
                                     }
                                 }
                             } else {
@@ -280,11 +304,11 @@ object SmartPasteParser {
                                     for (cp in commaParts) {
                                         val sub = stripStructuralPrefix(cp)
                                         if (sub.text.isNotBlank()) {
-                                            rawUnits.add(StrippedLine(sub.text, stripped.wasCompleted || sub.wasCompleted, LineKind.PLAIN))
+                                            if (!addUnit(StrippedLine(sub.text, stripped.wasCompleted || sub.wasCompleted, LineKind.PLAIN))) break@outerAuto
                                         }
                                     }
                                 } else {
-                                    rawUnits.add(stripped)
+                                    if (!addUnit(stripped)) break@outerAuto
                                 }
                             }
                         }
@@ -294,6 +318,17 @@ object SmartPasteParser {
                     sawMultiLinePlain = true
                 }
             }
+        }
+
+        if (itemLimitExceeded) {
+            return SmartPasteParseResult(
+                items = emptyList(),
+                detectedFormat = SmartPasteDetectedFormat.EMPTY,
+                completedSourceCount = 0,
+                internalDuplicateCount = 0,
+                ignoredLinesCount = ignoredCount,
+                limitExceededMessage = "More than $MAX_PARSED_ITEMS items detected (max $MAX_PARSED_ITEMS per batch). Please split your paste — nothing was truncated or discarded."
+            )
         }
 
         val seenNormalized = HashSet<String>(rawUnits.size)
@@ -583,5 +618,27 @@ object SmartPasteParser {
         }
         result.add(token.toString().trim())
         return result.filter { it.isNotEmpty() }
+    }
+}
+
+/**
+ * Coordinates generation-tagged asynchronous Smart Paste parses so out-of-order background
+ * completions from rapid typing or separator changes can never overwrite newer UI state.
+ */
+object SmartPasteParseGuard {
+    fun shouldAcceptResult(
+        requestGeneration: Long,
+        latestGeneration: Long,
+        requestRawText: String,
+        currentRawText: String,
+        requestSeparatorMode: SmartPasteSeparatorMode,
+        currentSeparatorMode: SmartPasteSeparatorMode,
+        requestCustomSeparator: String,
+        currentCustomSeparator: String
+    ): Boolean {
+        if (requestGeneration != latestGeneration) return false
+        return requestRawText == currentRawText &&
+            requestSeparatorMode == currentSeparatorMode &&
+            requestCustomSeparator == currentCustomSeparator
     }
 }

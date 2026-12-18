@@ -660,7 +660,6 @@ fun OnboardingScreen(
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                 !NotificationChannels.hasPostNotificationsPermission(context)
                             ) {
-                                AppLockManager.suppressNextRelockForSystemActivity()
                                 val launched = runCatching {
                                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                     true

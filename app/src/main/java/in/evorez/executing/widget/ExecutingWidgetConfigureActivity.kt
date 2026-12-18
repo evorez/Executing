@@ -85,7 +85,9 @@ import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.platform.security.AppLockAuthErrorKind
 import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.platform.security.DeviceCredentialStatus
 import `in`.evorez.executing.ui.components.executingWordmark
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import `in`.evorez.executing.ui.theme.ExecutingRadii
@@ -102,11 +104,24 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
 
     private var appWidgetId: Int = AppWidgetManager.INVALID_APPWIDGET_ID
     private var lockError by mutableStateOf<String?>(null)
-    private var latestAppLockEnabled: Boolean = false
+    private var latestAppLockEnabled: Boolean? = null
+    private var credentialStatus by mutableStateOf(DeviceCredentialStatus.AVAILABLE)
 
     override fun onStart() {
         super.onStart()
         AppLockManager.clearSuppressRelock()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        credentialStatus = AppLockManager.checkDeviceCredentialStatus(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            AppLockManager.onActivityWindowFocusGained()
+        }
     }
 
     override fun onStop() {
@@ -114,7 +129,7 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
         if (!isFinishing) {
             AppLockManager.onActivityStopped(
                 isChangingConfigurations = isChangingConfigurations,
-                appLockEnabled = latestAppLockEnabled
+                appLockEnabled = latestAppLockEnabled ?: true
             )
         }
     }
@@ -123,13 +138,20 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
         AppLockManager.authenticate(
             activity = this,
             onSuccess = { lockError = null },
-            onError = { msg -> lockError = msg }
+            onError = { msg -> lockError = msg },
+            onErrorDetailed = { kind, msg ->
+                lockError = msg
+                if (kind == AppLockAuthErrorKind.CREDENTIAL_REMOVED) {
+                    credentialStatus = DeviceCredentialStatus.CREDENTIAL_REMOVED
+                }
+            }
         )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        credentialStatus = AppLockManager.checkDeviceCredentialStatus(this)
 
         appWidgetId = intent?.extras?.getInt(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
@@ -172,8 +194,12 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
         val prefsRepo = PreferencesRepository(applicationContext)
 
         setContent {
+            val scope = rememberCoroutineScope()
             val loadedSettings by produceState<AppSettings?>(initialValue = null) {
-                value = prefsRepo.getSnapshot().also { latestAppLockEnabled = it.appLockEnabled }
+                prefsRepo.settingsFlow.collect { s ->
+                    latestAppLockEnabled = s.appLockEnabled
+                    value = s
+                }
             }
             val isUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
 
@@ -187,12 +213,21 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
                 return@setContent
             }
 
-            LaunchedEffect(settings.appLockEnabled, isUnlocked) {
+            LaunchedEffect(settings.appLockEnabled) {
+                latestAppLockEnabled = settings.appLockEnabled
+                AppLockManager.applySecureWindowFlag(window, settings.appLockEnabled)
+            }
+
+            LaunchedEffect(settings.appLockEnabled, isUnlocked, credentialStatus) {
                 if (!settings.appLockEnabled) {
                     AppLockManager.unlock()
                     lockError = null
                 } else if (!isUnlocked) {
-                    promptUnlock()
+                    if (credentialStatus != DeviceCredentialStatus.CREDENTIAL_REMOVED) {
+                        promptUnlock()
+                    } else {
+                        lockError = "No screen lock is configured on this device. Set up a screen lock in Android Settings or disable App Lock to recover access."
+                    }
                 }
             }
 
@@ -219,6 +254,7 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
             ExecutingTheme(settings = settings) {
                 val colors = ExecutingTheme.colors
                 if (!canAccessWorkspace) {
+                    val credentialRemoved = credentialStatus == DeviceCredentialStatus.CREDENTIAL_REMOVED
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -248,15 +284,34 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
                                 ) {
                                     Text("Cancel")
                                 }
-                                Button(
-                                    onClick = { promptUnlock() },
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.accent,
-                                        contentColor = colors.onAccent
-                                    )
-                                ) {
-                                    Text("Unlock")
+                                if (!credentialRemoved) {
+                                    Button(
+                                        onClick = { promptUnlock() },
+                                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.accent,
+                                            contentColor = colors.onAccent
+                                        )
+                                    ) {
+                                        Text("Unlock")
+                                    }
+                                } else {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                prefsRepo.update { it.copy(appLockEnabled = false) }
+                                                AppLockManager.unlock()
+                                                lockError = null
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = colors.accent,
+                                            contentColor = colors.onAccent
+                                        )
+                                    ) {
+                                        Text("Disable App Lock")
+                                    }
                                 }
                             }
                         }
@@ -1462,6 +1517,14 @@ private fun WidgetDetailCustomizationScreen(
 
                     if (spec.supportsPrivacyOverride) {
                         Text("Sensitivity Override", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        if (settings.appLockEnabled) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "App Lock is active: widget details stay masked on the home screen while locked.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
                         Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),

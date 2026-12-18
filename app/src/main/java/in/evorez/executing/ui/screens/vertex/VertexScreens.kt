@@ -166,6 +166,8 @@ import `in`.evorez.executing.domain.model.HapticIntensity
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.platform.security.findFragmentActivity
 import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
@@ -3997,6 +3999,8 @@ private fun VertexPrivacySecurityScreen(
 ) {
     val palette = LocalVertexColors.current
     val context = LocalContext.current
+    val activity = remember(context) { context.findFragmentActivity() }
+    var lockStatusMessage by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -4012,8 +4016,24 @@ private fun VertexPrivacySecurityScreen(
                         title = "App Lock",
                         subtitle = "Protect your Executing data",
                         checked = settings.appLockEnabled,
-                        onCheckedChange = { v -> onUpdateSettings { it.copy(appLockEnabled = v) } }
+                        onCheckedChange = { enable ->
+                            AppLockManager.requestAppLockToggle(
+                                context = context,
+                                activity = activity,
+                                desiredEnabled = enable,
+                                onUpdateSettings = onUpdateSettings,
+                                onStatusMessage = { lockStatusMessage = it }
+                            )
+                        }
                     )
+                    if (lockStatusMessage != null) {
+                        Text(
+                            text = lockStatusMessage!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ExecutingTheme.colors.warning,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                        )
+                    }
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
                     VertexSwitchRow(
                         icon = Icons.Outlined.VisibilityOff,

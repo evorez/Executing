@@ -4,6 +4,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Display
 import android.view.WindowManager
 import androidx.activity.SystemBarStyle
@@ -14,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -22,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import `in`.evorez.executing.platform.security.AppLockAuthErrorKind
 import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.platform.security.DeviceCredentialStatus
 import `in`.evorez.executing.ui.ExecutingViewModel
 import `in`.evorez.executing.ui.components.executingWordmark
 import `in`.evorez.executing.ui.navigation.ExecutingAppShell
@@ -46,6 +51,7 @@ class MainActivity : FragmentActivity() {
     private val viewModel: ExecutingViewModel by viewModels()
     private var lockError by mutableStateOf<String?>(null)
     private var deepLinkRouteState by mutableStateOf<String?>(null)
+    private var credentialStatus by mutableStateOf(DeviceCredentialStatus.AVAILABLE)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,8 +60,12 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         requestHighestRefreshRate()
+        credentialStatus = AppLockManager.checkDeviceCredentialStatus(this)
 
         deepLinkRouteState = intent?.getStringExtra("navigate_to")
+        intent?.getStringExtra(EXTRA_LOCK_PROMPT_REASON)?.takeIf { it.isNotBlank() }?.let {
+            lockError = it
+        }
 
         setContent {
             val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
@@ -71,12 +81,20 @@ class MainActivity : FragmentActivity() {
                 return@setContent
             }
 
-            LaunchedEffect(settings.appLockEnabled, isUnlocked) {
+            LaunchedEffect(settings.appLockEnabled) {
+                AppLockManager.applySecureWindowFlag(window, settings.appLockEnabled)
+            }
+
+            LaunchedEffect(settings.appLockEnabled, isUnlocked, credentialStatus) {
                 if (!settings.appLockEnabled) {
                     AppLockManager.unlock()
                     lockError = null
                 } else if (!isUnlocked) {
-                    promptUnlock()
+                    if (credentialStatus != DeviceCredentialStatus.CREDENTIAL_REMOVED) {
+                        promptUnlock()
+                    } else {
+                        lockError = "No screen lock is configured on this device. Set up a screen lock in Android Settings or disable App Lock to recover access."
+                    }
                 }
             }
 
@@ -96,6 +114,7 @@ class MainActivity : FragmentActivity() {
                 }
 
                 if (settings.appLockEnabled && !isUnlocked) {
+                    val credentialRemoved = credentialStatus == DeviceCredentialStatus.CREDENTIAL_REMOVED
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -118,12 +137,41 @@ class MainActivity : FragmentActivity() {
                                 color = colors.textSecondary
                             )
                             Spacer(modifier = Modifier.height(6.dp))
-                            Button(
-                                onClick = { promptUnlock() },
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                            ) {
-                                Text("Unlock")
+                            if (!credentialRemoved) {
+                                Button(
+                                    onClick = { promptUnlock() },
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                                ) {
+                                    Text("Unlock")
+                                }
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            AppLockManager.suppressNextRelockForSystemActivity()
+                                            runCatching {
+                                                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                                            }.onFailure {
+                                                AppLockManager.clearSuppressRelock()
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                                    ) {
+                                        Text("Screen Lock Settings")
+                                    }
+                                    Button(
+                                        onClick = {
+                                            viewModel.updateSettings { it.copy(appLockEnabled = false) }
+                                            AppLockManager.unlock()
+                                            lockError = null
+                                        },
+                                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                                    ) {
+                                        Text("Disable App Lock")
+                                    }
+                                }
                             }
                         }
                     }
@@ -145,12 +193,28 @@ class MainActivity : FragmentActivity() {
         if (!route.isNullOrBlank()) {
             deepLinkRouteState = route
         }
+        val reason = intent.getStringExtra(EXTRA_LOCK_PROMPT_REASON)
+        if (!reason.isNullOrBlank() && !AppLockManager.isUnlocked.value) {
+            lockError = reason
+        }
     }
 
     override fun onStart() {
         super.onStart()
         AppLockManager.clearSuppressRelock()
         requestHighestRefreshRate()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        credentialStatus = AppLockManager.checkDeviceCredentialStatus(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            AppLockManager.onActivityWindowFocusGained()
+        }
     }
 
     override fun onStop() {
@@ -169,8 +233,18 @@ class MainActivity : FragmentActivity() {
             },
             onError = { msg ->
                 lockError = msg
+            },
+            onErrorDetailed = { kind, msg ->
+                lockError = msg
+                if (kind == AppLockAuthErrorKind.CREDENTIAL_REMOVED) {
+                    credentialStatus = DeviceCredentialStatus.CREDENTIAL_REMOVED
+                }
             }
         )
+    }
+
+    companion object {
+        const val EXTRA_LOCK_PROMPT_REASON = "lock_prompt_reason"
     }
 
     @Suppress("DEPRECATION")

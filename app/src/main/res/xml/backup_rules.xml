@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <include domain="database" path="." />
-    <include domain="sharedpref" path="." />
-    <include domain="file" path="datastore/" />
+    <!--
+        Exclude device-bound databases, DataStore preferences (App Lock, cloud sync URIs,
+        reward/watermark state), widget SharedPreferences, and app-private files from
+        uncontrolled Android Auto Backup. Explicit user-initiated JSON export/import
+        in Backup & Data Settings remains fully available.
+    -->
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="file" path="." />
+    <exclude domain="root" path="." />
 </full-backup-content>

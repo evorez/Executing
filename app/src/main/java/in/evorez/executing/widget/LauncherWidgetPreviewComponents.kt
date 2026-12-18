@@ -88,7 +88,7 @@ fun LauncherWidgetComposePreview(
         sizeTier == LauncherWidgetSizeTier.TALL_2X4 ||
         sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4
     val spec = LauncherWidgetMetadata.specFor(config.kind)
-    val hideSensitive = config.hideSensitiveOverride ?: settings.hideSensitiveWidgets
+    val hideSensitive = LauncherWidgetPrivacyPolicy.resolveHideDetails(config, settings)
     val showSecondary = config.showSecondaryInfo && !config.minimalMode
     val centered = spec.supportsAlignment &&
         LauncherWidgetContentAlignment.fromKey(config.contentAlignment) == LauncherWidgetContentAlignment.CENTER
@@ -194,6 +194,7 @@ fun LauncherWidgetComposePreview(
                         palette = palette,
                         sizeTier = sizeTier,
                         sample = sample,
+                        hideSensitive = hideSensitive,
                         isCompact = isCompactContent,
                         showSecondary = showSecondary,
                         centered = centered
@@ -207,6 +208,7 @@ fun LauncherWidgetComposePreview(
                         palette = palette,
                         sizeTier = sizeTier,
                         sample = sample,
+                        hideSensitive = hideSensitive,
                         isCompact = isCompactContent,
                         showSecondary = showSecondary,
                         centered = centered
@@ -217,6 +219,7 @@ fun LauncherWidgetComposePreview(
                         sizeTier = sizeTier,
                         trackerOption = LauncherTrackerOption.fromKey(config.selectedTrackerKey),
                         sample = sample,
+                        hideSensitive = hideSensitive,
                         showSecondary = showSecondary
                     )
 
@@ -283,7 +286,7 @@ fun LauncherWidgetComposePreview(
                     UniversalWidgetKind.JOURNAL_REFLECTION -> PreviewJournalIntention(
                         palette = palette,
                         sizeTier = sizeTier,
-                        hideSensitive = hideSensitive || !settings.canShowJournalPreviews(),
+                        hideSensitive = LauncherWidgetPrivacyPolicy.resolveJournalHideDetails(config, settings),
                         isIntention = config.kind == UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
                         showSecondary = showSecondary,
                         centered = centered
@@ -674,11 +677,17 @@ private fun PreviewFocusWidget(
     palette: LauncherWidgetPalette,
     sizeTier: LauncherWidgetSizeTier,
     sample: LauncherWidgetPreviewSamples.SyntheticPreviewState,
+    hideSensitive: Boolean,
     isCompact: Boolean,
     showSecondary: Boolean,
     centered: Boolean
 ) {
     val colAlign = if (centered) Alignment.CenterHorizontally else Alignment.Start
+    val focusSubline = if (hideSensitive) {
+        if (sample.focusRunning) "Focus Active" else "Focus Timer"
+    } else {
+        sample.focusLabel
+    }
     when (sizeTier) {
         LauncherWidgetSizeTier.COMPACT_2X1 -> {
             Row(
@@ -696,7 +705,7 @@ private fun PreviewFocusWidget(
                     )
                     if (showSecondary) {
                         Text(
-                            text = sample.focusLabel,
+                            text = focusSubline,
                             fontSize = 10.sp,
                             color = palette.textSecondary,
                             maxLines = 1,
@@ -736,7 +745,7 @@ private fun PreviewFocusWidget(
                     )
                     if (showSecondary) {
                         Text(
-                            text = sample.focusLabel,
+                            text = focusSubline,
                             fontSize = 11.sp,
                             color = palette.textSecondary,
                             maxLines = 1,
@@ -799,7 +808,7 @@ private fun PreviewFocusWidget(
                     )
                     if (showSecondary) {
                         Text(
-                            text = sample.focusLabel,
+                            text = focusSubline,
                             fontSize = 11.sp,
                             color = palette.textSecondary,
                             maxLines = 1,
@@ -823,6 +832,7 @@ private fun PreviewDailyProgress(
     palette: LauncherWidgetPalette,
     sizeTier: LauncherWidgetSizeTier,
     sample: LauncherWidgetPreviewSamples.SyntheticPreviewState,
+    hideSensitive: Boolean,
     isCompact: Boolean,
     showSecondary: Boolean,
     centered: Boolean
@@ -903,7 +913,7 @@ private fun PreviewDailyProgress(
                     if (showSecondary) {
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Next: ${sample.nextActionLabel}",
+                            text = if (hideSensitive) "${sample.remainingCount} items remaining" else "Next: ${sample.nextActionLabel}",
                             fontSize = 11.sp,
                             color = palette.textSecondary,
                             maxLines = 1,
@@ -922,8 +932,38 @@ private fun PreviewTrackerWidget(
     sizeTier: LauncherWidgetSizeTier,
     trackerOption: LauncherTrackerOption,
     sample: LauncherWidgetPreviewSamples.SyntheticPreviewState,
+    hideSensitive: Boolean,
     showSecondary: Boolean
 ) {
+    if (hideSensitive && trackerOption != LauncherTrackerOption.WATER) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(palette.innerRadiusDp.dp))
+                .background(palette.surfaceColor)
+                .padding(10.dp),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Column {
+                Text(
+                    text = trackerOption.label,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                    maxLines = 1
+                )
+                if (showSecondary) {
+                    Text(
+                        text = "Details masked • Tap to view",
+                        fontSize = 10.sp,
+                        color = palette.textSecondary,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        return
+    }
     val (headline, subline, fraction) = when (trackerOption) {
         LauncherTrackerOption.WATER -> Triple(
             "${sample.hydrationCount * sample.cupSizeMl} ml",

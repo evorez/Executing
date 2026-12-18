@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.navigation
 
 import androidx.compose.ui.graphics.vector.ImageVector
+import java.time.LocalDate
 
 enum class PrimaryTab(
     val route: String,
@@ -45,4 +46,66 @@ object Routes {
     const val PRIVACY_SECURITY = "privacy_security"
     const val ABOUT = "about"
     const val LICENSES = "licenses"
+}
+
+sealed interface ValidatedDeepLink {
+    data class Static(val route: String) : ValidatedDeepLink
+    data class Calendar(val dateIso: String?) : ValidatedDeepLink
+    data class Trackers(val trackerKey: String?) : ValidatedDeepLink
+    data class GoalDetail(val goalId: Long) : ValidatedDeepLink
+}
+
+object DeepLinkValidator {
+    private val TRACKER_KEY_REGEX = Regex("^[a-z0-9_]{1,48}$")
+    private val MIN_CALENDAR_DATE = LocalDate.of(2000, 1, 1)
+    private val MAX_CALENDAR_DATE = LocalDate.of(2100, 12, 31)
+
+    private val ALLOWED_STATIC_ROUTES = setOf(
+        "insights/score",
+        "insights/week",
+        "insights/month",
+        "tasks",
+        "focus",
+        "add_task",
+        "journal",
+        "daily_debrief",
+        "goals",
+        "ranks_rewards",
+        "streak_details"
+    )
+
+    fun sanitizeCalendarDateIso(rawDate: String?): String? {
+        val trimmed = rawDate?.trim()?.takeIf { it.length in 8..10 } ?: return null
+        val parsed = runCatching { LocalDate.parse(trimmed) }.getOrNull() ?: return null
+        if (parsed.isBefore(MIN_CALENDAR_DATE) || parsed.isAfter(MAX_CALENDAR_DATE)) return null
+        return parsed.toString()
+    }
+
+    fun sanitizeTrackerKey(rawKey: String?): String? {
+        val trimmed = rawKey?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return trimmed.takeIf { TRACKER_KEY_REGEX.matches(it) }
+    }
+
+    fun sanitizeGoalId(rawId: String?): Long? {
+        val id = rawId?.trim()?.toLongOrNull() ?: return null
+        return id.takeIf { it > 0L }
+    }
+
+    fun parseRoute(rawRoute: String?): ValidatedDeepLink? {
+        val route = rawRoute?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return when {
+            route in ALLOWED_STATIC_ROUTES -> ValidatedDeepLink.Static(route)
+            route == "calendar" -> ValidatedDeepLink.Calendar(null)
+            route.startsWith("calendar/") ->
+                ValidatedDeepLink.Calendar(sanitizeCalendarDateIso(route.removePrefix("calendar/")))
+            route == "trackers" -> ValidatedDeepLink.Trackers(null)
+            route.startsWith("trackers/") ->
+                ValidatedDeepLink.Trackers(sanitizeTrackerKey(route.removePrefix("trackers/")))
+            route.startsWith("goal_detail/") -> {
+                val goalId = sanitizeGoalId(route.removePrefix("goal_detail/"))
+                if (goalId != null) ValidatedDeepLink.GoalDetail(goalId) else ValidatedDeepLink.Static("goals")
+            }
+            else -> null
+        }
+    }
 }

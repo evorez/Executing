@@ -200,6 +200,30 @@ object LauncherWidgetBindingStore {
         return current
     }
 
+    fun clearSensitiveSelections(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        prefs.all.forEach { (key, value) ->
+            if (key.startsWith(KEY_CONFIG_PREFIX) && value is String) {
+                val cfg = runCatching { json.decodeFromString<LauncherWidgetConfig>(value) }.getOrNull()
+                if (cfg != null && (cfg.selectedGoalId != null || cfg.selectedTrackerKey != null)) {
+                    editor.putString(
+                        key,
+                        json.encodeToString(
+                            cfg.copy(selectedGoalId = null, selectedTrackerKey = null).normalized()
+                        )
+                    )
+                }
+            }
+        }
+        editor.remove(KEY_PENDING_KIND)
+            .remove(KEY_PENDING_THEME)
+            .remove(KEY_PENDING_CONFIG)
+            .remove(KEY_PENDING_AT)
+            .remove(KEY_FAVORITE_KINDS)
+            .apply()
+    }
+
     fun resolveEditionForBinding(
         themeKey: String?,
         kind: UniversalWidgetKind,

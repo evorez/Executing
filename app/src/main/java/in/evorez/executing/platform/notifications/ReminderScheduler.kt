@@ -27,6 +27,7 @@ import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.widget.WidgetRefreshScheduler
 import `in`.evorez.executing.widget.WidgetRefresher
 import kotlinx.coroutines.CoroutineScope
@@ -410,6 +411,18 @@ object ReminderScheduler {
         }
     }
 
+    fun cancelAll(context: Context) {
+        runCatching { cancelAllScheduledAlarms(context) }
+        runCatching {
+            context.getSharedPreferences(PREFS_SCHEDULED, Context.MODE_PRIVATE)
+                .edit()
+                .clear()
+                .apply()
+        }
+        runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK_SYNC_NAME) }
+        runCatching { NotificationManagerCompat.from(context).cancelAll() }
+    }
+
     private fun cancelAllScheduledAlarms(context: Context) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val prefs = context.getSharedPreferences(PREFS_SCHEDULED, Context.MODE_PRIVATE)
@@ -536,19 +549,20 @@ class ReminderReceiver : BroadcastReceiver() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
 
+                val hideDetails = settings.hideNotificationContent || settings.appLockEnabled
                 val notifId = (type.hashCode() * 31) + entityId.toInt()
                 val soundUri = NotificationChannels.reminderSoundUri(context)
                 val builder = NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(R.drawable.ic_stat_executing)
-                    .setContentTitle(rawTitle)
-                    .setContentText(rawBody)
+                    .setContentTitle(if (hideDetails) "EXECUTING" else rawTitle)
+                    .setContentText(if (hideDetails) "Scheduled reminder" else rawBody)
                     .setSound(soundUri)
                     .setContentIntent(openPi)
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
 
-                if (settings.hideNotificationContent) {
+                if (hideDetails) {
                     val publicNotif = NotificationCompat.Builder(context, channelId)
                         .setSmallIcon(R.drawable.ic_stat_executing)
                         .setContentTitle("EXECUTING")
@@ -562,18 +576,32 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
 
                 if (type == ReminderScheduler.TYPE_HABIT && entityId > 0) {
-                    val completeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
-                        action = NotificationActionReceiver.ACTION_COMPLETE_HABIT
-                        putExtra(NotificationActionReceiver.EXTRA_HABIT_ID, entityId)
-                        putExtra(NotificationActionReceiver.EXTRA_NOTIF_ID, notifId)
+                    if (!settings.appLockEnabled) {
+                        val completeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+                            action = NotificationActionReceiver.ACTION_COMPLETE_HABIT
+                            putExtra(NotificationActionReceiver.EXTRA_HABIT_ID, entityId)
+                            putExtra(NotificationActionReceiver.EXTRA_NOTIF_ID, notifId)
+                        }
+                        val completePi = PendingIntent.getBroadcast(
+                            context,
+                            (400_000 + entityId).toInt(),
+                            completeIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        builder.addAction(0, "Complete", completePi)
+                    } else {
+                        val unlockToCompleteIntent = Intent(context, MainActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            putExtra("navigate_to", "tasks")
+                        }
+                        val unlockPi = PendingIntent.getActivity(
+                            context,
+                            (400_000 + entityId).toInt(),
+                            unlockToCompleteIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        builder.addAction(0, "Unlock & Complete", unlockPi)
                     }
-                    val completePi = PendingIntent.getBroadcast(
-                        context,
-                        (400_000 + entityId).toInt(),
-                        completeIntent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
-                    builder.addAction(0, "Complete", completePi)
 
                     val snoozeIntent = Intent(context, NotificationActionReceiver::class.java).apply {
                         action = NotificationActionReceiver.ACTION_SNOOZE
@@ -623,9 +651,6 @@ class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
         val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, -1)
-        if (notifId != -1) {
-            NotificationManagerCompat.from(context).cancel(notifId)
-        }
 
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -636,6 +661,36 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             val db = ExecutingDatabase.getInstance(context)
                             val prefs = PreferencesRepository(context)
                             val snapshot = prefs.getSnapshot()
+                            if (snapshot.appLockEnabled && !AppLockManager.isUnlocked.value) {
+                                // Keep notification visible with clear unlock feedback instead of silently dismissing.
+                                val unlockIntent = Intent(context, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                    putExtra("navigate_to", "tasks")
+                                    putExtra(MainActivity.EXTRA_LOCK_PROMPT_REASON, "Unlock EXECUTING to complete scheduled tasks.")
+                                }
+                                val unlockPi = PendingIntent.getActivity(
+                                    context,
+                                    (400_000 + habitId).toInt(),
+                                    unlockIntent,
+                                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                )
+                                val channelId = NotificationChannels.habitChannelId(snapshot.notificationImportance)
+                                val feedbackNotif = NotificationCompat.Builder(context, channelId)
+                                    .setSmallIcon(R.drawable.ic_stat_executing)
+                                    .setContentTitle("EXECUTING Locked")
+                                    .setContentText("Unlock EXECUTING to complete this task.")
+                                    .setContentIntent(unlockPi)
+                                    .setAutoCancel(true)
+                                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                                    .build()
+                                if (notifId != -1) {
+                                    NotificationManagerCompat.from(context).notify(notifId, feedbackNotif)
+                                }
+                                return@launch
+                            }
+                            if (notifId != -1) {
+                                NotificationManagerCompat.from(context).cancel(notifId)
+                            }
                             val highest = snapshot.streakHighestObservedDateIso
                                 .takeIf { it.isNotBlank() }
                                 ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
@@ -681,8 +736,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
 
 class BootTimezoneReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val action = intent.action ?: return
-        if (action !in ALLOWED_ACTIONS) return
+        if (!isSupportedAction(intent.action)) return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -690,19 +744,24 @@ class BootTimezoneReceiver : BroadcastReceiver() {
                 WidgetRefresher.refreshAll(context)
                 WidgetRefreshScheduler.scheduleNextMidnightRefresh(context, forceReplace = true)
             } finally {
-                pendingResult.finish()
+                pendingResult?.finish()
             }
         }
     }
 
     companion object {
+        private const val ACTION_EXACT_ALARM_PERMISSION_CHANGED =
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
         private val ALLOWED_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
-            Intent.ACTION_LOCKED_BOOT_COMPLETED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             Intent.ACTION_DATE_CHANGED,
-            Intent.ACTION_MY_PACKAGE_REPLACED
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            ACTION_EXACT_ALARM_PERMISSION_CHANGED
         )
+
+        internal fun isSupportedAction(action: String?): Boolean =
+            action != null && action in ALLOWED_ACTIONS
     }
 }

@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import `in`.evorez.executing.ExecutingApplication
+import `in`.evorez.executing.data.backup.BackupInputFormat
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupPreview
 import `in`.evorez.executing.data.backup.BackupValidationResult
@@ -73,6 +74,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import `in`.evorez.executing.platform.focus.FocusForegroundService
+import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import `in`.evorez.executing.ui.screens.onboarding.OnboardingHabitPreset
 import `in`.evorez.executing.widget.WidgetRefresher
@@ -184,6 +186,17 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _rankingState = MutableStateFlow(DisciplineRankingState())
     val rankingState: StateFlow<DisciplineRankingState> = _rankingState.asStateFlow()
+
+    /**
+     * In-memory ViewModel-scoped Smart Paste draft so up to 200k-char inputs and 1,000-item
+     * previews survive configuration changes without entering Android's Binder-limited SavedState.
+     */
+    private val _smartPasteDraft = MutableStateFlow<SmartPasteDraft?>(null)
+    val smartPasteDraft: StateFlow<SmartPasteDraft?> = _smartPasteDraft.asStateFlow()
+
+    fun updateSmartPasteDraft(draft: SmartPasteDraft?) {
+        _smartPasteDraft.value = draft
+    }
 
     val rewardRecords: StateFlow<List<RewardRecordEntity>> = repo.observeRewardRecords()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -858,8 +871,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- Tasks & Planner ---
     fun saveTask(task: TaskEntity) {
+        val highest = currentHighestObservedDate()
         viewModelScope.launch {
-            repo.saveTask(task)
+            repo.saveTask(task, highestObservedDate = highest)
             refreshPlatform()
         }
     }
@@ -899,12 +913,22 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun togglePlannerBlock(block: PlannerBlockEntity) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(block.dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
         val key = "block_toggle_${block.id}"
         if (!activeActionKeys.add(key)) return
         viewModelScope.launch {
             try {
                 mutationMutex.withLock {
-                    if (repo.togglePlannerBlock(block)) {
+                    val outcome = repo.togglePlannerBlockGuarded(block, highest)
+                    if (!outcome.allowed) {
+                        emitBlockReason(outcome.reason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
                         refreshPlatform()
                         _undoEvents.tryEmit(
                             PendingUndoAction(
@@ -980,8 +1004,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun savePlannerBlock(block: PlannerBlockEntity) {
+        val highest = currentHighestObservedDate()
         viewModelScope.launch {
-            repo.savePlannerBlock(block)
+            repo.savePlannerBlock(block, highestObservedDate = highest)
             refreshPlatform()
         }
     }
@@ -1474,6 +1499,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                             entries = entries,
                             bulkSettings = bulkSettings
                         )
+                        _smartPasteDraft.value = null
                         _messages.tryEmit("Template \"${templateName.trim()}\" saved")
                         onCompleted(true, null)
                         return@withLock
@@ -1499,6 +1525,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
                     when (outcome) {
                         is SmartPasteBatchOutcome.Success -> {
+                            _smartPasteDraft.value = null
                             refreshPlatform()
                             val count = outcome.insertedHabits.size
                             val confirmMsg = if (count == 1) "1 task added successfully" else "$count tasks added successfully"
@@ -1558,12 +1585,37 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         BackupManager.createBackupJson(db, prefs)
     }
 
+    suspend fun buildEncryptedBackup(passwordChars: CharArray): String = withContext(Dispatchers.Default) {
+        app.pendingRestoreRecovery.await()
+        BackupManager.createEncryptedBackup(
+            db = db,
+            prefs = prefs,
+            passwordChars = passwordChars
+        )
+    }
+
+    suspend fun recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        prefs.recordLocalBackupTimestamp(millis)
+    }
+
     suspend fun buildCsvExport(): String = withContext(Dispatchers.IO) {
         app.pendingRestoreRecovery.await()
         CsvExporter.exportHabitsAndLogsCsv(db)
     }
 
+    fun inspectBackupFormat(rawText: String): BackupInputFormat = BackupManager.inspectBackupFormat(rawText)
+
     fun validateBackup(rawJson: String): BackupValidationResult = BackupManager.validateAndPreview(rawJson)
+
+    suspend fun validateEncryptedBackup(
+        rawEnvelopeText: String,
+        passwordChars: CharArray
+    ): Result<BackupValidationResult.Valid> = withContext(Dispatchers.Default) {
+        BackupManager.validateAndDecryptEncryptedBackup(
+            rawEnvelopeText = rawEnvelopeText,
+            passwordChars = passwordChars
+        )
+    }
 
     suspend fun restoreBackup(rawJson: String): Result<BackupPreview> = withContext(Dispatchers.IO) {
         app.pendingRestoreRecovery.await()
@@ -1577,11 +1629,33 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    suspend fun restoreEncryptedBackup(
+        rawEnvelopeText: String,
+        passwordChars: CharArray
+    ): Result<BackupPreview> = withContext(Dispatchers.IO) {
+        app.pendingRestoreRecovery.await()
+        BackupManager.restoreFromEncryptedBackup(
+            rawEnvelopeText = rawEnvelopeText,
+            passwordChars = passwordChars,
+            db = db,
+            prefs = prefs,
+            journalFile = BackupManager.defaultRestoreJournalFile(app)
+        ).also {
+            if (it.isSuccess) refreshPlatform()
+        }
+    }
+
     fun clearAllData() {
+        _smartPasteDraft.value = null
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 app.pendingRestoreRecovery.await()
-                BackupManager.clearAllUserData(db, prefs)
+                BackupManager.clearAllUserData(
+                    db = db,
+                    prefs = prefs,
+                    context = app,
+                    journalFile = BackupManager.defaultRestoreJournalFile(app)
+                )
             }
             refreshPlatform()
             _messages.tryEmit("All local data cleared")

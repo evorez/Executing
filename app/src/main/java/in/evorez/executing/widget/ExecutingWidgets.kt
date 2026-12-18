@@ -64,6 +64,7 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
+import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
@@ -80,6 +81,7 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.focus.FocusForegroundService
+import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -196,6 +198,25 @@ private val KEY_TRACKER_ID = ActionParameters.Key<Long>("tracker_id")
 private val KEY_TRACKER_DELTA = ActionParameters.Key<Double>("tracker_delta")
 private val KEY_FOCUS_OP = ActionParameters.Key<String>("focus_op")
 
+private suspend fun requireUnlockedForWidgetMutation(
+    context: Context,
+    prefs: PreferencesRepository,
+    fallbackRoute: String
+): Boolean {
+    val snapshot = prefs.getSnapshot()
+    if (!snapshot.appLockEnabled || AppLockManager.isUnlocked.value) {
+        return true
+    }
+    runCatching {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("navigate_to", fallbackRoute)
+        }
+        context.startActivity(intent)
+    }
+    return false
+}
+
 class ToggleHabitWidgetAction : ActionCallback {
     override suspend fun onAction(
         context: Context,
@@ -207,6 +228,7 @@ class ToggleHabitWidgetAction : ActionCallback {
         WidgetMutationGuard.mutex.withLock {
             val db = ExecutingDatabase.getInstance(context)
             val prefs = PreferencesRepository(context)
+            if (!requireUnlockedForWidgetMutation(context, prefs, "tasks")) return@withLock
             val snapshot = prefs.getSnapshot()
             val highest = snapshot.streakHighestObservedDateIso
                 .takeIf { it.isNotBlank() }
@@ -223,6 +245,8 @@ class ToggleHabitWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+            } else {
+                showWidgetFeedbackToast(context, blockReasonFeedback(outcome.blockReason))
             }
             WidgetRefresher.refreshAll(context)
         }
@@ -241,6 +265,7 @@ class IncrementHabitWidgetAction : ActionCallback {
         WidgetMutationGuard.mutex.withLock {
             val db = ExecutingDatabase.getInstance(context)
             val prefs = PreferencesRepository(context)
+            if (!requireUnlockedForWidgetMutation(context, prefs, "tasks")) return@withLock
             val snapshot = prefs.getSnapshot()
             val highest = snapshot.streakHighestObservedDateIso
                 .takeIf { it.isNotBlank() }
@@ -258,6 +283,8 @@ class IncrementHabitWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+            } else {
+                showWidgetFeedbackToast(context, blockReasonFeedback(outcome.blockReason))
             }
             WidgetRefresher.refreshAll(context)
         }
@@ -275,6 +302,7 @@ class ToggleTaskWidgetAction : ActionCallback {
         WidgetMutationGuard.mutex.withLock {
             val db = ExecutingDatabase.getInstance(context)
             val prefs = PreferencesRepository(context)
+            if (!requireUnlockedForWidgetMutation(context, prefs, "tasks")) return@withLock
             val snapshot = prefs.getSnapshot()
             val highest = snapshot.streakHighestObservedDateIso
                 .takeIf { it.isNotBlank() }
@@ -283,6 +311,8 @@ class ToggleTaskWidgetAction : ActionCallback {
             val outcome = ExecutingRepository(db).toggleTaskGuarded(task, highest)
             if (outcome.allowed) {
                 prefs.recordObservedDateIfHigher(task.dateIso)
+            } else {
+                showWidgetFeedbackToast(context, blockReasonFeedback(outcome.reason))
             }
             WidgetRefresher.refreshAll(context)
         }
@@ -301,6 +331,7 @@ class LogHydrationWidgetAction : ActionCallback {
         WidgetMutationGuard.mutex.withLock {
             val db = ExecutingDatabase.getInstance(context)
             val prefs = PreferencesRepository(context)
+            if (!requireUnlockedForWidgetMutation(context, prefs, "trackers/water")) return@withLock
             val snapshot = prefs.getSnapshot()
             val highest = snapshot.streakHighestObservedDateIso
                 .takeIf { it.isNotBlank() }
@@ -318,6 +349,8 @@ class LogHydrationWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+            } else {
+                showWidgetFeedbackToast(context, blockReasonFeedback(outcome.blockReason))
             }
             WidgetRefresher.refreshAll(context)
         }
@@ -336,6 +369,7 @@ class LogTrackerStepWidgetAction : ActionCallback {
         WidgetMutationGuard.mutex.withLock {
             val db = ExecutingDatabase.getInstance(context)
             val prefs = PreferencesRepository(context)
+            if (!requireUnlockedForWidgetMutation(context, prefs, "trackers")) return@withLock
             val snapshot = prefs.getSnapshot()
             val highest = snapshot.streakHighestObservedDateIso
                 .takeIf { it.isNotBlank() }
@@ -353,6 +387,8 @@ class LogTrackerStepWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+            } else {
+                showWidgetFeedbackToast(context, blockReasonFeedback(outcome.blockReason))
             }
             WidgetRefresher.refreshAll(context)
         }
@@ -369,6 +405,7 @@ class FocusControlWidgetAction : ActionCallback {
         if (!WidgetMutationGuard.allowTap("focus_$op", 450L)) return
         WidgetMutationGuard.mutex.withLock {
             val prefs = PreferencesRepository(context)
+            if (!requireUnlockedForWidgetMutation(context, prefs, "focus")) return@withLock
             val cur = prefs.getSnapshot()
             val now = System.currentTimeMillis()
             val isTogglePause = op == "PAUSE" || (op == "TOGGLE" && cur.activeFocusRunning)
@@ -467,19 +504,20 @@ private suspend fun loadUniversalGlanceSnapshot(
     prefs: AppSettings
 ): UniversalGlanceSnapshot {
     val db = ExecutingDatabase.getInstance(context)
+    val fieldProtector = SelectiveFieldProtector()
     val today = LocalDate.now()
     val todayIso = today.toString()
-    val allHabits = db.habitDao().getAllHabits()
+    val allHabits = db.habitDao().getAllHabits().map(fieldProtector::unprotectHabit)
     val activeHabits = allHabits.filter { !it.isArchived }
-    val allLogs = db.habitLogDao().getAllLogs()
-    val allTasks = db.taskDao().getAllTasks()
+    val allLogs = db.habitLogDao().getAllLogs().map(fieldProtector::unprotectHabitLog)
+    val allTasks = db.taskDao().getAllTasks().map(fieldProtector::unprotectTask)
     val allTasksToday = allTasks.filter { it.dateIso == todayIso }
-    val todayBlocks = db.plannerBlockDao().getBlocksForDate(todayIso)
-    val allGoals = db.goalDao().getAllGoals().filter { !it.isArchived }
+    val todayBlocks = db.plannerBlockDao().getBlocksForDate(todayIso).map(fieldProtector::unprotectPlannerBlock)
+    val allGoals = db.goalDao().getAllGoals().filter { !it.isArchived }.map(fieldProtector::unprotectGoal)
     val allMilestones = db.goalDao().getAllMilestones().groupBy { it.goalId }
-    val allJournals = db.journalDao().getAllEntries()
+    val allJournals = db.journalDao().getAllEntries().map(fieldProtector::unprotectJournalEntry)
     val trackers = db.personalTrackerDao().getAllTrackers()
-    val trackerLogs = db.personalTrackerDao().getAllTrackerLogs()
+    val trackerLogs = db.personalTrackerDao().getAllTrackerLogs().map(fieldProtector::unprotectTrackerLog)
     val focusSessions = db.focusSessionDao().getAllSessions()
 
     val logsByDate = allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
@@ -784,7 +822,7 @@ private fun UniversalGlanceWidgetContent(
     val isDetailed = density == LauncherWidgetContentDensity.DETAILED ||
         sizeTier == LauncherWidgetSizeTier.TALL_2X4 ||
         sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4
-    val hideDetails = config.hideSensitiveOverride ?: s.prefs.hideSensitiveWidgets
+    val hideDetails = LauncherWidgetPrivacyPolicy.resolveHideDetails(config, s.prefs)
     val showSecondary = config.showSecondaryInfo && !config.minimalMode
     val centered = spec.supportsAlignment &&
         LauncherWidgetContentAlignment.fromKey(config.contentAlignment) == LauncherWidgetContentAlignment.CENTER
@@ -881,6 +919,7 @@ private fun UniversalGlanceWidgetContent(
                 s = s,
                 sizeTier = sizeTier,
                 isCompact = isCompact,
+                hideDetails = hideDetails,
                 showSecondary = showSecondary,
                 centered = centered,
                 context = context
@@ -895,6 +934,7 @@ private fun UniversalGlanceWidgetContent(
                 s = s,
                 sizeTier = sizeTier,
                 isCompact = isCompact,
+                hideDetails = hideDetails,
                 showSecondary = showSecondary,
                 centered = centered,
                 context = context
@@ -905,6 +945,7 @@ private fun UniversalGlanceWidgetContent(
                 s = s,
                 sizeTier = sizeTier,
                 trackerOption = trackerOpt,
+                hideDetails = hideDetails,
                 showSecondary = showSecondary,
                 openRoute = defaultRoute,
                 context = context
@@ -985,7 +1026,7 @@ private fun UniversalGlanceWidgetContent(
                 palette = palette,
                 s = s,
                 sizeTier = sizeTier,
-                hideDetails = hideDetails || !s.prefs.canShowJournalPreviews(),
+                hideDetails = LauncherWidgetPrivacyPolicy.resolveJournalHideDetails(config, s.prefs),
                 isIntention = config.kind == UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
                 showSecondary = showSecondary,
                 centered = centered,
@@ -1471,6 +1512,7 @@ private fun GlanceFocusContent(
     s: UniversalGlanceSnapshot,
     sizeTier: LauncherWidgetSizeTier,
     isCompact: Boolean,
+    hideDetails: Boolean,
     showSecondary: Boolean,
     centered: Boolean,
     context: Context
@@ -1486,9 +1528,8 @@ private fun GlanceFocusContent(
     )
     val displaySec = FocusTimerEngine.computeRemainingSeconds(mode, planned, elapsedMs)
     val formatted = FocusTimerEngine.formatMmSs(displaySec)
-    val label = p.activeFocusLabel.ifBlank {
-        if (p.activeFocusRunning) "Focus Active" else if (p.activeFocusAccumulatedMs > 0L) "Paused" else "25m Focus Sprint"
-    }
+    val genericLabel = if (p.activeFocusRunning) "Focus Active" else if (p.activeFocusAccumulatedMs > 0L) "Paused" else "25m Focus Sprint"
+    val label = if (hideDetails) genericLabel else p.activeFocusLabel.ifBlank { genericLabel }
     val statusText = when {
         p.activeFocusRunning -> "Running"
         p.activeFocusAccumulatedMs > 0L -> "Paused"
@@ -1658,6 +1699,7 @@ private fun GlanceDailyProgressContent(
     s: UniversalGlanceSnapshot,
     sizeTier: LauncherWidgetSizeTier,
     isCompact: Boolean,
+    hideDetails: Boolean,
     showSecondary: Boolean,
     centered: Boolean,
     context: Context
@@ -1763,7 +1805,7 @@ private fun GlanceDailyProgressContent(
                     if (showSecondary) {
                         Spacer(modifier = GlanceModifier.height(5.dp))
                         Text(
-                            text = if (s.prefs.hideSensitiveWidgets) "$remaining items remaining" else "Next: $nextAction",
+                            text = if (hideDetails) "$remaining items remaining" else "Next: $nextAction",
                             style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
                             maxLines = 1
                         )
@@ -1780,6 +1822,7 @@ private fun GlanceTrackerContent(
     s: UniversalGlanceSnapshot,
     sizeTier: LauncherWidgetSizeTier,
     trackerOption: LauncherTrackerOption,
+    hideDetails: Boolean,
     showSecondary: Boolean,
     openRoute: String,
     context: Context
@@ -1850,6 +1893,34 @@ private fun GlanceTrackerContent(
             }
         }
     } else {
+        if (hideDetails) {
+            Box(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .background(ColorProvider(palette.surfaceColor))
+                    .cornerRadius(palette.innerRadiusDp.dp)
+                    .padding(12.dp)
+                    .clickable(actionStartActivity(openTrackersIntent)),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Column {
+                    Text(
+                        text = trackerOption.label,
+                        style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 14.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1
+                    )
+                    if (showSecondary) {
+                        Spacer(modifier = GlanceModifier.height(3.dp))
+                        Text(
+                            text = "Details masked • Tap to view",
+                            style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            return
+        }
         val target = tracker?.dailyTarget ?: when (trackerOption) {
             LauncherTrackerOption.SLEEP -> 8.0
             else -> 5.0

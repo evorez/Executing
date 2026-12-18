@@ -21,6 +21,7 @@ fun rememberPhotoPicker(onSaved: (String) -> Unit): () -> Unit {
     val scope = rememberCoroutineScope()
 
     fun handle(uri: Uri?) {
+        AppLockManager.clearSuppressRelock()
         if (uri == null) return
         scope.launch {
             val result = withContext(Dispatchers.IO) {
@@ -51,6 +52,7 @@ fun rememberPhotoPicker(onSaved: (String) -> Unit): () -> Unit {
             try {
                 getContent.launch("image/*")
             } catch (e2: Exception) {
+                AppLockManager.clearSuppressRelock()
                 Toast.makeText(
                     context,
                     "Unable to open photo picker (${e2.javaClass.simpleName}).",

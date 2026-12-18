@@ -65,12 +65,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import java.util.concurrent.atomic.AtomicLong
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +91,9 @@ import `in`.evorez.executing.domain.engine.CompletedHandlingMode
 import `in`.evorez.executing.domain.engine.DuplicateHandlingMode
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.SmartPasteCandidate
+import `in`.evorez.executing.domain.engine.SmartPasteDetectedFormat
+import `in`.evorez.executing.domain.engine.SmartPasteParseGuard
+import `in`.evorez.executing.domain.engine.SmartPasteParseResult
 import `in`.evorez.executing.domain.engine.SmartPasteParser
 import `in`.evorez.executing.domain.engine.SmartPasteSeparatorMode
 import `in`.evorez.executing.domain.engine.formatTime12Hour
@@ -95,6 +103,11 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
 import `in`.evorez.executing.ui.components.formatFriendlyDate
 import `in`.evorez.executing.ui.theme.ExecutingRadii
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 enum class SmartPasteImportAction(val label: String) {
@@ -217,14 +230,65 @@ fun SmartPasteSheet(
         SmartPasteParser.scheduledNamesNormalizedForDate(activeHabits, targetDate)
     }
 
-    val liveParse = remember(rawText, separatorMode, customSeparator, scheduledOnTargetDate) {
-        SmartPasteParser.parse(
-            rawText = rawText,
-            separatorMode = separatorMode,
-            customSeparator = customSeparator,
-            existingScheduledNamesNormalized = scheduledOnTargetDate,
-            startingId = 1L
+    val parseScope = rememberCoroutineScope()
+    val parseGeneration = remember { AtomicLong(0L) }
+    var previewJob by remember { mutableStateOf<Job?>(null) }
+    var isParsing by remember { mutableStateOf(false) }
+    var clearedOrSubmitted by remember { mutableStateOf(false) }
+    var liveParse by remember {
+        mutableStateOf(
+            SmartPasteParseResult(
+                items = emptyList(),
+                detectedFormat = SmartPasteDetectedFormat.EMPTY,
+                completedSourceCount = 0,
+                internalDuplicateCount = 0,
+                ignoredLinesCount = 0
+            )
         )
+    }
+
+    LaunchedEffect(rawText, separatorMode, customSeparator, scheduledOnTargetDate) {
+        val requestGen = parseGeneration.incrementAndGet()
+        val snapshotText = rawText
+        val snapshotMode = separatorMode
+        val snapshotCustom = customSeparator
+        val snapshotScheduled = scheduledOnTargetDate
+        if (snapshotText.isBlank()) {
+            isParsing = false
+            liveParse = SmartPasteParseResult(
+                items = emptyList(),
+                detectedFormat = SmartPasteDetectedFormat.EMPTY,
+                completedSourceCount = 0,
+                internalDuplicateCount = 0,
+                ignoredLinesCount = 0
+            )
+            return@LaunchedEffect
+        }
+        isParsing = true
+        delay(150L)
+        val parsed = withContext(Dispatchers.Default) {
+            SmartPasteParser.parse(
+                rawText = snapshotText,
+                separatorMode = snapshotMode,
+                customSeparator = snapshotCustom,
+                existingScheduledNamesNormalized = snapshotScheduled,
+                startingId = 1L
+            )
+        }
+        if (SmartPasteParseGuard.shouldAcceptResult(
+                requestGeneration = requestGen,
+                latestGeneration = parseGeneration.get(),
+                requestRawText = snapshotText,
+                currentRawText = rawText,
+                requestSeparatorMode = snapshotMode,
+                currentSeparatorMode = separatorMode,
+                requestCustomSeparator = snapshotCustom,
+                currentCustomSeparator = customSeparator
+            )
+        ) {
+            liveParse = parsed
+            isParsing = false
+        }
     }
 
     fun applyPoliciesToList(
@@ -258,18 +322,65 @@ fun SmartPasteSheet(
     }
 
     fun enterPreview() {
-        val fresh = SmartPasteParser.parse(
-            rawText = rawText,
-            separatorMode = separatorMode,
-            customSeparator = customSeparator,
-            existingScheduledNamesNormalized = scheduledOnTargetDate,
-            startingId = nextIdSeed
-        )
-        nextIdSeed += fresh.items.size + 10L
-        candidates = applyPoliciesToList(fresh.items, duplicateMode, completedMode)
-        editingItemId = null
-        errorBanner = null
-        step = SmartPasteStep.PREVIEW
+        previewJob?.cancel()
+        val requestGen = parseGeneration.incrementAndGet()
+        val snapshotText = rawText
+        val snapshotMode = separatorMode
+        val snapshotCustom = customSeparator
+        val snapshotScheduled = scheduledOnTargetDate
+        val snapshotDupMode = duplicateMode
+        val snapshotCompMode = completedMode
+        previewJob = parseScope.launch {
+            isParsing = true
+            val fresh = withContext(Dispatchers.Default) {
+                SmartPasteParser.parse(
+                    rawText = snapshotText,
+                    separatorMode = snapshotMode,
+                    customSeparator = snapshotCustom,
+                    existingScheduledNamesNormalized = snapshotScheduled,
+                    startingId = nextIdSeed
+                )
+            }
+            if (!SmartPasteParseGuard.shouldAcceptResult(
+                    requestGeneration = requestGen,
+                    latestGeneration = parseGeneration.get(),
+                    requestRawText = snapshotText,
+                    currentRawText = rawText,
+                    requestSeparatorMode = snapshotMode,
+                    currentSeparatorMode = separatorMode,
+                    requestCustomSeparator = snapshotCustom,
+                    currentCustomSeparator = customSeparator
+                )
+            ) {
+                return@launch
+            }
+            isParsing = false
+            if (fresh.limitExceededMessage != null) {
+                errorBanner = fresh.limitExceededMessage
+                return@launch
+            }
+            val policyApplied = withContext(Dispatchers.Default) {
+                applyPoliciesToList(fresh.items, snapshotDupMode, snapshotCompMode)
+            }
+            if (!SmartPasteParseGuard.shouldAcceptResult(
+                    requestGeneration = requestGen,
+                    latestGeneration = parseGeneration.get(),
+                    requestRawText = snapshotText,
+                    currentRawText = rawText,
+                    requestSeparatorMode = snapshotMode,
+                    currentSeparatorMode = separatorMode,
+                    requestCustomSeparator = snapshotCustom,
+                    currentCustomSeparator = customSeparator
+                )
+            ) {
+                return@launch
+            }
+            nextIdSeed += fresh.items.size + 10L
+            candidates = policyApplied
+            editingItemId = null
+            errorBanner = null
+            step = SmartPasteStep.PREVIEW
+        }
     }
 
     val visibleItems = remember(candidates) { candidates.filter { !it.isSkipped } }
@@ -307,7 +418,8 @@ fun SmartPasteSheet(
         !exceedsTopThreeLimit &&
         (!needsTemplate || templateName.trim().isNotEmpty())
 
-    fun dismissPreservingDraft() {
+    fun saveDraftNow() {
+        if (clearedOrSubmitted) return
         if (rawText.isNotBlank() || candidates.isNotEmpty()) {
             onDraftChanged(
                 SmartPasteDraft(
@@ -332,6 +444,19 @@ fun SmartPasteSheet(
         } else {
             onDraftChanged(null)
         }
+    }
+
+    val latestSaveDraftNow by rememberUpdatedState(::saveDraftNow)
+    DisposableEffect(Unit) {
+        onDispose {
+            latestSaveDraftNow()
+        }
+    }
+
+    fun dismissPreservingDraft() {
+        previewJob?.cancel()
+        parseGeneration.incrementAndGet()
+        saveDraftNow()
         onDismiss()
     }
 
@@ -440,8 +565,13 @@ fun SmartPasteSheet(
                                 if (clipText.isBlank()) {
                                     errorBanner = "Clipboard is empty or has no text."
                                 } else {
-                                    errorBanner = null
-                                    rawText = if (rawText.isBlank()) clipText else "$rawText\n$clipText"
+                                    val combinedLength = if (rawText.isBlank()) clipText.length else rawText.length + 1 + clipText.length
+                                    if (combinedLength > SmartPasteParser.MAX_INPUT_CHARS) {
+                                        errorBanner = "Clipboard text ($combinedLength total chars) exceeds the ${SmartPasteParser.MAX_INPUT_CHARS} character limit. Please paste a smaller portion — existing text was left intact."
+                                    } else {
+                                        errorBanner = null
+                                        rawText = if (rawText.isBlank()) clipText else "$rawText\n$clipText"
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(ExecutingRadii.pill),
@@ -463,6 +593,10 @@ fun SmartPasteSheet(
                         OutlinedButton(
                             onClick = {
                                 haptics.buttonPress()
+                                previewJob?.cancel()
+                                parseGeneration.incrementAndGet()
+                                isParsing = false
+                                clearedOrSubmitted = false
                                 rawText = ""
                                 candidates = emptyList()
                                 errorBanner = null
@@ -486,9 +620,14 @@ fun SmartPasteSheet(
 
                     OutlinedTextField(
                         value = rawText,
-                        onValueChange = {
-                            rawText = it
-                            errorBanner = null
+                        onValueChange = { updated ->
+                            if (updated.length > SmartPasteParser.MAX_INPUT_CHARS && updated.length > rawText.length) {
+                                errorBanner = "Input (${updated.length} chars) exceeds the ${SmartPasteParser.MAX_INPUT_CHARS} character limit. Please split your paste into smaller batches — existing text was left intact."
+                            } else {
+                                clearedOrSubmitted = false
+                                rawText = updated
+                                errorBanner = null
+                            }
                         },
                         placeholder = {
                             Text(
@@ -503,7 +642,7 @@ fun SmartPasteSheet(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    errorBanner?.let { msg ->
+                    (errorBanner ?: liveParse.limitExceededMessage)?.let { msg ->
                         Text(
                             text = msg,
                             style = MaterialTheme.typography.bodySmall,
@@ -532,7 +671,7 @@ fun SmartPasteSheet(
                                     color = tokens.inkMuted
                                 )
                                 Text(
-                                    text = liveParse.detectedFormat.label,
+                                    text = if (isParsing) "Analyzing..." else liveParse.detectedFormat.label,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = tokens.inkPrimary
                                 )
@@ -543,9 +682,21 @@ fun SmartPasteSheet(
                                 border = BorderStroke(1.dp, tokens.borderSubtle)
                             ) {
                                 Text(
-                                    text = "${liveParse.items.size} task${if (liveParse.items.size == 1) "" else "s"} detected",
+                                    text = if (isParsing) {
+                                        "Parsing..."
+                                    } else if (liveParse.limitExceededMessage != null) {
+                                        "Limit exceeded"
+                                    } else {
+                                        "${liveParse.items.size} task${if (liveParse.items.size == 1) "" else "s"} detected"
+                                    },
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (liveParse.items.isNotEmpty()) tokens.accent else tokens.inkSecondary,
+                                    color = if (liveParse.limitExceededMessage != null) {
+                                        tokens.warning
+                                    } else if (liveParse.items.isNotEmpty()) {
+                                        tokens.accent
+                                    } else {
+                                        tokens.inkSecondary
+                                    },
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -594,7 +745,7 @@ fun SmartPasteSheet(
                         haptics.buttonPress()
                         enterPreview()
                     },
-                    enabled = liveParse.items.isNotEmpty(),
+                    enabled = !isParsing && liveParse.limitExceededMessage == null && liveParse.items.isNotEmpty(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 12.dp)
@@ -606,7 +757,7 @@ fun SmartPasteSheet(
                     )
                 ) {
                     Text(
-                        text = "Preview Tasks (${liveParse.items.size})",
+                        text = if (isParsing) "Analyzing..." else "Preview Tasks (${liveParse.items.size})",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                     )
                 }
@@ -1423,6 +1574,9 @@ fun SmartPasteSheet(
                         ) { ok, err ->
                             isSubmitting = false
                             if (ok) {
+                                clearedOrSubmitted = true
+                                previewJob?.cancel()
+                                parseGeneration.incrementAndGet()
                                 onDraftChanged(null)
                                 onDismiss()
                             } else {

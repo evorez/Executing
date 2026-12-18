@@ -79,6 +79,7 @@ fun rememberNotificationPermissionController(
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
+        AppLockManager.clearSuppressRelock()
         val fullAccess = granted && NotificationChannels.hasNotificationPermission(context)
         controller.hasSystemPermission = fullAccess
         if (fullAccess) {
@@ -99,7 +100,6 @@ fun rememberNotificationPermissionController(
                 ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
             if (!wasRequested || shouldShowRationale) {
                 permPrefs.edit().putBoolean("notif_perm_requested", true).apply()
-                AppLockManager.suppressNextRelockForSystemActivity()
                 runCatching {
                     permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }.onFailure {
@@ -173,6 +173,8 @@ private fun openAppNotificationSettings(context: Context) {
             data = Uri.parse("package:${context.packageName}")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(fallback) }
+        runCatching { context.startActivity(fallback) }.onFailure {
+            AppLockManager.clearSuppressRelock()
+        }
     }
 }

@@ -1,4 +1,4 @@
-name: Build EXECUTING QA Release APK
+name: Build EXECUTING QA & Release APKs
 
 on:
   push:
@@ -6,22 +6,34 @@ on:
       - "main"
       - "arena/**"
   workflow_dispatch:
+    inputs:
+      build_target:
+        description: "Build target: 'qa' (isolated .qa APK) or 'production' (requires official release signing secrets)"
+        required: false
+        default: "qa"
+        type: choice
+        options:
+          - qa
+          - production
 
 permissions:
-  contents: write
-  actions: read
-  issues: write
+  contents: read
 
 jobs:
-  build_qa_release:
+  combined_verification:
+    if: github.event_name != 'workflow_dispatch' || inputs.build_target != 'production'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Checkout repository (no credential persistence)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "17"
@@ -32,11 +44,249 @@ jobs:
           yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
       - name: Set up Gradle 8.10.2
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
         with:
           gradle-version: "8.10.2"
 
-      - name: Configure Isolated Ephemeral QA Signing Key (Runner-Only — Never Cached or Committed)
+      - name: Cache Robolectric Android runtime jar
+        uses: actions/cache@v4
+        with:
+          path: ~/.robolectric-deps
+          key: robolectric-deps-v1-15-12650502-i7
+
+      - name: Pre-fetch Robolectric Android 15 artifact with retries
+        run: |
+          DEST="$HOME/.robolectric-deps"
+          JAR="$DEST/android-all-instrumented-15-robolectric-12650502-i7.jar"
+          mkdir -p "$DEST"
+          if [ ! -s "$JAR" ]; then
+            PATH_PART="org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar"
+            for BASE_URL in \
+              "https://maven-central.storage-download.googleapis.com/maven2" \
+              "https://repo1.maven.org/maven2" \
+              "https://repo.maven.apache.org/maven2"; do
+              echo "Trying $BASE_URL/$PATH_PART"
+              CODE=$(curl -sSL --retry 3 --retry-delay 2 --connect-timeout 15 -A "Executing-CI/1.0" -w "%{http_code}" -o "$JAR.tmp" "$BASE_URL/$PATH_PART" || echo "000")
+              echo "HTTP status from $BASE_URL: $CODE"
+              if [ "$CODE" = "200" ] && [ -s "$JAR.tmp" ]; then
+                mv "$JAR.tmp" "$JAR"
+                break
+              fi
+              rm -f "$JAR.tmp"
+            done
+          fi
+          ls -lh "$DEST"
+
+      - name: Run Combined KSP, Compile, Lint & Unit Tests (Debug + Release)
+        env:
+          ROBOLECTRIC_DEPENDENCY_DIR: ${{ runner.home }}/.robolectric-deps
+        run: |
+          set -o pipefail
+          gradle kspDebugKotlin kspReleaseKotlin compileDebugKotlin compileReleaseKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin lintRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_combined_compile.log
+          gradle testDebugUnitTest testReleaseUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_unit_tests.log
+
+      - name: Write Combined Verification Summary & Verify Security Suites
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          def summarize_suite(pattern):
+              total = failed = skipped = errors = 0
+              per_class = []
+              for p in sorted(glob.glob(pattern)):
+                  root = ET.parse(p).getroot()
+                  t = int(root.attrib.get("tests", 0))
+                  f = int(root.attrib.get("failures", 0))
+                  e = int(root.attrib.get("errors", 0))
+                  s = int(root.attrib.get("skipped", 0))
+                  name = root.attrib.get("name", os.path.basename(p))
+                  total += t
+                  failed += f
+                  errors += e
+                  skipped += s
+                  per_class.append((name, t, f + e, s))
+              return total, failed + errors, skipped, per_class
+
+          dbg_t, dbg_f, dbg_s, dbg_classes = summarize_suite("app/build/test-results/testDebugUnitTest/TEST-*.xml")
+          rel_t, rel_f, rel_s, rel_classes = summarize_suite("app/build/test-results/testReleaseUnitTest/TEST-*.xml")
+
+          lint_errors = lint_warnings = 0
+          lint_by_id = {}
+          lint_path = "app/build/reports/lint-results-release.xml"
+          if os.path.exists(lint_path):
+              lroot = ET.parse(lint_path).getroot()
+              for issue in lroot.findall("issue"):
+                  sev = issue.attrib.get("severity", "")
+                  iid = issue.attrib.get("id", "unknown")
+                  if sev in ("Error", "Fatal"):
+                      lint_errors += 1
+                      lint_by_id[f"ERR:{iid}"] = lint_by_id.get(f"ERR:{iid}", 0) + 1
+                  elif sev == "Warning":
+                      lint_warnings += 1
+                      lint_by_id[iid] = lint_by_id.get(iid, 0) + 1
+
+          lint_breakdown = ", ".join(f"{k}:{v}" for k, v in sorted(lint_by_id.items(), key=lambda x: (-x[1], x[0])))
+          sec_suites = [c for c in dbg_classes if any(k in c[0] for k in ("Phase8", "Phase9", "Phase10", "Phase11"))]
+          sec_lines = "\n".join(f"  - `{n}`: {t} tests, {f} failed, {s} skipped" for n, t, f, s in sec_suites)
+
+          bench_lines = []
+          if os.path.exists("gradle_unit_tests.log"):
+              for line in open("gradle_unit_tests.log", encoding="utf-8", errors="ignore"):
+                  if "PBKDF2_BENCHMARK" in line:
+                      bench_lines.append(line.strip())
+
+          summary = (
+              f"### Combined Verification Summary (Run #{os.environ.get('GITHUB_RUN_NUMBER', '?')})\n"
+              f"- `testDebugUnitTest`: **{dbg_t - dbg_f - dbg_s}/{dbg_t}** passed (**{dbg_f}** failed, **{dbg_s}** skipped)\n"
+              f"- `testReleaseUnitTest`: **{rel_t - rel_f - rel_s}/{rel_t}** passed (**{rel_f}** failed, **{rel_s}** skipped)\n"
+              f"- Security Test Suites (Debug):\n{sec_lines}\n"
+              f"- `lintRelease`: **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
+              f"- Benchmarks: `{'; '.join(bench_lines) or 'not logged'}`\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
+          PY
+
+      - name: Upload Sanitized Unit Test & Lint Reports (No Credentials or R8 Mapping)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: executing-combined-verification-reports
+          path: |
+            app/build/test-results/testDebugUnitTest/*.xml
+            app/build/test-results/testReleaseUnitTest/*.xml
+            app/build/reports/lint-results-release.xml
+            gradle_combined_compile.log
+            gradle_unit_tests.log
+          retention-days: 7
+          if-no-files-found: warn
+
+  instrumented_verification:
+    if: github.event_name != 'workflow_dispatch' || inputs.build_target != 'production'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository (no credential persistence)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Check KVM Availability for Android Emulator
+        id: kvm_check
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+            sudo udevadm control --reload-rules || true
+            sudo udevadm trigger -s misc || true
+            sudo chmod 666 /dev/kvm || true
+            ls -la /dev/kvm
+            echo "kvm_available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ENVIRONMENT BLOCKER: /dev/kvm is unavailable on this GitHub Actions runner."
+            echo "kvm_available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run Android Keystore & Portable Backup Instrumented Tests on Emulator
+        if: steps.kvm_check.outputs.kvm_available == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: gradle connectedDebugAndroidTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_instrumented_tests.log
+
+      - name: Write Instrumented Verification Summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+
+          kvm_ok = "${{ steps.kvm_check.outputs.kvm_available }}"
+          xmls = sorted(glob.glob("app/build/outputs/androidTest-results/connected/**/TEST-*.xml", recursive=True))
+          total = failed = skipped = 0
+          classes = []
+          for p in xmls:
+              root = ET.parse(p).getroot()
+              t = int(root.attrib.get("tests", 0))
+              f = int(root.attrib.get("failures", 0)) + int(root.attrib.get("errors", 0))
+              s = int(root.attrib.get("skipped", 0))
+              total += t; failed += f; skipped += s
+              classes.append((root.attrib.get("name", os.path.basename(p)), t, f, s))
+          cls_lines = "\n".join(f"  - `{n}`: {t} tests, {f} failed, {s} skipped" for n, t, f, s in classes)
+          summary = (
+              f"### Android Instrumented Verification Summary\n"
+              f"- KVM Available: `{kvm_ok}`\n"
+              f"- `connectedDebugAndroidTest`: **{total - failed - skipped}/{total}** passed (**{failed}** failed, **{skipped}** skipped)\n"
+              f"{cls_lines}\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
+          PY
+
+      - name: Upload Instrumented Test Reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: executing-instrumented-test-reports
+          path: |
+            app/build/outputs/androidTest-results/connected/**/*.xml
+            gradle_instrumented_tests.log
+          retention-days: 7
+          if-no-files-found: warn
+
+  qa_release:
+    if: github.event_name != 'workflow_dispatch' || inputs.build_target != 'production'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository (no credential persistence)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Configure Isolated Ephemeral QA Signing Key (Runner-Temp Only — Never Cached or Committed)
         env:
           QA_KS_B64: ${{ secrets.ANDROID_QA_KEYSTORE_BASE64 || '' }}
           QA_KS_PW: ${{ secrets.ANDROID_QA_KEYSTORE_PASSWORD || '' }}
@@ -45,6 +295,7 @@ jobs:
         run: |
           set -euo pipefail
           QA_DIR="$RUNNER_TEMP/qa-signing"
+          rm -rf "$QA_DIR"
           mkdir -p "$QA_DIR"
           chmod 700 "$QA_DIR"
           QA_KS="$QA_DIR/qa-release.jks"
@@ -64,7 +315,7 @@ jobs:
             } >> "$GITHUB_ENV"
             echo "QA signing mode: official-qa-secret"
           else
-            RAND_PW=$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')
+            RAND_PW=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
             echo "::add-mask::$RAND_PW"
             keytool -genkeypair -noprompt -v \
               -keystore "$QA_KS" \
@@ -88,51 +339,56 @@ jobs:
           set -o pipefail
           gradle kspQaReleaseKotlin compileQaReleaseKotlin lintQaRelease assembleQaRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_qa_build.log
 
-      - name: Clean Up Temporary QA Signing Keystore
+      - name: Clean Up Temporary QA Signing Keystore & Sensitive Env
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/qa-signing"
+          rm -f "$RUNNER_TEMP"/*.jks "$RUNNER_TEMP"/*.keystore "$RUNNER_TEMP"/*.p12 || true
 
-      - name: Verify QA Release APK Signature, Badging & R8 Outputs
+      - name: Verify Isolated QA APK Identity, Signature & No Production Signing Overlap
         run: |
           set -euo pipefail
           SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
           QA_APK="app/build/outputs/apk/qaRelease/app-qaRelease.apk"
           if [ ! -f "$QA_APK" ]; then
-            echo "Expected signed QA release APK not found at $QA_APK"
-            ls -la app/build/outputs/apk/qaRelease/ || true
+            echo "ERROR: Expected signed QA release APK not found at $QA_APK (unsigned fallback blocked)."
             exit 1
           fi
-          cp "$QA_APK" Executing-QA-release.apk
-          ls -lh Executing-QA-release.apk
-          sha256sum Executing-QA-release.apk | tee qa_sha256.txt
-          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs Executing-QA-release.apk | tee qa_cert_info.txt
-          "$BUILD_TOOLS_DIR/aapt2" dump badging Executing-QA-release.apk | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:|uses-permission:)" | head -n 12 | tee qa_badging.txt
-          ls -lh app/build/outputs/mapping/qaRelease/mapping.txt
+          mkdir -p "$RUNNER_TEMP/qa-artifacts"
+          cp "$QA_APK" "$RUNNER_TEMP/qa-artifacts/Executing-QA-release.apk"
 
-      - name: Upload Executing-QA-release.apk Private CI Artifact
-        uses: actions/upload-artifact@v4
+          BADGING=$("$BUILD_TOOLS_DIR/aapt2" dump badging "$RUNNER_TEMP/qa-artifacts/Executing-QA-release.apk")
+          PKG_LINE=$(printf '%s\n' "$BADGING" | grep -E "^package:" | head -n 1)
+          if ! printf '%s' "$PKG_LINE" | grep -q "name='in.evorez.executing.qa'"; then
+            echo "SECURITY GATE FAILED: QA APK does not match isolated applicationId 'in.evorez.executing.qa': $PKG_LINE"
+            exit 1
+          fi
+
+          printf '%s\n' "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:|uses-permission:)" | head -n 12 > "$RUNNER_TEMP/qa-artifacts/qa_badging.txt"
+          (cd "$RUNNER_TEMP/qa-artifacts" && sha256sum Executing-QA-release.apk > qa_sha256.txt)
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/qa-artifacts/Executing-QA-release.apk" > "$RUNNER_TEMP/qa-artifacts/qa_cert_info.txt"
+
+      - name: Upload QA Release APK Artifact (R8 Mapping & Credentials Excluded)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: executing-qa-release-apk
           path: |
-            Executing-QA-release.apk
-            app/build/outputs/mapping/qaRelease/mapping.txt
+            ${{ runner.temp }}/qa-artifacts/Executing-QA-release.apk
+            ${{ runner.temp }}/qa-artifacts/qa_cert_info.txt
+            ${{ runner.temp }}/qa-artifacts/qa_sha256.txt
+            ${{ runner.temp }}/qa-artifacts/qa_badging.txt
             app/build/reports/lint-results-qaRelease.xml
-            qa_cert_info.txt
-            qa_sha256.txt
-            qa_badging.txt
-          retention-days: 14
+          retention-days: 7
           if-no-files-found: error
 
-      - name: Report QA Release Verification Summary to Commit Comment
+      - name: Write QA Verification Summary to GITHUB_STEP_SUMMARY
         if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
-          import hashlib, json, os, urllib.request, xml.etree.ElementTree as ET
+          import os, xml.etree.ElementTree as ET
 
+          rt = os.environ["RUNNER_TEMP"]
           lint_errors = lint_warnings = 0
           lint_by_id = {}
           lint_path = "app/build/reports/lint-results-qaRelease.xml"
@@ -148,39 +404,159 @@ jobs:
                       lint_warnings += 1
                       lint_by_id[iid] = lint_by_id.get(iid, 0) + 1
 
-          apk_path = "Executing-QA-release.apk"
-          apk_bytes = open(apk_path, "rb").read() if os.path.exists(apk_path) else b""
-          apk_sha = hashlib.sha256(apk_bytes).hexdigest() if apk_bytes else "unavailable"
-          cert_info = open("qa_cert_info.txt").read().strip() if os.path.exists("qa_cert_info.txt") else "unavailable"
-          badging = open("qa_badging.txt").read().strip() if os.path.exists("qa_badging.txt") else "unavailable"
-          mapping_size = os.path.getsize("app/build/outputs/mapping/qaRelease/mapping.txt") if os.path.exists("app/build/outputs/mapping/qaRelease/mapping.txt") else 0
+          def read_opt(p):
+              return open(p).read().strip() if os.path.exists(p) else "unavailable"
+
+          apk_path = os.path.join(rt, "qa-artifacts", "Executing-QA-release.apk")
+          apk_size = os.path.getsize(apk_path) if os.path.exists(apk_path) else 0
+          baseline_size = 7156602
+          size_diff = apk_size - baseline_size if apk_size else 0
+          sha_info = read_opt(os.path.join(rt, "qa-artifacts", "qa_sha256.txt"))
+          cert_info = read_opt(os.path.join(rt, "qa-artifacts", "qa_cert_info.txt"))
+          badging = read_opt(os.path.join(rt, "qa-artifacts", "qa_badging.txt"))
           lint_breakdown = ", ".join(f"{k}:{v}" for k, v in sorted(lint_by_id.items(), key=lambda x: (-x[1], x[0])))
 
-          raw_lines = open("gradle_qa_build.log").read().splitlines() if os.path.exists("gradle_qa_build.log") else []
-          filtered = [ln for ln in raw_lines if "WARNING: Missing analysis API method" not in ln]
-          err_lines = [ln for ln in filtered if ln.startswith("e: ") or "FAILURE:" in ln or "Execution failed for task" in ln or "error:" in ln.lower()]
-          err_block = ("\n### Extracted Errors\n```\n" + "\n".join(err_lines[:60]) + "\n```\n") if err_lines else ""
-
           summary = (
-              f"### QA Release APK Verification Summary (Run #{os.environ['GITHUB_RUN_NUMBER']})\n"
-              f"- Run URL: https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n"
+              f"### QA Release APK Verification Summary (Run #{os.environ.get('GITHUB_RUN_NUMBER', '?')})\n"
               f"- QA Signing Mode: `{os.environ.get('QA_KEY_SOURCE', 'unknown')}`\n"
-              f"- Android Lint (`lintQaRelease`): **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
-              f"- APK (`Executing-QA-release.apk`): **{len(apk_bytes)} bytes** ({len(apk_bytes)/1024/1024:.2f} MiB), SHA-256: `{apk_sha}`\n"
-              f"- R8 Mapping (`mapping.txt`): **{mapping_size} bytes**\n"
+              f"- Artifact Policy: Public repo CI artifact (`retention-days: 7`); R8 `mapping.txt` & signing credentials excluded.\n"
+              f"- Android Lint (`lintQaRelease`): **{lint_errors}** errors/fatal, **{lint_warnings}** warnings (baseline 116; diff {lint_warnings - 116:+d}) ({lint_breakdown})\n"
+              f"- APK (`Executing-QA-release.apk`): **{apk_size} bytes** ({apk_size/1024/1024:.2f} MiB), diff vs 7,156,602 B baseline: **{size_diff:+d} bytes**\n"
+              f"- SHA-256: `{sha_info}`\n"
               f"- Badging:\n```\n{badging}\n```\n"
-              f"- apksigner verify:\n```\n{cert_info}\n```\n"
-              f"{err_block}"
+              f"- `apksigner verify`:\n```\n{cert_info}\n```\n"
           )
-          req = urllib.request.Request(
-              f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/commits/{os.environ['GITHUB_SHA']}/comments",
-              data=json.dumps({"body": summary}).encode(),
-              headers={
-                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
-                  "Accept": "application/vnd.github+json",
-                  "Content-Type": "application/json"
-              },
-              method="POST"
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
+          PY
+
+  production_release:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_target == 'production'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository (no credential persistence)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Configure Official Production Release Signing (Fail-Closed — Never Generate or Fallback)
+        env:
+          REL_KS_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          REL_KS_PW: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          REL_KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS || '' }}
+          REL_KEY_PW: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          MISSING=()
+          [ -n "$REL_KS_B64" ] || MISSING+=("ANDROID_RELEASE_KEYSTORE_BASE64 (or ANDROID_KEYSTORE_BASE64)")
+          [ -n "$REL_KS_PW" ] || MISSING+=("ANDROID_RELEASE_KEYSTORE_PASSWORD (or ANDROID_KEYSTORE_PASSWORD)")
+          [ -n "$REL_KEY_ALIAS" ] || MISSING+=("ANDROID_RELEASE_KEY_ALIAS (or ANDROID_KEY_ALIAS)")
+          if [ "${#MISSING[@]}" -gt 0 ]; then
+            echo "PRODUCTION SIGNING BLOCKER: Missing required GitHub Secrets: ${MISSING[*]}"
+            echo "Refusing to generate replacement production keys or fall back to temporary/unsigned signing."
+            exit 1
+          fi
+
+          SIGNING_DIR="$RUNNER_TEMP/release-signing"
+          rm -rf "$SIGNING_DIR"
+          mkdir -p "$SIGNING_DIR"
+          chmod 700 "$SIGNING_DIR"
+          printf '%s' "$REL_KS_B64" | base64 --decode > "$SIGNING_DIR/release.jks"
+          chmod 600 "$SIGNING_DIR/release.jks"
+          KEY_PW="${REL_KEY_PW:-$REL_KS_PW}"
+          echo "::add-mask::$REL_KS_PW"
+          echo "::add-mask::$KEY_PW"
+          {
+            echo "EXECUTING_RELEASE_STORE_FILE=$SIGNING_DIR/release.jks"
+            echo "EXECUTING_RELEASE_STORE_PASSWORD=$REL_KS_PW"
+            echo "EXECUTING_RELEASE_KEY_ALIAS=$REL_KEY_ALIAS"
+            echo "EXECUTING_RELEASE_KEY_PASSWORD=$KEY_PW"
+          } >> "$GITHUB_ENV"
+
+      - name: Build Production Release APK (KSP, Compile, Lint, R8 Assembly)
+        run: |
+          set -o pipefail
+          gradle kspReleaseKotlin compileReleaseKotlin lintRelease assembleRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_prod_build.log
+
+      - name: Clean Up Temporary Production Signing Keystore
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/release-signing"
+          rm -f "$RUNNER_TEMP"/*.jks "$RUNNER_TEMP"/*.keystore "$RUNNER_TEMP"/*.p12 || true
+
+      - name: Verify Signed Production Release APK
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          REL_APK="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -f "$REL_APK" ]; then
+            echo "ERROR: Signed production APK missing at $REL_APK (unsigned fallback blocked)."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/prod-artifacts"
+          cp "$REL_APK" "$RUNNER_TEMP/prod-artifacts/Executing-release.apk"
+          BADGING=$("$BUILD_TOOLS_DIR/aapt2" dump badging "$RUNNER_TEMP/prod-artifacts/Executing-release.apk")
+          PKG_LINE=$(printf '%s\n' "$BADGING" | grep -E "^package:" | head -n 1)
+          if ! printf '%s' "$PKG_LINE" | grep -q "name='in.evorez.executing'"; then
+            echo "SECURITY GATE FAILED: Unexpected production applicationId: $PKG_LINE"
+            exit 1
+          fi
+          (cd "$RUNNER_TEMP/prod-artifacts" && sha256sum Executing-release.apk > release_sha256.txt)
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/prod-artifacts/Executing-release.apk" > "$RUNNER_TEMP/prod-artifacts/release_cert_info.txt"
+
+      - name: Upload Signed Production APK Artifact (Private Repositories Only)
+        if: github.event.repository.private == true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: executing-production-release-apk
+          path: |
+            ${{ runner.temp }}/prod-artifacts/Executing-release.apk
+            ${{ runner.temp }}/prod-artifacts/release_sha256.txt
+            ${{ runner.temp }}/prod-artifacts/release_cert_info.txt
+            app/build/reports/lint-results-release.xml
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Write Production Verification Summary to GITHUB_STEP_SUMMARY
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os
+          rt = os.environ["RUNNER_TEMP"]
+          apk_path = os.path.join(rt, "prod-artifacts", "Executing-release.apk")
+          apk_size = os.path.getsize(apk_path) if os.path.exists(apk_path) else 0
+          sha = open(os.path.join(rt, "prod-artifacts", "release_sha256.txt")).read().strip() if os.path.exists(os.path.join(rt, "prod-artifacts", "release_sha256.txt")) else "unavailable"
+          cert = open(os.path.join(rt, "prod-artifacts", "release_cert_info.txt")).read().strip() if os.path.exists(os.path.join(rt, "prod-artifacts", "release_cert_info.txt")) else "unavailable"
+          mapping_path = "app/build/outputs/mapping/release/mapping.txt"
+          mapping_size = os.path.getsize(mapping_path) if os.path.exists(mapping_path) else 0
+          summary = (
+              f"### Production Release Verification Summary (Run #{os.environ.get('GITHUB_RUN_NUMBER', '?')})\n"
+              f"- APK (`Executing-release.apk`): **{apk_size} bytes** ({apk_size/1024/1024:.2f} MiB)\n"
+              f"- SHA-256: `{sha}`\n"
+              f"- `apksigner verify`:\n```\n{cert}\n```\n"
+              f"- R8 `mapping.txt` (**{mapping_size} bytes**): NOT uploaded to GitHub Actions artifacts (upload privately to Play Console / offline encrypted storage).\n"
           )
-          urllib.request.urlopen(req)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
           PY

@@ -87,6 +87,7 @@ import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.DisciplineBadgePalette
 import `in`.evorez.executing.ui.components.DisciplineRankBadge
 import `in`.evorez.executing.ui.components.ExecutingCard
@@ -2009,9 +2010,14 @@ private fun AchievementSharePreviewSheet(
                                     format = format
                                 )
                             }
-                            context.startActivity(
-                                AchievementShareCardGenerator.buildSystemShareIntent(uri, rank)
-                            )
+                            AppLockManager.suppressNextRelockForSystemActivity()
+                            runCatching {
+                                context.startActivity(
+                                    AchievementShareCardGenerator.buildSystemShareIntent(uri, rank)
+                                )
+                            }.onFailure {
+                                AppLockManager.clearSuppressRelock()
+                            }
                         }
                         isSharing = false
                     }

@@ -1,6 +1,7 @@
 package `in`.evorez.executing.data.backup
 
 import android.content.Context
+import android.content.Intent
 import androidx.room.withTransaction
 import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -20,6 +21,7 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.ReminderMode
@@ -27,15 +29,36 @@ import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.focus.FocusForegroundService
+import `in`.evorez.executing.platform.notifications.AlarmRingingService
+import `in`.evorez.executing.platform.notifications.ReminderScheduler
+import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.platform.security.DecryptResult
+import `in`.evorez.executing.platform.security.SelectiveCryptoContext
+import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
+import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.widget.LauncherWidgetBindingStore
+import `in`.evorez.executing.widget.LauncherWidgetVisualRenderer
+import `in`.evorez.executing.widget.WidgetRefresher
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
+import java.security.KeyStore
 import java.security.MessageDigest
+import java.time.LocalDate
 
 @Serializable
 data class BackupDataBody(
@@ -83,8 +106,16 @@ data class BackupPreview(
     val focusSessionCount: Int,
     val routineCount: Int,
     val isLegacyV1Migration: Boolean = false,
-    val warnings: List<String> = emptyList()
+    val warnings: List<String> = emptyList(),
+    val isEncryptedPortable: Boolean = false,
+    val kdfIterations: Int? = null
 )
+
+enum class BackupInputFormat {
+    ENCRYPTED_PORTABLE,
+    PLAINTEXT_JSON,
+    UNKNOWN
+}
 
 sealed class BackupValidationResult {
     data class Valid(val envelope: BackupEnvelope, val preview: BackupPreview) : BackupValidationResult()
@@ -107,9 +138,46 @@ data class PendingRestoreJournal(
 object BackupManager {
 
     private const val RESTORE_JOURNAL_FILE_NAME = "executing_pending_restore.json"
+    private const val DELETION_JOURNAL_FILE_NAME = "executing_pending_deletion.json"
+    const val MAX_BACKUP_BYTES: Long = 25L * 1024L * 1024L
+    const val MAX_ENCRYPTED_BACKUP_BYTES: Long = PortableEncryptedBackupEngine.MAX_ENCRYPTED_BACKUP_FILE_BYTES
+    private val MIN_PLAUSIBLE_WATERMARK_DATE: LocalDate = LocalDate.of(2020, 1, 1)
+    private val JOURNAL_CRYPTO_CONTEXT = SelectiveCryptoContext("backup_journal", "pending_restore", "v1")
+    private val backupLifecycleMutex = Mutex()
 
     fun defaultRestoreJournalFile(context: Context): File =
         File(context.noBackupFilesDir, RESTORE_JOURNAL_FILE_NAME)
+
+    fun pendingDeletionFileFor(restoreJournalFile: File): File =
+        File(restoreJournalFile.parentFile, DELETION_JOURNAL_FILE_NAME)
+
+    /**
+     * Reads UTF-8 backup text from [input] while enforcing a strict actual-byte ceiling,
+     * independent of missing or spoofed file-size metadata.
+     */
+    fun readBoundedBackupUtf8(
+        input: InputStream,
+        maxBytes: Long = MAX_ENCRYPTED_BACKUP_BYTES
+    ): Result<String> = runCatching {
+        val buffer = ByteArray(16 * 1024)
+        val out = ByteArrayOutputStream()
+        var total = 0L
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) {
+                throw IllegalArgumentException(
+                    "Backup file exceeds the ${maxBytes / (1024L * 1024L)} MB safety limit."
+                )
+            }
+            out.write(buffer, 0, read)
+        }
+        if (total == 0L) {
+            throw IllegalArgumentException("The selected file is empty.")
+        }
+        out.toString(Charsets.UTF_8.name())
+    }
 
     private val json = Json {
         prettyPrint = true
@@ -123,8 +191,25 @@ object BackupManager {
         encodeDefaults = true
     }
 
-    suspend fun createBackupJson(db: ExecutingDatabase, prefs: PreferencesRepository): String {
-        val body = BackupDataBody(
+    fun inspectBackupFormat(rawText: String): BackupInputFormat {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty()) return BackupInputFormat.UNKNOWN
+        if (PortableEncryptedBackupEngine.isPortableEncryptedBackup(trimmed)) {
+            return BackupInputFormat.ENCRYPTED_PORTABLE
+        }
+        val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
+        if (obj != null && obj["app"]?.jsonPrimitive?.contentOrNull == "EXECUTING") {
+            return BackupInputFormat.PLAINTEXT_JSON
+        }
+        return BackupInputFormat.UNKNOWN
+    }
+
+    suspend fun createBackupJson(
+        db: ExecutingDatabase,
+        prefs: PreferencesRepository,
+        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector()
+    ): String {
+        val rawBody = BackupDataBody(
             goals = db.goalDao().getAllGoals(),
             milestones = db.goalDao().getAllMilestones(),
             habits = db.habitDao().getAllHabits(),
@@ -140,48 +225,204 @@ object BackupManager {
             customTemplates = db.customTemplateDao().getAllTemplates(),
             reviewRecords = db.reviewRecordDao().getAllReviews(),
             rewards = db.rewardDao().getAllRewards(),
-            settings = prefs.getSnapshot()
+            settings = prefs.getSnapshot().copy(
+                profilePhotoPath = "",
+                cloudSyncUri = ""
+            )
         )
+        // Always export readable logical records — never leak device-bound Keystore ciphertext
+        // or unreadable placeholder strings into portable backups.
+        val body = fieldProtector.unprotectDataBodyForPortableExport(rawBody)
         val digest = sha256(canonicalJson.encodeToString(body))
         val envelope = BackupEnvelope(
             checksumSha256 = digest,
             data = body
         )
-        return json.encodeToString(envelope)
+        val pretty = json.encodeToString(envelope)
+        if (utf8ByteLength(pretty) <= MAX_BACKUP_BYTES) {
+            return pretty
+        }
+        val compact = canonicalJson.encodeToString(envelope)
+        val compactBytes = utf8ByteLength(compact)
+        if (compactBytes > MAX_BACKUP_BYTES) {
+            throw IllegalStateException(
+                "Backup size (${compactBytes / (1024L * 1024L)} MB) exceeds the ${MAX_BACKUP_BYTES / (1024L * 1024L)} MB export/restore safety limit. Archive or remove old records before exporting."
+            )
+        }
+        return compact
     }
 
-    fun validateAndPreview(rawJson: String): BackupValidationResult {
+    /**
+     * Creates a portable password-encrypted backup (`EXECUTING_PORTABLE_BACKUP` v1).
+     * Zeros [passwordChars] upon completion.
+     */
+    suspend fun createEncryptedBackup(
+        db: ExecutingDatabase,
+        prefs: PreferencesRepository,
+        passwordChars: CharArray,
+        iterations: Int = PortableEncryptedBackupEngine.DEFAULT_PBKDF2_ITERATIONS,
+        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector()
+    ): String {
+        return try {
+            val plainJson = createBackupJson(db, prefs, fieldProtector)
+            PortableEncryptedBackupEngine.encrypt(
+                plaintextJson = plainJson,
+                passwordChars = passwordChars,
+                iterations = iterations
+            )
+        } finally {
+            passwordChars.fill('\u0000')
+        }
+    }
+
+    /**
+     * Authenticates and decrypts a portable encrypted backup, then validates the inner payload
+     * and generates a [BackupPreview] without modifying any local database or preferences.
+     * Zeros [passwordChars] upon completion.
+     */
+    fun validateAndDecryptEncryptedBackup(
+        rawEnvelopeText: String,
+        passwordChars: CharArray,
+        referenceDate: LocalDate = LocalDate.now()
+    ): Result<BackupValidationResult.Valid> {
+        return try {
+            val decrypted = PortableEncryptedBackupEngine.decrypt(rawEnvelopeText, passwordChars)
+            val result = decrypted.getOrElse { return Result.failure(it) }
+            when (val validation = validateAndPreview(result.plaintextJson, referenceDate)) {
+                is BackupValidationResult.Invalid -> Result.failure(IllegalArgumentException(validation.reason))
+                is BackupValidationResult.Valid -> Result.success(
+                    validation.copy(
+                        preview = validation.preview.copy(
+                            isEncryptedPortable = true,
+                            kdfIterations = result.envelope.kdfIterations
+                        )
+                    )
+                )
+            }
+        } finally {
+            passwordChars.fill('\u0000')
+        }
+    }
+
+    suspend fun restoreFromEncryptedBackup(
+        rawEnvelopeText: String,
+        passwordChars: CharArray,
+        db: ExecutingDatabase,
+        prefs: PreferencesRepository,
+        journalFile: File? = null,
+        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector(),
+        journalCryptoEngine: SelectiveCryptoEngine? = defaultJournalCryptoEngineOrNull(),
+        onAfterDbCommit: suspend () -> Unit = {},
+        onAfterJournalPhaseFlip: suspend () -> Unit = {},
+        onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) }
+    ): Result<BackupPreview> {
+        return try {
+            val decrypted = PortableEncryptedBackupEngine.decrypt(rawEnvelopeText, passwordChars)
+            val dec = decrypted.getOrElse { return Result.failure(it) }
+            restoreFromJson(
+                rawJson = dec.plaintextJson,
+                db = db,
+                prefs = prefs,
+                journalFile = journalFile,
+                fieldProtector = fieldProtector,
+                journalCryptoEngine = journalCryptoEngine,
+                onAfterDbCommit = onAfterDbCommit,
+                onAfterJournalPhaseFlip = onAfterJournalPhaseFlip,
+                onReplaceSettings = onReplaceSettings
+            ).map { preview ->
+                preview.copy(
+                    isEncryptedPortable = true,
+                    kdfIterations = dec.envelope.kdfIterations
+                )
+            }
+        } finally {
+            passwordChars.fill('\u0000')
+        }
+    }
+
+    private fun utf8ByteLength(text: String): Long {
+        var bytes = 0L
+        var i = 0
+        while (i < text.length) {
+            val ch = text[i]
+            when {
+                ch.code < 0x80 -> bytes += 1L
+                ch.code < 0x800 -> bytes += 2L
+                Character.isHighSurrogate(ch) && i + 1 < text.length && Character.isLowSurrogate(text[i + 1]) -> {
+                    bytes += 4L
+                    i++
+                }
+                else -> bytes += 3L
+            }
+            i++
+        }
+        return bytes
+    }
+
+    fun validateAndPreview(
+        rawJson: String,
+        referenceDate: LocalDate = LocalDate.now()
+    ): BackupValidationResult {
         if (rawJson.isBlank()) {
             return BackupValidationResult.Invalid("The selected file is empty.")
         }
-        val envelope = runCatching { json.decodeFromString<BackupEnvelope>(rawJson) }
+        if (rawJson.length.toLong() > MAX_BACKUP_BYTES || utf8ByteLength(rawJson) > MAX_BACKUP_BYTES) {
+            return BackupValidationResult.Invalid(
+                "Backup file exceeds the ${MAX_BACKUP_BYTES / (1024L * 1024L)} MB safety limit."
+            )
+        }
+
+        val rootObj = runCatching { json.parseToJsonElement(rawJson) as? JsonObject }
             .getOrElse { err ->
                 return BackupValidationResult.Invalid("Invalid backup format: ${err.message ?: "malformed JSON"}")
             }
+            ?: return BackupValidationResult.Invalid("Invalid backup format: root element must be a JSON object.")
 
-        if (envelope.app != "EXECUTING") {
+        val appName = rootObj["app"]?.jsonPrimitive?.contentOrNull
+        if (appName != "EXECUTING") {
             return BackupValidationResult.Invalid("This file is not an EXECUTING backup.")
         }
-        if (envelope.schemaVersion < 1 || envelope.schemaVersion > BackupEnvelope.CURRENT_SCHEMA_VERSION) {
-            return BackupValidationResult.Invalid("Unsupported backup schema version: ${envelope.schemaVersion}.")
+        val schemaVersion = rootObj["schemaVersion"]?.jsonPrimitive?.intOrNull
+            ?: return BackupValidationResult.Invalid("Invalid backup format: missing schemaVersion.")
+        if (schemaVersion < 1 || schemaVersion > BackupEnvelope.CURRENT_SCHEMA_VERSION) {
+            return BackupValidationResult.Invalid("Unsupported backup schema version: $schemaVersion.")
         }
-        if (envelope.checksumSha256.isBlank()) {
+        val checksumSha256 = rootObj["checksumSha256"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        if (checksumSha256.isBlank()) {
             return BackupValidationResult.Invalid("Backup integrity check failed (missing checksum). Existing data was left untouched.")
         }
-        val rootDataObj = runCatching {
-            Json.parseToJsonElement(rawJson).jsonObject["data"]?.jsonObject
+        val exportedAtMillis = rootObj["exportedAtMillis"]?.jsonPrimitive?.longOrNull ?: System.currentTimeMillis()
+        val vendor = rootObj["vendor"]?.jsonPrimitive?.contentOrNull ?: "EVOREZ LABS"
+        val rootDataObj = rootObj["data"] as? JsonObject
+            ?: return BackupValidationResult.Invalid("Invalid backup format: missing data payload.")
+
+        val rawDataCompactHash = runCatching {
+            sha256(canonicalJson.encodeToString(JsonObject.serializer(), rootDataObj))
         }.getOrNull()
-        val computedHash = sha256(canonicalJson.encodeToString(envelope.data))
-        val rawDataCompactHash = rootDataObj?.let { dataObj ->
-            runCatching { sha256(canonicalJson.encodeToString(JsonObject.serializer(), dataObj)) }.getOrNull()
+        val rawMatches = rawDataCompactHash != null && rawDataCompactHash.equals(checksumSha256, ignoreCase = true)
+
+        val body = runCatching {
+            json.decodeFromJsonElement(BackupDataBody.serializer(), rootDataObj)
+        }.getOrElse { err ->
+            return BackupValidationResult.Invalid("Invalid backup format: ${err.message ?: "malformed data"}")
         }
-        val checksumMatches = computedHash.equals(envelope.checksumSha256, ignoreCase = true) ||
-            (rawDataCompactHash != null && rawDataCompactHash.equals(envelope.checksumSha256, ignoreCase = true))
+
+        val checksumMatches = rawMatches ||
+            sha256(canonicalJson.encodeToString(body)).equals(checksumSha256, ignoreCase = true)
         if (!checksumMatches) {
             return BackupValidationResult.Invalid("Backup integrity check failed (checksum mismatch). Existing data was left untouched.")
         }
 
-        val d = envelope.data
+        val envelope = BackupEnvelope(
+            app = appName,
+            vendor = vendor,
+            schemaVersion = schemaVersion,
+            exportedAtMillis = exportedAtMillis,
+            checksumSha256 = checksumSha256,
+            data = body
+        )
+
+        val d = body
         if (hasDuplicateNonZeroIds(d.habits.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate habit IDs). Existing data was left untouched.")
         }
@@ -207,14 +448,23 @@ object BackupManager {
         if (hasDuplicateNonZeroIds(d.focusSessions.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate focus session IDs). Existing data was left untouched.")
         }
-        if (d.habitLogs.any { it.dateIso.isBlank() } ||
-            d.trackerLogs.any { it.dateIso.isBlank() } ||
-            d.tasks.any { it.dateIso.isBlank() } ||
-            d.plannerBlocks.any { it.dateIso.isBlank() } ||
-            d.journalEntries.any { it.dateIso.isBlank() } ||
-            d.focusSessions.any { it.dateIso.isBlank() }
+        if (d.habitLogs.any { !isValidIsoDate(it.dateIso) } ||
+            d.trackerLogs.any { !isValidIsoDate(it.dateIso) } ||
+            d.tasks.any { !isValidIsoDate(it.dateIso) } ||
+            d.plannerBlocks.any { !isValidIsoDate(it.dateIso) } ||
+            d.journalEntries.any { !isValidIsoDate(it.dateIso) } ||
+            d.focusSessions.any { !isValidIsoDate(it.dateIso) } ||
+            d.habits.any { !isValidIsoDate(it.startDateIso) || (!it.endDateIso.isNullOrBlank() && !isValidIsoDate(it.endDateIso)) }
         ) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (missing date). Existing data was left untouched.")
+            return BackupValidationResult.Invalid("Backup data is corrupted (invalid or missing date). Existing data was left untouched.")
+        }
+        val rawWatermark = d.settings.streakHighestObservedDateIso.trim()
+        if (rawWatermark.isNotEmpty()) {
+            val parsedWatermark = runCatching { LocalDate.parse(rawWatermark) }.getOrNull()
+                ?: return BackupValidationResult.Invalid("Backup data is corrupted (invalid watermark date). Existing data was left untouched.")
+            if (parsedWatermark.isBefore(MIN_PLAUSIBLE_WATERMARK_DATE) || parsedWatermark.isAfter(referenceDate.plusDays(1))) {
+                return BackupValidationResult.Invalid("Backup data contains an implausible watermark date. Existing data was left untouched.")
+            }
         }
         val hasInvalidNumbers = d.habits.any { !it.targetValue.isFinite() || it.targetValue < 0.0 } ||
             d.habitLogs.any { !it.recordedValue.isFinite() || it.recordedValue < 0.0 } ||
@@ -250,11 +500,18 @@ object BackupManager {
         )
     }
 
+    private fun isValidIsoDate(raw: String): Boolean {
+        if (raw.isBlank()) return false
+        return runCatching { LocalDate.parse(raw.trim()) }.isSuccess
+    }
+
     suspend fun restoreFromJson(
         rawJson: String,
         db: ExecutingDatabase,
         prefs: PreferencesRepository,
         journalFile: File? = null,
+        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector(),
+        journalCryptoEngine: SelectiveCryptoEngine? = defaultJournalCryptoEngineOrNull(),
         onAfterDbCommit: suspend () -> Unit = {},
         onAfterJournalPhaseFlip: suspend () -> Unit = {},
         onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) }
@@ -264,9 +521,13 @@ object BackupManager {
             return Result.failure(IllegalArgumentException(validation.reason))
         }
         val valid = validation as BackupValidationResult.Valid
-        val body = valid.envelope.data
+        val rawLogicalBody = normalizeZeroIdsForLocalRestore(valid.envelope.data)
+        // Ensure we re-encrypt portable plaintext using this destination device's own Keystore
+        // key when selective encryption is active (never reusing source-device ciphertext).
+        val body = fieldProtector.protectDataBodyForLocalStorage(rawLogicalBody)
 
-        return runCatching {
+        return backupLifecycleMutex.withLock {
+            runCatching {
             val existingSettings = prefs.getSnapshot()
             val existingRewards = db.rewardDao().getAllRewards()
             val existingConsumedClaims = existingSettings.consumedRewardClaims +
@@ -350,7 +611,6 @@ object BackupManager {
                 rewards = existingRewards,
                 settings = existingSettings
             )
-            val restoredHasSyncUri = body.settings.cloudSyncUri.isNotBlank()
             val validRestoredFeaturedId = body.settings.featuredBadgeRankId.trim().takeIf { fid ->
                 fid.isNotEmpty() && (
                     fid in body.settings.rankUnlockRecords.keys ||
@@ -365,13 +625,30 @@ object BackupManager {
                 r.rewardId == RewardRegistry.REWARD_365D_MAX_AURA_COSMETIC &&
                     r.status == RewardLifecycleStatus.COMPLETED
             } || "rank_8_the_executor" in body.settings.rankUnlockRecords.keys
+            val existingHighestDate = existingSettings.streakHighestObservedDateIso.trim()
+                .takeIf { it.isNotEmpty() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            val importedHighestDate = body.settings.streakHighestObservedDateIso.trim()
+                .takeIf { it.isNotEmpty() }
+                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?.takeIf { !it.isBefore(MIN_PLAUSIBLE_WATERMARK_DATE) }
+            val safeHighestObservedDateIso = listOfNotNull(existingHighestDate, importedHighestDate)
+                .maxOrNull()
+                ?.toString()
+                ?: ""
             val sanitizedSettings = body.settings.copy(
+                appLockEnabled = existingSettings.appLockEnabled,
+                profilePhotoPath = "",
+                streakHighestObservedDateIso = safeHighestObservedDateIso,
+                streakRescueEnabled = false,
                 consumedRewardClaims = mergedConsumedClaims,
                 celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
                 featuredBadgeRankId = validRestoredFeaturedId,
                 maxAuraEnabled = if (hasRestoredMaxAura) body.settings.maxAuraEnabled else true,
-                cloudSyncEnabled = body.settings.cloudSyncEnabled && restoredHasSyncUri,
-                lastCloudSyncAtMillis = if (restoredHasSyncUri) body.settings.lastCloudSyncAtMillis else 0L
+                cloudSyncEnabled = false,
+                cloudSyncUri = "",
+                lastCloudSyncAtMillis = 0L,
+                lastLocalBackupAtMillis = existingSettings.lastLocalBackupAtMillis
             )
 
             if (journalFile != null) {
@@ -381,7 +658,8 @@ object BackupManager {
                         phase = PendingRestoreJournal.PHASE_PENDING_DB_COMMIT,
                         preRestoreSnapshot = preRestoreSnapshot,
                         targetSettings = sanitizedSettings
-                    )
+                    ),
+                    journalCryptoEngine = journalCryptoEngine
                 )
             }
 
@@ -417,7 +695,7 @@ object BackupManager {
                     // Migrate genuinely legacy Room-v1 blocks/tasks into unified habits
                     val existingHabitsById = db.habitDao().getAllHabits().associateBy { it.id }.toMutableMap()
                     var nextOrder = (existingHabitsById.values.maxOfOrNull { it.sortOrder } ?: -1) + 1
-                    body.plannerBlocks.forEach { block ->
+                    rawLogicalBody.plannerBlocks.forEach { block ->
                         val linked = block.linkedHabitId?.let { existingHabitsById[it] }
                         val dur = (block.endMinutes - block.startMinutes).coerceAtLeast(15)
                         val targetId = if (linked != null) {
@@ -435,24 +713,29 @@ object BackupManager {
                             linked.id
                         } else {
                             val isRec = block.recurrenceMask != 0
-                            db.habitDao().insert(
-                                HabitEntity(
-                                    name = block.title,
-                                    description = block.notes,
-                                    category = block.category.ifBlank { "Planning" },
-                                    scheduleType = if (isRec) ScheduleType.SELECTED_WEEKDAYS else ScheduleType.ONCE,
-                                    scheduleDaysMask = if (isRec) block.recurrenceMask else 0b1111111,
-                                    startDateIso = block.dateIso,
-                                    startTimeMinutes = block.startMinutes,
-                                    durationMinutes = dur,
-                                    reminderEnabled = block.reminderEnabled,
-                                    reminderTimeMinutes = if (block.reminderEnabled) block.startMinutes else null,
-                                    reminderMode = if (block.reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE,
-                                    notes = block.notes,
-                                    linkedGoalId = block.linkedGoalId?.takeIf { it in validGoalIds },
-                                    sortOrder = nextOrder++
-                                )
+                            val rawMigratedHabit = HabitEntity(
+                                name = block.title,
+                                description = block.notes,
+                                category = block.category.ifBlank { "Planning" },
+                                scheduleType = if (isRec) ScheduleType.SELECTED_WEEKDAYS else ScheduleType.ONCE,
+                                scheduleDaysMask = if (isRec) block.recurrenceMask else 0b1111111,
+                                startDateIso = block.dateIso,
+                                startTimeMinutes = block.startMinutes,
+                                durationMinutes = dur,
+                                reminderEnabled = block.reminderEnabled,
+                                reminderTimeMinutes = if (block.reminderEnabled) block.startMinutes else null,
+                                reminderMode = if (block.reminderEnabled) ReminderMode.NOTIFICATION else ReminderMode.NONE,
+                                notes = block.notes,
+                                linkedGoalId = block.linkedGoalId?.takeIf { it in validGoalIds },
+                                sortOrder = nextOrder++
                             )
+                            if (fieldProtector.isEncryptionEnabled) {
+                                val newId = db.habitDao().insert(rawMigratedHabit.copy(notes = "", description = ""))
+                                db.habitDao().update(fieldProtector.protectHabit(rawMigratedHabit.copy(id = newId)))
+                                newId
+                            } else {
+                                db.habitDao().insert(rawMigratedHabit)
+                            }
                         }
                         if (block.isCompleted) {
                             db.habitLogDao().upsert(
@@ -460,7 +743,7 @@ object BackupManager {
                             )
                         }
                     }
-                    body.tasks.forEach { task ->
+                    rawLogicalBody.tasks.forEach { task ->
                         val linked = task.linkedHabitId?.let { existingHabitsById[it] }
                         val targetId = if (linked != null) {
                             if (task.isTopThree && !linked.isTopThree) {
@@ -470,19 +753,24 @@ object BackupManager {
                             }
                             linked.id
                         } else {
-                            db.habitDao().insert(
-                                HabitEntity(
-                                    name = task.title,
-                                    description = task.notes,
-                                    category = "Planning",
-                                    scheduleType = ScheduleType.ONCE,
-                                    startDateIso = task.dateIso,
-                                    isTopThree = task.isTopThree,
-                                    notes = task.notes,
-                                    linkedGoalId = task.linkedGoalId?.takeIf { it in validGoalIds },
-                                    sortOrder = nextOrder++
-                                )
+                            val rawMigratedHabit = HabitEntity(
+                                name = task.title,
+                                description = task.notes,
+                                category = "Planning",
+                                scheduleType = ScheduleType.ONCE,
+                                startDateIso = task.dateIso,
+                                isTopThree = task.isTopThree,
+                                notes = task.notes,
+                                linkedGoalId = task.linkedGoalId?.takeIf { it in validGoalIds },
+                                sortOrder = nextOrder++
                             )
+                            if (fieldProtector.isEncryptionEnabled) {
+                                val newId = db.habitDao().insert(rawMigratedHabit.copy(notes = "", description = ""))
+                                db.habitDao().update(fieldProtector.protectHabit(rawMigratedHabit.copy(id = newId)))
+                                newId
+                            } else {
+                                db.habitDao().insert(rawMigratedHabit)
+                            }
                         }
                         if (task.isCompleted) {
                             db.habitLogDao().upsert(
@@ -537,7 +825,8 @@ object BackupManager {
                         phase = PendingRestoreJournal.PHASE_DB_COMMITTED_PREFS_PENDING,
                         preRestoreSnapshot = preRestoreSnapshot,
                         targetSettings = sanitizedSettings
-                    )
+                    ),
+                    journalCryptoEngine = journalCryptoEngine
                 )
             }
             onAfterJournalPhaseFlip()
@@ -551,6 +840,7 @@ object BackupManager {
             }
             valid.preview
         }
+        }
     }
 
     /**
@@ -561,17 +851,34 @@ object BackupManager {
     suspend fun recoverPendingRestoreIfNeeded(
         db: ExecutingDatabase,
         prefs: PreferencesRepository,
-        journalFile: File
-    ): Boolean {
-        if (!journalFile.exists()) return false
+        journalFile: File,
+        context: Context? = null,
+        journalCryptoEngine: SelectiveCryptoEngine? = defaultJournalCryptoEngineOrNull()
+    ): Boolean = backupLifecycleMutex.withLock {
+        val deletionFile = pendingDeletionFileFor(journalFile)
+        if (deletionFile.exists()) {
+            clearAllUserDataInternal(db, prefs, context, journalFile)
+            return@withLock true
+        }
+        if (!journalFile.exists()) return@withLock false
         val journal = runCatching {
-            json.decodeFromString<PendingRestoreJournal>(journalFile.readText())
+            val raw = journalFile.readText()
+            val payload = if (SelectiveCryptoEngine.isEncryptedPayload(raw)) {
+                val engine = journalCryptoEngine ?: throw IllegalStateException("No journal crypto engine")
+                when (val dec = engine.decrypt(raw, JOURNAL_CRYPTO_CONTEXT)) {
+                    is DecryptResult.Plaintext -> dec.value
+                    is DecryptResult.Failed -> throw IllegalStateException("Journal decrypt failed: ${dec.reason}")
+                }
+            } else {
+                raw
+            }
+            json.decodeFromString<PendingRestoreJournal>(payload)
         }.getOrNull()
         if (journal == null) {
             journalFile.delete()
-            return false
+            return@withLock false
         }
-        return when (journal.phase) {
+        return@withLock when (journal.phase) {
             PendingRestoreJournal.PHASE_DB_COMMITTED_PREFS_PENDING -> {
                 val applied = runCatching { prefs.replaceAll(journal.targetSettings) }.isSuccess
                 if (!applied) {
@@ -613,31 +920,195 @@ object BackupManager {
         }
     }
 
-    private fun writeJournalAtomically(file: File, journal: PendingRestoreJournal) {
-        file.parentFile?.mkdirs()
-        val bytes = canonicalJson.encodeToString(journal).toByteArray(Charsets.UTF_8)
-        val tmp = File(file.parentFile, "${file.name}.tmp")
-        FileOutputStream(tmp).use { fos ->
-            fos.write(bytes)
-            fos.flush()
-            runCatching { fos.fd.sync() }
+    fun isRealAndroidRuntime(): Boolean {
+        val fp = android.os.Build.FINGERPRINT
+        return !fp.isNullOrBlank() && !fp.equals("robolectric", ignoreCase = true)
+    }
+
+    /**
+     * Returns the Keystore crypto engine for protecting `PendingRestoreJournal` on disk.
+     * On real Android runtimes, ALWAYS returns `SelectiveCryptoEngine()` so unavailable Keystore
+     * fails closed instead of silently writing plaintext sensitive journals to disk.
+     * Only permits `null` under Robolectric / pure JVM unit tests where AndroidKeyStore does not exist.
+     */
+    fun defaultJournalCryptoEngineOrNull(): SelectiveCryptoEngine? {
+        if (isRealAndroidRuntime()) {
+            return SelectiveCryptoEngine()
         }
-        if (!tmp.renameTo(file)) {
-            FileOutputStream(file).use { fos ->
+        return runCatching {
+            KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+            javax.crypto.KeyGenerator.getInstance(
+                android.security.keystore.KeyProperties.KEY_ALGORITHM_AES,
+                "AndroidKeyStore"
+            )
+            SelectiveCryptoEngine()
+        }.getOrNull()
+    }
+
+    private fun normalizeZeroIdsForLocalRestore(body: BackupDataBody): BackupDataBody {
+        var nextGoalId = (body.goals.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextHabitId = (body.habits.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextTaskId = (body.tasks.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextBlockId = (body.plannerBlocks.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextJournalId = (body.journalEntries.maxOfOrNull { it.id } ?: 0L) + 1L
+
+        val goals = if (body.goals.any { it.id == 0L }) {
+            body.goals.map { if (it.id == 0L) it.copy(id = nextGoalId++) else it }
+        } else body.goals
+        val habits = if (body.habits.any { it.id == 0L }) {
+            body.habits.map { if (it.id == 0L) it.copy(id = nextHabitId++) else it }
+        } else body.habits
+        val tasks = if (body.tasks.any { it.id == 0L }) {
+            body.tasks.map { if (it.id == 0L) it.copy(id = nextTaskId++) else it }
+        } else body.tasks
+        val blocks = if (body.plannerBlocks.any { it.id == 0L }) {
+            body.plannerBlocks.map { if (it.id == 0L) it.copy(id = nextBlockId++) else it }
+        } else body.plannerBlocks
+        val journals = if (body.journalEntries.any { it.id == 0L }) {
+            body.journalEntries.map { if (it.id == 0L) it.copy(id = nextJournalId++) else it }
+        } else body.journalEntries
+
+        return body.copy(
+            goals = goals,
+            habits = habits,
+            tasks = tasks,
+            plannerBlocks = blocks,
+            journalEntries = journals
+        )
+    }
+
+    private fun writeJournalAtomically(
+        file: File,
+        journal: PendingRestoreJournal,
+        journalCryptoEngine: SelectiveCryptoEngine? = defaultJournalCryptoEngineOrNull()
+    ) {
+        val serialized = canonicalJson.encodeToString(journal)
+        val persistedText = if (journalCryptoEngine != null) {
+            journalCryptoEngine.encrypt(serialized, JOURNAL_CRYPTO_CONTEXT)
+        } else {
+            serialized
+        }
+        writeBytesAtomically(file, persistedText.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun writeBytesAtomically(file: File, bytes: ByteArray) {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, "${file.name}.tmp")
+        try {
+            FileOutputStream(tmp).use { fos ->
                 fos.write(bytes)
                 fos.flush()
                 runCatching { fos.fd.sync() }
             }
-            tmp.delete()
+            if (!tmp.renameTo(file)) {
+                FileOutputStream(file).use { fos ->
+                    fos.write(bytes)
+                    fos.flush()
+                    runCatching { fos.fd.sync() }
+                }
+                tmp.delete()
+            }
+        } catch (t: Throwable) {
+            runCatching { tmp.delete() }
+            throw t
         }
     }
 
-    suspend fun clearAllUserData(db: ExecutingDatabase, prefs: PreferencesRepository) {
+    suspend fun clearAllUserData(
+        db: ExecutingDatabase,
+        prefs: PreferencesRepository,
+        context: Context? = null,
+        journalFile: File? = context?.let { defaultRestoreJournalFile(it) }
+    ) {
+        backupLifecycleMutex.withLock {
+            clearAllUserDataInternal(db, prefs, context, journalFile)
+        }
+    }
+
+    private suspend fun clearAllUserDataInternal(
+        db: ExecutingDatabase,
+        prefs: PreferencesRepository,
+        context: Context?,
+        journalFile: File?
+    ) {
+        val currentSettings = runCatching { prefs.getSnapshot() }.getOrNull()
+        val deletionFile = journalFile?.let { pendingDeletionFileFor(it) }
+        if (deletionFile != null) {
+            writeBytesAtomically(deletionFile, """{"status":"pending"}""".toByteArray(Charsets.UTF_8))
+        }
+
+        // Remove any interrupted-restore journal first so a crash or restart cannot resurrect wiped data.
+        deleteRestoreJournalFiles(journalFile)
+
+        if (context != null) {
+            runCatching { FocusForegroundService.stop(context) }
+            runCatching { context.stopService(Intent(context, AlarmRingingService::class.java)) }
+            runCatching { ReminderScheduler.cancelAll(context) }
+        }
+
         db.withTransaction {
             db.clearAllTables()
             ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
         }
         prefs.replaceAll(AppSettings(onboardingCompleted = true))
+        AppLockManager.clearSuppressRelock()
+        AppLockManager.clearOneTimeAlarmGrants()
+        AppLockManager.unlock()
+
+        // Ensure no restore journal or encryption migration journal remains after DB + DataStore wipe.
+        deleteRestoreJournalFiles(journalFile)
+        if (context != null) {
+            runCatching {
+                val migFile = `in`.evorez.executing.data.security.SelectiveEncryptionMigrationCoordinator.defaultJournalFile(context)
+                if (migFile.exists()) migFile.delete()
+                val migTmp = File(migFile.parentFile, "${migFile.name}.tmp")
+                if (migTmp.exists()) migTmp.delete()
+            }
+        }
+
+        if (context != null) {
+            AvatarImageHelper.deleteStoredAvatars(context, currentSettings?.profilePhotoPath.orEmpty())
+            clearAppOwnedTempAndCacheFiles(context)
+            runCatching { LauncherWidgetBindingStore.clearSensitiveSelections(context) }
+            runCatching { LauncherWidgetVisualRenderer.clearBitmapCache() }
+            runCatching { WidgetRefresher.refreshAll(context) }
+        }
+
+        // Delete pending-deletion marker only after every cleanup phase completes.
+        if (deletionFile != null) {
+            runCatching { deletionFile.delete() }
+            runCatching { File(deletionFile.parentFile, "${deletionFile.name}.tmp").delete() }
+        }
+    }
+
+    private fun deleteRestoreJournalFiles(journalFile: File?) {
+        journalFile ?: return
+        runCatching {
+            if (journalFile.exists()) journalFile.delete()
+            val tmp = File(journalFile.parentFile, "${journalFile.name}.tmp")
+            if (tmp.exists()) tmp.delete()
+        }
+    }
+
+    /**
+     * Deletes only app-owned cached reports, share cards, export staging files, and temp files
+     * inside app-private directories. Never touches independently exported user backups or external URIs.
+     */
+    private fun clearAppOwnedTempAndCacheFiles(context: Context) {
+        runCatching {
+            File(context.cacheDir, "reports").takeIf { it.exists() }?.deleteRecursively()
+        }
+        runCatching {
+            File(context.cacheDir, "exports").takeIf { it.exists() }?.deleteRecursively()
+        }
+        runCatching {
+            context.cacheDir.listFiles()?.filter { it.isFile && it.name.endsWith(".tmp") }
+                ?.forEach { it.delete() }
+        }
+        runCatching {
+            context.filesDir.listFiles()?.filter { it.isFile && it.name.endsWith(".tmp") }
+                ?.forEach { it.delete() }
+        }
     }
 
     private fun hasDuplicateNonZeroIds(ids: List<Long>): Boolean {

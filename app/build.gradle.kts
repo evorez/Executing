@@ -30,6 +30,7 @@ android {
     val qaStorePath = System.getenv("EXECUTING_QA_STORE_FILE")?.takeIf {
         it.isNotBlank() && file(it).exists()
     }
+    // Strict signing isolation: release uses ONLY EXECUTING_RELEASE_*; qaRelease uses ONLY EXECUTING_QA_*.
     if (debugStorePath != null || releaseStorePath != null || qaStorePath != null) {
         signingConfigs {
             if (debugStorePath != null) {
@@ -145,6 +146,12 @@ tasks.configureEach {
     }
     if (name == "compileReleaseKotlin") {
         mustRunAfter("compileDebugKotlin")
+    }
+    if (name == "kspReleaseUnitTestKotlin") {
+        mustRunAfter("kspDebugUnitTestKotlin")
+    }
+    if (name == "compileReleaseUnitTestKotlin") {
+        mustRunAfter("compileDebugUnitTestKotlin")
     }
 }
 

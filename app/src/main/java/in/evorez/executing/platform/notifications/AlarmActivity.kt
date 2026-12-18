@@ -1,12 +1,9 @@
 package `in`.evorez.executing.platform.notifications
 
-import android.app.KeyguardManager
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -39,7 +36,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,9 +46,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import `in`.evorez.executing.ExecutingApplication
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.screens.mochi.LocalMochiColors
 import `in`.evorez.executing.ui.screens.mochi.MochiBackdrop
 import `in`.evorez.executing.ui.screens.mochi.MochiClayAlarmClock3D
@@ -64,15 +65,23 @@ import `in`.evorez.executing.ui.theme.selectedAccentIdFor
 import `in`.evorez.executing.ui.theme.vibrancyFor
 import java.time.LocalDate
 
-class AlarmActivity : ComponentActivity() {
+class AlarmActivity : FragmentActivity() {
+
+    private var latestAppLockEnabled: Boolean? = null
+
+    override fun onStop() {
+        super.onStop()
+        AppLockManager.onActivityStopped(
+            isChangingConfigurations = isChangingConfigurations,
+            appLockEnabled = latestAppLockEnabled ?: true
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-            km?.requestDismissKeyguard(this, null)
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(
@@ -91,8 +100,18 @@ class AlarmActivity : ComponentActivity() {
 
         setContent {
             val settings by (app?.preferences?.settingsFlow?.collectAsState(initial = AppSettings())
-                ?: androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(AppSettings()) })
+                ?: remember { mutableStateOf(AppSettings()) })
             val activeAlarm by AlarmRingingService.activeAlarm.collectAsState()
+            val isUnlocked by AppLockManager.isUnlocked.collectAsState()
+            var authError by remember { mutableStateOf<String?>(null) }
+
+            LaunchedEffect(settings.appLockEnabled, settings.hideNotificationContent) {
+                latestAppLockEnabled = settings.appLockEnabled
+                AppLockManager.applySecureWindowFlag(
+                    window,
+                    settings.appLockEnabled || settings.hideNotificationContent
+                )
+            }
 
             LaunchedEffect(activeAlarm) {
                 if (activeAlarm == null && isFinishing.not()) {
@@ -108,6 +127,66 @@ class AlarmActivity : ComponentActivity() {
                 val timeLabel = activeAlarm?.timeLabel ?: initialTime
                 val habitId = activeAlarm?.habitId ?: initialHabitId
                 val dateIso = activeAlarm?.dateIso ?: initialDateIso
+                val hideTaskDetails = settings.hideNotificationContent || (settings.appLockEnabled && !isUnlocked)
+                val displayTitle = if (hideTaskDetails) "Scheduled Task" else title
+
+                fun dispatchCompleteAndFinish(grantToken: String) {
+                    startService(
+                        Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
+                            action = AlarmRingingService.ACTION_COMPLETE_ALARM
+                            putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
+                            putExtra(AlarmRingingService.EXTRA_TITLE, title)
+                            putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
+                            putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
+                            putExtra(AlarmRingingService.EXTRA_AUTH_GRANT, grantToken)
+                        }
+                    )
+                    finish()
+                }
+
+                fun handleCompleteAction() {
+                    if (!settings.appLockEnabled || isUnlocked) {
+                        authError = null
+                        val token = AppLockManager.issueOneTimeAlarmGrant(habitId, dateIso)
+                        dispatchCompleteAndFinish(token)
+                    } else {
+                        AppLockManager.authenticate(
+                            activity = this@AlarmActivity,
+                            title = "Complete Scheduled Task",
+                            subtitle = "Verify your identity to mark this task done",
+                            onSuccess = {
+                                authError = null
+                                val token = AppLockManager.issueOneTimeAlarmGrant(habitId, dateIso)
+                                dispatchCompleteAndFinish(token)
+                            },
+                            onError = { msg ->
+                                authError = msg
+                            }
+                        )
+                    }
+                }
+
+                fun handleSnoozeAction() {
+                    startService(
+                        Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
+                            action = AlarmRingingService.ACTION_SNOOZE_ALARM
+                            putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
+                            putExtra(AlarmRingingService.EXTRA_TITLE, title)
+                            putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
+                            putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
+                        }
+                    )
+                    finish()
+                }
+
+                fun handleStopAction() {
+                    startService(
+                        Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
+                            action = AlarmRingingService.ACTION_STOP_ALARM
+                        }
+                    )
+                    finish()
+                }
 
                 if (settings.appEdition == AppEdition.MOCHI) {
                     val mochiPalette = remember(colors.isDark, settings.editionAccentIds, settings.editionVibrancies, settings.accentIntensity) {
@@ -140,7 +219,11 @@ class AlarmActivity : ComponentActivity() {
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
-                                        text = "Don't break the streak. Complete your habits.",
+                                        text = if (hideTaskDetails) {
+                                            "Task details hidden until unlocked."
+                                        } else {
+                                            "Don't break the streak. Complete your habits."
+                                        },
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = mochiPalette.inkSecondary,
                                         textAlign = TextAlign.Center
@@ -155,7 +238,7 @@ class AlarmActivity : ComponentActivity() {
                                             MochiClayIcon3D(iconKey = "book", size = 44.dp)
                                             Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = if (settings.hideNotificationContent) "Scheduled Task" else title,
+                                                    text = displayTitle,
                                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                                     color = mochiPalette.inkPrimary
                                                 )
@@ -175,21 +258,19 @@ class AlarmActivity : ComponentActivity() {
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
+                                    if (authError != null) {
+                                        Text(
+                                            text = authError!!,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.warning,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
                                     MochiClayButton(
-                                        text = "Mark as Done",
+                                        text = if (settings.appLockEnabled && !isUnlocked) "Unlock & Mark Done" else "Mark as Done",
                                         modifier = Modifier.fillMaxWidth(),
-                                        onClick = {
-                                            startService(
-                                                Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
-                                                    action = AlarmRingingService.ACTION_COMPLETE_ALARM
-                                                    putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
-                                                    putExtra(AlarmRingingService.EXTRA_TITLE, title)
-                                                    putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
-                                                    putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
-                                                }
-                                            )
-                                            finish()
-                                        }
+                                        onClick = { handleCompleteAction() }
                                     )
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -200,32 +281,14 @@ class AlarmActivity : ComponentActivity() {
                                             secondary = true,
                                             height = 48.dp,
                                             modifier = Modifier.weight(1f),
-                                            onClick = {
-                                                startService(
-                                                    Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
-                                                        action = AlarmRingingService.ACTION_SNOOZE_ALARM
-                                                        putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
-                                                        putExtra(AlarmRingingService.EXTRA_TITLE, title)
-                                                        putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
-                                                        putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
-                                                    }
-                                                )
-                                                finish()
-                                            }
+                                            onClick = { handleSnoozeAction() }
                                         )
                                         MochiClayButton(
                                             text = "Later",
                                             secondary = true,
                                             height = 48.dp,
                                             modifier = Modifier.weight(1f),
-                                            onClick = {
-                                                startService(
-                                                    Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
-                                                        action = AlarmRingingService.ACTION_STOP_ALARM
-                                                    }
-                                                )
-                                                finish()
-                                            }
+                                            onClick = { handleStopAction() }
                                         )
                                     }
                                 }
@@ -274,7 +337,7 @@ class AlarmActivity : ComponentActivity() {
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
-                                text = if (settings.hideNotificationContent) "Scheduled Task" else title,
+                                text = displayTitle,
                                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary,
                                 textAlign = TextAlign.Center
@@ -293,19 +356,17 @@ class AlarmActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
+                            if (authError != null) {
+                                Text(
+                                    text = authError!!,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.warning,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                             Button(
-                                onClick = {
-                                    startService(
-                                        Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
-                                            action = AlarmRingingService.ACTION_COMPLETE_ALARM
-                                            putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
-                                            putExtra(AlarmRingingService.EXTRA_TITLE, title)
-                                            putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
-                                            putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
-                                        }
-                                    )
-                                    finish()
-                                },
+                                onClick = { handleCompleteAction() },
                                 modifier = Modifier.fillMaxWidth().height(54.dp),
                                 shape = RoundedCornerShape(ExecutingRadii.pill),
                                 colors = ButtonDefaults.buttonColors(
@@ -315,7 +376,11 @@ class AlarmActivity : ComponentActivity() {
                             ) {
                                 Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.size(8.dp))
-                                Text("Mark Done", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                                Text(
+                                    text = if (settings.appLockEnabled && !isUnlocked) "Unlock & Mark Done" else "Mark Done",
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 16.sp
+                                )
                             }
 
                             Row(
@@ -323,18 +388,7 @@ class AlarmActivity : ComponentActivity() {
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 OutlinedButton(
-                                    onClick = {
-                                        startService(
-                                            Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
-                                                action = AlarmRingingService.ACTION_SNOOZE_ALARM
-                                                putExtra(AlarmRingingService.EXTRA_HABIT_ID, habitId)
-                                                putExtra(AlarmRingingService.EXTRA_TITLE, title)
-                                                putExtra(AlarmRingingService.EXTRA_TIME_LABEL, timeLabel)
-                                                putExtra(AlarmRingingService.EXTRA_DATE_ISO, dateIso)
-                                            }
-                                        )
-                                        finish()
-                                    },
+                                    onClick = { handleSnoozeAction() },
                                     modifier = Modifier.weight(1f).height(50.dp),
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     border = BorderStroke(1.dp, colors.border)
@@ -345,14 +399,7 @@ class AlarmActivity : ComponentActivity() {
                                 }
 
                                 OutlinedButton(
-                                    onClick = {
-                                        startService(
-                                            Intent(this@AlarmActivity, AlarmRingingService::class.java).apply {
-                                                action = AlarmRingingService.ACTION_STOP_ALARM
-                                            }
-                                        )
-                                        finish()
-                                    },
+                                    onClick = { handleStopAction() },
                                     modifier = Modifier.weight(1f).height(50.dp),
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     border = BorderStroke(1.dp, colors.border)

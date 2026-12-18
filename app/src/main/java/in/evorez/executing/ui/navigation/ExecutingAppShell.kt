@@ -306,16 +306,21 @@ fun ExecutingAppShell(
     var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
     var quickTrackerRequest by remember { mutableStateOf<Pair<PersonalTrackerEntity, String>?>(null) }
     var showDayClosingSheet by remember { mutableStateOf(false) }
-    var smartPasteRequest by remember { mutableStateOf<String?>(null) }
-    var smartPasteDraft by remember { mutableStateOf<SmartPasteDraft?>(null) }
+    var smartPasteRequest by rememberSaveable { mutableStateOf<String?>(null) }
+    val smartPasteDraft by viewModel.smartPasteDraft.collectAsStateWithLifecycle()
     var deepLinkStatsTab by remember { mutableStateOf<Int?>(null) }
     var deepLinkStatsSection by remember { mutableStateOf<String?>(null) }
     var deepLinkCalendarDateIso by remember { mutableStateOf<String?>(null) }
     var deepLinkTrackerKey by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(initialDeepLinkRoute, settings.onboardingCompleted) {
-        val route = initialDeepLinkRoute?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val rawRoute = initialDeepLinkRoute?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
         if (!settings.onboardingCompleted) return@LaunchedEffect
+        val parsedDeepLink = DeepLinkValidator.parseRoute(rawRoute)
+        if (parsedDeepLink == null) {
+            onConsumeDeepLinkRoute()
+            return@LaunchedEffect
+        }
         val isClassic = settings.appEdition == AppEdition.CLASSIC
         fun navigateWidgetScreen(target: String) {
             navController.navigate(target) {
@@ -323,88 +328,87 @@ fun ExecutingAppShell(
                 launchSingleTop = true
             }
         }
-        when {
-            route == "insights/score" -> {
-                deepLinkStatsTab = 0
-                deepLinkStatsSection = "score"
-                if (isClassic) {
-                    navController.navigate(PrimaryTab.STATS.route) {
-                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+        when (parsedDeepLink) {
+            is ValidatedDeepLink.Static -> when (parsedDeepLink.route) {
+                "insights/score" -> {
+                    deepLinkStatsTab = 0
+                    deepLinkStatsSection = "score"
+                    if (isClassic) {
+                        navController.navigate(PrimaryTab.STATS.route) {
+                            popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    } else {
+                        navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
                     }
-                } else {
-                    navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
                 }
-            }
-            route == "insights/week" -> {
-                deepLinkStatsTab = 0
-                deepLinkStatsSection = null
-                if (isClassic) {
-                    navController.navigate(PrimaryTab.STATS.route) {
-                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                "insights/week" -> {
+                    deepLinkStatsTab = 0
+                    deepLinkStatsSection = null
+                    if (isClassic) {
+                        navController.navigate(PrimaryTab.STATS.route) {
+                            popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    } else {
+                        navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
                     }
-                } else {
-                    navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
                 }
-            }
-            route == "insights/month" -> {
-                deepLinkStatsTab = 1
-                deepLinkStatsSection = null
-                if (isClassic) {
-                    navController.navigate(PrimaryTab.STATS.route) {
-                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                "insights/month" -> {
+                    deepLinkStatsTab = 1
+                    deepLinkStatsSection = null
+                    if (isClassic) {
+                        navController.navigate(PrimaryTab.STATS.route) {
+                            popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    } else {
+                        navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
                     }
-                } else {
-                    navigateWidgetScreen(Routes.WIDGET_INSIGHTS)
                 }
-            }
-            route == "tasks" -> {
-                if (isClassic) {
-                    navController.navigate(PrimaryTab.TASKS.route) {
-                        popUpTo(PrimaryTab.HOME.route) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                "tasks" -> {
+                    if (isClassic) {
+                        navController.navigate(PrimaryTab.TASKS.route) {
+                            popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    } else {
+                        navigateWidgetScreen(Routes.WIDGET_TASKS)
                     }
-                } else {
-                    navigateWidgetScreen(Routes.WIDGET_TASKS)
                 }
+                "focus" -> navigateWidgetScreen(Routes.FOCUS)
+                "add_task" -> showQuickHabitSheet = true
+                "journal" -> navigateWidgetScreen(Routes.JOURNAL)
+                "daily_debrief" -> navigateWidgetScreen(Routes.DAILY_DEBRIEF)
+                "goals" -> navigateWidgetScreen(Routes.GOALS)
+                "ranks_rewards" -> navigateWidgetScreen(Routes.RANKS_REWARDS)
+                "streak_details" -> navigateWidgetScreen(Routes.STREAK_DETAILS)
             }
-            route == "focus" -> navigateWidgetScreen(Routes.FOCUS)
-            route == "add_task" -> showQuickHabitSheet = true
-            route == "calendar" -> {
-                deepLinkCalendarDateIso = null
+            is ValidatedDeepLink.Calendar -> {
+                deepLinkCalendarDateIso = parsedDeepLink.dateIso
                 navigateWidgetScreen(Routes.CALENDAR)
             }
-            route.startsWith("calendar/") -> {
-                deepLinkCalendarDateIso = route.removePrefix("calendar/").takeIf { it.isNotBlank() }
-                navigateWidgetScreen(Routes.CALENDAR)
-            }
-            route == "journal" -> navigateWidgetScreen(Routes.JOURNAL)
-            route == "daily_debrief" -> navigateWidgetScreen(Routes.DAILY_DEBRIEF)
-            route == "goals" -> navigateWidgetScreen(Routes.GOALS)
-            route.startsWith("goal_detail/") -> {
-                val goalId = route.removePrefix("goal_detail/").toLongOrNull()
-                if (goalId != null && (goals.isEmpty() || goals.any { it.goal.id == goalId })) {
+            is ValidatedDeepLink.GoalDetail -> {
+                val goalId = parsedDeepLink.goalId
+                if (goals.isEmpty() || goals.any { it.goal.id == goalId }) {
                     navigateWidgetScreen(Routes.goalDetail(goalId))
                 } else {
                     navigateWidgetScreen(Routes.GOALS)
                 }
             }
-            route == "trackers" -> {
-                deepLinkTrackerKey = null
+            is ValidatedDeepLink.Trackers -> {
+                val key = parsedDeepLink.trackerKey
+                deepLinkTrackerKey = if (key != null && (trackers.isEmpty() || trackers.any { it.key == key })) {
+                    key
+                } else {
+                    null
+                }
                 navigateWidgetScreen(Routes.TRACKERS)
             }
-            route.startsWith("trackers/") -> {
-                deepLinkTrackerKey = route.removePrefix("trackers/").takeIf { it.isNotBlank() }
-                navigateWidgetScreen(Routes.TRACKERS)
-            }
-            route == "ranks_rewards" -> navigateWidgetScreen(Routes.RANKS_REWARDS)
-            route == "streak_details" -> navigateWidgetScreen(Routes.STREAK_DETAILS)
         }
         onConsumeDeepLinkRoute()
     }
@@ -1877,11 +1881,23 @@ fun ExecutingAppShell(
                                             logCount = liveAllLogs.size,
                                             journalCount = liveJournalEntries.size,
                                             onBack = { navController.popBackStack() },
+                                            onCreateEncryptedBackup = { pwdChars -> viewModel.buildEncryptedBackup(pwdChars) },
                                             onCreateBackupJson = { viewModel.buildBackupJson() },
                                             onCreateCsv = { viewModel.buildCsvExport() },
+                                            onInspectBackupFormat = { raw -> viewModel.inspectBackupFormat(raw) },
+                                            onValidateEncryptedBackup = { raw, pwdChars ->
+                                                viewModel.validateEncryptedBackup(raw, pwdChars)
+                                            },
                                             onValidateBackup = { viewModel.validateBackup(it) },
+                                            onRestoreEncryptedBackup = { raw, pwdChars ->
+                                                viewModel.restoreEncryptedBackup(raw, pwdChars)
+                                            },
                                             onRestoreBackup = { viewModel.restoreBackup(it) },
-                                            onClearAllData = { viewModel.clearAllData() },
+                                            onRecordLocalBackupSaved = { viewModel.recordLocalBackupTimestamp() },
+                                            onClearAllData = {
+                                                viewModel.updateSmartPasteDraft(null)
+                                                viewModel.clearAllData()
+                                            },
                                             settings = liveSettings,
                                             onUpdateSettings = { viewModel.updateSettings(it) }
                                         )
@@ -2479,7 +2495,7 @@ fun ExecutingAppShell(
             initialDateIso = initialDateIso,
             maxActiveTasksLimit = entitlementState.maxActiveTasks,
             initialDraft = smartPasteDraft,
-            onDraftChanged = { smartPasteDraft = it },
+            onDraftChanged = viewModel::updateSmartPasteDraft,
             onDismiss = { smartPasteRequest = null },
             onSubmit = { titles, bulkSettings, saveAsTemplate, importAsTasks, templateName, templateDescription, onDone ->
                 viewModel.submitSmartPaste(

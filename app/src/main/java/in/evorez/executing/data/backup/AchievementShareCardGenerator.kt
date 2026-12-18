@@ -1,5 +1,6 @@
 package `in`.evorez.executing.data.backup
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -161,9 +162,12 @@ object AchievementShareCardGenerator {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_TEXT, summary)
+            clipData = ClipData.newRawUri("Executing Achievement Card", uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        return Intent.createChooser(sendIntent, "Share Achievement Card")
+        return Intent.createChooser(sendIntent, "Share Achievement Card").apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
     }
 
     private fun drawCard(

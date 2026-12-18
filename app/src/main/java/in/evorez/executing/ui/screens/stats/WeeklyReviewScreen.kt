@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.stats
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -347,11 +348,16 @@ fun WeeklyReviewScreen(
                                         val share = Intent(Intent.ACTION_SEND).apply {
                                             type = "image/png"
                                             putExtra(Intent.EXTRA_STREAM, uri)
+                                            clipData = ClipData.newRawUri("Executing PNG Report", uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        val chooser = Intent.createChooser(share, "Share EXECUTING PNG Report").apply {
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
                                         AppLockManager.suppressNextRelockForSystemActivity()
-                                        context.startActivity(Intent.createChooser(share, "Share EXECUTING PNG Report"))
+                                        context.startActivity(chooser)
                                     }.onFailure { err ->
+                                        AppLockManager.clearSuppressRelock()
                                         exportError = "PNG export failed: ${err.localizedMessage ?: "Unable to share"}"
                                     }
                                 }
@@ -386,11 +392,16 @@ fun WeeklyReviewScreen(
                                         val share = Intent(Intent.ACTION_SEND).apply {
                                             type = "application/pdf"
                                             putExtra(Intent.EXTRA_STREAM, uri)
+                                            clipData = ClipData.newRawUri("Executing PDF Report", uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        val chooser = Intent.createChooser(share, "Share EXECUTING PDF Report").apply {
                                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                         }
                                         AppLockManager.suppressNextRelockForSystemActivity()
-                                        context.startActivity(Intent.createChooser(share, "Share EXECUTING PDF Report"))
+                                        context.startActivity(chooser)
                                     }.onFailure { err ->
+                                        AppLockManager.clearSuppressRelock()
                                         exportError = "PDF export failed: ${err.localizedMessage ?: "Unable to share"}"
                                     }
                                 }
