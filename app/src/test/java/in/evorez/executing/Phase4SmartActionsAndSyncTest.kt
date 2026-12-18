@@ -836,13 +836,14 @@ class Phase4SmartActionsAndSyncTest {
 
     @Test
     fun `backup v2 preserves tasks plannerBlocks top3 relationships and is idempotent on double restore`() = runTest {
+        val fixedRepo = ExecutingRepository(db, clock = FixedExecutingClock(LocalDate.of(2026, 12, 11)))
         ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
         val waterTracker = db.personalTrackerDao().getTrackerByKey("water")!!
-        val goalId = repo.saveGoal(
+        val goalId = fixedRepo.saveGoal(
             GoalEntity(title = "Run Half Marathon", horizon = GoalHorizon.LONG_TERM, targetValue = 21.1, currentValue = 10.0, unit = "km"),
             milestoneTitles = listOf("5km baseline", "10km tempo")
         )
-        val habitId = repo.saveHabit(
+        val habitId = fixedRepo.saveHabit(
             HabitEntity(
                 name = "Morning Hydration",
                 type = HabitType.NUMERICAL,
@@ -854,11 +855,11 @@ class Phase4SmartActionsAndSyncTest {
                 sortOrder = 2
             )
         )
-        repo.logHabitValueGuarded(db.habitDao().getHabit(habitId)!!, "2026-12-10", 1500.0, waterCupSizeMl = 250)
-        val routineId = repo.saveRoutine(RoutineEntity(name = "AM Routine", sortOrder = 0), listOf(habitId))
+        fixedRepo.logHabitValueGuarded(db.habitDao().getHabit(habitId)!!, "2026-12-10", 1500.0, waterCupSizeMl = 250)
+        val routineId = fixedRepo.saveRoutine(RoutineEntity(name = "AM Routine", sortOrder = 0), listOf(habitId))
 
         // Standalone tasks including Tomorrow's Top 3 with links, notes, ordering, and completion state
-        val topTask1Id = repo.saveTask(
+        val topTask1Id = fixedRepo.saveTask(
             TaskEntity(
                 title = "Finalize architecture spec",
                 notes = "Keep exact priority notes",
@@ -871,7 +872,7 @@ class Phase4SmartActionsAndSyncTest {
                 linkedGoalId = goalId
             )
         )
-        val topTask2Id = repo.saveTask(
+        val topTask2Id = fixedRepo.saveTask(
             TaskEntity(
                 title = "Tempo run 8km",
                 notes = "Track splits",
@@ -883,7 +884,7 @@ class Phase4SmartActionsAndSyncTest {
                 linkedGoalId = goalId
             )
         )
-        val blockId = repo.savePlannerBlock(
+        val blockId = fixedRepo.savePlannerBlock(
             PlannerBlockEntity(
                 title = "Deep Focus Block",
                 category = "Engineering",
@@ -898,8 +899,8 @@ class Phase4SmartActionsAndSyncTest {
                 isCompleted = true
             )
         )
-        repo.saveJournalEntry(JournalEntryEntity(dateIso = "2026-12-11", title = "Debrief", content = "Steady progress", style = JournalStyle.DAILY_REFLECTION, isDailyDebrief = true))
-        repo.recordFocusSession(
+        fixedRepo.saveJournalEntry(JournalEntryEntity(dateIso = "2026-12-11", title = "Debrief", content = "Steady progress", style = JournalStyle.DAILY_REFLECTION, isDailyDebrief = true))
+        fixedRepo.recordFocusSession(
             FocusSessionEntity(
                 dateIso = "2026-12-11",
                 mode = FocusModeType.POMODORO,
@@ -916,8 +917,8 @@ class Phase4SmartActionsAndSyncTest {
                 label = "Spec Session"
             )
         )
-        repo.saveCustomTemplate(CustomTemplateEntity(name = "Race Prep", description = "Custom", category = "Fitness", payloadJson = "{}"))
-        repo.saveReview(ReviewRecordEntity(periodKey = "2026-W50", reviewType = "WEEKLY", summaryJson = "{}", reflectionText = "Good week"))
+        fixedRepo.saveCustomTemplate(CustomTemplateEntity(name = "Race Prep", description = "Custom", category = "Fitness", payloadJson = "{}"))
+        fixedRepo.saveReview(ReviewRecordEntity(periodKey = "2026-W50", reviewType = "WEEKLY", summaryJson = "{}", reflectionText = "Good week"))
         db.rewardDao().upsert(
             RewardRecordEntity(
                 rewardId = "streak_7_theme",
