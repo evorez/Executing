@@ -8,19 +8,18 @@ on:
         required: true
         default: "yes"
         type: string
-  pull_request:
-    types: [labeled]
+  push:
     branches:
-      - "main"
+      - "arena/**"
+    paths:
+      - ".github/workflows/release-unsigned-offline.yml"
 
 permissions:
   contents: read
 
 jobs:
   build_unsigned_release:
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.confirm_unsigned_release == 'yes') ||
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.label.name == 'release-unsigned-offline')
+    if: github.event_name != 'workflow_dispatch' || inputs.confirm_unsigned_release == 'yes'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,7 +29,6 @@ jobs:
       - name: Checkout repository (no credential persistence)
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Set up JDK 17
