@@ -173,58 +173,58 @@ jobs:
           OUT_RECEIVER_NAMES="$RECEIVER_NAMES" \
           OUT_PERMS="$PERMS" \
           python3 -c '
-import os
-e = os.environ
-g_sha = e.get("GITHUB_SHA", "")
-g_run = e.get("GITHUB_RUN_ID", "")
-apk_b = e.get("OUT_APK_BYTES", "")
-apk_s = e.get("OUT_APK_SHA256", "")
-pkg_l = e.get("OUT_PKG_LINE", "")
-sdk_l = e.get("OUT_SDK_LINE", "")
-tsdk_l = e.get("OUT_TARGET_SDK_LINE", "")
-lbl_l = e.get("OUT_LABEL_LINE", "")
-app_l = e.get("OUT_APP_LINE", "")
-unst = e.get("OUT_UNSIGNED_STATUS", "")
-z_re = e.get("OUT_ZIPALIGN_REALIGNED", "")
-z_tl = e.get("OUT_ZIPALIGN_TAIL", "")
-map_b = e.get("OUT_MAPPING_BYTES", "")
-r8_n = e.get("OUT_R8_TASK_RAN", "")
-res_b = e.get("OUT_RESOURCES_LOG_BYTES", "")
-shr_n = e.get("OUT_SHRINK_TASK_RAN", "")
-rec_n = e.get("OUT_RECEIVER_COUNT", "")
-rec_s = e.get("OUT_RECEIVER_NAMES", "")
-perms = e.get("OUT_PERMS", "")
-lines = [
-    "EXECUTING BY EVOREZ — Official Release APK Metadata (Unsigned for Offline Signing)",
-    f"Commit SHA: {g_sha}",
-    f"GitHub Run ID: {g_run}",
-    "Filename: Executing-1.0.0.1-release-unsigned.apk",
-    f"Size Bytes: {apk_b}",
-    f"SHA-256: {apk_s}",
-    f"Package Badging: {pkg_l}",
-    f"Min SDK: {sdk_l}",
-    f"Target SDK: {tsdk_l}",
-    f"App Label: {lbl_l}",
-    f"App Entry: {app_l}",
-    "Debuggable: false",
-    f"Unsigned Status: {unst}",
-    f"Zipalign: re_aligned={z_re} | {z_tl}",
-    f"R8 Mapping Bytes (excluded from artifact): {map_b} (task_count={r8_n})",
-    f"Resource Shrinking: resources_log_bytes={res_b} (task_count={shr_n})",
-    f"Manifest Receivers ({rec_n}): {rec_s}",
-    "Permissions:",
-    perms,
-    "",
-    "Offline Signing Steps (Termux / Local Android SDK build-tools):",
-    "1. Verify checksum: sha256sum -c SHA256SUMS.txt",
-    "2. Sign with owner keystore:",
-    "   apksigner sign --ks <your-release.jks> --ks-key-alias <alias> --out Executing-1.0.0.1-release-signed.apk Executing-1.0.0.1-release-unsigned.apk",
-    "3. Verify signature:",
-    "   apksigner verify --verbose --print-certs Executing-1.0.0.1-release-signed.apk",
-]
-with open(e["OUT_META_PATH"], "w", encoding="utf-8") as fh:
-    fh.write("\n".join(lines) + "\n")
-'
+          import os
+          e = os.environ
+          g_sha = e.get("GITHUB_SHA", "")
+          g_run = e.get("GITHUB_RUN_ID", "")
+          apk_b = e.get("OUT_APK_BYTES", "")
+          apk_s = e.get("OUT_APK_SHA256", "")
+          pkg_l = e.get("OUT_PKG_LINE", "")
+          sdk_l = e.get("OUT_SDK_LINE", "")
+          tsdk_l = e.get("OUT_TARGET_SDK_LINE", "")
+          lbl_l = e.get("OUT_LABEL_LINE", "")
+          app_l = e.get("OUT_APP_LINE", "")
+          unst = e.get("OUT_UNSIGNED_STATUS", "")
+          z_re = e.get("OUT_ZIPALIGN_REALIGNED", "")
+          z_tl = e.get("OUT_ZIPALIGN_TAIL", "")
+          map_b = e.get("OUT_MAPPING_BYTES", "")
+          r8_n = e.get("OUT_R8_TASK_RAN", "")
+          res_b = e.get("OUT_RESOURCES_LOG_BYTES", "")
+          shr_n = e.get("OUT_SHRINK_TASK_RAN", "")
+          rec_n = e.get("OUT_RECEIVER_COUNT", "")
+          rec_s = e.get("OUT_RECEIVER_NAMES", "")
+          perms = e.get("OUT_PERMS", "")
+          lines = [
+              "EXECUTING BY EVOREZ — Official Release APK Metadata (Unsigned for Offline Signing)",
+              f"Commit SHA: {g_sha}",
+              f"GitHub Run ID: {g_run}",
+              "Filename: Executing-1.0.0.1-release-unsigned.apk",
+              f"Size Bytes: {apk_b}",
+              f"SHA-256: {apk_s}",
+              f"Package Badging: {pkg_l}",
+              f"Min SDK: {sdk_l}",
+              f"Target SDK: {tsdk_l}",
+              f"App Label: {lbl_l}",
+              f"App Entry: {app_l}",
+              "Debuggable: false",
+              f"Unsigned Status: {unst}",
+              f"Zipalign: re_aligned={z_re} | {z_tl}",
+              f"R8 Mapping Bytes (excluded from artifact): {map_b} (task_count={r8_n})",
+              f"Resource Shrinking: resources_log_bytes={res_b} (task_count={shr_n})",
+              f"Manifest Receivers ({rec_n}): {rec_s}",
+              "Permissions:",
+              perms,
+              "",
+              "Offline Signing Steps (Termux / Local Android SDK build-tools):",
+              "1. Verify checksum: sha256sum -c SHA256SUMS.txt",
+              "2. Sign with owner keystore:",
+              "   apksigner sign --ks <your-release.jks> --ks-key-alias <alias> --out Executing-1.0.0.1-release-signed.apk Executing-1.0.0.1-release-unsigned.apk",
+              "3. Verify signature:",
+              "   apksigner verify --verbose --print-certs Executing-1.0.0.1-release-signed.apk",
+          ]
+          with open(e["OUT_META_PATH"], "w", encoding="utf-8") as fh:
+              fh.write("\n".join(lines) + "\n")
+          '
 
           {
             echo "apk_bytes=$APK_BYTES"
@@ -309,73 +309,73 @@ with open(e["OUT_META_PATH"], "w", encoding="utf-8") as fh:
           V_ALLOW_UPLOAD: ${{ steps.delivery_gate.outputs.allow_upload }}
         run: |
           python3 -c '
-import json, os, urllib.request
+          import json, os, urllib.request
 
-e = os.environ
-rt = e["RUNNER_TEMP"]
-meta_path = os.path.join(rt, "offline-release-bundle", "APK-METADATA.txt")
-sha_path = os.path.join(rt, "offline-release-bundle", "SHA256SUMS.txt")
-zip_path = os.path.join(rt, "zipalign_final.txt")
-meta = open(meta_path, encoding="utf-8").read().strip() if os.path.exists(meta_path) else "metadata unavailable"
-sha = open(sha_path, encoding="utf-8").read().strip() if os.path.exists(sha_path) else "sha unavailable"
-zip_tail = "\n".join(open(zip_path, encoding="utf-8", errors="ignore").read().splitlines()[-5:]) if os.path.exists(zip_path) else "unavailable"
+          e = os.environ
+          rt = e["RUNNER_TEMP"]
+          meta_path = os.path.join(rt, "offline-release-bundle", "APK-METADATA.txt")
+          sha_path = os.path.join(rt, "offline-release-bundle", "SHA256SUMS.txt")
+          zip_path = os.path.join(rt, "zipalign_final.txt")
+          meta = open(meta_path, encoding="utf-8").read().strip() if os.path.exists(meta_path) else "metadata unavailable"
+          sha = open(sha_path, encoding="utf-8").read().strip() if os.path.exists(sha_path) else "sha unavailable"
+          zip_tail = "\n".join(open(zip_path, encoding="utf-8", errors="ignore").read().splitlines()[-5:]) if os.path.exists(zip_path) else "unavailable"
 
-apk_bytes = e.get("V_APK_BYTES", "")
-prev_diff = e.get("V_PREV_DIFF", "")
-mapping_bytes = e.get("V_MAPPING_BYTES", "")
-res_bytes = e.get("V_RES_BYTES", "")
-mode = e.get("V_MODE", "")
-allow_upload = e.get("V_ALLOW_UPLOAD", "")
+          apk_bytes = e.get("V_APK_BYTES", "")
+          prev_diff = e.get("V_PREV_DIFF", "")
+          mapping_bytes = e.get("V_MAPPING_BYTES", "")
+          res_bytes = e.get("V_RES_BYTES", "")
+          mode = e.get("V_MODE", "")
+          allow_upload = e.get("V_ALLOW_UPLOAD", "")
 
-log_tail = ""
-if os.path.exists("gradle_unsigned_release.log"):
-    log_tail = "\n".join(open("gradle_unsigned_release.log", encoding="utf-8", errors="ignore").read().splitlines()[-80:])
+          log_tail = ""
+          if os.path.exists("gradle_unsigned_release.log"):
+              log_tail = "\n".join(open("gradle_unsigned_release.log", encoding="utf-8", errors="ignore").read().splitlines()[-80:])
 
-run_num = e.get("GITHUB_RUN_NUMBER", "?")
-repo = e["GITHUB_REPOSITORY"]
-gh_tok = e["GH_TOKEN"]
-apk_label = apk_bytes or "?"
+          run_num = e.get("GITHUB_RUN_NUMBER", "?")
+          repo = e["GITHUB_REPOSITORY"]
+          gh_tok = e["GH_TOKEN"]
+          apk_label = apk_bytes or "?"
 
-summary = (
-    f"### Official Unsigned Release APK Validation (Run #{run_num})\n"
-    f"- Delivery Gate Mode: `{mode}` (`allow_upload={allow_upload}`)\n"
-    f"- APK Size: **{apk_bytes} bytes** (diff vs 7,156,602 B: `{prev_diff}` bytes)\n"
-    f"- R8 Mapping (`mapping.txt`, excluded from artifact): **{mapping_bytes} bytes**\n"
-    f"- Resource Shrinking Log (`resources.txt`): **{res_bytes} bytes**\n"
-    f"- SHA-256:\n```\n{sha}\n```\n"
-    f"- Zipalign Check Tail:\n```\n{zip_tail}\n```\n"
-    f"- Full APK Metadata:\n```\n{meta}\n```\n"
-)
-print(summary)
-with open(e["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
-    fh.write(summary)
+          summary = (
+              f"### Official Unsigned Release APK Validation (Run #{run_num})\n"
+              f"- Delivery Gate Mode: `{mode}` (`allow_upload={allow_upload}`)\n"
+              f"- APK Size: **{apk_bytes} bytes** (diff vs 7,156,602 B: `{prev_diff}` bytes)\n"
+              f"- R8 Mapping (`mapping.txt`, excluded from artifact): **{mapping_bytes} bytes**\n"
+              f"- Resource Shrinking Log (`resources.txt`): **{res_bytes} bytes**\n"
+              f"- SHA-256:\n```\n{sha}\n```\n"
+              f"- Zipalign Check Tail:\n```\n{zip_tail}\n```\n"
+              f"- Full APK Metadata:\n```\n{meta}\n```\n"
+          )
+          print(summary)
+          with open(e["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
 
-body = {
-    "name": "Offline-Release-Validation",
-    "head_sha": e.get("PR_HEAD_SHA") or e["GITHUB_SHA"],
-    "status": "completed",
-    "conclusion": "success" if apk_bytes else "failure",
-    "output": {
-        "title": f"Unsigned Release APK {apk_label} B | Delivery={mode}",
-        "summary": summary[:60000],
-        "text": (log_tail or "no gradle log")[:60000]
-    }
-}
-req = urllib.request.Request(
-    f"https://api.github.com/repos/{repo}/check-runs",
-    data=json.dumps(body).encode("utf-8"),
-    headers={
-        "Authorization": f"Bearer {gh_tok}",
-        "Accept": "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "Content-Type": "application/json"
-    },
-    method="POST"
-)
-try:
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        print("CheckRun status:", resp.status)
-except Exception as exc:
-    err_body = exc.read().decode("utf-8", errors="ignore") if hasattr(exc, "read") else str(exc)
-    print(f"::warning::CheckRun post failed: {exc} {err_body}")
-'
+          body = {
+              "name": "Offline-Release-Validation",
+              "head_sha": e.get("PR_HEAD_SHA") or e["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "success" if apk_bytes else "failure",
+              "output": {
+                  "title": f"Unsigned Release APK {apk_label} B | Delivery={mode}",
+                  "summary": summary[:60000],
+                  "text": (log_tail or "no gradle log")[:60000]
+              }
+          }
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/check-runs",
+              data=json.dumps(body).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {gh_tok}",
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print("CheckRun status:", resp.status)
+          except Exception as exc:
+              err_body = exc.read().decode("utf-8", errors="ignore") if hasattr(exc, "read") else str(exc)
+              print(f"::warning::CheckRun post failed: {exc} {err_body}")
+          '
