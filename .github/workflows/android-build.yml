@@ -25,6 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      checks: write
 
     steps:
       - name: Checkout repository (no credential persistence)
@@ -96,6 +97,7 @@ jobs:
           def summarize_suite(pattern):
               total = failed = skipped = errors = 0
               per_class = []
+              fails = []
               for p in sorted(glob.glob(pattern)):
                   root = ET.parse(p).getroot()
                   t = int(root.attrib.get("tests", 0))
@@ -108,10 +110,14 @@ jobs:
                   errors += e
                   skipped += s
                   per_class.append((name, t, f + e, s))
-              return total, failed + errors, skipped, per_class
+                  for tc in root.findall("testcase"):
+                      tn = tc.attrib.get("name", "")
+                      for fe in list(tc.findall("failure")) + list(tc.findall("error")):
+                          fails.append(f"FAIL {name}#{tn}: {(fe.text or fe.attrib.get('message', ''))[:1000]}")
+              return total, failed + errors, skipped, per_class, fails
 
-          dbg_t, dbg_f, dbg_s, dbg_classes = summarize_suite("app/build/test-results/testDebugUnitTest/TEST-*.xml")
-          rel_t, rel_f, rel_s, rel_classes = summarize_suite("app/build/test-results/testReleaseUnitTest/TEST-*.xml")
+          dbg_t, dbg_f, dbg_s, dbg_classes, dbg_fails = summarize_suite("app/build/test-results/testDebugUnitTest/TEST-*.xml")
+          rel_t, rel_f, rel_s, rel_classes, rel_fails = summarize_suite("app/build/test-results/testReleaseUnitTest/TEST-*.xml")
 
           lint_errors = lint_warnings = 0
           lint_by_id = {}
@@ -138,6 +144,7 @@ jobs:
                   if "PBKDF2_BENCHMARK" in line:
                       bench_lines.append(line.strip())
 
+          fail_text = "\n".join((dbg_fails + rel_fails)[:20])
           summary = (
               f"### Combined Verification Summary (Run #{os.environ.get('GITHUB_RUN_NUMBER', '?')})\n"
               f"- `testDebugUnitTest`: **{dbg_t - dbg_f - dbg_s}/{dbg_t}** passed (**{dbg_f}** failed, **{dbg_s}** skipped)\n"
@@ -145,6 +152,7 @@ jobs:
               f"- Security Test Suites (Debug):\n{sec_lines}\n"
               f"- `lintRelease`: **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
               f"- Benchmarks: `{'; '.join(bench_lines) or 'not logged'}`\n"
+              + (f"\n#### Test Failures:\n```\n{fail_text[:10000]}\n```\n" if fail_text else "")
           )
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
@@ -207,6 +215,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      checks: write
 
     steps:
       - name: Checkout repository (no credential persistence)
@@ -255,7 +264,9 @@ jobs:
           profile: pixel_6
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          script: gradle connectedDebugAndroidTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_instrumented_tests.log
+          script: |
+            set -o pipefail
+            gradle connectedDebugAndroidTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_instrumented_tests.log
 
       - name: Write Instrumented Verification Summary
         if: always()
@@ -269,6 +280,7 @@ jobs:
           xmls = sorted(glob.glob("app/build/outputs/androidTest-results/connected/**/TEST-*.xml", recursive=True))
           total = failed = skipped = 0
           classes = []
+          failures_detail = []
           for p in xmls:
               root = ET.parse(p).getroot()
               t = int(root.attrib.get("tests", 0))
@@ -276,12 +288,19 @@ jobs:
               s = int(root.attrib.get("skipped", 0))
               total += t; failed += f; skipped += s
               classes.append((root.attrib.get("name", os.path.basename(p)), t, f, s))
+              for tc in root.findall("testcase"):
+                  cn = tc.attrib.get("classname", "")
+                  tn = tc.attrib.get("name", "")
+                  for fail_el in list(tc.findall("failure")) + list(tc.findall("error")):
+                      failures_detail.append(f"FAIL {cn}#{tn}: {(fail_el.text or fail_el.attrib.get('message', ''))[:1200]}")
           cls_lines = "\n".join(f"  - `{n}`: {t} tests, {f} failed, {s} skipped" for n, t, f, s in classes)
+          fail_block = "\n".join(failures_detail)
           summary = (
               f"### Android Instrumented Verification Summary\n"
               f"- KVM Available: `{kvm_ok}`\n"
               f"- `connectedDebugAndroidTest`: **{total - failed - skipped}/{total}** passed (**{failed}** failed, **{skipped}** skipped)\n"
               f"{cls_lines}\n"
+              + (f"\n#### Failures:\n```\n{fail_block[:10000]}\n```\n" if fail_block else "")
           )
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
