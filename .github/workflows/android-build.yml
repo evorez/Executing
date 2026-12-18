@@ -5,6 +5,8 @@ on:
     branches:
       - "main"
       - "arena/**"
+    paths-ignore:
+      - ".github/workflows/release-unsigned-offline.yml"
   workflow_dispatch:
     inputs:
       build_target:
