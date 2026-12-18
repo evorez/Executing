@@ -1,5 +1,10 @@
 package `in`.evorez.executing.ui.screens.focus
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -42,6 +47,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -109,9 +117,22 @@ fun FocusScreen(
     var selectedPhase by remember(settings.activeFocusPhase) {
         mutableStateOf(runCatching { FocusSessionPhase.valueOf(settings.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK))
     }
-    var customMinutes by remember(settings.activeFocusPlannedSeconds, settings.activeFocusLinkedHabitId, settings.defaultPomodoroWorkMin) {
+    var customMinutes by remember(
+        settings.activeFocusPlannedSeconds,
+        settings.activeFocusRunning,
+        settings.activeFocusAccumulatedMs,
+        settings.activeFocusLinkedHabitId,
+        settings.activeFocusLinkedTaskId,
+        settings.activeFocusLinkedGoalId,
+        settings.defaultPomodoroWorkMin
+    ) {
+        val hasSessionOrLink = settings.activeFocusRunning ||
+            settings.activeFocusAccumulatedMs > 0L ||
+            settings.activeFocusLinkedHabitId > 0L ||
+            settings.activeFocusLinkedTaskId > 0L ||
+            settings.activeFocusLinkedGoalId > 0L
         val prefilledMin = (settings.activeFocusPlannedSeconds / 60).coerceIn(1, 180)
-        val initialMin = if (settings.activeFocusLinkedHabitId > 0L && settings.activeFocusPlannedSeconds > 0) {
+        val initialMin = if (hasSessionOrLink && settings.activeFocusPlannedSeconds > 0) {
             prefilledMin
         } else {
             settings.defaultPomodoroWorkMin
@@ -143,9 +164,11 @@ fun FocusScreen(
         }
     }
 
-    val activeTargetLabel = remember(linkedHabitId, linkedTaskId, habits, tasks) {
+    val activeTargetLabel = remember(linkedHabitId, linkedTaskId, linkedGoalId, habits, tasks, goals, settings.activeFocusLabel) {
         habits.firstOrNull { it.id == linkedHabitId }?.name
             ?: tasks.firstOrNull { it.id == linkedTaskId }?.title
+            ?: goals.firstOrNull { it.goal.id == linkedGoalId }?.goal?.title
+            ?: settings.activeFocusLabel.trim().takeIf { it.isNotEmpty() }
             ?: "Deep Execution"
     }
 
@@ -166,27 +189,31 @@ fun FocusScreen(
         onFinish(naturallyCompleted, updateLinkedHabitOnComplete)
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var autoFinishDispatchedForEpoch by remember(settings.activeFocusSessionAnchorMs, settings.activeFocusStartEpochMs) {
         mutableStateOf(false)
     }
-    LaunchedEffect(settings.activeFocusRunning, settings.activeFocusStartEpochMs) {
-        while (settings.activeFocusRunning) {
-            nowMs = System.currentTimeMillis()
-            val elapsed = FocusTimerEngine.computeElapsedMillis(
-                isRunning = true,
-                startEpochMs = settings.activeFocusStartEpochMs,
-                accumulatedMs = settings.activeFocusAccumulatedMs,
-                nowEpochMs = nowMs
-            )
-            if (FocusTimerEngine.isCountdownFinished(selectedMode, settings.activeFocusPlannedSeconds, elapsed)) {
-                if (!autoFinishDispatchedForEpoch) {
-                    autoFinishDispatchedForEpoch = true
-                    finishAndSummarize(true, elapsed)
+    LaunchedEffect(lifecycleOwner, settings.activeFocusRunning, settings.activeFocusStartEpochMs) {
+        if (!settings.activeFocusRunning) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (settings.activeFocusRunning) {
+                nowMs = System.currentTimeMillis()
+                val elapsed = FocusTimerEngine.computeElapsedMillis(
+                    isRunning = true,
+                    startEpochMs = settings.activeFocusStartEpochMs,
+                    accumulatedMs = settings.activeFocusAccumulatedMs,
+                    nowEpochMs = nowMs
+                )
+                if (FocusTimerEngine.isCountdownFinished(selectedMode, settings.activeFocusPlannedSeconds, elapsed)) {
+                    if (!autoFinishDispatchedForEpoch) {
+                        autoFinishDispatchedForEpoch = true
+                        finishAndSummarize(true, elapsed)
+                    }
+                    break
                 }
-                break
+                delay(333L)
             }
-            delay(250L)
         }
     }
 
@@ -520,46 +547,62 @@ fun FocusScreen(
                                 )
                             }
 
+                            val focusPolicy = ExecutingTheme.motionPolicy
                             Spacer(modifier = Modifier.height(20.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (settings.activeFocusRunning) {
-                                    Button(
-                                        onClick = onPause,
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.textPrimary,
-                                            contentColor = colors.background
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Pause")
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = {
-                                            completionSummary = null
-                                            onStartOrResume(
-                                                selectedMode,
-                                                selectedPhase,
-                                                effectivePlanned,
-                                                linkedHabitId,
-                                                linkedTaskId,
-                                                linkedGoalId,
-                                                activeTargetLabel
-                                            )
-                                        },
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.textPrimary,
-                                            contentColor = colors.background
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (hasActiveSession) "Resume" else "Start Focus")
+                                AnimatedContent(
+                                    targetState = settings.activeFocusRunning to hasActiveSession,
+                                    transitionSpec = {
+                                        if (focusPolicy.isOff) {
+                                            fadeIn(androidx.compose.animation.core.tween(0)) togetherWith
+                                                fadeOut(androidx.compose.animation.core.tween(0))
+                                        } else {
+                                            val fadeSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.microSpec<Float>(focusPolicy)
+                                            (fadeIn(fadeSpec) + scaleIn(initialScale = 0.94f, animationSpec = fadeSpec)) togetherWith
+                                                fadeOut(fadeSpec)
+                                        }
+                                    },
+                                    label = "focusControlToggle"
+                                ) { (running, active) ->
+                                    if (running) {
+                                        Button(
+                                            onClick = onPause,
+                                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.textPrimary,
+                                                contentColor = colors.background
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Pause")
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = {
+                                                completionSummary = null
+                                                onStartOrResume(
+                                                    selectedMode,
+                                                    selectedPhase,
+                                                    effectivePlanned,
+                                                    linkedHabitId,
+                                                    linkedTaskId,
+                                                    linkedGoalId,
+                                                    activeTargetLabel
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.textPrimary,
+                                                contentColor = colors.background
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(if (active) "Resume" else "Start Focus")
+                                        }
                                     }
                                 }
 

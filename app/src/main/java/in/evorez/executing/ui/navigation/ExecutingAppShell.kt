@@ -279,6 +279,7 @@ fun ExecutingAppShell(
     val isMaxAuraActive by viewModel.isMaxAuraActive.collectAsStateWithLifecycle()
     val pendingRankCelebration by viewModel.pendingRankCelebration.collectAsStateWithLifecycle()
     val pendingRankCelebrationQueue by viewModel.pendingRankCelebrationQueue.collectAsStateWithLifecycle()
+    val restoreEpoch by viewModel.restoreEpoch.collectAsStateWithLifecycle()
 
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -689,14 +690,14 @@ fun ExecutingAppShell(
                     val currentBestStreak = remember(habitCurrentStreaks) {
                         habitCurrentStreaks.values.maxOrNull() ?: 0
                     }
-                    var prevProgressPair by remember(celebrationToday) { mutableStateOf<Pair<Int, Int>?>(null) }
-                    var prevHabitStreaks by remember(celebrationToday) { mutableStateOf<Map<Long, Int>?>(null) }
+                    var prevProgressPair by remember(celebrationToday, restoreEpoch) { mutableStateOf<Pair<Int, Int>?>(null) }
+                    var prevHabitStreaks by remember(celebrationToday, restoreEpoch) { mutableStateOf<Map<Long, Int>?>(null) }
                     var showCompletionCelebration by remember { mutableStateOf(false) }
                     var celebrationBurstId by remember { mutableIntStateOf(0) }
                     var celebrationStreakCount by remember { mutableIntStateOf(0) }
                     var celebrationFireMilestone by remember { mutableStateOf(false) }
                     var celebrationAllComplete by remember { mutableStateOf(true) }
-                    LaunchedEffect(celebrationToday) {
+                    LaunchedEffect(celebrationToday, restoreEpoch) {
                         showCompletionCelebration = false
                     }
                     LaunchedEffect(scheduledTodayCount, habitCurrentStreaks, liveSettings.onboardingCompleted) {
@@ -723,7 +724,6 @@ fun ExecutingAppShell(
                             if (allCompleteHit) {
                                 viewModel.updateSettings { it.copy(lastCelebratedAllDoneDateIso = celebrationTodayIso) }
                             }
-                            shellHaptics.habitComplete()
                             celebrationBurstId++
                             val resolvedStreak = seventhDayHit ?: currentBestStreak
                             celebrationStreakCount = resolvedStreak
@@ -886,6 +886,12 @@ fun ExecutingAppShell(
                             },
                             executeSmartNextAction = { rec ->
                                 when (rec.kind) {
+                                    SmartNextKind.FOCUS_SESSION -> {
+                                        // Open existing Focus experience directly without overwriting or duplicating the active/paused session
+                                        navController.navigate(Routes.FOCUS) {
+                                            launchSingleTop = true
+                                        }
+                                    }
                                     SmartNextKind.HABIT -> {
                                         val h = rec.habit ?: return@Phase4Actions
                                         when (h.type) {
@@ -915,6 +921,11 @@ fun ExecutingAppShell(
                             },
                             openSmartNextDetails = { rec ->
                                 when (rec.kind) {
+                                    SmartNextKind.FOCUS_SESSION -> {
+                                        navController.navigate(Routes.FOCUS) {
+                                            launchSingleTop = true
+                                        }
+                                    }
                                     SmartNextKind.HABIT -> rec.habit?.let { h ->
                                         if (h.type == HabitType.NUMERICAL) {
                                             quickNumericRequest = h to currentDateState.value.toString()
@@ -940,6 +951,18 @@ fun ExecutingAppShell(
                             },
                             openSmartPaste = { dateIso ->
                                 smartPasteRequest = dateIso ?: currentDateState.value.toString()
+                            },
+                            saveHabitGuarded = { habit ->
+                                viewModel.saveHabitGuarded(habit)
+                            },
+                            saveTaskGuarded = { task ->
+                                viewModel.saveTaskGuarded(task)
+                            },
+                            savePlannerBlockGuarded = { block ->
+                                viewModel.savePlannerBlockGuarded(block)
+                            },
+                            linkHabitToTrackerGuarded = { habitId, trackerId, strategy, refDateIso ->
+                                viewModel.linkHabitToTrackerGuarded(habitId, trackerId, strategy, refDateIso)
                             },
                             featuredBadgeRank = liveFeaturedBadgeRank,
                             highestEarnedRank = liveRankingState.highestEarnedRank,
@@ -973,28 +996,8 @@ fun ExecutingAppShell(
                                 fun isOnboardingFlow(from: String?, to: String?): Boolean =
                                     from == Routes.ONBOARDING || to == Routes.ONBOARDING
 
-                                val overlayBlurTargetPx = if ((showCompletionCelebration || livePendingRankCelebration != null) && liveResolved.blurEnabled) {
-                                    val blurDp = (liveResolved.effectiveBlurDp * (0.72f + 0.46f * liveResolved.effectiveGlassIntensity))
-                                        .coerceIn(0f, 36f)
-                                    with(LocalDensity.current) { blurDp.dp.toPx() }
-                                } else {
-                                    0f
-                                }
-                                val overlayBlurPx by animateFloatAsState(
-                                    targetValue = overlayBlurTargetPx,
-                                    animationSpec = if (liveReduceMotion) snap() else tween(220),
-                                    label = "celebrationBackdropBlur"
-                                )
-
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .then(
-                                            LiquidGlassShader.createBackdropBlurModifier(
-                                                enabled = overlayBlurPx > 0.5f,
-                                                radiusPx = overlayBlurPx
-                                            )
-                                        )
+                                    modifier = Modifier.fillMaxSize()
                                 ) {
                                 NavHost(
                                     navController = navController,
@@ -1094,9 +1097,12 @@ fun ExecutingAppShell(
                                                 viewModel.updateSettings { it.copy(baseAppearance = base, accentPalette = accent) }
                                             },
                                             onComplete = { base, accent, name, chosenHabits, enableNotif ->
-                                                viewModel.completeOnboarding(base, accent, name, chosenHabits, enableNotif)
-                                                navController.navigate(PrimaryTab.HOME.route) {
-                                                    popUpTo(Routes.ONBOARDING) { inclusive = true }
+                                                viewModel.completeOnboarding(base, accent, name, chosenHabits, enableNotif) { res ->
+                                                    if (res.isSuccess) {
+                                                        navController.navigate(PrimaryTab.HOME.route) {
+                                                            popUpTo(Routes.ONBOARDING) { inclusive = true }
+                                                        }
+                                                    }
                                                 }
                                             },
                                             onSkip = {
@@ -1978,67 +1984,6 @@ fun ExecutingAppShell(
                                     }
                                 }
                             )
-
-                            // MOCHI cold-launch clay squish & settle splash (once per session, respects reducedMotion)
-                            var showMochiLaunchSplash by rememberSaveable {
-                                mutableStateOf(
-                                    liveSettings.appEdition == AppEdition.MOCHI &&
-                                        liveSettings.onboardingCompleted &&
-                                        !liveReduceMotion
-                                )
-                            }
-                            LaunchedEffect(showMochiLaunchSplash) {
-                                if (showMochiLaunchSplash) {
-                                    kotlinx.coroutines.delay(920L)
-                                    showMochiLaunchSplash = false
-                                }
-                            }
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = showMochiLaunchSplash && liveSettings.appEdition == AppEdition.MOCHI,
-                                enter = fadeIn(tween(150)),
-                                exit = fadeOut(tween(260))
-                            ) {
-                                val mochiAccentOverride = remember(liveColors.isDark, liveSettings.editionAccentIds, liveSettings.editionVibrancies, liveSettings.accentIntensity) {
-                                    ThemeAccentCatalog.resolveAccentOverrideOrNull(
-                                        edition = AppEdition.MOCHI,
-                                        isDark = liveColors.isDark,
-                                        selectedId = liveSettings.selectedAccentIdFor(AppEdition.MOCHI),
-                                        accentIntensity = liveSettings.vibrancyFor(AppEdition.MOCHI)
-                                    )
-                                }
-                                val mochiPal = remember(liveColors.isDark, mochiAccentOverride) {
-                                    buildMochiPalette(liveColors.isDark, accentOverride = mochiAccentOverride)
-                                }
-                                CompositionLocalProvider(LocalMochiColors provides mochiPal) {
-                                    MochiBackdrop(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .clickable { showMochiLaunchSplash = false }
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.align(Alignment.Center),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            MochiClayLogo3D(size = 112.dp, animateOnMount = true)
-                                            Text(
-                                                text = "Executing",
-                                                style = MaterialTheme.typography.headlineMedium.copy(
-                                                    fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold
-                                                ),
-                                                color = mochiPal.inkPrimary
-                                            )
-                                            Text(
-                                                text = "Build habits. Stay consistent.",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = mochiPal.inkSecondary
-                                            )
-                                            Spacer(modifier = Modifier.height(10.dp))
-                                            MochiBouncingDots(dotSize = 9.dp)
-                                        }
-                                    }
-                                }
-                            }
 
                             UniversalWidgetSessionOverlay(
                                 session = widgetSession,

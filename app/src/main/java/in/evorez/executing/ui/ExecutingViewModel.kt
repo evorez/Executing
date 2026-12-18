@@ -49,6 +49,7 @@ import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.OnboardingEngine
 import `in`.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
 import `in`.evorez.executing.domain.engine.ProductionEntitlementAuthority
 import `in`.evorez.executing.domain.engine.ProductionRewardVerificationProvider
@@ -76,9 +77,15 @@ import kotlinx.coroutines.sync.withLock
 import `in`.evorez.executing.platform.focus.FocusForegroundService
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
+import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
+import `in`.evorez.executing.platform.refresh.PlatformRefreshRequest
+import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
 import `in`.evorez.executing.ui.screens.onboarding.OnboardingHabitPreset
 import `in`.evorez.executing.widget.WidgetRefresher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -87,7 +94,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -130,10 +139,17 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val archivedHabits: StateFlow<List<HabitEntity>> = repo.observeArchivedHabits()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val allHabits: StateFlow<List<HabitEntity>> = repo.observeAllHabits()
+    private val sharedAllHabitsFlow = repo.observeAllHabits()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    private val sharedAllLogsFlow = repo.observeAllLogs()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    private val sharedAllTasksFlow = repo.observeAllTasks()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    val allHabits: StateFlow<List<HabitEntity>> = sharedAllHabitsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val allLogs: StateFlow<List<HabitLogEntity>> = repo.observeAllLogs()
+    val allLogs: StateFlow<List<HabitLogEntity>> = sharedAllLogsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val routines: StateFlow<List<RoutineWithHabits>> = repo.observeRoutines()
@@ -142,7 +158,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val goals: StateFlow<List<GoalWithMilestones>> = repo.observeActiveGoals()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val allTasks: StateFlow<List<TaskEntity>> = repo.observeAllTasks()
+    val allTasks: StateFlow<List<TaskEntity>> = sharedAllTasksFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val allBlocks: StateFlow<List<PlannerBlockEntity>> = repo.observeAllBlocks()
@@ -182,7 +198,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             highestObservedDate = parseIsoDateOrNull(currentSettings.streakHighestObservedDateIso),
             rescuePolicy = DisabledStreakRescuePolicy
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExecutionStreakSummary())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExecutionStreakSummary())
 
     private val _rankingState = MutableStateFlow(DisciplineRankingState())
     val rankingState: StateFlow<DisciplineRankingState> = _rankingState.asStateFlow()
@@ -217,6 +234,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             nowMillis = nowMs
         )
     }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntitlementState())
 
     val rewardsSnapshot: StateFlow<RewardsEngineSnapshot> = combine(
@@ -225,6 +243,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     ) { records, nowMs ->
         RewardsEngine.buildSnapshot(records, nowMs)
     }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
 
     val isMaxAuraActive: StateFlow<Boolean> = combine(
@@ -262,7 +281,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             highestObservedDate = parseIsoDateOrNull(currentSettings.streakHighestObservedDateIso),
             rescuePolicy = DisabledStreakRescuePolicy
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StreakIntelligenceSummary())
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StreakIntelligenceSummary())
 
     val featuredBadgeRank: StateFlow<DisciplineRank?> = combine(
         settings,
@@ -280,30 +300,40 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         .map { it.firstOrNull() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    private val _restoreEpoch = MutableStateFlow(0L)
+    val restoreEpoch: StateFlow<Long> = _restoreEpoch.asStateFlow()
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
     private val _undoEvents = MutableSharedFlow<PendingUndoAction>(extraBufferCapacity = 4)
     val undoEvents: SharedFlow<PendingUndoAction> = _undoEvents.asSharedFlow()
     private val focusFinishMutex = Mutex()
     private val mutationMutex = Mutex()
+    private val onboardingMutex = Mutex()
     private val activeActionKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
     private val undoSeq = java.util.concurrent.atomic.AtomicLong(0L)
 
-    private val refreshMutex = Mutex()
+    private val refreshStateLock = Any()
+    private var pendingRefreshRequest = PlatformRefreshRequest()
+    private var refreshDrainJob: Job? = null
 
     init {
         viewModelScope.launch {
             while (isActive) {
                 refreshCurrentDate()
-                delay(15_000L)
+                val zone = java.time.ZoneId.systemDefault()
+                val nowZdt = java.time.ZonedDateTime.now(zone)
+                val nextMidnight = nowZdt.toLocalDate().plusDays(1).atStartOfDay(zone)
+                val msToMidnight = java.time.Duration.between(nowZdt, nextMidnight).toMillis().coerceAtLeast(1_000L)
+                delay(minOf(msToMidnight, 5 * 60_000L))
             }
         }
         viewModelScope.launch(Dispatchers.Default) {
             app.pendingRestoreRecovery.await()
             combine(
-                repo.observeAllHabits(),
-                repo.observeAllLogs(),
-                repo.observeAllTasks(),
+                sharedAllHabitsFlow,
+                sharedAllLogsFlow,
+                sharedAllTasksFlow,
                 loadedSettings.filterNotNull(),
                 currentDate
             ) { habits, logs, tasks, currentSettings, today ->
@@ -445,7 +475,13 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         if (dateOrZoneChanged) {
             lastObservedZoneId = observedZone
             _currentDate.value = observedToday
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.FULL),
+                    rescheduleReminders = true,
+                    forceFullReminderReschedule = true
+                )
+            )
         }
         val currentLoaded = loadedSettings.value ?: return
         val highest = parseIsoDateOrNull(currentLoaded.streakHighestObservedDateIso)
@@ -479,20 +515,92 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         _messages.tryEmit(msg)
     }
 
-    private fun refreshPlatform() {
-        viewModelScope.launch(Dispatchers.IO) {
-            refreshMutex.withLock {
-                runCatching { WidgetRefresher.refreshAll(app) }
-                runCatching { ReminderScheduler.rescheduleAll(app) }
+    private fun enqueuePlatformRefresh(request: PlatformRefreshRequest) {
+        if (request.isEmpty) return
+        val shouldLaunch = synchronized(refreshStateLock) {
+            pendingRefreshRequest = pendingRefreshRequest.merge(request)
+            if (refreshDrainJob?.isActive == true) {
+                false
+            } else {
+                true
+            }
+        }
+        if (!shouldLaunch) return
+        refreshDrainJob = viewModelScope.launch(Dispatchers.IO) {
+            // Brief coalescing window for rapid taps so bursts become 1 targeted refresh
+            if (!request.forceFullReminderReschedule && WidgetRefreshDomain.FULL !in request.widgetDomains) {
+                delay(85L)
+            }
+            while (true) {
+                val batch = synchronized(refreshStateLock) {
+                    val next = pendingRefreshRequest
+                    if (next.isEmpty) {
+                        refreshDrainJob = null
+                        null
+                    } else {
+                        pendingRefreshRequest = PlatformRefreshRequest()
+                        next
+                    }
+                } ?: break
+
+                if (batch.widgetDomains.isNotEmpty()) {
+                    runCatching { WidgetRefresher.refreshForDomains(app, batch.widgetDomains) }
+                }
+                when {
+                    batch.rescheduleReminders -> {
+                        runCatching {
+                            ReminderScheduler.rescheduleAll(app, force = batch.forceFullReminderReschedule)
+                        }
+                    }
+                    batch.reminderHabitIds.isNotEmpty() -> {
+                        runCatching {
+                            ReminderScheduler.rescheduleHabitReminders(app, batch.reminderHabitIds)
+                        }
+                    }
+                }
             }
         }
     }
 
+    private fun refreshWidgets(domain: WidgetRefreshDomain) {
+        enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(domain)))
+    }
+
+    private fun refreshHabitAndOptionalReminder(habit: HabitEntity) {
+        val hasReminder = habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE
+        enqueuePlatformRefresh(
+            PlatformRefreshRequest(
+                widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                reminderHabitIds = if (hasReminder && habit.id > 0L) setOf(habit.id) else emptySet()
+            )
+        )
+    }
+
+    private fun refreshPlatformFull(forceAlarms: Boolean = false) {
+        enqueuePlatformRefresh(
+            PlatformRefreshRequest(
+                widgetDomains = setOf(WidgetRefreshDomain.FULL),
+                rescheduleReminders = true,
+                forceFullReminderReschedule = forceAlarms
+            )
+        )
+    }
+
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
+            val previous = prefs.getSnapshot()
             prefs.update(transform)
-            refreshPlatform()
+            val updated = prefs.getSnapshot()
+            val req = PlatformRefreshPolicy.classifySettingsChange(previous, updated)
+            enqueuePlatformRefresh(req)
         }
+    }
+
+    private val _onboardingError = MutableStateFlow<String?>(null)
+    val onboardingError: StateFlow<String?> = _onboardingError.asStateFlow()
+
+    fun clearOnboardingError() {
+        _onboardingError.value = null
     }
 
     fun completeOnboarding(
@@ -500,23 +608,43 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         accent: AccentPalette,
         userName: String,
         selectedHabits: List<OnboardingHabitPreset>,
-        enableNotifications: Boolean
+        enableNotifications: Boolean,
+        onResult: (Result<Unit>) -> Unit = {}
     ) {
         viewModelScope.launch {
-            prefs.update {
-                it.copy(
-                    onboardingCompleted = true,
-                    baseAppearance = appearance,
-                    accentPalette = accent,
-                    userName = userName.ifBlank { it.userName },
-                    notificationsEnabled = enableNotifications || it.notificationsEnabled,
-                    habitRemindersEnabled = if (enableNotifications) true else it.habitRemindersEnabled,
-                    plannerRemindersEnabled = if (enableNotifications) true else it.plannerRemindersEnabled
-                )
+            val result = completeOnboardingGuarded(
+                appearance = appearance,
+                accent = accent,
+                userName = userName,
+                selectedHabits = selectedHabits,
+                enableNotifications = enableNotifications
+            )
+            onResult(result)
+        }
+    }
+
+    suspend fun completeOnboardingGuarded(
+        appearance: BaseAppearance,
+        accent: AccentPalette,
+        userName: String,
+        selectedHabits: List<OnboardingHabitPreset>,
+        enableNotifications: Boolean
+    ): Result<Unit> {
+        return onboardingMutex.withLock {
+            _onboardingError.value = null
+            val snapshot = prefs.getSnapshot()
+            if (snapshot.onboardingCompleted) {
+                return@withLock Result.success(Unit)
             }
-            val todayIso = clock.today().toString()
-            selectedHabits.forEachIndexed { idx, preset ->
-                repo.saveHabit(
+            val safeEdition = if (OnboardingEngine.isEditionUnlocked(snapshot.appEdition, entitlementState.value)) {
+                snapshot.appEdition
+            } else {
+                AppEdition.CLASSIC
+            }
+            val writeResult = runCatching {
+                val todayIso = clock.today().toString()
+                val existingHabits = repo.getAllHabits()
+                val rawCandidates = selectedHabits.mapIndexed { idx, preset ->
                     HabitEntity(
                         name = preset.name.trim(),
                         description = if (preset.isQuitHabit) "Successful when not reached" else "",
@@ -528,11 +656,31 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         unit = preset.unit,
                         durationMinutes = preset.durationMinutes,
                         startDateIso = todayIso,
-                        sortOrder = idx
+                        sortOrder = existingHabits.size + idx
                     )
-                )
+                }
+                val deduped = OnboardingEngine.deduplicateHabitsForInsert(rawCandidates, existingHabits)
+                repo.saveHabitsAtomically(deduped)
+                prefs.update {
+                    it.copy(
+                        onboardingCompleted = true,
+                        appEdition = safeEdition,
+                        baseAppearance = appearance,
+                        accentPalette = accent,
+                        userName = userName.ifBlank { it.userName },
+                        notificationsEnabled = enableNotifications || it.notificationsEnabled,
+                        habitRemindersEnabled = if (enableNotifications) true else it.habitRemindersEnabled,
+                        plannerRemindersEnabled = if (enableNotifications) true else it.plannerRemindersEnabled
+                    )
+                }
             }
-            refreshPlatform()
+            if (writeResult.isFailure) {
+                _onboardingError.value = "Could not save your starter setup. Nothing was partially saved — please try again."
+                _messages.tryEmit("Could not save onboarding setup. Please try again.")
+                return@withLock Result.failure(writeResult.exceptionOrNull() ?: IllegalStateException("Onboarding save failed"))
+            }
+            refreshPlatformFull(forceAlarms = enableNotifications)
+            Result.success(Unit)
         }
     }
 
@@ -555,7 +703,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         emitBlockReason(outcome.blockReason)
                     } else {
                         prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshPlatform()
+                        refreshHabitAndOptionalReminder(habit)
                         val wasDone = outcome.previousLog?.state == HabitDayState.COMPLETED
                         _undoEvents.tryEmit(
                             PendingUndoAction(
@@ -592,7 +740,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         emitBlockReason(outcome.blockReason)
                     } else {
                         prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshPlatform()
+                        refreshHabitAndOptionalReminder(habit)
                         val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
                         val qty = LinkedTrackerEngine.formatQuantity(value.coerceAtLeast(0.0), unitLabel)
                         _undoEvents.tryEmit(
@@ -627,7 +775,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     emitBlockReason(outcome.blockReason)
                 } else {
                     prefs.recordObservedDateIfHigher(clock.today().toString())
-                    refreshPlatform()
+                    refreshHabitAndOptionalReminder(habit)
                     val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
                     val target = HabitScheduleEngine.effectiveTargetValue(habit)
                     val msg = "${habit.name}: ${LinkedTrackerEngine.formatQuantity(outcome.newRecordedValue, unitLabel)} / ${LinkedTrackerEngine.formatQuantity(target, unitLabel)}"
@@ -712,7 +860,21 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 if (skippedBecauseModified) {
                     _messages.tryEmit("Undo skipped: newer edit already saved")
                 }
-                refreshPlatform()
+                val domains = buildSet {
+                    if (action.habitOutcome != null || action.smartPasteSnapshots != null) add(WidgetRefreshDomain.HABITS)
+                    if (action.trackerOutcome != null) add(WidgetRefreshDomain.TRACKERS)
+                    if (action.previousTask != null) add(WidgetRefreshDomain.TASKS)
+                    if (action.previousBlock != null) add(WidgetRefreshDomain.PLANNER)
+                }
+                val reminderHabitIds = buildSet {
+                    action.habitId?.takeIf { it > 0L }?.let { add(it) }
+                }
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        widgetDomains = domains,
+                        reminderHabitIds = reminderHabitIds
+                    )
+                )
             }
         }
     }
@@ -732,7 +894,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     emitBlockReason(outcome.blockReason)
                 } else {
                     prefs.recordObservedDateIfHigher(clock.today().toString())
-                    refreshPlatform()
+                    refreshHabitAndOptionalReminder(habit)
                 }
             }
         }
@@ -740,35 +902,73 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun saveHabit(habit: HabitEntity) {
         viewModelScope.launch {
-            val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
-                name = habit.name,
-                category = habit.category,
-                currentKey = habit.iconKey
-            )
-            if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
-                prefs.update {
-                    if (it.notificationsEnabled && it.habitRemindersEnabled && it.plannerRemindersEnabled) it
-                    else it.copy(
-                        notificationsEnabled = true,
-                        habitRemindersEnabled = true,
-                        plannerRemindersEnabled = true
+            val result = saveHabitGuarded(habit)
+            if (result.isFailure) {
+                _messages.tryEmit(
+                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not save task. Please try again."
+                )
+            }
+        }
+    }
+
+    suspend fun saveHabitGuarded(habit: HabitEntity): Result<Long> {
+        return try {
+            val savedId = mutationMutex.withLock {
+                val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
+                    name = habit.name,
+                    category = habit.category,
+                    currentKey = habit.iconKey
+                )
+                val prevSettings = prefs.getSnapshot()
+                if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
+                    prefs.update {
+                        if (it.notificationsEnabled && it.habitRemindersEnabled && it.plannerRemindersEnabled) it
+                        else it.copy(
+                            notificationsEnabled = true,
+                            habitRemindersEnabled = true,
+                            plannerRemindersEnabled = true
+                        )
+                    }
+                }
+                val id = withContext(Dispatchers.IO) {
+                    repo.saveHabit(
+                        habit = habit.copy(iconKey = resolvedIconKey),
+                        syncTrackerOnNewLinkDateIso = clock.today().toString(),
+                        waterCupSizeMl = settings.value.waterCupSizeMl
                     )
                 }
+                val updatedSettings = prefs.getSnapshot()
+                val settingsReq = PlatformRefreshPolicy.classifySettingsChange(prevSettings, updatedSettings)
+                enqueuePlatformRefresh(
+                    settingsReq.merge(
+                        PlatformRefreshRequest(
+                            widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                            reminderHabitIds = if (id > 0L) setOf(id) else emptySet()
+                        )
+                    )
+                )
+                id
             }
-            repo.saveHabit(
-                habit = habit.copy(iconKey = resolvedIconKey),
-                syncTrackerOnNewLinkDateIso = clock.today().toString(),
-                waterCupSizeMl = settings.value.waterCupSizeMl
-            )
-            refreshPlatform()
             _messages.tryEmit("Task saved")
+            Result.success(savedId)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     fun duplicateHabit(habit: HabitEntity) {
         viewModelScope.launch {
-            repo.duplicateHabit(habit)
-            refreshPlatform()
+            val duplicatedId = repo.duplicateHabit(habit)
+            val hasReminder = habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                    reminderHabitIds = if (hasReminder && duplicatedId > 0L) setOf(duplicatedId) else emptySet()
+                )
+            )
             _messages.tryEmit("Task duplicated")
         }
     }
@@ -776,7 +976,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun setHabitArchived(habitId: Long, archived: Boolean) {
         viewModelScope.launch {
             repo.setHabitArchived(habitId, archived)
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                    reminderHabitIds = setOf(habitId)
+                )
+            )
             _messages.tryEmit(if (archived) "Task archived (history preserved)" else "Task restored")
         }
     }
@@ -784,7 +989,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteHabit(habitId: Long) {
         viewModelScope.launch {
             repo.deleteHabit(habitId)
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                    reminderHabitIds = setOf(habitId)
+                )
+            )
             _messages.tryEmit("Task deleted")
         }
     }
@@ -792,21 +1002,26 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun reorderHabits(orderedIds: List<Long>) {
         viewModelScope.launch {
             repo.reorderHabits(orderedIds)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.HABITS)
         }
     }
 
     fun toggleHabitTopThree(habit: HabitEntity) {
         viewModelScope.launch {
             repo.toggleHabitTopThree(habit)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.HABITS)
         }
     }
 
     fun rolloverOnceTasks(taskIds: List<Long>, targetDateIso: String) {
         viewModelScope.launch {
             repo.rolloverOnceTasks(taskIds, targetDateIso)
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                    reminderHabitIds = taskIds.toSet()
+                )
+            )
             _messages.tryEmit("Moved ${taskIds.size} tasks to $targetDateIso")
         }
     }
@@ -822,7 +1037,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         plannerRemindersEnabled = true
                     )
                 }
-                refreshPlatform()
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        rescheduleReminders = true,
+                        forceFullReminderReschedule = true
+                    )
+                )
             }
         }
     }
@@ -871,10 +1091,32 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- Tasks & Planner ---
     fun saveTask(task: TaskEntity) {
-        val highest = currentHighestObservedDate()
         viewModelScope.launch {
-            repo.saveTask(task, highestObservedDate = highest)
-            refreshPlatform()
+            val result = saveTaskGuarded(task)
+            if (result.isFailure) {
+                _messages.tryEmit(
+                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not save task. Please try again."
+                )
+            }
+        }
+    }
+
+    suspend fun saveTaskGuarded(task: TaskEntity): Result<Long> {
+        val highest = currentHighestObservedDate()
+        return try {
+            val id = mutationMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    repo.saveTask(task, highestObservedDate = highest)
+                }.also {
+                    refreshWidgets(WidgetRefreshDomain.TASKS)
+                }
+            }
+            Result.success(id)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
@@ -895,7 +1137,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         emitBlockReason(outcome.reason)
                     } else {
                         prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshPlatform()
+                        refreshWidgets(WidgetRefreshDomain.TASKS)
                         _undoEvents.tryEmit(
                             PendingUndoAction(
                                 id = undoSeq.incrementAndGet(),
@@ -929,7 +1171,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         emitBlockReason(outcome.reason)
                     } else {
                         prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshPlatform()
+                        refreshWidgets(WidgetRefreshDomain.PLANNER)
                         _undoEvents.tryEmit(
                             PendingUndoAction(
                                 id = undoSeq.incrementAndGet(),
@@ -966,7 +1208,15 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     ) {
         viewModelScope.launch {
             repo.rolloverDayClosingSelection(onceHabitIds, taskIds, targetDateIso)
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = buildSet {
+                        if (onceHabitIds.isNotEmpty()) add(WidgetRefreshDomain.HABITS)
+                        if (taskIds.isNotEmpty()) add(WidgetRefreshDomain.TASKS)
+                    },
+                    reminderHabitIds = onceHabitIds.toSet()
+                )
+            )
             val total = onceHabitIds.distinct().size + taskIds.distinct().size
             if (total > 0) {
                 _messages.tryEmit("Moved $total item${if (total == 1) "" else "s"} to tomorrow")
@@ -977,7 +1227,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun saveTomorrowTopThree(tomorrowIso: String, titles: List<String>, replaceExisting: Boolean = false) {
         viewModelScope.launch {
             repo.saveTomorrowTopThree(tomorrowIso, titles, replaceExisting)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.TASKS)
             _messages.tryEmit("Tomorrow's Top 3 updated")
         }
     }
@@ -991,30 +1241,52 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteTask(taskId: Long) {
         viewModelScope.launch {
             repo.deleteTask(taskId)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.TASKS)
         }
     }
 
     fun rolloverTasks(taskIds: List<Long>, targetDateIso: String) {
         viewModelScope.launch {
             repo.rolloverTasks(taskIds, targetDateIso)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.TASKS)
             _messages.tryEmit("Moved ${taskIds.size} tasks to $targetDateIso")
         }
     }
 
     fun savePlannerBlock(block: PlannerBlockEntity) {
-        val highest = currentHighestObservedDate()
         viewModelScope.launch {
-            repo.savePlannerBlock(block, highestObservedDate = highest)
-            refreshPlatform()
+            val result = savePlannerBlockGuarded(block)
+            if (result.isFailure) {
+                _messages.tryEmit(
+                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not save time block. Please try again."
+                )
+            }
+        }
+    }
+
+    suspend fun savePlannerBlockGuarded(block: PlannerBlockEntity): Result<Long> {
+        val highest = currentHighestObservedDate()
+        return try {
+            val id = mutationMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    repo.savePlannerBlock(block, highestObservedDate = highest)
+                }.also {
+                    refreshWidgets(WidgetRefreshDomain.PLANNER)
+                }
+            }
+            Result.success(id)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     fun deletePlannerBlock(id: Long) {
         viewModelScope.launch {
             repo.deletePlannerBlock(id)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.PLANNER)
         }
     }
 
@@ -1087,7 +1359,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     if (!outcome.applied) {
                         emitBlockReason(outcome.blockReason)
                     } else {
-                        refreshPlatform()
+                        refreshWidgets(WidgetRefreshDomain.TRACKERS)
                         val t = trackers.value.firstOrNull { it.id == trackerId }
                         val label = t?.let {
                             "${it.name}: ${LinkedTrackerEngine.formatQuantity(value, it.unit)}"
@@ -1114,7 +1386,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 val highest = currentHighestObservedDate()
                 val outcome = repo.deleteTrackerLogWithLinkedHabits(trackerId, dateIso, highest)
                 if (outcome.applied) {
-                    refreshPlatform()
+                    refreshWidgets(WidgetRefreshDomain.TRACKERS)
                     val t = trackers.value.firstOrNull { it.id == trackerId }
                     _undoEvents.tryEmit(
                         PendingUndoAction(
@@ -1143,18 +1415,56 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         referenceDateIso: String = clock.today().toString()
     ) {
         viewModelScope.launch {
-            val cupMl = settings.value.waterCupSizeMl
-            if (repo.linkHabitToTracker(habitId, trackerId, strategy, referenceDateIso, cupMl)) {
-                refreshPlatform()
-                _messages.tryEmit("Habit linked to tracker")
+            val result = linkHabitToTrackerGuarded(habitId, trackerId, strategy, referenceDateIso)
+            if (result.isFailure) {
+                _messages.tryEmit(
+                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not link habit to tracker."
+                )
             }
+        }
+    }
+
+    suspend fun linkHabitToTrackerGuarded(
+        habitId: Long,
+        trackerId: Long,
+        strategy: LinkResolutionStrategy,
+        referenceDateIso: String = clock.today().toString()
+    ): Result<Unit> {
+        return try {
+            val linked = mutationMutex.withLock {
+                val cupMl = settings.value.waterCupSizeMl
+                withContext(Dispatchers.IO) {
+                    repo.linkHabitToTracker(habitId, trackerId, strategy, referenceDateIso, cupMl)
+                }
+            }
+            if (linked) {
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        widgetDomains = setOf(WidgetRefreshDomain.TRACKERS, WidgetRefreshDomain.HABITS),
+                        reminderHabitIds = setOf(habitId)
+                    )
+                )
+                _messages.tryEmit("Habit linked to tracker")
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalStateException("Could not link habit to tracker."))
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     fun unlinkHabitFromTracker(habitId: Long) {
         viewModelScope.launch {
             if (repo.unlinkHabitFromTracker(habitId)) {
-                refreshPlatform()
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        widgetDomains = setOf(WidgetRefreshDomain.TRACKERS, WidgetRefreshDomain.HABITS)
+                    )
+                )
                 _messages.tryEmit("Tracker unlinked (history preserved)")
             }
         }
@@ -1176,7 +1486,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 if (!outcome.applied) {
                     emitBlockReason(outcome.blockReason)
                 } else {
-                    refreshPlatform()
+                    refreshWidgets(WidgetRefreshDomain.TRACKERS)
                     val t = trackers.value.firstOrNull { it.id == trackerId }
                     val label = t?.let {
                         "${it.name}: ${LinkedTrackerEngine.formatQuantity(outcome.newTrackerValue, it.unit)}"
@@ -1213,7 +1523,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 if (!outcome.applied) {
                     emitBlockReason(outcome.blockReason)
                 } else {
-                    refreshPlatform()
+                    refreshWidgets(WidgetRefreshDomain.TRACKERS)
                     _undoEvents.tryEmit(
                         PendingUndoAction(
                             id = undoSeq.incrementAndGet(),
@@ -1292,7 +1602,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.start(app)
-            launch(Dispatchers.IO) { runCatching { WidgetRefresher.refreshAll(app) } }
+            refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }
 
@@ -1313,7 +1623,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.stop(app)
-            launch(Dispatchers.IO) { runCatching { WidgetRefresher.refreshAll(app) } }
+            refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }
 
@@ -1385,7 +1695,22 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 }
 
                 FocusForegroundService.stop(app)
-                refreshPlatform()
+                val focusDomains = if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0L) {
+                    setOf(WidgetRefreshDomain.FOCUS, WidgetRefreshDomain.HABITS)
+                } else {
+                    setOf(WidgetRefreshDomain.FOCUS)
+                }
+                val linkedHabitIds = if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0L) {
+                    setOf(cur.activeFocusLinkedHabitId)
+                } else {
+                    emptySet()
+                }
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        widgetDomains = focusDomains,
+                        reminderHabitIds = linkedHabitIds
+                    )
+                )
                 _messages.tryEmit(if (completed) "Focus session completed" else "Focus session saved")
             }
         }
@@ -1402,7 +1727,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.stop(app)
-            launch(Dispatchers.IO) { runCatching { WidgetRefresher.refreshAll(app) } }
+            refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }
 
@@ -1420,7 +1745,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 selectedBlockTitles = selectedBlockTitles,
                 importRoutine = importRoutine
             )
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS, WidgetRefreshDomain.PLANNER),
+                    rescheduleReminders = true
+                )
+            )
             _messages.tryEmit("Imported $count items from ${template.name}")
         }
     }
@@ -1428,7 +1758,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun applyTemplateDay(template: StarterTemplate, targetDateIso: String) {
         viewModelScope.launch {
             val added = repo.applyTemplateDayBlocks(template, targetDateIso)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.PLANNER)
             if (added > 0) {
                 _messages.tryEmit("Applied $added timed task${if (added == 1) "" else "s"} from ${template.name}")
             } else {
@@ -1526,7 +1856,16 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     when (outcome) {
                         is SmartPasteBatchOutcome.Success -> {
                             _smartPasteDraft.value = null
-                            refreshPlatform()
+                            enqueuePlatformRefresh(
+                                PlatformRefreshRequest(
+                                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                                    reminderHabitIds = if (bulkSettings.reminderMode != ReminderMode.NONE) {
+                                        outcome.insertedHabits.map { it.id }.toSet()
+                                    } else {
+                                        emptySet()
+                                    }
+                                )
+                            )
                             val count = outcome.insertedHabits.size
                             val confirmMsg = if (count == 1) "1 task added successfully" else "$count tasks added successfully"
                             _undoEvents.tryEmit(
@@ -1625,7 +1964,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             prefs = prefs,
             journalFile = BackupManager.defaultRestoreJournalFile(app)
         ).also {
-            if (it.isSuccess) refreshPlatform()
+            if (it.isSuccess) {
+                suppressCelebrationsAfterRestore()
+                refreshPlatformFull(forceAlarms = true)
+            }
         }
     }
 
@@ -1641,7 +1983,35 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             prefs = prefs,
             journalFile = BackupManager.defaultRestoreJournalFile(app)
         ).also {
-            if (it.isSuccess) refreshPlatform()
+            if (it.isSuccess) {
+                suppressCelebrationsAfterRestore()
+                refreshPlatformFull(forceAlarms = true)
+            }
+        }
+    }
+
+    private suspend fun suppressCelebrationsAfterRestore() {
+        _pendingRankCelebrationQueue.value = emptyList()
+        _restoreEpoch.value = _restoreEpoch.value + 1L
+        val today = clock.today()
+        val habits = repo.getAllHabits()
+        val logs = db.habitLogDao().getAllLogs()
+        val tasks = db.taskDao().getAllTasks()
+        val currentSettings = prefs.getSnapshot()
+        val evaluation = DisciplineRankingEngine.evaluate(
+            habits = habits,
+            logs = logs,
+            tasks = tasks,
+            persistedRawRecords = currentSettings.rankUnlockRecords,
+            today = today,
+            nowMillis = clock.nowMillis()
+        )
+        val unlockedRankIds = evaluation.state.unlockedBadges.map { it.rank.id }.toSet()
+        prefs.update {
+            it.copy(
+                celebratedRankIds = it.celebratedRankIds + unlockedRankIds,
+                lastCelebratedAllDoneDateIso = today.toString()
+            )
         }
     }
 
@@ -1657,7 +2027,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     journalFile = BackupManager.defaultRestoreJournalFile(app)
                 )
             }
-            refreshPlatform()
+            refreshPlatformFull(forceAlarms = true)
             _messages.tryEmit("All local data cleared")
         }
     }

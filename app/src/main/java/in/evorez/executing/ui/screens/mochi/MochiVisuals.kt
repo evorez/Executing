@@ -582,21 +582,26 @@ fun MochiClayCheckmark(
 ) {
     val palette = LocalMochiColors.current
     val resolved = ExecutingTheme.resolved
+    val policy = ExecutingTheme.motionPolicy
     val haptics = LocalExecutingHaptics.current
-    val reduced = resolved.reducedMotion
+    val reduced = policy.isOff || resolved.reducedMotion
     val lite = resolved.liteMode
 
+    var previousChecked by remember { mutableStateOf(checked) }
     val popScale = remember { Animatable(1f) }
-    LaunchedEffect(checked) {
-        if (checked && !reduced) {
-            popScale.snapTo(0.80f)
+    LaunchedEffect(checked, reduced) {
+        val newlyCompleted = !previousChecked && checked
+        previousChecked = checked
+        if (newlyCompleted && !reduced) {
+            val tokens = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.tokensFor(policy)
+            popScale.snapTo(0.84f)
             popScale.animateTo(
-                targetValue = 1.12f,
-                animationSpec = spring(dampingRatio = 0.50f, stiffness = 620f)
+                targetValue = tokens.completionPulseScale,
+                animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.bounceSpring(policy)
             )
             popScale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = 460f)
+                animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.pressSpring(policy)
             )
         } else {
             popScale.snapTo(1f)
@@ -604,7 +609,7 @@ fun MochiClayCheckmark(
     }
     val checkDrawProgress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
-        animationSpec = if (reduced) tween(0) else tween(260, easing = FastOutSlowInEasing),
+        animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.componentSpec(policy),
         label = "mochiCheckDraw"
     )
 
@@ -708,13 +713,10 @@ fun MochiClayProgressBar(
     height: Dp = 13.dp
 ) {
     val palette = LocalMochiColors.current
-    val resolved = ExecutingTheme.resolved
+    val policy = ExecutingTheme.motionPolicy
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = if (resolved.reducedMotion) tween(0) else spring(
-            dampingRatio = 0.72f,
-            stiffness = 280f
-        ),
+        animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.bounceSpring(policy),
         label = "mochiProgress"
     )
     val trackShape = RoundedCornerShape(999.dp)
@@ -984,9 +986,8 @@ fun MochiClayFlame3D(
     animate: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val reduced = ExecutingTheme.reduceMotion
-    val lite = ExecutingTheme.resolved.liteMode
-    val pulse = if (animate && !reduced && !lite) {
+    val shouldAnimate = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive(enabled = animate)
+    val pulse = if (shouldAnimate) {
         val inf = rememberInfiniteTransition(label = "mochiFlame")
         inf.animateFloat(
             initialValue = 0.96f,
@@ -1112,9 +1113,8 @@ fun MochiClayAlarmClock3D(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalMochiColors.current
-    val reduced = ExecutingTheme.reduceMotion
-    val lite = ExecutingTheme.resolved.liteMode
-    val wobble = if (animate && !reduced && !lite) {
+    val shouldAnimate = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive(enabled = animate)
+    val wobble = if (shouldAnimate) {
         val inf = rememberInfiniteTransition(label = "mochiAlarmWobble")
         inf.animateFloat(
             initialValue = -4.5f,
@@ -1215,9 +1215,8 @@ fun MochiClayClipboard3D(
     size: Dp = 116.dp,
     modifier: Modifier = Modifier
 ) {
-    val reduced = ExecutingTheme.reduceMotion
-    val lite = ExecutingTheme.resolved.liteMode
-    val floatY = if (!reduced && !lite) {
+    val shouldAnimate = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive()
+    val floatY = if (shouldAnimate) {
         val inf = rememberInfiniteTransition(label = "mochiClipboardFloat")
         inf.animateFloat(
             initialValue = -4f,
@@ -1249,9 +1248,8 @@ fun MochiBouncingDots(
     dotSize: Dp = 8.dp
 ) {
     val palette = LocalMochiColors.current
-    val reduced = ExecutingTheme.reduceMotion
-    val lite = ExecutingTheme.resolved.liteMode
-    val phase = if (!reduced && !lite) {
+    val shouldAnimate = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive()
+    val phase = if (shouldAnimate) {
         val inf = rememberInfiniteTransition(label = "mochiDots")
         inf.animateFloat(
             initialValue = 0f,
@@ -1270,7 +1268,7 @@ fun MochiBouncingDots(
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (i in 0..2) {
-            val offsetDp = if (reduced || lite) 0f else {
+            val offsetDp = if (!shouldAnimate) 0f else {
                 val wave = sin(phase - i * 0.9f).coerceAtLeast(0f)
                 -wave * 5f
             }

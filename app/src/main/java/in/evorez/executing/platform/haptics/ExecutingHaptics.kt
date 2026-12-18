@@ -28,9 +28,10 @@ class ExecutingHapticsController(
     private val context: Context?,
     private var enabled: Boolean = true,
     private var intensity: HapticIntensity = HapticIntensity.STANDARD,
-    private var soundEnabled: Boolean = true
+    private var soundEnabled: Boolean = true,
+    private val clockElapsedMs: () -> Long = { SystemClock.elapsedRealtime() }
 ) {
-    private var lastTriggerElapsedMs: Long = 0L
+    private var lastTriggerElapsedMs: Long = Long.MIN_VALUE / 4
 
     init {
         if (context != null && soundEnabled) {
@@ -173,16 +174,23 @@ class ExecutingHapticsController(
         habitComplete()
     }
 
+    internal fun tryConsumeDebounce(minIntervalMs: Long = 28L): Boolean {
+        if (!enabled || intensity == HapticIntensity.OFF) return false
+        val now = clockElapsedMs()
+        if (lastTriggerElapsedMs > Long.MIN_VALUE / 8 && now - lastTriggerElapsedMs < minIntervalMs) {
+            return false
+        }
+        lastTriggerElapsedMs = now
+        return true
+    }
+
     private fun trigger(
         viewConst: Int,
         durationMs: Long,
         amplitude: Int,
         minIntervalMs: Long = 28L
     ) {
-        if (!enabled || intensity == HapticIntensity.OFF) return
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastTriggerElapsedMs < minIntervalMs) return
-        lastTriggerElapsedMs = now
+        if (!tryConsumeDebounce(minIntervalMs)) return
 
         val ctx = context
         if (ctx != null) {

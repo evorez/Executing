@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.mochi
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,19 +33,28 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,10 +85,15 @@ import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.components.submitHabitEditorSave
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 private val MochiIconChoices = listOf(
     "book" to "Reading",
@@ -96,7 +112,7 @@ private enum class MochiFreqTab(val label: String) {
     CUSTOM("Custom")
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun MochiCreateHabitScreen(
     initial: HabitEntity? = null,
@@ -111,6 +127,7 @@ fun MochiCreateHabitScreen(
 ) {
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
+    val saveScope = rememberCoroutineScope()
     val reduced = ExecutingTheme.reduceMotion
 
     val parsedInitialSpec = remember(initial?.id) {
@@ -180,9 +197,18 @@ fun MochiCreateHabitScreen(
     }
     var isTopThree by rememberSaveable(initial?.id) { mutableStateOf(initial?.isTopThree ?: false) }
     var linkedTrackerId by rememberSaveable(initial?.id) { mutableStateOf(initial?.linkedTrackerId) }
+    var selectedDateIso by rememberSaveable(initial?.id, defaultDateIso) {
+        mutableStateOf(initial?.startDateIso ?: defaultDateIso)
+    }
+    var showMoreOptions by rememberSaveable(initial?.id) { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    var saveErrorMessage by remember { mutableStateOf<String?>(null) }
     var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
     val phase4Actions = LocalPhase4Actions.current
     var showTimePicker by remember { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
 
     val notifPerm = rememberNotificationPermissionController { updater ->
         if (updater(`in`.evorez.executing.data.preferences.AppSettings()).notificationsEnabled) {
@@ -196,6 +222,28 @@ fun MochiCreateHabitScreen(
         if (!reduced) {
             slideOffset.animateTo(0f, spring(dampingRatio = 0.78f, stiffness = 360f))
         }
+    }
+
+    val hasUnsavedChanges = remember(initial, name, selectedDateIso, isTopThree) {
+        if (initial == null) {
+            name.isNotBlank() || isTopThree
+        } else {
+            name.trim() != initial.name ||
+                selectedDateIso != initial.startDateIso ||
+                isTopThree != initial.isTopThree
+        }
+    }
+
+    fun requestClose() {
+        if (hasUnsavedChanges && !isSubmitting) {
+            showDiscardDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = hasUnsavedChanges && !isSubmitting) {
+        showDiscardDialog = true
     }
 
     Column(
@@ -264,10 +312,10 @@ fun MochiCreateHabitScreen(
                         border = BorderStroke(1.dp, palette.divider),
                         shadowElevation = 0.dp,
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
                             .clickable {
                                 haptics.buttonPress()
-                                onBack()
+                                requestClose()
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -564,6 +612,50 @@ fun MochiCreateHabitScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Start Date chips (Today / Tomorrow / Select Date)
+            run {
+                val today = rememberCurrentLocalDate()
+                val tomorrow = remember(today) { today.plusDays(1) }
+                val customLabel = if (selectedDateIso != today.toString() && selectedDateIso != tomorrow.toString()) {
+                    runCatching { LocalDate.parse(selectedDateIso).format(DateTimeFormatter.ofPattern("MMM d")) }
+                        .getOrDefault(selectedDateIso)
+                } else {
+                    "Select Date"
+                }
+                val isCustom = selectedDateIso != today.toString() && selectedDateIso != tomorrow.toString()
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MochiPillToggle(
+                        label = "Today",
+                        selected = selectedDateIso == today.toString(),
+                        onClick = {
+                            haptics.segmentSwitch()
+                            selectedDateIso = today.toString()
+                        }
+                    )
+                    MochiPillToggle(
+                        label = "Tomorrow",
+                        selected = selectedDateIso == tomorrow.toString(),
+                        onClick = {
+                            haptics.segmentSwitch()
+                            selectedDateIso = tomorrow.toString()
+                        }
+                    )
+                    MochiPillToggle(
+                        label = customLabel,
+                        selected = isCustom,
+                        onClick = {
+                            haptics.buttonPress()
+                            showDatePicker = true
+                        }
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // 5. Reminder recessed clay row ("Set time" + "08:00 PM")
@@ -625,85 +717,138 @@ fun MochiCreateHabitScreen(
             }
 
             AnimatedVisibility(visible = reminderEnabled) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MochiPillToggle(
-                        label = "Notification",
-                        selected = !reminderAlarm,
-                        modifier = Modifier.weight(1f),
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        MochiPillToggle(
+                            label = "Notification",
+                            selected = !reminderAlarm,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptics.segmentSwitch()
+                                reminderAlarm = false
+                            }
+                        )
+                        MochiPillToggle(
+                            label = "Full Alarm",
+                            selected = reminderAlarm,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                haptics.segmentSwitch()
+                                reminderAlarm = true
+                            }
+                        )
+                    }
+                    TextButton(
                         onClick = {
-                            haptics.segmentSwitch()
+                            haptics.buttonPress()
+                            reminderEnabled = false
                             reminderAlarm = false
-                        }
-                    )
-                    MochiPillToggle(
-                        label = "Full Alarm",
-                        selected = reminderAlarm,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            haptics.segmentSwitch()
-                            reminderAlarm = true
-                        }
-                    )
+                        },
+                        modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
+                    ) {
+                        Text("Clear Time", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
+                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Pin to Top Priorities",
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                    color = palette.inkSecondary
-                )
-                Switch(
-                    checked = isTopThree,
-                    onCheckedChange = {
+            // Collapsible More Options (Top 3 Priority & Linked Tracker)
+            MochiClayWell(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable {
                         haptics.buttonPress()
-                        isTopThree = it
+                        showMoreOptions = !showMoreOptions
                     },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = resolveAccentOnColor(palette.purpleBottom),
-                        checkedTrackColor = palette.purpleBottom
-                    )
-                )
-            }
-
-            if ((habitType == HabitType.NUMERICAL || habitType == HabitType.DURATION) && trackers.isNotEmpty()) {
-                val probeHabit = (initial ?: HabitEntity(name = name.ifBlank { "Probe" }, startDateIso = defaultDateIso))
-                    .copy(type = habitType, unit = unit)
-                val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
-                if (compatible.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                cornerRadius = 18.dp,
+                padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
-                        text = "Link to Personal Tracker (Optional)",
+                        text = if (showMoreOptions) "Hide More Options" else "More Options (Priority & Sync)",
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = palette.inkPrimary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    Icon(
+                        imageVector = if (showMoreOptions) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = palette.purpleBottom
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = showMoreOptions) {
+                Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
-                            MochiPillToggle(
-                                label = tr?.let { "${it.name} (${it.unit})" } ?: "None",
-                                selected = linkedTrackerId == tr?.id,
-                                onClick = {
-                                    haptics.segmentSwitch()
-                                    linkedTrackerId = tr?.id
-                                    if (tr != null && unit.isBlank()) unit = tr.unit
-                                }
+                        Text(
+                            text = "Pin to Top Priorities",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = palette.inkSecondary
+                        )
+                        Switch(
+                            checked = isTopThree,
+                            onCheckedChange = {
+                                haptics.buttonPress()
+                                isTopThree = it
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = resolveAccentOnColor(palette.purpleBottom),
+                                checkedTrackColor = palette.purpleBottom
                             )
+                        )
+                    }
+
+                    if ((habitType == HabitType.NUMERICAL || habitType == HabitType.DURATION) && trackers.isNotEmpty()) {
+                        val probeHabit = (initial ?: HabitEntity(name = name.ifBlank { "Probe" }, startDateIso = selectedDateIso))
+                            .copy(type = habitType, unit = unit)
+                        val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+                        if (compatible.isNotEmpty()) {
+                            Text(
+                                text = "Link to Personal Tracker (Optional)",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
+                                    MochiPillToggle(
+                                        label = tr?.let { "${it.name} (${it.unit})" } ?: "None",
+                                        selected = linkedTrackerId == tr?.id,
+                                        onClick = {
+                                            haptics.segmentSwitch()
+                                            linkedTrackerId = tr?.id
+                                            if (tr != null && unit.isBlank()) unit = tr.unit
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+            }
+
+            if (saveErrorMessage != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = saveErrorMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -712,9 +857,11 @@ fun MochiCreateHabitScreen(
             val trimmedName = name.trim()
             MochiClayButton(
                 text = if (initial == null) "Create Habit" else "Save Changes",
-                enabled = trimmedName.isNotEmpty(),
+                enabled = trimmedName.isNotEmpty() && !isSubmitting,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
+                    if (isSubmitting) return@MochiClayButton
+                    isSubmitting = true
                     val preserveUnmappedCustom = initial != null &&
                         freqTab == MochiFreqTab.CUSTOM &&
                         initial.scheduleType !in listOf(
@@ -753,7 +900,7 @@ fun MochiCreateHabitScreen(
                         else -> when (customScheduleType) {
                             ScheduleType.ONCE -> HabitScheduleSpec(
                                 type = ScheduleType.ONCE,
-                                customDatesIso = setOf(initial?.startDateIso ?: defaultDateIso)
+                                customDatesIso = setOf(selectedDateIso)
                             )
                             ScheduleType.WEEKLY_FREQUENCY -> HabitScheduleSpec(
                                 type = ScheduleType.WEEKLY_FREQUENCY,
@@ -788,7 +935,7 @@ fun MochiCreateHabitScreen(
                     if (reminderEnabled) {
                         onEnsureRemindersEnabled()
                     }
-                    val entity = (initial ?: HabitEntity(name = trimmedName, startDateIso = defaultDateIso)).copy(
+                    val entity = (initial ?: HabitEntity(name = trimmedName, startDateIso = selectedDateIso)).copy(
                         name = trimmedName,
                         category = category,
                         type = habitType,
@@ -800,9 +947,10 @@ fun MochiCreateHabitScreen(
                         frequencyTarget = scheduleSpec.targetPerPeriod,
                         intervalDays = scheduleSpec.intervalDays,
                         customDatesCsv = scheduleSpec.customDatesIso.sorted().joinToString(","),
+                        startDateIso = selectedDateIso,
                         reminderEnabled = reminderEnabled,
                         reminderMode = resolvedMode,
-                        startTimeMinutes = initial?.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
+                        startTimeMinutes = if (reminderEnabled) (initial?.startTimeMinutes ?: reminderMinutes) else null,
                         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                         isTopThree = isTopThree,
                         iconKey = if (iconManuallyPicked) {
@@ -829,9 +977,22 @@ fun MochiCreateHabitScreen(
                             )
                         } else null
                         if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            isSubmitting = false
                             pendingLinkConflict = Triple(finalEntity, selectedTracker, conflict)
                         } else {
-                            onSave(finalEntity)
+                            submitHabitEditorSave(
+                                scope = saveScope,
+                                phase4Actions = phase4Actions,
+                                candidate = finalEntity,
+                                alreadySavedHabitId = persistedHabitId,
+                                onRecordPersistedHabitId = { persistedHabitId = it },
+                                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                                haptics = haptics,
+                                onFallbackSyncSave = onSave,
+                                onPersistedClose = { onBack() },
+                                onSubmittingChanged = { isSubmitting = it },
+                                onError = { saveErrorMessage = it }
+                            )
                         }
                 }
             )
@@ -855,6 +1016,11 @@ fun MochiCreateHabitScreen(
             initialReminderEnabled = reminderEnabled,
             initialReminderMode = if (reminderAlarm) ReminderMode.ALARM else ReminderMode.NOTIFICATION,
             onDismiss = { showTimePicker = false },
+            onClearTime = {
+                reminderEnabled = false
+                reminderAlarm = false
+                showTimePicker = false
+            },
             onConfirm = { hour, minute ->
                 reminderMinutes = hour * 60 + minute
                 reminderEnabled = true
@@ -882,15 +1048,86 @@ fun MochiCreateHabitScreen(
             conflict = conflict,
             onSelectStrategy = { strategy ->
                 pendingLinkConflict = null
-                onSave(candidateHabit.copy(linkedTrackerId = null))
-                phase4Actions?.linkHabitToTracker?.invoke(
-                    candidateHabit.id,
-                    selectedTracker.id,
-                    strategy,
-                    conflict.dateIso
+                isSubmitting = true
+                submitHabitEditorSave(
+                    scope = saveScope,
+                    phase4Actions = phase4Actions,
+                    candidate = candidateHabit.copy(linkedTrackerId = null),
+                    alreadySavedHabitId = persistedHabitId,
+                    postSaveLink = Triple(selectedTracker.id, strategy, conflict.dateIso),
+                    onRecordPersistedHabitId = { persistedHabitId = it },
+                    onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                    haptics = haptics,
+                    onFallbackSyncSave = { saved ->
+                        onSave(saved)
+                        phase4Actions?.linkHabitToTracker?.invoke(
+                            saved.id,
+                            selectedTracker.id,
+                            strategy,
+                            conflict.dateIso
+                        )
+                    },
+                    onPersistedClose = { onBack() },
+                    onSubmittingChanged = { isSubmitting = it },
+                    onError = { saveErrorMessage = it }
                 )
             },
             onDismiss = { pendingLinkConflict = null }
+        )
+    }
+
+    if (showDatePicker) {
+        val currentMillis = remember(selectedDateIso) {
+            runCatching {
+                LocalDate.parse(selectedDateIso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrElse { System.currentTimeMillis() }
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = currentMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            selectedDateIso = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Select", color = palette.purpleBottom, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel", color = palette.inkSecondary)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            containerColor = palette.cardBg,
+            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
+            text = { Text("Your current draft will be lost if you close now.", color = palette.inkSecondary) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onBack()
+                    }
+                ) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text("Keep Editing", color = palette.purpleBottom)
+                }
+            }
         )
     }
 }
@@ -906,6 +1143,7 @@ private fun MochiPillToggle(
     val shape = RoundedCornerShape(999.dp)
     Box(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(
                 if (selected) palette.purpleBottom else palette.clayWell

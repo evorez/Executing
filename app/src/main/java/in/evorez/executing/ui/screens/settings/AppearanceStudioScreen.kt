@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,14 +62,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.withBaseAppearanceMode
+import `in`.evorez.executing.domain.model.AnimationIntensity
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.ui.theme.MotionConstraintReason
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy
 import `in`.evorez.executing.ui.navigation.LiquidGlassLiveState
 import `in`.evorez.executing.ui.theme.ColorVibrancyEngine
 import `in`.evorez.executing.ui.theme.ExecutingBorders
@@ -1461,6 +1465,191 @@ fun AppearanceStudioScreen(
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = if (isCustomizedForTheme) previewAccent else colors.textTertiary,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "widget_customization_and_motion") {
+                val customizationEnabled = WidgetCustomizationPolicy.isCustomizationEnabled(settings)
+                ExecutingCard(customPadding = PaddingValues(13.dp)) {
+                    Text(
+                        text = "WIDGET CUSTOMIZATION & MOTION",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Widget Customization",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Long-press editing, gallery, and layout presets across all editions",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = customizationEnabled,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(widgetCustomizationEnabled = enabled) }
+                            }
+                        )
+                    }
+
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "High Refresh Rate",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Use highest display refresh rate (90/120/144Hz+) when supported",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = settings.highRefreshRatePreferred,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(highRefreshRatePreferred = enabled) }
+                            }
+                        )
+                    }
+
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = "Reduced Motion",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Minimize animations and transitions across screens",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = settings.reducedMotion,
+                            onCheckedChange = { enabled ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(reducedMotion = enabled) }
+                            }
+                        )
+                    }
+
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    val motionPolicy = ExecutingTheme.motionPolicy
+                    val selectedIntensity = AnimationIntensity.fromFloat(settings.animationIntensity)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Animation Intensity",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = selectedIntensity.subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Text(
+                                text = motionPolicy.effectiveIntensity.label,
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.accent
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            AnimationIntensity.entries.forEach { level ->
+                                val isSelected = selectedIntensity == level
+                                val shape = RoundedCornerShape(ExecutingRadii.sm)
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .clip(shape)
+                                        .background(if (isSelected) colors.accent else colors.surfaceRecessed)
+                                        .border(
+                                            width = if (isSelected) 1.4.dp else ExecutingBorders.hairline,
+                                            color = if (isSelected) colors.accent else colors.borderSubtle,
+                                            shape = shape
+                                        )
+                                        .clickable {
+                                            haptics.segmentSwitch()
+                                            onUpdateSettings {
+                                                it.copy(animationIntensity = level.storedFloat)
+                                            }
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 8.dp)
+                                ) {
+                                    Text(
+                                        text = level.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (isSelected) colors.onAccent else colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        val capNote = when (motionPolicy.constraintReason) {
+                            MotionConstraintReason.SYSTEM_ANIMATIONS_DISABLED ->
+                                "System accessibility animations are off — transitions stay instant."
+                            MotionConstraintReason.REDUCED_MOTION ->
+                                "Reduced Motion is active — animations are suppressed while preserving touch feedback."
+                            MotionConstraintReason.LITE_MODE ->
+                                "Lite Mode caps motion to Subtle without altering your saved preference."
+                            MotionConstraintReason.POWER_SAVE_MODE ->
+                                "Battery Saver temporarily limits motion to Subtle."
+                            MotionConstraintReason.THERMAL_THROTTLED ->
+                                "Device thermal protection temporarily limits motion to Subtle."
+                            else -> null
+                        }
+                        if (capNote != null) {
+                            Text(
+                                text = capNote,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textTertiary
                             )
                         }
                     }

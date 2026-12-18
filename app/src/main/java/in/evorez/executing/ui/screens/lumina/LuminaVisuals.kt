@@ -770,9 +770,10 @@ fun LuminaProgressRing(
     strokeWidth: Dp = 12.dp
 ) {
     val palette = LocalLuminaColors.current
+    val policy = ExecutingTheme.motionPolicy
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 550),
+        animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.contentSpec(policy),
         label = "luminaRing"
     )
     Box(

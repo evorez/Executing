@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.screens.stats
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -452,15 +453,23 @@ fun StatsScreen(
                     lazyListState = statsListState,
                     placement = UniversalWidgetPlacement.INSIGHTS_TOP,
                     showHeaderWhenEmpty = false,
-                    onEnterEditMode = { statsWidgetEditMode = true },
+                    onEnterEditMode = {
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                            statsWidgetEditMode = true
+                        }
+                    },
                     onExitEditMode = { statsWidgetEditMode = false },
                     onOpenGalleryForPlacement = {
-                        statsReplacingWidgetId = null
-                        showStatsWidgetGallery = true
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                            statsReplacingWidgetId = null
+                            showStatsWidgetGallery = true
+                        }
                     },
                     onReplaceWidget = { id, _ ->
-                        statsReplacingWidgetId = id
-                        showStatsWidgetGallery = true
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                            statsReplacingWidgetId = id
+                            showStatsWidgetGallery = true
+                        }
                     },
                     onUpdateLayout = { next ->
                         onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
@@ -846,6 +855,15 @@ fun StatsScreen(
                 // Eight-week execution trend (primary chart)
                 item(key = "eight_week_trend") {
                     var inspectedWeek by remember { mutableStateOf<Int?>(null) }
+                    val trendPolicy = ExecutingTheme.motionPolicy
+                    val animFractions = eightWeekTrend.mapIndexed { idx, (_, pct) ->
+                        val target = if (pct == null) 0f else (pct / 100f).coerceIn(0.08f, 1f)
+                        animateFloatAsState(
+                            targetValue = target,
+                            animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.contentSpec(trendPolicy),
+                            label = "trendBar_$idx"
+                        ).value
+                    }
                     ExecutingCard(customPadding = PaddingValues(16.dp)) {
                         StatsSectionTitle("Eight-week trend")
                         Spacer(modifier = Modifier.height(10.dp))
@@ -884,7 +902,7 @@ fun StatsScreen(
                                             cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                                         )
                                     } else {
-                                        val frac = (pct / 100f).coerceIn(0.08f, 1f)
+                                        val frac = animFractions.getOrElse(idx) { (pct / 100f).coerceIn(0.08f, 1f) }
                                         val h = size.height * frac
                                         drawRoundRect(
                                             color = when {
@@ -1486,7 +1504,7 @@ fun StatsScreen(
         )
     }
 
-    if (showStatsWidgetGallery) {
+    if (showStatsWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
         UniversalWidgetGallerySheet(
             hostEdition = AppEdition.CLASSIC,
             currentLayout = statsWidgetLayout,
@@ -1534,8 +1552,13 @@ private fun BreakdownRow(label: String, percent: Int?, points: Int?, emptyNote: 
         )
     }
     Spacer(modifier = Modifier.height(6.dp))
+    val animPct by animateFloatAsState(
+        targetValue = (percent ?: 0) / 100f,
+        animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.contentSpec(ExecutingTheme.motionPolicy),
+        label = "breakdownProgress"
+    )
     LinearProgressIndicator(
-        progress = { (percent ?: 0) / 100f },
+        progress = { animPct },
         modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(999.dp)),
         color = if (percent != null) colors.accent else colors.surfaceMuted,
         trackColor = colors.surfaceRecessed
@@ -1559,12 +1582,11 @@ private fun ScoreMetric(
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Text(
-            text = value,
+        `in`.evorez.executing.ui.components.ExecutingAnimatedCounter(
+            valueText = value,
             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold),
             color = if (value == "—") colors.textTertiary else colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 1
         )
         Text(label, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

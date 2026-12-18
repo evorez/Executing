@@ -28,8 +28,6 @@ import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Tune
@@ -45,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.ui.theme.LocalResolvedAppearance
 
@@ -71,7 +71,8 @@ data class WidgetGalleryRequest(
 class UniversalWidgetEditSession(
     private val getSettings: () -> AppSettings,
     private val onPersistLayout: (AppEdition, List<UniversalWidgetInstance>) -> Unit,
-    private val onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    private val onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    private val getEntitlementState: () -> EntitlementState = { EntitlementState() }
 ) {
     var isEditing by mutableStateOf(false)
         private set
@@ -89,23 +90,22 @@ class UniversalWidgetEditSession(
     var personalizeWidgetId by mutableStateOf<String?>(null)
     var showResetConfirmation by mutableStateOf(false)
     var showSavePresetDialog by mutableStateOf(false)
-    var lockedNoticeVisible by mutableStateOf(false)
     var recentlyRemovedWidget by mutableStateOf<Pair<UniversalWidgetInstance, Int>?>(null)
 
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
-    val isLocked: Boolean get() = getSettings().widgetLayoutLocked
+    val isCustomizationAllowed: Boolean
+        get() = WidgetCustomizationPolicy.isCustomizationEnabled(getSettings(), getEntitlementState())
 
     fun enterEdit(
         edition: AppEdition,
         currentCommittedLayout: List<UniversalWidgetInstance>,
         placement: UniversalWidgetPlacement
     ): Boolean {
-        if (getSettings().widgetLayoutLocked) {
-            lockedNoticeVisible = true
+        val currentSettings = getSettings()
+        if (!WidgetCustomizationPolicy.canEnterEditMode(currentSettings, getEntitlementState())) {
             return false
         }
-        lockedNoticeVisible = false
         if (!isEditing || editingEdition != edition) {
             editingEdition = edition
             draftLayout = currentCommittedLayout
@@ -190,6 +190,7 @@ class UniversalWidgetEditSession(
         placement: UniversalWidgetPlacement = activePlacement,
         replacingWidgetId: String? = null
     ) {
+        if (!isCustomizationAllowed) return
         if (!isEditing) {
             val committed = UniversalWidgetLayoutStore.decodeForEdition(getSettings(), edition)
             if (!enterEdit(edition, committed, placement)) return
@@ -199,6 +200,7 @@ class UniversalWidgetEditSession(
     }
 
     fun openPersonalize(widgetId: String) {
+        if (!isCustomizationAllowed) return
         personalizeWidgetId = widgetId
     }
 
@@ -239,15 +241,6 @@ class UniversalWidgetEditSession(
         val ed = editingEdition ?: getSettings().appEdition
         applyChange(UniversalWidgetLayoutStore.defaultLayoutFor(ed))
         showResetConfirmation = false
-    }
-
-    fun toggleLock(locked: Boolean) {
-        onUpdateSettings { it.copy(widgetLayoutLocked = locked) }
-        if (locked) {
-            commitAndExit()
-        } else {
-            lockedNoticeVisible = false
-        }
     }
 
     fun cancelEdit() {
@@ -293,6 +286,13 @@ fun UniversalWidgetSessionOverlay(
     modifier: Modifier = Modifier
 ) {
     val resolved = LocalResolvedAppearance.current
+    val customizationAllowed = WidgetCustomizationPolicy.isCustomizationEnabled(settings)
+    LaunchedEffect(customizationAllowed) {
+        if (!customizationAllowed && (session.isEditing || session.galleryRequest != null || session.personalizeWidgetId != null)) {
+            session.cancelEdit()
+        }
+    }
+    if (!customizationAllowed) return
     val activeEdition = session.editingEdition ?: settings.appEdition
     val tokens = resolveThemeSurfaceTokens(activeEdition)
     val savedPresets = remember(settings.savedWidgetPresetsJson) {
@@ -301,51 +301,6 @@ fun UniversalWidgetSessionOverlay(
     var overflowMenuExpanded by remember { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxWidth()) {
-        // Locked notice banner (if user long-presses while locked)
-        AnimatedVisibility(
-            visible = session.lockedNoticeVisible && !session.isEditing,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = tokens.surface,
-                border = BorderStroke(1.dp, tokens.border),
-                shadowElevation = if (resolved.liteMode) 0.dp else 8.dp
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
-                    Text(
-                        text = "Widget layout is locked",
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = tokens.inkPrimary
-                    )
-                    TextButton(
-                        onClick = {
-                            onUpdateSettings { it.copy(widgetLayoutLocked = false) }
-                            session.lockedNoticeVisible = false
-                        }
-                    ) {
-                        Text("Unlock", color = tokens.accent, fontWeight = FontWeight.Bold)
-                    }
-                    IconButton(
-                        onClick = { session.lockedNoticeVisible = false },
-                        modifier = Modifier.size(24.dp)
-                    ) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = tokens.inkSecondary, modifier = Modifier.size(14.dp))
-                    }
-                }
-            }
-        }
-
         // Single unified Floating Edit Toolbar at top (never collides with protected bottom navbar)
         AnimatedVisibility(
             visible = session.isEditing,
@@ -421,7 +376,7 @@ fun UniversalWidgetSessionOverlay(
                             )
                         }
 
-                        // Layout presets / Lock / Reset menu
+                        // Layout presets / Reset menu
                         Box {
                             IconButton(
                                 onClick = { overflowMenuExpanded = true },
@@ -483,20 +438,6 @@ fun UniversalWidgetSessionOverlay(
                                     }
                                 }
                                 HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text(if (settings.widgetLayoutLocked) "Unlock Layout" else "Save & Lock Layout") },
-                                    leadingIcon = {
-                                        Icon(
-                                            if (settings.widgetLayoutLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    },
-                                    onClick = {
-                                        overflowMenuExpanded = false
-                                        session.toggleLock(!settings.widgetLayoutLocked)
-                                    }
-                                )
                                 DropdownMenuItem(
                                     text = { Text("Reset Layout…", color = Color(0xFFEF4444)) },
                                     leadingIcon = {

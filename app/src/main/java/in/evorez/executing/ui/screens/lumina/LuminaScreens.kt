@@ -83,6 +83,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -264,7 +265,7 @@ fun LuminaEditionRoot(
     val luminaWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.LUMINA)
     }
-    val luminaBoardData = remember(settings, activeHabits, allHabits, allLogs, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
+    val rawLuminaBoardData = remember(settings, activeHabits, allHabits, allLogs, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -278,21 +279,33 @@ fun LuminaEditionRoot(
             rankingState = rankingState
         )
     }
+    val sharedLuminaMetrics = `in`.evorez.executing.ui.components.widgets.rememberComputedMetrics(rawLuminaBoardData)
+    val luminaBoardData = remember(rawLuminaBoardData, sharedLuminaMetrics) {
+        rawLuminaBoardData.copy(precomputedMetrics = sharedLuminaMetrics)
+    }
     val luminaWidgetCtx = LuminaWidgetHostContext(
         layout = luminaWidgetLayout,
         data = luminaBoardData,
         editMode = widgetEditMode,
-        onEnterEditMode = { widgetEditMode = true },
+        onEnterEditMode = {
+            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                widgetEditMode = true
+            }
+        },
         onExitEditMode = { widgetEditMode = false },
         onOpenGalleryForPlacement = { slot ->
-            galleryTargetPlacement = slot
-            replacingWidgetId = null
-            showWidgetGallery = true
+            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                galleryTargetPlacement = slot
+                replacingWidgetId = null
+                showWidgetGallery = true
+            }
         },
         onReplaceWidget = { id, slot ->
-            galleryTargetPlacement = slot
-            replacingWidgetId = id
-            showWidgetGallery = true
+            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                galleryTargetPlacement = slot
+                replacingWidgetId = id
+                showWidgetGallery = true
+            }
         },
         onUpdateLayout = { next ->
             onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.LUMINA, next) }
@@ -520,7 +533,7 @@ fun LuminaEditionRoot(
         }
     }
 
-    if (showWidgetGallery) {
+    if (showWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
         UniversalWidgetGallerySheet(
             hostEdition = AppEdition.LUMINA,
             currentLayout = luminaWidgetLayout,
@@ -717,6 +730,12 @@ private fun LuminaTodayTab(
         settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
+        settings.activeFocusRunning,
+        settings.activeFocusAccumulatedMs,
+        settings.activeFocusLinkedHabitId,
+        settings.activeFocusLinkedTaskId,
+        settings.activeFocusLinkedGoalId,
+        settings.activeFocusLabel,
         activeHabits,
         allLogs,
         allTasks,
@@ -756,10 +775,40 @@ private fun LuminaTodayTab(
 
         item(key = "lumina_week_strip") {
             LuminaGlassCard(cornerRadius = 18.dp) {
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 10.dp)) {
+                    if (selectedDate != today) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = formatFriendlyDateWithDay(selectedDate),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkSecondary
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.violet.copy(alpha = 0.14f),
+                                modifier = Modifier.clickable {
+                                    haptics.calendarSelect()
+                                    onSelectDate(today.toString())
+                                }
+                            ) {
+                                Text(
+                                    text = "Today",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.violet,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                    }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         weekDays.forEach { day ->
@@ -828,6 +877,7 @@ private fun LuminaTodayTab(
                             }
                         }
                     }
+                }
             }
         }
 
@@ -1037,8 +1087,13 @@ private fun LuminaTodayTab(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet, modifier = Modifier.size(28.dp))
-                                Text("No habits scheduled for this day", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("Tap + New to create a habit", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                                Text("Make today count.", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text("Create a habit or import a list to begin.", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                                if (phase4Actions != null) {
+                                    TextButton(onClick = { phase4Actions.openSmartPaste(selectedDateIso) }) {
+                                        Text("Paste Multiple →", color = palette.violet)
+                                    }
+                                }
                             }
                         }
                         } else {
@@ -1118,24 +1173,47 @@ private fun LuminaTodayTab(
                                     }
                                 } else {
                                     LuminaGlassCard(cornerRadius = 18.dp) {
-                                        Row(
+                                        Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                .padding(16.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.CheckCircle,
-                                                contentDescription = null,
-                                                tint = palette.emerald,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Text(
-                                                text = "All $completedCount habits completed",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                                color = palette.emerald
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = palette.emerald,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Text(
+                                                    text = "Today's done. Well executed.",
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = palette.emerald
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                if (phase4Actions != null) {
+                                                    OutlinedButton(
+                                                        onClick = { phase4Actions.openDayClosing() },
+                                                        modifier = Modifier.weight(1f),
+                                                        shape = RoundedCornerShape(999.dp)
+                                                    ) {
+                                                        Text("Review Day")
+                                                    }
+                                                }
+                                                Button(
+                                                    onClick = onOpenCreateHabit,
+                                                    modifier = Modifier.weight(1f),
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    colors = ButtonDefaults.buttonColors(containerColor = palette.violet, contentColor = Color.White)
+                                                ) {
+                                                    Text("Plan Tomorrow")
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -3366,30 +3444,6 @@ private fun LuminaProfileTab(
                             onCheckedChange = { enabled ->
                                 haptics.buttonPress()
                                 onUpdateSettings { s -> s.copy(liteMode = enabled) }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
-                        )
-                    }
-
-                    HorizontalDivider(color = palette.divider)
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.Widgets, contentDescription = null, tint = palette.violet)
-                            Column {
-                                Text("Widget Customization", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("Show widget gallery & slot controls", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
-                        }
-                        Switch(
-                            checked = settings.widgetCustomizationEnabled,
-                            onCheckedChange = { enabled ->
-                                haptics.buttonPress()
-                                onUpdateSettings { s -> s.copy(widgetCustomizationEnabled = enabled) }
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.violet), checkedTrackColor = palette.violet)
                         )

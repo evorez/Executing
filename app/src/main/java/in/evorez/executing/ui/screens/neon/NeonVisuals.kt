@@ -597,10 +597,11 @@ fun NeonProgressRing(
 ) {
     val palette = LocalNeonColors.current
     val resolved = ExecutingTheme.resolved
+    val policy = ExecutingTheme.motionPolicy
     val targetRatio = if (hasData) (percent.coerceIn(0, 100)) / 100f else 0f
     val ratio by animateFloatAsState(
         targetValue = targetRatio,
-        animationSpec = tween(durationMillis = if (resolved.reducedMotion) 0 else 650, easing = FastOutSlowInEasing),
+        animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.contentSpec(policy),
         label = "neon_ring_progress"
     )
     Box(

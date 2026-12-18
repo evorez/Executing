@@ -207,6 +207,19 @@ class ExecutingRepository(
         return savedId
     }
 
+    suspend fun saveHabitsAtomically(habits: List<HabitEntity>): List<Long> {
+        if (habits.isEmpty()) return emptyList()
+        return db.withTransaction {
+            var nextOrder = habitDao.getActiveHabits().size
+            habits.map { raw ->
+                val normalized = normalizeHabitForSave(
+                    raw.copy(id = 0L, sortOrder = nextOrder++)
+                )
+                insertHabitProtected(normalized)
+            }
+        }
+    }
+
     companion object {
         fun normalizeHabitForSave(habit: HabitEntity): HabitEntity {
             val effectiveReminderTime = habit.reminderTimeMinutes ?: habit.startTimeMinutes

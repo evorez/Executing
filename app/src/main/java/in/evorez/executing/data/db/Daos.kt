@@ -92,6 +92,12 @@ interface HabitLogDao {
     @Query("SELECT * FROM habit_logs WHERE dateIso = :dateIso")
     suspend fun getLogsForDate(dateIso: String): List<HabitLogEntity>
 
+    @Query("SELECT * FROM habit_logs WHERE dateIso >= :fromIso")
+    suspend fun getLogsFromDate(fromIso: String): List<HabitLogEntity>
+
+    @Query("SELECT * FROM habit_logs WHERE habitId = :habitId AND dateIso >= :fromIso")
+    suspend fun getLogsForHabitFromDate(habitId: Long, fromIso: String): List<HabitLogEntity>
+
     @Query("SELECT * FROM habit_logs WHERE habitId = :habitId AND dateIso = :dateIso LIMIT 1")
     suspend fun getLog(habitId: Long, dateIso: String): HabitLogEntity?
 
@@ -355,6 +361,9 @@ interface JournalDao {
     @Query("SELECT * FROM journal_entries")
     suspend fun getAllEntries(): List<JournalEntryEntity>
 
+    @Query("SELECT * FROM journal_entries WHERE dateIso = :dateIso ORDER BY updatedAtMillis DESC")
+    suspend fun getEntriesForDate(dateIso: String): List<JournalEntryEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(entry: JournalEntryEntity): Long
 
@@ -390,6 +399,9 @@ interface PersonalTrackerDao {
 
     @Query("SELECT * FROM tracker_logs")
     suspend fun getAllTrackerLogs(): List<TrackerLogEntity>
+
+    @Query("SELECT * FROM tracker_logs WHERE dateIso = :dateIso")
+    suspend fun getLogsForDate(dateIso: String): List<TrackerLogEntity>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertTrackerIgnore(tracker: PersonalTrackerEntity): Long

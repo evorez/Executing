@@ -1473,7 +1473,7 @@ private fun EncryptedBackupCreatePasswordDialog(
 }
 
 @Composable
-private fun EncryptedBackupDecryptPasswordDialog(
+internal fun EncryptedBackupDecryptPasswordDialog(
     isBusy: Boolean,
     errorMessage: String?,
     onSubmit: (CharArray) -> Unit,
@@ -1589,7 +1589,7 @@ private fun launchSafPickerSafelyBackup(
     }
 }
 
-private fun Throwable.readableBackupMessage(): String {
+internal fun Throwable.readableBackupMessage(): String {
     return localizedMessage?.takeIf { it.isNotBlank() }
         ?: message?.takeIf { it.isNotBlank() }
         ?: this::class.java.simpleName

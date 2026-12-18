@@ -341,7 +341,9 @@ fun UniversalExpandableCalendar(
     val haptics = LocalExecutingHaptics.current
     val resolved = ExecutingTheme.resolved
     val settings = ExecutingTheme.settings
-    val reduceMotion = resolved.reducedMotion || settings.liteMode
+    val policy = ExecutingTheme.motionPolicy
+    val tokens = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.tokensFor(policy)
+    val reduceMotion = policy.isOff || resolved.reducedMotion || settings.liteMode
     val density = LocalDensity.current
     val swipeThresholdPx = with(density) { 36.dp.toPx() }
     val firstDayOfWeek = remember(locale, settings.weekStartDay) { settings.resolvedFirstDayOfWeek(locale) }
@@ -624,31 +626,33 @@ fun UniversalExpandableCalendar(
                 targetState = renderPeriod,
                 transitionSpec = {
                     val isExpandCollapse = initialState.isExpanded != targetState.isExpanded
+                    val compMs = tokens.componentMs
+                    val microMs = tokens.microMs
                     if (isExpandCollapse) {
-                        (fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
-                            fadeOut(tween(110, easing = FastOutLinearInEasing)))
+                        (fadeIn(tween(compMs, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(microMs, easing = FastOutLinearInEasing)))
                             .using(
                                 SizeTransform(clip = true) { _, _ ->
-                                    tween(220, easing = FastOutSlowInEasing)
+                                    tween(compMs, easing = FastOutSlowInEasing)
                                 }
                             )
                     } else {
                         val dir = controller.slideDirection
                         val enter = if (dir != 0) {
-                            slideInHorizontally(tween(170, easing = FastOutSlowInEasing)) { w -> (w / 4) * dir } +
-                                fadeIn(tween(150))
+                            slideInHorizontally(tween(compMs, easing = FastOutSlowInEasing)) { w -> (w / 4) * dir } +
+                                fadeIn(tween(compMs))
                         } else {
-                            fadeIn(tween(140))
+                            fadeIn(tween(microMs))
                         }
                         val exit = if (dir != 0) {
-                            slideOutHorizontally(tween(130, easing = FastOutLinearInEasing)) { w -> -(w / 4) * dir } +
-                                fadeOut(tween(110))
+                            slideOutHorizontally(tween(microMs, easing = FastOutLinearInEasing)) { w -> -(w / 4) * dir } +
+                                fadeOut(tween(microMs))
                         } else {
-                            fadeOut(tween(100))
+                            fadeOut(tween(microMs))
                         }
                         (enter togetherWith exit).using(
                             SizeTransform(clip = true) { _, _ ->
-                                tween(170, easing = FastOutSlowInEasing)
+                                tween(compMs, easing = FastOutSlowInEasing)
                             }
                         )
                     }

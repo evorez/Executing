@@ -11,6 +11,7 @@ import `in`.evorez.executing.domain.model.HabitType
 import java.time.LocalDate
 
 enum class SmartNextKind {
+    FOCUS_SESSION,
     HABIT,
     TASK,
     PLANNER_BLOCK,
@@ -54,6 +55,35 @@ object SmartNextActionEngine {
 
         val scheduledHabits = HabitScheduleEngine.habitsForDate(habits, todayLogs, today)
         val candidates = mutableListOf<SmartNextRecommendation>()
+
+        // 0. Active or paused Focus session (habit-, task-, goal-linked, or unlinked)
+        if (settings.activeFocusRunning || settings.activeFocusAccumulatedMs > 0L) {
+            val linkedHabit = settings.activeFocusLinkedHabitId.takeIf { it > 0L }
+                ?.let { hid -> habits.firstOrNull { it.id == hid } }
+            val linkedTask = settings.activeFocusLinkedTaskId.takeIf { it > 0L }
+                ?.let { tid -> tasks.firstOrNull { it.id == tid } }
+            val sessionTitle = settings.activeFocusLabel.trim().takeIf { it.isNotEmpty() }
+                ?: linkedHabit?.name
+                ?: linkedTask?.title
+                ?: if (settings.activeFocusLinkedGoalId > 0L) "Goal Focus Session" else "Focus Session"
+            val contextTag = when {
+                linkedHabit != null -> "Habit"
+                linkedTask != null -> "Task"
+                settings.activeFocusLinkedGoalId > 0L -> "Goal"
+                else -> "Deep Work"
+            }
+            val statePrefix = if (settings.activeFocusRunning) "Continue your focus session" else "Paused focus session"
+            candidates += SmartNextRecommendation(
+                key = "active_focus_session",
+                kind = SmartNextKind.FOCUS_SESSION,
+                title = sessionTitle,
+                reasonTag = "$statePrefix · $contextTag",
+                primaryActionLabel = "Resume Focus",
+                score = 10_000,
+                habit = linkedHabit,
+                task = linkedTask
+            )
+        }
 
         // 1. Scheduled habits & unified tasks
         scheduledHabits.forEach { habit ->
@@ -117,17 +147,17 @@ object SmartNextActionEngine {
             // Tie-breaker favoring earlier sortOrder
             score -= habit.sortOrder.coerceAtMost(40)
 
-            val actionLabel = when (habit.type) {
-                HabitType.DURATION -> {
+            val actionLabel = when {
+                habit.type == HabitType.DURATION -> {
                     val remainingMin = (targetVal - curVal).toInt().coerceAtLeast(1)
                     "Focus ${remainingMin}m"
                 }
-                HabitType.NUMERICAL -> {
+                habit.type == HabitType.NUMERICAL -> {
                     val step = LinkedTrackerEngine.quickStepForHabit(habit, linkedTracker, settings.waterCupSizeMl)
                     val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
                     "+${LinkedTrackerEngine.formatQuantity(step, unitLabel)}"
                 }
-                HabitType.BOOLEAN, HabitType.AVOIDANCE -> "Complete"
+                else -> "Complete"
             }
 
             candidates += SmartNextRecommendation(
@@ -215,7 +245,21 @@ object SmartNextActionEngine {
             )
         }
 
-        return candidates.sortedWith(compareByDescending<SmartNextRecommendation> { it.score }.thenBy { it.key })
+        val sorted = candidates.sortedWith(compareByDescending<SmartNextRecommendation> { it.score }.thenBy { it.key })
+        val actionableCount = sorted.count { it.kind != SmartNextKind.DAY_CLOSING }
+        return if (actionableCount == 1) {
+            sorted.map { rec ->
+                if (rec.kind != SmartNextKind.DAY_CLOSING &&
+                    rec.reasonTag.equals("Scheduled today", ignoreCase = true)
+                ) {
+                    rec.copy(reasonTag = "One priority remains")
+                } else {
+                    rec
+                }
+            }
+        } else {
+            sorted
+        }
     }
 
     fun recommendNext(

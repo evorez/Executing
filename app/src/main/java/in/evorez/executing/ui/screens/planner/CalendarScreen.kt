@@ -635,15 +635,23 @@ fun CalendarScreen(
                     lazyListState = calListState,
                     placement = UniversalWidgetPlacement.PLANNER_TOP,
                     showHeaderWhenEmpty = false,
-                    onEnterEditMode = { plannerWidgetEditMode = true },
+                    onEnterEditMode = {
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                            plannerWidgetEditMode = true
+                        }
+                    },
                     onExitEditMode = { plannerWidgetEditMode = false },
                     onOpenGalleryForPlacement = {
-                        plannerReplacingWidgetId = null
-                        showPlannerWidgetGallery = true
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                            plannerReplacingWidgetId = null
+                            showPlannerWidgetGallery = true
+                        }
                     },
                     onReplaceWidget = { id, _ ->
-                        plannerReplacingWidgetId = id
-                        showPlannerWidgetGallery = true
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                            plannerReplacingWidgetId = id
+                            showPlannerWidgetGallery = true
+                        }
                     },
                     onUpdateLayout = { next ->
                         onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, plannerEdition, next) }
@@ -1467,7 +1475,6 @@ fun CalendarScreen(
             },
             onEnsureRemindersEnabled = onEnsureRemindersEnabled,
             onSave = { saved ->
-                haptics.saveSuccess()
                 onSaveTask(saved)
                 showTaskEditor = false
                 editingHabit = null
@@ -1475,7 +1482,7 @@ fun CalendarScreen(
         )
     }
 
-    if (showPlannerWidgetGallery) {
+    if (showPlannerWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
         UniversalWidgetGallerySheet(
             hostEdition = AppEdition.CLASSIC,
             currentLayout = plannerWidgetLayout,

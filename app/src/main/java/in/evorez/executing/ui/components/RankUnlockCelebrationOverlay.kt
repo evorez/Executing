@@ -50,6 +50,8 @@ import `in`.evorez.executing.domain.engine.MilestoneRewardDefinition
 import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -95,7 +97,10 @@ fun RankUnlockCelebrationOverlay(
     remainingQueuedCount: Int = 0
 ) {
     val haptics = LocalExecutingHaptics.current
-    val badgeScale = remember(unlockedRank) { Animatable(if (reducedMotion) 1f else 0.72f) }
+    val policy = ExecutingTheme.motionPolicy
+    val tokens = ExecutingMotionTokens.tokensFor(policy)
+    val effectiveReduced = reducedMotion || policy.isOff
+    val badgeScale = remember(unlockedRank) { Animatable(if (effectiveReduced) 1f else 0.78f) }
     val shimmerProgress = remember(unlockedRank) { Animatable(0f) }
     val burstProgress = remember(unlockedRank) { Animatable(0f) }
 
@@ -111,32 +116,31 @@ fun RankUnlockCelebrationOverlay(
         }
     }
 
-    LaunchedEffect(unlockedRank, liteMode, reducedMotion) {
+    LaunchedEffect(unlockedRank, liteMode, effectiveReduced, policy.allowParticles) {
         if (unlockedRank == null) return@LaunchedEffect
-        haptics.habitComplete()
-        if (reducedMotion) {
+        if (!effectiveReduced) {
+            haptics.habitComplete()
+        }
+        if (effectiveReduced) {
             badgeScale.snapTo(1f)
             shimmerProgress.snapTo(1f)
             burstProgress.snapTo(1f)
         } else {
-            badgeScale.snapTo(0.72f)
+            badgeScale.snapTo(0.78f)
             badgeScale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.62f,
-                    stiffness = Spring.StiffnessMediumLow
-                )
+                animationSpec = ExecutingMotionTokens.bounceSpring(policy)
             )
-            if (!liteMode) {
+            if (!liteMode && policy.allowParticles) {
                 burstProgress.snapTo(0f)
                 burstProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 820, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = tokens.celebrationMs, easing = FastOutSlowInEasing)
                 )
                 shimmerProgress.snapTo(0f)
                 shimmerProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = (tokens.celebrationMs * 0.8f).toInt().coerceAtLeast(200), easing = FastOutSlowInEasing)
                 )
             } else {
                 burstProgress.snapTo(1f)
@@ -147,8 +151,8 @@ fun RankUnlockCelebrationOverlay(
 
     AnimatedVisibility(
         visible = unlockedRank != null,
-        enter = if (reducedMotion) fadeIn(tween(0)) else fadeIn(tween(200)) + scaleIn(initialScale = 0.94f, animationSpec = tween(240)),
-        exit = if (reducedMotion) fadeOut(tween(0)) else fadeOut(tween(160))
+        enter = ExecutingMotionTokens.dialogEnter(policy),
+        exit = ExecutingMotionTokens.dialogExit(policy)
     ) {
         val rank = unlockedRank ?: return@AnimatedVisibility
         val model = RankCelebrationDisplayModel.from(rank)

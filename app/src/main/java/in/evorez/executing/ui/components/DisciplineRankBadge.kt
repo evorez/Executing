@@ -160,7 +160,11 @@ fun DisciplineRankBadge(
     showMaxAuraEffect: Boolean = rank.hasExclusiveAura
 ) {
     val material = DisciplineBadgePalette.colorsFor(rank)
-    val animateExecutorAura = unlocked && showMaxAuraEffect && rank.hasExclusiveAura && !liteMode && !reduceMotion
+    val animateExecutorAura = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive(
+        enabled = unlocked && showMaxAuraEffect && rank.hasExclusiveAura,
+        reduceMotion = reduceMotion,
+        liteMode = liteMode
+    )
 
     val auraRotationDeg: Float
     val auraPulse: Float

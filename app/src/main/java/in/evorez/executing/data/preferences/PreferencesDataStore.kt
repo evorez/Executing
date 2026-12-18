@@ -344,9 +344,13 @@ class PreferencesRepository(private val context: Context) {
             runCatching { QuickActionKey.valueOf(name) }.getOrNull()
         }?.takeIf { it.isNotEmpty() } ?: defaultQuickActions()
 
-        val hapticsEnabled = p[Keys.HAPTICS]
-            ?: (p[Keys.HAPTIC_INTENSITY]?.let { safeEnum(it, HapticIntensity.STANDARD) != HapticIntensity.OFF } ?: true)
-        val hapticIntensity = if (hapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+        val parsedIntensity = p[Keys.HAPTIC_INTENSITY]?.let { safeEnum(it, HapticIntensity.STANDARD) }
+        val hapticsEnabled = p[Keys.HAPTICS] ?: (parsedIntensity != HapticIntensity.OFF)
+        val hapticIntensity = when {
+            !hapticsEnabled -> HapticIntensity.OFF
+            parsedIntensity != null && parsedIntensity != HapticIntensity.OFF -> parsedIntensity
+            else -> HapticIntensity.STANDARD
+        }
 
         return AppSettings(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
@@ -592,7 +596,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.SHOW_NAV_LABELS] = s.showNavLabels
         p[Keys.AUTO_HIDE_NAV_ON_SCROLL] = s.autoHideNavOnScroll
         p[Keys.HAPTICS] = s.hapticsEnabled
-        p[Keys.HAPTIC_INTENSITY] = if (s.hapticsEnabled) HapticIntensity.STANDARD.name else HapticIntensity.OFF.name
+        p[Keys.HAPTIC_INTENSITY] = if (s.hapticsEnabled) s.hapticIntensity.name else HapticIntensity.OFF.name
         p[Keys.REDUCED_MOTION] = s.reducedMotion
         p[Keys.HIGH_REFRESH_PREFERRED] = s.highRefreshRatePreferred
 
@@ -881,5 +885,6 @@ fun AppSettings.withResetAppearance(): AppSettings = copy(
     fontChoice = FontChoice.DEFAULT,
     fontScaleMultiplier = 1.0f,
     headingFontChoice = FontChoice.DEFAULT,
-    headingOnlyCustomFont = false
+    headingOnlyCustomFont = false,
+    animationIntensity = 1.0f
 )

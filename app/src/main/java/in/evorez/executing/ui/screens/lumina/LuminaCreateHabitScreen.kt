@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.lumina
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,6 +37,8 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Image
@@ -47,17 +51,25 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +92,7 @@ import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkConflictSummary
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
@@ -91,9 +104,13 @@ import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.fluentHabitIconRes
 import `in`.evorez.executing.ui.components.inferHabitIconKey
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.components.submitHabitEditorSave
 import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 private enum class LuminaScheduleChoice(val label: String, val type: ScheduleType) {
     HOURLY("Hourly", ScheduleType.HOURLY),
@@ -126,7 +143,7 @@ private val LuminaSwatches = listOf(
     "amber" to Color(0xFFFB923C)
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun LuminaCreateHabitScreen(
     initial: HabitEntity? = null,
@@ -141,10 +158,21 @@ fun LuminaCreateHabitScreen(
 ) {
     val palette = LocalLuminaColors.current
     val haptics = LocalExecutingHaptics.current
+    val saveScope = rememberCoroutineScope()
     var showReminderTimePicker by remember { mutableStateOf(false) }
 
-    var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
-    var notes by remember(initial) { mutableStateOf(initial?.notes ?: "") }
+    var title by rememberSaveable(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var notes by rememberSaveable(initial?.id) { mutableStateOf(initial?.notes ?: "") }
+    var selectedDateIso by rememberSaveable(initial?.id, defaultDateIso) {
+        mutableStateOf(initial?.startDateIso ?: defaultDateIso)
+    }
+    var isTopThree by rememberSaveable(initial?.id) { mutableStateOf(initial?.isTopThree ?: false) }
+    var showMoreOptions by rememberSaveable(initial?.id) { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    var saveErrorMessage by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
     var iconKey by remember(initial) {
         mutableStateOf(initial?.iconKey?.takeIf { it.isNotBlank() } ?: "laptop")
     }
@@ -270,6 +298,29 @@ fun LuminaCreateHabitScreen(
         LuminaGoalType.NONE -> "None"
     }
 
+    val hasUnsavedChanges = remember(initial, title, notes, selectedDateIso, isTopThree) {
+        if (initial == null) {
+            title.isNotBlank() || notes.isNotBlank() || isTopThree
+        } else {
+            title.trim() != initial.name ||
+                notes.trim() != initial.notes ||
+                selectedDateIso != initial.startDateIso ||
+                isTopThree != initial.isTopThree
+        }
+    }
+
+    fun requestClose() {
+        if (hasUnsavedChanges && !isSubmitting) {
+            showDiscardDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = hasUnsavedChanges && !isSubmitting) {
+        showDiscardDialog = true
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -293,11 +344,11 @@ fun LuminaCreateHabitScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     LuminaGlassCard(
-                        modifier = Modifier.size(36.dp),
+                        modifier = Modifier.size(48.dp),
                         cornerRadius = 999.dp,
                         onClick = {
                             haptics.buttonPress()
-                            onBack()
+                            requestClose()
                         }
                     ) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -819,6 +870,56 @@ fun LuminaCreateHabitScreen(
                             }
                         }
                     }
+
+                    run {
+                        val today = rememberCurrentLocalDate()
+                        val tomorrow = remember(today) { today.plusDays(1) }
+                        val customLabel = if (selectedDateIso != today.toString() && selectedDateIso != tomorrow.toString()) {
+                            runCatching { LocalDate.parse(selectedDateIso).format(DateTimeFormatter.ofPattern("MMM d")) }
+                                .getOrDefault(selectedDateIso)
+                        } else {
+                            "Select Date"
+                        }
+                        val isCustom = selectedDateIso != today.toString() && selectedDateIso != tomorrow.toString()
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("Today" to today.toString(), "Tomorrow" to tomorrow.toString()).forEach { (lbl, iso) ->
+                                val active = selectedDateIso == iso
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (active) palette.violet else palette.cardSoft,
+                                    border = BorderStroke(1.dp, if (active) palette.violet else palette.cardBorder),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clickable {
+                                            haptics.segmentSwitch()
+                                            selectedDateIso = iso
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                                        Text(lbl, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (active) Color.White else palette.inkPrimary)
+                                    }
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (isCustom) palette.violet else palette.cardSoft,
+                                border = BorderStroke(1.dp, if (isCustom) palette.violet else palette.cardBorder),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        showDatePicker = true
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                                    Text(customLabel, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (isCustom) Color.White else palette.inkPrimary)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -829,20 +930,22 @@ fun LuminaCreateHabitScreen(
                 icon = Icons.Outlined.NotificationsActive,
                 iconTint = palette.violet,
                 title = "Reminder Time",
-                subtitle = "When should we remind you?"
+                subtitle = if (reminderEnabled) "When should we remind you?" else "Off · Tap to pick time"
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = palette.cardSoft,
                         border = BorderStroke(1.dp, palette.cardBorder),
-                        modifier = Modifier.clickable {
-                            haptics.buttonPress()
-                            showReminderTimePicker = true
-                        }
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                showReminderTimePicker = true
+                            }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -851,10 +954,22 @@ fun LuminaCreateHabitScreen(
                         ) {
                             Icon(Icons.Outlined.Schedule, contentDescription = null, tint = palette.violet, modifier = Modifier.size(14.dp))
                             Text(
-                                text = formatTime12Hour(reminderMinutes),
+                                text = if (reminderEnabled) formatTime12Hour(reminderMinutes) else "Set time",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
+                        }
+                    }
+                    if (reminderEnabled) {
+                        TextButton(
+                            onClick = {
+                                haptics.buttonPress()
+                                reminderEnabled = false
+                                reminderMode = ReminderMode.NONE
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Clear", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     Switch(
@@ -1027,149 +1142,214 @@ fun LuminaCreateHabitScreen(
             }
         }
 
-        // Smart Reminders & Focus Mode & Notes
+        // Collapsible More Options (Priority, Smart Reminders, Focus Mode, Notes, Linked Tracker)
         item {
-            LuminaGlassCard(cornerRadius = 18.dp) {
-                Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
-                            Column {
-                                Text("Smart Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Gentle nudges around your routine.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
-                            }
-                        }
-                        Switch(
-                            checked = smartReminders,
-                            onCheckedChange = {
-                                haptics.segmentSwitch()
-                                smartReminders = it
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = resolveAccentOnColor(palette.violet),
-                                checkedTrackColor = palette.violet,
-                                uncheckedThumbColor = palette.inkMuted,
-                                uncheckedTrackColor = palette.cardSoft
-                            )
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Outlined.HourglassEmpty, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
-                            Column {
-                                Text("Focus Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Pair this habit with Focus timer.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
-                            }
-                        }
-                        Switch(
-                            checked = focusModeLinked,
-                            onCheckedChange = {
-                                haptics.segmentSwitch()
-                                focusModeLinked = it
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = resolveAccentOnColor(palette.violet),
-                                checkedTrackColor = palette.violet,
-                                uncheckedThumbColor = palette.inkMuted,
-                                uncheckedTrackColor = palette.cardSoft
-                            )
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(0.75f),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Outlined.Edit, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
-                            Column {
-                                Text("Notes", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Motivation or tips", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1.25f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(palette.cardSoft)
-                                .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            if (notes.isEmpty()) {
-                                Text("No distractions. Stay steady.", style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
-                            }
-                            BasicTextField(
-                                value = notes,
-                                onValueChange = { notes = it },
-                                maxLines = 2,
-                                textStyle = MaterialTheme.typography.bodySmall.copy(color = palette.inkPrimary),
-                                cursorBrush = SolidColor(palette.violet),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
+            LuminaGlassCard(
+                cornerRadius = 18.dp,
+                onClick = {
+                    haptics.buttonPress()
+                    showMoreOptions = !showMoreOptions
+                }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 13.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (showMoreOptions) "Hide More Options" else "More Options (Priority, Notes, Sync)",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.inkPrimary
+                    )
+                    Icon(
+                        imageVector = if (showMoreOptions) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = palette.violet
+                    )
                 }
             }
         }
 
-        if (goalType != LuminaGoalType.NONE && trackers.isNotEmpty()) {
-            val probeType = if (goalType == LuminaGoalType.DURATION) HabitType.DURATION else HabitType.NUMERICAL
-            val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = defaultDateIso))
-                .copy(type = probeType, unit = unit)
-            val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
-            if (compatible.isNotEmpty()) {
-                item {
-                    LuminaGlassCard(cornerRadius = 20.dp) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Link to Personal Tracker", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Optional · Sync logs while keeping separate goals.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
-                                    val selected = linkedTrackerId == tr?.id
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) palette.violetSoft else palette.cardSoft,
-                                        border = BorderStroke(1.dp, if (selected) palette.violet else palette.cardBorder),
-                                        modifier = Modifier.clickable {
-                                            haptics.buttonPress()
-                                            linkedTrackerId = tr?.id
-                                            if (tr != null && unit.isBlank()) unit = tr.unit
+        if (showMoreOptions) {
+            item {
+                LuminaGlassCard(cornerRadius = 18.dp) {
+                    Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Pin to Top 3 Priorities", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text("Feature this habit in daily Top 3.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                            }
+                            Switch(
+                                checked = isTopThree,
+                                onCheckedChange = {
+                                    haptics.segmentSwitch()
+                                    isTopThree = it
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = resolveAccentOnColor(palette.violet),
+                                    checkedTrackColor = palette.violet,
+                                    uncheckedThumbColor = palette.inkMuted,
+                                    uncheckedTrackColor = palette.cardSoft
+                                )
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
+                                Column {
+                                    Text("Smart Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text("Gentle nudges around your routine.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                }
+                            }
+                            Switch(
+                                checked = smartReminders,
+                                onCheckedChange = {
+                                    haptics.segmentSwitch()
+                                    smartReminders = it
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = resolveAccentOnColor(palette.violet),
+                                    checkedTrackColor = palette.violet,
+                                    uncheckedThumbColor = palette.inkMuted,
+                                    uncheckedTrackColor = palette.cardSoft
+                                )
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Outlined.HourglassEmpty, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
+                                Column {
+                                    Text("Focus Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text("Pair this habit with Focus timer.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                }
+                            }
+                            Switch(
+                                checked = focusModeLinked,
+                                onCheckedChange = {
+                                    haptics.segmentSwitch()
+                                    focusModeLinked = it
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = resolveAccentOnColor(palette.violet),
+                                    checkedTrackColor = palette.violet,
+                                    uncheckedThumbColor = palette.inkMuted,
+                                    uncheckedTrackColor = palette.cardSoft
+                                )
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(0.75f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Outlined.Edit, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
+                                Column {
+                                    Text("Notes", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text("Motivation or tips", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(palette.cardSoft)
+                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                if (notes.isEmpty()) {
+                                    Text("No distractions. Stay steady.", style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+                                }
+                                BasicTextField(
+                                    value = notes,
+                                    onValueChange = { notes = it },
+                                    maxLines = 2,
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(color = palette.inkPrimary),
+                                    cursorBrush = SolidColor(palette.violet),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (goalType != LuminaGoalType.NONE && trackers.isNotEmpty()) {
+                val probeType = if (goalType == LuminaGoalType.DURATION) HabitType.DURATION else HabitType.NUMERICAL
+                val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = selectedDateIso))
+                    .copy(type = probeType, unit = unit)
+                val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+                if (compatible.isNotEmpty()) {
+                    item {
+                        LuminaGlassCard(cornerRadius = 20.dp) {
+                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Link to Personal Tracker", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text("Optional · Sync logs while keeping separate goals.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
+                                        val selected = linkedTrackerId == tr?.id
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (selected) palette.violetSoft else palette.cardSoft,
+                                            border = BorderStroke(1.dp, if (selected) palette.violet else palette.cardBorder),
+                                            modifier = Modifier.clickable {
+                                                haptics.buttonPress()
+                                                linkedTrackerId = tr?.id
+                                                if (tr != null && unit.isBlank()) unit = tr.unit
+                                            }
+                                        ) {
+                                            Text(
+                                                text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (selected) palette.violet else palette.inkSecondary,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            )
                                         }
-                                    ) {
-                                        Text(
-                                            text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (selected) palette.violet else palette.inkSecondary,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
                                     }
                                 }
                             }
                         }
                     }
                 }
+            }
+        }
+
+        if (saveErrorMessage != null) {
+            item {
+                Text(
+                    text = saveErrorMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
         }
 
@@ -1215,17 +1395,21 @@ fun LuminaCreateHabitScreen(
 
         // Full-width Gradient Create Habit CTA
         item {
+            val canSubmit = title.trim().isNotEmpty() && !isSubmitting
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(
-                        Brush.horizontalGradient(
-                            listOf(palette.violet, palette.indigo)
-                        )
+                        if (canSubmit) {
+                            Brush.horizontalGradient(listOf(palette.violet, palette.indigo))
+                        } else {
+                            Brush.horizontalGradient(listOf(palette.cardSoft, palette.cardSoft))
+                        }
                     )
-                    .clickable {
+                    .clickable(enabled = canSubmit) {
+                        isSubmitting = true
                         haptics.saveSuccess()
                         val resolvedType = when {
                             !goalModified && initial?.type == HabitType.AVOIDANCE -> HabitType.AVOIDANCE
@@ -1272,34 +1456,33 @@ fun LuminaCreateHabitScreen(
                             scheduleDaysMask = resolvedDaysMask,
                             frequencyTarget = resolvedFreqTarget,
                             intervalDays = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else base.intervalDays,
-                            startDateIso = base.startDateIso,
-                            startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
+                            startDateIso = selectedDateIso,
+                            startTimeMinutes = if (reminderEnabled) (base.startTimeMinutes ?: reminderMinutes) else null,
                             durationMinutes = if (resolvedType == HabitType.DURATION) targetValue else base.durationMinutes,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            isTopThree = isTopThree,
                             notes = notes.trim(),
                             linkedTrackerId = resolvedTrackerId
                         )
-                        if (reminderEnabled) onEnsureRemindersEnabled()
-                        val conflict = if (initial != null &&
-                            selectedTracker != null &&
-                            initial.linkedTrackerId != selectedTracker.id &&
-                            phase4Actions != null
-                        ) {
-                            LinkedTrackerEngine.detectLinkConflict(
-                                habit = entity,
-                                tracker = selectedTracker,
-                                habitLogs = habitLogs,
-                                trackerLogs = trackerLogs,
-                                dateIso = LocalDate.now().toString(),
-                                waterCupSizeMl = waterCupSizeMl
-                            )
-                        } else null
                         if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            isSubmitting = false
                             pendingLinkConflict = Triple(entity, selectedTracker, conflict)
                         } else {
-                            onSave(entity)
+                            submitHabitEditorSave(
+                                scope = saveScope,
+                                phase4Actions = phase4Actions,
+                                candidate = entity,
+                                alreadySavedHabitId = persistedHabitId,
+                                onRecordPersistedHabitId = { persistedHabitId = it },
+                                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                                haptics = haptics,
+                                onFallbackSyncSave = onSave,
+                                onPersistedClose = { onBack() },
+                                onSubmittingChanged = { isSubmitting = it },
+                                onError = { saveErrorMessage = it }
+                            )
                         }
                     },
                 contentAlignment = Alignment.Center
@@ -1340,6 +1523,11 @@ fun LuminaCreateHabitScreen(
             initialReminderEnabled = reminderEnabled,
             initialReminderMode = reminderMode,
             onDismiss = { showReminderTimePicker = false },
+            onClearTime = {
+                reminderEnabled = false
+                reminderMode = ReminderMode.NONE
+                showReminderTimePicker = false
+            },
             onConfirm = { h, m ->
                 reminderMinutes = h * 60 + m
                 reminderEnabled = true
@@ -1367,15 +1555,86 @@ fun LuminaCreateHabitScreen(
             conflict = conflict,
             onSelectStrategy = { strategy ->
                 pendingLinkConflict = null
-                onSave(candidateHabit.copy(linkedTrackerId = null))
-                phase4Actions?.linkHabitToTracker?.invoke(
-                    candidateHabit.id,
-                    selectedTracker.id,
-                    strategy,
-                    conflict.dateIso
+                isSubmitting = true
+                submitHabitEditorSave(
+                    scope = saveScope,
+                    phase4Actions = phase4Actions,
+                    candidate = candidateHabit.copy(linkedTrackerId = null),
+                    alreadySavedHabitId = persistedHabitId,
+                    postSaveLink = Triple(selectedTracker.id, strategy, conflict.dateIso),
+                    onRecordPersistedHabitId = { persistedHabitId = it },
+                    onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                    haptics = haptics,
+                    onFallbackSyncSave = { saved ->
+                        onSave(saved)
+                        phase4Actions?.linkHabitToTracker?.invoke(
+                            saved.id,
+                            selectedTracker.id,
+                            strategy,
+                            conflict.dateIso
+                        )
+                    },
+                    onPersistedClose = { onBack() },
+                    onSubmittingChanged = { isSubmitting = it },
+                    onError = { saveErrorMessage = it }
                 )
             },
             onDismiss = { pendingLinkConflict = null }
+        )
+    }
+
+    if (showDatePicker) {
+        val currentMillis = remember(selectedDateIso) {
+            runCatching {
+                LocalDate.parse(selectedDateIso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrElse { System.currentTimeMillis() }
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = currentMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            selectedDateIso = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Select", color = palette.violet, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel", color = palette.inkSecondary)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            containerColor = palette.cardBg,
+            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
+            text = { Text("Your current draft will be lost if you go back now.", color = palette.inkSecondary) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onBack()
+                    }
+                ) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text("Keep Editing", color = palette.violet)
+                }
+            }
         )
     }
 }

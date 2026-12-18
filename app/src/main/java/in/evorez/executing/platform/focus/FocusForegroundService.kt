@@ -70,6 +70,7 @@ class FocusForegroundService : Service() {
             if (latestSettings == null) {
                 latestSettings = prefsRepo.getSnapshot()
             }
+            var lastNotificationKey: String? = null
             while (isActive) {
                 val s = latestSettings ?: prefsRepo.getSnapshot().also { latestSettings = it }
                 if (!s.activeFocusRunning) {
@@ -88,14 +89,17 @@ class FocusForegroundService : Service() {
                 val genericTitle = "Focus · ${mode.name.lowercase().replaceFirstChar { it.uppercase() }}"
                 val title = if (hideContent) genericTitle else s.activeFocusLabel.ifBlank { genericTitle }
                 val text = if (mode == FocusModeType.STOPWATCH) "Elapsed $formatted" else "$formatted remaining"
+                val notificationKey = "$hideContent|$title|$text"
 
-                if (NotificationChannels.hasNotificationPermission(applicationContext)) {
+                if (notificationKey != lastNotificationKey && NotificationChannels.hasNotificationPermission(applicationContext)) {
+                    lastNotificationKey = notificationKey
                     runCatching {
                         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
                         nm.notify(NOTIFICATION_ID, buildNotification(title, text, hideContent))
                     }
                 }
-                delay(1000L)
+                val nextSecondDelayMs = (1000L - (elapsedMs % 1000L)).coerceIn(100L, 1000L)
+                delay(nextSecondDelayMs)
             }
         }
     }

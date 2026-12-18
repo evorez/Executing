@@ -19,7 +19,7 @@ class Phase3WidgetSessionTest {
 
     @Test
     fun editSessionKeepsChangesInMemoryUntilDoneAndDiscardsOnCancel() {
-        var settings = AppSettings()
+        var settings = AppSettings(widgetCustomizationEnabled = true)
         var persistCalls = 0
         val session = UniversalWidgetEditSession(
             getSettings = { settings },
@@ -65,7 +65,7 @@ class Phase3WidgetSessionTest {
 
     @Test
     fun dragPreviewCancelRestoresPreDragSnapshotAndRemovalUndoWorks() {
-        var settings = AppSettings()
+        var settings = AppSettings(widgetCustomizationEnabled = true)
         val session = UniversalWidgetEditSession(
             getSettings = { settings },
             onPersistLayout = { ed, next ->
@@ -98,8 +98,8 @@ class Phase3WidgetSessionTest {
     }
 
     @Test
-    fun lockedLayoutBlocksEditModeUntilUnlocked() {
-        var settings = AppSettings(widgetLayoutLocked = true)
+    fun masterCustomizationOffBlocksEditModeAndLegacyLockDoesNotRequireUnlockToggle() {
+        var settings = AppSettings(widgetCustomizationEnabled = false, widgetLayoutLocked = true)
         val session = UniversalWidgetEditSession(
             getSettings = { settings },
             onPersistLayout = { _, _ -> },
@@ -108,10 +108,10 @@ class Phase3WidgetSessionTest {
         val initial = UniversalWidgetLayoutStore.defaultLayoutFor(AppEdition.LUMINA)
         assertFalse(session.enterEdit(AppEdition.LUMINA, initial, UniversalWidgetPlacement.HOME_BOTTOM))
         assertFalse(session.isEditing)
-        assertTrue(session.lockedNoticeVisible)
 
-        session.toggleLock(false)
-        assertFalse(settings.widgetLayoutLocked)
+        // Enabling the single master toggle unlocks full customization without requiring another unlock toggle,
+        // even when legacy widgetLayoutLocked = true was persisted from an earlier version.
+        settings = settings.copy(widgetCustomizationEnabled = true)
         assertTrue(session.enterEdit(AppEdition.LUMINA, initial, UniversalWidgetPlacement.HOME_BOTTOM))
         assertTrue(session.isEditing)
     }

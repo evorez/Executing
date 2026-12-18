@@ -1,9 +1,13 @@
 package `in`.evorez.executing
 
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Display
 import android.view.WindowManager
@@ -26,21 +30,28 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.platform.display.DisplayRefreshRatePolicy
 import `in`.evorez.executing.platform.security.AppLockAuthErrorKind
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.platform.security.DeviceCredentialStatus
 import `in`.evorez.executing.ui.ExecutingViewModel
+import `in`.evorez.executing.ui.components.ExecutingLaunchRevealOverlay
 import `in`.evorez.executing.ui.components.executingWordmark
 import `in`.evorez.executing.ui.navigation.ExecutingAppShell
 import `in`.evorez.executing.ui.theme.ExecutingRadii
@@ -52,6 +63,10 @@ class MainActivity : FragmentActivity() {
     private var lockError by mutableStateOf<String?>(null)
     private var deepLinkRouteState by mutableStateOf<String?>(null)
     private var credentialStatus by mutableStateOf(DeviceCredentialStatus.AVAILABLE)
+    private var powerSaveModeState by mutableStateOf(false)
+    private var thermalStatusState by mutableIntStateOf(0)
+    private var lastAppliedDisplayModeId: Int = -1
+    private var lastAppliedRefreshRateHz: Float = -1f
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,7 +74,8 @@ class MainActivity : FragmentActivity() {
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
-        requestHighestRefreshRate()
+        syncSystemPowerAndThermalState()
+        applyRefreshRatePolicy(viewModel.loadedSettings.value ?: AppSettings())
         credentialStatus = AppLockManager.checkDeviceCredentialStatus(this)
 
         deepLinkRouteState = intent?.getStringExtra("navigate_to")
@@ -71,6 +87,35 @@ class MainActivity : FragmentActivity() {
             val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
             val isUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
 
+            DisposableEffect(this@MainActivity) {
+                val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val receiver = object : BroadcastReceiver() {
+                    override fun onReceive(context: Context?, intent: Intent?) {
+                        syncSystemPowerAndThermalState()
+                    }
+                }
+                val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                ContextCompat.registerReceiver(
+                    this@MainActivity,
+                    receiver,
+                    filter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+                val thermalListener = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pm != null) {
+                    PowerManager.OnThermalStatusChangedListener { status ->
+                        thermalStatusState = status
+                    }.also { pm.addThermalStatusListener(it) }
+                } else {
+                    null
+                }
+                onDispose {
+                    runCatching { unregisterReceiver(receiver) }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && pm != null && thermalListener != null) {
+                        runCatching { pm.removeThermalStatusListener(thermalListener) }
+                    }
+                }
+            }
+
             val settings = loadedSettings
             if (settings == null) {
                 Box(
@@ -79,6 +124,16 @@ class MainActivity : FragmentActivity() {
                         .background(ComposeColor(0xFF0A0B0E))
                 )
                 return@setContent
+            }
+
+            LaunchedEffect(
+                settings.highRefreshRatePreferred,
+                settings.liteMode,
+                settings.reducedMotion,
+                powerSaveModeState,
+                thermalStatusState
+            ) {
+                applyRefreshRatePolicy(settings)
             }
 
             LaunchedEffect(settings.appLockEnabled) {
@@ -98,7 +153,11 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            ExecutingTheme(settings = settings) {
+            ExecutingTheme(
+                settings = settings,
+                isPowerSaveMode = powerSaveModeState,
+                thermalStatus = thermalStatusState
+            ) {
                 val colors = ExecutingTheme.colors
 
                 LaunchedEffect(colors.isDark) {
@@ -176,11 +235,23 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 } else {
-                    ExecutingAppShell(
-                        viewModel = viewModel,
-                        initialDeepLinkRoute = deepLinkRouteState,
-                        onConsumeDeepLinkRoute = { deepLinkRouteState = null }
-                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        ExecutingAppShell(
+                            viewModel = viewModel,
+                            initialDeepLinkRoute = deepLinkRouteState,
+                            onConsumeDeepLinkRoute = { deepLinkRouteState = null }
+                        )
+        val launchedFromShortcutOrExternal = intent?.let {
+            !it.getStringExtra("navigate_to").isNullOrBlank() ||
+                !it.getStringExtra(EXTRA_LOCK_PROMPT_REASON).isNullOrBlank() ||
+                it.data != null ||
+                (it.action != null && it.action != Intent.ACTION_MAIN)
+        } ?: false
+        ExecutingLaunchRevealOverlay(
+            settings = settings,
+            hasDeepLink = !deepLinkRouteState.isNullOrBlank() || launchedFromShortcutOrExternal
+        )
+                    }
                 }
             }
         }
@@ -202,7 +273,8 @@ class MainActivity : FragmentActivity() {
     override fun onStart() {
         super.onStart()
         AppLockManager.clearSuppressRelock()
-        requestHighestRefreshRate()
+        syncSystemPowerAndThermalState()
+        applyRefreshRatePolicy(viewModel.loadedSettings.value ?: AppSettings())
     }
 
     override fun onResume() {
@@ -247,27 +319,60 @@ class MainActivity : FragmentActivity() {
         const val EXTRA_LOCK_PROMPT_REASON = "lock_prompt_reason"
     }
 
+    private fun syncSystemPowerAndThermalState() {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        powerSaveModeState = pm.isPowerSaveMode
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            thermalStatusState = pm.currentThermalStatus
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun requestHighestRefreshRate() {
+    private fun applyRefreshRatePolicy(settings: AppSettings) {
         val currentDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             display ?: windowManager.defaultDisplay
         } else {
             windowManager.defaultDisplay
         }
         val attrs = window.attributes
-        attrs.flags = attrs.flags or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        val needsHwFlag = (attrs.flags and WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED) == 0
+        if (needsHwFlag) {
+            attrs.flags = attrs.flags or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
+        }
         if (currentDisplay != null) {
             val currentMode = currentDisplay.mode
-            val sameResModes = currentDisplay.supportedModes.filter {
-                it.physicalWidth == currentMode.physicalWidth && it.physicalHeight == currentMode.physicalHeight
+            val candidates = currentDisplay.supportedModes.map { mode ->
+                DisplayRefreshRatePolicy.RefreshRateCandidate(
+                    modeId = mode.modeId,
+                    physicalWidth = mode.physicalWidth,
+                    physicalHeight = mode.physicalHeight,
+                    refreshRateHz = mode.refreshRate
+                )
             }
-            val highestMode = sameResModes.maxByOrNull { it.refreshRate }
-                ?: currentDisplay.supportedModes.maxByOrNull { it.refreshRate }
-            if (highestMode != null) {
-                attrs.preferredDisplayModeId = highestMode.modeId
-                attrs.preferredRefreshRate = highestMode.refreshRate
+            val decision = DisplayRefreshRatePolicy.evaluate(
+                currentWidth = currentMode.physicalWidth,
+                currentHeight = currentMode.physicalHeight,
+                supportedModes = candidates,
+                environment = DisplayRefreshRatePolicy.RefreshRateEnvironment(
+                    highRefreshRatePreferred = settings.highRefreshRatePreferred,
+                    liteMode = settings.liteMode,
+                    reducedMotion = settings.reducedMotion,
+                    isPowerSaveMode = powerSaveModeState,
+                    thermalStatus = thermalStatusState
+                )
+            )
+            val chosen = decision.selectedMode
+            val targetModeId = chosen?.modeId ?: 0
+            val targetHz = chosen?.refreshRateHz ?: 0f
+            if (needsHwFlag || targetModeId != lastAppliedDisplayModeId || targetHz != lastAppliedRefreshRateHz) {
+                attrs.preferredDisplayModeId = targetModeId
+                attrs.preferredRefreshRate = targetHz
+                window.attributes = attrs
+                lastAppliedDisplayModeId = targetModeId
+                lastAppliedRefreshRateHz = targetHz
             }
+        } else if (needsHwFlag) {
+            window.attributes = attrs
         }
-        window.attributes = attrs
     }
 }

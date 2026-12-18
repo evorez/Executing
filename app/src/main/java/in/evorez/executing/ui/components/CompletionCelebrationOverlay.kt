@@ -234,17 +234,21 @@ fun CompletionCelebrationOverlay(
 ) {
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
+    val policy = ExecutingTheme.motionPolicy
     val haptics = LocalExecutingHaptics.current
+    val effectiveReduced = reducedMotion || policy.isOff
     val fireMode = isFireMilestone || StreakMilestonePolicy.isSeventhDayMilestone(streakCount)
 
-    LaunchedEffect(visible, burstId, reducedMotion, fireMode) {
+    LaunchedEffect(visible, burstId, effectiveReduced, fireMode) {
         if (!visible) return@LaunchedEffect
-        haptics.celebration()
+        if (!effectiveReduced) {
+            haptics.celebration()
+        }
         delay(
             when {
-                reducedMotion -> 2300L
-                fireMode -> 3100L
-                else -> 2700L
+                effectiveReduced -> 2200L
+                fireMode -> 3000L
+                else -> 2600L
             }
         )
         onDismiss()
@@ -307,10 +311,8 @@ fun CompletionCelebrationOverlay(
 
         AnimatedVisibility(
             visible = visible,
-            enter = if (reducedMotion) fadeIn() else fadeIn(tween(220)) +
-                slideInVertically(spring(dampingRatio = 0.68f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)) { -it / 2 } +
-                scaleIn(initialScale = 0.86f),
-            exit = if (reducedMotion) fadeOut() else fadeOut(tween(260)) + slideOutVertically { -it / 2 },
+            enter = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.dialogEnter(policy),
+            exit = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.dialogExit(policy),
             modifier = Modifier
                 .align(Alignment.Center)
                 .executingTopSafePadding()

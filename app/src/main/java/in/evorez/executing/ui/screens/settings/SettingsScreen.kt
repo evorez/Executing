@@ -110,6 +110,7 @@ fun SettingsScreen(
                     SettingsNavRow(
                         icon = Icons.Outlined.Palette,
                         title = "Appearance",
+                        value = if (settings.widgetCustomizationEnabled) "Widgets On" else "Widgets Off",
                         onClick = {
                             haptics.buttonPress()
                             onOpenAppearance()
@@ -142,22 +143,6 @@ fun SettingsScreen(
                             onOpenHomescreenWidgets()
                         }
                     )
-                    ExecutingHairlineDivider(indentStart = 34.dp)
-                    SettingsSwitchRow(
-                        title = "In-App Widget Customization",
-                        checked = settings.widgetCustomizationEnabled
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(widgetCustomizationEnabled = v) }
-                    }
-                    ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Lock In-App Widget Layout",
-                        checked = settings.widgetLayoutLocked
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(widgetLayoutLocked = v) }
-                    }
                     ExecutingHairlineDivider()
                     SettingsSwitchRow(
                         title = "Tab Labels",

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Flag
@@ -140,6 +142,7 @@ import `in`.evorez.executing.ui.components.UniversalJournalPillChip
 import `in`.evorez.executing.ui.components.UniversalTimelineModeToggle
 import `in`.evorez.executing.ui.components.UniversalTimelineStyle
 import `in`.evorez.executing.ui.components.defaultBasicCalendarStyle
+import `in`.evorez.executing.ui.components.executePlannerBlockSave
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.rememberUniversalCalendarController
 import `in`.evorez.executing.ui.components.rememberUniversalCompactTimelineState
@@ -272,7 +275,7 @@ fun AuraEditionRoot(
     val widgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.AURA)
     }
-    val boardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
+    val rawBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -287,6 +290,10 @@ fun AuraEditionRoot(
             goals = goals.map { it.goal },
             rankingState = rankingState
         )
+    }
+    val sharedBoardMetrics = `in`.evorez.executing.ui.components.widgets.rememberComputedMetrics(rawBoardData)
+    val boardData = remember(rawBoardData, sharedBoardMetrics) {
+        rawBoardData.copy(precomputedMetrics = sharedBoardMetrics)
     }
 
     val logHydration: () -> Unit = {
@@ -324,14 +331,18 @@ fun AuraEditionRoot(
     }
 
     val openGalleryForSlot: (UniversalWidgetPlacement) -> Unit = { slot ->
-        galleryTargetPlacement = slot
-        replacingWidgetId = null
-        showWidgetGallery = true
+        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+            galleryTargetPlacement = slot
+            replacingWidgetId = null
+            showWidgetGallery = true
+        }
     }
     val openReplaceForWidget: (String, UniversalWidgetPlacement) -> Unit = { id, slot ->
-        galleryTargetPlacement = slot
-        replacingWidgetId = id
-        showWidgetGallery = true
+        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+            galleryTargetPlacement = slot
+            replacingWidgetId = id
+            showWidgetGallery = true
+        }
     }
     val updateWidgetLayout: (List<UniversalWidgetInstance>) -> Unit = { next ->
         onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.AURA, next) }
@@ -340,7 +351,11 @@ fun AuraEditionRoot(
         layout = widgetLayout,
         data = boardData,
         editMode = widgetEditMode,
-        onEnterEditMode = { widgetEditMode = true },
+        onEnterEditMode = {
+            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                widgetEditMode = true
+            }
+        },
         onExitEditMode = { widgetEditMode = false },
         onOpenGalleryForPlacement = openGalleryForSlot,
         onReplaceWidget = openReplaceForWidget,
@@ -453,7 +468,12 @@ fun AuraEditionRoot(
                             AuraTab.TODAY -> AuraHomeTab(
                                 settings = settings,
                                 widgetCtx = widgetCtx,
-                                bottomClearance = bottomClearance
+                                bottomClearance = bottomClearance,
+                                onQuickAdd = {
+                                    editingHabit = null
+                                    editorDefaultTopThree = false
+                                    showHabitEditor = true
+                                }
                             )
 
                             AuraTab.HABITS -> AuraHabitsTab(
@@ -576,7 +596,6 @@ fun AuraEditionRoot(
             onDismiss = { showPlannerCreator = false },
             onSave = { block ->
                 onSavePlannerBlock(block)
-                showPlannerCreator = false
             }
         )
     }
@@ -648,7 +667,7 @@ fun AuraEditionRoot(
         )
     }
 
-    if (showWidgetGallery) {
+    if (showWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
         UniversalWidgetGallerySheet(
             hostEdition = AppEdition.AURA,
             currentLayout = widgetLayout,
@@ -811,7 +830,8 @@ private fun AuraSearchPanel(
 private fun AuraHomeTab(
     settings: AppSettings,
     widgetCtx: AuraWidgetHostContext,
-    bottomClearance: androidx.compose.ui.unit.Dp
+    bottomClearance: androidx.compose.ui.unit.Dp,
+    onQuickAdd: () -> Unit = {}
 ) {
     val palette = LocalAuraColors.current
     val listState = rememberLazyListState()
@@ -825,6 +845,12 @@ private fun AuraHomeTab(
         settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
+        settings.activeFocusRunning,
+        settings.activeFocusAccumulatedMs,
+        settings.activeFocusLinkedHabitId,
+        settings.activeFocusLinkedTaskId,
+        settings.activeFocusLinkedGoalId,
+        settings.activeFocusLabel,
         widgetCtx.data,
         today,
         nowMinutes
@@ -842,14 +868,16 @@ private fun AuraHomeTab(
         )
     }
 
-    val greetingLabel = remember {
-        when (LocalTime.now().hour) {
-            in 4..11 -> "GOOD MORNING,"
-            in 12..16 -> "GOOD AFTERNOON,"
-            else -> "GOOD EVENING,"
+    val trimmedName = settings.userName.trim()
+    val greetingHeader = remember(trimmedName) {
+        val period = when (LocalTime.now().hour) {
+            in 4..11 -> "GOOD MORNING"
+            in 12..16 -> "GOOD AFTERNOON"
+            else -> "GOOD EVENING"
         }
+        if (trimmedName.isNotEmpty()) "$period," else period
     }
-    val displayName = settings.userName.trim().ifBlank { "Evorez" }
+    val headlineText = if (trimmedName.isNotEmpty()) "$trimmedName." else "Today."
 
     LazyColumn(
         state = listState,
@@ -871,7 +899,7 @@ private fun AuraHomeTab(
             item(key = "aura_greeting") {
                 Column(modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) {
                     Text(
-                        text = greetingLabel,
+                        text = greetingHeader,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.5.sp,
@@ -881,7 +909,7 @@ private fun AuraHomeTab(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "$displayName.",
+                        text = headlineText,
                         style = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.Bold,
                             fontSize = 31.sp,
@@ -907,6 +935,62 @@ private fun AuraHomeTab(
                     onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
                     onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
                 )
+            }
+        }
+
+        item(key = "aura_quick_actions") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = palette.cardBg,
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clickable { onQuickAdd() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "New Task",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkPrimary
+                        )
+                    }
+                }
+                if (phase4Actions != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = palette.cardBg,
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 48.dp)
+                            .clickable { phase4Actions.openSmartPaste(today.toString()) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(Icons.Outlined.ContentPaste, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Paste Multiple",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkPrimary
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -2244,7 +2328,7 @@ private fun AuraPlannerTab(
             AuraPlannerMode.WEEK -> {
                 val weekStart = selectedDate.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
                 val weekDays = (0..6).map { weekStart.plusDays(it.toLong()) }
-                items(weekDays) { day ->
+                items(weekDays, key = { it.toString() }) { day ->
                     val iso = day.toString()
                     val dayLogsMap = allLogs.filter { it.dateIso == iso }.associateBy { it.habitId }
                     val schedHabits = HabitScheduleEngine.habitsForDate(allHabits, dayLogsMap, day)
@@ -2467,18 +2551,26 @@ private fun AuraPlannerBlockSheet(
     onSave: (PlannerBlockEntity) -> Unit
 ) {
     val palette = LocalAuraColors.current
-    var title by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Deep Work") }
-    var startMin by remember { mutableIntStateOf(9 * 60) }
-    var endMin by remember { mutableIntStateOf(10 * 60) }
+    val haptics = LocalExecutingHaptics.current
+    val phase4Actions = LocalPhase4Actions.current
+    val scope = rememberCoroutineScope()
+    var title by rememberSaveable { mutableStateOf("") }
+    var category by rememberSaveable { mutableStateOf("Deep Work") }
+    var startMin by rememberSaveable { mutableIntStateOf(9 * 60) }
+    var endMin by rememberSaveable { mutableIntStateOf(10 * 60) }
     var pickingStart by remember { mutableStateOf<Boolean?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isSubmitting) onDismiss() },
         containerColor = palette.cardBg,
         title = { Text("Schedule Time Block", color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                saveError?.let { err ->
+                    Text(err, color = Color(0xFFDC2626), fontSize = 12.sp)
+                }
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -2533,25 +2625,37 @@ private fun AuraPlannerBlockSheet(
         },
         confirmButton = {
             Button(
+                enabled = !isSubmitting,
                 onClick = {
+                    if (isSubmitting) return@Button
+                    isSubmitting = true
                     val clean = title.trim().ifBlank { "Focused Session" }
-                    onSave(
-                        PlannerBlockEntity(
-                            title = clean,
-                            category = category,
-                            dateIso = date.toString(),
-                            startMinutes = startMin,
-                            endMinutes = endMin.coerceAtLeast(startMin + 15)
-                        )
+                    val candidate = PlannerBlockEntity(
+                        title = clean,
+                        category = category,
+                        dateIso = date.toString(),
+                        startMinutes = startMin,
+                        endMinutes = endMin.coerceAtLeast(startMin + 15)
                     )
+                    scope.launch {
+                        executePlannerBlockSave(
+                            savePlannerBlockGuarded = phase4Actions?.savePlannerBlockGuarded,
+                            candidate = candidate,
+                            onSuccessHaptic = { haptics.saveSuccess() },
+                            onFallbackSyncSave = onSave,
+                            onPersistedClose = { onDismiss() },
+                            onSubmittingChanged = { isSubmitting = it },
+                            onError = { saveError = it }
+                        )
+                    }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = palette.accent)
             ) {
-                Text("Save", color = Color.White)
+                Text(if (isSubmitting) "Saving..." else "Save", color = Color.White)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(enabled = !isSubmitting, onClick = onDismiss) {
                 Text("Cancel", color = palette.inkSecondary)
             }
         }

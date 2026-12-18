@@ -1,27 +1,23 @@
 package `in`.evorez.executing.ui.screens.onboarding
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -29,59 +25,69 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CenterFocusStrong
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FitnessCenter
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Nightlight
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.SelfImprovement
-import androidx.compose.material.icons.outlined.ShowChart
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.WaterDrop
-import androidx.compose.material.icons.outlined.WorkOutline
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -90,173 +96,83 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import `in`.evorez.executing.R
-import `in`.evorez.executing.ui.components.fluentHabitIconRes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModelProvider
+import `in`.evorez.executing.R
+import `in`.evorez.executing.data.backup.BackupInputFormat
+import `in`.evorez.executing.data.backup.BackupManager
+import `in`.evorez.executing.data.backup.BackupPreview
+import `in`.evorez.executing.data.backup.BackupValidationResult
+import `in`.evorez.executing.domain.engine.EntitlementState
+import `in`.evorez.executing.domain.engine.OnboardingEditionSpec
+import `in`.evorez.executing.domain.engine.OnboardingEngine
+import `in`.evorez.executing.domain.engine.OnboardingPriorityArea
+import `in`.evorez.executing.domain.engine.OnboardingStarterDraft
 import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
-import `in`.evorez.executing.platform.notifications.NotificationChannels
 import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.ui.ExecutingViewModel
+import `in`.evorez.executing.ui.components.ExecutingBrandRed
 import `in`.evorez.executing.ui.components.executingTextFieldColors
-import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.executingWordmark
+import `in`.evorez.executing.ui.screens.settings.EncryptedBackupDecryptPasswordDialog
+import `in`.evorez.executing.ui.screens.settings.readableBackupMessage
+import `in`.evorez.executing.ui.theme.ExecutingMotion
+import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
+import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
-import kotlinx.coroutines.delay
+import `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.DateFormat
+import java.util.Date
 
 data class OnboardingHabitPreset(
     val id: String,
     val name: String,
-    val subtitle: String,
     val category: String,
     val type: HabitType,
     val targetValue: Double = 1.0,
     val unit: String = "",
     val durationMinutes: Int = 20,
-    val iconKey: String = "check",
+    val iconKey: String = "bolt",
     val colorKey: String = "ACCENT",
-    val badgeColor: Color,
-    val badgeInk: Color,
     val isQuitHabit: Boolean = false
 )
 
-private val DevelopHabitPresets = listOf(
-    OnboardingHabitPreset(
-        id = "drink_water",
-        name = "Hydration Target",
-        subtitle = "8 cups daily",
-        category = "Fitness & Health",
-        type = HabitType.NUMERICAL,
-        targetValue = 8.0,
-        unit = "cups",
-        iconKey = "water",
-        colorKey = "SKY",
-        badgeColor = Color(0xFF38BDF8),
-        badgeInk = Color(0xFF082F49)
-    ),
-    OnboardingHabitPreset(
-        id = "read_book",
-        name = "Focused Reading",
-        subtitle = "20 min",
-        category = "Mindset & Focus",
-        type = HabitType.DURATION,
-        targetValue = 20.0,
-        unit = "min",
-        durationMinutes = 20,
-        iconKey = "book",
-        colorKey = "AMBER",
-        badgeColor = Color(0xFFFBBF24),
-        badgeInk = Color(0xFF451A03)
-    ),
-    OnboardingHabitPreset(
-        id = "morning_routine",
-        name = "Morning Reset",
-        subtitle = "Daily",
-        category = "Discipline & Routines",
-        type = HabitType.BOOLEAN,
-        iconKey = "bolt",
-        colorKey = "EMERALD",
-        badgeColor = Color(0xFF34D399),
-        badgeInk = Color(0xFF022C22)
-    ),
-    OnboardingHabitPreset(
-        id = "morning_workout",
-        name = "Strength / Movement",
-        subtitle = "30 min",
-        category = "Fitness & Health",
-        type = HabitType.DURATION,
-        targetValue = 30.0,
-        unit = "min",
-        durationMinutes = 30,
-        iconKey = "fitness",
-        colorKey = "CORAL",
-        badgeColor = Color(0xFFFB7185),
-        badgeInk = Color(0xFF4C0519)
-    ),
-    OnboardingHabitPreset(
-        id = "deep_focus",
-        name = "Deep Work Block",
-        subtitle = "25 min",
-        category = "Productivity",
-        type = HabitType.DURATION,
-        targetValue = 25.0,
-        unit = "min",
-        durationMinutes = 25,
-        iconKey = "focus",
-        colorKey = "VIOLET",
-        badgeColor = Color(0xFFA78BFA),
-        badgeInk = Color(0xFF2E1065)
-    ),
-    OnboardingHabitPreset(
-        id = "connect_people",
-        name = "Evening Wind-Down",
-        subtitle = "Daily",
-        category = "Mindset & Focus",
-        type = HabitType.BOOLEAN,
-        iconKey = "sleep",
-        colorKey = "INDIGO",
-        badgeColor = Color(0xFF818CF8),
-        badgeInk = Color(0xFF1E1B4B)
-    )
-)
-
-private val QuitHabitPresets = listOf(
-    OnboardingHabitPreset(
-        id = "quit_doomscroll",
-        name = "Zero Morning Scrolling",
-        subtitle = "Avoid",
-        category = "Mindset & Focus",
-        type = HabitType.BOOLEAN,
-        iconKey = "block",
-        colorKey = "MINT",
-        badgeColor = Color(0xFF4ADE80),
-        badgeInk = Color(0xFF052E16),
-        isQuitHabit = true
-    ),
-    OnboardingHabitPreset(
-        id = "quit_sugar",
-        name = "No Added Sugar",
-        subtitle = "Avoid",
-        category = "Fitness & Health",
-        type = HabitType.BOOLEAN,
-        iconKey = "health",
-        colorKey = "TEAL",
-        badgeColor = Color(0xFF2DD4BF),
-        badgeInk = Color(0xFF042F2E),
-        isQuitHabit = true
-    ),
-    OnboardingHabitPreset(
-        id = "quit_late_caffeine",
-        name = "No Late Caffeine",
-        subtitle = "Avoid",
-        category = "Discipline & Routines",
-        type = HabitType.BOOLEAN,
-        iconKey = "sleep",
-        colorKey = "AMBER",
-        badgeColor = Color(0xFFF59E0B),
-        badgeInk = Color(0xFF451A03),
-        isQuitHabit = true
-    )
-)
+private val ObsidianBg = Color(0xFF07070A)
+private val ObsidianSurface = Color(0xFF111218)
+private val CrimsonPrimary = Color(0xFFC81E3A)
+private val CrimsonGlow = Color(0xFFE02848)
+private val CrimsonDeep = Color(0xFF7D0F22)
 
 @Composable
 fun OnboardingScreen(
@@ -272,410 +188,1810 @@ fun OnboardingScreen(
     ) -> Unit,
     onSkip: () -> Unit
 ) {
-    val colors = ExecutingTheme.colors
-    val haptics = LocalExecutingHaptics.current
     val context = LocalContext.current
+    val viewModel: ExecutingViewModel? = remember(context) {
+        (context as? ComponentActivity)?.let { activity ->
+            runCatching { ViewModelProvider(activity)[ExecutingViewModel::class.java] }.getOrNull()
+        }
+    }
+    val liveSettings = viewModel?.settings?.collectAsState()?.value
+    val entitlementState = viewModel?.entitlementState?.collectAsState()?.value ?: EntitlementState()
+
+    val haptics = LocalExecutingHaptics.current
     val scope = rememberCoroutineScope()
-
-    var step by rememberSaveable { mutableIntStateOf(0) }
-    var slideForward by remember { mutableStateOf(true) }
-    var completionTriggered by remember { mutableStateOf(false) }
-
-    // Step 0: Theme & Identity FIRST
-    var userName by rememberSaveable { mutableStateOf("") }
-    var selectedBase by remember { mutableStateOf(currentBase) }
-    var selectedAccent by remember { mutableStateOf(currentAccent) }
-
-    // Steps 1..3: Minimal Calibration
-    val selectedFocusAreas = remember { mutableStateListOf<String>() }
-    var consistencyAnswer by rememberSaveable { mutableStateOf("") }
-    var blockerAnswer by rememberSaveable { mutableStateOf("") }
-
-    // Step 4: Starter Stack
-    val selectedHabitIds = remember {
-        mutableStateListOf("drink_water", "read_book", "morning_routine")
-    }
-    var customHabitDraft by rememberSaveable { mutableStateOf("") }
-    val customHabits = remember { mutableStateListOf<OnboardingHabitPreset>() }
-
-    val totalSteps = 7
-    val goToStep: (Int) -> Unit = { target ->
-        val clamped = target.coerceIn(0, totalSteps - 1)
-        slideForward = clamped >= step
-        step = clamped
-    }
-
-    BackHandler(enabled = step > 0) {
-        haptics.buttonPress()
-        goToStep(step - 1)
-    }
-
-    val finishOnboarding: (Boolean) -> Unit = { enableNotif ->
-        if (!completionTriggered) {
-            completionTriggered = true
-            val allPresets = DevelopHabitPresets + QuitHabitPresets + customHabits
-            val chosen = allPresets.filter { it.id in selectedHabitIds }
-            onComplete(
-                selectedBase,
-                selectedAccent,
-                userName.trim(),
-                chosen,
-                enableNotif
-            )
-        }
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        scope.launch {
-            withFrameNanos { }
-            finishOnboarding(granted)
-        }
-    }
-
-    val progressFraction by animateFloatAsState(
-        targetValue = (step + 1) / totalSteps.toFloat(),
-        animationSpec = tween(280),
-        label = "onboarding_progress"
-    )
-
-    val softViolet = if (colors.isDark) Color(0xFF7B61FF) else Color(0xFF8B5CF6)
-    val softRose = if (colors.isDark) Color(0xFFFF7A59) else Color(0xFFFF9A7B)
+    val colors = ExecutingTheme.colors
     val reduceMotion = ExecutingTheme.reduceMotion
-    val drift = if (!reduceMotion) {
-        val ambientTransition = rememberInfiniteTransition(label = "onboarding_soft_ambient")
-        ambientTransition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 7000, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "ambient_drift"
-        ).value
-    } else 0.5f
+
+    // 0 = Page 1 (The Beginning), 1 = Page 2 (Your Priorities), 2 = Page 3 (Make It Yours), 3 = Page 4 (Your First Mission)
+    var currentPage by rememberSaveable { mutableIntStateOf(0) }
+    var selectedPriorityIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var priorityLimitMessage by remember { mutableStateOf<String?>(null) }
+
+    var selectedEdition by rememberSaveable { mutableStateOf(liveSettings?.appEdition ?: AppEdition.CLASSIC) }
+    var selectedBase by rememberSaveable { mutableStateOf(currentBase) }
+    var selectedAccent by rememberSaveable { mutableStateOf(currentAccent) }
+
+    // Page 4 draft habits & selections preserved across rotation and back navigation
+    var savedDraftsEncoded by rememberSaveable { mutableStateOf("") }
+    val draftHabits = remember {
+        mutableStateListOf<OnboardingStarterDraft>().apply {
+            addAll(OnboardingEngine.decodeStarterDrafts(savedDraftsEncoded))
+        }
+    }
+    var selectedHabitIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var initializedRecommendationsKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var isSubmitting by rememberSaveable { mutableStateOf(false) }
+    val onboardingError = viewModel?.onboardingError?.collectAsState()?.value
+    LaunchedEffect(onboardingError) {
+        if (onboardingError != null) {
+            isSubmitting = false
+        }
+    }
+
+    // Page 1 backup restore state
+    var backupStatusError by remember { mutableStateOf<String?>(null) }
+    var pendingPlainJson by remember { mutableStateOf<String?>(null) }
+    var pendingPlainPreview by remember { mutableStateOf<BackupPreview?>(null) }
+    var pendingEncryptedEnvelope by remember { mutableStateOf<String?>(null) }
+    var pendingEncryptedPreview by remember { mutableStateOf<BackupPreview?>(null) }
+    var pendingEncryptedPassword by remember { mutableStateOf<CharArray?>(null) }
+    var decryptError by remember { mutableStateOf<String?>(null) }
+    var isBackupBusy by remember { mutableStateOf(false) }
+
+    val priorityKey = remember(selectedPriorityIds) { selectedPriorityIds.joinToString(",") }
+    LaunchedEffect(priorityKey) {
+        if (initializedRecommendationsKey != priorityKey || draftHabits.isEmpty()) {
+            val generated = OnboardingEngine.recommendationsForPriorities(selectedPriorityIds)
+            val customKeep = draftHabits.filter { it.isCustom }
+            draftHabits.clear()
+            draftHabits.addAll(generated)
+            draftHabits.addAll(customKeep)
+            selectedHabitIds = OnboardingEngine.defaultSelectedIds(generated) +
+                customKeep.map { it.id }
+            savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+            initializedRecommendationsKey = priorityKey
+        }
+    }
+
+    val openBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        AppLockManager.clearSuppressRelock()
+        if (uri == null || viewModel == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isBackupBusy = true
+            backupStatusError = null
+            try {
+                val readResult = withContext(Dispatchers.IO) {
+                    val declaredSize = context.contentResolver.query(
+                        uri,
+                        arrayOf(OpenableColumns.SIZE),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        val col = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (col >= 0 && cursor.moveToFirst() && !cursor.isNull(col)) cursor.getLong(col) else null
+                    }
+                    if (declaredSize != null && declaredSize > BackupManager.MAX_ENCRYPTED_BACKUP_BYTES) {
+                        error("Backup file exceeds the ${BackupManager.MAX_ENCRYPTED_BACKUP_BYTES / (1024L * 1024L)} MB safety limit.")
+                    }
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BackupManager.readBoundedBackupUtf8(stream, BackupManager.MAX_ENCRYPTED_BACKUP_BYTES).getOrThrow()
+                    } ?: error("Could not read selected backup file.")
+                }
+
+                when (viewModel.inspectBackupFormat(readResult)) {
+                    BackupInputFormat.ENCRYPTED_PORTABLE -> {
+                        pendingEncryptedPassword?.fill('\u0000')
+                        pendingEncryptedPassword = null
+                        pendingEncryptedPreview = null
+                        decryptError = null
+                        pendingEncryptedEnvelope = readResult
+                    }
+                    BackupInputFormat.PLAINTEXT_JSON -> {
+                        when (val validation = withContext(Dispatchers.Default) { viewModel.validateBackup(readResult) }) {
+                            is BackupValidationResult.Valid -> {
+                                pendingPlainJson = readResult
+                                pendingPlainPreview = validation.preview
+                            }
+                            is BackupValidationResult.Invalid -> {
+                                backupStatusError = validation.reason
+                            }
+                        }
+                    }
+                    BackupInputFormat.UNKNOWN -> {
+                        backupStatusError = "Selected file is not a valid EXECUTING .execbak or .json backup."
+                    }
+                }
+            } catch (err: Throwable) {
+                backupStatusError = "Could not read backup file: ${err.readableBackupMessage()}"
+            } finally {
+                isBackupBusy = false
+            }
+        }
+    }
+
+    BackHandler(enabled = currentPage > 0 && !isSubmitting && !isBackupBusy) {
+        haptics.buttonPress()
+        currentPage -= 1
+    }
+
+    val isPage1 = currentPage == 0
+    val isDarkPreview = when (selectedBase) {
+        BaseAppearance.DARK, BaseAppearance.AMOLED -> true
+        BaseAppearance.LIGHT -> false
+        BaseAppearance.SYSTEM -> isSystemInDarkTheme()
+    }
+    val page4Style = remember(selectedEdition, isDarkPreview, selectedAccent, colors) {
+        onboardingEditionSurfaceStyle(
+            edition = selectedEdition,
+            isDark = isDarkPreview,
+            accentColor = accentPreviewColor(selectedAccent),
+            fallback = colors
+        )
+    }
+    val containerBrush = when {
+        isPage1 -> Brush.verticalGradient(listOf(ObsidianBg, Color(0xFF0D090D), ObsidianBg))
+        currentPage == 3 -> Brush.verticalGradient(listOf(page4Style.bgTop, page4Style.bgBottom))
+        else -> Brush.verticalGradient(listOf(colors.background, colors.surfaceRecessed))
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(containerBrush)
     ) {
-        // Soft breathing ambient horizon glow
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(colors.accent.copy(alpha = if (colors.isDark) 0.11f else 0.08f), Color.Transparent),
-                    center = Offset(size.width * (0.78f + drift * 0.08f), size.height * (0.08f + drift * 0.03f)),
-                    radius = size.width * 0.85f
-                ),
-                radius = size.width * 0.85f,
-                center = Offset(size.width * (0.78f + drift * 0.08f), size.height * (0.08f + drift * 0.03f))
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(softViolet.copy(alpha = if (colors.isDark) 0.09f else 0.07f), Color.Transparent),
-                    center = Offset(size.width * (0.14f + (1f - drift) * 0.06f), size.height * 0.86f),
-                    radius = size.width * 0.78f
-                ),
-                radius = size.width * 0.78f,
-                center = Offset(size.width * (0.14f + (1f - drift) * 0.06f), size.height * 0.86f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(softRose.copy(alpha = if (colors.isDark) 0.06f else 0.05f), Color.Transparent),
-                    center = Offset(size.width * 0.88f, size.height * (0.72f - drift * 0.04f)),
-                    radius = size.width * 0.58f
-                ),
-                radius = size.width * 0.58f,
-                center = Offset(size.width * 0.88f, size.height * (0.72f - drift * 0.04f))
-            )
+        if (isPage1) {
+            OnboardingPage1Atmosphere(reduceMotion = reduceMotion)
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .executingTopSafePadding()
+                .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
         ) {
-            // Soft Minimal Top Chrome
-            Column(
+            // Top bar: Back (pages 2-4) + Step Progress + Skip
+            OnboardingTopChrome(
+                currentPage = currentPage,
+                totalPages = OnboardingEngine.TOTAL_PAGES,
+                onDarkObsidian = isPage1,
+                overridePrimaryInk = if (currentPage == 3) page4Style.inkPrimary else null,
+                overrideMutedInk = if (currentPage == 3) page4Style.inkSecondary else null,
+                overrideAccent = if (currentPage == 3) page4Style.accent else null,
+                canGoBack = currentPage > 0 && !isSubmitting,
+                onBack = {
+                    haptics.buttonPress()
+                    if (currentPage > 0) currentPage -= 1
+                },
+                onSkip = {
+                    if (!isSubmitting) {
+                        haptics.buttonPress()
+                        isSubmitting = true
+                        onSkip()
+                    }
+                }
+            )
+
+            Box(
                 modifier = Modifier
+                    .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (step > 0) {
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.surfaceElevated.copy(alpha = 0.75f),
-                            border = BorderStroke(0.6.dp, colors.borderSubtle.copy(alpha = 0.5f)),
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptics.buttonPress()
-                                    goToStep(step - 1)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back",
-                                    tint = colors.textPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                AnimatedContent(
+                    targetState = currentPage,
+                    transitionSpec = {
+                        if (reduceMotion) {
+                            fadeIn(tween(1)) togetherWith fadeOut(tween(1))
+                        } else {
+                            fadeIn(tween(220)) togetherWith fadeOut(tween(160))
                         }
-                    } else {
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.accent.copy(alpha = 0.11f),
-                            border = BorderStroke(0.8.dp, colors.accent.copy(alpha = 0.25f)),
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "E",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Black),
-                                    color = colors.accent
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.width(12.dp))
-
-                    Text(
-                        text = executingWordmark("EXECUTING"),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.8.sp
-                        ),
-                        color = colors.textPrimary,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = colors.accent.copy(alpha = 0.10f),
-                        border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.22f))
-                    ) {
-                        Text(
-                            text = "${step + 1} / $totalSteps",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.accent,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
-
-                    Spacer(Modifier.width(8.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = colors.surfaceElevated.copy(alpha = 0.72f),
-                        border = BorderStroke(0.5.dp, Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.75f)),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable {
+                    },
+                    label = "onboardingPage"
+                ) { page ->
+                    when (page) {
+                        0 -> OnboardingPage1Beginning(
+                            isBackupBusy = isBackupBusy,
+                            backupError = backupStatusError,
+                            onDismissError = { backupStatusError = null },
+                            onGetStarted = {
                                 haptics.buttonPress()
-                                if (!completionTriggered) {
-                                    completionTriggered = true
+                                currentPage = 1
+                            },
+                            onRestoreBackup = {
+                                if (viewModel == null) {
+                                    backupStatusError = "Backup restore is unavailable in preview mode."
+                                } else {
+                                    haptics.buttonPress()
+                                    AppLockManager.suppressNextRelockForSystemActivity()
+                                    runCatching {
+                                        openBackupLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))
+                                    }.onFailure { err ->
+                                        AppLockManager.clearSuppressRelock()
+                                        backupStatusError = "Unable to open file picker: ${err.readableBackupMessage()}"
+                                    }
+                                }
+                            }
+                        )
+
+                        1 -> OnboardingPage2Priorities(
+                            selectedPriorityIds = selectedPriorityIds,
+                            limitMessage = priorityLimitMessage,
+                            onTogglePriority = { areaId ->
+                                haptics.buttonPress()
+                                val res = OnboardingEngine.togglePriority(selectedPriorityIds, areaId)
+                                selectedPriorityIds = res.selectedIds
+                                priorityLimitMessage = if (res.limitReached) {
+                                    "You can choose up to 3 priorities. Tap a selected area to swap."
+                                } else {
+                                    null
+                                }
+                            },
+                            onContinue = {
+                                haptics.buttonPress()
+                                currentPage = 2
+                            },
+                            onSkip = {
+                                if (!isSubmitting) {
+                                    haptics.buttonPress()
+                                    isSubmitting = true
                                     onSkip()
                                 }
                             }
-                    ) {
-                        Text(
-                            text = "Skip",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.textSecondary,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                        )
+
+                        2 -> OnboardingPage3MakeItYours(
+                            entitlementState = entitlementState,
+                            selectedEdition = selectedEdition,
+                            selectedBase = selectedBase,
+                            selectedAccent = selectedAccent,
+                            onSelectEdition = { edition ->
+                                haptics.segmentSwitch()
+                                selectedEdition = edition
+                                viewModel?.updateSettings { it.copy(appEdition = edition) }
+                            },
+                            onSelectBase = { base ->
+                                haptics.segmentSwitch()
+                                selectedBase = base
+                                onPreviewAppearance(base, selectedAccent)
+                                viewModel?.updateSettings { it.copy(baseAppearance = base) }
+                            },
+                            onSelectAccent = { accent ->
+                                haptics.segmentSwitch()
+                                selectedAccent = accent
+                                onPreviewAppearance(selectedBase, accent)
+                                viewModel?.updateSettings { it.copy(accentPalette = accent) }
+                            },
+                            onContinue = {
+                                haptics.buttonPress()
+                                currentPage = 3
+                            }
+                        )
+
+                        else -> OnboardingPage4FirstMission(
+                            selectedEdition = selectedEdition,
+                            selectedBase = selectedBase,
+                            editionStyle = page4Style,
+                            draftHabits = draftHabits,
+                            selectedHabitIds = selectedHabitIds,
+                            isSubmitting = isSubmitting,
+                            onboardingError = onboardingError,
+                            onDismissError = { viewModel?.clearOnboardingError() },
+                            onToggleHabit = { habitId ->
+                                haptics.buttonPress()
+                                selectedHabitIds = if (habitId in selectedHabitIds) {
+                                    selectedHabitIds - habitId
+                                } else {
+                                    selectedHabitIds + habitId
+                                }
+                            },
+                            onRenameHabit = { habitId, newName ->
+                                val idx = draftHabits.indexOfFirst { it.id == habitId }
+                                if (idx >= 0) {
+                                    draftHabits[idx] = draftHabits[idx].copy(name = newName)
+                                    savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                                }
+                            },
+                            onAdjustTarget = { habitId, delta ->
+                                haptics.segmentSwitch()
+                                val idx = draftHabits.indexOfFirst { it.id == habitId }
+                                if (idx >= 0) {
+                                    draftHabits[idx] = OnboardingEngine.adjustDraftTarget(draftHabits[idx], delta)
+                                    savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                                }
+                            },
+                            onAddCustomHabit = { customName ->
+                                val trimmed = customName.trim()
+                                if (trimmed.isNotEmpty() && draftHabits.none { it.name.equals(trimmed, ignoreCase = true) }) {
+                                    haptics.buttonPress()
+                                    val newDraft = OnboardingStarterDraft(
+                                        id = "custom_${System.currentTimeMillis()}_${draftHabits.size}",
+                                        name = trimmed,
+                                        category = "Personal",
+                                        type = HabitType.BOOLEAN,
+                                        iconKey = "bolt",
+                                        colorKey = "ACCENT",
+                                        isCustom = true
+                                    )
+                                    draftHabits.add(newDraft)
+                                    selectedHabitIds = selectedHabitIds + newDraft.id
+                                    savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                                }
+                            },
+                            onStartEmpty = {
+                                if (!isSubmitting) {
+                                    haptics.buttonPress()
+                                    isSubmitting = true
+                                    viewModel?.clearOnboardingError()
+                                    onComplete(selectedBase, selectedAccent, "", emptyList(), false)
+                                }
+                            },
+                            onStartExecuting = {
+                                if (!isSubmitting) {
+                                    haptics.buttonPress()
+                                    isSubmitting = true
+                                    viewModel?.clearOnboardingError()
+                                    val chosenPresets = draftHabits
+                                        .filter { it.id in selectedHabitIds && it.name.trim().isNotEmpty() }
+                                        .map { draft ->
+                                            OnboardingHabitPreset(
+                                                id = draft.id,
+                                                name = draft.name.trim(),
+                                                category = draft.category,
+                                                type = draft.type,
+                                                targetValue = draft.targetValue,
+                                                unit = draft.unit,
+                                                durationMinutes = draft.durationMinutes,
+                                                iconKey = draft.iconKey,
+                                                colorKey = draft.colorKey,
+                                                isQuitHabit = draft.type == HabitType.AVOIDANCE
+                                            )
+                                        }
+                                    onComplete(selectedBase, selectedAccent, "", chosenPresets, false)
+                                }
+                            }
                         )
                     }
                 }
+            }
+        }
+    }
 
-                // Soft pill progress bar
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(colors.borderSubtle.copy(alpha = 0.35f))
+    // Encrypted backup password dialog for Page 1 Restore Backup
+    if (pendingEncryptedEnvelope != null && pendingEncryptedPreview == null && viewModel != null) {
+        EncryptedBackupDecryptPasswordDialog(
+            isBusy = isBackupBusy,
+            errorMessage = decryptError,
+            onSubmit = { chars ->
+                val rawEnvelope = pendingEncryptedEnvelope ?: return@EncryptedBackupDecryptPasswordDialog
+                scope.launch {
+                    isBackupBusy = true
+                    decryptError = null
+                    val validation = viewModel.validateEncryptedBackup(rawEnvelope, chars)
+                    isBackupBusy = false
+                    if (validation.isSuccess) {
+                        pendingEncryptedPassword?.fill('\u0000')
+                        pendingEncryptedPassword = chars
+                        pendingEncryptedPreview = validation.getOrThrow().preview
+                    } else {
+                        chars.fill('\u0000')
+                        decryptError = validation.exceptionOrNull()?.readableBackupMessage()
+                            ?: "Incorrect password or corrupted backup."
+                    }
+                }
+            },
+            onDismiss = {
+                pendingEncryptedEnvelope = null
+                pendingEncryptedPassword?.fill('\u0000')
+                pendingEncryptedPassword = null
+                decryptError = null
+            }
+        )
+    }
+
+    // Backup preview & confirm restore dialog (plain JSON or decrypted .execbak)
+    val activePreview = pendingEncryptedPreview ?: pendingPlainPreview
+    if (activePreview != null && viewModel != null) {
+        val isEncrypted = pendingEncryptedPreview != null
+        OnboardingBackupConfirmDialog(
+            preview = activePreview,
+            isBusy = isBackupBusy,
+            onConfirm = {
+                scope.launch {
+                    isBackupBusy = true
+                    val res = if (isEncrypted) {
+                        val envelope = pendingEncryptedEnvelope ?: return@launch
+                        val pw = pendingEncryptedPassword ?: return@launch
+                        viewModel.restoreEncryptedBackup(envelope, pw).also {
+                            pw.fill('\u0000')
+                        }
+                    } else {
+                        val raw = pendingPlainJson ?: return@launch
+                        viewModel.restoreBackup(raw)
+                    }
+                    isBackupBusy = false
+                    pendingEncryptedEnvelope = null
+                    pendingEncryptedPreview = null
+                    pendingEncryptedPassword = null
+                    pendingPlainJson = null
+                    pendingPlainPreview = null
+                    if (res.isSuccess) {
+                        isSubmitting = true
+                        onSkip()
+                    } else {
+                        backupStatusError = "Restore failed (existing state preserved): ${
+                            res.exceptionOrNull()?.readableBackupMessage() ?: "Unknown error"
+                        }"
+                    }
+                }
+            },
+            onDismiss = {
+                if (!isBackupBusy) {
+                    pendingEncryptedEnvelope = null
+                    pendingEncryptedPreview = null
+                    pendingEncryptedPassword?.fill('\u0000')
+                    pendingEncryptedPassword = null
+                    pendingPlainJson = null
+                    pendingPlainPreview = null
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun OnboardingTopChrome(
+    currentPage: Int,
+    totalPages: Int,
+    onDarkObsidian: Boolean,
+    overridePrimaryInk: Color? = null,
+    overrideMutedInk: Color? = null,
+    overrideAccent: Color? = null,
+    canGoBack: Boolean,
+    onBack: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val primaryInk = overridePrimaryInk ?: if (onDarkObsidian) Color.White else colors.textPrimary
+    val mutedInk = overrideMutedInk ?: if (onDarkObsidian) Color(0xFFB4B6C2) else colors.textSecondary
+    val trackColor = if (onDarkObsidian) Color.White.copy(alpha = 0.14f) else (overrideMutedInk ?: colors.border).copy(alpha = 0.25f)
+    val progressColor = overrideAccent ?: if (onDarkObsidian) CrimsonGlow else colors.accent
+    val progress by animateFloatAsState(
+        targetValue = (currentPage + 1).toFloat() / totalPages.toFloat(),
+        animationSpec = ExecutingMotion.tweenFast(ExecutingTheme.reduceMotion),
+        label = "onboardingProgress"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            if (canGoBack) {
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(48.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progressFraction)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(colors.accent.copy(alpha = 0.9f), softViolet)))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Back",
+                        tint = primaryInk
+                    )
+                }
+            } else {
+                Spacer(modifier = Modifier.size(48.dp))
+            }
+
+            Text(
+                text = "Step ${currentPage + 1} of $totalPages",
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp
+                ),
+                color = mutedInk
+            )
+
+            TextButton(
+                onClick = onSkip,
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "Skip",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = mutedInk
+                )
+            }
+        }
+
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(999.dp)),
+            color = progressColor,
+            trackColor = trackColor
+        )
+    }
+}
+
+@Composable
+private fun OnboardingPage1Atmosphere(reduceMotion: Boolean) {
+    val active = rememberLifecycleAnimationActive()
+    val pulse = if (!reduceMotion && active) {
+        val transition = rememberInfiniteTransition(label = "page1CrimsonGlow")
+        transition.animateFloat(
+            initialValue = 0.85f,
+            targetValue = 1.1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 4800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "crimsonBreath"
+        ).value
+    } else {
+        1f
+    }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    CrimsonPrimary.copy(alpha = 0.24f * pulse),
+                    CrimsonDeep.copy(alpha = 0.11f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.5f, h * 0.24f),
+                radius = w * 0.82f
+            ),
+            radius = w * 0.82f,
+            center = Offset(w * 0.5f, h * 0.24f)
+        )
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    CrimsonGlow.copy(alpha = 0.10f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.84f, h * 0.72f),
+                radius = w * 0.55f
+            ),
+            radius = w * 0.55f,
+            center = Offset(w * 0.84f, h * 0.72f)
+        )
+    }
+}
+
+@Composable
+private fun OnboardingPage1Beginning(
+    isBackupBusy: Boolean,
+    backupError: String?,
+    onDismissError: () -> Unit,
+    onGetStarted: () -> Unit,
+    onRestoreBackup: () -> Unit
+) {
+    val policy = ExecutingTheme.motionPolicy
+    val heroReveal = remember { Animatable(if (policy.isOff) 1f else 0f) }
+    LaunchedEffect(policy.isOff) {
+        if (policy.isOff) {
+            heroReveal.snapTo(1f)
+        } else if (heroReveal.value < 1f) {
+            heroReveal.animateTo(
+                targetValue = 1f,
+                animationSpec = ExecutingMotionTokens.contentSpec(policy)
+            )
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // Crafted lightweight native geometric horizon + ascending wing/path art with brand logo
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .graphicsLayer {
+                    val v = heroReveal.value
+                    alpha = v
+                    val s = 0.94f + 0.06f * v
+                    scaleX = s
+                    scaleY = s
+                },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val cx = size.width * 0.5f
+                    val cy = size.height * 0.54f
+                    val horizonY = size.height * 0.74f
+
+                    // Precision horizon line
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                CrimsonPrimary.copy(alpha = 0.55f),
+                                Color.White.copy(alpha = 0.28f),
+                                CrimsonPrimary.copy(alpha = 0.55f),
+                                Color.Transparent
+                            )
+                        ),
+                        start = Offset(size.width * 0.08f, horizonY),
+                        end = Offset(size.width * 0.92f, horizonY),
+                        strokeWidth = 1.5.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+
+                    // Left & right stylized rising precision arcs (subtle wing/trajectory motif)
+                    val leftArc = Path().apply {
+                        moveTo(cx - 28.dp.toPx(), cy + 6.dp.toPx())
+                        quadraticTo(
+                            cx - 86.dp.toPx(),
+                            cy - 34.dp.toPx(),
+                            cx - 124.dp.toPx(),
+                            horizonY - 12.dp.toPx()
+                        )
+                    }
+                    val rightArc = Path().apply {
+                        moveTo(cx + 28.dp.toPx(), cy + 6.dp.toPx())
+                        quadraticTo(
+                            cx + 86.dp.toPx(),
+                            cy - 34.dp.toPx(),
+                            cx + 124.dp.toPx(),
+                            horizonY - 12.dp.toPx()
+                        )
+                    }
+                    drawPath(
+                        path = leftArc,
+                        brush = Brush.linearGradient(listOf(CrimsonGlow.copy(alpha = 0.85f), CrimsonDeep.copy(alpha = 0.15f))),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+                    drawPath(
+                        path = rightArc,
+                        brush = Brush.linearGradient(listOf(CrimsonGlow.copy(alpha = 0.85f), CrimsonDeep.copy(alpha = 0.15f))),
+                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                    )
+
+                    // Concentric precision target rings
+                    drawCircle(
+                        color = CrimsonPrimary.copy(alpha = 0.24f),
+                        radius = 74.dp.toPx(),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.12f),
+                        radius = 54.dp.toPx(),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 1.dp.toPx())
                     )
                 }
 
-                // Calm Habit-Rhythm Animated Strip (flows from Start Page -> Homepage)
-                OnboardingHabitFlowStrip(
-                    accent = colors.accent,
-                    softViolet = softViolet,
-                    reduceMotion = reduceMotion
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF000000))
+                        .border(1.5.dp, CrimsonGlow.copy(alpha = 0.55f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.executing_logo),
+                        contentDescription = "Executing logo",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                    )
+                }
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = executingWordmark("EXECUTING", redColor = ExecutingBrandRed),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 15.sp,
+                        letterSpacing = 3.2.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = Color(0xFFE7E8EE)
+                )
+
+                Text(
+                    text = "Less intention.\nMore execution.",
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 40.sp,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = "Build better habits, organize your day and turn your goals into progress.",
+                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp),
+                    color = Color(0xFFB5B8C5),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .padding(top = 24.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (backupError != null) {
+                Surface(
+                    shape = RoundedCornerShape(ExecutingRadii.md),
+                    color = CrimsonDeep.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, CrimsonGlow.copy(alpha = 0.6f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = backupError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = onDismissError, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = Color.White)
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onGetStarted,
+                enabled = !isBackupBusy,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp),
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = CrimsonPrimary,
+                    contentColor = Color.White
+                )
+            ) {
+                Text(
+                    text = "Get Started",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
-            // Animated Step Content
-            AnimatedContent(
-                targetState = step,
-                modifier = Modifier.weight(1f),
-                transitionSpec = {
-                    val dir = if (slideForward) 1 else -1
-                    (slideInHorizontally(tween(240)) { it * dir / 4 } + fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(200)) { -it * dir / 4 } + fadeOut(tween(160)))
-                },
-                label = "onboarding_step_transition"
-            ) { currentStep ->
-                when (currentStep) {
-                    0 -> StepThemeAndIdentityFirst(
-                        userName = userName,
-                        onUserNameChange = { userName = it },
-                        selectedBase = selectedBase,
-                        selectedAccent = selectedAccent,
-                        onPickAppearance = { base, accent ->
-                            haptics.segmentSwitch()
-                            selectedBase = base
-                            selectedAccent = accent
-                            onPreviewAppearance(base, accent)
-                        },
-                        onContinue = {
-                            haptics.buttonPress()
-                            goToStep(1)
-                        }
-                    )
+            OutlinedButton(
+                onClick = onRestoreBackup,
+                enabled = !isBackupBusy,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = ObsidianSurface.copy(alpha = 0.85f),
+                    contentColor = Color(0xFFE7E8EE)
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Restore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = if (isBackupBusy) "Reading Backup…" else "Restore Backup",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                )
+            }
+        }
+    }
+}
 
-                    1 -> StepFocusAreas(
-                        selected = selectedFocusAreas,
-                        onToggle = { label ->
-                            haptics.buttonPress()
-                            if (label in selectedFocusAreas) selectedFocusAreas.remove(label)
-                            else selectedFocusAreas.add(label)
-                        },
-                        onContinue = {
-                            haptics.buttonPress()
-                            if ("Productivity" in selectedFocusAreas && "deep_focus" !in selectedHabitIds) {
-                                selectedHabitIds.add("deep_focus")
-                            }
-                            if ("Fitness & Health" in selectedFocusAreas && "morning_workout" !in selectedHabitIds) {
-                                selectedHabitIds.add("morning_workout")
-                            }
-                            if ("Quit a Bad Habit" in selectedFocusAreas && "quit_doomscroll" !in selectedHabitIds) {
-                                selectedHabitIds.add("quit_doomscroll")
-                            }
-                            goToStep(2)
-                        }
-                    )
+@Composable
+private fun OnboardingPage2Priorities(
+    selectedPriorityIds: List<String>,
+    limitMessage: String?,
+    onTogglePriority: (String) -> Unit,
+    onContinue: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
 
-                    2 -> StepSingleChoice(
-                        title = "How steady is your routine?",
-                        options = listOf(
-                            CalibrationOption("Starting fresh", "", Icons.Outlined.AutoAwesome),
-                            CalibrationOption("Rebuilding momentum", "", Icons.Outlined.Repeat),
-                            CalibrationOption("Already consistent", "", Icons.Outlined.ShowChart)
-                        ),
-                        selected = consistencyAnswer,
-                        onPick = { picked ->
-                            haptics.buttonPress()
-                            consistencyAnswer = picked
-                            goToStep(3)
-                        }
-                    )
-
-                    3 -> StepSingleChoice(
-                        title = "What breaks your flow?",
-                        options = listOf(
-                            CalibrationOption("Low energy mid-week", "", Icons.Outlined.Bolt),
-                            CalibrationOption("Busy schedule", "", Icons.Outlined.Schedule),
-                            CalibrationOption("Losing sight of progress", "", Icons.Outlined.ShowChart),
-                            CalibrationOption("Forgetting in the rush", "", Icons.Outlined.NotificationsActive)
-                        ),
-                        selected = blockerAnswer,
-                        onPick = { picked ->
-                            haptics.buttonPress()
-                            blockerAnswer = picked
-                            goToStep(4)
-                        }
-                    )
-
-                    4 -> StepChooseHabits(
-                        developPresets = DevelopHabitPresets,
-                        quitPresets = QuitHabitPresets,
-                        customPresets = customHabits,
-                        selectedIds = selectedHabitIds,
-                        customHabitDraft = customHabitDraft,
-                        onCustomDraftChange = { customHabitDraft = it },
-                        onAddCustomHabit = {
-                            val trimmed = customHabitDraft.trim()
-                            if (trimmed.isNotEmpty()) {
-                                haptics.buttonPress()
-                                val custom = OnboardingHabitPreset(
-                                    id = "custom_${System.nanoTime()}",
-                                    name = trimmed,
-                                    subtitle = "Daily",
-                                    category = "Discipline",
-                                    type = HabitType.BOOLEAN,
-                                    iconKey = "bolt",
-                                    badgeColor = colors.accent,
-                                    badgeInk = colors.onAccent
-                                )
-                                customHabits.add(custom)
-                                selectedHabitIds.add(custom.id)
-                                customHabitDraft = ""
-                            }
-                        },
-                        onToggleHabit = { id ->
-                            haptics.buttonPress()
-                            if (id in selectedHabitIds) selectedHabitIds.remove(id)
-                            else selectedHabitIds.add(id)
-                        },
-                        onContinue = {
-                            haptics.buttonPress()
-                            goToStep(5)
-                        }
-                    )
-
-                    5 -> StepPlanReady(
-                        userName = userName,
-                        selectedBase = selectedBase,
-                        blocker = blockerAnswer,
-                        consistency = consistencyAnswer,
-                        selectedHabitCount = selectedHabitIds.size,
-                        onContinue = {
-                            haptics.saveSuccess()
-                            goToStep(6)
-                        }
-                    )
-
-                    else -> StepTrustAndReminders(
-                        onEnableReminders = {
-                            haptics.saveSuccess()
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                !NotificationChannels.hasPostNotificationsPermission(context)
-                            ) {
-                                val launched = runCatching {
-                                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    true
-                                }.getOrDefault(false)
-                                if (!launched) {
-                                    finishOnboarding(false)
-                                }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Your Priorities",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.accent
+                )
+                Surface(
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    color = colors.accentSoft,
+                    border = BorderStroke(1.dp, colors.accentBorder)
+                ) {
+                    val policy = ExecutingTheme.motionPolicy
+                    AnimatedContent(
+                        targetState = selectedPriorityIds.size,
+                        transitionSpec = {
+                            if (policy.isOff) {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                             } else {
-                                finishOnboarding(NotificationChannels.hasNotificationPermission(context))
+                                fadeIn(ExecutingMotionTokens.microSpec(policy)) togetherWith
+                                    fadeOut(ExecutingMotionTokens.microSpec(policy))
                             }
                         },
-                        onNotNow = {
-                            haptics.buttonPress()
-                            finishOnboarding(false)
-                        }
+                        label = "priorityCount"
+                    ) { count ->
+                        Text(
+                            text = "$count / ${OnboardingEngine.MAX_PRIORITY_SELECTIONS} selected",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = "What matters most to you?",
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = colors.textPrimary
+            )
+
+            Text(
+                text = "Choose up to three areas to personalize your experience.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary
+            )
+
+            AnimatedVisibility(visible = limitMessage != null) {
+                Surface(
+                    shape = RoundedCornerShape(ExecutingRadii.md),
+                    color = colors.accentSoft,
+                    border = BorderStroke(1.dp, colors.accentBorder)
+                ) {
+                    Text(
+                        text = limitMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                        color = colors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
                     )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OnboardingPriorityArea.entries.forEach { area ->
+                    val isSelected = area.id in selectedPriorityIds
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 58.dp)
+                            .clip(RoundedCornerShape(ExecutingRadii.md))
+                            .semantics {
+                                selected = isSelected
+                                contentDescription = "${area.title}, ${if (isSelected) "selected" else "not selected"}"
+                            }
+                            .clickable(role = Role.Checkbox) { onTogglePriority(area.id) },
+                        shape = RoundedCornerShape(ExecutingRadii.md),
+                        color = if (isSelected) colors.accentSoft else colors.surfaceElevated,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = if (isSelected) colors.accent else colors.border
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (isSelected) colors.accent else colors.surface),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = priorityIcon(area),
+                                    contentDescription = null,
+                                    tint = if (isSelected) colors.onAccent else colors.accent,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = area.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = area.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+
+                            val checkScale by animateFloatAsState(
+                                targetValue = if (isSelected) 1f else 0.85f,
+                                animationSpec = ExecutingMotionTokens.pressSpring(ExecutingTheme.motionPolicy),
+                                label = "priorityCheckScale"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .graphicsLayer {
+                                        scaleX = checkScale
+                                        scaleY = checkScale
+                                    }
+                                    .clip(CircleShape)
+                                    .background(if (isSelected) colors.accent else Color.Transparent)
+                                    .border(
+                                        width = 1.5.dp,
+                                        color = if (isSelected) colors.accent else colors.border,
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = colors.onAccent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Button(
+                onClick = onContinue,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent
+                )
+            ) {
+                Text(
+                    text = if (selectedPriorityIds.isEmpty()) "Continue without selecting" else "Continue",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+
+            TextButton(
+                onClick = onSkip,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .heightIn(min = 48.dp)
+            ) {
+                Text("Skip setup and go to Home", color = colors.textSecondary)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OnboardingPage3MakeItYours(
+    entitlementState: EntitlementState,
+    selectedEdition: AppEdition,
+    selectedBase: BaseAppearance,
+    selectedAccent: AccentPalette,
+    onSelectEdition: (AppEdition) -> Unit,
+    onSelectBase: (BaseAppearance) -> Unit,
+    onSelectAccent: (AccentPalette) -> Unit,
+    onContinue: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val editions = remember(entitlementState) { OnboardingEngine.editionCatalog(entitlementState) }
+    val initialPage = remember(editions, selectedEdition) {
+        editions.indexOfFirst { it.edition == selectedEdition }.coerceAtLeast(0)
+    }
+    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { editions.size })
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(pagerState.settledPage) {
+        val focusedSpec = editions.getOrNull(pagerState.settledPage)
+        if (focusedSpec != null && focusedSpec.isUnlocked && focusedSpec.edition != selectedEdition) {
+            onSelectEdition(focusedSpec.edition)
+        }
+    }
+
+    val isDarkPreview = when (selectedBase) {
+        BaseAppearance.DARK, BaseAppearance.AMOLED -> true
+        BaseAppearance.LIGHT -> false
+        BaseAppearance.SYSTEM -> isSystemInDarkTheme()
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Make It Yours",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.accent
+            )
+            Text(
+                text = "Choose your experience.",
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                color = colors.textPrimary
+            )
+            Text(
+                text = "One system. Six ways to make it yours.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        HorizontalPager(
+            state = pagerState,
+            beyondViewportPageCount = 1,
+            contentPadding = PaddingValues(horizontal = 28.dp),
+            pageSpacing = 14.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) { pageIndex ->
+            val spec = editions[pageIndex]
+            val isSelected = spec.edition == selectedEdition
+            val pagePolicy = ExecutingTheme.motionPolicy
+            val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
+                .let { kotlin.math.abs(it).coerceIn(0f, 1f) }
+            Box(
+                modifier = Modifier.graphicsLayer {
+                    if (!pagePolicy.isOff) {
+                        val s = 1f - 0.06f * pageOffset
+                        scaleX = s
+                        scaleY = s
+                        alpha = 1f - 0.24f * pageOffset
+                    }
+                }
+            ) {
+                OnboardingEditionCard(
+                    spec = spec,
+                    isSelected = isSelected,
+                    isDarkPreview = isDarkPreview,
+                    accentColor = accentPreviewColor(selectedAccent),
+                    onClick = {
+                        scope.launch { pagerState.animateScrollToPage(pageIndex) }
+                        if (spec.isUnlocked) {
+                            onSelectEdition(spec.edition)
+                        }
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        // Carousel page dots (>= 48dp touch height)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            editions.forEachIndexed { idx, spec ->
+                val active = pagerState.currentPage == idx
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .widthIn(min = 28.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .semantics {
+                            contentDescription = "Preview ${spec.title} edition"
+                            selected = active
+                        }
+                        .clickable {
+                            scope.launch { pagerState.animateScrollToPage(idx) }
+                            if (spec.isUnlocked) onSelectEdition(spec.edition)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(7.dp)
+                            .width(if (active) 20.dp else 7.dp)
+                            .clip(CircleShape)
+                            .background(if (active) colors.accent else colors.border)
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        // Light / Dark / System + Accent Tone controls
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(ExecutingRadii.lg),
+                color = colors.surfaceElevated,
+                border = BorderStroke(1.dp, colors.border)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "Appearance",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            BaseAppearance.LIGHT to "Light",
+                            BaseAppearance.DARK to "Dark",
+                            BaseAppearance.SYSTEM to "System"
+                        ).forEach { (base, label) ->
+                            val picked = selectedBase == base
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                    .clickable { onSelectBase(base) },
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                color = if (picked) colors.accent else colors.surface,
+                                border = BorderStroke(1.dp, if (picked) colors.accent else colors.border)
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (picked) colors.onAccent else colors.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "Accent Tone",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        AccentPalette.entries.forEach { accent ->
+                            val picked = selectedAccent == accent
+                            val swatchColor = accentPreviewColor(accent)
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .semantics {
+                                        contentDescription = "${accent.label} accent"
+                                        selected = picked
+                                    }
+                                    .clickable { onSelectAccent(accent) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(CircleShape)
+                                        .background(swatchColor)
+                                        .border(
+                                            width = if (picked) 2.5.dp else 1.dp,
+                                            color = if (picked) colors.textPrimary else Color.White.copy(alpha = 0.25f),
+                                            shape = CircleShape
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (picked) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = onContinue,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent
+                )
+            ) {
+                Text(
+                    text = "Continue with ${editions.firstOrNull { it.edition == selectedEdition }?.title ?: "Classic"}",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingEditionCard(
+    spec: OnboardingEditionSpec,
+    isSelected: Boolean,
+    isDarkPreview: Boolean,
+    accentColor: Color,
+    onClick: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(ExecutingRadii.xl))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(ExecutingRadii.xl),
+        color = if (isSelected) colors.accentSoft.copy(alpha = 0.55f) else colors.surfaceElevated,
+        border = BorderStroke(
+            width = if (isSelected) 2.dp else 1.dp,
+            color = if (isSelected) colors.accent else colors.border
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OnboardingEditionMiniPreview(
+                edition = spec.edition,
+                isDark = isDarkPreview,
+                accentColor = accentColor
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = spec.title,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = spec.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+
+                if (!spec.isUnlocked) {
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = colors.surface,
+                        border = BorderStroke(1.dp, colors.border)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(13.dp), tint = colors.textSecondary)
+                            Text("Pro", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        }
+                    }
+                } else if (isSelected) {
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = colors.accent
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.onAccent)
+                            Text("Selected", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.onAccent)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Lightweight miniature component preview representing each of the 6 Editions without
+ * mounting full Home screen graphs in the pager.
+ */
+private data class OnboardingEditionSurfaceStyle(
+    val bgTop: Color,
+    val bgBottom: Color,
+    val cardBg: Color,
+    val cardAltBg: Color,
+    val border: Color,
+    val accent: Color,
+    val onAccent: Color,
+    val accentSoft: Color,
+    val inkPrimary: Color,
+    val inkSecondary: Color,
+    val cardRadius: androidx.compose.ui.unit.Dp,
+    val headerFont: FontFamily
+)
+
+private fun onboardingEditionSurfaceStyle(
+    edition: AppEdition,
+    isDark: Boolean,
+    accentColor: Color,
+    fallback: `in`.evorez.executing.ui.theme.ExecutingColors
+): OnboardingEditionSurfaceStyle {
+    return when (edition) {
+        AppEdition.CLASSIC -> OnboardingEditionSurfaceStyle(
+            bgTop = fallback.background,
+            bgBottom = fallback.surfaceRecessed,
+            cardBg = fallback.surfaceElevated,
+            cardAltBg = fallback.surface,
+            border = fallback.border,
+            accent = accentColor,
+            onAccent = Color.White,
+            accentSoft = accentColor.copy(alpha = 0.14f),
+            inkPrimary = fallback.textPrimary,
+            inkSecondary = fallback.textSecondary,
+            cardRadius = 16.dp,
+            headerFont = FontFamily.Default
+        )
+        AppEdition.VERTEX -> OnboardingEditionSurfaceStyle(
+            bgTop = if (isDark) Color(0xFF090B0E) else Color(0xFFF2F4F8),
+            bgBottom = if (isDark) Color(0xFF0E1218) else Color(0xFFE9EDF4),
+            cardBg = if (isDark) Color(0xFF141820) else Color.White,
+            cardAltBg = if (isDark) Color(0xFF1A202B) else Color(0xFFF7F9FC),
+            border = if (isDark) Color(0xFF283142) else Color(0xFFD5DCE8),
+            accent = accentColor,
+            onAccent = Color.White,
+            accentSoft = accentColor.copy(alpha = 0.15f),
+            inkPrimary = if (isDark) Color(0xFFF4F6FA) else Color(0xFF11151E),
+            inkSecondary = if (isDark) Color(0xFF98A3B8) else Color(0xFF535E73),
+            cardRadius = 8.dp,
+            headerFont = FontFamily.Monospace
+        )
+        AppEdition.NEON -> OnboardingEditionSurfaceStyle(
+            bgTop = if (isDark) Color(0xFF060612) else Color(0xFF0E1124),
+            bgBottom = if (isDark) Color(0xFF0B0E24) else Color(0xFF141834),
+            cardBg = Color(0xFF121735),
+            cardAltBg = Color(0xFF181E42),
+            border = Color(0xFF00E5FF).copy(alpha = 0.36f),
+            accent = Color(0xFF00E5FF),
+            onAccent = Color(0xFF050814),
+            accentSoft = Color(0xFF00E5FF).copy(alpha = 0.16f),
+            inkPrimary = Color(0xFFF4F8FF),
+            inkSecondary = Color(0xFF9CA8D2),
+            cardRadius = 10.dp,
+            headerFont = FontFamily.Monospace
+        )
+        AppEdition.LUMINA -> OnboardingEditionSurfaceStyle(
+            bgTop = if (isDark) Color(0xFF0F1224) else Color(0xFFF5F1FC),
+            bgBottom = if (isDark) Color(0xFF161A33) else Color(0xFFEDE7FA),
+            cardBg = if (isDark) Color(0xFF1C213D) else Color(0xFFFFFFFF),
+            cardAltBg = if (isDark) Color(0xFF242B4D) else Color(0xFFF7F4FD),
+            border = if (isDark) Color(0xFF394170) else Color(0xFFE0D6F6),
+            accent = Color(0xFF8B5CF6),
+            onAccent = Color.White,
+            accentSoft = Color(0xFF8B5CF6).copy(alpha = 0.16f),
+            inkPrimary = if (isDark) Color(0xFFF4F2FF) else Color(0xFF1C1732),
+            inkSecondary = if (isDark) Color(0xFFB3AFD6) else Color(0xFF5F5880),
+            cardRadius = 20.dp,
+            headerFont = FontFamily.Default
+        )
+        AppEdition.MOCHI -> OnboardingEditionSurfaceStyle(
+            bgTop = if (isDark) Color(0xFF181523) else Color(0xFFFFF7F1),
+            bgBottom = if (isDark) Color(0xFF201C2F) else Color(0xFFFDF0E8),
+            cardBg = if (isDark) Color(0xFF262138) else Color.White,
+            cardAltBg = if (isDark) Color(0xFF2E2944) else Color(0xFFFFF2EA),
+            border = if (isDark) Color(0xFF3F3859) else Color(0xFFF1DDD0),
+            accent = Color(0xFFFF7A59),
+            onAccent = Color.White,
+            accentSoft = Color(0xFFFF7A59).copy(alpha = 0.17f),
+            inkPrimary = if (isDark) Color(0xFFFDF8F5) else Color(0xFF281D2B),
+            inkSecondary = if (isDark) Color(0xFFC2B7CC) else Color(0xFF6B5C70),
+            cardRadius = 22.dp,
+            headerFont = FontFamily.Default
+        )
+        AppEdition.AURA -> OnboardingEditionSurfaceStyle(
+            bgTop = if (isDark) Color(0xFF12110F) else Color(0xFFFAF6EE),
+            bgBottom = if (isDark) Color(0xFF181613) else Color(0xFFF3EDE1),
+            cardBg = if (isDark) Color(0xFF1E1C18) else Color(0xFFFFFDF9),
+            cardAltBg = if (isDark) Color(0xFF26231E) else Color(0xFFF5EFE4),
+            border = if (isDark) Color(0xFF35312A) else Color(0xFFE4DACB),
+            accent = accentColor,
+            onAccent = Color.White,
+            accentSoft = accentColor.copy(alpha = 0.14f),
+            inkPrimary = if (isDark) Color(0xFFF7F3EA) else Color(0xFF1E1B16),
+            inkSecondary = if (isDark) Color(0xFFB7AF9F) else Color(0xFF6B6256),
+            cardRadius = 14.dp,
+            headerFont = FontFamily.Serif
+        )
+    }
+}
+
+/**
+ * Lightweight miniature component preview representing each of the 6 Editions without
+ * mounting full Home screen graphs in the pager.
+ */
+@Composable
+private fun OnboardingEditionMiniPreview(
+    edition: AppEdition,
+    isDark: Boolean,
+    accentColor: Color
+) {
+    val colors = ExecutingTheme.colors
+    val style = remember(edition, isDark, accentColor, colors) {
+        onboardingEditionSurfaceStyle(edition, isDark, accentColor, colors)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(186.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Brush.verticalGradient(listOf(style.bgTop, style.bgBottom)))
+            .border(1.dp, style.accent.copy(alpha = 0.34f), RoundedCornerShape(16.dp))
+            .padding(12.dp)
+    ) {
+        when (edition) {
+            AppEdition.CLASSIC -> {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Today", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            listOf("M", "T", "W", "T").forEachIndexed { idx, d ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(if (idx == 2) style.accent else style.cardBg),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(d, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = if (idx == 2) Color.White else style.inkSecondary)
+                                }
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(style.cardBg)
+                            .border(1.dp, style.border, RoundedCornerShape(14.dp))
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                drawArc(style.accent.copy(alpha = 0.18f), 0f, 360f, false, style = Stroke(3.5.dp.toPx()))
+                                drawArc(style.accent, -90f, 240f, false, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
+                            }
+                            Text("67%", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.inkPrimary)
+                        }
+                        Column {
+                            Text("2 of 3 complete", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary)
+                            Text("Classic · Organized Flow", fontSize = 10.sp, color = style.inkSecondary)
+                        }
+                    }
+                    MiniPreviewRow(title = "Morning Walk · 15 min", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 12.dp)
+                }
+            }
+
+            AppEdition.VERTEX -> {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "EXECUTION // TODAY",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
+                            color = style.inkPrimary
+                        )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(style.accentSoft)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text("TOP 3", fontSize = 9.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = style.accent)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf("RATE" to "75%", "STREAK" to "7D").forEach { (k, v) ->
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(style.cardBg)
+                                    .border(1.dp, style.border, RoundedCornerShape(8.dp))
+                                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                            ) {
+                                Text(k, fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = style.inkSecondary)
+                                Text(v, style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold), color = style.accent)
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(style.cardBg)
+                            .border(1.dp, style.border, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(modifier = Modifier.width(3.dp).height(18.dp).background(style.accent))
+                        Text("Deep Focus Sprint", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary, modifier = Modifier.weight(1f))
+                        Text("25M", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = style.accent)
+                    }
+                }
+            }
+
+            AppEdition.NEON -> {
+                val neonMagenta = Color(0xFFFF2E93)
+                val neonLime = Color(0xFF39FF88)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("MISSION HUD", style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold), color = style.accent)
+                        Text("LVL 04 · ACTIVE", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = neonLime)
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(style.cardBg)
+                            .border(1.dp, Brush.horizontalGradient(listOf(style.accent, neonMagenta)), RoundedCornerShape(10.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("ENERGY SYNC", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = style.inkSecondary)
+                            Text("67%", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = style.accent)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Color.White.copy(alpha = 0.08f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(0.67f)
+                                    .height(6.dp)
+                                    .background(Brush.horizontalGradient(listOf(neonLime, style.accent, neonMagenta)))
+                            )
+                        }
+                    }
+                    MiniPreviewRow(title = "Night Study Block · 30m", done = false, accent = neonMagenta, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 10.dp)
+                }
+            }
+
+            AppEdition.LUMINA -> {
+                val luminaIndigo = Color(0xFF6366F1)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lumina Today", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(Brush.horizontalGradient(listOf(style.accent, luminaIndigo)))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text("Flow", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(72.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(style.cardBg)
+                                .border(1.dp, style.border, RoundedCornerShape(18.dp))
+                                .padding(8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                                    Canvas(modifier = Modifier.fillMaxSize()) {
+                                        drawArc(style.accent.copy(alpha = 0.16f), 0f, 360f, false, style = Stroke(4.dp.toPx()))
+                                        drawArc(style.accent, -90f, 250f, false, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
+                                    }
+                                    Text("70%", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.accent)
+                                }
+                                Text("Bento\nPulse", fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, color = style.inkPrimary)
+                            }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(72.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(style.cardBg)
+                                .border(1.dp, style.border, RoundedCornerShape(18.dp))
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text("NEXT UP", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.accent)
+                            Text("Deep Work", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary, maxLines = 1)
+                        }
+                    }
+                    MiniPreviewRow(title = "Hydrate · 2 / 3 glasses", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 18.dp)
+                }
+            }
+
+            AppEdition.MOCHI -> {
+                val mochiLavender = Color(0xFF9B7BFF)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hey there!", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = style.inkPrimary)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(mochiLavender.copy(alpha = 0.2f))
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        ) {
+                            Text("7d streak", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = mochiLavender)
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(style.cardBg)
+                            .border(1.dp, style.border, RoundedCornerShape(22.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("Soft Clay Progress · 2/3", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = style.inkPrimary)
+                        LinearProgressIndicator(
+                            progress = { 0.67f },
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)),
+                            color = style.accent,
+                            trackColor = style.accent.copy(alpha = 0.16f)
+                        )
+                    }
+                    MiniPreviewRow(title = "Stretch · 5 min", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 20.dp)
+                }
+            }
+
+            AppEdition.AURA -> {
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column {
+                        Text("GOOD MORNING", fontSize = 8.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, color = style.inkSecondary)
+                        Text("Today.", style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold), color = style.inkPrimary)
+                    }
+                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(style.border))
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(style.cardBg)
+                            .border(1.dp, style.border, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Read 15 minutes", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary)
+                            Text("Quiet Focus", fontSize = 9.sp, color = style.accent)
+                        }
+                        LinearProgressIndicator(
+                            progress = { 0.67f },
+                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
+                            color = style.accent,
+                            trackColor = style.border
+                        )
+                    }
+                    MiniPreviewRow(title = "Evening Reflection", done = false, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 14.dp)
                 }
             }
         }
@@ -683,140 +1999,360 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun StepThemeAndIdentityFirst(
-    userName: String,
-    onUserNameChange: (String) -> Unit,
-    selectedBase: BaseAppearance,
-    selectedAccent: AccentPalette,
-    onPickAppearance: (BaseAppearance, AccentPalette) -> Unit,
-    onContinue: () -> Unit
+private fun MiniPreviewRow(
+    title: String,
+    done: Boolean,
+    accent: Color,
+    cardBg: Color,
+    ink: Color,
+    muted: Color,
+    radius: androidx.compose.ui.unit.Dp
 ) {
-    val colors = ExecutingTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(radius))
+            .background(cardBg)
+            .padding(horizontal = 10.dp, vertical = 7.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(if (done) accent else Color.Transparent)
+                    .border(1.5.dp, accent, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (done) {
+                    Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(9.dp))
+                }
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (done) muted else ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun OnboardingPage4FirstMission(
+    selectedEdition: AppEdition,
+    selectedBase: BaseAppearance,
+    editionStyle: OnboardingEditionSurfaceStyle,
+    draftHabits: List<OnboardingStarterDraft>,
+    selectedHabitIds: List<String>,
+    isSubmitting: Boolean,
+    onboardingError: String?,
+    onDismissError: () -> Unit,
+    onToggleHabit: (String) -> Unit,
+    onRenameHabit: (String, String) -> Unit,
+    onAdjustTarget: (String, Int) -> Unit,
+    onAddCustomHabit: (String) -> Unit,
+    onStartEmpty: () -> Unit,
+    onStartExecuting: () -> Unit
+) {
+    val milestone = remember { OnboardingEngine.sevenDayMilestonePreview() }
+    val editionTitle = remember(selectedEdition) {
+        OnboardingEngine.editionCatalog().firstOrNull { it.edition == selectedEdition }?.title ?: "Classic"
+    }
+    val baseLabel = when (selectedBase) {
+        BaseAppearance.LIGHT -> "Light"
+        BaseAppearance.DARK -> "Dark"
+        BaseAppearance.AMOLED -> "AMOLED"
+        BaseAppearance.SYSTEM -> "System"
+    }
+    var editingHabitId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingText by rememberSaveable { mutableStateOf("") }
+    var showAddCustom by rememberSaveable { mutableStateOf(false) }
+    var customHabitName by rememberSaveable { mutableStateOf("") }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+                .fillMaxWidth()
+                .widthIn(max = 560.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                text = "Make it yours.",
-                style = MaterialTheme.typography.headlineMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.5).sp
-                ),
-                color = colors.textPrimary
-            )
-
-            // Theme Picker: Dark / System / Light (First step)
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                ThemeModePillCard(
-                    title = "Dark",
-                    icon = Icons.Outlined.DarkMode,
-                    previewBg = Color(0xFF0A0A0D),
-                    previewCard = Color(0xFF1A1A22),
-                    selected = selectedBase == BaseAppearance.AMOLED,
-                    accent = colors.accent,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onPickAppearance(BaseAppearance.AMOLED, selectedAccent) }
+                Text(
+                    text = "Your First Mission",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = editionStyle.accent
                 )
-                ThemeModePillCard(
-                    title = "System",
-                    icon = Icons.Outlined.Tune,
-                    previewBg = Color(0xFF232836),
-                    previewCard = Color(0xFFE5E7EB),
-                    selected = selectedBase == BaseAppearance.SYSTEM,
-                    accent = colors.accent,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onPickAppearance(BaseAppearance.SYSTEM, selectedAccent) }
-                )
-                ThemeModePillCard(
-                    title = "Light",
-                    icon = Icons.Outlined.LightMode,
-                    previewBg = Color(0xFFF8F6FC),
-                    previewCard = Color(0xFFFFFFFF),
-                    selected = selectedBase == BaseAppearance.WHITE,
-                    accent = colors.accent,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onPickAppearance(BaseAppearance.WHITE, selectedAccent) }
-                )
+                Surface(
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    color = editionStyle.accentSoft,
+                    border = BorderStroke(1.dp, editionStyle.accent.copy(alpha = 0.45f))
+                ) {
+                    Text(
+                        text = "$editionTitle · $baseLabel",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = editionStyle.accent,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
 
-            // Soft Lumina Pill Accent Strip
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(26.dp),
-                color = colors.surfaceElevated.copy(alpha = 0.85f),
-                border = BorderStroke(0.75.dp, colors.borderSubtle)
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Accent Tone",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.textPrimary
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = colors.accent.copy(alpha = 0.14f)
-                        ) {
-                            Text(
-                                text = selectedAccent.label,
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.accent,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
+            Text(
+                text = "Your journey starts today.",
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontFamily = editionStyle.headerFont,
+                    fontWeight = FontWeight.Bold
+                ),
+                color = editionStyle.inkPrimary
+            )
 
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AccentPalette.entries.chunked(5).forEach { rowAccents ->
+            Text(
+                text = "Start small. Stay consistent.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = editionStyle.inkSecondary
+            )
+
+            // 7-day milestone preview grounded in DisciplineRank.INITIATE
+            Surface(
+                shape = RoundedCornerShape(editionStyle.cardRadius),
+                color = editionStyle.accentSoft,
+                border = BorderStroke(1.dp, editionStyle.accent.copy(alpha = 0.35f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(editionStyle.accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Verified,
+                            contentDescription = null,
+                            tint = editionStyle.onAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = milestone.title,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = editionStyle.inkPrimary
+                        )
+                        Text(
+                            text = "${milestone.subtitle} · Unlocks after ${milestone.targetDays} qualifying days",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = editionStyle.inkSecondary
+                        )
+                    }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val p4Policy = ExecutingTheme.motionPolicy
+                draftHabits.forEach { draft ->
+                    val isSelected = draft.id in selectedHabitIds
+                    val isEditing = editingHabitId == draft.id
+                    val cardBg by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (isSelected) editionStyle.cardBg else editionStyle.cardAltBg,
+                        animationSpec = ExecutingMotionTokens.microSpec(p4Policy),
+                        label = "p4CardBg"
+                    )
+                    val cardBorder by androidx.compose.animation.animateColorAsState(
+                        targetValue = if (isSelected) editionStyle.accent else editionStyle.border,
+                        animationSpec = ExecutingMotionTokens.microSpec(p4Policy),
+                        label = "p4CardBorder"
+                    )
+                    val checkScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0.85f,
+                        animationSpec = ExecutingMotionTokens.pressSpring(p4Policy),
+                        label = "p4CheckScale"
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(editionStyle.cardRadius),
+                        color = cardBg,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.5.dp else 1.dp,
+                            color = cardBorder
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                rowAccents.forEach { accent ->
-                                    val swatch = Color(android.graphics.Color.parseColor(accent.hexPreview))
-                                    val active = selectedAccent == accent
-                                    val checkTint = `in`.evorez.executing.ui.theme.resolveAccentOnColor(swatch)
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .semantics {
+                                            selected = isSelected
+                                            contentDescription = "Toggle ${draft.name}"
+                                        }
+                                        .clickable(role = Role.Checkbox) { onToggleHabit(draft.id) },
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(36.dp)
+                                            .size(24.dp)
+                                            .graphicsLayer {
+                                                scaleX = checkScale
+                                                scaleY = checkScale
+                                            }
                                             .clip(CircleShape)
-                                            .background(swatch)
-                                            .border(
-                                                width = if (active) 2.5.dp else 0.75.dp,
-                                                color = if (active) colors.textPrimary else swatch.copy(alpha = 0.5f),
-                                                shape = CircleShape
-                                            )
-                                            .clickable { onPickAppearance(selectedBase, accent) },
+                                            .background(if (isSelected) editionStyle.accent else Color.Transparent)
+                                            .border(1.5.dp, if (isSelected) editionStyle.accent else editionStyle.border, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        if (active) {
+                                        if (isSelected) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = accent.label,
-                                                tint = checkTint,
-                                                modifier = Modifier.size(16.dp)
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = null,
+                                                tint = editionStyle.onAccent,
+                                                modifier = Modifier.size(14.dp)
                                             )
+                                        }
+                                    }
+                                }
+
+                                if (isEditing) {
+                                    OutlinedTextField(
+                                        value = editingText,
+                                        onValueChange = { editingText = it },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                        keyboardActions = KeyboardActions(
+                                            onDone = {
+                                                if (editingText.trim().isNotEmpty()) {
+                                                    onRenameHabit(draft.id, editingText.trim())
+                                                }
+                                                editingHabitId = null
+                                            }
+                                        ),
+                                        colors = executingTextFieldColors(),
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            if (editingText.trim().isNotEmpty()) {
+                                                onRenameHabit(draft.id, editingText.trim())
+                                            }
+                                            editingHabitId = null
+                                        },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Check, contentDescription = "Save name", tint = editionStyle.accent)
+                                    }
+                                } else {
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .clickable { onToggleHabit(draft.id) },
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = draft.name,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = editionStyle.inkPrimary
+                                        )
+                                        val targetLabel = when (draft.type) {
+                                            HabitType.DURATION -> "${draft.durationMinutes} min daily"
+                                            HabitType.NUMERICAL -> "${draft.targetValue.toInt()} ${draft.unit} daily".trim()
+                                            else -> "${draft.category} · Daily"
+                                        }
+                                        Text(
+                                            text = targetLabel,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = editionStyle.inkSecondary
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            editingHabitId = draft.id
+                                            editingText = draft.name
+                                        },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Edit habit name",
+                                            tint = editionStyle.inkSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if ((draft.type == HabitType.DURATION || draft.type == HabitType.NUMERICAL) && isSelected && !isEditing) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    Text(
+                                        text = "Target:",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = editionStyle.inkSecondary
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    IconButton(
+                                        onClick = { onAdjustTarget(draft.id, -1) },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(editionStyle.cardAltBg),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Outlined.Remove, contentDescription = "Decrease target", tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                    Text(
+                                        text = if (draft.type == HabitType.DURATION) "${draft.durationMinutes} min" else "${draft.targetValue.toInt()} ${draft.unit}",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = editionStyle.inkPrimary
+                                    )
+                                    IconButton(
+                                        onClick = { onAdjustTarget(draft.id, 1) },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(editionStyle.cardAltBg),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Outlined.Add, contentDescription = "Increase target", tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -826,988 +2362,205 @@ private fun StepThemeAndIdentityFirst(
                 }
             }
 
-            // Pill-shaped Name Input
-            OutlinedTextField(
-                value = userName,
-                onValueChange = onUserNameChange,
-                label = { Text("Your name (optional)") },
-                placeholder = { Text("Shown on your Home greeting") },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Person,
-                        contentDescription = null,
-                        tint = colors.textSecondary
-                    )
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(999.dp),
-                modifier = Modifier.fillMaxWidth(),
-                colors = executingTextFieldColors()
-            )
-        }
-
-        Column(modifier = Modifier.padding(vertical = 16.dp)) {
-            Button(
-                onClick = onContinue,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
-            ) {
-                Text(
-                    text = "Continue",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ThemeModePillCard(
-    title: String,
-    icon: ImageVector,
-    previewBg: Color,
-    previewCard: Color,
-    selected: Boolean,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val cardScale by animateFloatAsState(
-        targetValue = if (selected) 1.015f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-        label = "theme_pill_scale"
-    )
-    val bgCol by animateColorAsState(
-        targetValue = if (selected) {
-            if (colors.isDark) colors.surfaceElevated else colors.accent.copy(alpha = 0.09f)
-        } else {
-            colors.surfaceElevated.copy(alpha = 0.75f)
-        },
-        animationSpec = tween(220),
-        label = "theme_pill_bg"
-    )
-    val borderCol by animateColorAsState(
-        targetValue = if (selected) accent.copy(alpha = 0.55f) else colors.borderSubtle.copy(alpha = 0.55f),
-        animationSpec = tween(220),
-        label = "theme_pill_border"
-    )
-    Surface(
-        modifier = modifier
-            .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
-        color = bgCol,
-        border = BorderStroke(
-            width = if (selected) 1.2.dp else 0.65.dp,
-            color = borderCol
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(42.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(previewBg)
-                    .border(0.5.dp, colors.borderSubtle, RoundedCornerShape(16.dp))
-                    .padding(7.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.55f)
-                            .height(5.dp)
-                            .clip(CircleShape)
-                            .background(accent)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(14.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(previewCard)
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (selected) colors.accent else colors.textSecondary,
-                    modifier = Modifier.size(15.dp)
-                )
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = if (selected) colors.accent else colors.textPrimary
-                )
-            }
-        }
-    }
-}
-
-private data class CalibrationOption(
-    val title: String,
-    val subtitle: String,
-    val icon: ImageVector
-)
-
-@Composable
-private fun StepFocusAreas(
-    selected: List<String>,
-    onToggle: (String) -> Unit,
-    onContinue: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val options = listOf(
-        CalibrationOption("Fitness & Health", "", Icons.Outlined.FitnessCenter),
-        CalibrationOption("Discipline & Routines", "", Icons.Outlined.Bolt),
-        CalibrationOption("Mindset & Focus", "", Icons.Outlined.SelfImprovement),
-        CalibrationOption("Productivity", "", Icons.Outlined.WorkOutline),
-        CalibrationOption("Quit a Bad Habit", "", Icons.Outlined.Block)
-    )
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "What matters most?",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 30.sp
-                ),
-                color = colors.textPrimary
-            )
-            Spacer(Modifier.height(4.dp))
-
-            options.forEach { option ->
-                LuminaPillOptionCard(
-                    icon = option.icon,
-                    title = option.title,
-                    selected = option.title in selected,
-                    onClick = { onToggle(option.title) }
-                )
-            }
-        }
-
-        Column(modifier = Modifier.padding(vertical = 16.dp)) {
-            Button(
-                onClick = onContinue,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
-            ) {
-                Text(
-                    text = if (selected.isEmpty()) "Continue" else "Continue (${selected.size})",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepSingleChoice(
-    title: String,
-    options: List<CalibrationOption>,
-    selected: String,
-    onPick: (String) -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineSmall.copy(
-                fontWeight = FontWeight.ExtraBold,
-                lineHeight = 30.sp
-            ),
-            color = colors.textPrimary
-        )
-        Spacer(Modifier.height(4.dp))
-
-        options.forEach { option ->
-            LuminaPillOptionCard(
-                icon = option.icon,
-                title = option.title,
-                selected = selected == option.title,
-                onClick = { onPick(option.title) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun LuminaPillOptionCard(
-    icon: ImageVector,
-    title: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val cardScale by animateFloatAsState(
-        targetValue = if (selected) 1.012f else 1f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-        label = "pill_scale"
-    )
-    val cardBg by animateColorAsState(
-        targetValue = if (selected) colors.accent.copy(alpha = 0.11f) else colors.surfaceElevated.copy(alpha = 0.72f),
-        animationSpec = tween(220),
-        label = "pill_bg"
-    )
-    val borderCol by animateColorAsState(
-        targetValue = if (selected) colors.accent.copy(alpha = 0.34f) else Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.75f),
-        animationSpec = tween(220),
-        label = "pill_border"
-    )
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(24.dp),
-        color = cardBg,
-        border = BorderStroke(
-            width = if (selected) 1.dp else 0.55.dp,
-            color = borderCol
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) colors.accent.copy(alpha = 0.16f) else colors.surfaceMuted.copy(alpha = 0.75f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (selected) colors.accent else colors.textSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textPrimary,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) colors.accent else Color.Transparent)
-                    .border(
-                        width = if (selected) 0.dp else 1.dp,
-                        color = if (selected) Color.Transparent else colors.border.copy(alpha = 0.55f),
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = colors.onAccent,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepChooseHabits(
-    developPresets: List<OnboardingHabitPreset>,
-    quitPresets: List<OnboardingHabitPreset>,
-    customPresets: List<OnboardingHabitPreset>,
-    selectedIds: List<String>,
-    customHabitDraft: String,
-    onCustomDraftChange: (String) -> Unit,
-    onAddCustomHabit: () -> Unit,
-    onToggleHabit: (String) -> Unit,
-    onContinue: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    Column(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 22.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = "Pick daily habits",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 30.sp
-                ),
-                color = colors.textPrimary
-            )
-
-            Spacer(Modifier.height(4.dp))
-            (developPresets + customPresets).forEach { preset ->
-                LuminaHabitPillRow(
-                    preset = preset,
-                    selected = preset.id in selectedIds,
-                    onClick = { onToggleHabit(preset.id) }
-                )
-            }
-
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Avoid & Reset",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = colors.textSecondary,
-                modifier = Modifier.padding(start = 6.dp)
-            )
-            quitPresets.forEach { preset ->
-                LuminaHabitPillRow(
-                    preset = preset,
-                    selected = preset.id in selectedIds,
-                    onClick = { onToggleHabit(preset.id) }
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = customHabitDraft,
-                    onValueChange = onCustomDraftChange,
-                    placeholder = { Text("Add a custom habit...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier.weight(1f),
-                    colors = executingTextFieldColors()
-                )
+            if (showAddCustom) {
                 Surface(
-                    shape = CircleShape,
-                    color = colors.accent,
-                    modifier = Modifier
-                        .size(50.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onAddCustomHabit)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = "Add habit",
-                            tint = colors.onAccent
-                        )
-                    }
-                }
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = colors.surfaceElevated.copy(alpha = 0.85f),
-                border = BorderStroke(0.75.dp, colors.borderSubtle)
-            ) {
-                Text(
-                    text = "${selectedIds.size} selected",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.textPrimary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                )
-            }
-            Button(
-                onClick = onContinue,
-                modifier = Modifier.height(50.dp),
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
-            ) {
-                Text(
-                    text = "Continue",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                )
-                Spacer(Modifier.width(6.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LuminaHabitPillRow(
-    preset: OnboardingHabitPreset,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val rowBg = if (selected) {
-        colors.surfaceElevated.copy(alpha = 0.96f)
-    } else {
-        colors.surfaceElevated.copy(alpha = 0.62f)
-    }
-    val borderColor = if (selected) preset.badgeColor.copy(alpha = 0.85f) else colors.borderSubtle
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
-        color = rowBg,
-        border = BorderStroke(if (selected) 1.4.dp else 0.75.dp, borderColor)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(preset.badgeColor.copy(alpha = if (colors.isDark) 0.18f else 0.20f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(
-                        id = fluentHabitIconRes(preset.iconKey, preset.category, preset.name)
-                    ),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = preset.name,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = preset.subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.textSecondary,
-                    maxLines = 1
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(if (selected) preset.badgeColor else Color.Transparent)
-                    .border(
-                        width = if (selected) 0.dp else 1.25.dp,
-                        color = if (selected) Color.Transparent else colors.border,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = preset.badgeInk,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepPlanReady(
-    userName: String,
-    selectedBase: BaseAppearance,
-    blocker: String,
-    consistency: String,
-    selectedHabitCount: Int,
-    onContinue: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val firstPoint = when {
-        blocker.contains("schedule", ignoreCase = true) -> "2-second check-ins built for busy days"
-        blocker.contains("forgetting", ignoreCase = true) -> "Calm reminder chimes keep daily cues clear"
-        blocker.contains("progress", ignoreCase = true) -> "Live completion rings & streak heatmaps"
-        else -> "Clean, friction-free daily tracking"
-    }
-    val secondPoint = if (consistency.contains("Already", ignoreCase = true)) {
-        "Deep focus blocks & daily routines unlocked"
-    } else {
-        "Visual streak momentum that rewards showing up"
-    }
-    val thirdPoint = if (selectedHabitCount > 0) {
-        "$selectedHabitCount starter habit${if (selectedHabitCount == 1) "" else "s"} ready in your workspace"
-    } else {
-        "Clean workspace ready for your first habit"
-    }
-
-    val themeLabel = when (selectedBase) {
-        BaseAppearance.AMOLED -> "Dark"
-        BaseAppearance.WHITE -> "Light"
-        BaseAppearance.SYSTEM -> "System"
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Spacer(Modifier.height(8.dp))
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = colors.surfaceElevated.copy(alpha = 0.88f),
-                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = if (userName.isNotBlank()) "${userName.trim()}'s Setup" else "Your Setup is Ready",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = colors.textPrimary
-                        )
-                        Text(
-                            text = "$themeLabel · $selectedHabitCount starter habit${if (selectedHabitCount == 1) "" else "s"}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.accent
-                        )
-                    }
-                }
-            }
-
-            PlanBenefitPill(icon = Icons.Outlined.Bolt, text = firstPoint, accent = colors.accent)
-            PlanBenefitPill(icon = Icons.Outlined.LocalFireDepartment, text = secondPoint, accent = colors.accent)
-            PlanBenefitPill(icon = Icons.Outlined.ShowChart, text = thirdPoint, accent = colors.accent)
-        }
-
-        Column(modifier = Modifier.padding(vertical = 16.dp)) {
-            Button(
-                onClick = onContinue,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp),
-                shape = RoundedCornerShape(999.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
-            ) {
-                Text(
-                    text = "Continue",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlanBenefitPill(
-    icon: ImageVector,
-    text: String,
-    accent: Color
-) {
-    val colors = ExecutingTheme.colors
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(999.dp),
-        color = colors.surfaceElevated.copy(alpha = 0.85f),
-        border = BorderStroke(0.75.dp, colors.borderSubtle)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.14f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textPrimary
-            )
-        }
-    }
-}
-
-@Composable
-private fun StepTrustAndReminders(
-    onEnableReminders: () -> Unit,
-    onNotNow: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Spacer(Modifier.height(8.dp))
-
-            // 4.7 Rating Pill Card with clean EXECUTING tagline
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                color = colors.surfaceElevated.copy(alpha = 0.88f),
-                border = BorderStroke(0.75.dp, colors.borderSubtle)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    shape = RoundedCornerShape(editionStyle.cardRadius),
+                    color = editionStyle.cardBg,
+                    border = BorderStroke(1.dp, editionStyle.border)
                 ) {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        repeat(5) {
-                            Icon(
-                                imageVector = Icons.Rounded.Star,
-                                contentDescription = null,
-                                tint = Color(0xFFF59E0B),
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "4.7",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = colors.textPrimary
+                        OutlinedTextField(
+                            value = customHabitName,
+                            onValueChange = { customHabitName = it },
+                            placeholder = { Text("e.g., Morning Mobility") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    if (customHabitName.trim().isNotEmpty()) {
+                                        onAddCustomHabit(customHabitName)
+                                        customHabitName = ""
+                                        showAddCustom = false
+                                    }
+                                }
+                            ),
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.weight(1f)
                         )
+                        Button(
+                            onClick = {
+                                onAddCustomHabit(customHabitName)
+                                customHabitName = ""
+                                showAddCustom = false
+                            },
+                            enabled = customHabitName.trim().isNotEmpty(),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            colors = ButtonDefaults.buttonColors(containerColor = editionStyle.accent, contentColor = editionStyle.onAccent)
+                        ) {
+                            Text("Add")
+                        }
                     }
-                    Text(
-                        text = "Built for consistent daily action",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textPrimary,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = executingWordmark("Quiet clarity for habits, focus, and daily momentum."),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                        textAlign = TextAlign.Center
-                    )
                 }
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent.copy(alpha = 0.14f))
-                    .border(1.dp, colors.accent.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.NotificationsActive,
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(30.dp)
-                )
-            }
-
-            Text(
-                text = "Stay on track",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.ExtraBold
-                ),
-                color = colors.textPrimary,
-                textAlign = TextAlign.Center
-            )
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(999.dp),
-                color = colors.surfaceElevated.copy(alpha = 0.88f),
-                border = BorderStroke(0.75.dp, colors.borderSubtle)
-            ) {
-                Row(
+            } else {
+                OutlinedButton(
+                    onClick = { showAddCustom = true },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    border = BorderStroke(1.dp, editionStyle.border),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = editionStyle.inkPrimary)
                 ) {
-                    Box(
+                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add Custom Habit")
+                }
+            }
+
+            if (onboardingError != null) {
+                Surface(
+                    shape = RoundedCornerShape(editionStyle.cardRadius),
+                    color = CrimsonDeep.copy(alpha = 0.25f),
+                    border = BorderStroke(1.dp, CrimsonGlow.copy(alpha = 0.55f))
+                ) {
+                    Row(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent.copy(alpha = 0.16f)),
-                        contentAlignment = Alignment.Center
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "E",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = colors.accent
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text(
-                            text = executingWordmark("EXECUTING"),
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = colors.accent
-                        )
-                        Text(
-                            text = "2 tasks left today—finish strong.",
+                            text = onboardingError,
                             style = MaterialTheme.typography.bodySmall,
-                            color = colors.textPrimary
+                            color = editionStyle.inkPrimary,
+                            modifier = Modifier.weight(1f)
                         )
+                        IconButton(onClick = onDismissError, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss error", tint = editionStyle.inkPrimary)
+                        }
                     }
                 }
             }
-        }
 
-        Column(
-            modifier = Modifier.padding(vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+            Spacer(modifier = Modifier.height(4.dp))
+
             Button(
-                onClick = onEnableReminders,
+                onClick = onStartExecuting,
+                enabled = !isSubmitting,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
+                    containerColor = editionStyle.accent,
+                    contentColor = editionStyle.onAccent
                 )
             ) {
                 Text(
-                    text = "Enable Notifications",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                    text = if (isSubmitting) "Starting…" else "Start Executing",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+
+            TextButton(
+                onClick = onStartEmpty,
+                enabled = !isSubmitting,
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .heightIn(min = 48.dp)
+            ) {
+                Text(
+                    text = "Start without adding habits",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = editionStyle.inkSecondary
                 )
             }
-            TextButton(onClick = onNotNow) {
+        }
+    }
+}
+
+@Composable
+private fun OnboardingBackupConfirmDialog(
+    preview: BackupPreview,
+    isBusy: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val dateLabel = remember(preview.exportedAtMillis) {
+        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(preview.exportedAtMillis))
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!isBusy) onDismiss() },
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(ExecutingRadii.lg),
+        title = {
+            Text(
+                text = if (preview.isEncryptedPortable) "Restore Encrypted Backup" else "Restore Backup",
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.textPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Not now",
-                    style = MaterialTheme.typography.labelLarge,
+                    text = "Exported: $dateLabel",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                Text(
+                    text = "${preview.habitCount} habits · ${preview.taskCount} tasks · ${preview.habitLogCount} logs · ${preview.journalCount} journal entries",
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = "Your restored settings and edition will be preserved, and you'll land straight on your Home dashboard.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun OnboardingHabitFlowStrip(
-    accent: Color,
-    softViolet: Color,
-    reduceMotion: Boolean
-) {
-    val colors = ExecutingTheme.colors
-    var activeIdx by remember { mutableIntStateOf(0) }
-    LaunchedEffect(reduceMotion) {
-        if (reduceMotion) return@LaunchedEffect
-        while (true) {
-            delay(1300L)
-            activeIdx = (activeIdx + 1) % 3
-        }
-    }
-    val pills = listOf(
-        "Hydrate" to Icons.Outlined.WaterDrop,
-        "Read" to Icons.Outlined.AutoStories,
-        "Focus" to Icons.Outlined.Bolt
-    )
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        pills.forEachIndexed { idx, (label, icon) ->
-            val checked = idx <= activeIdx
-            val pillScale by animateFloatAsState(
-                targetValue = if (idx == activeIdx && !reduceMotion) 1.03f else 1f,
-                animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
-                label = "flow_pill_scale_$idx"
-            )
-            val pillBg by animateColorAsState(
-                targetValue = if (checked) {
-                    accent.copy(alpha = if (colors.isDark) 0.16f else 0.12f)
-                } else {
-                    colors.surfaceElevated.copy(alpha = if (colors.isDark) 0.58f else 0.78f)
-                },
-                animationSpec = tween(360, easing = FastOutSlowInEasing),
-                label = "flow_pill_bg_$idx"
-            )
-            val dotBg by animateColorAsState(
-                targetValue = if (checked) accent else softViolet.copy(alpha = 0.16f),
-                animationSpec = tween(320),
-                label = "flow_dot_bg_$idx"
-            )
-            Surface(
-                modifier = Modifier
-                    .weight(1f)
-                    .graphicsLayer { scaleX = pillScale; scaleY = pillScale },
-                shape = RoundedCornerShape(999.dp),
-                color = pillBg,
-                shadowElevation = if (checked && !colors.isDark) 2.dp else 0.dp,
-                border = BorderStroke(
-                    width = 0.5.dp,
-                    color = if (checked) {
-                        Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.85f)
-                    } else {
-                        Color.White.copy(alpha = if (colors.isDark) 0.08f else 0.65f)
-                    }
-                )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = !isBusy,
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clip(CircleShape)
-                            .background(dotBg),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = if (checked) Icons.Rounded.Check else icon,
-                            contentDescription = null,
-                            tint = if (checked) colors.onAccent else softViolet,
-                            modifier = Modifier.size(11.dp)
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = if (checked) colors.textPrimary else colors.textSecondary,
-                        maxLines = 1
-                    )
-                }
+                Text(if (isBusy) "Restoring…" else "Restore & Continue")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isBusy) {
+                Text("Cancel", color = colors.textSecondary)
             }
         }
-    }
+    )
+}
+
+private fun accentPreviewColor(accent: AccentPalette): Color {
+    return runCatching { Color(android.graphics.Color.parseColor(accent.hexPreview)) }
+        .getOrElse { CrimsonPrimary }
+}
+
+private fun priorityIcon(area: OnboardingPriorityArea): ImageVector = when (area) {
+    OnboardingPriorityArea.HEALTH_FITNESS -> Icons.Outlined.FitnessCenter
+    OnboardingPriorityArea.FOCUS_PRODUCTIVITY -> Icons.Outlined.CenterFocusStrong
+    OnboardingPriorityArea.STUDY_LEARNING -> Icons.Outlined.AutoStories
+    OnboardingPriorityArea.DISCIPLINE -> Icons.Outlined.Shield
+    OnboardingPriorityArea.SLEEP_RECOVERY -> Icons.Outlined.Bedtime
+    OnboardingPriorityArea.CAREER_GROWTH -> Icons.Outlined.TrendingUp
+    OnboardingPriorityArea.PERSONAL_DEVELOPMENT -> Icons.Outlined.Bolt
+    OnboardingPriorityArea.MENTAL_WELLBEING -> Icons.Outlined.SelfImprovement
 }

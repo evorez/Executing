@@ -189,10 +189,11 @@ data class UniversalWidgetBoardData(
     val journalEntries: List<JournalEntryEntity> = emptyList(),
     val goals: List<GoalEntity> = emptyList(),
     val rankingState: DisciplineRankingState? = null,
-    val today: LocalDate = LocalDate.now()
+    val today: LocalDate = LocalDate.now(),
+    val precomputedMetrics: ComputedBoardMetrics? = null
 )
 
-internal data class ComputedBoardMetrics(
+data class ComputedBoardMetrics(
     val today: LocalDate,
     val todayIso: String,
     val todayLogsMap: Map<Long, HabitLogEntity>,
@@ -232,6 +233,7 @@ internal data class WidgetSurfaceTokens(
 
 @Composable
 internal fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBoardMetrics {
+    data.precomputedMetrics?.let { return it }
     val today = rememberCurrentLocalDate()
     val todayIso = remember(today) { today.toString() }
     val logsByDate = remember(data.allLogs) { data.allLogs.groupBy { it.dateIso } }
@@ -501,9 +503,10 @@ fun UniversalWidgetBoardSection(
     modifier: Modifier = Modifier
 ) {
     val session = LocalUniversalWidgetSession.current
-    val isSessionEditingHere = session != null && session.isEditing && session.editingEdition == hostEdition
+    val canCustomizeWidgets = WidgetCustomizationPolicy.isCustomizationEnabled(data.settings)
+    val isSessionEditingHere = canCustomizeWidgets && session != null && session.isEditing && session.editingEdition == hostEdition
     val activeLayout = if (isSessionEditingHere) session!!.draftLayout else layout
-    val effectiveEditMode = isSessionEditingHere || editMode
+    val effectiveEditMode = canCustomizeWidgets && (isSessionEditingHere || editMode)
 
     val responsiveMaxColumns = if (LocalConfiguration.current.screenWidthDp < 340) 1 else 2
     val slotItems = remember(activeLayout, placement, responsiveMaxColumns) {
@@ -512,18 +515,13 @@ fun UniversalWidgetBoardSection(
             availableColumns = responsiveMaxColumns
         )
     }
-    val hasUserSetWidgets = remember(
-        data.settings.universalWidgetLayoutsJson,
-        data.settings.mochiWidgetLayoutJson,
-        hostEdition
-    ) {
-        UniversalWidgetLayoutStore.hasUserSetWidgetsForEdition(data.settings, hostEdition)
-    }
-    val isAuraCoreHome = hostEdition == AppEdition.AURA && placement == UniversalWidgetPlacement.HOME_BOTTOM
 
-    // Hide empty secondary slots during normal usage — zero clutter, zero repeated Done buttons
+    // Hide empty slots whenever customization is disabled or slot is secondary — zero clutter, zero extra listeners
     if (!effectiveEditMode && slotItems.isEmpty()) {
-        val shouldShowEmptyTarget = showHeaderWhenEmpty && (data.settings.widgetCustomizationEnabled || isAuraCoreHome || hasUserSetWidgets)
+        val shouldShowEmptyTarget = WidgetCustomizationPolicy.shouldShowEmptySlotTarget(
+            settings = data.settings,
+            showHeaderWhenEmpty = showHeaderWhenEmpty
+        )
         if (!shouldShowEmptyTarget) return
     }
 
@@ -550,50 +548,64 @@ fun UniversalWidgetBoardSection(
     val latestOnUpdate by rememberUpdatedState(onUpdateLayout)
 
     val triggerEnterEdit: () -> Unit = {
-        haptics.buttonPress()
-        if (session != null) {
-            session.enterEdit(hostEdition, layout, placement)
-        } else if (!data.settings.widgetLayoutLocked) {
-            onEnterEditMode()
+        if (canCustomizeWidgets) {
+            haptics.buttonPress()
+            if (session != null) {
+                session.enterEdit(hostEdition, layout, placement)
+            } else {
+                onEnterEditMode()
+            }
         }
     }
 
     val commitEditChange: (List<UniversalWidgetInstance>) -> Unit = { next ->
-        if (session != null && session.isEditing && session.editingEdition == hostEdition) {
-            session.applyChange(next)
-        } else {
-            latestOnUpdate(next)
+        if (canCustomizeWidgets) {
+            if (session != null && session.isEditing && session.editingEdition == hostEdition) {
+                session.applyChange(next)
+            } else {
+                latestOnUpdate(next)
+            }
         }
     }
 
     val openGalleryHere: () -> Unit = {
-        haptics.buttonPress()
-        if (session != null) {
-            session.openGallery(hostEdition, placement)
-        } else if (onOpenGalleryForPlacement != null) {
-            onOpenGalleryForPlacement(placement)
-        } else {
-            onOpenGallery()
+        if (canCustomizeWidgets) {
+            haptics.buttonPress()
+            if (session != null) {
+                session.openGallery(hostEdition, placement)
+            } else if (onOpenGalleryForPlacement != null) {
+                onOpenGalleryForPlacement(placement)
+            } else {
+                onOpenGallery()
+            }
         }
     }
 
     val openReplaceHere: (String) -> Unit = { widgetId ->
-        haptics.buttonPress()
-        if (session != null) {
-            session.openGallery(hostEdition, placement, replacingWidgetId = widgetId)
-        } else {
-            onReplaceWidget?.invoke(widgetId, placement)
+        if (canCustomizeWidgets) {
+            haptics.buttonPress()
+            if (session != null) {
+                session.openGallery(hostEdition, placement, replacingWidgetId = widgetId)
+            } else {
+                onReplaceWidget?.invoke(widgetId, placement)
+            }
         }
     }
 
-    LaunchedEffect(slotItems) {
+    LaunchedEffect(canCustomizeWidgets, slotItems) {
+        if (!canCustomizeWidgets) {
+            if (slotBounds.isNotEmpty()) slotBounds.clear()
+            draggingId = null
+            preDragLayoutSnapshot = null
+            return@LaunchedEffect
+        }
         val activeIds = slotItems.map { it.id }.toSet()
         slotBounds.keys.filter { it !in activeIds }.forEach { slotBounds.remove(it) }
     }
 
     // Automatic smooth edge scrolling while dragging
-    LaunchedEffect(draggingId, lazyListState) {
-        if (draggingId == null || lazyListState == null) return@LaunchedEffect
+    LaunchedEffect(canCustomizeWidgets, draggingId, lazyListState) {
+        if (!canCustomizeWidgets || draggingId == null || lazyListState == null) return@LaunchedEffect
         val edgePx = with(density) { 120.dp.toPx() }
         while (draggingId != null) {
             val y = dragPointerRoot.y
@@ -659,20 +671,26 @@ fun UniversalWidgetBoardSection(
         modifier = modifier
             .fillMaxWidth()
             .graphicsLayer { clip = false }
-            .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(
-                        label = if (effectiveEditMode) "Finish editing widgets" else "Edit widgets"
-                    ) {
-                        if (effectiveEditMode) {
-                            session?.commitAndExit() ?: onExitEditMode()
-                        } else {
-                            triggerEnterEdit()
-                        }
-                        true
+            .then(
+                if (canCustomizeWidgets) {
+                    Modifier.semantics {
+                        customActions = listOf(
+                            CustomAccessibilityAction(
+                                label = if (effectiveEditMode) "Finish editing widgets" else "Edit widgets"
+                            ) {
+                                if (effectiveEditMode) {
+                                    session?.commitAndExit() ?: onExitEditMode()
+                                } else {
+                                    triggerEnterEdit()
+                                }
+                                true
+                            }
+                        )
                     }
-                )
-            },
+                } else {
+                    Modifier
+                }
+            ),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // Edit-only slim slot header (hidden completely during normal usage!)
@@ -709,11 +727,17 @@ fun UniversalWidgetBoardSection(
                 border = BorderStroke(1.dp, if (effectiveEditMode) hostTokens.accent.copy(alpha = 0.5f) else hostTokens.border),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = {
-                            if (effectiveEditMode) openGalleryHere()
-                        },
-                        onLongClick = { triggerEnterEdit() }
+                    .then(
+                        if (canCustomizeWidgets) {
+                            Modifier.combinedClickable(
+                                onClick = {
+                                    if (effectiveEditMode) openGalleryHere()
+                                },
+                                onLongClick = { triggerEnterEdit() }
+                            )
+                        } else {
+                            Modifier
+                        }
                     )
             ) {
                 Row(
@@ -757,16 +781,28 @@ fun UniversalWidgetBoardSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .graphicsLayer { clip = false }
-                .onGloballyPositioned {
-                    boardOriginInRoot = it.positionInRoot()
-                    boardSizePx = it.size
-                }
+                .then(
+                    if (canCustomizeWidgets) {
+                        Modifier.onGloballyPositioned {
+                            boardOriginInRoot = it.positionInRoot()
+                            boardSizePx = it.size
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .animateContentSize(
-                        animationSpec = if (resolved.reducedMotion) tween(0) else spring(dampingRatio = 0.85f, stiffness = 420f)
+                    .then(
+                        if (canCustomizeWidgets) {
+                            Modifier.animateContentSize(
+                                animationSpec = if (resolved.reducedMotion) tween(0) else spring(dampingRatio = 0.85f, stiffness = 420f)
+                            )
+                        } else {
+                            Modifier
+                        }
                     )
                     .graphicsLayer { clip = false },
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -811,91 +847,102 @@ fun UniversalWidgetBoardSection(
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .onGloballyPositioned { coords ->
-                                            slotBounds[widget.id] = coords.boundsInRoot()
-                                        }
+                                        .then(
+                                            if (canCustomizeWidgets) {
+                                                Modifier.onGloballyPositioned { coords ->
+                                                    slotBounds[widget.id] = coords.boundsInRoot()
+                                                }
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                         .graphicsLayer {
                                             rotationZ = jiggleDeg
                                             clip = false
                                         }
-                                        .pointerInput(widget.id, effectiveEditMode, slotItems.size, data.settings.widgetLayoutLocked) {
-                                            if (data.settings.widgetLayoutLocked) return@pointerInput
-                                            if (effectiveEditMode) {
-                                                detectDragGestures(
-                                                    onDragStart = { startOffset ->
-                                                        val bounds = slotBounds[widget.id]
-                                                        preDragLayoutSnapshot = latestLayout
-                                                        draggingId = widget.id
-                                                        dragTouchOffsetInCard = startOffset
-                                                        draggedCardSizePx = size
-                                                        dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
-                                                        haptics.buttonPress()
-                                                    },
-                                                    onDragEnd = {
-                                                        val snap = preDragLayoutSnapshot
-                                                        if (snap != null && session != null && session.isEditing) {
-                                                            session.commitLiveReorder(snap)
-                                                        }
-                                                        preDragLayoutSnapshot = null
-                                                        draggingId = null
-                                                    },
-                                                    onDragCancel = {
-                                                        val snap = preDragLayoutSnapshot
-                                                        if (snap != null) {
-                                                            if (session != null && session.isEditing) {
-                                                                session.cancelLiveReorder(snap)
-                                                            } else {
-                                                                latestOnUpdate(snap)
+                                        .then(
+                                            if (canCustomizeWidgets) {
+                                                Modifier.pointerInput(widget.id, effectiveEditMode, slotItems.size) {
+                                                    if (effectiveEditMode) {
+                                                        detectDragGestures(
+                                                            onDragStart = { startOffset ->
+                                                                val bounds = slotBounds[widget.id]
+                                                                preDragLayoutSnapshot = latestLayout
+                                                                draggingId = widget.id
+                                                                dragTouchOffsetInCard = startOffset
+                                                                draggedCardSizePx = size
+                                                                dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
+                                                                haptics.buttonPress()
+                                                            },
+                                                            onDragEnd = {
+                                                                val snap = preDragLayoutSnapshot
+                                                                if (snap != null && session != null && session.isEditing) {
+                                                                    session.commitLiveReorder(snap)
+                                                                }
+                                                                preDragLayoutSnapshot = null
+                                                                draggingId = null
+                                                            },
+                                                            onDragCancel = {
+                                                                val snap = preDragLayoutSnapshot
+                                                                if (snap != null) {
+                                                                    if (session != null && session.isEditing) {
+                                                                        session.cancelLiveReorder(snap)
+                                                                    } else {
+                                                                        latestOnUpdate(snap)
+                                                                    }
+                                                                }
+                                                                preDragLayoutSnapshot = null
+                                                                draggingId = null
+                                                            },
+                                                            onDrag = { change, dragAmount ->
+                                                                change.consume()
+                                                                dragPointerRoot += dragAmount
+                                                                tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
                                                             }
-                                                        }
-                                                        preDragLayoutSnapshot = null
-                                                        draggingId = null
-                                                    },
-                                                    onDrag = { change, dragAmount ->
-                                                        change.consume()
-                                                        dragPointerRoot += dragAmount
-                                                        tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
+                                                        )
+                                                    } else {
+                                                        detectDragGesturesAfterLongPress(
+                                                            onDragStart = { startOffset ->
+                                                                val bounds = slotBounds[widget.id]
+                                                                triggerEnterEdit()
+                                                                preDragLayoutSnapshot = latestLayout
+                                                                draggingId = widget.id
+                                                                dragTouchOffsetInCard = startOffset
+                                                                draggedCardSizePx = size
+                                                                dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
+                                                            },
+                                                            onDragEnd = {
+                                                                val snap = preDragLayoutSnapshot
+                                                                if (snap != null && session != null && session.isEditing) {
+                                                                    session.commitLiveReorder(snap)
+                                                                }
+                                                                preDragLayoutSnapshot = null
+                                                                draggingId = null
+                                                            },
+                                                            onDragCancel = {
+                                                                val snap = preDragLayoutSnapshot
+                                                                if (snap != null) {
+                                                                    if (session != null && session.isEditing) {
+                                                                        session.cancelLiveReorder(snap)
+                                                                    } else {
+                                                                        latestOnUpdate(snap)
+                                                                    }
+                                                                }
+                                                                preDragLayoutSnapshot = null
+                                                                draggingId = null
+                                                            },
+                                                            onDrag = { change, dragAmount ->
+                                                                change.consume()
+                                                                dragPointerRoot += dragAmount
+                                                                tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
+                                                            }
+                                                        )
                                                     }
-                                                )
+                                                }
                                             } else {
-                                                detectDragGesturesAfterLongPress(
-                                                    onDragStart = { startOffset ->
-                                                        val bounds = slotBounds[widget.id]
-                                                        triggerEnterEdit()
-                                                        preDragLayoutSnapshot = latestLayout
-                                                        draggingId = widget.id
-                                                        dragTouchOffsetInCard = startOffset
-                                                        draggedCardSizePx = size
-                                                        dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
-                                                    },
-                                                    onDragEnd = {
-                                                        val snap = preDragLayoutSnapshot
-                                                        if (snap != null && session != null && session.isEditing) {
-                                                            session.commitLiveReorder(snap)
-                                                        }
-                                                        preDragLayoutSnapshot = null
-                                                        draggingId = null
-                                                    },
-                                                    onDragCancel = {
-                                                        val snap = preDragLayoutSnapshot
-                                                        if (snap != null) {
-                                                            if (session != null && session.isEditing) {
-                                                                session.cancelLiveReorder(snap)
-                                                            } else {
-                                                                latestOnUpdate(snap)
-                                                            }
-                                                        }
-                                                        preDragLayoutSnapshot = null
-                                                        draggingId = null
-                                                    },
-                                                    onDrag = { change, dragAmount ->
-                                                        change.consume()
-                                                        dragPointerRoot += dragAmount
-                                                        tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
-                                                    }
-                                                )
+                                                Modifier
                                             }
-                                        }
+                                        )
                                 ) {
                                     if (isBeingDragged) {
                                         // Live dashed destination placeholder

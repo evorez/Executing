@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.vertex
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,11 +28,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,12 +47,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,7 +84,10 @@ import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.components.submitHabitEditorSave
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 private enum class VertexGoalKind(val label: String) {
@@ -134,6 +148,7 @@ fun VertexTaskCreatorSheet(
 ) {
     val palette = LocalVertexColors.current
     val haptics = LocalExecutingHaptics.current
+    val saveScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var showTimePicker by remember { mutableStateOf(false) }
     val notifController = rememberNotificationPermissionController { transform ->
@@ -141,7 +156,14 @@ fun VertexTaskCreatorSheet(
         if (updated.notificationsEnabled) onEnsureRemindersEnabled?.invoke()
     }
 
-    var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
+    var title by rememberSaveable(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var isTopThree by rememberSaveable(initial?.id) { mutableStateOf(initial?.isTopThree ?: false) }
+    var showMoreOptions by rememberSaveable(initial?.id) { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    var saveErrorMessage by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
     val initialCategoryMatch = remember(initial) {
         VertexCategories.firstOrNull { it.name.equals(initial?.category, ignoreCase = true) }
     }
@@ -186,7 +208,7 @@ fun VertexTaskCreatorSheet(
     var hourlyInterval by remember(initial) {
         mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12))
     }
-    var selectedDateIso by remember(initial, defaultDateIso) {
+    var selectedDateIso by rememberSaveable(initial?.id, defaultDateIso) {
         mutableStateOf(initial?.startDateIso ?: defaultDateIso)
     }
     var reminderEnabled by remember(initial) {
@@ -220,8 +242,26 @@ fun VertexTaskCreatorSheet(
                             VertexGoalKind.NONE -> "check-in"
                         }
 
+    val hasUnsavedChanges = remember(initial, title, selectedDateIso, reminderEnabled, isTopThree) {
+        if (initial == null) {
+            title.isNotBlank() || isTopThree
+        } else {
+            title.trim() != initial.name ||
+                selectedDateIso != initial.startDateIso ||
+                isTopThree != initial.isTopThree
+        }
+    }
+
+    fun requestClose() {
+        if (hasUnsavedChanges && !isSubmitting) {
+            showDiscardDialog = true
+        } else {
+            onDismiss()
+        }
+    }
+
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { requestClose() },
         sheetState = sheetState,
         containerColor = palette.cardBg.copy(alpha = 0.98f),
         contentColor = palette.inkPrimary,
@@ -282,9 +322,9 @@ fun VertexTaskCreatorSheet(
                         }
                     }
                     IconButton(
-                        onClick = onDismiss,
+                        onClick = { requestClose() },
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .background(palette.cardSoft)
                     ) {
@@ -468,39 +508,62 @@ fun VertexTaskCreatorSheet(
                     }
                 }
 
-                if (scheduleChoice == VertexScheduleChoice.TODAY) {
+                run {
                     val today = rememberCurrentLocalDate()
                     val tomorrow = remember(today) { today.plusDays(1) }
-                    val options = listOf(
-                        "Today" to today.toString(),
-                        "Tomorrow" to tomorrow.toString()
-                    ).let { base ->
-                        if (defaultDateIso != today.toString() && defaultDateIso != tomorrow.toString()) {
-                            val label = runCatching {
-                                LocalDate.parse(defaultDateIso).format(DateTimeFormatter.ofPattern("MMM d"))
-                            }.getOrDefault(defaultDateIso)
-                            base + (label to defaultDateIso)
-                        } else {
-                            base
-                        }
+                    val customDateLabel = if (selectedDateIso != today.toString() && selectedDateIso != tomorrow.toString()) {
+                        runCatching {
+                            LocalDate.parse(selectedDateIso).format(DateTimeFormatter.ofPattern("MMM d"))
+                        }.getOrDefault(selectedDateIso)
+                    } else {
+                        "Select Date"
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        options.forEach { (label, iso) ->
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "Today" to today.toString(),
+                            "Tomorrow" to tomorrow.toString()
+                        ).forEach { (label, iso) ->
                             val selected = selectedDateIso == iso
                             Surface(
-                                modifier = Modifier.clickable {
-                                    haptics.buttonPress()
-                                    selectedDateIso = iso
-                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        selectedDateIso = iso
+                                    },
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (selected) palette.accent else palette.cardSoft,
                                 border = BorderStroke(1.dp, if (selected) palette.accent else palette.cardBorder)
                             ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = if (selected) palette.onAccent else palette.inkSecondary
+                                    )
+                                }
+                            }
+                        }
+                        val isCustom = selectedDateIso != today.toString() && selectedDateIso != tomorrow.toString()
+                        Surface(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    haptics.buttonPress()
+                                    showDatePicker = true
+                                },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (isCustom) palette.accent else palette.cardSoft,
+                            border = BorderStroke(1.dp, if (isCustom) palette.accent else palette.cardBorder)
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                 Text(
-                                    text = label,
+                                    text = customDateLabel,
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (selected) palette.onAccent else palette.inkSecondary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    color = if (isCustom) palette.onAccent else palette.inkSecondary
                                 )
                             }
                         }
@@ -558,6 +621,18 @@ fun VertexTaskCreatorSheet(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
+                        }
+                    }
+                    if (reminderEnabled) {
+                        TextButton(
+                            onClick = {
+                                haptics.buttonPress()
+                                reminderEnabled = false
+                                reminderMode = ReminderMode.NONE
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Clear", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
                         }
                     }
                     Switch(
@@ -747,74 +822,147 @@ fun VertexTaskCreatorSheet(
                 }
             }
 
-            // Color swatches
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Color",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = palette.inkPrimary
-                )
+            // Collapsible More Options (Priority, Color, Linked Tracker)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clickable {
+                        haptics.buttonPress()
+                        showMoreOptions = !showMoreOptions
+                    },
+                shape = RoundedCornerShape(14.dp),
+                color = palette.cardSoft,
+                border = BorderStroke(1.dp, palette.cardBorder)
+            ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    VertexSwatches.forEach { swatch ->
-                        val selected = selectedColorKey == swatch.key
-                        val swatchColor = if (swatch.key == "ACCENT") palette.accent else swatch.color
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(swatchColor)
-                                .then(
-                                    if (selected) {
-                                        Modifier.border(3.dp, palette.inkPrimary, CircleShape)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clickable {
-                                    haptics.buttonPress()
-                                    selectedColorKey = swatch.key
-                                }
-                        )
-                    }
+                    Text(
+                        text = if (showMoreOptions) "Hide More Options" else "More Options (Priority, Color, Sync)",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.inkPrimary
+                    )
+                    Icon(
+                        imageVector = if (showMoreOptions) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = palette.inkSecondary
+                    )
                 }
             }
 
-            if (goalKind != VertexGoalKind.NONE && trackers.isNotEmpty()) {
-                val probeType = if (goalKind == VertexGoalKind.DURATION) HabitType.DURATION else HabitType.NUMERICAL
-                val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = selectedDateIso))
-                    .copy(type = probeType, unit = initial?.unit.orEmpty())
-                val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
-                if (compatible.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            AnimatedVisibility(visible = showMoreOptions) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Pin to Top 3 Priorities",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = "Feature this item in your daily Top 3.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkSecondary
+                            )
+                        }
+                        Switch(
+                            checked = isTopThree,
+                            onCheckedChange = {
+                                haptics.buttonPress()
+                                isTopThree = it
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = palette.onAccent,
+                                checkedTrackColor = palette.accent
+                            )
+                        )
+                    }
+
+                    // Color swatches
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Link to Personal Tracker (Optional)",
+                            text = "Color",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
-                                val selected = linkedTrackerId == tr?.id
-                                Surface(
-                                    modifier = Modifier.clickable {
-                                        haptics.buttonPress()
-                                        linkedTrackerId = tr?.id
-                                    },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (selected) palette.accentSoft else palette.cardSoft,
-                                    border = BorderStroke(1.dp, if (selected) palette.accent else palette.cardBorder)
+                            VertexSwatches.forEach { swatch ->
+                                val selected = selectedColorKey == swatch.key
+                                val swatchColor = if (swatch.key == "ACCENT") palette.accent else swatch.color
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            selectedColorKey = swatch.key
+                                        },
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (selected) palette.accent else palette.inkSecondary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .clip(CircleShape)
+                                            .background(swatchColor)
+                                            .then(
+                                                if (selected) Modifier.border(3.dp, palette.inkPrimary, CircleShape)
+                                                else Modifier
+                                            )
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    if (goalKind != VertexGoalKind.NONE && trackers.isNotEmpty()) {
+                        val probeType = if (goalKind == VertexGoalKind.DURATION) HabitType.DURATION else HabitType.NUMERICAL
+                        val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = selectedDateIso))
+                            .copy(type = probeType, unit = initial?.unit.orEmpty())
+                        val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+                        if (compatible.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = "Link to Personal Tracker (Optional)",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.inkPrimary
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
+                                        val selected = linkedTrackerId == tr?.id
+                                        Surface(
+                                            modifier = Modifier.clickable {
+                                                haptics.buttonPress()
+                                                linkedTrackerId = tr?.id
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (selected) palette.accentSoft else palette.cardSoft,
+                                            border = BorderStroke(1.dp, if (selected) palette.accent else palette.cardBorder)
+                                        ) {
+                                            Text(
+                                                text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (selected) palette.accent else palette.inkSecondary,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -822,10 +970,19 @@ fun VertexTaskCreatorSheet(
                 }
             }
 
+            if (saveErrorMessage != null) {
+                Text(
+                    text = saveErrorMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+
             Button(
                 onClick = {
                     val trimmed = title.trim()
-                    if (trimmed.isNotEmpty()) {
+                    if (trimmed.isNotEmpty() && !isSubmitting) {
+                        isSubmitting = true
                         haptics.saveSuccess()
                         val mappedType = when {
                             !goalModified && initial?.type == HabitType.AVOIDANCE -> HabitType.AVOIDANCE
@@ -863,11 +1020,11 @@ fun VertexTaskCreatorSheet(
                             }
                         }
                         val resolvedStartDate = if (!scheduleModified && initial != null) {
-                            initial.startDateIso
+                            selectedDateIso
                         } else if (scheduleChoice == VertexScheduleChoice.TODAY || scheduleChoice == VertexScheduleChoice.YEARLY || initial == null) {
                             selectedDateIso
                         } else {
-                            initial.startDateIso
+                            selectedDateIso
                         }
                         val resolvedTrackerId = if (goalKind == VertexGoalKind.NONE) null else linkedTrackerId
                         val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
@@ -903,10 +1060,11 @@ fun VertexTaskCreatorSheet(
                             intervalDays = if (resolvedScheduleType == ScheduleType.HOURLY) hourlyInterval else base.intervalDays,
                             frequencyTarget = resolvedFrequencyTarget,
                             startDateIso = resolvedStartDate,
-                            startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
+                            startTimeMinutes = if (reminderEnabled) (base.startTimeMinutes ?: reminderMinutes) else null,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            isTopThree = isTopThree,
                             linkedTrackerId = resolvedTrackerId
                         )
                         val conflict = if (initial != null &&
@@ -924,13 +1082,26 @@ fun VertexTaskCreatorSheet(
                             )
                         } else null
                         if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            isSubmitting = false
                             pendingLinkConflict = Triple(candidateHabit, selectedTracker, conflict)
                         } else {
-                            onSave(candidateHabit)
+                            submitHabitEditorSave(
+                                scope = saveScope,
+                                phase4Actions = phase4Actions,
+                                candidate = candidateHabit,
+                                alreadySavedHabitId = persistedHabitId,
+                                onRecordPersistedHabitId = { persistedHabitId = it },
+                                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                                haptics = haptics,
+                                onFallbackSyncSave = onSave,
+                                onPersistedClose = { onDismiss() },
+                                onSubmittingChanged = { isSubmitting = it },
+                                onError = { saveErrorMessage = it }
+                            )
                         }
                     }
                 },
-                enabled = title.trim().isNotEmpty(),
+                enabled = title.trim().isNotEmpty() && !isSubmitting,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp),
@@ -972,6 +1143,11 @@ fun VertexTaskCreatorSheet(
             initialReminderEnabled = reminderEnabled,
             initialReminderMode = reminderMode,
             onDismiss = { showTimePicker = false },
+            onClearTime = {
+                reminderEnabled = false
+                reminderMode = ReminderMode.NONE
+                showTimePicker = false
+            },
             onConfirm = { hour, minute ->
                 reminderMinutes = hour * 60 + minute
                 reminderEnabled = true
@@ -999,15 +1175,86 @@ fun VertexTaskCreatorSheet(
             conflict = conflict,
             onSelectStrategy = { strategy ->
                 pendingLinkConflict = null
-                onSave(candidateHabit.copy(linkedTrackerId = null))
-                phase4Actions?.linkHabitToTracker?.invoke(
-                    candidateHabit.id,
-                    selectedTracker.id,
-                    strategy,
-                    conflict.dateIso
+                isSubmitting = true
+                submitHabitEditorSave(
+                    scope = saveScope,
+                    phase4Actions = phase4Actions,
+                    candidate = candidateHabit.copy(linkedTrackerId = null),
+                    alreadySavedHabitId = persistedHabitId,
+                    postSaveLink = Triple(selectedTracker.id, strategy, conflict.dateIso),
+                    onRecordPersistedHabitId = { persistedHabitId = it },
+                    onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                    haptics = haptics,
+                    onFallbackSyncSave = { saved ->
+                        onSave(saved)
+                        phase4Actions?.linkHabitToTracker?.invoke(
+                            saved.id,
+                            selectedTracker.id,
+                            strategy,
+                            conflict.dateIso
+                        )
+                    },
+                    onPersistedClose = { onDismiss() },
+                    onSubmittingChanged = { isSubmitting = it },
+                    onError = { saveErrorMessage = it }
                 )
             },
             onDismiss = { pendingLinkConflict = null }
+        )
+    }
+
+    if (showDatePicker) {
+        val currentMillis = remember(selectedDateIso) {
+            runCatching {
+                LocalDate.parse(selectedDateIso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrElse { System.currentTimeMillis() }
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = currentMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            selectedDateIso = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Select", color = palette.accent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel", color = palette.inkSecondary)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            containerColor = palette.cardBg,
+            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
+            text = { Text("Your current draft will be lost if you close now.", color = palette.inkSecondary) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onDismiss()
+                    }
+                ) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text("Keep Editing", color = palette.accent)
+                }
+            }
         )
     }
 }

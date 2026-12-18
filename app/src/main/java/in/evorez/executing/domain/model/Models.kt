@@ -198,6 +198,25 @@ enum class GraphicsQuality(val label: String) {
 }
 
 @Serializable
+enum class AnimationIntensity(val label: String, val storedFloat: Float, val subtitle: String) {
+    OFF("Off", 0.0f, "Instant state updates, touch feedback preserved"),
+    SUBTLE("Subtle", 0.5f, "Short fades, minimal movement, no decorative particles"),
+    BALANCED("Balanced", 1.0f, "Refined natural transitions and edition personality"),
+    EXPRESSIVE("Expressive", 1.5f, "Richer edition effects and enhanced milestone reactions");
+
+    companion object {
+        fun fromFloat(value: Float): AnimationIntensity = when {
+            !value.isFinite() -> BALANCED
+            value < 0f || value > 2.0f -> BALANCED
+            value <= 0.1f -> OFF
+            value < 0.75f -> SUBTLE
+            value <= 1.25f -> BALANCED
+            else -> EXPRESSIVE
+        }
+    }
+}
+
+@Serializable
 data class HabitScheduleSpec(
     val type: ScheduleType = ScheduleType.DAILY,
     val weekdays: Set<DayOfWeek> = DayOfWeek.entries.toSet(),

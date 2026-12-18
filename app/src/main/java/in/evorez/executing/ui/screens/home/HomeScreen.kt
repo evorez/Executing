@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LightMode
@@ -59,6 +60,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -208,12 +210,19 @@ fun HomeScreen(
     val todayIso = remember(today) { today.toString() }
     val nowMinutes = remember { LocalTime.now().hour * 60 + LocalTime.now().minute }
 
-    val todayLogsMap = remember(allLogs, todayIso) {
-        allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
+    var selectedDateIso by rememberSaveable { mutableStateOf(todayIso) }
+    var weekOffset by rememberSaveable { mutableIntStateOf(0) }
+    val selectedDate = remember(selectedDateIso, today) {
+        runCatching { LocalDate.parse(selectedDateIso) }.getOrDefault(today)
+    }
+    val isViewingToday = selectedDate == today
+
+    val todayLogsMap = remember(allLogs, selectedDateIso) {
+        allLogs.filter { it.dateIso == selectedDateIso }.associateBy { it.habitId }
     }
 
-    val scheduledToday = remember(allHabits, todayLogsMap, today) {
-        HabitScheduleEngine.habitsForDate(allHabits, todayLogsMap, today)
+    val scheduledToday = remember(allHabits, todayLogsMap, selectedDate) {
+        HabitScheduleEngine.habitsForDate(allHabits, todayLogsMap, selectedDate)
             .sortedWith(
                 compareByDescending<HabitEntity> { it.isTopThree }
                     .thenBy { it.sortOrder }
@@ -225,8 +234,8 @@ fun HomeScreen(
         scheduledToday.filter { it.isTopThree }.take(3)
     }
 
-    val todayUnifiedStats = remember(allHabits, allLogs, today) {
-        ExecutionStatsCalculator.computeStats(allHabits, allLogs, today, today, today = today)
+    val todayUnifiedStats = remember(allHabits, allLogs, selectedDate, today) {
+        ExecutionStatsCalculator.computeStats(allHabits, allLogs, selectedDate, selectedDate, today = today)
     }
     val todaySummary = todayUnifiedStats.completionSummary
     val completedToday = todaySummary.completedCount
@@ -240,11 +249,21 @@ fun HomeScreen(
     var tickPulseCounter by remember { mutableIntStateOf(0) }
     var streakBannerTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val streakScale = remember { Animatable(1f) }
-    LaunchedEffect(tickPulseCounter, topCurrentStreak) {
-        if (tickPulseCounter > 0) {
+    val homePolicy = ExecutingTheme.motionPolicy
+    LaunchedEffect(tickPulseCounter, topCurrentStreak, homePolicy.isOff) {
+        if (tickPulseCounter > 0 && !homePolicy.isOff && !reducedMotion) {
+            val tokens = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.tokensFor(homePolicy)
             streakScale.snapTo(1f)
-            streakScale.animateTo(1.26f, tween(durationMillis = if (reducedMotion) 1 else 130))
-            streakScale.animateTo(1f, ExecutingMotion.iosSpring(reducedMotion))
+            streakScale.animateTo(
+                targetValue = tokens.completionPulseScale.coerceAtLeast(1.06f),
+                animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.microSpec(homePolicy)
+            )
+            streakScale.animateTo(
+                targetValue = 1f,
+                animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.bounceSpring(homePolicy)
+            )
+        } else {
+            streakScale.snapTo(1f)
         }
     }
     LaunchedEffect(streakBannerTarget, tickPulseCounter) {
@@ -254,25 +273,8 @@ fun HomeScreen(
         }
     }
 
-    val nextTimedTask = remember(scheduledToday, todayLogsMap, today, nowMinutes) {
-        scheduledToday
-            .filter { habit ->
-                val isDone = HabitScheduleEngine.resolveDayState(habit, today, todayLogsMap[habit.id], today) == HabitDayState.COMPLETED
-                val start = habit.startTimeMinutes ?: return@filter false
-                !isDone && (start + habit.durationMinutes) >= nowMinutes
-            }
-            .sortedWith(compareByDescending<HabitEntity> { it.isTopThree }.thenBy { it.startTimeMinutes ?: Int.MAX_VALUE })
-            .firstOrNull()
-            ?: scheduledToday
-                .filter { habit ->
-                    HabitScheduleEngine.resolveDayState(habit, today, todayLogsMap[habit.id], today) != HabitDayState.COMPLETED
-                }
-                .sortedWith(compareByDescending<HabitEntity> { it.isTopThree }.thenBy { it.startTimeMinutes ?: Int.MAX_VALUE })
-                .firstOrNull()
-    }
-
-    val weekDays = remember(today) {
-        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    val weekDays = remember(today, weekOffset) {
+        val monday = today.minusDays((today.dayOfWeek.value - 1).toLong()).plusWeeks(weekOffset.toLong())
         (0..6).map { monday.plusDays(it.toLong()) }
     }
 
@@ -306,7 +308,6 @@ fun HomeScreen(
     // Curated semantic hues for refined multi-color polish (non-monotonous, non-rainbow)
     val flameAmber = Color(0xFFFF9F43)
     val emeraldTint = if (colors.isDark) Color(0xFF34D399) else Color(0xFF059669)
-    val skyTint = if (colors.isDark) Color(0xFF38BDF8) else Color(0xFF0284C7)
     val lavenderTint = if (colors.isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
     val indigoTint = if (colors.isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
 
@@ -467,7 +468,7 @@ fun HomeScreen(
     val classicWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.CLASSIC)
     }
-    val classicBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs, journalEntries, goals, rankingState) {
+    val rawClassicBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -482,16 +483,24 @@ fun HomeScreen(
             rankingState = rankingState
         )
     }
+    val classicBoardMetrics = `in`.evorez.executing.ui.components.widgets.rememberComputedMetrics(rawClassicBoardData)
+    val classicBoardData = remember(rawClassicBoardData, classicBoardMetrics) {
+        rawClassicBoardData.copy(precomputedMetrics = classicBoardMetrics)
+    }
 
     val openGalleryForSlot: (UniversalWidgetPlacement) -> Unit = { slot ->
-        galleryTargetPlacement = slot
-        replacingWidgetId = null
-        showWidgetGallery = true
+        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+            galleryTargetPlacement = slot
+            replacingWidgetId = null
+            showWidgetGallery = true
+        }
     }
     val openReplaceForWidget: (String, UniversalWidgetPlacement) -> Unit = { id, slot ->
-        galleryTargetPlacement = slot
-        replacingWidgetId = id
-        showWidgetGallery = true
+        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+            galleryTargetPlacement = slot
+            replacingWidgetId = id
+            showWidgetGallery = true
+        }
     }
     val logHydrationClassic: () -> Unit = {
         val water = trackers.firstOrNull {
@@ -513,6 +522,12 @@ fun HomeScreen(
         settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
+        settings.activeFocusRunning,
+        settings.activeFocusAccumulatedMs,
+        settings.activeFocusLinkedHabitId,
+        settings.activeFocusLinkedTaskId,
+        settings.activeFocusLinkedGoalId,
+        settings.activeFocusLabel,
         activeHabits,
         allLogs,
         allTasks,
@@ -555,7 +570,11 @@ fun HomeScreen(
                     lazyListState = homeListState,
                     placement = UniversalWidgetPlacement.HOME_TOP,
                     showHeaderWhenEmpty = false,
-                    onEnterEditMode = { widgetEditMode = true },
+                    onEnterEditMode = {
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                            widgetEditMode = true
+                        }
+                    },
                     onExitEditMode = { widgetEditMode = false },
                     onOpenGalleryForPlacement = openGalleryForSlot,
                     onReplaceWidget = openReplaceForWidget,
@@ -576,80 +595,227 @@ fun HomeScreen(
                 )
             }
 
+            if (settings.showGreetings) {
+                item(key = "classic_compact_greeting") {
+                    val trimmedName = settings.userName.trim()
+                    val timeWord = when (nowMinutes / 60) {
+                        in 4..11 -> "Good morning"
+                        in 12..16 -> "Good afternoon"
+                        else -> "Good evening"
+                    }
+                    val greetingText = if (trimmedName.isNotEmpty()) "$timeWord, $trimmedName" else timeWord
+                    val dateLabel = remember(selectedDate, today) {
+                        val fmt = java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.ENGLISH)
+                        if (selectedDate == today) "Today · ${selectedDate.format(fmt)}" else selectedDate.format(fmt)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 2.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = greetingText,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = dateLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        if (!isViewingToday || weekOffset != 0) {
+                            Surface(
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                color = colors.accentSoft,
+                                border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                    .clickable {
+                                        haptics.calendarSelect()
+                                        selectedDateIso = todayIso
+                                        weekOffset = 0
+                                    }
+                            ) {
+                                Text(
+                                    text = "Today",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.accent,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "week_strip") {
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            weekDays.forEach { d ->
-                                val isFuture = d.isAfter(today)
-                                val isToday = d == today
-                                val daySummary = remember(allHabits, allLogs, d, today, isFuture) {
-                                    if (isFuture) null
-                                    else {
-                                        val dLogs = allLogs.filter { it.dateIso == d.toString() }.associateBy { it.habitId }
-                                        ExecutionStatsCalculator.summarizeDay(allHabits, dLogs, d, today)
+                    ExecutingCard(customPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                IconButton(
+                                    onClick = {
+                                        haptics.calendarSelect()
+                                        weekOffset -= 1
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.KeyboardArrowLeft,
+                                        contentDescription = "Previous week",
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    val weekLabel = remember(weekDays) {
+                                        val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
+                                        "${weekDays.first().format(fmt)} – ${weekDays.last().format(fmt)}"
+                                    }
+                                    Text(
+                                        text = weekLabel,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.textSecondary
+                                    )
+                                    if (!settings.showGreetings && (!isViewingToday || weekOffset != 0)) {
+                                        Surface(
+                                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                                            color = colors.accentSoft,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                                .clickable {
+                                                    haptics.calendarSelect()
+                                                    selectedDateIso = todayIso
+                                                    weekOffset = 0
+                                                }
+                                        ) {
+                                            Text(
+                                                text = "Today",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = colors.accent,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                            )
+                                        }
                                     }
                                 }
-                                val isFull = daySummary != null && daySummary.scheduledCount > 0 &&
-                                    daySummary.completedCount == daySummary.scheduledCount
-                                val isPartial = daySummary != null && daySummary.completedCount > 0 && !isFull
-
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .alpha(if (isFuture) 0.45f else 1f),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                IconButton(
+                                    onClick = {
+                                        haptics.calendarSelect()
+                                        weekOffset += 1
+                                    },
+                                    modifier = Modifier.size(32.dp)
                                 ) {
-                                    Text(
-                                        text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isToday) colors.accent else colors.textTertiary
+                                    Icon(
+                                        imageVector = Icons.Outlined.KeyboardArrowRight,
+                                        contentDescription = "Next week",
+                                        tint = colors.textSecondary,
+                                        modifier = Modifier.size(18.dp)
                                     )
-                                    Box(
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                weekDays.forEach { d ->
+                                    val iso = d.toString()
+                                    val isFuture = d.isAfter(today)
+                                    val isToday = d == today
+                                    val isSelected = iso == selectedDateIso
+                                    val daySummary = remember(allHabits, allLogs, d, today, isFuture) {
+                                        if (isFuture) null
+                                        else {
+                                            val dLogs = allLogs.filter { it.dateIso == iso }.associateBy { it.habitId }
+                                            ExecutionStatsCalculator.summarizeDay(allHabits, dLogs, d, today)
+                                        }
+                                    }
+                                    val isFull = daySummary != null && daySummary.scheduledCount > 0 &&
+                                        daySummary.completedCount == daySummary.scheduledCount
+                                    val isPartial = daySummary != null && daySummary.completedCount > 0 && !isFull
+
+                                    Column(
                                         modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                when {
-                                                    isFuture -> colors.surfaceRecessed
-                                                    isFull -> emeraldTint
-                                                    isPartial -> colors.accentSoft
-                                                    else -> colors.surface
-                                                }
-                                            )
-                                            .border(
-                                                width = if (isToday) ExecutingBorders.standard else ExecutingBorders.hairline,
-                                                color = when {
-                                                    isFull -> emeraldTint
-                                                    isToday -> colors.accentBorder
-                                                    else -> colors.border
-                                                },
-                                                shape = CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (isSelected) colors.accentSoft.copy(alpha = 0.7f) else Color.Transparent)
+                                            .clickable {
+                                                haptics.calendarSelect()
+                                                selectedDateIso = iso
+                                            }
+                                            .padding(vertical = 5.dp)
+                                            .alpha(if (isFuture && !isSelected) 0.55f else 1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
-                                        when {
-                                            isFuture -> Icon(
-                                                imageVector = Icons.Outlined.Lock,
-                                                contentDescription = "Future day",
-                                                tint = colors.textTertiary,
-                                                modifier = Modifier.size(12.dp)
-                                            )
-                                            isFull -> Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = "Completed",
-                                                tint = Color.White,
-                                                modifier = Modifier.size(14.dp)
-                                            )
-                                            isPartial -> Box(
-                                                modifier = Modifier
-                                                    .size(8.dp)
-                                                    .clip(CircleShape)
-                                                    .background(colors.accent)
-                                            )
+                                        Text(
+                                            text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = when {
+                                                isSelected -> colors.accent
+                                                isToday -> colors.textPrimary
+                                                else -> colors.textTertiary
+                                            }
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(CircleShape)
+                                                .background(
+                                                    when {
+                                                        isFull -> emeraldTint
+                                                        isSelected -> colors.accent
+                                                        isPartial -> colors.accentSoft
+                                                        else -> colors.surface
+                                                    }
+                                                )
+                                                .border(
+                                                    width = if (isToday && !isSelected) ExecutingBorders.standard else ExecutingBorders.hairline,
+                                                    color = when {
+                                                        isFull -> emeraldTint
+                                                        isSelected -> colors.accent
+                                                        isToday -> colors.accentBorder
+                                                        else -> colors.border
+                                                    },
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            when {
+                                                isFull -> Icon(
+                                                    imageVector = Icons.Outlined.Check,
+                                                    contentDescription = "Completed",
+                                                    tint = Color.White,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                else -> Text(
+                                                    text = d.dayOfMonth.toString(),
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
+                                                        fontFeatureSettings = "tnum"
+                                                    ),
+                                                    color = when {
+                                                        isSelected -> colors.onAccent
+                                                        isPartial -> colors.accent
+                                                        isToday -> colors.textPrimary
+                                                        else -> colors.textSecondary
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -682,9 +848,9 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = if (effectiveScheduledToday == 0) "No tasks" else "$completedToday / $effectiveScheduledToday",
-                                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                `in`.evorez.executing.ui.components.ExecutingAnimatedCounter(
+                                    valueText = if (effectiveScheduledToday == 0) "No tasks" else "$completedToday / $effectiveScheduledToday",
+                                    style = MaterialTheme.typography.headlineMedium,
                                     color = colors.textPrimary
                                 )
                                 Row(
@@ -714,18 +880,19 @@ fun HomeScreen(
                                         tint = if (topCurrentStreak > 0) flameAmber else colors.textTertiary,
                                         modifier = Modifier.size(15.dp)
                                     )
-                                    Text(
-                                        text = "${topCurrentStreak}d",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFeatureSettings = "tnum",
-                                            fontWeight = FontWeight.Bold
-                                        ),
+                                    `in`.evorez.executing.ui.components.ExecutingAnimatedCounter(
+                                        valueText = "${topCurrentStreak}d",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = if (topCurrentStreak > 0) flameAmber else colors.textSecondary
                                     )
                                 }
                             }
                             Text(
-                                text = if (effectiveScheduledToday == 0) "no tasks scheduled today" else "tasks completed today",
+                                text = when {
+                                    effectiveScheduledToday == 0 -> if (isViewingToday) "no tasks scheduled today" else "nothing scheduled for this day"
+                                    isViewingToday -> "tasks completed today"
+                                    else -> "tasks completed on ${selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH))}"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -778,8 +945,7 @@ fun HomeScreen(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             topThreeTasks.forEachIndexed { idx, task ->
                                 val log = todayLogsMap[task.id]
-                                val isDone = HabitScheduleEngine.resolveDayState(task, today, log, today) == HabitDayState.COMPLETED
-                                val tStreak = todayUnifiedStats.habitStats[task.id]?.currentStreak ?: 0
+                                val isDone = HabitScheduleEngine.resolveDayState(task, selectedDate, log, today) == HabitDayState.COMPLETED
                                 val catTint = resolveSemanticCategoryColor(task.iconKey, task.category, colors.isDark, colors.accent)
 
                                 Row(
@@ -819,7 +985,7 @@ fun HomeScreen(
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    if (!isDone && phase4Actions != null &&
+                                    if (isViewingToday && !isDone && phase4Actions != null &&
                                         (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)
                                     ) {
                                         val linkedTr = task.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
@@ -848,7 +1014,7 @@ fun HomeScreen(
                                             .clip(CircleShape)
                                             .background(if (isDone) emeraldTint else colors.surfaceMuted)
                                             .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
-                                            .clickable {
+                                            .clickable(enabled = isViewingToday) {
                                                 if ((task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) && !isDone) {
                                                     haptics.buttonPress()
                                                     onOpenHabitNumericLog(task)
@@ -874,120 +1040,109 @@ fun HomeScreen(
                                 }
                             }
                         }
+                    }
+                }
+            }
 
-                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 12.dp))
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.sm))
-                                .clickable(onClick = onOpenTasks)
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            if (scheduledToday.isEmpty()) {
+                item(key = "home_empty_today_card") {
+                    ExecutingCard {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(skyTint.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Outlined.Schedule, contentDescription = null, tint = skyTint, modifier = Modifier.size(17.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                if (nextTimedTask != null) {
-                                    val timeLabel = nextTimedTask.startTimeMinutes?.let { startMin ->
-                                        val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
-                                        " · ${formatTimeRange12Hour(startMin, endMin)}"
-                                    }.orEmpty()
-                                    Text(
-                                        text = "${nextTimedTask.name}$timeLabel",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = colors.textPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                            Text(
+                                text = "Make today count.",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = if (isViewingToday) {
+                                    "Create a habit, add a task, or import a list to build momentum."
                                 } else {
-                                    Text(
-                                        text = if (scheduledToday.isEmpty()) "No tasks scheduled · Open Tasks" else "All tasks complete for today",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (scheduledToday.isEmpty()) colors.textSecondary else emeraldTint
-                                    )
+                                    "Nothing scheduled for this day yet."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = onOpenHabitCreator,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                                ) {
+                                    Text("Create Habit", maxLines = 1)
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenTasks,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    border = BorderStroke(1.dp, colors.border)
+                                ) {
+                                    Text("Open Tasks", color = colors.textPrimary, maxLines = 1)
+                                }
+                            }
+                            if (phase4Actions != null) {
+                                TextButton(
+                                    onClick = { phase4Actions.openSmartPaste(selectedDateIso) },
+                                    modifier = Modifier.align(Alignment.End)
+                                ) {
+                                    Text("Paste Multiple →", color = colors.accent)
                                 }
                             }
                         }
                     }
                 }
-            } else if (nextTimedTask != null) {
-                item(key = "next_up_only_section") {
-                    val timeLabel = nextTimedTask.startTimeMinutes?.let { startMin ->
-                        val endMin = (startMin + nextTimedTask.durationMinutes).coerceAtMost(1440)
-                        " · ${formatTimeRange12Hour(startMin, endMin)}"
-                    }.orEmpty()
+            } else if (completedToday >= effectiveScheduledToday && effectiveScheduledToday > 0) {
+                item(key = "home_all_done_today_card") {
                     ExecutingCard {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(ExecutingRadii.sm))
-                                .clickable(onClick = onOpenTasks)
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(skyTint.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Outlined.Schedule, contentDescription = null, tint = skyTint, modifier = Modifier.size(17.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("NEXT UP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Icon(Icons.Outlined.Check, contentDescription = null, tint = emeraldTint, modifier = Modifier.size(18.dp))
                                 Text(
-                                    text = "${nextTimedTask.name}$timeLabel",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    text = "Today's done. Well executed.",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = emeraldTint
                                 )
                             }
-                        }
-                    }
-                }
-            } else if (scheduledToday.isEmpty()) {
-                item(key = "home_empty_today_card") {
-                    ExecutingCard(onClick = onOpenTasks) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Nothing scheduled today", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text("Open Tasks to plan your day", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                            }
-                            Text("Open Tasks →", style = MaterialTheme.typography.labelMedium, color = colors.accent)
-                        }
-                    }
-                }
-            } else {
-                item(key = "home_all_done_today_card") {
-                    ExecutingCard(onClick = onOpenTasks) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(Icons.Outlined.Check, contentDescription = null, tint = emeraldTint, modifier = Modifier.size(18.dp))
                             Text(
-                                text = "All $completedToday tasks completed for today",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = emeraldTint
+                                text = "All $completedToday scheduled items completed.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        if (phase4Actions != null) phase4Actions.openDayClosing() else onOpenDebrief()
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    border = BorderStroke(1.dp, colors.border)
+                                ) {
+                                    Text("Review Day", color = colors.textPrimary, maxLines = 1)
+                                }
+                                Button(
+                                    onClick = onOpenTasks,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                                ) {
+                                    Text("Plan Tomorrow", maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }
@@ -1003,7 +1158,11 @@ fun HomeScreen(
                     lazyListState = homeListState,
                     placement = UniversalWidgetPlacement.HOME_MIDDLE,
                     showHeaderWhenEmpty = false,
-                    onEnterEditMode = { widgetEditMode = true },
+                    onEnterEditMode = {
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                            widgetEditMode = true
+                        }
+                    },
                     onExitEditMode = { widgetEditMode = false },
                     onOpenGalleryForPlacement = openGalleryForSlot,
                     onReplaceWidget = openReplaceForWidget,
@@ -1027,10 +1186,10 @@ fun HomeScreen(
             // Base Appearance Today's Execution section: compacted by default behind > toggle
             if (scheduledToday.isNotEmpty()) {
                 val remainingToday = scheduledToday.filter { t ->
-                    HabitScheduleEngine.resolveDayState(t, today, todayLogsMap[t.id], today) != HabitDayState.COMPLETED
+                    HabitScheduleEngine.resolveDayState(t, selectedDate, todayLogsMap[t.id], today) != HabitDayState.COMPLETED
                 }
                 val doneListToday = scheduledToday.filter { t ->
-                    HabitScheduleEngine.resolveDayState(t, today, todayLogsMap[t.id], today) == HabitDayState.COMPLETED
+                    HabitScheduleEngine.resolveDayState(t, selectedDate, todayLogsMap[t.id], today) == HabitDayState.COMPLETED
                 }
                 item(key = "todays_execution") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1106,7 +1265,7 @@ fun HomeScreen(
                                                         overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.weight(1f)
                                                     )
-                                                    if (phase4Actions != null &&
+                                                    if (isViewingToday && phase4Actions != null &&
                                                         (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)
                                                     ) {
                                                         val linkedTr = task.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
@@ -1135,7 +1294,7 @@ fun HomeScreen(
                                                             .clip(CircleShape)
                                                             .background(colors.surfaceMuted)
                                                             .border(ExecutingBorders.hairline, colors.border, CircleShape)
-                                                            .clickable {
+                                                            .clickable(enabled = isViewingToday) {
                                                                 if (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) {
                                                                     haptics.buttonPress()
                                                                     onOpenHabitNumericLog(task)
@@ -1221,7 +1380,7 @@ fun HomeScreen(
                                                                 .size(26.dp)
                                                                 .clip(CircleShape)
                                                                 .background(emeraldTint)
-                                                                .clickable {
+                                                                .clickable(enabled = isViewingToday) {
                                                                     haptics.habitCheck(false)
                                                                     onToggleHabit(task)
                                                                 },
@@ -1317,7 +1476,11 @@ fun HomeScreen(
                     lazyListState = homeListState,
                     placement = UniversalWidgetPlacement.HOME_BOTTOM,
                     showHeaderWhenEmpty = true,
-                    onEnterEditMode = { widgetEditMode = true },
+                    onEnterEditMode = {
+                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                            widgetEditMode = true
+                        }
+                    },
                     onExitEditMode = { widgetEditMode = false },
                     onOpenGalleryForPlacement = openGalleryForSlot,
                     onReplaceWidget = openReplaceForWidget,
@@ -1339,7 +1502,7 @@ fun HomeScreen(
             }
         }
 
-    if (showWidgetGallery) {
+    if (showWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
         UniversalWidgetGallerySheet(
             hostEdition = AppEdition.CLASSIC,
             currentLayout = classicWidgetLayout,

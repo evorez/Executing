@@ -206,7 +206,11 @@ fun MaxAuraAvatarFrame(
         Box(modifier = modifier.size(size), contentAlignment = Alignment.Center, content = content)
         return
     }
-    val animate = !liteMode && !reduceMotion
+    val animate = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive(
+        enabled = enabled,
+        reduceMotion = reduceMotion,
+        liteMode = liteMode
+    )
     val rotationDeg: Float
     if (animate) {
         val transition = rememberInfiniteTransition(label = "profileMaxAura")

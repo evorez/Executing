@@ -1,10 +1,16 @@
 package `in`.evorez.executing.ui.components
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -35,6 +41,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -120,6 +127,7 @@ import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingMotion
+import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
@@ -168,11 +176,12 @@ fun Modifier.pressScale(
     enabled: Boolean = true,
     targetScale: Float = 0.97f
 ): Modifier = composed {
-    val reduced = ExecutingTheme.reduceMotion
+    val policy = ExecutingTheme.motionPolicy
     val pressed by interactionSource.collectIsPressedAsState()
+    val effectiveTarget = if (targetScale == 0.97f) policy.pressScaleTarget else targetScale
     val scale by animateFloatAsState(
-        targetValue = if (enabled && pressed && !reduced) targetScale else 1f,
-        animationSpec = ExecutingMotion.iosSpring(reduced),
+        targetValue = if (enabled && pressed && !policy.isOff) effectiveTarget else 1f,
+        animationSpec = ExecutingMotionTokens.pressSpring(policy),
         label = "pressScale"
     )
     if (scale == 1f) this else this.graphicsLayer {
@@ -670,6 +679,41 @@ fun ExecutingTopBar(
 }
 
 @Composable
+fun ExecutingAnimatedCounter(
+    valueText: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+    textAlign: androidx.compose.ui.text.style.TextAlign? = null,
+    maxLines: Int = 1
+) {
+    val policy = ExecutingTheme.motionPolicy
+    AnimatedContent(
+        targetState = valueText,
+        transitionSpec = {
+            if (policy.isOff) {
+                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+            } else {
+                val spec = ExecutingMotionTokens.microSpec<androidx.compose.ui.unit.IntOffset>(policy)
+                val fadeSpec = ExecutingMotionTokens.microSpec<Float>(policy)
+                (fadeIn(fadeSpec) + slideInVertically(spec) { it / 4 }) togetherWith
+                    (fadeOut(fadeSpec) + slideOutVertically(spec) { -it / 4 })
+            }
+        },
+        modifier = modifier,
+        label = "animatedCounter"
+    ) { target ->
+        Text(
+            text = target,
+            style = style.copy(fontFeatureSettings = "tnum"),
+            color = color,
+            textAlign = textAlign,
+            maxLines = maxLines
+        )
+    }
+}
+
+@Composable
 fun ExecutingProgressRing(
     progress: Float,
     centerLabel: String,
@@ -679,10 +723,10 @@ fun ExecutingProgressRing(
     trackColor: Color = ExecutingTheme.colors.surfaceMuted,
     progressColor: Color = ExecutingTheme.colors.accent
 ) {
-    val reduced = ExecutingTheme.reduceMotion
+    val policy = ExecutingTheme.motionPolicy
     val animated by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = ExecutingMotion.crispTween(reduced, 520),
+        animationSpec = ExecutingMotionTokens.contentSpec(policy),
         label = "ringProgress"
     )
     val colors = ExecutingTheme.colors
@@ -763,8 +807,8 @@ fun ExecutingProgressRing(
             modifier = Modifier.padding(horizontal = strokeWidth + 8.dp)
         ) {
             if (centerLabel.isNotBlank()) {
-                Text(
-                    text = centerLabel,
+                ExecutingAnimatedCounter(
+                    valueText = centerLabel,
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontFeatureSettings = "tnum",
                         fontWeight = FontWeight.Bold
@@ -930,20 +974,21 @@ fun ExecutingPillChip(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
-    val reduced = ExecutingTheme.reduceMotion
+    val policy = ExecutingTheme.motionPolicy
     val bg by animateColorAsState(
         targetValue = if (selected) colors.textPrimary else colors.surface,
-        animationSpec = ExecutingMotion.crispTween(reduced, 150),
+        animationSpec = ExecutingMotionTokens.microSpec(policy),
         label = "chipBg"
     )
     val fg by animateColorAsState(
         targetValue = if (selected) colors.background else colors.textSecondary,
-        animationSpec = ExecutingMotion.crispTween(reduced, 150),
+        animationSpec = ExecutingMotionTokens.microSpec(policy),
         label = "chipFg"
     )
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .pressScale(interactionSource, targetScale = 0.95f)
             .clip(RoundedCornerShape(ExecutingRadii.pill))
             .clickable(
@@ -958,14 +1003,18 @@ fun ExecutingPillChip(
             color = if (selected) colors.textPrimary else colors.borderSubtle
         )
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -1291,10 +1340,8 @@ fun HabitRhythmPulsePill(
     textColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val reduceMotion = ExecutingTheme.reduceMotion
-    val liteMode = ExecutingTheme.resolved.liteMode
-    val staticMode = reduceMotion || liteMode
-    val phase = if (!staticMode) {
+    val animatePulse = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive()
+    val phase = if (animatePulse) {
         val pulseTransition = rememberInfiniteTransition(label = "habit_rhythm_pulse")
         pulseTransition.animateFloat(
             initialValue = 0f,
@@ -1318,8 +1365,8 @@ fun HabitRhythmPulsePill(
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             repeat(3) { idx ->
-                val dist = if (staticMode) 1f else kotlin.math.abs(phase - idx.toFloat()).coerceAtMost(1f)
-                val dotAlpha = if (staticMode) 0.7f else (0.35f + (1f - dist) * 0.65f)
+                val dist = if (!animatePulse) 1f else kotlin.math.abs(phase - idx.toFloat()).coerceAtMost(1f)
+                val dotAlpha = if (!animatePulse) 0.7f else (0.35f + (1f - dist) * 0.65f)
                 Box(
                     modifier = Modifier
                         .size(6.dp)

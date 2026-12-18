@@ -256,7 +256,7 @@ fun NeonEditionRoot(
     val neonWidgetLayout = remember(settings.universalWidgetLayoutsJson) {
         UniversalWidgetLayoutStore.decodeForEdition(settings, AppEdition.NEON)
     }
-    val neonBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
+    val rawNeonBoardData = remember(settings, activeHabits, allHabits, allLogs, allTasks, allBlocks, focusSessions, trackers, trackerLogs, journalEntries, goals, rankingState) {
         UniversalWidgetBoardData(
             settings = settings,
             activeHabits = activeHabits,
@@ -272,21 +272,33 @@ fun NeonEditionRoot(
             rankingState = rankingState
         )
     }
+    val sharedNeonMetrics = `in`.evorez.executing.ui.components.widgets.rememberComputedMetrics(rawNeonBoardData)
+    val neonBoardData = remember(rawNeonBoardData, sharedNeonMetrics) {
+        rawNeonBoardData.copy(precomputedMetrics = sharedNeonMetrics)
+    }
     val neonWidgetCtx = NeonWidgetHostContext(
         layout = neonWidgetLayout,
         data = neonBoardData,
         editMode = widgetEditMode,
-        onEnterEditMode = { widgetEditMode = true },
+        onEnterEditMode = {
+            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                widgetEditMode = true
+            }
+        },
         onExitEditMode = { widgetEditMode = false },
         onOpenGalleryForPlacement = { slot ->
-            galleryTargetPlacement = slot
-            replacingWidgetId = null
-            showWidgetGallery = true
+            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                galleryTargetPlacement = slot
+                replacingWidgetId = null
+                showWidgetGallery = true
+            }
         },
         onReplaceWidget = { id, slot ->
-            galleryTargetPlacement = slot
-            replacingWidgetId = id
-            showWidgetGallery = true
+            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                galleryTargetPlacement = slot
+                replacingWidgetId = id
+                showWidgetGallery = true
+            }
         },
         onUpdateLayout = { next ->
             onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.NEON, next) }
@@ -564,7 +576,7 @@ fun NeonEditionRoot(
         }
     }
 
-    if (showWidgetGallery) {
+    if (showWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
         UniversalWidgetGallerySheet(
             hostEdition = AppEdition.NEON,
             currentLayout = neonWidgetLayout,
@@ -748,6 +760,12 @@ private fun NeonHomeTab(
         settings.dismissedNextActionKeys,
         settings.dayClosingCompletedDateIso,
         settings.waterCupSizeMl,
+        settings.activeFocusRunning,
+        settings.activeFocusAccumulatedMs,
+        settings.activeFocusLinkedHabitId,
+        settings.activeFocusLinkedTaskId,
+        settings.activeFocusLinkedGoalId,
+        settings.activeFocusLabel,
         activeHabits,
         allLogs,
         allTasks,
@@ -872,20 +890,41 @@ private fun NeonHomeTab(
                             letterSpacing = 0.7.sp,
                             color = palette.cyan
                         )
-                        Text(
-                            text = "FULL PLAN >",
-                            fontFamily = ExecutingFonts.IbmPlexMonoFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 10.sp,
-                            color = palette.magenta,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable {
-                                    haptics.buttonPress()
-                                    onOpenPlan()
-                                }
-                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (selectedDate != today) {
+                                Text(
+                                    text = "TODAY",
+                                    fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp,
+                                    color = palette.lime,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            haptics.calendarSelect()
+                                            onSelectDateIso(today.toString())
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Text(
+                                text = "FULL PLAN >",
+                                fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 10.sp,
+                                color = palette.magenta,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        onOpenPlan()
+                                    }
+                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                            )
+                        }
                     }
                     Spacer(Modifier.height(4.dp))
                     Row(
@@ -993,12 +1032,28 @@ private fun NeonHomeTab(
             item(key = "neon_missions_empty") {
                 NeonGlassCard(cornerRadius = 18.dp, onClick = onOpenAdd) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(22.dp),
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("No missions queued for this date", style = MaterialTheme.typography.titleSmall, color = palette.inkPrimary)
-                        Text("Tap + ADD to deploy a new habit", style = MaterialTheme.typography.bodySmall, color = palette.cyan)
+                        Text("Make today count.", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        Text("Deploy a habit, add a task, or paste a list.", style = MaterialTheme.typography.bodySmall, color = palette.cyan)
+                        if (phase4Actions != null) {
+                            Text(
+                                text = "PASTE MULTIPLE >",
+                                fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.magenta,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        phase4Actions.openSmartPaste(selectedDateIso)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1058,24 +1113,63 @@ private fun NeonHomeTab(
             } else if (scheduledForDate.isNotEmpty()) {
                 item(key = "neon_missions_all_done") {
                     NeonGlassCard(cornerRadius = 16.dp) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.CheckCircle,
-                                contentDescription = null,
-                                tint = palette.lime,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "All missions complete for this day",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.lime
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.CheckCircle,
+                                    contentDescription = null,
+                                    tint = palette.lime,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Today's done. Well executed.",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = palette.lime
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (phase4Actions != null) {
+                                    Text(
+                                        text = "REVIEW DAY >",
+                                        fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = palette.cyan,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                haptics.buttonPress()
+                                                phase4Actions.openDayClosing()
+                                            }
+                                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "PLAN TOMORROW >",
+                                    fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = palette.magenta,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            onOpenPlan()
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -3568,28 +3662,6 @@ private fun NeonProfileTab(
                             onCheckedChange = { enabled ->
                                 haptics.buttonPress()
                                 onUpdateSettings { it.copy(liteMode = enabled) }
-                            },
-                            colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
-                        )
-                    }
-                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Outlined.Widgets, contentDescription = null, tint = palette.cyan)
-                            Column {
-                                Text("Widget Customization", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Show widget gallery & slot controls", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
-                        }
-                        Switch(
-                            checked = settings.widgetCustomizationEnabled,
-                            onCheckedChange = { enabled ->
-                                haptics.buttonPress()
-                                onUpdateSettings { it.copy(widgetCustomizationEnabled = enabled) }
                             },
                             colors = SwitchDefaults.colors(checkedThumbColor = resolveAccentOnColor(palette.cyan), checkedTrackColor = palette.cyan)
                         )

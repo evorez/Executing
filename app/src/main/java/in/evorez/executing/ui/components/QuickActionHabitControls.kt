@@ -37,6 +37,7 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingBorders
+import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -61,6 +62,7 @@ fun HabitSmartQuickActionPill(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
+    val policy = ExecutingTheme.motionPolicy
     val haptics = LocalExecutingHaptics.current
     val isCompleted = log?.state == HabitDayState.COMPLETED
     val recorded = log?.recordedValue ?: 0.0
@@ -73,6 +75,7 @@ fun HabitSmartQuickActionPill(
             habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION -> accentColor.copy(alpha = 0.14f)
             else -> surfaceColor
         },
+        animationSpec = ExecutingMotionTokens.microSpec(policy),
         label = "quickActionBg"
     )
     val fg = when {

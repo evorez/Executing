@@ -382,7 +382,10 @@ fun AboutScreen(
         }
     }
 
-    val glowPulse = if (reducedMotion) {
+    val shouldAnimateGlow = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive(
+        reduceMotion = reducedMotion
+    )
+    val glowPulse = if (!shouldAnimateGlow) {
         0.4f
     } else {
         val infiniteTransition = rememberInfiniteTransition(label = "aboutAvatarGlow")

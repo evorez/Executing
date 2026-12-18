@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.planner
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -148,8 +149,13 @@ fun GoalsScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         if (pct != null) {
+                            val animatedPct by animateFloatAsState(
+                                targetValue = pct.coerceIn(0f, 1f),
+                                animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.contentSpec(ExecutingTheme.motionPolicy),
+                                label = "goalProgress"
+                            )
                             LinearProgressIndicator(
-                                progress = { pct },
+                                progress = { animatedPct },
                                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
                                 color = colors.accent,
                                 trackColor = colors.surfaceMuted

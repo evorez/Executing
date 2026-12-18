@@ -1,10 +1,13 @@
 package `in`.evorez.executing.ui.screens.trackers
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -73,6 +77,7 @@ import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.pressScale
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
@@ -220,7 +225,7 @@ fun TrackersScreen(
 
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(TrackerChartPeriod.entries) { period ->
+                        items(TrackerChartPeriod.entries, key = { it.name }) { period ->
                             ExecutingPillChip(
                                 label = period.label,
                                 selected = chartPeriod == period,
@@ -335,15 +340,35 @@ fun TrackersScreen(
                             ) {
                                 moods.forEach { (level, emoji) ->
                                     val selected = loggedInt == level
+                                    val trackerPolicy = ExecutingTheme.motionPolicy
+                                    val moodBg by animateColorAsState(
+                                        targetValue = if (selected) colors.accentSoft else colors.surfaceRecessed,
+                                        animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.microSpec(trackerPolicy),
+                                        label = "moodBg"
+                                    )
+                                    val moodBorder by animateColorAsState(
+                                        targetValue = if (selected) colors.accent else colors.borderSubtle,
+                                        animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.microSpec(trackerPolicy),
+                                        label = "moodBorder"
+                                    )
+                                    val moodScale by animateFloatAsState(
+                                        targetValue = if (selected && !trackerPolicy.isOff) 1.07f else 1f,
+                                        animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.pressSpring(trackerPolicy),
+                                        label = "moodScale"
+                                    )
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(46.dp)
+                                            .height(48.dp)
+                                            .graphicsLayer {
+                                                scaleX = moodScale
+                                                scaleY = moodScale
+                                            }
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(if (selected) colors.accentSoft else colors.surfaceRecessed)
+                                            .background(moodBg)
                                             .border(
                                                 width = if (selected) ExecutingBorders.focused else ExecutingBorders.hairline,
-                                                color = if (selected) colors.accent else colors.borderSubtle,
+                                                color = moodBorder,
                                                 shape = RoundedCornerShape(12.dp)
                                             )
                                             .clickable {
@@ -401,8 +426,8 @@ fun TrackersScreen(
                                             verticalAlignment = Alignment.Bottom,
                                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Text(
-                                                text = formatTrackerNumber(shownValue),
+                                            `in`.evorez.executing.ui.components.ExecutingAnimatedCounter(
+                                                valueText = formatTrackerNumber(shownValue),
                                                 style = MaterialTheme.typography.headlineSmall.copy(
                                                     fontFeatureSettings = "tnum",
                                                     fontWeight = FontWeight.Bold
@@ -485,6 +510,32 @@ fun TrackersScreen(
                                 },
                                 valueRange = tracker.minScale.toFloat()..tracker.maxScale.toFloat()
                             )
+
+                            val targetVal = tracker.dailyTarget?.takeIf { it > 0.0 }
+                            if (targetVal != null) {
+                                val targetFrac = ((shownValue ?: 0.0) / targetVal).toFloat().coerceIn(0f, 1f)
+                                val animLevel by animateFloatAsState(
+                                    targetValue = targetFrac,
+                                    animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.contentSpec(ExecutingTheme.motionPolicy),
+                                    label = "trackerWaterLevel"
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(colors.surfaceRecessed)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(animLevel)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(if (animLevel >= 1f) colors.success else colors.accent)
+                                    )
+                                }
+                            }
                         }
 
                         if (tracker.key == "water") {
@@ -922,13 +973,19 @@ private fun formatTrackerNumber(v: Double): String {
 @Composable
 private fun StepCircleButton(label: String, onClick: () -> Unit) {
     val colors = ExecutingTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .size(34.dp)
+            .pressScale(interactionSource, targetScale = 0.90f)
             .clip(CircleShape)
             .background(colors.surface)
             .border(ExecutingBorders.hairline, colors.border, CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
         Text(label, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)

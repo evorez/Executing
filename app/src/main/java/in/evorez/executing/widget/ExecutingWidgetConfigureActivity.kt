@@ -1083,7 +1083,8 @@ private fun WidgetDetailCustomizationScreen(
                 )
             }
 
-            // Style & Edition Controls
+            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                // Style & Edition Controls
             CustomizationSection(title = "Edition & Appearance") {
                 Text("Edition Style", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Spacer(Modifier.height(6.dp))
@@ -1419,6 +1420,14 @@ private fun WidgetDetailCustomizationScreen(
                         }
                     }
                 }
+            }
+            } else {
+                Text(
+                    text = "Style customization is off. Enable Widget Customization in Settings → Appearance to adjust widget colors, opacity, and styling.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
             }
 
             // Progressive Disclosure Content Source Controls

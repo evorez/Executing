@@ -13,6 +13,7 @@ import `in`.evorez.executing.domain.model.RewardVerificationStatus
 data class EntitlementFeatureConfig(
     val enforceTaskLimits: Boolean = false,
     val enforceThemeLocks: Boolean = false,
+    val enforceWidgetCustomizationLock: Boolean = false,
     val freeMaxActiveTasks: Int = 6,
     val premiumLiteSpecialEditionsCount: Int = 2
 )
@@ -52,6 +53,8 @@ data class EntitlementState(
     val unlockedSpecialEditionsLimit: Int = Int.MAX_VALUE, // unrestricted while enforceThemeLocks == false
     val enforceTaskLimits: Boolean = false,
     val enforceThemeLocks: Boolean = false,
+    val enforceWidgetCustomizationLock: Boolean = false,
+    val canCustomizeWidgets: Boolean = true,
     val activeGrants: List<EntitlementGrant> = emptyList(),
     val activeTemporaryRewardId: String? = null,
     val activeTemporaryRewardExpiresAtMillis: Long? = null,
@@ -191,6 +194,9 @@ object EntitlementResolver {
             else -> 0
         }
 
+        val canCustomizeWidgets = !featureConfig.enforceWidgetCustomizationLock ||
+            effectiveTier != AccessTier.FREE
+
         return EntitlementState(
             effectiveTier = effectiveTier,
             isLifetime = isLifetime,
@@ -200,6 +206,8 @@ object EntitlementResolver {
             unlockedSpecialEditionsLimit = specialEditionsLimit,
             enforceTaskLimits = featureConfig.enforceTaskLimits,
             enforceThemeLocks = featureConfig.enforceThemeLocks,
+            enforceWidgetCustomizationLock = featureConfig.enforceWidgetCustomizationLock,
+            canCustomizeWidgets = canCustomizeWidgets,
             activeGrants = authorizedGrants,
             activeTemporaryRewardId = activeTempRewardId,
             activeTemporaryRewardExpiresAtMillis = activeTempExpiry,

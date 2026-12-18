@@ -1,6 +1,8 @@
 package `in`.evorez.executing.ui.screens.tasks
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -683,15 +685,23 @@ fun TasksScreen(
                         lazyListState = listState,
                         placement = UniversalWidgetPlacement.HABITS_TOP,
                         showHeaderWhenEmpty = false,
-                        onEnterEditMode = { tasksWidgetEditMode = true },
+                        onEnterEditMode = {
+                            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
+                                tasksWidgetEditMode = true
+                            }
+                        },
                         onExitEditMode = { tasksWidgetEditMode = false },
                         onOpenGalleryForPlacement = {
-                            tasksReplacingWidgetId = null
-                            showTasksWidgetGallery = true
+                            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                                tasksReplacingWidgetId = null
+                                showTasksWidgetGallery = true
+                            }
                         },
                         onReplaceWidget = { id, _ ->
-                            tasksReplacingWidgetId = id
-                            showTasksWidgetGallery = true
+                            if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+                                tasksReplacingWidgetId = id
+                                showTasksWidgetGallery = true
+                            }
                         },
                         onUpdateLayout = { next ->
                             onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
@@ -766,7 +776,7 @@ fun TasksScreen(
                     LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(categories) { cat ->
+                        items(categories, key = { it }) { cat ->
                             ExecutingPillChip(
                                 label = cat,
                                 selected = selectedCategory == cat,
@@ -805,8 +815,19 @@ fun TasksScreen(
 
                 if (remainingTasks.isNotEmpty()) {
                     item(key = "remaining_tasks_unified_card") {
+                        val listPolicy = ExecutingTheme.motionPolicy
                         ExecutingCard(customPadding = PaddingValues(0.dp)) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (!listPolicy.isOff && remainingTasks.size <= 40) {
+                                            Modifier.animateContentSize(
+                                                animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.componentSpec(listPolicy)
+                                            )
+                                        } else Modifier
+                                    )
+                            ) {
                                 remainingTasks.forEachIndexed { index, habit ->
                                     val hLogs = logsByHabit[habit.id].orEmpty()
                                     val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
@@ -912,7 +933,12 @@ fun TasksScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
-                            AnimatedVisibility(visible = completedSectionExpanded) {
+                            val tasksPolicy = ExecutingTheme.motionPolicy
+                            AnimatedVisibility(
+                                visible = completedSectionExpanded,
+                                enter = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelEnter(tasksPolicy),
+                                exit = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelExit(tasksPolicy)
+                            ) {
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     completedTasks.forEachIndexed { index, habit ->
                                         ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
@@ -1080,7 +1106,12 @@ fun TasksScreen(
                         }
                     }
 
-                    AnimatedVisibility(visible = showDetailsExpanded) {
+                    val detailsPolicy = ExecutingTheme.motionPolicy
+                    AnimatedVisibility(
+                        visible = showDetailsExpanded,
+                        enter = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelEnter(detailsPolicy),
+                        exit = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelExit(detailsPolicy)
+                    ) {
                         Column(
                             modifier = Modifier.padding(top = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1161,7 +1192,6 @@ fun TasksScreen(
             },
             onEnsureRemindersEnabled = onEnsureRemindersEnabled,
             onSave = { saved ->
-                haptics.saveSuccess()
                 onSaveTask(saved)
                 showTaskSheet = false
                 editingTask = null
@@ -1293,7 +1323,7 @@ fun TasksScreen(
         )
     }
 
-    if (showTasksWidgetGallery) {
+    if (showTasksWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
         UniversalWidgetGallerySheet(
             hostEdition = AppEdition.CLASSIC,
             currentLayout = tasksWidgetLayout,
@@ -2050,12 +2080,17 @@ private fun TasksScreenHabitRowInner(
         Spacer(modifier = Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {
+            val titleColor by animateColorAsState(
+                targetValue = if (done) colors.textTertiary else colors.textPrimary,
+                animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.microSpec(ExecutingTheme.motionPolicy),
+                label = "taskTitleColor"
+            )
             Text(
                 text = habit.name,
                 style = MaterialTheme.typography.titleMedium.copy(
                     textDecoration = if (done) TextDecoration.LineThrough else null
                 ),
-                color = if (done) colors.textTertiary else colors.textPrimary,
+                color = titleColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.sharedTaskBounds("task_title_${habit.id}")

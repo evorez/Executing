@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.neon
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +33,8 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Layers
@@ -41,17 +45,25 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +86,7 @@ import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.LinkConflictSummary
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
@@ -85,8 +98,12 @@ import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.fluentHabitIconRes
 import `in`.evorez.executing.ui.components.inferHabitIconKey
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.components.submitHabitEditorSave
 import `in`.evorez.executing.ui.theme.resolveAccentOnColor
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 private enum class NeonScheduleChoice(val label: String, val type: ScheduleType) {
     HOURLY("Hourly", ScheduleType.HOURLY),
@@ -136,13 +153,24 @@ fun NeonCreateHabitScreen(
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
+    val saveScope = rememberCoroutineScope()
     var showTimePicker by remember { mutableStateOf(false) }
     val notifController = rememberNotificationPermissionController { transform ->
         val updated = transform(`in`.evorez.executing.data.preferences.AppSettings())
         if (updated.notificationsEnabled) onEnsureRemindersEnabled?.invoke()
     }
 
-    var title by remember(initial) { mutableStateOf(initial?.name ?: "") }
+    var title by rememberSaveable(initial?.id) { mutableStateOf(initial?.name ?: "") }
+    var selectedDateIso by rememberSaveable(initial?.id, defaultDateIso) {
+        mutableStateOf(initial?.startDateIso ?: defaultDateIso)
+    }
+    var isTopThree by rememberSaveable(initial?.id) { mutableStateOf(initial?.isTopThree ?: false) }
+    var showMoreOptions by rememberSaveable(initial?.id) { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    var saveErrorMessage by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
     var iconKey by remember(initial) {
         mutableStateOf(initial?.iconKey?.takeIf { it.isNotBlank() } ?: "laptop")
     }
@@ -224,6 +252,28 @@ fun NeonCreateHabitScreen(
     }
     val previewUnitSuffix = unit.trim().ifBlank { if (targetValue == 1) "time" else "times" }
 
+    val hasUnsavedChanges = remember(initial, title, selectedDateIso, isTopThree) {
+        if (initial == null) {
+            title.isNotBlank() || isTopThree
+        } else {
+            title.trim() != initial.name ||
+                selectedDateIso != initial.startDateIso ||
+                isTopThree != initial.isTopThree
+        }
+    }
+
+    fun requestClose() {
+        if (hasUnsavedChanges && !isSubmitting) {
+            showDiscardDialog = true
+        } else {
+            onCancelEdit?.invoke()
+        }
+    }
+
+    BackHandler(enabled = onCancelEdit != null && hasUnsavedChanges && !isSubmitting) {
+        showDiscardDialog = true
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -283,12 +333,16 @@ fun NeonCreateHabitScreen(
                     }
                 }
                 if (onCancelEdit != null) {
-                    Text(
-                        text = "Cancel",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.cyan,
-                        modifier = Modifier.clickable(onClick = onCancelEdit).padding(6.dp)
-                    )
+                    TextButton(
+                        onClick = { requestClose() },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text(
+                            text = "Cancel",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.cyan
+                        )
+                    }
                 }
             }
         }
@@ -571,6 +625,56 @@ fun NeonCreateHabitScreen(
                             }
                         }
                     }
+
+                    run {
+                        val today = rememberCurrentLocalDate()
+                        val tomorrow = remember(today) { today.plusDays(1) }
+                        val customLabel = if (selectedDateIso != today.toString() && selectedDateIso != tomorrow.toString()) {
+                            runCatching { LocalDate.parse(selectedDateIso).format(DateTimeFormatter.ofPattern("MMM d")) }
+                                .getOrDefault(selectedDateIso)
+                        } else {
+                            "Select Date"
+                        }
+                        val isCustom = selectedDateIso != today.toString() && selectedDateIso != tomorrow.toString()
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf("Today" to today.toString(), "Tomorrow" to tomorrow.toString()).forEach { (lbl, iso) ->
+                                val active = selectedDateIso == iso
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (active) palette.cyan.copy(alpha = 0.22f) else palette.cardSoft,
+                                    border = BorderStroke(1.dp, if (active) palette.cyan else palette.cardBorder),
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            selectedDateIso = iso
+                                        }
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                                        Text(lbl, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (active) palette.cyan else palette.inkPrimary)
+                                    }
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isCustom) palette.cyan.copy(alpha = 0.22f) else palette.cardSoft,
+                                border = BorderStroke(1.dp, if (isCustom) palette.cyan else palette.cardBorder),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        showDatePicker = true
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
+                                    Text(customLabel, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = if (isCustom) palette.cyan else palette.inkPrimary)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -580,21 +684,36 @@ fun NeonCreateHabitScreen(
             NeonSettingRowCard(
                 icon = Icons.Outlined.NotificationsActive,
                 title = "Reminder Time",
-                subtitle = "Get a reminder to stay on track."
+                subtitle = if (reminderEnabled) "Get a reminder to stay on track." else "Off · Tap to pick time"
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = palette.cardSoft,
                         border = BorderStroke(1.dp, palette.cardBorder),
-                        modifier = Modifier.clickable { showTimePicker = true }
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { showTimePicker = true }
                     ) {
-                        Text(
-                            text = formatTime12Hour(reminderMinutes),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.inkPrimary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                        )
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                            Text(
+                                text = if (reminderEnabled) formatTime12Hour(reminderMinutes) else "Set time",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkPrimary
+                            )
+                        }
+                    }
+                    if (reminderEnabled) {
+                        TextButton(
+                            onClick = {
+                                haptics.buttonPress()
+                                reminderEnabled = false
+                                reminderMode = ReminderMode.NONE
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            Text("Clear", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
                     }
                     Switch(
                         checked = reminderEnabled,
@@ -797,65 +916,109 @@ fun NeonCreateHabitScreen(
             }
         }
 
-        // Color swatches
+        // Collapsible More Options (Priority, Color, Linked Tracker)
         item {
-            NeonSettingRowCard(
-                icon = Icons.Outlined.Palette,
-                title = "Color",
-                subtitle = "Choose an accent color."
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NeonSwatches.forEach { (key, col) ->
-                        val selected = selectedColorKey == key
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(col)
-                                .then(
-                                    if (selected) Modifier.border(2.5.dp, Color.White, CircleShape)
-                                    else Modifier
-                                )
-                                .clickable {
-                                    haptics.buttonPress()
-                                    selectedColorKey = key
-                                }
+            NeonGlassCard(cornerRadius = 16.dp, onClick = {
+                haptics.buttonPress()
+                showMoreOptions = !showMoreOptions
+            }) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (showMoreOptions) "Hide More Options" else "More Options (Priority, Color, Sync)",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkPrimary
+                        )
+                        Icon(
+                            imageVector = if (showMoreOptions) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                            contentDescription = null,
+                            tint = palette.cyan
                         )
                     }
-                }
-            }
-        }
+                    AnimatedVisibility(visible = showMoreOptions) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Pin to Top 3 Priorities", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text("Feature this mission in daily Top 3.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                }
+                                Switch(
+                                    checked = isTopThree,
+                                    onCheckedChange = {
+                                        haptics.buttonPress()
+                                        isTopThree = it
+                                    },
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = palette.cyan)
+                                )
+                            }
 
-        if (goalType != NeonGoalType.NONE && trackers.isNotEmpty()) {
-            val probeType = if (goalType == NeonGoalType.DURATION) HabitType.DURATION else HabitType.NUMERICAL
-            val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = defaultDateIso))
-                .copy(type = probeType, unit = unit)
-            val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
-            if (compatible.isNotEmpty()) {
-                item {
-                    NeonGlassCard(cornerRadius = 16.dp) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Link to Personal Tracker", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("Keep habit & tracker synced automatically.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
-                                    val active = linkedTrackerId == tr?.id
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (active) palette.cyan.copy(alpha = 0.2f) else palette.cardSoft,
-                                        border = BorderStroke(1.dp, if (active) palette.cyan else palette.cardBorder),
-                                        modifier = Modifier.clickable {
-                                            haptics.buttonPress()
-                                            linkedTrackerId = tr?.id
-                                            if (tr != null && unit.isBlank()) unit = tr.unit
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("Color", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    NeonSwatches.forEach { (key, col) ->
+                                        val selected = selectedColorKey == key
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .clickable {
+                                                    haptics.buttonPress()
+                                                    selectedColorKey = key
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .clip(CircleShape)
+                                                    .background(col)
+                                                    .then(if (selected) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier)
+                                            )
                                         }
-                                    ) {
-                                        Text(
-                                            text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (active) palette.cyan else palette.inkPrimary,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
+                                    }
+                                }
+                            }
+
+                            if (goalType != NeonGoalType.NONE && trackers.isNotEmpty()) {
+                                val probeType = if (goalType == NeonGoalType.DURATION) HabitType.DURATION else HabitType.NUMERICAL
+                                val probeHabit = (initial ?: HabitEntity(name = title.ifBlank { "Probe" }, startDateIso = selectedDateIso))
+                                    .copy(type = probeType, unit = unit)
+                                val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
+                                if (compatible.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Link to Personal Tracker", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
+                                                val active = linkedTrackerId == tr?.id
+                                                Surface(
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = if (active) palette.cyan.copy(alpha = 0.2f) else palette.cardSoft,
+                                                    border = BorderStroke(1.dp, if (active) palette.cyan else palette.cardBorder),
+                                                    modifier = Modifier.clickable {
+                                                        haptics.buttonPress()
+                                                        linkedTrackerId = tr?.id
+                                                        if (tr != null && unit.isBlank()) unit = tr.unit
+                                                    }
+                                                ) {
+                                                    Text(
+                                                        text = tr?.let { "${it.name} (${it.unit})" } ?: "None",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (active) palette.cyan else palette.inkPrimary,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -865,9 +1028,19 @@ fun NeonCreateHabitScreen(
             }
         }
 
+        if (saveErrorMessage != null) {
+            item {
+                Text(
+                    text = saveErrorMessage.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+
         // Gradient CTA button (+ Create Habit)
         item {
-            val enabled = title.trim().isNotEmpty()
+            val enabled = title.trim().isNotEmpty() && !isSubmitting
             val ctaShape = CyberChamferShape(cutDp = 11.dp)
             Box(
                 modifier = Modifier
@@ -884,6 +1057,7 @@ fun NeonCreateHabitScreen(
                         shape = ctaShape
                     )
                     .clickable(enabled = enabled) {
+                        isSubmitting = true
                         haptics.saveSuccess()
                         val trimmed = title.trim()
                         val mappedType = when {
@@ -910,11 +1084,7 @@ fun NeonCreateHabitScreen(
                                 else -> initial?.frequencyTarget ?: 1
                             }
                         }
-                        val resolvedStartDate = when {
-                            initial == null -> defaultDateIso
-                            scheduleModified && (scheduleChoice == NeonScheduleChoice.TODAY || scheduleChoice == NeonScheduleChoice.YEARLY) -> defaultDateIso
-                            else -> initial.startDateIso
-                        }
+                        val resolvedStartDate = selectedDateIso
                         val resolvedTrackerId = if (goalType == NeonGoalType.NONE) null else linkedTrackerId
                         val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
                         val base = initial ?: HabitEntity(
@@ -948,10 +1118,11 @@ fun NeonCreateHabitScreen(
                             intervalDays = resolvedInterval,
                             frequencyTarget = resolvedFrequencyTarget,
                             startDateIso = resolvedStartDate,
-                            startTimeMinutes = base.startTimeMinutes ?: if (reminderEnabled) reminderMinutes else null,
+                            startTimeMinutes = if (reminderEnabled) (base.startTimeMinutes ?: reminderMinutes) else null,
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            isTopThree = isTopThree,
                             linkedTrackerId = resolvedTrackerId
                         )
                         val conflict = if (initial != null &&
@@ -969,9 +1140,22 @@ fun NeonCreateHabitScreen(
                             )
                         } else null
                         if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+                            isSubmitting = false
                             pendingLinkConflict = Triple(candidateHabit, selectedTracker, conflict)
                         } else {
-                            onSave(candidateHabit)
+                            submitHabitEditorSave(
+                                scope = saveScope,
+                                phase4Actions = phase4Actions,
+                                candidate = candidateHabit,
+                                alreadySavedHabitId = persistedHabitId,
+                                onRecordPersistedHabitId = { persistedHabitId = it },
+                                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                                haptics = haptics,
+                                onFallbackSyncSave = onSave,
+                                onPersistedClose = { onCancelEdit() },
+                                onSubmittingChanged = { isSubmitting = it },
+                                onError = { saveErrorMessage = it }
+                            )
                         }
                     },
                 contentAlignment = Alignment.Center
@@ -1010,6 +1194,11 @@ fun NeonCreateHabitScreen(
             initialReminderEnabled = reminderEnabled,
             initialReminderMode = reminderMode,
             onDismiss = { showTimePicker = false },
+            onClearTime = {
+                reminderEnabled = false
+                reminderMode = ReminderMode.NONE
+                showTimePicker = false
+            },
             onConfirm = { h, m ->
                 reminderMinutes = h * 60 + m
                 reminderEnabled = true
@@ -1037,15 +1226,86 @@ fun NeonCreateHabitScreen(
             conflict = conflict,
             onSelectStrategy = { strategy ->
                 pendingLinkConflict = null
-                onSave(candidateHabit.copy(linkedTrackerId = null))
-                phase4Actions?.linkHabitToTracker?.invoke(
-                    candidateHabit.id,
-                    selectedTracker.id,
-                    strategy,
-                    conflict.dateIso
+                isSubmitting = true
+                submitHabitEditorSave(
+                    scope = saveScope,
+                    phase4Actions = phase4Actions,
+                    candidate = candidateHabit.copy(linkedTrackerId = null),
+                    alreadySavedHabitId = persistedHabitId,
+                    postSaveLink = Triple(selectedTracker.id, strategy, conflict.dateIso),
+                    onRecordPersistedHabitId = { persistedHabitId = it },
+                    onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                    haptics = haptics,
+                    onFallbackSyncSave = { saved ->
+                        onSave(saved)
+                        phase4Actions?.linkHabitToTracker?.invoke(
+                            saved.id,
+                            selectedTracker.id,
+                            strategy,
+                            conflict.dateIso
+                        )
+                    },
+                    onPersistedClose = { onCancelEdit() },
+                    onSubmittingChanged = { isSubmitting = it },
+                    onError = { saveErrorMessage = it }
                 )
             },
             onDismiss = { pendingLinkConflict = null }
+        )
+    }
+
+    if (showDatePicker) {
+        val currentMillis = remember(selectedDateIso) {
+            runCatching {
+                LocalDate.parse(selectedDateIso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrElse { System.currentTimeMillis() }
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = currentMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            selectedDateIso = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Select", color = palette.cyan, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel", color = palette.inkSecondary)
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            containerColor = palette.cardBg,
+            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
+            text = { Text("Your current draft will be lost if you exit now.", color = palette.inkSecondary) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onCancelEdit?.invoke()
+                    }
+                ) {
+                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text("Keep Editing", color = palette.cyan)
+                }
+            }
         )
     }
 }

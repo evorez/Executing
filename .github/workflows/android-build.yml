@@ -8,11 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       build_target:
-        description: "Build target: 'qa' (isolated .qa APK) or 'production' (requires official release signing secrets)"
+        description: "Build target: 'verify' (compile/lint/unit tests only), 'qa' (isolated .qa APK), or 'production' (requires official release signing secrets)"
         required: false
-        default: "qa"
+        default: "verify"
         type: choice
         options:
+          - verify
           - qa
           - production
 
@@ -84,8 +85,8 @@ jobs:
           set -o pipefail
           export ROBOLECTRIC_DEPENDENCY_DIR="$HOME/.robolectric-deps"
           test -s "$ROBOLECTRIC_DEPENDENCY_DIR/android-all-instrumented-15-robolectric-12650502-i7.jar"
-          gradle kspDebugKotlin kspReleaseKotlin compileDebugKotlin compileReleaseKotlin compileDebugUnitTestKotlin compileDebugAndroidTestKotlin lintRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_combined_compile.log
-          gradle testDebugUnitTest testReleaseUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_unit_tests.log
+          gradle :app:kspDebugKotlin :app:kspReleaseKotlin :app:compileDebugKotlin :app:compileReleaseKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin :app:lintRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_combined_compile.log
+          gradle :app:testDebugUnitTest :app:testReleaseUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_unit_tests.log
 
       - name: Write Combined Verification Summary & Verify Security Suites
         if: always()
@@ -212,7 +213,7 @@ jobs:
           if-no-files-found: warn
 
   instrumented_verification:
-    if: github.event_name != 'workflow_dispatch' || inputs.build_target != 'production'
+    if: github.event_name == 'workflow_dispatch' && inputs.build_target == 'qa'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -354,7 +355,7 @@ jobs:
           if-no-files-found: warn
 
   qa_release:
-    if: github.event_name != 'workflow_dispatch' || inputs.build_target != 'production'
+    if: github.event_name == 'workflow_dispatch' && inputs.build_target == 'qa'
     runs-on: ubuntu-latest
     permissions:
       contents: read

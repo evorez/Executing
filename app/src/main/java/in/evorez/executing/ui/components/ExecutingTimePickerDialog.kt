@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.components
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -9,6 +10,8 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +31,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -34,14 +39,17 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -50,6 +58,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -64,9 +73,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -200,6 +212,7 @@ private fun rememberClockThemePalette(): ClockThemePalette {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ExecutingTimePickerDialog(
     initialMinutes: Int,
@@ -215,12 +228,18 @@ fun ExecutingTimePickerDialog(
     showReminderToggle: Boolean = false,
     initialReminderEnabled: Boolean = true,
     initialReminderMode: ReminderMode = ReminderMode.NOTIFICATION,
+    onClearTime: (() -> Unit)? = null,
     onConfirmWithOptions: ((hour: Int, minute: Int, reminderEnabled: Boolean, reminderMode: ReminderMode) -> Unit)? = null
 ) {
     val palette = rememberClockThemePalette()
     val edition = ExecutingTheme.settings.appEdition
     val haptics = LocalExecutingHaptics.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    val systemIs24 = remember(context, is24Hour) { is24Hour || DateFormat.is24HourFormat(context) }
+    var use24Hour by rememberSaveable { mutableStateOf(systemIs24) }
+    var useDigitalInput by rememberSaveable { mutableStateOf(false) }
 
     val safeMinutes = initialMinutes.coerceIn(0, 23 * 60 + 59)
     val initHour24 = (safeMinutes / 60).coerceIn(0, 23)
@@ -231,9 +250,37 @@ fun ExecutingTimePickerDialog(
         else -> h
     }
 
-    var selectedHour by remember { mutableIntStateOf(if (is24Hour) initHour24 else initHour12) }
-    var selectedMinute by remember { mutableIntStateOf(initMin) }
-    var selectedIsPm by remember { mutableStateOf(initIsPm) }
+    var selectedHour by rememberSaveable { mutableIntStateOf(if (use24Hour) initHour24 else initHour12) }
+    var selectedMinute by rememberSaveable { mutableIntStateOf(initMin) }
+    var selectedIsPm by rememberSaveable { mutableStateOf(initIsPm) }
+    var wheelSyncVersion by remember { mutableIntStateOf(0) }
+    var hourInputText by remember { mutableStateOf(selectedHour.toString().padStart(2, '0')) }
+    var minuteInputText by remember { mutableStateOf(selectedMinute.toString().padStart(2, '0')) }
+
+    fun currentHour24(): Int = if (use24Hour) {
+        selectedHour.coerceIn(0, 23)
+    } else {
+        val h12 = selectedHour.coerceIn(1, 12)
+        when {
+            !selectedIsPm && h12 == 12 -> 0
+            selectedIsPm && h12 == 12 -> 12
+            selectedIsPm -> h12 + 12
+            else -> h12
+        }
+    }
+
+    fun applyMinutes(totalMinutes: Int) {
+        val m = totalMinutes.coerceIn(0, 23 * 60 + 59)
+        val h24 = m / 60
+        val min = m % 60
+        selectedIsPm = h24 >= 12
+        selectedHour = if (use24Hour) h24 else (h24 % 12).let { if (it == 0) 12 else it }
+        selectedMinute = min
+        hourInputText = selectedHour.toString().padStart(2, '0')
+        minuteInputText = selectedMinute.toString().padStart(2, '0')
+        wheelSyncVersion++
+    }
+
     var reminderEnabled by remember { mutableStateOf(initialReminderEnabled) }
     var reminderMode by remember {
         mutableStateOf(
@@ -293,6 +340,7 @@ fun ExecutingTimePickerDialog(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
+                    .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -451,32 +499,230 @@ fun ExecutingTimePickerDialog(
                     }
                 }
 
-                // 4. Glossy 3-Column Wheel Container (Hours | Minutes | AM/PM)
-                GlossyThreeColumnTimeWheel(
-                    palette = palette,
-                    is24Hour = is24Hour,
-                    selectedHour = selectedHour,
-                    selectedMinute = selectedMinute,
-                    selectedIsPm = selectedIsPm,
-                    onHourChange = {
-                        if (selectedHour != it) {
-                            haptics.segmentSwitch()
-                            selectedHour = it
+                // 4. Quick Presets + Wheel/Keyboard & 12h/24h Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.cardBg.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, palette.cardBorder),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    if (!useDigitalInput) {
+                                        hourInputText = selectedHour.toString().padStart(2, '0')
+                                        minuteInputText = selectedMinute.toString().padStart(2, '0')
+                                    }
+                                    useDigitalInput = !useDigitalInput
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (useDigitalInput) Icons.Outlined.Schedule else Icons.Outlined.Keyboard,
+                                    contentDescription = null,
+                                    tint = palette.accentBright,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = if (useDigitalInput) "Wheel" else "Keypad",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.inkPrimary
+                                )
+                            }
                         }
-                    },
-                    onMinuteChange = {
-                        if (selectedMinute != it) {
-                            haptics.segmentSwitch()
-                            selectedMinute = it
-                        }
-                    },
-                    onAmPmChange = {
-                        if (selectedIsPm != it) {
-                            haptics.segmentSwitch()
-                            selectedIsPm = it
+
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.cardBg.copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, palette.cardBorder),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    val h24 = currentHour24()
+                                    use24Hour = !use24Hour
+                                    selectedIsPm = h24 >= 12
+                                    selectedHour = if (use24Hour) h24 else (h24 % 12).let { if (it == 0) 12 else it }
+                                    hourInputText = selectedHour.toString().padStart(2, '0')
+                                    wheelSyncVersion++
+                                }
+                        ) {
+                            Text(
+                                text = if (use24Hour) "24H" else "12H",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkSecondary,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
                         }
                     }
-                )
+
+                    if (onClearTime != null) {
+                        TextButton(
+                            onClick = {
+                                haptics.buttonPress()
+                                onClearTime()
+                            }
+                        ) {
+                            Text("Clear", color = palette.accentBright, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        (8 * 60) to (if (use24Hour) "08:00" else "8:00 AM"),
+                        (12 * 60) to (if (use24Hour) "12:00" else "12:00 PM"),
+                        (18 * 60) to (if (use24Hour) "18:00" else "6:00 PM"),
+                        (21 * 60) to (if (use24Hour) "21:00" else "9:00 PM")
+                    ).forEach { (presetMin, label) ->
+                        val active = currentHour24() * 60 + selectedMinute == presetMin
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (active) palette.accent.copy(alpha = 0.22f) else palette.cardBg.copy(alpha = 0.85f),
+                            border = BorderStroke(1.dp, if (active) palette.accentBright else palette.cardBorder),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    applyMinutes(presetMin)
+                                }
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = if (active) palette.inkPrimary else palette.inkSecondary,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (useDigitalInput) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(22.dp),
+                        color = palette.cardBg.copy(alpha = if (palette.isDark) 0.90f else 0.96f),
+                        border = BorderStroke(1.dp, palette.cardBorder)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = hourInputText,
+                                onValueChange = { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(2)
+                                    hourInputText = digits
+                                    digits.toIntOrNull()?.let { parsed ->
+                                        selectedHour = if (use24Hour) parsed.coerceIn(0, 23) else parsed.coerceIn(1, 12)
+                                    }
+                                },
+                                label = { Text(if (use24Hour) "Hour (0-23)" else "Hour (1-12)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Next
+                                ),
+                                colors = executingTextFieldColors(),
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = ":",
+                                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                            OutlinedTextField(
+                                value = minuteInputText,
+                                onValueChange = { raw ->
+                                    val digits = raw.filter { it.isDigit() }.take(2)
+                                    minuteInputText = digits
+                                    digits.toIntOrNull()?.let { parsed ->
+                                        selectedMinute = parsed.coerceIn(0, 59)
+                                    }
+                                },
+                                label = { Text("Min (0-59)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Number,
+                                    imeAction = ImeAction.Done
+                                ),
+                                colors = executingTextFieldColors(),
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (!use24Hour) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(false to "AM", true to "PM").forEach { (pm, lbl) ->
+                                        val picked = selectedIsPm == pm
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (picked) palette.accent.copy(alpha = 0.24f) else palette.cardSoft,
+                                            border = BorderStroke(1.dp, if (picked) palette.accentBright else palette.cardBorder),
+                                            modifier = Modifier.clickable {
+                                                haptics.segmentSwitch()
+                                                selectedIsPm = pm
+                                            }
+                                        ) {
+                                            Text(
+                                                text = lbl,
+                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = if (picked) palette.inkPrimary else palette.inkSecondary,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Glossy 3-Column Wheel Container (Hours | Minutes | AM/PM)
+                    androidx.compose.runtime.key(use24Hour, wheelSyncVersion) {
+                        GlossyThreeColumnTimeWheel(
+                            palette = palette,
+                            is24Hour = use24Hour,
+                            selectedHour = selectedHour,
+                            selectedMinute = selectedMinute,
+                            selectedIsPm = selectedIsPm,
+                            onHourChange = {
+                                if (selectedHour != it) {
+                                    haptics.segmentSwitch()
+                                    selectedHour = it
+                                }
+                            },
+                            onMinuteChange = {
+                                if (selectedMinute != it) {
+                                    haptics.segmentSwitch()
+                                    selectedMinute = it
+                                }
+                            },
+                            onAmPmChange = {
+                                if (selectedIsPm != it) {
+                                    haptics.segmentSwitch()
+                                    selectedIsPm = it
+                                }
+                            }
+                        )
+                    }
+                }
 
                 // 5. Repeat Row
                 Surface(
@@ -702,17 +948,7 @@ fun ExecutingTimePickerDialog(
                             )
                             .clickable {
                                 haptics.saveSuccess()
-                                val finalHour24 = if (is24Hour) {
-                                    selectedHour.coerceIn(0, 23)
-                                } else {
-                                    val h12 = selectedHour.coerceIn(1, 12)
-                                    when {
-                                        !selectedIsPm && h12 == 12 -> 0
-                                        selectedIsPm && h12 == 12 -> 12
-                                        selectedIsPm -> h12 + 12
-                                        else -> h12
-                                    }
-                                }
+                                val finalHour24 = currentHour24()
                                 val finalMin = selectedMinute.coerceIn(0, 59)
                                 val resolvedMode = if (!reminderEnabled) ReminderMode.NONE else reminderMode
                                 if (onConfirmWithOptions != null) {

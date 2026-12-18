@@ -1,6 +1,7 @@
 package `in`.evorez.executing.widget
 
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -83,9 +84,15 @@ import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.MoodEmojis
+import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.platform.focus.FocusForegroundService
+import `in`.evorez.executing.platform.notifications.ReminderScheduler
+import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
+import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
@@ -100,6 +107,19 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 object WidgetRefresher {
+    private val receiverClasses: List<Class<out GlanceAppWidgetReceiver>> = listOf(
+        HabitChecklistWidgetReceiver::class.java,
+        DailyProgressWidgetReceiver::class.java,
+        TopPrioritiesWidgetReceiver::class.java,
+        QuickFocusWidgetReceiver::class.java,
+        AuraGalleryWidgetReceiver::class.java,
+        MochiGalleryWidgetReceiver::class.java,
+        VertexGalleryWidgetReceiver::class.java,
+        NeonGalleryWidgetReceiver::class.java,
+        LuminaGalleryWidgetReceiver::class.java,
+        ClassicGalleryWidgetReceiver::class.java
+    )
+
     private fun widgetForProviderClassName(className: String?): GlanceAppWidget? = when (className) {
         HabitChecklistWidgetReceiver::class.java.name -> HabitChecklistWidget()
         DailyProgressWidgetReceiver::class.java.name -> DailyProgressWidget()
@@ -112,6 +132,38 @@ object WidgetRefresher {
         LuminaGalleryWidgetReceiver::class.java.name -> LuminaGalleryWidget()
         ClassicGalleryWidgetReceiver::class.java.name -> ClassicGalleryWidget()
         else -> null
+    }
+
+    private fun defaultKindForProviderClassName(className: String?): UniversalWidgetKind = when (className) {
+        HabitChecklistWidgetReceiver::class.java.name -> UniversalWidgetKind.MOCHI_TOP_PRIORITIES
+        DailyProgressWidgetReceiver::class.java.name -> UniversalWidgetKind.MOCHI_CONSISTENCY_RING
+        TopPrioritiesWidgetReceiver::class.java.name -> UniversalWidgetKind.AURA_TOP_PRIORITIES
+        QuickFocusWidgetReceiver::class.java.name -> UniversalWidgetKind.AURA_FOCUS_DISCIPLINE
+        AuraGalleryWidgetReceiver::class.java.name -> UniversalWidgetKind.AURA_EXECUTION_SCORE
+        MochiGalleryWidgetReceiver::class.java.name -> UniversalWidgetKind.MOCHI_CONSISTENCY_RING
+        VertexGalleryWidgetReceiver::class.java.name -> UniversalWidgetKind.VERTEX_EXECUTION_SCORE
+        NeonGalleryWidgetReceiver::class.java.name -> UniversalWidgetKind.NEON_PROGRESS_BENTO
+        LuminaGalleryWidgetReceiver::class.java.name -> UniversalWidgetKind.LUMINA_SUNRISE_RING
+        ClassicGalleryWidgetReceiver::class.java.name -> UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY
+        else -> UniversalWidgetKind.MOCHI_CONSISTENCY_RING
+    }
+
+    private fun collectInstalledKindsByProvider(context: Context): Map<String, Set<UniversalWidgetKind>> {
+        val manager = AppWidgetManager.getInstance(context)
+        val result = LinkedHashMap<String, Set<UniversalWidgetKind>>()
+        for (receiverClass in receiverClasses) {
+            val ids = runCatching {
+                manager.getAppWidgetIds(ComponentName(context, receiverClass))
+            }.getOrNull() ?: continue
+            if (ids.isEmpty()) continue
+            val providerName = receiverClass.name
+            val fallbackKind = defaultKindForProviderClassName(providerName)
+            val kinds = ids.map { id ->
+                LauncherWidgetBindingStore.getConfig(context, id)?.kind ?: fallbackKind
+            }.toSet()
+            result[providerName] = kinds
+        }
+        return result
     }
 
     suspend fun refreshAppWidget(context: Context, appWidgetId: Int) {
@@ -133,21 +185,55 @@ object WidgetRefresher {
         }
     }
 
-    suspend fun refreshAll(context: Context) {
+    suspend fun refreshForDomains(context: Context, domains: Set<WidgetRefreshDomain>) {
+        if (domains.isEmpty()) return
         val appContext = context.applicationContext
         runCatching {
             LauncherWidgetBindingStore.pruneDeletedConfigs(appContext)
-            HabitChecklistWidget().updateAll(appContext)
-            DailyProgressWidget().updateAll(appContext)
-            TopPrioritiesWidget().updateAll(appContext)
-            QuickFocusWidget().updateAll(appContext)
-            AuraGalleryWidget().updateAll(appContext)
-            MochiGalleryWidget().updateAll(appContext)
-            VertexGalleryWidget().updateAll(appContext)
-            NeonGalleryWidget().updateAll(appContext)
-            LuminaGalleryWidget().updateAll(appContext)
-            ClassicGalleryWidget().updateAll(appContext)
+            val installedByProvider = collectInstalledKindsByProvider(appContext)
+            if (installedByProvider.isEmpty()) return@runCatching
+
+            val targetProviders = PlatformRefreshPolicy.targetProvidersForDomains(
+                domains = domains,
+                installedWidgetKindsByProvider = installedByProvider
+            )
+            if (targetProviders.isEmpty()) return@runCatching
+
+            val manager = AppWidgetManager.getInstance(appContext)
+            val glanceManager = GlanceAppWidgetManager(appContext)
+            for (providerName in targetProviders) {
+                val widget = widgetForProviderClassName(providerName) ?: continue
+                if (providerName in PlatformRefreshPolicy.ALL_GALLERY_PROVIDERS &&
+                    WidgetRefreshDomain.FULL !in domains &&
+                    WidgetRefreshDomain.APPEARANCE !in domains
+                ) {
+                    val receiverClass = receiverClasses.firstOrNull { it.name == providerName }
+                    val ids = receiverClass?.let {
+                        runCatching { manager.getAppWidgetIds(ComponentName(appContext, it)) }.getOrNull()
+                    }
+                    if (ids != null) {
+                        val fallbackKind = defaultKindForProviderClassName(providerName)
+                        var updatedAnyIndividually = false
+                        for (appWidgetId in ids) {
+                            val kind = LauncherWidgetBindingStore.getConfig(appContext, appWidgetId)?.kind ?: fallbackKind
+                            if (domains.any { PlatformRefreshPolicy.kindDependsOnDomain(kind, it) }) {
+                                val gId = runCatching { glanceManager.getGlanceIdBy(appWidgetId) }.getOrNull()
+                                if (gId != null) {
+                                    widget.update(appContext, gId)
+                                    updatedAnyIndividually = true
+                                }
+                            }
+                        }
+                        if (updatedAnyIndividually) continue
+                    }
+                }
+                widget.updateAll(appContext)
+            }
         }
+    }
+
+    suspend fun refreshAll(context: Context) {
+        refreshForDomains(context, setOf(WidgetRefreshDomain.FULL))
     }
 }
 
@@ -265,10 +351,13 @@ class ToggleHabitWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+                if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
+                    ReminderScheduler.rescheduleHabitReminder(context, habitId)
+                }
             } else {
                 showWidgetFeedbackToast(context, blockReasonFeedback(outcome.blockReason))
             }
-            WidgetRefresher.refreshAll(context)
+            WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.HABITS))
         }
     }
 }
@@ -303,10 +392,13 @@ class IncrementHabitWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+                if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
+                    ReminderScheduler.rescheduleHabitReminder(context, habitId)
+                }
             } else {
                 showWidgetFeedbackToast(context, blockReasonFeedback(outcome.blockReason))
             }
-            WidgetRefresher.refreshAll(context)
+            WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.HABITS))
         }
     }
 }
@@ -334,7 +426,7 @@ class ToggleTaskWidgetAction : ActionCallback {
             } else {
                 showWidgetFeedbackToast(context, blockReasonFeedback(outcome.reason))
             }
-            WidgetRefresher.refreshAll(context)
+            WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.TASKS))
         }
     }
 }
@@ -372,7 +464,7 @@ class LogHydrationWidgetAction : ActionCallback {
             } else {
                 showWidgetFeedbackToast(context, blockReasonFeedback(outcome.blockReason))
             }
-            WidgetRefresher.refreshAll(context)
+            WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.TRACKERS))
         }
     }
 }
@@ -410,7 +502,7 @@ class LogTrackerStepWidgetAction : ActionCallback {
             } else {
                 showWidgetFeedbackToast(context, blockReasonFeedback(outcome.blockReason))
             }
-            WidgetRefresher.refreshAll(context)
+            WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.TRACKERS))
         }
     }
 }
@@ -479,7 +571,7 @@ class FocusControlWidgetAction : ActionCallback {
                 }
                 runCatching { FocusForegroundService.start(context) }
             }
-            WidgetRefresher.refreshAll(context)
+            WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.FOCUS))
         }
     }
 }
@@ -521,24 +613,83 @@ private data class UniversalGlanceSnapshot(
 
 private suspend fun loadUniversalGlanceSnapshot(
     context: Context,
-    prefs: AppSettings
-): UniversalGlanceSnapshot {
-    val db = ExecutingDatabase.getInstance(context)
-    val fieldProtector = SelectiveFieldProtector()
+    prefs: AppSettings,
+    kind: UniversalWidgetKind = UniversalWidgetKind.AURA_EXECUTION_SCORE
+): UniversalGlanceSnapshot = coroutineScope {
     val today = LocalDate.now()
     val todayIso = today.toString()
-    val allHabits = db.habitDao().getAllHabits().map(fieldProtector::unprotectHabit)
+
+    // Pure focus widget needs zero Room queries or AES decryption
+    if (kind == UniversalWidgetKind.MOCHI_QUICK_FOCUS) {
+        return@coroutineScope UniversalGlanceSnapshot(
+            prefs = prefs,
+            today = today,
+            todayIso = todayIso,
+            scheduledToday = emptyList(),
+            activeHabits = emptyList(),
+            completedIds = emptySet(),
+            logsByHabitToday = emptyMap(),
+            allLogsByDate = emptyMap(),
+            todayTasks = emptyList(),
+            todayBlocks = emptyList(),
+            allGoals = emptyList(),
+            milestonesByGoal = emptyMap(),
+            todayJournals = emptyList(),
+            trackersByKey = emptyMap(),
+            trackerValuesToday = emptyMap(),
+            todayMood = null,
+            hydrationCount = 0,
+            hydrationTarget = 8,
+            waterTrackerId = null,
+            executionScore = 0,
+            scoreDelta = 0,
+            completionPct = 0,
+            currentStreak = 0,
+            bestStreak = 0,
+            consistency30Pct = 0,
+            weekDayLabels = emptyList(),
+            weekDayFractions = emptyList(),
+            weekTodayIndex = 0,
+            weeklyRatePct = 0,
+            totalCompletedAllTime = 0,
+            bestTimeLabel = "Building",
+            rankingState = DisciplineRankingState()
+        )
+    }
+
+    val db = ExecutingDatabase.getInstance(context)
+    val fieldProtector = SelectiveFieldProtector()
+    val needsRanking = kind == UniversalWidgetKind.STREAK_REWARDS_BADGE
+
+    val habitsDeferred = async { db.habitDao().getAllHabits().map(fieldProtector::unprotectHabit) }
+    val logsDeferred = async { db.habitLogDao().getAllLogs().map(fieldProtector::unprotectHabitLog) }
+    val tasksDeferred = async {
+        if (needsRanking) {
+            db.taskDao().getAllTasks().map(fieldProtector::unprotectTask)
+        } else {
+            db.taskDao().getTasksForDate(todayIso).map(fieldProtector::unprotectTask)
+        }
+    }
+    val blocksDeferred = async { db.plannerBlockDao().getBlocksForDate(todayIso).map(fieldProtector::unprotectPlannerBlock) }
+    val goalsDeferred = async { db.goalDao().getAllGoals().filter { !it.isArchived }.map(fieldProtector::unprotectGoal) }
+    val milestonesDeferred = async { db.goalDao().getAllMilestones().groupBy { it.goalId } }
+    val journalsTodayDeferred = async { db.journalDao().getEntriesForDate(todayIso).map(fieldProtector::unprotectJournalEntry) }
+    val trackersDeferred = async { db.personalTrackerDao().getAllTrackers() }
+    val trackerLogsTodayDeferred = async { db.personalTrackerDao().getLogsForDate(todayIso).map(fieldProtector::unprotectTrackerLog) }
+    val focusDeferred = async { db.focusSessionDao().getAllSessions() }
+
+    val allHabits = habitsDeferred.await()
     val activeHabits = allHabits.filter { !it.isArchived }
-    val allLogs = db.habitLogDao().getAllLogs().map(fieldProtector::unprotectHabitLog)
-    val allTasks = db.taskDao().getAllTasks().map(fieldProtector::unprotectTask)
-    val allTasksToday = allTasks.filter { it.dateIso == todayIso }
-    val todayBlocks = db.plannerBlockDao().getBlocksForDate(todayIso).map(fieldProtector::unprotectPlannerBlock)
-    val allGoals = db.goalDao().getAllGoals().filter { !it.isArchived }.map(fieldProtector::unprotectGoal)
-    val allMilestones = db.goalDao().getAllMilestones().groupBy { it.goalId }
-    val allJournals = db.journalDao().getAllEntries().map(fieldProtector::unprotectJournalEntry)
-    val trackers = db.personalTrackerDao().getAllTrackers()
-    val trackerLogs = db.personalTrackerDao().getAllTrackerLogs().map(fieldProtector::unprotectTrackerLog)
-    val focusSessions = db.focusSessionDao().getAllSessions()
+    val allLogs = logsDeferred.await()
+    val queriedTasks = tasksDeferred.await()
+    val allTasksToday = if (needsRanking) queriedTasks.filter { it.dateIso == todayIso } else queriedTasks
+    val todayBlocks = blocksDeferred.await()
+    val allGoals = goalsDeferred.await()
+    val allMilestones = milestonesDeferred.await()
+    val todayJournals = journalsTodayDeferred.await()
+    val trackers = trackersDeferred.await()
+    val todayTrackerLogEntities = trackerLogsTodayDeferred.await()
+    val focusSessions = focusDeferred.await()
 
     val logsByDate = allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     val todayLogsMap = logsByDate[todayIso].orEmpty()
@@ -564,8 +715,8 @@ private suspend fun loadUniversalGlanceSnapshot(
         habits = allHabits,
         logsForDate = todayLogsMap.values.toList(),
         tasksForDate = allTasksToday,
-        journalEntriesForDate = allJournals.filter { it.dateIso == todayIso },
-        trackerLogsForDate = trackerLogs.filter { it.dateIso == todayIso },
+        journalEntriesForDate = todayJournals,
+        trackerLogsForDate = todayTrackerLogEntities,
         weights = prefs.scoreWeights,
         today = today
     ).totalScore ?: completionPct
@@ -590,7 +741,7 @@ private suspend fun loadUniversalGlanceSnapshot(
     val prevWeekRate = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, today.minusDays(13), today.minusDays(7), today).ratePercent ?: 0
 
     val trackersByKey = trackers.associateBy { it.key.lowercase() }
-    val todayTrackerLogs = trackerLogs.filter { it.dateIso == todayIso }.associate { it.trackerId to it.value }
+    val todayTrackerLogs = todayTrackerLogEntities.associate { it.trackerId to it.value }
 
     val waterTracker = trackers.firstOrNull {
         it.key == "water" || it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
@@ -611,16 +762,20 @@ private suspend fun loadUniversalGlanceSnapshot(
     }
 
     val bestTimeLabel = ExecutionStatsCalculator.computeBestTimeWindow(allHabits, allLogs, focusSessions) ?: "Building"
-    val rankingState = DisciplineRankingEngine.evaluate(
-        habits = allHabits,
-        logs = allLogs,
-        tasks = allTasks,
-        persistedRawRecords = prefs.rankUnlockRecords,
-        today = today,
-        nowMillis = System.currentTimeMillis()
-    ).state
+    val rankingState = if (needsRanking) {
+        DisciplineRankingEngine.evaluate(
+            habits = allHabits,
+            logs = allLogs,
+            tasks = queriedTasks,
+            persistedRawRecords = prefs.rankUnlockRecords,
+            today = today,
+            nowMillis = System.currentTimeMillis()
+        ).state
+    } else {
+        DisciplineRankingState()
+    }
 
-    return UniversalGlanceSnapshot(
+    UniversalGlanceSnapshot(
         prefs = prefs,
         today = today,
         todayIso = todayIso,
@@ -633,7 +788,7 @@ private suspend fun loadUniversalGlanceSnapshot(
         todayBlocks = todayBlocks,
         allGoals = allGoals,
         milestonesByGoal = allMilestones,
-        todayJournals = allJournals.filter { it.dateIso == todayIso },
+        todayJournals = todayJournals,
         trackersByKey = trackersByKey,
         trackerValuesToday = todayTrackerLogs,
         todayMood = todayMood,
@@ -2628,7 +2783,7 @@ open class ThemedGalleryGlanceWidget(
         val edition = LauncherWidgetBindingStore.resolveEditionForBinding(config.themeKey, config.kind, prefs)
         val isDark = LauncherWidgetVisualRenderer.resolveDarkMode(context, config, prefs)
         val palette = LauncherWidgetVisualRenderer.resolvePalette(edition, isDark, config, prefs)
-        val snapshot = loadUniversalGlanceSnapshot(context, prefs)
+        val snapshot = loadUniversalGlanceSnapshot(context, prefs, config.kind)
         provideContent {
             UniversalGlanceWidgetContent(
                 config = config,

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,6 +59,7 @@ fun SmartNextActionCard(
 ) {
     val haptics = LocalExecutingHaptics.current
     val leadIcon = when (recommendation.kind) {
+        SmartNextKind.FOCUS_SESSION -> Icons.Outlined.PlayArrow
         SmartNextKind.DAY_CLOSING -> Icons.Outlined.NightsStay
         SmartNextKind.PLANNER_BLOCK -> Icons.Outlined.Schedule
         SmartNextKind.TASK -> Icons.Outlined.Bolt
@@ -122,27 +124,32 @@ fun SmartNextActionCard(
                 shape = RoundedCornerShape(999.dp),
                 color = accentColor,
                 modifier = Modifier
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .clickable {
                         haptics.habitCheck(true)
                         onPrimaryAction(recommendation)
                     }
             ) {
-                Text(
-                    text = recommendation.primaryActionLabel,
-                    style = MaterialTheme.typography.labelSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = onAccentColor,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = recommendation.primaryActionLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = onAccentColor,
+                        maxLines = 1
+                    )
+                }
             }
 
             Box(
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable {
                         haptics.buttonPress()
