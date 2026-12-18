@@ -165,7 +165,7 @@ class Phase8SecurityRegressionTest {
         val journalUnlockedButHidden = AppSettings(
             appLockEnabled = false,
             hideSensitiveWidgets = false,
-            showJournalPreviewsOnWidgets = false
+            showJournalPreviews = false
         )
         assertThat(
             LauncherWidgetPrivacyPolicy.resolveJournalHideDetails(journalCfg, journalUnlockedButHidden)

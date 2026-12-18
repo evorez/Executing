@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -889,10 +890,12 @@ internal fun SharedLiquidGlassPillEngine(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.graphicsLayer {
-                            val prox = NavPhysics.tabProximityWeight(index, visualPosProvider())
-                            alpha = prox.coerceIn(0f, 1f)
-                        }
+                        modifier = Modifier
+                            .clearAndSetSemantics {}
+                            .graphicsLayer {
+                                val prox = NavPhysics.tabProximityWeight(index, visualPosProvider())
+                                alpha = prox.coerceIn(0f, 1f)
+                            }
                     ) {
                         Icon(
                             imageVector = item.selectedIcon,

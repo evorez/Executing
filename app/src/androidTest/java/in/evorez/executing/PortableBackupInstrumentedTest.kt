@@ -9,6 +9,7 @@ import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.platform.security.AndroidKeyStoreMasterKeyProvider
@@ -54,15 +55,14 @@ class PortableBackupInstrumentedTest {
                 encryptionEnabledProvider = { true }
             )
 
-            db.journalDao().upsert(
-                protector.protectJournalEntry(
-                    JournalEntryEntity(
-                        dateIso = "2026-12-11",
-                        title = "Device A Secret",
-                        content = "Private on-device journal entry",
-                        style = JournalStyle.FREE_WRITING,
-                        createdAtMillis = 4242L
-                    )
+            val repo = ExecutingRepository(db, fieldProtector = protector)
+            repo.saveJournalEntry(
+                JournalEntryEntity(
+                    dateIso = "2026-12-11",
+                    title = "Device A Secret",
+                    content = "Private on-device journal entry",
+                    style = JournalStyle.FREE_WRITING,
+                    createdAtMillis = 4242L
                 )
             )
 
