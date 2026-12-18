@@ -143,7 +143,7 @@ jobs:
                   return ""
 
               pkg_line = first_line("package:")
-              sdk_line = first_line("sdkVersion:")
+              sdk_line = first_line("sdkVersion:") or first_line("minSdkVersion:")
               tsdk_line = first_line("targetSdkVersion:")
               lbl_line = first_line("application-label:")
               app_line = first_line("application:")
