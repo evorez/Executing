@@ -274,16 +274,12 @@ jobs:
             echo "allow_upload=true" >> "$GITHUB_OUTPUT"
             echo "mode=private-repo-direct" >> "$GITHUB_OUTPUT"
           elif [ -n "$OWNER_AGE_RECIPIENT" ]; then
-            if ! command -v age >/dev/null 2>&1; then
-              if ! (sudo apt-get update -o Acquire::Retries=3 -qq && sudo apt-get install -y -qq age) >/tmp/age_install.log 2>&1; then
-                echo "apt-get install age failed; falling back to official FiloSottile/age release binary"
-                cat /tmp/age_install.log | tail -n 20 || true
-                mkdir -p "$RUNNER_TEMP/age-bin"
-                curl -fsSL "https://github.com/FiloSottile/age/releases/download/v1.2.1/age-v1.2.1-linux-amd64.tar.gz" -o "$RUNNER_TEMP/age.tar.gz"
-                tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP/age-bin"
-                export PATH="$RUNNER_TEMP/age-bin/age:$PATH"
-              fi
-            fi
+            mkdir -p "$RUNNER_TEMP/age-bin"
+            curl -fsSL "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz" -o "$RUNNER_TEMP/age.tar.gz"
+            echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+            tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP/age-bin"
+            AGE_BIN="$RUNNER_TEMP/age-bin/age/age"
+            "$AGE_BIN" --version
 
             RECIP_FILE="$RUNNER_TEMP/age_recipient.txt"
             rm -f "$RECIP_FILE"
@@ -303,13 +299,13 @@ jobs:
             }
 
             if ! (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.1-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
-              age -R "$RECIP_FILE" -o "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.age" 2> "$RUNNER_TEMP/age_err.txt"; then
+              "$AGE_BIN" -R "$RECIP_FILE" -o "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.age" 2> "$RUNNER_TEMP/age_err.txt"; then
               sed -E 's/age1[0-9a-z]+/[REDACTED_RECIPIENT]/g' "$RUNNER_TEMP/age_err.txt" > "$RUNNER_TEMP/delivery_error.txt"
               cat "$RUNNER_TEMP/delivery_error.txt"
               rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt"
               exit 1
             fi
-            rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt"
+            rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt" "$RUNNER_TEMP/age.tar.gz"
             test -s "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.age"
             cp "$STAGE_DIR/SHA256SUMS.txt" "$DELIVERY_DIR/"
             cp "$STAGE_DIR/APK-METADATA.txt" "$DELIVERY_DIR/"
