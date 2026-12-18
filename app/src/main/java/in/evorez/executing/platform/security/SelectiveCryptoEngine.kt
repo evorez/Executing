@@ -259,6 +259,7 @@ class SelectiveCryptoEngine(
             val cipher = Cipher.getInstance(TRANSFORMATION)
             cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_LENGTH_BITS, ivBytes))
             cipher.updateAAD(context.toAadBytes(SelectiveEncryptionConfig.FORMAT_VERSION))
+            val plainBytes = cipher.doFinal(cipherBytes)
             val plainText = String(plainBytes, Charsets.UTF_8)
             val unescaped = if (plainText.startsWith(ESCAPED_PLAINTEXT_PREFIX)) {
                 plainText.substring(ESCAPED_PLAINTEXT_PREFIX.length)

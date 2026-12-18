@@ -5,7 +5,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import java.security.SecureRandom
 import java.util.Base64
@@ -22,25 +21,26 @@ data class PortableEncryptedBackupEnvelope(
     val vendor: String = "EVOREZ LABS",
     val format: String = PortableEncryptedBackupEngine.FORMAT_ID,
     val formatVersion: Int = PortableEncryptedBackupEngine.CURRENT_FORMAT_VERSION,
-    val exportedAtMillis: Long = System.currentTimeMillis(),
+    val createdAtMillis: Long = System.currentTimeMillis(),
     val cipher: String = PortableEncryptedBackupEngine.CIPHER_AES_256_GCM,
     val kdf: String = PortableEncryptedBackupEngine.KDF_PBKDF2_HMAC_SHA256,
-    val kdfIterations: Int = PortableEncryptedBackupEngine.DEFAULT_KDF_ITERATIONS,
-    val saltBase64: String,
+    val kdfIterations: Int = PortableEncryptedBackupEngine.DEFAULT_PBKDF2_ITERATIONS,
+    val kdfSaltBase64: String,
     val ivBase64: String,
-    val tagLengthBits: Int = PortableEncryptedBackupEngine.REQUIRED_TAG_BITS,
+    val gcmTagBits: Int = PortableEncryptedBackupEngine.REQUIRED_TAG_BITS,
     val ciphertextBase64: String
 )
 
-enum class PasswordStrengthLevel(val label: String) {
-    TOO_SHORT("Too short"),
+enum class PasswordStrengthTier(val label: String) {
     WEAK("Weak"),
     FAIR("Fair"),
-    STRONG("Strong")
+    STRONG("Strong"),
+    VERY_STRONG("Very strong")
 }
 
-data class PasswordStrengthEvaluation(
-    val level: PasswordStrengthLevel,
+data class PasswordStrengthAssessment(
+    val tier: PasswordStrengthTier,
+    val label: String,
     val meetsMinimum: Boolean,
     val guidance: String
 )
@@ -49,67 +49,73 @@ object PasswordStrengthAdvisor {
     const val MIN_PASSWORD_LENGTH = 8
     const val RECOMMENDED_PASSWORD_LENGTH = 12
 
-    fun evaluate(password: String): PasswordStrengthEvaluation {
-        val len = password.length
+    fun evaluate(passwordChars: CharArray): PasswordStrengthAssessment {
+        val len = passwordChars.size
         if (len < MIN_PASSWORD_LENGTH) {
-            return PasswordStrengthEvaluation(
-                level = PasswordStrengthLevel.TOO_SHORT,
+            return PasswordStrengthAssessment(
+                tier = PasswordStrengthTier.WEAK,
+                label = "Too short",
                 meetsMinimum = false,
                 guidance = "Use at least $MIN_PASSWORD_LENGTH characters ($RECOMMENDED_PASSWORD_LENGTH+ recommended)."
             )
         }
-        val hasLower = password.any { it.isLowerCase() }
-        val hasUpper = password.any { it.isUpperCase() }
-        val hasDigit = password.any { it.isDigit() }
-        val hasSymbolOrUnicode = password.any { !it.isLetterOrDigit() || it.code > 127 }
+        val hasLower = passwordChars.any { it.isLowerCase() }
+        val hasUpper = passwordChars.any { it.isUpperCase() }
+        val hasDigit = passwordChars.any { it.isDigit() }
+        val hasSymbolOrUnicode = passwordChars.any { !it.isLetterOrDigit() || it.code > 127 }
         val classes = listOf(hasLower, hasUpper, hasDigit, hasSymbolOrUnicode).count { it }
-        val distinctChars = password.toSet().size
+        val distinctChars = HashSet<Char>(len).apply {
+            for (c in passwordChars) add(c)
+        }.size
 
         return when {
-            distinctChars < 4 -> PasswordStrengthEvaluation(
-                level = PasswordStrengthLevel.WEAK,
+            distinctChars < 4 -> PasswordStrengthAssessment(
+                tier = PasswordStrengthTier.WEAK,
+                label = PasswordStrengthTier.WEAK.label,
                 meetsMinimum = true,
                 guidance = "Avoid repeated characters. Mix words, numbers, or symbols."
             )
-            len >= RECOMMENDED_PASSWORD_LENGTH && classes >= 3 -> PasswordStrengthEvaluation(
-                level = PasswordStrengthLevel.STRONG,
+            len >= 16 && classes >= 3 && distinctChars >= 8 -> PasswordStrengthAssessment(
+                tier = PasswordStrengthTier.VERY_STRONG,
+                label = PasswordStrengthTier.VERY_STRONG.label,
+                meetsMinimum = true,
+                guidance = "Very strong passphrase. Evorez cannot recover forgotten passwords."
+            )
+            len >= RECOMMENDED_PASSWORD_LENGTH && classes >= 3 -> PasswordStrengthAssessment(
+                tier = PasswordStrengthTier.STRONG,
+                label = PasswordStrengthTier.STRONG.label,
                 meetsMinimum = true,
                 guidance = "Strong passphrase. Remember: Evorez cannot recover forgotten passwords."
             )
-            len >= 10 && classes >= 2 -> PasswordStrengthEvaluation(
-                level = PasswordStrengthLevel.FAIR,
+            len >= 10 && classes >= 2 -> PasswordStrengthAssessment(
+                tier = PasswordStrengthTier.FAIR,
+                label = PasswordStrengthTier.FAIR.label,
                 meetsMinimum = true,
                 guidance = "Good length. Adding symbols or making it $RECOMMENDED_PASSWORD_LENGTH+ characters strengthens protection."
             )
-            else -> PasswordStrengthEvaluation(
-                level = PasswordStrengthLevel.WEAK,
+            else -> PasswordStrengthAssessment(
+                tier = PasswordStrengthTier.WEAK,
+                label = PasswordStrengthTier.WEAK.label,
                 meetsMinimum = true,
                 guidance = "Use $RECOMMENDED_PASSWORD_LENGTH+ characters mixing uppercase, lowercase, numbers, or symbols."
             )
         }
     }
+
+    fun evaluate(password: String): PasswordStrengthAssessment {
+        val chars = password.toCharArray()
+        return try {
+            evaluate(chars)
+        } finally {
+            chars.fill('\u0000')
+        }
+    }
 }
 
-sealed interface PortableBackupDecryptResult {
-    data class Success(
-        val plaintextJson: String,
-        val exportedAtMillis: Long,
-        val formatVersion: Int
-    ) : PortableBackupDecryptResult
-
-    data class Failure(
-        val reason: PortableDecryptFailureReason,
-        val userMessage: String
-    ) : PortableBackupDecryptResult
-}
-
-enum class PortableDecryptFailureReason {
-    NOT_ENCRYPTED_BACKUP,
-    UNSUPPORTED_VERSION_OR_ALGORITHM,
-    EXCESSIVE_OR_INVALID_PARAMETERS,
-    WRONG_PASSWORD_OR_TAMPERED,
-    OVERSIZED_PAYLOAD
-}
+data class PortableDecryptedBackup(
+    val plaintextJson: String,
+    val envelope: PortableEncryptedBackupEnvelope
+)
 
 /**
  * Portable password-based backup encryption engine using established Android JCA APIs:
@@ -127,11 +133,11 @@ object PortableEncryptedBackupEngine {
     const val KDF_PBKDF2_HMAC_SHA256 = "PBKDF2WithHmacSHA256"
 
     /**
-     * OWASP-recommended modern PBKDF2-HMAC-SHA256 work factor (benchmark on low-end devices in P0-H).
+     * OWASP-recommended modern PBKDF2-HMAC-SHA256 work factor (benchmarked in P0-H).
      */
-    const val DEFAULT_KDF_ITERATIONS = 210_000
-    const val MIN_KDF_ITERATIONS = 100_000
-    const val MAX_KDF_ITERATIONS = 1_000_000
+    const val DEFAULT_PBKDF2_ITERATIONS = 210_000
+    const val MIN_PBKDF2_ITERATIONS = 100_000
+    const val MAX_PBKDF2_ITERATIONS = 1_000_000
 
     const val MIN_SALT_BYTES = 16
     const val DEFAULT_SALT_BYTES = 24
@@ -157,23 +163,31 @@ object PortableEncryptedBackupEngine {
         encodeDefaults = true
     }
 
-    fun isEncryptedBackupEnvelope(rawText: String): Boolean {
+    fun isPortableEncryptedBackup(rawText: String): Boolean {
         val trimmed = rawText.trimStart()
         if (!trimmed.startsWith("{")) return false
+        val headerHint = trimmed.take(4096)
+        if (headerHint.contains("\"$FORMAT_ID\"")) {
+            val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
+            if (obj != null) {
+                return obj["format"]?.jsonPrimitive?.contentOrNull == FORMAT_ID
+            }
+            return true
+        }
         val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull() ?: return false
         return obj["format"]?.jsonPrimitive?.contentOrNull == FORMAT_ID
     }
 
-    fun encryptBackupJson(
+    fun encrypt(
         plaintextJson: String,
         passwordChars: CharArray,
-        iterations: Int = DEFAULT_KDF_ITERATIONS,
-        exportedAtMillis: Long = System.currentTimeMillis()
+        iterations: Int = DEFAULT_PBKDF2_ITERATIONS,
+        createdAtMillis: Long = System.currentTimeMillis()
     ): String {
         require(passwordChars.size >= PasswordStrengthAdvisor.MIN_PASSWORD_LENGTH) {
             "Backup password must be at least ${PasswordStrengthAdvisor.MIN_PASSWORD_LENGTH} characters."
         }
-        require(iterations in MIN_KDF_ITERATIONS..MAX_KDF_ITERATIONS) {
+        require(iterations in MIN_PBKDF2_ITERATIONS..MAX_PBKDF2_ITERATIONS) {
             "Unsupported KDF iteration count: $iterations"
         }
 
@@ -194,12 +208,12 @@ object PortableEncryptedBackupEngine {
             vendor = "EVOREZ LABS",
             format = FORMAT_ID,
             formatVersion = CURRENT_FORMAT_VERSION,
-            exportedAtMillis = exportedAtMillis,
+            createdAtMillis = createdAtMillis,
             cipher = CIPHER_AES_256_GCM,
             kdf = KDF_PBKDF2_HMAC_SHA256,
             kdfIterations = iterations,
-            tagLengthBits = REQUIRED_TAG_BITS,
-            saltBase64 = saltB64,
+            gcmTagBits = REQUIRED_TAG_BITS,
+            kdfSaltBase64 = saltB64,
             ivBase64 = ivB64
         )
 
@@ -212,9 +226,9 @@ object PortableEncryptedBackupEngine {
             val ciphertext = cipher.doFinal(plaintextBytes)
 
             val envelope = PortableEncryptedBackupEnvelope(
-                exportedAtMillis = exportedAtMillis,
+                createdAtMillis = createdAtMillis,
                 kdfIterations = iterations,
-                saltBase64 = saltB64,
+                kdfSaltBase64 = saltB64,
                 ivBase64 = ivB64,
                 ciphertextBase64 = encoder.encodeToString(ciphertext)
             )
@@ -230,85 +244,73 @@ object PortableEncryptedBackupEngine {
         }
     }
 
-    fun encryptBackupJson(
+    fun encrypt(
         plaintextJson: String,
         password: String,
-        iterations: Int = DEFAULT_KDF_ITERATIONS,
-        exportedAtMillis: Long = System.currentTimeMillis()
+        iterations: Int = DEFAULT_PBKDF2_ITERATIONS,
+        createdAtMillis: Long = System.currentTimeMillis()
     ): String {
         val chars = password.toCharArray()
         return try {
-            encryptBackupJson(plaintextJson, chars, iterations, exportedAtMillis)
+            encrypt(plaintextJson, chars, iterations, createdAtMillis)
         } finally {
             chars.fill('\u0000')
         }
     }
 
-    fun decryptBackupJson(
+    fun decrypt(
         rawEnvelopeText: String,
         passwordChars: CharArray
-    ): PortableBackupDecryptResult {
+    ): Result<PortableDecryptedBackup> {
         if (rawEnvelopeText.isBlank()) {
-            return PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.NOT_ENCRYPTED_BACKUP,
-                "The selected backup file is empty."
-            )
+            return Result.failure(IllegalArgumentException("The selected backup file is empty."))
         }
         if (rawEnvelopeText.length.toLong() > MAX_ENCRYPTED_BACKUP_FILE_BYTES) {
-            return PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.OVERSIZED_PAYLOAD,
-                "Encrypted backup file exceeds the ${MAX_ENCRYPTED_BACKUP_FILE_BYTES / (1024L * 1024L)} MB safety limit."
+            return Result.failure(
+                IllegalArgumentException(
+                    "Encrypted backup file exceeds the ${MAX_ENCRYPTED_BACKUP_FILE_BYTES / (1024L * 1024L)} MB safety limit."
+                )
             )
         }
         if (passwordChars.isEmpty()) {
-            return PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.WRONG_PASSWORD_OR_TAMPERED,
-                "Enter your backup password to decrypt this file."
-            )
+            return Result.failure(IllegalArgumentException("Enter your backup password to decrypt this file."))
         }
 
         val rootObj = runCatching { json.parseToJsonElement(rawEnvelopeText) as? JsonObject }.getOrNull()
-            ?: return PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.NOT_ENCRYPTED_BACKUP,
-                "Invalid backup file format."
-            )
+            ?: return Result.failure(IllegalArgumentException("Invalid backup file format."))
 
         if (rootObj["format"]?.jsonPrimitive?.contentOrNull != FORMAT_ID) {
-            return PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.NOT_ENCRYPTED_BACKUP,
-                "The selected file is not an encrypted EXECUTING backup."
-            )
+            return Result.failure(IllegalArgumentException("The selected file is not an encrypted EXECUTING backup."))
         }
 
         // Strict pre-KDF validation of header metadata to reject unsupported or DoS parameters early.
         val envelope = runCatching {
             json.decodeFromJsonElement(PortableEncryptedBackupEnvelope.serializer(), rootObj)
-        }.getOrNull() ?: return PortableBackupDecryptResult.Failure(
-            PortableDecryptFailureReason.EXCESSIVE_OR_INVALID_PARAMETERS,
-            "Encrypted backup header is malformed or missing required fields."
+        }.getOrNull() ?: return Result.failure(
+            IllegalArgumentException("Encrypted backup header is malformed or missing required fields.")
         )
 
         if (envelope.app != "EXECUTING" ||
             envelope.formatVersion != CURRENT_FORMAT_VERSION ||
             envelope.cipher != CIPHER_AES_256_GCM ||
             envelope.kdf != KDF_PBKDF2_HMAC_SHA256 ||
-            envelope.tagLengthBits != REQUIRED_TAG_BITS
+            envelope.gcmTagBits != REQUIRED_TAG_BITS
         ) {
-            return PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.UNSUPPORTED_VERSION_OR_ALGORITHM,
-                "Unsupported encrypted backup version or cryptographic parameters."
+            return Result.failure(
+                IllegalArgumentException("Unsupported encrypted backup version or cryptographic parameters.")
             )
         }
 
-        if (envelope.kdfIterations !in MIN_KDF_ITERATIONS..MAX_KDF_ITERATIONS) {
-            return PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.EXCESSIVE_OR_INVALID_PARAMETERS,
-                "Backup KDF iteration parameter (${envelope.kdfIterations}) is outside the supported safety range."
+        if (envelope.kdfIterations !in MIN_PBKDF2_ITERATIONS..MAX_PBKDF2_ITERATIONS) {
+            return Result.failure(
+                IllegalArgumentException(
+                    "Backup KDF iteration parameter (${envelope.kdfIterations}) is outside the supported safety range."
+                )
             )
         }
 
         val decoder = Base64.getDecoder()
-        val salt = runCatching { decoder.decode(envelope.saltBase64) }.getOrNull()
+        val salt = runCatching { decoder.decode(envelope.kdfSaltBase64) }.getOrNull()
         val iv = runCatching { decoder.decode(envelope.ivBase64) }.getOrNull()
         val ciphertext = runCatching { decoder.decode(envelope.ciphertextBase64) }.getOrNull()
         if (salt == null || iv == null || ciphertext == null ||
@@ -316,9 +318,8 @@ object PortableEncryptedBackupEngine {
             iv.size != REQUIRED_IV_BYTES ||
             ciphertext.size <= REQUIRED_TAG_BITS / 8
         ) {
-            return PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.EXCESSIVE_OR_INVALID_PARAMETERS,
-                "Encrypted backup metadata (salt, IV, or payload) is invalid or truncated."
+            return Result.failure(
+                IllegalArgumentException("Encrypted backup metadata (salt, IV, or payload) is invalid or truncated.")
             )
         }
 
@@ -327,12 +328,12 @@ object PortableEncryptedBackupEngine {
             vendor = envelope.vendor,
             format = envelope.format,
             formatVersion = envelope.formatVersion,
-            exportedAtMillis = envelope.exportedAtMillis,
+            createdAtMillis = envelope.createdAtMillis,
             cipher = envelope.cipher,
             kdf = envelope.kdf,
             kdfIterations = envelope.kdfIterations,
-            tagLengthBits = envelope.tagLengthBits,
-            saltBase64 = envelope.saltBase64,
+            gcmTagBits = envelope.gcmTagBits,
+            kdfSaltBase64 = envelope.kdfSaltBase64,
             ivBase64 = envelope.ivBase64
         )
 
@@ -345,42 +346,27 @@ object PortableEncryptedBackupEngine {
             val plainBytes = cipher.doFinal(ciphertext)
             if (plainBytes.size.toLong() > BackupManager.MAX_BACKUP_BYTES) {
                 plainBytes.fill(0)
-                return PortableBackupDecryptResult.Failure(
-                    PortableDecryptFailureReason.OVERSIZED_PAYLOAD,
-                    "Decrypted backup exceeds the ${BackupManager.MAX_BACKUP_BYTES / (1024L * 1024L)} MB safety limit."
+                return Result.failure(
+                    IllegalArgumentException(
+                        "Decrypted backup exceeds the ${BackupManager.MAX_BACKUP_BYTES / (1024L * 1024L)} MB safety limit."
+                    )
                 )
             }
             val plainText = String(plainBytes, Charsets.UTF_8)
             plainBytes.fill(0)
-            PortableBackupDecryptResult.Success(
-                plaintextJson = plainText,
-                exportedAtMillis = envelope.exportedAtMillis,
-                formatVersion = envelope.formatVersion
-            )
+            Result.success(PortableDecryptedBackup(plaintextJson = plainText, envelope = envelope))
         } catch (_: AEADBadTagException) {
-            PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.WRONG_PASSWORD_OR_TAMPERED,
-                "Incorrect password or the backup file has been modified/corrupted. Existing data was left untouched."
+            Result.failure(
+                IllegalArgumentException(
+                    "Incorrect password or the backup file has been modified/corrupted. Existing data was left untouched."
+                )
             )
         } catch (_: Throwable) {
-            PortableBackupDecryptResult.Failure(
-                PortableDecryptFailureReason.WRONG_PASSWORD_OR_TAMPERED,
-                "Unable to decrypt backup file. Check your password and file integrity."
+            Result.failure(
+                IllegalArgumentException("Unable to decrypt backup file. Check your password and file integrity.")
             )
         } finally {
             keyBytes.fill(0)
-        }
-    }
-
-    fun decryptBackupJson(
-        rawEnvelopeText: String,
-        password: String
-    ): PortableBackupDecryptResult {
-        val chars = password.toCharArray()
-        return try {
-            decryptBackupJson(rawEnvelopeText, chars)
-        } finally {
-            chars.fill('\u0000')
         }
     }
 
@@ -403,15 +389,15 @@ object PortableEncryptedBackupEngine {
         vendor: String,
         format: String,
         formatVersion: Int,
-        exportedAtMillis: Long,
+        createdAtMillis: Long,
         cipher: String,
         kdf: String,
         kdfIterations: Int,
-        tagLengthBits: Int,
-        saltBase64: String,
+        gcmTagBits: Int,
+        kdfSaltBase64: String,
         ivBase64: String
     ): ByteArray {
-        return "$app|$vendor|$format|v$formatVersion|$exportedAtMillis|$cipher|$kdf|$kdfIterations|$tagLengthBits|$saltBase64|$ivBase64"
+        return "$app|$vendor|$format|v$formatVersion|$createdAtMillis|$cipher|$kdf|$kdfIterations|$gcmTagBits|$kdfSaltBase64|$ivBase64"
             .toByteArray(Charsets.UTF_8)
     }
 }

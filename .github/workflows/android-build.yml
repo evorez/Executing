@@ -87,6 +87,8 @@ jobs:
 
       - name: Write Combined Verification Summary & Verify Security Suites
         if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
@@ -147,6 +149,41 @@ jobs:
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
               fh.write(summary)
+
+          import json, urllib.request
+          tail_lines = []
+          for logp in ("gradle_combined_compile.log", "gradle_unit_tests.log"):
+              if os.path.exists(logp):
+                  lines = open(logp, encoding="utf-8", errors="ignore").read().splitlines()
+                  tail_lines.append(f"=== {logp} (last 60 lines) ===")
+                  tail_lines.extend(lines[-60:])
+          body = {
+              "name": "H3-Combined-Report",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "success" if (dbg_f == 0 and rel_f == 0 and dbg_t > 0 and rel_t > 0 and lint_errors == 0) else "neutral",
+              "output": {
+                  "title": f"Debug {dbg_t - dbg_f - dbg_s}/{dbg_t} | Release {rel_t - rel_f - rel_s}/{rel_t} | Lint {lint_warnings}W/{lint_errors}E",
+                  "summary": summary[:60000],
+                  "text": "\n".join(tail_lines)[:60000]
+              }
+          }
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/check-runs",
+              data=json.dumps(body).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print("CheckRun status:", resp.status)
+          except Exception as exc:
+              print("CheckRun post warning:", exc)
           PY
 
       - name: Upload Sanitized Unit Test & Lint Reports (No Credentials or R8 Mapping)
@@ -220,6 +257,8 @@ jobs:
 
       - name: Write Instrumented Verification Summary
         if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
@@ -245,6 +284,38 @@ jobs:
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
               fh.write(summary)
+
+          import json, urllib.request
+          log_tail = ""
+          if os.path.exists("gradle_instrumented_tests.log"):
+              log_tail = "\n".join(open("gradle_instrumented_tests.log", encoding="utf-8", errors="ignore").read().splitlines()[-80:])
+          body = {
+              "name": "H4-Instrumented-Report",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "success" if (kvm_ok == "true" and total > 0 and failed == 0) else "neutral",
+              "output": {
+                  "title": f"KVM={kvm_ok} | Instrumented {total - failed - skipped}/{total}",
+                  "summary": summary[:60000],
+                  "text": log_tail[:60000]
+              }
+          }
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/check-runs",
+              data=json.dumps(body).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print("CheckRun status:", resp.status)
+          except Exception as exc:
+              print("CheckRun post warning:", exc)
           PY
 
       - name: Upload Instrumented Test Reports
@@ -263,6 +334,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      checks: write
 
     steps:
       - name: Checkout repository (no credential persistence)
@@ -384,6 +456,8 @@ jobs:
 
       - name: Write QA Verification Summary to GITHUB_STEP_SUMMARY
         if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 - <<'PY'
           import os, xml.etree.ElementTree as ET
@@ -429,6 +503,38 @@ jobs:
           print(summary)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
               fh.write(summary)
+
+          import json, urllib.request
+          log_tail = ""
+          if os.path.exists("gradle_qa_build.log"):
+              log_tail = "\n".join(open("gradle_qa_build.log", encoding="utf-8", errors="ignore").read().splitlines()[-80:])
+          body = {
+              "name": "H7-QA-Report",
+              "head_sha": os.environ["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "success" if (apk_size > 0 and lint_errors == 0) else "neutral",
+              "output": {
+                  "title": f"QA APK {apk_size} B ({size_diff:+d}) | Lint {lint_warnings}W/{lint_errors}E",
+                  "summary": summary[:60000],
+                  "text": log_tail[:60000]
+              }
+          }
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/check-runs",
+              data=json.dumps(body).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print("CheckRun status:", resp.status)
+          except Exception as exc:
+              print("CheckRun post warning:", exc)
           PY
 
   production_release:
