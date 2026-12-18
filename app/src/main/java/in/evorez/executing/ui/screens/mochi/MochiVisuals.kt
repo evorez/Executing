@@ -741,7 +741,7 @@ fun MochiClayProgressBar(
                         )
                     )
                     .then(
-                        if (!ExecutingTheme.resolvedAppearance.liteMode) {
+                        if (!ExecutingTheme.resolved.liteMode) {
                             Modifier.drawBehind {
                                 drawRoundRect(
                                     color = Color.White.copy(alpha = 0.34f),
