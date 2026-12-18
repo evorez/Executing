@@ -42,21 +42,25 @@ class PortableBackupInstrumentedTest {
     @Test
     fun portableBackupAndEncryptedRestoreJournalWithRealAndroidKeystore() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val db = Room.inMemoryDatabaseBuilder(context, ExecutingDatabase::class.java)
+        val sourceDb = Room.inMemoryDatabaseBuilder(context, ExecutingDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        val destDb = Room.inMemoryDatabaseBuilder(context, ExecutingDatabase::class.java)
             .allowMainThreadQueries()
             .build()
         val prefs = PreferencesRepository(context)
         val journalFile = File(context.noBackupFilesDir, "instr_pending_restore.json").apply { delete() }
 
         try {
+            tearDownKeystore()
             val keystoreEngine = SelectiveCryptoEngine(keyProvider = AndroidKeyStoreMasterKeyProvider)
             val protector = SelectiveFieldProtector(
                 engine = keystoreEngine,
                 encryptionEnabledProvider = { true }
             )
 
-            val repo = ExecutingRepository(db, fieldProtector = protector)
-            repo.saveJournalEntry(
+            val sourceRepo = ExecutingRepository(sourceDb, fieldProtector = protector)
+            sourceRepo.saveJournalEntry(
                 JournalEntryEntity(
                     dateIso = "2026-12-11",
                     title = "Device A Secret",
@@ -68,7 +72,7 @@ class PortableBackupInstrumentedTest {
 
             val pwd = "Android-Device-Test-Pass-2026!".toCharArray()
             val encryptedPortable = BackupManager.createEncryptedBackup(
-                db = db,
+                db = sourceDb,
                 prefs = prefs,
                 passwordChars = pwd.copyOf(),
                 fieldProtector = protector
@@ -76,19 +80,30 @@ class PortableBackupInstrumentedTest {
             assertThat(encryptedPortable).doesNotContain("Private on-device journal entry")
             assertThat(encryptedPortable).doesNotContain(SelectiveCryptoEngine.ENVELOPE_PREFIX_V1)
 
-            // Simulate destination device with fresh Keystore key & interrupted restore journal on disk
+            // Simulate destination device (Device B) with a fresh Android Keystore key
             tearDownKeystore()
             val freshKeystoreEngine = SelectiveCryptoEngine(keyProvider = AndroidKeyStoreMasterKeyProvider)
             val destProtector = SelectiveFieldProtector(
                 engine = freshKeystoreEngine,
                 encryptionEnabledProvider = { true }
             )
+            val destRepo = ExecutingRepository(destDb, fieldProtector = destProtector)
+            destRepo.saveJournalEntry(
+                JournalEntryEntity(
+                    dateIso = "2026-12-11",
+                    title = "Device B Local",
+                    content = "Preexisting local entry",
+                    style = JournalStyle.FREE_WRITING,
+                    createdAtMillis = 9001L
+                )
+            )
 
+            // 1. Interrupted restore before journal phase flip rolls back cleanly to Device B's local record
             var diskJournalSnapshot = ""
             val interrupted = BackupManager.restoreFromEncryptedBackup(
                 rawEnvelopeText = encryptedPortable,
-                passwordChars = pwd,
-                db = db,
+                passwordChars = pwd.copyOf(),
+                db = destDb,
                 prefs = prefs,
                 journalFile = journalFile,
                 fieldProtector = destProtector,
@@ -101,10 +116,11 @@ class PortableBackupInstrumentedTest {
             assertThat(interrupted.isFailure).isTrue()
             assertThat(diskJournalSnapshot).startsWith(SelectiveCryptoEngine.ENVELOPE_PREFIX_V1)
             assertThat(diskJournalSnapshot).doesNotContain("Private on-device journal entry")
+            assertThat(diskJournalSnapshot).doesNotContain("Preexisting local entry")
 
             assertThat(
                 BackupManager.recoverPendingRestoreIfNeeded(
-                    db = db,
+                    db = destDb,
                     prefs = prefs,
                     journalFile = journalFile,
                     context = context,
@@ -112,21 +128,42 @@ class PortableBackupInstrumentedTest {
                 )
             ).isTrue()
             assertThat(journalFile.exists()).isFalse()
+            assertThat(destProtector.unprotectJournalEntry(destDb.journalDao().getAllEntries().single()).content)
+                .isEqualTo("Preexisting local entry")
 
-            // Wrong password rejection on real Android device leaves DB intact
+            // 2. Wrong password rejection on real Android device leaves DB intact
             val wrongRes = BackupManager.restoreFromEncryptedBackup(
                 rawEnvelopeText = encryptedPortable,
                 passwordChars = "Wrong-Device-Password".toCharArray(),
-                db = db,
+                db = destDb,
                 prefs = prefs,
                 fieldProtector = destProtector,
                 journalCryptoEngine = freshKeystoreEngine
             )
             assertThat(wrongRes.isFailure).isTrue()
-            assertThat(db.journalDao().getAllEntries().single().content).contains(SelectiveCryptoEngine.ENVELOPE_PREFIX_V1)
+            assertThat(destDb.journalDao().getAllEntries().single().content)
+                .startsWith(SelectiveCryptoEngine.ENVELOPE_PREFIX_V1)
+            assertThat(destProtector.unprotectJournalEntry(destDb.journalDao().getAllEntries().single()).content)
+                .isEqualTo("Preexisting local entry")
+
+            // 3. Full cross-device restore re-encrypts Device A's entry under Device B's Keystore key
+            val restoredRes = BackupManager.restoreFromEncryptedBackup(
+                rawEnvelopeText = encryptedPortable,
+                passwordChars = pwd,
+                db = destDb,
+                prefs = prefs,
+                journalFile = journalFile,
+                fieldProtector = destProtector,
+                journalCryptoEngine = freshKeystoreEngine
+            )
+            assertThat(restoredRes.isSuccess).isTrue()
+            val storedOnDeviceB = destDb.journalDao().getAllEntries().single()
+            assertThat(storedOnDeviceB.content).startsWith(SelectiveCryptoEngine.ENVELOPE_PREFIX_V1)
+            assertThat(destProtector.unprotectJournalEntry(storedOnDeviceB).content)
+                .isEqualTo("Private on-device journal entry")
 
             // Real Android hardware/emulator PBKDF2-HMAC-SHA256 benchmark (210k vs 600k)
-            val json = BackupManager.createBackupJson(db, prefs, fieldProtector = destProtector)
+            val json = BackupManager.createBackupJson(destDb, prefs, fieldProtector = destProtector)
             val t210 = kotlin.system.measureTimeMillis {
                 `in`.evorez.executing.data.backup.PortableEncryptedBackupEngine.encrypt(json, "InstrBenchPass!2026".toCharArray(), 210_000)
             }
@@ -136,7 +173,8 @@ class PortableBackupInstrumentedTest {
             println("PBKDF2_BENCHMARK_ANDROID: 210k=${t210}ms, 600k=${t600}ms")
         } finally {
             journalFile.delete()
-            db.close()
+            sourceDb.close()
+            destDb.close()
         }
     }
 }

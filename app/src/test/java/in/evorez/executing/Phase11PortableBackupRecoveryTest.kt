@@ -38,6 +38,7 @@ import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.domain.engine.FixedExecutingClock
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
@@ -143,7 +144,7 @@ class Phase11PortableBackupRecoveryTest {
             HabitLogEntity(habitId = habitId, dateIso = "2026-12-11", state = HabitDayState.COMPLETED, recordedValue = 1.0, note = "Solid 2h")
         )
         val routineId = sourceDb.routineDao().insertRoutine(RoutineEntity(name = "Morning Protocol", description = "Anchor"))
-        sourceDb.routineDao().insertCrossRefs(listOf(RoutineHabitCrossRef(routineId = routineId, habitId = habitId, orderInRoutine = 0)))
+        sourceDb.routineDao().insertCrossRefs(listOf(RoutineHabitCrossRef(routineId = routineId, habitId = habitId, orderIndex = 0)))
         val taskId = sourceDb.taskDao().insert(
             TaskEntity(title = "Review PR", notes = "Check security invariants", dateIso = "2026-12-11", isTopThree = true, linkedGoalId = goalId, linkedHabitId = habitId, createdAtMillis = 1003L)
         )
@@ -157,7 +158,7 @@ class Phase11PortableBackupRecoveryTest {
                 content = "صباح الخير · ध्यान · 日本語 · Привет · café résumé",
                 tagsCsv = "focus,clarity",
                 promptUsed = "What mattered today?",
-                style = JournalStyle.GUIDED,
+                style = JournalStyle.DAILY_REFLECTION,
                 moodLevel = 5,
                 createdAtMillis = 1005L
             )
@@ -166,10 +167,23 @@ class Phase11PortableBackupRecoveryTest {
             TrackerLogEntity(trackerId = trackerId, dateIso = "2026-12-11", value = 5.0, note = "Energized")
         )
         sourceDb.focusSessionDao().insert(
-            FocusSessionEntity(dateIso = "2026-12-11", durationMinutes = 50, completed = true, label = "Deep Work", linkedHabitId = habitId, linkedTaskId = taskId, linkedGoalId = goalId, linkedBlockId = blockId)
+            FocusSessionEntity(
+                dateIso = "2026-12-11",
+                mode = FocusModeType.POMODORO,
+                plannedSeconds = 3000,
+                elapsedSeconds = 3000,
+                startedAtMillis = 1000L,
+                endedAtMillis = 3001000L,
+                completed = true,
+                label = "Deep Work",
+                linkedHabitId = habitId,
+                linkedTaskId = taskId,
+                linkedGoalId = goalId,
+                linkedBlockId = blockId
+            )
         )
         sourceDb.customTemplateDao().insert(
-            CustomTemplateEntity(name = "Smart Paste Custom", description = "Daily focus batch", payloadJson = """{"version":1,"items":[{"name":"Read 20p"}]}""")
+            CustomTemplateEntity(name = "Smart Paste Custom", description = "Daily focus batch", category = "Focus", payloadJson = """{"version":1,"items":[{"name":"Read 20p"}]}""")
         )
         sourceDb.reviewRecordDao().upsert(
             ReviewRecordEntity(periodKey = "2026-W50", reviewType = "WEEKLY", summaryJson = "{\"pct\":92}", reflectionText = "Consistent week", nextPrioritiesText = "Keep sleep early")

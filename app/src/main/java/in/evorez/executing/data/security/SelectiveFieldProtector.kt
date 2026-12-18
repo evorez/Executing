@@ -152,7 +152,8 @@ class SelectiveFieldProtector(
         return when (val res = engine.decrypt(value, context)) {
             is DecryptResult.Plaintext -> res.value
             is DecryptResult.Failed -> throw IllegalStateException(
-                "Unable to decrypt ${context.table}.${context.field} (${res.reason}) for portable export. Existing encrypted data was left untouched."
+                "Unable to decrypt ${context.table}.${context.field} (${res.reason}) for portable export. Existing encrypted data was left untouched.",
+                res.cause
             )
         }
     }
