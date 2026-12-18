@@ -61,6 +61,7 @@ import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
 import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
 import `in`.evorez.executing.domain.engine.SystemExecutingClock
 import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase

@@ -1110,7 +1110,7 @@ fun MochiCreateHabitScreen(
     if (showDiscardDialog) {
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
-            containerColor = palette.cardBg,
+            containerColor = palette.clayElevated,
             title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
             text = { Text("Your current draft will be lost if you close now.", color = palette.inkSecondary) },
             confirmButton = {

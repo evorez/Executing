@@ -1410,7 +1410,6 @@ fun LuminaCreateHabitScreen(
                     )
                     .clickable(enabled = canSubmit) {
                         isSubmitting = true
-                        haptics.saveSuccess()
                         val resolvedType = when {
                             !goalModified && initial?.type == HabitType.AVOIDANCE -> HabitType.AVOIDANCE
                             goalType == LuminaGoalType.DURATION -> HabitType.DURATION
@@ -1466,6 +1465,20 @@ fun LuminaCreateHabitScreen(
                             notes = notes.trim(),
                             linkedTrackerId = resolvedTrackerId
                         )
+                        val conflict = if (initial != null &&
+                            selectedTracker != null &&
+                            initial.linkedTrackerId != selectedTracker.id &&
+                            phase4Actions != null
+                        ) {
+                            LinkedTrackerEngine.detectLinkConflict(
+                                habit = entity,
+                                tracker = selectedTracker,
+                                habitLogs = habitLogs,
+                                trackerLogs = trackerLogs,
+                                dateIso = LocalDate.now().toString(),
+                                waterCupSizeMl = waterCupSizeMl
+                            )
+                        } else null
                         if (conflict != null && conflict.hasConflict && selectedTracker != null) {
                             isSubmitting = false
                             pendingLinkConflict = Triple(entity, selectedTracker, conflict)

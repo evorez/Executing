@@ -660,7 +660,7 @@ private fun OnboardingTopChrome(
     val progressColor = overrideAccent ?: if (onDarkObsidian) CrimsonGlow else colors.accent
     val progress by animateFloatAsState(
         targetValue = (currentPage + 1).toFloat() / totalPages.toFloat(),
-        animationSpec = ExecutingMotion.tweenFast(ExecutingTheme.reduceMotion),
+        animationSpec = ExecutingMotionTokens.microSpec(ExecutingTheme.motionPolicy),
         label = "onboardingProgress"
     )
 

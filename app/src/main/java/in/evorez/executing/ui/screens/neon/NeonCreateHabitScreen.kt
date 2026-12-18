@@ -136,7 +136,7 @@ private val NeonSwatches = listOf(
     "sapphire" to Color(0xFF00E5FF)
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun NeonCreateHabitScreen(
     initial: HabitEntity? = null,
@@ -1152,7 +1152,7 @@ fun NeonCreateHabitScreen(
                                 onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                                 haptics = haptics,
                                 onFallbackSyncSave = onSave,
-                                onPersistedClose = { onCancelEdit() },
+                                onPersistedClose = { onCancelEdit?.invoke() },
                                 onSubmittingChanged = { isSubmitting = it },
                                 onError = { saveErrorMessage = it }
                             )
@@ -1245,7 +1245,7 @@ fun NeonCreateHabitScreen(
                             conflict.dateIso
                         )
                     },
-                    onPersistedClose = { onCancelEdit() },
+                    onPersistedClose = { onCancelEdit?.invoke() },
                     onSubmittingChanged = { isSubmitting = it },
                     onError = { saveErrorMessage = it }
                 )

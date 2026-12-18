@@ -99,7 +99,7 @@ object PlatformRefreshPolicy {
                 previous.editionVibrancies != updated.editionVibrancies ||
                 previous.accentIntensity != updated.accentIntensity ||
                 previous.waterCupSizeMl != updated.waterCupSizeMl ||
-                previous.firstDayOfWeek != updated.firstDayOfWeek ||
+                previous.weekStartDay != updated.weekStartDay ||
                 previous.hideNotificationContent != updated.hideNotificationContent ||
                 previous.appLockEnabled != updated.appLockEnabled ||
                 previous.scoreWeights != updated.scoreWeights ||
@@ -210,8 +210,7 @@ object PlatformRefreshPolicy {
 
     private val TRACKER_WIDGET_KINDS = setOf(
         UniversalWidgetKind.MOCHI_HYDRATION_PULSE,
-        UniversalWidgetKind.CUSTOM_TRACKER_CARD,
-        UniversalWidgetKind.LUMINA_MOOD_PULSE,
+        UniversalWidgetKind.JOURNAL_REFLECTION,
         UniversalWidgetKind.AURA_EXECUTION_SCORE,
         UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
         UniversalWidgetKind.AURA_STAT_TRIO,

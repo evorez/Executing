@@ -149,6 +149,8 @@ class ExecutingRepository(
     fun observeAllHabits(): Flow<List<HabitEntity>> = habitDao.observeAllHabits()
         .map { list -> list.map(fieldProtector::unprotectHabit) }
         .flowOn(Dispatchers.Default)
+    suspend fun getAllHabits(): List<HabitEntity> = habitDao.getAllHabits()
+        .map(fieldProtector::unprotectHabit)
     fun observeHabit(id: Long): Flow<HabitEntity?> = habitDao.observeHabit(id)
         .map { it?.let(fieldProtector::unprotectHabit) }
         .flowOn(Dispatchers.Default)
