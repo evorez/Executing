@@ -875,7 +875,7 @@ class Phase4SmartActionsAndSyncTest {
             TaskEntity(
                 title = "Tempo run 8km",
                 notes = "Track splits",
-                dateIso = "2026-12-12",
+                dateIso = "2026-12-11",
                 isTopThree = true,
                 priorityOrder = 1,
                 isCompleted = true,
