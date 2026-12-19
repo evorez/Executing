@@ -28,6 +28,7 @@ import `in`.evorez.executing.ui.components.SwipeGesturePhysics
 import `in`.evorez.executing.ui.taskSkipKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.After
@@ -202,7 +203,8 @@ class SwipeGestureAndTaskActionsTest {
         assertThat(key).isEqualTo("42|2026-06-15")
 
         val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-        val encoded = json.encodeToString(AppSettings(skippedTaskKeys = setOf(key)))
+        val inputSettings = AppSettings(skippedTaskKeys = setOf(key))
+        val encoded = json.encodeToString(inputSettings)
         val decoded = json.decodeFromString<AppSettings>(encoded)
         assertThat(decoded.skippedTaskKeys).containsExactly(key)
 
@@ -275,18 +277,19 @@ class SwipeGestureAndTaskActionsTest {
             tasks = listOf(TaskEntity(id = 99L, title = "Skipped standalone task", dateIso = todayIso, isCompleted = false)),
             today = today
         )
-        assertThat(ranking.totalGenuineQualifyingDays).isEqualTo(0)
-        assertThat(ranking.highestEarnedRank).isEqualTo(DisciplineRank.UNRANKED)
+        assertThat(ranking.state.totalGenuineQualifyingDays).isEqualTo(0)
+        assertThat(ranking.state.highestEarnedRank).isEqualTo(DisciplineRank.UNRANKED)
 
-        val score = ExecutionStatsCalculator.scoreForDay(
-            date = today,
-            allHabits = listOf(habit),
-            logsForDate = mapOf(habit.id to skippedLog!!),
-            tasksForDate = listOf(TaskEntity(id = 99L, title = "Skipped standalone task", dateIso = todayIso, isCompleted = false)),
-            journalCount = 0,
+        val stats = ExecutionStatsCalculator.computeStats(
+            habits = listOf(habit),
+            logs = listOfNotNull(skippedLog),
+            startDate = today,
+            endDate = today,
+            tasks = listOf(TaskEntity(id = 99L, title = "Skipped standalone task", dateIso = todayIso, isCompleted = false)),
             today = today
         )
-        assertThat(score).isEqualTo(0)
+        assertThat(stats.completionSummary.completedCount).isEqualTo(0)
+        assertThat(stats.periodScore.totalScore ?: 0).isEqualTo(0)
     }
 
     @Test
@@ -414,7 +417,7 @@ class SwipeGestureAndTaskActionsTest {
         val keys = recs.map { it.key }
         assertThat(keys).doesNotContain("habit:10")
         assertThat(keys).doesNotContain("task:20")
-        assertThat(keys).containsAllOf("habit:11", "task:21")
+        assertThat(keys).containsAtLeast("habit:11", "task:21")
 
         val summary = DayClosingEngine.buildSummary(
             today = today,
@@ -496,7 +499,7 @@ class SwipeGestureAndTaskActionsTest {
         )
         prefs.replaceAll(initialSettings)
 
-        val backupJson = BackupManager.exportBackupJson(db, initialSettings)
+        val backupJson = BackupManager.createBackupJson(db, prefs)
         BackupManager.clearAllUserData(db, prefs, context = null)
         assertThat(prefs.getSnapshot().skippedTaskKeys).isEmpty()
 
