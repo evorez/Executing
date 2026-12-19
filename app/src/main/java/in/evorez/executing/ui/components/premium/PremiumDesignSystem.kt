@@ -90,7 +90,7 @@ object ExecutingPremiumTokens {
         val isDark = colors.isDark
         val isAmoled = isDark && colors.background == Color.Black
         val isLite = resolved.liteMode
-        return remember(isDark, isAmoled, isLite, colors.surface, colors.surfaceElevated, colors.borderSubtle, resolved.glassAlpha) {
+        return remember(isDark, isAmoled, isLite, colors.surface, colors.surfaceElevated, colors.borderSubtle, resolved.effectiveTransparency) {
             ExecutingPremiumPalette(
                 isDark = isDark,
                 isAmoled = isAmoled,
@@ -107,14 +107,14 @@ object ExecutingPremiumTokens {
                 titaniumMuted = if (isDark) Color(0xFF8B94A5) else Color(0xFF687182),
                 crimsonAccent = if (isDark) Color(0xFFE06074) else CrimsonPrecision,
                 crimsonSoft = if (isDark) CrimsonPrecision.copy(alpha = 0.18f) else CrimsonPrecision.copy(alpha = 0.11f),
-                cardSurface = if (isLite) colors.surfaceElevated else colors.surfaceElevated.copy(alpha = resolved.glassAlpha.coerceAtLeast(0.88f)),
+                cardSurface = if (isLite) colors.surfaceElevated else colors.surfaceElevated.copy(alpha = resolved.effectiveTransparency.coerceAtLeast(0.88f)),
                 cardBorder = colors.borderSubtle,
                 heroTextPrimary = Color(0xFFF7F4EC),
                 heroTextSecondary = Color(0xFFC3C7D1),
                 lifetimeTop = if (isAmoled) Color(0xFF040507) else Color(0xFF090B10),
                 lifetimeBottom = Color(0xFF1B170F),
                 lifetimeBorder = ChampagneGold.copy(alpha = 0.85f),
-                glassAlpha = if (isLite) 1f else resolved.glassAlpha
+                glassAlpha = if (isLite) 1f else resolved.effectiveTransparency
             )
         }
     }
@@ -279,7 +279,7 @@ fun ExecutingPremiumHeroEmblem(
     size: Dp = 140.dp
 ) {
     val policy = LocalMotionPolicy.current
-    val allowGentlePulse = policy.enableBreathing && !policy.isOff && !policy.isLite
+    val allowGentlePulse = policy.allowAmbientLoops && !policy.isOff && !policy.liteModeApplied
 
     val pulseAlpha: Float = if (allowGentlePulse) {
         val transition = rememberInfiniteTransition(label = "premiumHeroEmblemGlow")

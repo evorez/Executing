@@ -40,6 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
@@ -732,7 +733,7 @@ fun RanksAndRewardsScreen(
                                             RewardLifecycleStatus.COMPLETED
                                         )
                                 )
-                                val comingSoonReward = def.rewardType == RewardType.TEMPORARY_ENTITLEMENT &&
+                                val comingSoonReward = def.rewardType == RewardType.TEMPORARY_PREMIUM &&
                                     (!isUnlocked || itemStatus == RewardLifecycleStatus.PENDING_VERIFICATION)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
