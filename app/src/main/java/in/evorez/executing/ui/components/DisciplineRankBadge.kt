@@ -31,20 +31,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -55,12 +52,15 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.R
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive
+import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
  * Fixed material color tokens for all discipline rank badges.
- * Strictly independent of theme accents and OKLCH Color Vibrancy settings.
+ * Strictly invariant across theme accents, editions, and OKLCH Color Vibrancy settings.
  */
 @Immutable
 data class DisciplineBadgeMaterialColors(
@@ -74,92 +74,92 @@ data class DisciplineBadgeMaterialColors(
 
 object DisciplineBadgePalette {
     val unranked = DisciplineBadgeMaterialColors(
-        primary = Color(0xFF475569),
+        primary = Color(0xFF64748B),
         secondary = Color(0xFF1E293B),
-        highlight = Color(0xFF94A3B8),
+        highlight = Color(0xFFCBD5E1),
         auraGlow = Color.Transparent,
         chamberBg = Color(0xFF0B1120),
-        coreAccent = Color(0xFF64748B)
-    )
-
-    // 7D — INITIATE: Forged steel shield with riveted tabs & blade crest
-    val initiate = DisciplineBadgeMaterialColors(
-        primary = Color(0xFF7B8CA3),
-        secondary = Color(0xFF283344),
-        highlight = Color(0xFFE2E8F0),
-        auraGlow = Color(0x3394A3B8),
-        chamberBg = Color(0xFF111827),
         coreAccent = Color(0xFF94A3B8)
     )
 
-    // 30D — DISCIPLINED: Burnished bronze octagon bastion
-    val disciplined = DisciplineBadgeMaterialColors(
-        primary = Color(0xFFCD7F32),
-        secondary = Color(0xFF5A2E0E),
-        highlight = Color(0xFFF6C68E),
-        auraGlow = Color(0x38D97706),
-        chamberBg = Color(0xFF1A0E06),
-        coreAccent = Color(0xFFF59E0B)
+    // 7D — INITIATE: Polished silver & titanium shield with ice-white checkmark
+    val initiate = DisciplineBadgeMaterialColors(
+        primary = Color(0xFFCBD5E1),
+        secondary = Color(0xFF334155),
+        highlight = Color(0xFFF8FAFC),
+        auraGlow = Color(0x45E2E8F0),
+        chamberBg = Color(0xFF0F172A),
+        coreAccent = Color(0xFFE0F2FE)
     )
 
-    // 60D — VANGUARD: Platinum silver swept wings & crossed blades
+    // 30D — DISCIPLINED: Molten copper & bronze eagle with amber gemstone
+    val disciplined = DisciplineBadgeMaterialColors(
+        primary = Color(0xFFF59E0B),
+        secondary = Color(0xFF7C2D12),
+        highlight = Color(0xFFFDE68A),
+        auraGlow = Color(0x4DF59E0B),
+        chamberBg = Color(0xFF1C0F06),
+        coreAccent = Color(0xFFFB923C)
+    )
+
+    // 60D — VANGUARD: Brilliant silver armor, crossed swords & electric sapphire
     val vanguard = DisciplineBadgeMaterialColors(
-        primary = Color(0xFFB8C4D4),
-        secondary = Color(0xFF2B3648),
-        highlight = Color(0xFFF8FAFC),
-        auraGlow = Color(0x4060A5FA),
-        chamberBg = Color(0xFF0F172A),
+        primary = Color(0xFF38BDF8),
+        secondary = Color(0xFF1E3A8A),
+        highlight = Color(0xFFE0F2FE),
+        auraGlow = Color(0x5238BDF8),
+        chamberBg = Color(0xFF0B152B),
         coreAccent = Color(0xFF60A5FA)
     )
 
-    // 90D — ELITE: Precision-crafted golden sentinel emblem
+    // 90D — ELITE: Imperial 24k gold wings & radiant diamond centerpiece
     val elite = DisciplineBadgeMaterialColors(
-        primary = Color(0xFFF59E0B),
-        secondary = Color(0xFF6B3E07),
-        highlight = Color(0xFFFEF08A),
-        auraGlow = Color(0x48FBBF24),
-        chamberBg = Color(0xFF1C1205),
-        coreAccent = Color(0xFFFFFBEB)
+        primary = Color(0xFFFBBF24),
+        secondary = Color(0xFF78350F),
+        highlight = Color(0xFFFEF9C3),
+        auraGlow = Color(0x59FBBF24),
+        chamberBg = Color(0xFF1C1305),
+        coreAccent = Color(0xFFFFFFFF)
     )
 
-    // 120D — ASCENDANT: Amethyst crystal & ascending swept pinions
+    // 120D — ASCENDANT: Luminous amethyst crystal & crystalline wings
     val ascendant = DisciplineBadgeMaterialColors(
-        primary = Color(0xFFA855F7),
-        secondary = Color(0xFF3B0764),
+        primary = Color(0xFFC084FC),
+        secondary = Color(0xFF4C1D95),
         highlight = Color(0xFFF3E8FF),
-        auraGlow = Color(0x4CC084FC),
-        chamberBg = Color(0xFF140524),
-        coreAccent = Color(0xFFF472B6)
+        auraGlow = Color(0x59C084FC),
+        chamberBg = Color(0xFF17072B),
+        coreAccent = Color(0xFFE879F9)
     )
 
-    // 180D — SOVEREIGN: Royal sapphire & platinum crown crest
+    // 180D — SOVEREIGN: Platinum royal crown, gold filigree & celestial sapphire
     val sovereign = DisciplineBadgeMaterialColors(
         primary = Color(0xFF3B82F6),
-        secondary = Color(0xFF172554),
-        highlight = Color(0xFFE2E8F0),
-        auraGlow = Color(0x4C60A5FA),
-        chamberBg = Color(0xFF08122B),
-        coreAccent = Color(0xFFF8FAFC)
+        secondary = Color(0xFF1E3A8A),
+        highlight = Color(0xFFBAE6FD),
+        auraGlow = Color(0x5938BDF8),
+        chamberBg = Color(0xFF071330),
+        coreAccent = Color(0xFFFBBF24)
     )
 
-    // 240D — IMMORTAL: Dark titanium citadel with luminous emerald conduits
+    // 240D — IMMORTAL: Platinum emerald phoenix & bright emerald fire
     val immortal = DisciplineBadgeMaterialColors(
         primary = Color(0xFF10B981),
-        secondary = Color(0xFF0F172A),
+        secondary = Color(0xFF064E3B),
         highlight = Color(0xFFA7F3D0),
-        auraGlow = Color(0x5234D399),
-        chamberBg = Color(0xFF061412),
+        auraGlow = Color(0x5E34D399),
+        chamberBg = Color(0xFF051A14),
         coreAccent = Color(0xFF34D399)
     )
 
-    // 365D — THE EXECUTOR: Obsidian, platinum & 24k molten-gold apex crest
+    // 365D — THE EXECUTOR: Twin golden dragons, obsidian-platinum armor & burning crimson core
     val executor = DisciplineBadgeMaterialColors(
         primary = Color(0xFFFBBF24),
-        secondary = Color(0xFF090B10),
-        highlight = Color(0xFFF8FAFC),
-        auraGlow = Color(0x6EFBBF24),
-        chamberBg = Color(0xFF090B10),
-        coreAccent = Color(0xFFF8FAFC)
+        secondary = Color(0xFF450A0A),
+        highlight = Color(0xFFFFFBEB),
+        auraGlow = Color(0x72FBBF24),
+        chamberBg = Color(0xFF0B0C12),
+        coreAccent = Color(0xFFEF4444)
     )
 
     fun colorsFor(rank: DisciplineRank): DisciplineBadgeMaterialColors = when (rank) {
@@ -205,23 +205,6 @@ object DisciplineBadgePalette {
 fun drawableResFor(rank: DisciplineRank): Int =
     DisciplineBadgePalette.drawableResFor(rank) ?: R.drawable.badge_rank_1_initiate
 
-private val LockedBadgeColorFilter: ColorFilter by lazy {
-    val matrix = ColorMatrix().apply {
-        setToSaturation(0.24f)
-        timesAssign(
-            ColorMatrix(
-                floatArrayOf(
-                    0.74f, 0f, 0f, 0f, 10f,
-                    0f, 0.76f, 0f, 0f, 12f,
-                    0f, 0f, 0.82f, 0f, 16f,
-                    0f, 0f, 0f, 1f, 0f
-                )
-            )
-        )
-    }
-    ColorFilter.colorMatrix(matrix)
-}
-
 @Immutable
 private data class ResolvedEmblemPalette(
     val frameBrush: Brush,
@@ -229,74 +212,32 @@ private data class ResolvedEmblemPalette(
     val midColor: Color,
     val darkColor: Color,
     val chamberColor: Color,
-    val gemColor: Color,
-    val accentColor: Color,
-    val rimColor: Color,
-    val glowColor: Color
+    val rimColor: Color
 )
 
-private fun resolveEmblemPalette(
-    rank: DisciplineRank,
-    material: DisciplineBadgeMaterialColors,
-    unlocked: Boolean
-): ResolvedEmblemPalette {
-    val slateHi = Color(0xFF94A3B8)
-    val slateMid = Color(0xFF475569)
-    val slateDark = Color(0xFF1E293B)
-
-    // Locked badges stay at ~72-80% visual clarity with tempered slate + recognizable rank hue
-    val hi = if (unlocked) material.highlight else lerp(material.highlight, slateHi, 0.42f)
-    val mid = if (unlocked) {
-        if (rank == DisciplineRank.IMMORTAL) Color(0xFF1E293B) else material.primary
-    } else {
-        lerp(material.primary, slateMid, 0.48f)
-    }
-    val dark = if (unlocked) {
-        if (rank == DisciplineRank.THE_EXECUTOR) Color(0xFF78350F) else material.secondary
-    } else {
-        slateDark
-    }
-    val chamber = if (unlocked) material.chamberBg else Color(0xFF0F172A)
-    val gem = if (unlocked) {
-        when (rank) {
-            DisciplineRank.VANGUARD -> Color(0xFF60A5FA)
-            DisciplineRank.IMMORTAL -> Color(0xFF10B981)
-            DisciplineRank.THE_EXECUTOR -> Color(0xFFF59E0B)
-            else -> material.primary
-        }
-    } else {
-        lerp(material.primary, slateMid, 0.46f)
-    }
-    val accent = if (unlocked) material.coreAccent else lerp(material.coreAccent, slateHi, 0.48f)
-    val rim = if (unlocked) hi.copy(alpha = 0.85f) else slateHi.copy(alpha = 0.65f)
-    val glow = if (unlocked) material.auraGlow else material.primary.copy(alpha = 0.14f)
-
+private fun resolveUnrankedEmblemPalette(material: DisciplineBadgeMaterialColors): ResolvedEmblemPalette {
     val frameBrush = Brush.linearGradient(
-        colors = listOf(hi, mid, dark),
+        colors = listOf(material.highlight, material.primary, material.secondary),
         start = Offset(10f, 8f),
         end = Offset(90f, 92f)
     )
-
     return ResolvedEmblemPalette(
         frameBrush = frameBrush,
-        hiColor = hi,
-        midColor = mid,
-        darkColor = dark,
-        chamberColor = chamber,
-        gemColor = gem,
-        accentColor = accent,
-        rimColor = rim,
-        glowColor = glow
+        hiColor = material.highlight,
+        midColor = material.primary,
+        darkColor = material.secondary,
+        chamberColor = material.chamberBg,
+        rimColor = material.highlight.copy(alpha = 0.72f)
     )
 }
 
 /**
- * Bounded process-wide WebP bitmap cache for Compose badge rendering (max 8 MB).
+ * Bounded process-wide WebP bitmap cache for Compose badge rendering (max 12 MB).
  * Prevents repeated WebP decoding during recomposition or LazyColumn scrolling and
- * downsamples COMPACT/COLLECTION badges to 256px while preserving full 512px for HERO/INSPECTOR.
+ * downsamples COMPACT/COLLECTION badges while preserving full master resolution for HERO/INSPECTOR.
  */
 private object BadgeComposeArtworkCache {
-    private const val MAX_CACHE_KB = 8 * 1024
+    private const val MAX_CACHE_KB = 12 * 1024
 
     private val cache = object : LruCache<String, ImageBitmap>(MAX_CACHE_KB) {
         override fun sizeOf(key: String, value: ImageBitmap): Int {
@@ -328,11 +269,13 @@ private object BadgeComposeArtworkCache {
 }
 
 /**
- * Renders any official discipline rank emblem using cached Compose vector geometry
- * with escalating silhouettes, multi-plane metallic bevels, gemstone facets,
- * and size-appropriate detail tiers.
+ * Renders any official discipline rank emblem using high-resolution transparent WebP artwork
+ * paired with the Signature Rank Aura System.
  *
- * Fixed material palettes remain invariant across editions, accent overrides, and Vibrancy.
+ * - Locked badges render at 100% vivid artwork opacity & full original colors (zero desaturation,
+ *   zero dark overlays), accompanied by a static subtle ambient glow and a compact lock indicator.
+ * - Unlocked (or temporarily previewed) badges render their rank-specific Signature Aura
+ *   bounded strictly by [ExecutingMotionPolicy], Reduced Motion, Lite Mode, and Lifecycle.
  */
 @Composable
 fun DisciplineRankBadge(
@@ -344,59 +287,67 @@ fun DisciplineRankBadge(
     reduceMotion: Boolean = ExecutingTheme.reduceMotion,
     showMaxAuraEffect: Boolean = rank.hasExclusiveAura,
     showLockIndicator: Boolean = !unlocked && rank != DisciplineRank.UNRANKED && size >= 40.dp,
-    detailTier: BadgeDetailTier = BadgeDetailTier.forSize(size)
+    detailTier: BadgeDetailTier = BadgeDetailTier.forSize(size),
+    previewAuraOverride: Boolean = false,
+    tiltOffset: Offset = Offset.Zero
 ) {
     val material = DisciplineBadgePalette.colorsFor(rank)
+    val motionPolicy = ExecutingTheme.motionPolicy
     val layers = remember(rank) { DisciplineEmblemGeometryCache.layersFor(rank) }
-    val resolvedPalette = remember(rank, material, unlocked) {
-        resolveEmblemPalette(rank, material, unlocked)
-    }
+    val unrankedPalette = remember(material) { resolveUnrankedEmblemPalette(material) }
 
-    // Continuous animations ONLY run for the exclusive Max Aura centerpiece when motion is allowed
-    val animateExecutorAura = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive(
-        enabled = unlocked && showMaxAuraEffect && rank.hasExclusiveAura && detailTier != BadgeDetailTier.COMPACT,
-        reduceMotion = reduceMotion,
-        liteMode = liteMode
+    val auraActive = (unlocked || previewAuraOverride) &&
+        rank != DisciplineRank.UNRANKED &&
+        (!rank.hasExclusiveAura || showMaxAuraEffect || previewAuraOverride)
+
+    val animateShowcaseEffects = rememberLifecycleAnimationActive(
+        enabled = auraActive &&
+            detailTier >= BadgeDetailTier.HERO &&
+            !motionPolicy.isOff &&
+            !motionPolicy.isTemporarilyThrottled,
+        reduceMotion = reduceMotion || motionPolicy.isReduced,
+        liteMode = liteMode,
+        allowAmbientLoops = motionPolicy.allowAmbientLoops
     )
 
-    val auraRotationDeg: Float
-    val auraPulse: Float
-    if (animateExecutorAura) {
-        val transition = rememberInfiniteTransition(label = "executorAura")
-        val rot by transition.animateFloat(
+    val sheenCycleMs = (5_400f * motionPolicy.durationScale.coerceIn(0.65f, 1.5f)).roundToInt().coerceAtLeast(3_200)
+    val sheenPhase: Float
+    if (animateShowcaseEffects && motionPolicy.allowExpressiveEffects) {
+        val transition = rememberInfiniteTransition(label = "badgeSheen_${rank.id}")
+        val t by transition.animateFloat(
             initialValue = 0f,
-            targetValue = 360f,
+            targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 16_000, easing = LinearEasing),
+                animation = tween(durationMillis = sheenCycleMs, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "executorAuraRotation"
+            label = "sheenSweep"
         )
-        val pulse by transition.animateFloat(
-            initialValue = 0.78f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2_400, easing = LinearEasing),
-                repeatMode = RepeatMode.Reverse
-            ),
-            label = "executorAuraPulse"
-        )
-        auraRotationDeg = rot
-        auraPulse = pulse
+        sheenPhase = t
     } else {
-        auraRotationDeg = 0f
-        auraPulse = 0.90f
+        sheenPhase = -1f
     }
 
-    val statusDesc = if (unlocked) {
-        "${rank.title} rank emblem, unlocked"
+    val floatOffsetPx = if (
+        animateShowcaseEffects &&
+        motionPolicy.allowExpressiveEffects &&
+        rank == DisciplineRank.THE_EXECUTOR &&
+        sheenPhase >= 0f
+    ) {
+        sin(sheenPhase * 2f * PI).toFloat() * 3.5f
     } else {
-        "${rank.title} rank emblem, locked"
+        0f
+    }
+
+    val statusDesc = when {
+        unlocked -> "${rank.title} rank emblem, unlocked"
+        previewAuraOverride -> "${rank.title} rank emblem, locked aura preview"
+        else -> "${rank.title} rank emblem, locked"
     }
 
     val artRes = remember(rank) { DisciplineBadgePalette.drawableResFor(rank) }
     val insetFraction = when {
-        rank.hasExclusiveAura && unlocked && showMaxAuraEffect && detailTier != BadgeDetailTier.COMPACT -> 0.85f
+        rank.hasExclusiveAura && auraActive && detailTier != BadgeDetailTier.COMPACT -> 0.87f
         detailTier == BadgeDetailTier.COMPACT -> 0.96f
         else -> 0.92f
     }
@@ -407,20 +358,22 @@ fun DisciplineRankBadge(
             .semantics { contentDescription = statusDesc },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawBadgeAura(
-                rank = rank,
-                unlocked = unlocked,
-                palette = resolvedPalette,
-                detailTier = detailTier,
-                showMaxAuraEffect = showMaxAuraEffect,
-                auraRotationDeg = auraRotationDeg,
-                auraPulse = auraPulse
-            )
+        // 1. Signature Rank Aura Layer (static subtle glow when locked; full signature aura when unlocked/previewed)
+        RankSignatureAuraCanvas(
+            rank = rank,
+            unlocked = unlocked,
+            previewAuraOverride = previewAuraOverride,
+            detailTier = detailTier,
+            showMaxAuraEffect = showMaxAuraEffect,
+            motionPolicy = motionPolicy,
+            liteMode = liteMode,
+            reduceMotion = reduceMotion,
+            tiltOffset = tiltOffset
+        )
 
-            // Unranked renders with crisp geometric obsidian hex crest;
-            // milestone ranks I..VIII use high-res transparent WebP artwork below.
-            if (artRes == null) {
+        // 2. Unranked crest fallback OR Hero ring ticks behind artwork
+        if (artRes == null) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
                 val scaleX = this.size.width / 100f
                 val scaleY = this.size.height / 100f
                 scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero) {
@@ -428,10 +381,10 @@ fun DisciplineRankBadge(
                         if (layer.minTier.ordinal > detailTier.ordinal) continue
                         when (layer.role) {
                             EmblemLayerRole.OUTER_FRAME -> {
-                                drawPath(layer.composePath, brush = resolvedPalette.frameBrush)
+                                drawPath(layer.composePath, brush = unrankedPalette.frameBrush)
                                 drawPath(
                                     layer.composePath,
-                                    color = resolvedPalette.rimColor,
+                                    color = unrankedPalette.rimColor,
                                     style = Stroke(
                                         width = if (detailTier == BadgeDetailTier.COMPACT) 2.2f else 1.5f,
                                         join = StrokeJoin.Round
@@ -439,74 +392,114 @@ fun DisciplineRankBadge(
                                 )
                             }
                             EmblemLayerRole.OUTER_LEFT_BEVEL -> {
-                                drawPath(layer.composePath, color = Color.White.copy(alpha = 0.09f))
+                                drawPath(layer.composePath, color = Color.White.copy(alpha = 0.12f))
                             }
                             EmblemLayerRole.INNER_CHAMBER -> {
-                                drawPath(layer.composePath, color = resolvedPalette.chamberColor)
+                                drawPath(layer.composePath, color = unrankedPalette.chamberColor)
                                 drawPath(
                                     layer.composePath,
-                                    color = resolvedPalette.darkColor,
+                                    color = unrankedPalette.darkColor,
                                     style = Stroke(width = 1.4f, join = StrokeJoin.Round)
                                 )
                             }
-                            EmblemLayerRole.CORE_DARK -> drawPath(layer.composePath, color = resolvedPalette.darkColor)
-                            EmblemLayerRole.CORE_MID -> drawPath(layer.composePath, color = resolvedPalette.midColor)
+                            EmblemLayerRole.CORE_DARK -> drawPath(layer.composePath, color = unrankedPalette.darkColor)
+                            EmblemLayerRole.CORE_MID -> drawPath(layer.composePath, color = unrankedPalette.midColor)
                             else -> Unit
                         }
                     }
                 }
-            } else if (unlocked && detailTier >= BadgeDetailTier.HERO) {
-                val scaleX = this.size.width / 100f
-                val scaleY = this.size.height / 100f
-                scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero) {
-                    drawHeroRingTicks(resolvedPalette, detailTier == BadgeDetailTier.INSPECTOR)
+            }
+        } else {
+            if (auraActive && detailTier >= BadgeDetailTier.HERO) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val scaleX = this.size.width / 100f
+                    val scaleY = this.size.height / 100f
+                    scale(scaleX = scaleX, scaleY = scaleY, pivot = Offset.Zero) {
+                        drawHeroRingTicks(material, detailTier == BadgeDetailTier.INSPECTOR)
+                    }
                 }
             }
-        }
 
-        if (artRes != null) {
+            // 3. Crisp 2.0 Metallic & Gemstone Master Artwork — ALWAYS 100% opacity & full original colors!
             val context = LocalContext.current
             val cachedBitmap = remember(artRes, detailTier) {
                 BadgeComposeArtworkCache.getOrDecode(context, artRes, detailTier)
             }
+            val artModifier = Modifier
+                .fillMaxSize(insetFraction)
+                .graphicsLayer {
+                    translationX = tiltOffset.x * 8f
+                    translationY = floatOffsetPx + tiltOffset.y * 8f
+                }
+
             if (cachedBitmap != null) {
                 Image(
                     bitmap = cachedBitmap,
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    colorFilter = if (unlocked) null else LockedBadgeColorFilter,
-                    alpha = if (unlocked) 1f else 0.86f,
-                    modifier = Modifier.fillMaxSize(insetFraction)
+                    colorFilter = null,
+                    alpha = 1f,
+                    modifier = artModifier
                 )
             } else {
                 Image(
                     painter = painterResource(id = artRes),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    colorFilter = if (unlocked) null else LockedBadgeColorFilter,
-                    alpha = if (unlocked) 1f else 0.86f,
-                    modifier = Modifier.fillMaxSize(insetFraction)
+                    colorFilter = null,
+                    alpha = 1f,
+                    modifier = artModifier
                 )
+            }
+
+            // 4. Subtle reflective light sweep / interactive metallic highlight in Hero & Inspector
+            val interactiveTiltActive = tiltOffset.x != 0f || tiltOffset.y != 0f
+            if (auraActive && detailTier >= BadgeDetailTier.HERO && (sheenPhase in 0f..0.42f || interactiveTiltActive)) {
+                val sweepFrac = if (interactiveTiltActive) {
+                    (0.5f + tiltOffset.x * 0.45f).coerceIn(0.05f, 0.95f)
+                } else {
+                    (sheenPhase / 0.42f).coerceIn(0f, 1f)
+                }
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize(insetFraction)
+                        .clip(CircleShape)
+                ) {
+                    val xCenter = size.width * (-0.25f + 1.5f * sweepFrac)
+                    val band = size.width * 0.24f
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = if (interactiveTiltActive) 0.20f else 0.14f),
+                                Color.Transparent
+                            ),
+                            start = Offset(xCenter - band, 0f),
+                            end = Offset(xCenter + band, size.height)
+                        ),
+                        blendMode = BlendMode.Plus
+                    )
+                }
             }
         }
 
-        // Crisp, legible lock pill indicator on locked badges (replaces muddy 0.36f alpha!)
-        if (showLockIndicator) {
-            val pillSize = (size * 0.30f).coerceIn(14.dp, 32.dp)
+        // 5. Small elegant bottom-right lock indicator on locked badges (preserves 100% badge clarity)
+        if (showLockIndicator && !previewAuraOverride) {
+            val pillSize = (size * 0.26f).coerceIn(15.dp, 30.dp)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(1.dp)
+                    .padding(2.dp)
                     .size(pillSize)
                     .clip(CircleShape)
-                    .background(Color(0xFF0F172A))
-                    .border(1.2.dp, Color(0xFF64748B), CircleShape),
+                    .background(Color(0xE60F172A))
+                    .border(1.1.dp, material.primary.copy(alpha = 0.65f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Lock,
                     contentDescription = null,
-                    tint = Color(0xFFE2E8F0),
+                    tint = Color(0xFFF8FAFC),
                     modifier = Modifier.size(pillSize * 0.56f)
                 )
             }
@@ -514,58 +507,8 @@ fun DisciplineRankBadge(
     }
 }
 
-private fun DrawScope.drawBadgeAura(
-    rank: DisciplineRank,
-    unlocked: Boolean,
-    palette: ResolvedEmblemPalette,
-    detailTier: BadgeDetailTier,
-    showMaxAuraEffect: Boolean,
-    auraRotationDeg: Float,
-    auraPulse: Float
-) {
-    if (rank == DisciplineRank.UNRANKED) return
-    val radius = size.minDimension * 0.50f
-    if (unlocked && showMaxAuraEffect && rank.hasExclusiveAura && detailTier != BadgeDetailTier.COMPACT) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFBBF24).copy(alpha = 0.36f * auraPulse),
-                    Color(0xFF090B10).copy(alpha = 0.16f),
-                    Color.Transparent
-                ),
-                center = center,
-                radius = radius
-            ),
-            radius = radius,
-            center = center
-        )
-        rotate(degrees = auraRotationDeg, pivot = center) {
-            val ringRadius = size.minDimension * 0.455f
-            val arcStroke = Stroke(
-                width = (size.minDimension * 0.022f).coerceAtLeast(1.8f),
-                cap = StrokeCap.Round
-            )
-            val topLeft = Offset(center.x - ringRadius, center.y - ringRadius)
-            val arcSize = Size(ringRadius * 2f, ringRadius * 2f)
-            drawArc(Color(0xFFFBBF24).copy(alpha = 0.85f * auraPulse), 12f, 70f, false, topLeft, arcSize, style = arcStroke)
-            drawArc(Color(0xFFF8FAFC).copy(alpha = 0.88f), 132f, 70f, false, topLeft, arcSize, style = arcStroke)
-            drawArc(Color(0xFFF59E0B).copy(alpha = 0.82f * auraPulse), 252f, 70f, false, topLeft, arcSize, style = arcStroke)
-        }
-    } else if (palette.glowColor != Color.Transparent && (unlocked || detailTier >= BadgeDetailTier.COLLECTION)) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(palette.glowColor, Color.Transparent),
-                center = center,
-                radius = radius
-            ),
-            radius = radius,
-            center = center
-        )
-    }
-}
-
 private fun DrawScope.drawHeroRingTicks(
-    palette: ResolvedEmblemPalette,
+    material: DisciplineBadgeMaterialColors,
     inspectorExtra: Boolean
 ) {
     val count = if (inspectorExtra) 24 else 12
@@ -579,7 +522,7 @@ private fun DrawScope.drawHeroRingTicks(
         val x2 = 50f + (rOut * cos(rad)).toFloat()
         val y2 = 50f + (rOut * sin(rad)).toFloat()
         drawLine(
-            color = palette.hiColor.copy(alpha = if (i % 3 == 0) 0.38f else 0.16f),
+            color = material.highlight.copy(alpha = if (i % 3 == 0) 0.42f else 0.18f),
             start = Offset(x1, y1),
             end = Offset(x2, y2),
             strokeWidth = if (i % 3 == 0) 1.0f else 0.6f,

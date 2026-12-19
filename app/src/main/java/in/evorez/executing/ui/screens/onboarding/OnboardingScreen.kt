@@ -2138,20 +2138,12 @@ private fun OnboardingPage4FirstMission(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(editionStyle.accent),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Verified,
-                            contentDescription = null,
-                            tint = editionStyle.onAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    `in`.evorez.executing.ui.components.DisciplineRankBadge(
+                        rank = `in`.evorez.executing.domain.engine.DisciplineRank.INITIATE,
+                        size = 48.dp,
+                        unlocked = true,
+                        showLockIndicator = false
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = milestone.title,

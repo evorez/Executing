@@ -2,8 +2,10 @@ package `in`.evorez.executing
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.RectF
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
@@ -15,6 +17,8 @@ import `in`.evorez.executing.ui.components.DisciplineEmblemCanvasRenderer
 import `in`.evorez.executing.ui.components.DisciplineEmblemGeometryCache
 import `in`.evorez.executing.ui.components.EmblemLayerRole
 import `in`.evorez.executing.ui.components.drawableResFor
+import `in`.evorez.executing.ui.components.rankAuraTagline
+import `in`.evorez.executing.ui.components.rankLoreDescription
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -123,5 +127,62 @@ class RankBadgeGeometryAndRenderTest {
             // Ensure primary highlight colors remain visible on AMOLED #000000 backgrounds
             assertThat(colors.primary.value).isNotEqualTo(0xFF000000UL)
         }
+    }
+
+    @Test
+    fun `milestone rank lore descriptions and signature aura taglines are distinct and non-blank`() {
+        val lores = DisciplineRank.entries.map { rankLoreDescription(it) }
+        val taglines = DisciplineRank.entries.map { rankAuraTagline(it) }
+        lores.forEach { assertThat(it).isNotEmpty() }
+        taglines.forEach { assertThat(it).isNotEmpty() }
+        assertThat(lores.toSet()).hasSize(DisciplineRank.entries.size)
+        assertThat(taglines.toSet()).hasSize(DisciplineRank.entries.size)
+    }
+
+    @Test
+    fun `packaged 2_0 milestone rank webps decode with transparent borders and luminous artwork`() {
+        val opts = BitmapFactory.Options().apply { inScaled = false }
+        DisciplineRankRegistry.MILESTONE_RANKS.forEach { rank ->
+            val resId = DisciplineBadgePalette.drawableResFor(rank)
+            assertThat(resId).isNotNull()
+            val bmp = BitmapFactory.decodeResource(context.resources, resId!!, opts)
+            assertThat(bmp).isNotNull()
+            val expectedMinDim = if (rank == DisciplineRank.THE_EXECUTOR) 640 else 512
+            assertThat(bmp.width).isAtLeast(expectedMinDim)
+            assertThat(bmp.height).isAtLeast(expectedMinDim)
+
+            // Corners must be transparent (no opaque square backdrop)
+            assertThat((bmp.getPixel(0, 0) ushr 24) and 0xFF).isEqualTo(0)
+            assertThat((bmp.getPixel(bmp.width - 1, 0) ushr 24) and 0xFF).isEqualTo(0)
+            assertThat((bmp.getPixel(0, bmp.height - 1) ushr 24) and 0xFF).isEqualTo(0)
+            assertThat((bmp.getPixel(bmp.width - 1, bmp.height - 1) ushr 24) and 0xFF).isEqualTo(0)
+
+            // Sample opaque interior pixels to ensure high-contrast luminous artwork (never dark/muddy)
+            var opaqueCount = 0
+            var lumSum = 0.0
+            for (y in 0 until bmp.height step 8) {
+                for (x in 0 until bmp.width step 8) {
+                    val px = bmp.getPixel(x, y)
+                    val a = (px ushr 24) and 0xFF
+                    if (a >= 180) {
+                        val r = (px ushr 16) and 0xFF
+                        val g = (px ushr 8) and 0xFF
+                        val b = px and 0xFF
+                        lumSum += (0.2126 * r + 0.7152 * g + 0.0722 * b)
+                        opaqueCount++
+                    }
+                }
+            }
+            assertThat(opaqueCount).isGreaterThan(50)
+            val avgLum = lumSum / opaqueCount
+            assertThat(avgLum).isGreaterThan(85.0)
+        }
+    }
+
+    @Test
+    fun `executor badge palette keeps golden primary and crimson core accent across editions`() {
+        val executor = DisciplineBadgePalette.colorsFor(DisciplineRank.THE_EXECUTOR)
+        assertThat(executor.primary).isEqualTo(Color(0xFFFBBF24))
+        assertThat(executor.coreAccent).isEqualTo(Color(0xFFEF4444))
     }
 }

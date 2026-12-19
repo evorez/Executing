@@ -2,6 +2,7 @@ package `in`.evorez.executing.ui.components
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
@@ -22,7 +23,13 @@ import kotlin.math.roundToInt
  */
 object DisciplineEmblemCanvasRenderer {
 
-    private val artBitmapCache = object : LruCache<String, Bitmap>(16) {}
+    private const val MAX_CACHE_KB = 8 * 1024
+
+    private val artBitmapCache = object : LruCache<String, Bitmap>(MAX_CACHE_KB) {
+        override fun sizeOf(key: String, value: Bitmap): Int {
+            return (value.allocationByteCount / 1024).coerceAtLeast(1)
+        }
+    }
 
     private fun resolveArtworkBitmap(
         context: Context?,
@@ -31,14 +38,31 @@ object DisciplineEmblemCanvasRenderer {
     ): Bitmap? {
         if (context == null) return null
         val resId = DisciplineBadgePalette.drawableResFor(rank) ?: return null
-        val clampedPx = targetPx.coerceIn(64, 512)
-        val key = "${resId}_$clampedPx"
+        val clampedPx = targetPx.coerceIn(64, 640)
+        val sampleSize = when {
+            clampedPx <= 160 -> 4
+            clampedPx <= 320 -> 2
+            else -> 1
+        }
+        val key = "${resId}_s${sampleSize}_$clampedPx"
         artBitmapCache.get(key)?.let { if (!it.isRecycled) return it }
-        val drawable = ContextCompat.getDrawable(context, resId) ?: return null
-        val bmp = Bitmap.createBitmap(clampedPx, clampedPx, Bitmap.Config.ARGB_8888)
-        val bmpCanvas = Canvas(bmp)
-        drawable.setBounds(0, 0, clampedPx, clampedPx)
-        drawable.draw(bmpCanvas)
+
+        val opts = BitmapFactory.Options().apply {
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inSampleSize = sampleSize
+            inScaled = false
+        }
+        val decoded = runCatching { BitmapFactory.decodeResource(context.resources, resId, opts) }.getOrNull()
+        val bmp = if (decoded != null) {
+            decoded
+        } else {
+            val drawable = ContextCompat.getDrawable(context, resId) ?: return null
+            val fallback = Bitmap.createBitmap(clampedPx, clampedPx, Bitmap.Config.ARGB_8888)
+            val bmpCanvas = Canvas(fallback)
+            drawable.setBounds(0, 0, clampedPx, clampedPx)
+            drawable.draw(bmpCanvas)
+            fallback
+        }
         artBitmapCache.put(key, bmp)
         return bmp
     }
@@ -73,13 +97,13 @@ object DisciplineEmblemCanvasRenderer {
                 shader = RadialGradient(
                     centerX,
                     centerY,
-                    sizePx * 0.52f,
-                    intArrayOf(0x6EFBBF24, 0x33090B10, 0x00000000),
-                    floatArrayOf(0f, 0.58f, 1f),
+                    sizePx * 0.54f,
+                    intArrayOf(0x5AEF4444, 0x6EFBBF24, 0x28090B10, 0x00000000),
+                    floatArrayOf(0f, 0.42f, 0.72f, 1f),
                     Shader.TileMode.CLAMP
                 )
             }
-            canvas.drawCircle(centerX, centerY, sizePx * 0.52f, auraPaint)
+            canvas.drawCircle(centerX, centerY, sizePx * 0.54f, auraPaint)
 
             val ringRect = RectF(
                 centerX - sizePx * 0.46f,
@@ -92,12 +116,12 @@ object DisciplineEmblemCanvasRenderer {
                 strokeWidth = (sizePx * 0.025f).coerceAtLeast(2f)
                 strokeCap = Paint.Cap.ROUND
             }
-            arcPaint.color = 0xD9FBBF24.toInt()
-            canvas.drawArc(ringRect, 14f, 70f, false, arcPaint)
-            arcPaint.color = 0xE0F8FAFC.toInt()
-            canvas.drawArc(ringRect, 134f, 70f, false, arcPaint)
-            arcPaint.color = 0xCCF59E0B.toInt()
-            canvas.drawArc(ringRect, 254f, 70f, false, arcPaint)
+            arcPaint.color = 0xE6FBBF24.toInt()
+            canvas.drawArc(ringRect, 12f, 72f, false, arcPaint)
+            arcPaint.color = 0xEBFEF3C7.toInt()
+            canvas.drawArc(ringRect, 132f, 72f, false, arcPaint)
+            arcPaint.color = 0xCCEF4444.toInt()
+            canvas.drawArc(ringRect, 252f, 72f, false, arcPaint)
         } else if (rank != DisciplineRank.UNRANKED) {
             val glowColor = mat.auraGlow.toArgb()
             val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

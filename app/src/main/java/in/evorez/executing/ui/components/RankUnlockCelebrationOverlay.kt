@@ -3,12 +3,7 @@ package `in`.evorez.executing.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +51,7 @@ import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -82,10 +82,10 @@ private data class CelebrationSpark(
 )
 
 /**
- * Refined, restrained rank unlock celebration overlay (5G).
- * Features controlled spring badge reveal, single-pass shimmer sweep,
- * non-continuous restrained particle burst, optional haptics, queue indicator,
- * and full Lite Mode / Reduced Motion / instant tap-to-skip support.
+ * Tier-scaled, skippable rank unlock celebration overlay.
+ * Scales visual choreography from Ranks I-III -> IV-VII -> unique Rank VIII The Executor,
+ * while strictly honoring [ExecutingMotionPolicy], Reduced Motion, Lite Mode,
+ * and instant tap-to-skip responsiveness.
  */
 @Composable
 fun RankUnlockCelebrationOverlay(
@@ -99,18 +99,18 @@ fun RankUnlockCelebrationOverlay(
     val haptics = LocalExecutingHaptics.current
     val policy = ExecutingTheme.motionPolicy
     val tokens = ExecutingMotionTokens.tokensFor(policy)
-    val effectiveReduced = reducedMotion || policy.isOff
-    val badgeScale = remember(unlockedRank) { Animatable(if (effectiveReduced) 1f else 0.78f) }
+    val effectiveReduced = reducedMotion || policy.isOff || policy.isTemporarilyThrottled
+    val badgeScale = remember(unlockedRank) { Animatable(if (effectiveReduced) 1f else 0.72f) }
     val shimmerProgress = remember(unlockedRank) { Animatable(0f) }
     val burstProgress = remember(unlockedRank) { Animatable(0f) }
 
     val sparks = remember {
-        (0 until 14).map { idx ->
-            val deg = idx * (360f / 14f) + if (idx % 2 == 0) 8f else -6f
+        (0 until 22).map { idx ->
+            val deg = idx * (360f / 22f) + if (idx % 2 == 0) 6f else -5f
             CelebrationSpark(
                 angleRad = Math.toRadians(deg.toDouble()).toFloat(),
-                distanceFactor = 0.62f + (idx % 3) * 0.16f,
-                radiusDp = if (idx % 3 == 0) 3.4f else 2.2f,
+                distanceFactor = 0.56f + (idx % 4) * 0.12f,
+                radiusDp = if (idx % 3 == 0) 3.8f else 2.3f,
                 useHighlight = idx % 2 == 0
             )
         }
@@ -126,7 +126,7 @@ fun RankUnlockCelebrationOverlay(
             shimmerProgress.snapTo(1f)
             burstProgress.snapTo(1f)
         } else {
-            badgeScale.snapTo(0.78f)
+            badgeScale.snapTo(if (unlockedRank == DisciplineRank.THE_EXECUTOR) 0.64f else 0.76f)
             badgeScale.animateTo(
                 targetValue = 1f,
                 animationSpec = ExecutingMotionTokens.bounceSpring(policy)
@@ -135,12 +135,22 @@ fun RankUnlockCelebrationOverlay(
                 burstProgress.snapTo(0f)
                 burstProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = tokens.celebrationMs, easing = FastOutSlowInEasing)
+                    animationSpec = tween(
+                        durationMillis = if (unlockedRank == DisciplineRank.THE_EXECUTOR) {
+                            (tokens.celebrationMs * 1.25f).toInt().coerceAtLeast(420)
+                        } else {
+                            tokens.celebrationMs
+                        },
+                        easing = FastOutSlowInEasing
+                    )
                 )
                 shimmerProgress.snapTo(0f)
                 shimmerProgress.animateTo(
                     targetValue = 1f,
-                    animationSpec = tween(durationMillis = (tokens.celebrationMs * 0.8f).toInt().coerceAtLeast(200), easing = FastOutSlowInEasing)
+                    animationSpec = tween(
+                        durationMillis = (tokens.celebrationMs * 0.85f).toInt().coerceAtLeast(220),
+                        easing = FastOutSlowInEasing
+                    )
                 )
             } else {
                 burstProgress.snapTo(1f)
@@ -157,40 +167,72 @@ fun RankUnlockCelebrationOverlay(
         val rank = unlockedRank ?: return@AnimatedVisibility
         val model = RankCelebrationDisplayModel.from(rank)
         val palette = DisciplineBadgePalette.colorsFor(rank)
+        val isExecutor = rank == DisciplineRank.THE_EXECUTOR
+        val isHighTier = rank.ordinal >= DisciplineRank.ELITE.ordinal
+        val sparkCount = when {
+            isExecutor -> 22
+            isHighTier -> 16
+            else -> 10
+        }
+        val badgeSize = when {
+            isExecutor -> 176.dp
+            isHighTier -> 156.dp
+            else -> 144.dp
+        }
+        val cardAtmosphere = if (isExecutor) {
+            Brush.radialGradient(
+                colors = listOf(
+                    Color(0xFF450A0A).copy(alpha = 0.65f),
+                    Color(0xFF1B1206).copy(alpha = 0.50f),
+                    Color(0xFF0A0D14)
+                )
+            )
+        } else {
+            Brush.radialGradient(
+                colors = listOf(
+                    palette.secondary.copy(alpha = 0.45f),
+                    Color(0xFF0B0F18)
+                )
+            )
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.72f))
+                .background(Color.Black.copy(alpha = if (isExecutor) 0.80f else 0.72f))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = onContinue
                 )
-                .padding(horizontal = 24.dp),
+                .padding(horizontal = 22.dp, vertical = 18.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
-                shape = RoundedCornerShape(26.dp),
-                color = Color(0xFF0E1118),
+                shape = RoundedCornerShape(28.dp),
+                color = Color(0xFF0A0D14),
                 border = BorderStroke(
-                    width = 1.25.dp,
-                    color = palette.highlight.copy(alpha = 0.72f)
+                    width = if (isExecutor) 1.6.dp else 1.25.dp,
+                    color = if (isExecutor) Color(0xFFFBBF24).copy(alpha = 0.85f) else palette.highlight.copy(alpha = 0.72f)
                 ),
-                shadowElevation = if (liteMode) 0.dp else 18.dp,
+                shadowElevation = if (liteMode) 0.dp else 20.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 400.dp)
-                    .clip(RoundedCornerShape(26.dp))
+                    .widthIn(max = 410.dp)
+                    .clip(RoundedCornerShape(28.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = {}
                     )
             ) {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    // Single-pass restrained metallic shimmer sweep
-                    if (!liteMode && !reducedMotion && shimmerProgress.value in 0.01f..0.99f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(cardAtmosphere)
+                ) {
+                    // Single-pass metallic shimmer sweep across the celebration card
+                    if (!liteMode && !effectiveReduced && shimmerProgress.value in 0.01f..0.99f) {
                         Canvas(modifier = Modifier.matchParentSize()) {
                             val t = shimmerProgress.value
                             val sweepX = size.width * (-0.35f + 1.7f * t)
@@ -198,18 +240,20 @@ fun RankUnlockCelebrationOverlay(
                                 brush = Brush.linearGradient(
                                     colors = listOf(
                                         Color.Transparent,
-                                        palette.highlight.copy(alpha = 0.14f),
+                                        palette.highlight.copy(alpha = if (isExecutor) 0.22f else 0.14f),
                                         Color.Transparent
                                     ),
-                                    start = Offset(sweepX - size.width * 0.25f, 0f),
-                                    end = Offset(sweepX + size.width * 0.25f, size.height)
+                                    start = Offset(sweepX - size.width * 0.28f, 0f),
+                                    end = Offset(sweepX + size.width * 0.28f, size.height)
                                 )
                             )
                         }
                     }
 
                     Column(
-                        modifier = Modifier.padding(horizontal = 22.dp, vertical = 24.dp),
+                        modifier = Modifier
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 22.dp, vertical = 22.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
@@ -219,48 +263,107 @@ fun RankUnlockCelebrationOverlay(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "RANK UNLOCKED",
+                                text = if (isExecutor) "LEGENDARY RANK UNLOCKED" else "RANK UNLOCKED",
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.6.sp
+                                    letterSpacing = 1.4.sp
                                 ),
                                 color = palette.primary
                             )
-                            if (remainingQueuedCount > 0) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (remainingQueuedCount > 0) {
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = palette.secondary
+                                    ) {
+                                        Text(
+                                            text = "+$remainingQueuedCount more",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.highlight,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = palette.secondary
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable {
+                                            haptics.buttonPress()
+                                            onContinue()
+                                        }
                                 ) {
                                     Text(
-                                        text = "+$remainingQueuedCount more",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = palette.highlight,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        text = "Skip",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = Color(0xFFCBD5E1),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                             }
                         }
 
-                        // Badge showcase + non-continuous burst
+                        // Tier-scaled badge showcase + burst choreography
                         Box(
-                            modifier = Modifier.size(164.dp),
+                            modifier = Modifier.size(badgeSize + 28.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (!liteMode && !reducedMotion && burstProgress.value in 0.01f..0.98f) {
+                            if (!liteMode && !effectiveReduced && burstProgress.value in 0.01f..0.98f) {
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     val p = burstProgress.value
-                                    val alpha = (1f - p).coerceIn(0f, 1f) * 0.85f
-                                    val center = Offset(size.width / 2f, size.height / 2f)
-                                    val maxRadius = size.minDimension * 0.48f
-                                    sparks.forEach { spark ->
+                                    val alpha = (1f - p).coerceIn(0f, 1f) * 0.90f
+                                    val maxRadius = size.minDimension * 0.49f
+
+                                    // Expanding shockwave ring for high tiers & unique crimson+gold halo wave for Executor
+                                    if (isHighTier) {
+                                        drawCircle(
+                                            color = (if (isExecutor) Color(0xFFEF4444) else palette.primary)
+                                                .copy(alpha = alpha * 0.65f),
+                                            radius = maxRadius * (0.35f + 0.65f * p),
+                                            center = center,
+                                            style = Stroke(width = 3.dp.toPx() * (1f - p * 0.6f))
+                                        )
+                                    }
+                                    if (isExecutor) {
+                                        val rayCount = 12
+                                        for (rIdx in 0 until rayCount) {
+                                            val rad = (rIdx * (360f / rayCount)) * (PI / 180.0)
+                                            val rIn = maxRadius * (0.30f + 0.25f * p)
+                                            val rOut = maxRadius * (0.65f + 0.35f * p)
+                                            drawLine(
+                                                color = Color(0xFFFBBF24).copy(alpha = alpha * 0.55f),
+                                                start = Offset(
+                                                    center.x + (cos(rad) * rIn).toFloat(),
+                                                    center.y + (sin(rad) * rIn).toFloat()
+                                                ),
+                                                end = Offset(
+                                                    center.x + (cos(rad) * rOut).toFloat(),
+                                                    center.y + (sin(rad) * rOut).toFloat()
+                                                ),
+                                                strokeWidth = 2.dp.toPx(),
+                                                cap = StrokeCap.Round
+                                            )
+                                        }
+                                    }
+
+                                    for (i in 0 until sparkCount) {
+                                        val spark = sparks[i]
                                         val dist = maxRadius * (0.28f + 0.72f * p) * spark.distanceFactor
                                         val pos = Offset(
                                             center.x + cos(spark.angleRad) * dist,
                                             center.y + sin(spark.angleRad) * dist
                                         )
+                                        val sparkColor = when {
+                                            isExecutor && !spark.useHighlight -> Color(0xFFEF4444)
+                                            spark.useHighlight -> palette.highlight
+                                            else -> palette.primary
+                                        }
                                         drawCircle(
-                                            color = (if (spark.useHighlight) palette.highlight else palette.primary)
-                                                .copy(alpha = alpha),
+                                            color = sparkColor.copy(alpha = alpha),
                                             radius = spark.radiusDp.dp.toPx() * (1f - p * 0.45f),
                                             center = pos
                                         )
@@ -277,11 +380,12 @@ fun RankUnlockCelebrationOverlay(
                             ) {
                                 DisciplineRankBadge(
                                     rank = rank,
-                                    size = 136.dp,
+                                    size = badgeSize,
                                     unlocked = true,
                                     liteMode = liteMode,
                                     reduceMotion = reducedMotion,
-                                    showMaxAuraEffect = rank.hasExclusiveAura
+                                    showMaxAuraEffect = rank.hasExclusiveAura,
+                                    detailTier = BadgeDetailTier.HERO
                                 )
                             }
                         }
