@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.ui.components.DisciplineRankBadge
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import kotlin.math.PI

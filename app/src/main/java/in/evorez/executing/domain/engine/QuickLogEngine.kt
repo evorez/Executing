@@ -3,6 +3,7 @@ package `in`.evorez.executing.domain.engine
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.MoodEmojis
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
