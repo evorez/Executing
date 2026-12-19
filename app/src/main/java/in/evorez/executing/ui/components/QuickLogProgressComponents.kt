@@ -297,7 +297,7 @@ fun ExecutingInteractiveProgressSlider(
     val liteMode = ExecutingTheme.resolved.liteMode
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    val safeMax = maxRange.coerceAtLeast(1.0)
+    val safeMax = maxRange.coerceAtLeast(0.05)
     val clampedFraction = (value / safeMax).toFloat().coerceIn(0f, 1f)
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(clampedFraction) }

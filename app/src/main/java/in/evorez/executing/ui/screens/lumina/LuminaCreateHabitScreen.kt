@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Add
@@ -64,6 +65,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +76,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -81,6 +85,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -173,6 +178,12 @@ fun LuminaCreateHabitScreen(
     var saveErrorMessage by remember { mutableStateOf<String?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
     var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
+    val titleFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(initial == null) {
+        if (initial == null) {
+            runCatching { titleFocusRequester.requestFocus() }
+        }
+    }
     var iconKey by remember(initial) {
         mutableStateOf(initial?.iconKey?.takeIf { it.isNotBlank() } ?: "laptop")
     }
@@ -366,46 +377,29 @@ fun LuminaCreateHabitScreen(
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 26.sp
-                        ),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = if (initial != null) "Update settings while keeping your history and streak." else "Build a better routine, one habit at a time.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
-                    )
-                }
+                            ),
+                            color = palette.inkPrimary
+                        )
+                    }
                 }
                 if (initial == null && phase4Actions != null) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.cardBg,
-                        border = BorderStroke(1.dp, palette.violet.copy(alpha = 0.45f)),
+                    androidx.compose.material3.IconButton(
+                        onClick = {
+                            haptics.buttonPress()
+                            onBack()
+                            phase4Actions.openSmartPaste(defaultDateIso)
+                        },
                         modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clickable {
-                                haptics.buttonPress()
-                                onBack()
-                                phase4Actions.openSmartPaste(defaultDateIso)
-                            }
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(palette.cardBg)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = "Paste Multiple",
-                                tint = palette.violet,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Paste Multiple",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.violet
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ContentPaste,
+                            contentDescription = "Paste Multiple",
+                            tint = palette.violet,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -530,8 +524,8 @@ fun LuminaCreateHabitScreen(
             LuminaFormRowCard(
                 icon = Icons.Outlined.TextFields,
                 iconTint = palette.violet,
-                title = "Habit Name",
-                subtitle = "What do you want to build?"
+                title = "Name",
+                subtitle = ""
             ) {
                 Row(
                     modifier = Modifier
@@ -546,7 +540,7 @@ fun LuminaCreateHabitScreen(
                     Box(modifier = Modifier.weight(1f)) {
                         if (title.isEmpty()) {
                             Text(
-                                text = "Deep Work",
+                                text = "What needs to get done?",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.inkMuted
                             )
@@ -555,12 +549,13 @@ fun LuminaCreateHabitScreen(
                             value = title,
                             onValueChange = { title = it },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = palette.inkPrimary,
                                 fontWeight = FontWeight.Medium
                             ),
                             cursorBrush = SolidColor(palette.violet),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().focusRequester(titleFocusRequester)
                         )
                     }
                     if (title.isNotEmpty()) {

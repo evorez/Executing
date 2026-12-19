@@ -396,10 +396,12 @@ fun QuickLogBottomSheet(
         }
     }
 
-    val isUnitTarget = kind == QuickLogKind.NUMERICAL &&
-        configuredTarget != null &&
-        configuredTarget <= 1.0 &&
-        draftValue <= 1.0
+    val isUnitTarget = QuickLogEngine.isBinaryUnitTarget(
+        kind = kind,
+        target = configuredTarget,
+        unit = unitLabel,
+        currentValue = draftValue
+    )
 
     val useSlider = !isUnitTarget && (
         kind == QuickLogKind.NUMERICAL ||

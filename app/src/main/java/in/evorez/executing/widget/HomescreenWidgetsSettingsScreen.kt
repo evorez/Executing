@@ -57,7 +57,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.engine.CapabilityPreviewKind
+import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.ui.components.premium.PremiumFeatureCard
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -67,7 +70,8 @@ import kotlinx.coroutines.withContext
 fun HomescreenWidgetsSettingsScreen(
     settings: AppSettings,
     onBack: () -> Unit,
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -392,6 +396,14 @@ fun HomescreenWidgetsSettingsScreen(
                         )
                     }
                 }
+            }
+
+            item {
+                PremiumFeatureCard(
+                    showcase = PremiumPlanCatalog.capabilityShowcases.first { it.previewKind == CapabilityPreviewKind.WIDGETS },
+                    actionLabel = "Explore Executing Premium",
+                    onActionClick = onOpenPremiumPlans
+                )
             }
         }
     }

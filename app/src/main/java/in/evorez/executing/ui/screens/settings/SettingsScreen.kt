@@ -45,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.engine.EntitlementState
+import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.domain.model.HapticIntensity
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
@@ -53,6 +55,7 @@ import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
+import `in`.evorez.executing.ui.components.premium.ExecutingMonogramMark
 import `in`.evorez.executing.ui.components.pressScale
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
@@ -101,6 +104,29 @@ fun SettingsScreen(
                     maxAuraActive = p4?.isMaxAuraActive == true,
                     onClick = onOpenRanksAndRewards
                 )
+            }
+
+            item(key = "account_membership_group") {
+                val summary = remember {
+                    PremiumPlanCatalog.resolveMembershipSummary(
+                        entitlementState = EntitlementState(),
+                        billingAvailable = false
+                    )
+                }
+                SettingsGroupLabel("ACCOUNT & MEMBERSHIP")
+                Spacer(modifier = Modifier.height(6.dp))
+                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        leadingContent = { ExecutingMonogramMark(size = 22.dp) },
+                        title = "Executing Premium",
+                        value = summary.commercialTier.displayName,
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenPremiumPlans()
+                        }
+                    )
+                }
             }
 
             item(key = "appearance_group") {
@@ -393,15 +419,6 @@ fun SettingsScreen(
                             onOpenRanksAndRewards()
                         }
                     )
-                    ExecutingHairlineDivider(indentStart = 34.dp)
-                    SettingsNavRow(
-                        icon = Icons.Outlined.AutoAwesome,
-                        title = "Premium Plans",
-                        onClick = {
-                            haptics.buttonPress()
-                            onOpenPremiumPlans()
-                        }
-                    )
                 }
             }
         }
@@ -446,6 +463,8 @@ private fun SettingsNavRow(
     icon: ImageVector,
     title: String,
     value: String? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
+    trailingBadge: (@Composable () -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
@@ -453,6 +472,7 @@ private fun SettingsNavRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .pressScale(interactionSource, targetScale = 0.985f)
             .clickable(
                 interactionSource = interactionSource,
@@ -462,7 +482,11 @@ private fun SettingsNavRow(
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        if (leadingContent != null) {
+            leadingContent()
+        } else {
+            Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        }
         Spacer(modifier = Modifier.width(14.dp))
         Text(
             text = title,
@@ -472,6 +496,10 @@ private fun SettingsNavRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
+        if (trailingBadge != null) {
+            Spacer(modifier = Modifier.width(8.dp))
+            trailingBadge()
+        }
         if (!value.isNullOrBlank()) {
             Spacer(modifier = Modifier.width(8.dp))
             Text(

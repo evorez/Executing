@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -51,6 +52,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,10 +63,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -164,6 +169,12 @@ fun VertexTaskCreatorSheet(
     var saveErrorMessage by remember { mutableStateOf<String?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
     var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
+    val titleFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(initial == null) {
+        if (initial == null) {
+            runCatching { titleFocusRequester.requestFocus() }
+        }
+    }
     val initialCategoryMatch = remember(initial) {
         VertexCategories.firstOrNull { it.name.equals(initial?.category, ignoreCase = true) }
     }
@@ -292,33 +303,23 @@ fun VertexTaskCreatorSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (initial == null && phase4Actions != null) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = palette.cardSoft,
-                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.5f)),
-                            modifier = Modifier.clickable {
+                        IconButton(
+                            onClick = {
                                 haptics.buttonPress()
                                 onDismiss()
                                 phase4Actions.openSmartPaste(selectedDateIso)
-                            }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.cardSoft)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ContentPaste,
-                                    contentDescription = "Paste Multiple",
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Paste Multiple",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.accent
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.ContentPaste,
+                                contentDescription = "Paste Multiple",
+                                tint = palette.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                     IconButton(
@@ -427,15 +428,17 @@ fun VertexTaskCreatorSheet(
                         value = title,
                         onValueChange = { title = it },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.inkPrimary),
                         cursorBrush = SolidColor(palette.accent),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(titleFocusRequester)
                             .padding(horizontal = 14.dp, vertical = 14.dp),
                         decorationBox = { inner ->
                             if (title.isEmpty()) {
                                 Text(
-                                    text = "e.g., Deep work sprint, Drink water...",
+                                    text = "What needs to get done?",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = palette.inkMuted
                                 )

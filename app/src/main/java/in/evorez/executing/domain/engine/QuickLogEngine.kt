@@ -168,12 +168,50 @@ object QuickLogEngine {
         return if (unit.isNotBlank()) "$left / $right $unit" else "$left / $right"
     }
 
+    private val continuousUnitTokens: Set<String> = setOf(
+        "km", "kilometre", "kilometres", "kilometer", "kilometers",
+        "m", "meter", "meters", "metre", "metres", "cm", "mm",
+        "mi", "mile", "miles", "yd", "yard", "yards", "ft", "foot", "feet",
+        "kg", "kilogram", "kilograms", "g", "gram", "grams", "mg",
+        "lb", "lbs", "pound", "pounds",
+        "l", "lt", "liter", "liters", "litre", "litres", "ml", "oz", "fl oz", "floz",
+        "cup", "cups", "glass", "glasses",
+        "hr", "hrs", "hour", "hours", "h", "min", "mins", "minute", "minutes", "sec", "secs", "second", "seconds",
+        "cal", "kcal", "calorie", "calories", "%", "pct", "percent"
+    )
+
+    fun isContinuousMeasurementUnit(unit: String): Boolean {
+        val norm = unit.trim().lowercase(java.util.Locale.US)
+        if (norm.isEmpty()) return false
+        if (LinkedTrackerEngine.parseUnit(norm) != CanonicalUnit.OTHER) return true
+        return norm in continuousUnitTokens
+    }
+
+    /**
+     * Binary 0 / 1 toggle controls should only appear for genuine single-count discrete
+     * numerical targets (e.g. target == 1.0 with a count/empty unit and no over-target value),
+     * never for fractional targets (0.25, 0.5) or continuous measurement units (1.0 L, 1.0 km, 1.0 hr).
+     */
+    fun isBinaryUnitTarget(
+        kind: QuickLogKind,
+        target: Double?,
+        unit: String,
+        currentValue: Double
+    ): Boolean {
+        if (kind != QuickLogKind.NUMERICAL) return false
+        if (target == null || !target.isFinite()) return false
+        if (abs(target - 1.0) >= 1e-6) return false
+        if (isContinuousMeasurementUnit(unit)) return false
+        return currentValue <= 1.0 + 1e-6
+    }
+
     fun computeSliderMax(
         target: Double?,
         currentValue: Double,
         scaleMax: Double
     ): Double {
-        val baseMax = (target?.takeIf { it > 0.0 } ?: scaleMax).coerceAtLeast(1.0)
+        val fallback = scaleMax.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+        val baseMax = (target?.takeIf { it.isFinite() && it > 0.0 } ?: fallback).coerceAtLeast(0.05)
         if (currentValue <= baseMax) return baseMax
         val bumped = max(currentValue, baseMax)
         return if (isWholeNumber(baseMax) && baseMax >= 2.0) {
@@ -210,10 +248,13 @@ object QuickLogEngine {
         }
         if (trackerStep != null && trackerStep > 0.0) return trackerStep
         val t = target ?: 10.0
-        val parsedUnit = LinkedTrackerEngine.parseUnit(unit)
+        val continuous = isContinuousMeasurementUnit(unit)
         return when {
-            !isWholeNumber(t) || parsedUnit == CanonicalUnit.HOUR || parsedUnit == CanonicalUnit.LITRE -> {
-                if (t <= 3.0) 0.25 else 0.5
+            !isWholeNumber(t) || continuous -> when {
+                t <= 0.35 -> 0.05
+                t < 1.0 -> 0.1
+                t <= 3.0 -> 0.25
+                else -> 0.5
             }
             t >= 1000.0 -> 100.0
             t >= 200.0 -> 25.0
@@ -231,13 +272,13 @@ object QuickLogEngine {
         trackerStep: Double? = null
     ): Double {
         val f = fraction.coerceIn(0f, 1f).toDouble()
-        val safeMax = sliderMax.coerceAtLeast(1.0)
+        val safeMax = sliderMax.coerceAtLeast(0.05)
         val raw = f * safeMax
         if (f <= 0.005) return 0.0
         if (f >= 0.995) return if (isWholeNumber(safeMax)) safeMax.roundToInt().toDouble() else LinkedTrackerEngine.roundClean(safeMax)
 
         if (target != null && target > 0.0) {
-            if (target <= 1.0 && safeMax <= 1.0 && kind != QuickLogKind.HYDRATION) {
+            if (isBinaryUnitTarget(kind, target, unit, 0.0) && safeMax <= 1.0 + 1e-6) {
                 return if (f >= 0.5) 1.0 else 0.0
             }
             if (abs(raw - target) <= safeMax * 0.02) {
@@ -258,12 +299,13 @@ object QuickLogEngine {
             return snapped.coerceIn(0.0, safeMax)
         }
 
-        val parsedUnit = LinkedTrackerEngine.parseUnit(unit)
+        val continuous = isContinuousMeasurementUnit(unit)
         val hasFractionalTarget = target != null && !isWholeNumber(target)
         val hasFractionalTrackerStep = trackerStep != null && !isWholeNumber(trackerStep)
-        if (hasFractionalTarget || hasFractionalTrackerStep || parsedUnit == CanonicalUnit.LITRE || parsedUnit == CanonicalUnit.HOUR) {
+        if (hasFractionalTarget || hasFractionalTrackerStep || continuous) {
             val granularity = when {
                 trackerStep != null && trackerStep > 0.0 && trackerStep < 1.0 -> trackerStep
+                safeMax <= 0.6 -> 0.05
                 safeMax <= 5.0 -> 0.1
                 else -> 0.25
             }
@@ -325,8 +367,8 @@ object QuickLogEngine {
             return list
         }
 
-        if (target == null || target <= 1.0) {
-            // Target of 1 (or unbounded without target): avoid meaningless percentage presets
+        if (target == null || target <= 0.0 || isBinaryUnitTarget(kind, target, unit, 0.0)) {
+            // Binary unit targets (0 / 1) and unbounded logs don't need percentage presets
             return emptyList()
         }
 
@@ -359,9 +401,9 @@ object QuickLogEngine {
             }
         }
 
-        // Numerical & Target Trackers (target > 1)
+        // Numerical & Target Trackers (non-binary)
         val pcts = listOf(0.25, 0.50, 0.75, 1.0)
-        val intTarget = isWholeNumber(target) && LinkedTrackerEngine.parseUnit(unit) != CanonicalUnit.LITRE
+        val intTarget = isWholeNumber(target) && !isContinuousMeasurementUnit(unit)
         val seen = HashSet<Double>()
         return pcts.mapNotNull { pct ->
             val raw = target * pct
@@ -370,7 +412,7 @@ object QuickLogEngine {
                 intTarget && target >= 4.0 -> raw.roundToInt().toDouble().coerceAtLeast(1.0)
                 else -> LinkedTrackerEngine.roundClean(raw)
             }
-            if (!seen.add(valOut)) return@mapNotNull null
+            if (valOut <= 0.0 || !seen.add(valOut)) return@mapNotNull null
             val valueHint = if (isWholeNumber(valOut) && intTarget) {
                 valOut.roundToInt().toString()
             } else {
@@ -391,7 +433,7 @@ object QuickLogEngine {
         draftValue: Double,
         target: Double
     ): Double {
-        val safeTarget = target.coerceAtLeast(1.0)
+        val safeTarget = target.coerceAtLeast(0.01)
         return max(safeTarget, max(existingLogged.coerceAtLeast(0.0), draftValue.coerceAtLeast(0.0)))
     }
 

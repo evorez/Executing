@@ -40,7 +40,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Share
@@ -108,8 +108,6 @@ import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
-import `in`.evorez.executing.ui.components.rankAuraTagline
-import `in`.evorez.executing.ui.components.rankLoreDescription
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -555,7 +553,6 @@ fun RanksAndRewardsScreen(
         val motionPolicy = ExecutingTheme.motionPolicy
         val allowInspectorMotion = !reduceMotion && !motionPolicy.isOff && !resolved.liteMode
 
-        var previewLockedAura by remember(rank.id) { mutableStateOf(false) }
         var rawDragTilt by remember(rank.id) { mutableStateOf(Offset.Zero) }
         val animatedTilt by animateOffsetAsState(
             targetValue = if (allowInspectorMotion) rawDragTilt else Offset.Zero,
@@ -592,7 +589,7 @@ fun RanksAndRewardsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Atmospheric Emblem Stage (220–252dp responsive + touch metallic shine)
+                // Emblem Stage (full-colour original artwork; static illumination + small lock when locked)
                 BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -600,7 +597,7 @@ fun RanksAndRewardsScreen(
                         .background(
                             Brush.radialGradient(
                                 colors = listOf(
-                                    palette.primary.copy(alpha = if (isUnlocked || previewLockedAura) 0.28f else 0.16f),
+                                    palette.primary.copy(alpha = if (isUnlocked) 0.28f else 0.14f),
                                     stageTint,
                                     stageTopBg
                                 )
@@ -608,7 +605,7 @@ fun RanksAndRewardsScreen(
                         )
                         .border(
                             width = 1.dp,
-                            color = palette.primary.copy(alpha = if (isUnlocked || previewLockedAura) 0.55f else 0.28f),
+                            color = palette.primary.copy(alpha = if (isUnlocked) 0.55f else 0.28f),
                             shape = RoundedCornerShape(24.dp)
                         )
                         .pointerInput(rank.id, allowInspectorMotion) {
@@ -629,75 +626,33 @@ fun RanksAndRewardsScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     val emblemSize = when {
-                        maxWidth < 310.dp -> 220.dp
-                        maxWidth < 360.dp -> 236.dp
-                        else -> 252.dp
+                        maxWidth < 310.dp -> 212.dp
+                        maxWidth < 360.dp -> 228.dp
+                        else -> 244.dp
                     }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        DisciplineRankBadge(
-                            rank = rank,
-                            size = emblemSize,
-                            unlocked = isUnlocked,
-                            liteMode = resolved.liteMode,
-                            reduceMotion = reduceMotion,
-                            showMaxAuraEffect = (isMaxAuraActive || previewLockedAura) && rank.hasExclusiveAura,
-                            showLockIndicator = !isUnlocked && !previewLockedAura,
-                            detailTier = BadgeDetailTier.INSPECTOR,
-                            previewAuraOverride = previewLockedAura,
-                            tiltOffset = animatedTilt
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.08f),
-                            border = BorderStroke(1.dp, palette.highlight.copy(alpha = 0.30f))
-                        ) {
-                            Text(
-                                text = if (previewLockedAura) {
-                                    "AURA PREVIEW · ${rankAuraTagline(rank).uppercase()}"
-                                } else {
-                                    rankAuraTagline(rank).uppercase()
-                                },
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.9.sp
-                                ),
-                                color = palette.highlight,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = "RANK ${rank.romanNumeral} · ${rank.title}",
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = colors.textPrimary,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = rank.badgeTitle,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.primary,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = rankLoreDescription(rank),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 6.dp)
+                    DisciplineRankBadge(
+                        rank = rank,
+                        size = emblemSize,
+                        unlocked = isUnlocked,
+                        liteMode = resolved.liteMode,
+                        reduceMotion = reduceMotion,
+                        showMaxAuraEffect = isMaxAuraActive && rank.hasExclusiveAura,
+                        showLockIndicator = !isUnlocked,
+                        detailTier = BadgeDetailTier.INSPECTOR,
+                        previewAuraOverride = false,
+                        tiltOffset = animatedTilt
                     )
                 }
 
-                // Milestone Progress & Status Card
+                // Minimal Rank Heading
+                Text(
+                    text = "${rank.romanNumeral} · ${rank.title}",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center
+                )
+
+                // Days & Progress
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = colors.surfaceElevated,
@@ -717,14 +672,14 @@ fun RanksAndRewardsScreen(
                                 text = if (isUnlocked) {
                                     "Unlocked ${unlockedInfo?.unlockDateIso.orEmpty()}"
                                 } else {
-                                    "${rankingState.totalGenuineQualifyingDays} / ${rank.requiredDays} genuine days"
+                                    "${rankingState.totalGenuineQualifyingDays} / ${rank.requiredDays} days"
                                 },
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary
                             )
                             Text(
                                 text = if (isUnlocked) {
-                                    "${rank.requiredDays}d milestone"
+                                    "${rank.requiredDays}d"
                                 } else {
                                     "$remainingDays days left"
                                 },
@@ -745,6 +700,9 @@ fun RanksAndRewardsScreen(
                 }
 
                 if (attachedRewards.isNotEmpty()) {
+                    val rewardItemsById = remember(rewardsSnapshot.items) {
+                        rewardsSnapshot.items.associateBy { it.definition.rewardId }
+                    }
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = colors.surfaceElevated,
@@ -756,7 +714,7 @@ fun RanksAndRewardsScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = "MILESTONE REWARDS",
+                                text = "REWARDS",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.sp
@@ -764,30 +722,39 @@ fun RanksAndRewardsScreen(
                                 color = colors.textSecondary
                             )
                             attachedRewards.forEach { def ->
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = def.title,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = colors.textPrimary
+                                val itemStatus = rewardItemsById[def.rewardId]?.record?.status
+                                val rewardEarned = isUnlocked && (
+                                    itemStatus == null ||
+                                        itemStatus in setOf(
+                                            RewardLifecycleStatus.EARNED,
+                                            RewardLifecycleStatus.CLAIMABLE,
+                                            RewardLifecycleStatus.ACTIVE,
+                                            RewardLifecycleStatus.COMPLETED
+                                        )
+                                )
+                                val comingSoonReward = def.rewardType == RewardType.TEMPORARY_ENTITLEMENT &&
+                                    (!isUnlocked || itemStatus == RewardLifecycleStatus.PENDING_VERIFICATION)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = if (rewardEarned) Icons.Rounded.CheckCircle else Icons.Rounded.Lock,
+                                        contentDescription = if (rewardEarned) "Unlocked" else "Locked",
+                                        tint = if (rewardEarned) colors.success else colors.textTertiary,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = def.description,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary
+                                        text = if (comingSoonReward) "${def.title} · Coming soon" else def.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = if (rewardEarned) colors.textPrimary else colors.textSecondary,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
                         }
                     }
-                }
-
-                if (!isUnlocked && previewLockedAura) {
-                    Text(
-                        text = "Temporary visual preview · Does not unlock rank or grant rewards.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = palette.primary,
-                        textAlign = TextAlign.Center
-                    )
                 }
 
                 Row(
@@ -802,7 +769,7 @@ fun RanksAndRewardsScreen(
                                 inspectedRankId = null
                             },
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
                             Text(if (isFeatured) "Unequip" else "Equip")
                         }
@@ -817,38 +784,17 @@ fun RanksAndRewardsScreen(
                                 containerColor = colors.accent,
                                 contentColor = colors.onAccent
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Share Card", fontWeight = FontWeight.Bold)
+                            Text("Share", fontWeight = FontWeight.Bold)
                         }
                     } else {
-                        Button(
-                            onClick = {
-                                haptics.buttonPress()
-                                previewLockedAura = !previewLockedAura
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (previewLockedAura) palette.primary else colors.surfaceElevated,
-                                contentColor = if (previewLockedAura) Color(0xFF090B10) else colors.textPrimary
-                            ),
-                            modifier = Modifier.weight(1.35f)
-                        ) {
-                            Icon(Icons.Outlined.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (previewLockedAura) "Stop Preview" else "Preview Aura",
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                         OutlinedButton(
                             onClick = { inspectedRankId = null },
                             shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
                             Text("Close")
                         }
@@ -1031,9 +977,9 @@ private fun RankHeroCard(
                 )
                 Text(
                     text = if (currentRank == DisciplineRank.UNRANKED) {
-                        "Reach 7 genuine days to earn Initiate"
+                        "7 genuine days for Initiate"
                     } else {
-                        currentRank.badgeTitle
+                        "${currentRank.requiredDays}d milestone"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
@@ -1314,11 +1260,11 @@ private fun MilestoneJourneyHeader(
             Text(
                 text = when {
                     rankingState.totalGenuineQualifyingDays == 0 ->
-                        "Start your first 7 genuine days to unlock Initiate"
+                        "7 genuine days for Initiate"
                     rankingState.nextRank == null ->
-                        "All 8 milestones unlocked (${rankingState.totalGenuineQualifyingDays} genuine days)"
+                        "All 8 ranks unlocked"
                     else ->
-                        "${rankingState.unlockedBadges.size}/8 unlocked · Tap any milestone to inspect"
+                        "${rankingState.unlockedBadges.size}/8 unlocked"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary

@@ -72,6 +72,9 @@ import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.domain.engine.CapabilityPreviewKind
+import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
+import `in`.evorez.executing.ui.components.premium.PremiumFeatureCard
 import `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy
 import `in`.evorez.executing.ui.navigation.LiquidGlassLiveState
 import `in`.evorez.executing.ui.theme.ColorVibrancyEngine
@@ -106,7 +109,8 @@ fun AppearanceStudioScreen(
     onBack: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onResetAppearance: () -> Unit,
-    onOpenFontStudio: () -> Unit = {}
+    onOpenFontStudio: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -695,6 +699,12 @@ fun AppearanceStudioScreen(
                             }
                         }
                     }
+
+                    PremiumFeatureCard(
+                        showcase = PremiumPlanCatalog.capabilityShowcases.first { it.previewKind == CapabilityPreviewKind.EDITIONS },
+                        actionLabel = "Explore Executing Premium",
+                        onActionClick = onOpenPremiumPlans
+                    )
                 }
             }
 

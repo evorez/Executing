@@ -1148,7 +1148,8 @@ fun ExecutingHeaderBarRow(
 
 /**
  * Shared top-left brand lockup across all themes:
- * Executing's circular app logo + "EXECUTING [Edition]" wordmark with red 'X'.
+ * Executing's original E-check logo + sleek "EXECUTING" wordmark with signature red 'X'.
+ * Responds to tight available widths (320dp/360dp/large font scales) without clipping.
  */
 @Composable
 fun ExecutingTopLeftBrand(
@@ -1158,21 +1159,50 @@ fun ExecutingTopLeftBrand(
     pillContainerColor: Color = ExecutingTheme.colors.accentSoft,
     pillBorderColor: Color = ExecutingTheme.colors.accentBorder,
     pillTextColor: Color = ExecutingTheme.colors.accent,
-    iconSize: Dp = 30.dp,
-    fontSize: TextUnit = if (editionSuffix.isNullOrBlank()) 15.sp else 14.sp,
-    letterSpacing: TextUnit = if (editionSuffix.isNullOrBlank()) 2.2.sp else 0.7.sp,
-    fontWeight: FontWeight = if (editionSuffix.isNullOrBlank()) FontWeight.Medium else FontWeight.Bold,
+    iconSize: Dp = 36.dp,
+    fontSize: TextUnit = 17.5.sp,
+    letterSpacing: TextUnit = 0.85.sp,
+    fontWeight: FontWeight = FontWeight.ExtraBold,
     stackEditionPillBelow: Boolean = false,
+    maxWidth: Dp = Dp.Unspecified,
     modifier: Modifier = Modifier
 ) {
+    val density = LocalDensity.current
+    val fontScale = density.fontScale.coerceAtLeast(1f)
+    val tightWidth = maxWidth != Dp.Unspecified && maxWidth < 156.dp
+    val veryTightWidth = maxWidth != Dp.Unspecified && maxWidth < 132.dp
+    val resolvedIconSize = when {
+        veryTightWidth -> (iconSize * 0.78f).coerceAtLeast(28.dp)
+        tightWidth -> (iconSize * 0.88f).coerceAtLeast(31.dp)
+        else -> iconSize
+    }
+    val rawWordmarkSp = when {
+        veryTightWidth -> (fontSize.value * 0.78f).coerceAtLeast(12.5f)
+        tightWidth -> (fontSize.value * 0.88f).coerceAtLeast(14f)
+        else -> fontSize.value
+    }
+    // Keep header wordmark legible without overflowing on extreme accessibility font scales
+    val cappedWordmarkSp = if (fontScale > 1.2f) {
+        (rawWordmarkSp / (fontScale / 1.15f)).coerceAtLeast(13f)
+    } else {
+        rawWordmarkSp
+    }
+    val resolvedLetterSpacing = if (tightWidth) 0.4.sp else letterSpacing
+
+    // Suppress unused-parameter warnings while preserving binary-compatible signature
+    @Suppress("UNUSED_VARIABLE")
+    val _ignoredPillColors = Triple(pillContainerColor, pillBorderColor, pillTextColor)
+    @Suppress("UNUSED_VARIABLE")
+    val _ignoredSuffix = editionSuffix to stackEditionPillBelow
+
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(iconSize)
+                .size(resolvedIconSize)
                 .clip(CircleShape)
                 .background(Color(0xFF000000)),
             contentAlignment = Alignment.Center
@@ -1182,81 +1212,23 @@ fun ExecutingTopLeftBrand(
                 contentDescription = "EXECUTING logo",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .size(iconSize * 0.78f)
+                    .size(resolvedIconSize * 0.78f)
                     .clip(CircleShape)
             )
         }
-        if (stackEditionPillBelow && !editionSuffix.isNullOrBlank()) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                horizontalAlignment = Alignment.Start
-            ) {
-                Text(
-                    text = executingWordmark("EXECUTING", redColor = redColor),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = fontSize,
-                        letterSpacing = letterSpacing,
-                        fontWeight = fontWeight
-                    ),
-                    color = textColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = pillContainerColor,
-                    border = BorderStroke(1.dp, pillBorderColor)
-                ) {
-                    Text(
-                        text = editionSuffix,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.35.sp
-                        ),
-                        color = pillTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
-                    )
-                }
-            }
-        } else {
-            Text(
-                text = executingWordmark("EXECUTING", redColor = redColor),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = fontSize,
-                    letterSpacing = letterSpacing,
-                    fontWeight = fontWeight
-                ),
-                color = textColor,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            if (!editionSuffix.isNullOrBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = pillContainerColor,
-                    border = BorderStroke(1.dp, pillBorderColor)
-                ) {
-                    Text(
-                        text = editionSuffix,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = (fontSize.value - 1.5f).coerceAtLeast(9.5f).sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.35.sp
-                        ),
-                        color = pillTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                    )
-                }
-            }
-        }
+        Text(
+            text = executingWordmark("EXECUTING", redColor = redColor),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = cappedWordmarkSp.sp,
+                letterSpacing = resolvedLetterSpacing,
+                fontWeight = fontWeight
+            ),
+            color = textColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
     }
 }
 

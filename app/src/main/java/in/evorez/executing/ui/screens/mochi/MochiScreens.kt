@@ -2983,15 +2983,15 @@ private fun MochiProfileTab(
             )
             Spacer(modifier = Modifier.height(6.dp))
             MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
-                MochiNavListRow(Icons.Outlined.Backup, "Data & Backup", "Back up and restore your data", onOpenBackup)
+                MochiNavListRow(Icons.Outlined.Backup, "Data & Backup", "", onOpenBackup)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Settings, "All Settings & About", "Manage preferences and app info", onOpenSettings)
+                MochiNavListRow(Icons.Outlined.Settings, "All Settings & About", "", onOpenSettings)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "Discipline ranks and milestone rewards", onOpenRanksAndRewards)
+                MochiNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "", onOpenRanksAndRewards)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.EmojiEvents, "Achievements", "View unlocked milestones", onOpenAchievements)
+                MochiNavListRow(Icons.Outlined.EmojiEvents, "Achievements", "", onOpenAchievements)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.AutoAwesome, "Premium Plans", "₹49 first mo · ₹499/yr · ₹799 lifetime", onOpenPremiumPlans)
+                MochiNavListRow(Icons.Outlined.AutoAwesome, "Executing Premium", "Free", onOpenPremiumPlans)
             }
         }
 
@@ -3005,15 +3005,15 @@ private fun MochiProfileTab(
             )
             Spacer(modifier = Modifier.height(6.dp))
             MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
-                MochiNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
+                MochiNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "", onOpenGoals)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Repeat, "Routines", "Manage daily routines", onOpenRoutines)
+                MochiNavListRow(Icons.Outlined.Repeat, "Routines", "", onOpenRoutines)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
+                MochiNavListRow(Icons.Outlined.Book, "Journal & Reflections", "", onOpenJournal)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.TrendingUp, "Personal Trackers", "Track health & personal metrics", onOpenTrackers)
+                MochiNavListRow(Icons.Outlined.TrendingUp, "Personal Trackers", "", onOpenTrackers)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
-                MochiNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse habit starter packs", onOpenTemplates)
+                MochiNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "", onOpenTemplates)
             }
         }
     }

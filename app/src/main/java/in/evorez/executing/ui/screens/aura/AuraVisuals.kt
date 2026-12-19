@@ -480,19 +480,17 @@ fun AuraTopBrandBar(
     ExecutingHeaderBarRow(
         modifier = modifier,
         horizontalPadding = 16.dp,
-        verticalPadding = 10.dp,
-        leftContent = {
+        verticalPadding = 8.dp,
+        leftContent = { maxLeftWidth ->
             ExecutingTopLeftBrand(
-                editionSuffix = "Aura",
+                editionSuffix = null,
                 textColor = palette.inkPrimary,
-                pillContainerColor = palette.accentSoft,
-                pillBorderColor = palette.cardBorder,
-                pillTextColor = palette.accent,
-                iconSize = 44.dp,
-                fontSize = 20.sp,
-                letterSpacing = 0.5.sp,
+                iconSize = 36.dp,
+                fontSize = 17.5.sp,
+                letterSpacing = 0.75.sp,
                 fontWeight = FontWeight.ExtraBold,
-                stackEditionPillBelow = true
+                stackEditionPillBelow = false,
+                maxWidth = maxLeftWidth
             )
         },
         centerBadge = if (showRankBadge) {
@@ -648,7 +646,7 @@ fun AuraTopBrandBar(
                             onClick = { menuExpanded = false; onOpenBackup() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Premium Plans", color = palette.accent, fontWeight = FontWeight.SemiBold) },
+                            text = { Text("Executing Premium", color = palette.accent, fontWeight = FontWeight.SemiBold) },
                             onClick = { menuExpanded = false; onOpenPremiumPlans() }
                         )
                         DropdownMenuItem(

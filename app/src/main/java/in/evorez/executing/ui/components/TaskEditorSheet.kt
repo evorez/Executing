@@ -25,11 +25,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -167,7 +169,13 @@ fun TaskEditorSheet(
     var showMore by rememberSaveable(initial?.id) { mutableStateOf(false) }
     var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: "Discipline") }
     var type by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
-    var targetStr by rememberSaveable(initial?.id) { mutableStateOf(initial?.targetValue?.toInt()?.toString() ?: "1") }
+    var targetStr by rememberSaveable(initial?.id) {
+        mutableStateOf(
+            initial?.targetValue?.let { v ->
+                if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+            } ?: "1"
+        )
+    }
     var unit by rememberSaveable(initial?.id) { mutableStateOf(initial?.unit.orEmpty()) }
     var description by rememberSaveable(initial?.id) { mutableStateOf(initial?.description.orEmpty()) }
     var linkedGoalId by rememberSaveable(initial?.id) { mutableStateOf(initial?.linkedGoalId) }
@@ -197,10 +205,17 @@ fun TaskEditorSheet(
         scheduleType,
         startDateIso,
         startTimeMinutes,
-        isTopThree
+        isTopThree,
+        reminderMode,
+        defaultStartMinutes,
+        defaultTopThree
     ) {
         if (initial == null) {
-            name.isNotBlank() || description.isNotBlank()
+            name.isNotBlank() ||
+                description.isNotBlank() ||
+                startTimeMinutes != defaultStartMinutes ||
+                isTopThree != defaultTopThree ||
+                reminderMode != ReminderMode.NONE
         } else {
             name.trim() != initial.name ||
                 description.trim() != initial.description ||
@@ -238,6 +253,92 @@ fun TaskEditorSheet(
         }
     }
 
+    val todayIso = LocalDate.now().toString()
+    fun submitCurrentDraft() {
+        if (name.isBlank() || isSubmitting) return
+        isSubmitting = true
+        saveErrorMessage = null
+        var mask = 0
+        DayOfWeek.entries.forEachIndexed { idx, dow ->
+            if (dow in selectedDays) mask = mask or (1 shl idx)
+        }
+        val rawTarget = targetStr.toDoubleOrNull()?.coerceAtLeast(0.01) ?: 1.0
+        val resolvedType = type
+        val target = if (resolvedType == HabitType.BOOLEAN || resolvedType == HabitType.AVOIDANCE) 1.0 else rawTarget
+        val effectiveStartTime = startTimeMinutes
+        val effectiveReminderTime = when {
+            reminderMode == ReminderMode.NONE -> null
+            reminderTimeModified -> reminderTimeMinutes ?: effectiveStartTime ?: 9 * 60
+            else -> reminderTimeMinutes ?: effectiveStartTime ?: 9 * 60
+        }
+        if (reminderMode != ReminderMode.NONE) {
+            onEnsureRemindersEnabled?.invoke()
+        }
+        val base = initial ?: HabitEntity(name = name.trim(), startDateIso = startDateIso)
+        val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
+            name = name.trim(),
+            category = category,
+            currentKey = initial?.iconKey ?: ""
+        )
+        val resolvedTrackerId = if (resolvedType == HabitType.NUMERICAL || resolvedType == HabitType.DURATION) linkedTrackerId else null
+        val candidateHabit = base.copy(
+            name = name.trim(),
+            description = description.trim(),
+            category = category,
+            iconKey = resolvedIconKey,
+            type = resolvedType,
+            targetValue = target,
+            unit = if (resolvedType == HabitType.BOOLEAN) "" else unit.trim(),
+            scheduleType = scheduleType,
+            scheduleDaysMask = if (mask == 0) 0b1111111 else mask,
+            intervalDays = if (scheduleType == ScheduleType.HOURLY) hourlyIntervalHours else base.intervalDays,
+            frequencyTarget = frequencyTarget,
+            startDateIso = if (scheduleType == ScheduleType.ONCE || scheduleType == ScheduleType.YEARLY || initial == null) startDateIso else base.startDateIso,
+            startTimeMinutes = effectiveStartTime,
+            durationMinutes = durationMinutes,
+            reminderEnabled = reminderMode != ReminderMode.NONE && effectiveReminderTime != null,
+            reminderTimeMinutes = effectiveReminderTime,
+            reminderMode = reminderMode,
+            isTopThree = isTopThree,
+            linkedGoalId = linkedGoalId,
+            linkedTrackerId = resolvedTrackerId
+        )
+        val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+        val conflict = if (initial != null &&
+            selectedTracker != null &&
+            initial.linkedTrackerId != selectedTracker.id &&
+            phase4Actions != null
+        ) {
+            LinkedTrackerEngine.detectLinkConflict(
+                habit = candidateHabit,
+                tracker = selectedTracker,
+                habitLogs = habitLogs,
+                trackerLogs = trackerLogs,
+                dateIso = todayIso,
+                waterCupSizeMl = waterCupSizeMl
+            )
+        } else null
+
+        if (conflict != null && conflict.hasConflict && selectedTracker != null) {
+            isSubmitting = false
+            pendingLinkConflict = Triple(candidateHabit, selectedTracker, conflict)
+        } else {
+            submitHabitEditorSave(
+                scope = saveScope,
+                phase4Actions = phase4Actions,
+                candidate = candidateHabit,
+                alreadySavedHabitId = persistedHabitId,
+                onRecordPersistedHabitId = { persistedHabitId = it },
+                onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+                haptics = haptics,
+                onFallbackSyncSave = onSave,
+                onPersistedClose = { onDismiss() },
+                onSubmittingChanged = { isSubmitting = it },
+                onError = { saveErrorMessage = it }
+            )
+        }
+    }
+
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = { requestClose() },
@@ -256,79 +357,49 @@ fun TaskEditorSheet(
                     .weight(1f, fill = false)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                FlowRow(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = if (initial == null) "New Task" else "Edit Task",
-                        style = MaterialTheme.typography.headlineSmall,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         if (initial == null && phase4Actions != null) {
-                            Surface(
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                color = colors.surface,
-                                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.45f)),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clickable {
-                                        onDismiss()
-                                        phase4Actions.openSmartPaste(startDateIso)
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.ContentPaste,
-                                        contentDescription = "Paste Multiple",
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Text(
-                                        text = "Paste Multiple",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.accent
-                                    )
-                                }
-                            }
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = if (isTopThree) colors.accentSoft else colors.surface,
-                            border = BorderStroke(1.dp, if (isTopThree) colors.accent.copy(alpha = 0.6f) else colors.border),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clickable { isTopThree = !isTopThree }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            IconButton(
+                                onClick = {
+                                    onDismiss()
+                                    phase4Actions.openSmartPaste(startDateIso)
+                                },
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
-                                    imageVector = if (isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                                    contentDescription = "Top 3",
-                                    tint = if (isTopThree) colors.accent else colors.textSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "Top 3",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isTopThree) colors.textPrimary else colors.textSecondary
+                                    imageVector = Icons.Outlined.ContentPaste,
+                                    contentDescription = "Paste Multiple",
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
+                        }
+                        IconButton(
+                            onClick = { requestClose() },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
                 }
@@ -336,19 +407,18 @@ fun TaskEditorSheet(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Task Name") },
                     placeholder = { Text("What needs to get done?") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                    keyboardActions = KeyboardActions(onDone = { submitCurrentDraft() }),
+                    shape = RoundedCornerShape(ExecutingRadii.md),
                     colors = executingTextFieldColors(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(titleFocusRequester)
                 )
 
-                // Primary fast controls: Date chips + Optional Time chip + Category chips
-                Text("DATE & TIME", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                // Quick Schedule Row: Today · Tomorrow · Calendar · Time
                 val parsedDate = runCatching { LocalDate.parse(startDateIso) }.getOrDefault(LocalDate.now())
                 val today = LocalDate.now()
                 val dateLabel = formatFriendlyDate(parsedDate, today)
@@ -378,7 +448,7 @@ fun TaskEditorSheet(
                             .clickable { showDatePicker = true }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
@@ -389,7 +459,7 @@ fun TaskEditorSheet(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = if (parsedDate != today && parsedDate != today.plusDays(1)) dateLabel else "Select Date",
+                                text = if (parsedDate != today && parsedDate != today.plusDays(1)) dateLabel else "Date",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.textPrimary
                             )
@@ -408,18 +478,18 @@ fun TaskEditorSheet(
                             .clickable { showTimePicker = true }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
+                                contentDescription = "Set Time",
                                 tint = if (startTimeMinutes != null) colors.accent else colors.textSecondary,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = startTimeMinutes?.let { formatTime12Hour(it) } ?: "Add time",
+                                text = startTimeMinutes?.let { formatTime12Hour(it) } ?: "Time",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.textPrimary
                             )
@@ -443,25 +513,86 @@ fun TaskEditorSheet(
                     }
                 }
 
-                Text("CATEGORY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                // Quick Meta Row: Top 3 Priority Star · Reminder · Category pills
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (isTopThree) colors.accentSoft else colors.surface,
+                        border = BorderStroke(1.dp, if (isTopThree) colors.accent.copy(alpha = 0.6f) else colors.border),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable { isTopThree = !isTopThree }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                                contentDescription = "Top 3 Priority",
+                                tint = if (isTopThree) colors.accent else colors.textSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "Top 3",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (isTopThree) colors.textPrimary else colors.textSecondary
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (reminderMode != ReminderMode.NONE) colors.accentSoft else colors.surface,
+                        border = BorderStroke(1.dp, if (reminderMode != ReminderMode.NONE) colors.accent.copy(alpha = 0.6f) else colors.border),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                if (reminderMode == ReminderMode.NONE) {
+                                    reminderMode = ReminderMode.NOTIFICATION
+                                    if (startTimeMinutes == null) startTimeMinutes = 9 * 60
+                                } else {
+                                    reminderMode = ReminderMode.NONE
+                                }
+                            }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (reminderMode != ReminderMode.NONE) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
+                                contentDescription = "Toggle Reminder",
+                                tint = if (reminderMode != ReminderMode.NONE) colors.accent else colors.textSecondary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (reminderMode == ReminderMode.NONE) "Remind" else reminderMode.name.lowercase().replaceFirstChar { it.uppercase() },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (reminderMode != ReminderMode.NONE) colors.textPrimary else colors.textSecondary
+                            )
+                        }
+                    }
                     listOf("Discipline", "Health", "Focus", "Study", "Fitness", "Mindfulness", "Planning").forEach { cat ->
                         ExecutingPillChip(cat, category == cat, { category = cat })
                     }
                 }
 
-                // Collapsed Advanced Options (Schedule, Duration, Reminder, Tracking Type, Notes, Linked Goal)
+                // Collapsed Progressive Disclosure (Repeat, Habit Type, Target, Duration, Linked Trackers, Notes, Goal)
                 Surface(
                     shape = RoundedCornerShape(ExecutingRadii.md),
                     color = colors.surface,
                     border = BorderStroke(1.dp, colors.border),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .heightIn(min = 48.dp)
                         .clickable { showMore = !showMore }
                 ) {
                     Row(
@@ -469,18 +600,11 @@ fun TaskEditorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "More Options",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = "${scheduleType.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }} · ${durationMinutes}m · ${if (reminderMode == ReminderMode.NONE) "No reminder" else reminderMode.name.lowercase().replaceFirstChar { it.uppercase() }}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-                        }
+                        Text(
+                            text = "More Options",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.textPrimary
+                        )
                         Icon(
                             imageVector = if (showMore) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                             contentDescription = if (showMore) "Collapse options" else "Expand options",
@@ -773,92 +897,7 @@ fun TaskEditorSheet(
                     Text("Cancel", color = colors.textSecondary)
                 }
                 Button(
-                    onClick = {
-                        if (name.isNotBlank() && !isSubmitting) {
-                            isSubmitting = true
-                            var mask = 0
-                            DayOfWeek.entries.forEachIndexed { idx, dow ->
-                                if (dow in selectedDays) mask = mask or (1 shl idx)
-                            }
-                            val rawTarget = targetStr.toDoubleOrNull()?.coerceAtLeast(1.0) ?: 1.0
-                            val resolvedType = type
-                            val target = if (resolvedType == HabitType.BOOLEAN || resolvedType == HabitType.AVOIDANCE) 1.0 else rawTarget
-                            val effectiveStartTime = startTimeMinutes
-                            val effectiveReminderTime = when {
-                                reminderMode == ReminderMode.NONE -> null
-                                reminderTimeModified -> reminderTimeMinutes ?: effectiveStartTime ?: 9 * 60
-                                else -> reminderTimeMinutes ?: effectiveStartTime ?: 9 * 60
-                            }
-                            if (reminderMode != ReminderMode.NONE) {
-                                onEnsureRemindersEnabled?.invoke()
-                            }
-                            val base = initial ?: HabitEntity(name = name.trim(), startDateIso = startDateIso)
-                            val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
-                                name = name.trim(),
-                                category = category,
-                                currentKey = initial?.iconKey ?: ""
-                            )
-                            val resolvedTrackerId = if (resolvedType == HabitType.NUMERICAL || resolvedType == HabitType.DURATION) linkedTrackerId else null
-                            val candidateHabit = base.copy(
-                                name = name.trim(),
-                                description = description.trim(),
-                                category = category,
-                                iconKey = resolvedIconKey,
-                                type = resolvedType,
-                                targetValue = target,
-                                unit = if (resolvedType == HabitType.BOOLEAN) "" else unit.trim(),
-                                scheduleType = scheduleType,
-                                scheduleDaysMask = if (mask == 0) 0b1111111 else mask,
-                                intervalDays = if (scheduleType == ScheduleType.HOURLY) hourlyIntervalHours else base.intervalDays,
-                                frequencyTarget = frequencyTarget,
-                                startDateIso = if (scheduleType == ScheduleType.ONCE || scheduleType == ScheduleType.YEARLY || initial == null) startDateIso else base.startDateIso,
-                                startTimeMinutes = effectiveStartTime,
-                                durationMinutes = durationMinutes,
-                                reminderEnabled = reminderMode != ReminderMode.NONE && effectiveReminderTime != null,
-                                reminderTimeMinutes = effectiveReminderTime,
-                                reminderMode = reminderMode,
-                                isTopThree = isTopThree,
-                                linkedGoalId = linkedGoalId,
-                                linkedTrackerId = resolvedTrackerId
-                            )
-
-                            val selectedTracker = resolvedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
-                            val todayIso = LocalDate.now().toString()
-                            val conflict = if (initial != null &&
-                                selectedTracker != null &&
-                                initial.linkedTrackerId != selectedTracker.id &&
-                                phase4Actions != null
-                            ) {
-                                LinkedTrackerEngine.detectLinkConflict(
-                                    habit = candidateHabit,
-                                    tracker = selectedTracker,
-                                    habitLogs = habitLogs,
-                                    trackerLogs = trackerLogs,
-                                    dateIso = todayIso,
-                                    waterCupSizeMl = waterCupSizeMl
-                                )
-                            } else null
-
-                            if (conflict != null && conflict.hasConflict && selectedTracker != null) {
-                                isSubmitting = false
-                                pendingLinkConflict = Triple(candidateHabit, selectedTracker, conflict)
-                            } else {
-                                submitHabitEditorSave(
-                                    scope = saveScope,
-                                    phase4Actions = phase4Actions,
-                                    candidate = candidateHabit,
-                                    alreadySavedHabitId = persistedHabitId,
-                                    onRecordPersistedHabitId = { persistedHabitId = it },
-                                    onEnsureRemindersEnabled = onEnsureRemindersEnabled,
-                                    haptics = haptics,
-                                    onFallbackSyncSave = onSave,
-                                    onPersistedClose = { onDismiss() },
-                                    onSubmittingChanged = { isSubmitting = it },
-                                    onError = { saveErrorMessage = it }
-                                )
-                            }
-                        }
-                    },
+                    onClick = { submitCurrentDraft() },
                     enabled = name.isNotBlank() && !isSubmitting,
                     modifier = Modifier
                         .weight(1f)
@@ -866,6 +905,10 @@ fun TaskEditorSheet(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
+                    if (initial == null) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
                     Text(if (initial == null) "Add Task" else "Save Changes", fontWeight = FontWeight.SemiBold)
                 }
             }

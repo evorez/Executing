@@ -4016,8 +4016,8 @@ private fun NeonProfileTab(
                     NeonProfileNavRow(
                         icon = Icons.Outlined.AutoAwesome,
                         accent = palette.lime,
-                        title = "Premium Plans",
-                        trailingText = "From ₹41.58/mo",
+                        title = "Executing Premium",
+                        trailingText = "Free",
                         onClick = onOpenPremiumPlans
                     )
                 }

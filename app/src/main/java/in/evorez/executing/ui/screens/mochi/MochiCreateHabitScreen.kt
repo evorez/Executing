@@ -60,10 +60,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -209,6 +212,12 @@ fun MochiCreateHabitScreen(
     var showTimePicker by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
+    val titleFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(initial == null) {
+        if (initial == null) {
+            runCatching { titleFocusRequester.requestFocus() }
+        }
+    }
 
     val notifPerm = rememberNotificationPermissionController { updater ->
         if (updater(`in`.evorez.executing.data.preferences.AppSettings()).notificationsEnabled) {
@@ -277,33 +286,24 @@ fun MochiCreateHabitScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (initial == null && phase4Actions != null) {
-                        Surface(
-                            shape = CircleShape,
-                            color = palette.clayWell,
-                            border = BorderStroke(1.dp, palette.purpleBottom.copy(alpha = 0.45f)),
-                            modifier = Modifier.clickable {
+                        androidx.compose.material3.IconButton(
+                            onClick = {
                                 haptics.buttonPress()
                                 onBack()
                                 phase4Actions.openSmartPaste(defaultDateIso)
-                            }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.clayWell)
+                                .border(1.dp, palette.divider, CircleShape)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ContentPaste,
-                                    contentDescription = "Paste Multiple",
-                                    tint = palette.purpleBottom,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Paste Multiple",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.purpleBottom
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.ContentPaste,
+                                contentDescription = "Paste Multiple",
+                                tint = palette.purpleBottom,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                     Surface(
@@ -346,7 +346,7 @@ fun MochiCreateHabitScreen(
             ) {
                 if (name.isEmpty()) {
                     Text(
-                        text = "e.g. Read a book",
+                        text = "What needs to get done?",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.inkMuted
                     )
@@ -355,12 +355,13 @@ fun MochiCreateHabitScreen(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = palette.inkPrimary,
                         fontWeight = FontWeight.Medium
                     ),
                     cursorBrush = SolidColor(palette.purpleBottom),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRequester(titleFocusRequester)
                 )
             }
 

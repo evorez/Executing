@@ -951,12 +951,6 @@ private fun AuraHomeTab(
                         ),
                         color = palette.inkPrimary
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "Less intention. More execution.",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
-                        color = palette.inkSecondary
-                    )
                 }
             }
         }
@@ -969,62 +963,6 @@ private fun AuraHomeTab(
                     onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
                     onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
                 )
-            }
-        }
-
-        item(key = "aura_quick_actions") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = palette.cardBg,
-                    border = BorderStroke(1.dp, palette.cardBorder),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clickable { onQuickAdd() }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(17.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "New Task",
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.inkPrimary
-                        )
-                    }
-                }
-                if (phase4Actions != null) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.cardBg,
-                        border = BorderStroke(1.dp, palette.cardBorder),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clickable { phase4Actions.openSmartPaste(today.toString()) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Icon(Icons.Outlined.ContentPaste, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Paste Multiple",
-                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.inkPrimary
-                            )
-                        }
-                    }
-                }
             }
         }
 

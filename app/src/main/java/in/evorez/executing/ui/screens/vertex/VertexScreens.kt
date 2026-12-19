@@ -2932,29 +2932,29 @@ private fun VertexMainSettingsTab(
 
     val settingsItems = remember(settings.appEdition, goalsCount, palette.accent) {
         listOf(
-            VertexSettingsNavItem("Premium Plans", "₹49 first mo · ₹499/yr · ₹799 lifetime", Icons.Outlined.AutoAwesome, Color(0xFF8B5CF6), null, onOpenPremiumPlans),
-            VertexSettingsNavItem("Ranks & Rewards", "View earned ranks and milestone rewards", Icons.Outlined.EmojiEvents, Color(0xFFF59E0B), null, onOpenRanksAndRewards),
-            VertexSettingsNavItem("Appearance", "Customize app look and theme", Icons.Outlined.Palette, palette.accent, null) {
+            VertexSettingsNavItem("Executing Premium", "Free", Icons.Outlined.AutoAwesome, Color(0xFF8B5CF6), null, onOpenPremiumPlans),
+            VertexSettingsNavItem("Ranks & Rewards", "", Icons.Outlined.EmojiEvents, Color(0xFFF59E0B), null, onOpenRanksAndRewards),
+            VertexSettingsNavItem("Appearance", "", Icons.Outlined.Palette, palette.accent, null) {
                 onOpenSubScreen(VertexSettingsSubScreen.APPEARANCE)
             },
-            VertexSettingsNavItem("Design Edition", "Choose your app design style", Icons.Outlined.Style, Color(0xFF10B981), null) {
+            VertexSettingsNavItem("Design Edition", "", Icons.Outlined.Style, Color(0xFF10B981), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.DESIGN_EDITION)
             },
-            VertexSettingsNavItem("Notifications", "Manage alerts and reminders", Icons.Outlined.NotificationsActive, Color(0xFFF59E0B), null) {
+            VertexSettingsNavItem("Notifications", "", Icons.Outlined.NotificationsActive, Color(0xFFF59E0B), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.NOTIFICATIONS)
             },
-            VertexSettingsNavItem("Privacy & Security", "Protect your data and access", Icons.Outlined.Security, Color(0xFF84CC16), null) {
+            VertexSettingsNavItem("Privacy & Security", "", Icons.Outlined.Security, Color(0xFF84CC16), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.PRIVACY_SECURITY)
             },
-            VertexSettingsNavItem("Data & Backup", "Back up and restore your data", Icons.Outlined.Backup, Color(0xFF06B6D4), null) {
+            VertexSettingsNavItem("Data & Backup", "", Icons.Outlined.Backup, Color(0xFF06B6D4), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.DATA_BACKUP)
             },
-            VertexSettingsNavItem("About Executing", "App details and version info", Icons.Outlined.Info, Color(0xFF3B82F6), null) {
+            VertexSettingsNavItem("About Executing", "", Icons.Outlined.Info, Color(0xFF3B82F6), null) {
                 onOpenSubScreen(VertexSettingsSubScreen.ABOUT)
             },
-            VertexSettingsNavItem("Journal", "Write daily notes and reflections", Icons.Outlined.Book, Color(0xFFEC4899), null, onOpenJournal),
-            VertexSettingsNavItem("Goals & Milestones", "Track long-term goals", Icons.Outlined.Flag, Color(0xFFF97316), null, onOpenGoals),
-            VertexSettingsNavItem("Templates Library", "Browse starter habit packs", Icons.Outlined.GridView, Color(0xFF22C55E), null, onOpenTemplates)
+            VertexSettingsNavItem("Journal", "", Icons.Outlined.Book, Color(0xFFEC4899), null, onOpenJournal),
+            VertexSettingsNavItem("Goals & Milestones", "", Icons.Outlined.Flag, Color(0xFFF97316), null, onOpenGoals),
+            VertexSettingsNavItem("Templates Library", "", Icons.Outlined.GridView, Color(0xFF22C55E), null, onOpenTemplates)
         )
     }
 
@@ -3185,6 +3185,9 @@ private fun VertexMainSettingsTab(
         } else {
             val byTitle = settingsItems.associateBy { it.title }
             listOf(
+                "ACCOUNT & MEMBERSHIP" to listOfNotNull(
+                    byTitle["Executing Premium"]
+                ),
                 "APPEARANCE & NOTIFICATIONS" to listOfNotNull(
                     byTitle["Appearance"],
                     byTitle["Design Edition"],
@@ -3199,8 +3202,7 @@ private fun VertexMainSettingsTab(
                     byTitle["Data & Backup"],
                     byTitle["Privacy & Security"],
                     byTitle["About Executing"],
-                    byTitle["Ranks & Rewards"],
-                    byTitle["Premium Plans"]
+                    byTitle["Ranks & Rewards"]
                 )
             )
         }

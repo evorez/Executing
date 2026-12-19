@@ -3888,13 +3888,13 @@ private fun LuminaProfileTab(
             Spacer(modifier = Modifier.height(6.dp))
             LuminaGlassCard(cornerRadius = 20.dp) {
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                    LuminaNavListRow(Icons.Outlined.Backup, "Backup & Restore", "Back up and restore your data", onOpenBackup)
+                    LuminaNavListRow(Icons.Outlined.Backup, "Backup & Restore", "", onOpenBackup)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.Settings, "All Settings & About", "Manage preferences and app info", onOpenSettings)
+                    LuminaNavListRow(Icons.Outlined.Settings, "All Settings & About", "", onOpenSettings)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "Discipline ranks and milestone rewards", onOpenRanksAndRewards)
+                    LuminaNavListRow(Icons.Outlined.EmojiEvents, "Ranks & Rewards", "", onOpenRanksAndRewards)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
-                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Premium Plans", "₹49 first mo · ₹499/yr · ₹799 lifetime", onOpenPremiumPlans)
+                    LuminaNavListRow(Icons.Outlined.AutoAwesome, "Executing Premium", "Free", onOpenPremiumPlans)
                 }
             }
         }

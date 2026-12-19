@@ -320,15 +320,16 @@ fun HomeScreen(
         ExecutingHeaderBarRow(
             modifier = Modifier.executingTopSafePadding(),
             horizontalPadding = 16.dp,
-            verticalPadding = 10.dp,
-            leftContent = {
+            verticalPadding = 8.dp,
+            leftContent = { maxLeftWidth ->
                 ExecutingTopLeftBrand(
                     editionSuffix = null,
                     textColor = colors.textPrimary,
-                    iconSize = 46.dp,
-                    fontSize = 23.sp,
-                    letterSpacing = 0.9.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    iconSize = 36.dp,
+                    fontSize = 18.sp,
+                    letterSpacing = 0.85.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxWidth = maxLeftWidth
                 )
             },
             centerBadge = {
@@ -1830,30 +1831,17 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.accentSoft),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.AutoAwesome,
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
+                        `in`.evorez.executing.ui.components.premium.ExecutingMonogramMark(size = 32.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Premium Plans",
+                                text = "Executing Premium",
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary
                             )
                             Text(
-                                text = "₹49 first mo · ₹499/yr · ₹799 lifetime",
+                                text = "Free",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = colors.accent
+                                color = colors.textSecondary
                             )
                         }
                     }

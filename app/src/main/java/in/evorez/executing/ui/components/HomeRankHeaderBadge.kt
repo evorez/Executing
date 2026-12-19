@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -90,9 +91,10 @@ data class RankHeaderDisplayModel(
 }
 
 /**
- * Theme-independent, horizontally centered Home header rank badge pill.
- * Uses [DisciplineBadgePalette] so badge artwork and colors remain invariant
- * across all Special Editions, accent overrides, and Color Vibrancy levels.
+ * Theme-independent header rank badge rendered directly on the header surface
+ * without a surrounding circle container, disc, border, or backing plate.
+ * Uses [DisciplineBadgePalette] so badge artwork remains invariant across all
+ * 6 editions while preserving >=48dp touch accessibility.
  */
 @Composable
 fun HomeRankHeaderBadge(
@@ -115,71 +117,53 @@ fun HomeRankHeaderBadge(
         featuredRank = featuredRank,
         maxAuraEnabled = maxAuraEnabled
     )
-    val badgeColors = DisciplineBadgePalette.colorsFor(model.displayRank)
-
-    val containerBg = when {
-        model.hasMaxAuraHolder -> Color(0xFF0E1016)
-        isDark -> Color(0xFF141821)
-        else -> Color(0xFFF6F7FB)
-    }
-    val containerBorder = when {
-        model.hasMaxAuraHolder -> badgeColors.highlight.copy(alpha = 0.85f)
-        model.isUnranked -> if (isDark) Color(0xFF2B3242) else Color(0xFFD5DCE8)
-        else -> badgeColors.primary.copy(alpha = 0.72f)
-    }
+    @Suppress("UNUSED_VARIABLE")
+    val _unusedThemeFlag = isDark
 
     Box(
         modifier = if (fillWidth) modifier.fillMaxWidth() else modifier,
         contentAlignment = Alignment.Center
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Surface(
-                shape = CircleShape,
-                color = containerBg,
-                border = BorderStroke(1.dp, containerBorder),
-                shadowElevation = if (liteMode) 0.dp else 2.dp,
-                modifier = Modifier
-                    .pressScale(interactionSource = interactionSource, enabled = !reduceMotion)
-                    .clip(CircleShape)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = LocalIndication.current,
-                        role = Role.Button
-                    ) {
-                        haptics.buttonPress()
-                        onClick()
-                    }
-                    .semantics {
-                        contentDescription = when {
-                            model.isUnranked ->
-                                "Rank badge Unranked. Tap to open Ranks and Rewards"
-                            model.displayRank != model.rank ->
-                                "Featured badge ${model.displayRank.title}, Rank ${model.rank.romanNumeral} ${model.rank.title}. Tap to open Ranks and Rewards"
-                            else ->
-                                "Rank badge ${model.rank.romanNumeral} ${model.rank.title}. Tap to open Ranks and Rewards"
-                        }
-                    }
-            ) {
-                Box(
-                    modifier = Modifier.padding(4.dp),
-                    contentAlignment = Alignment.Center
+        Box(
+            modifier = Modifier
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .pressScale(interactionSource = interactionSource, enabled = !reduceMotion)
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    role = Role.Button
                 ) {
-                    DisciplineRankBadge(
-                        rank = model.displayRank,
-                        size = 38.dp,
-                        unlocked = !model.isUnranked,
-                        liteMode = liteMode,
-                        reduceMotion = reduceMotion,
-                        showMaxAuraEffect = model.hasMaxAuraHolder && model.displayRank.hasExclusiveAura,
-                        showLockIndicator = false
-                    )
+                    haptics.buttonPress()
+                    onClick()
                 }
-            }
+                .semantics {
+                    contentDescription = when {
+                        model.isUnranked ->
+                            "Rank badge Unranked. Tap to open Ranks and Rewards"
+                        model.displayRank != model.rank ->
+                            "Featured badge ${model.displayRank.title}, Rank ${model.rank.romanNumeral} ${model.rank.title}. Tap to open Ranks and Rewards"
+                        else ->
+                            "Rank badge ${model.rank.romanNumeral} ${model.rank.title}. Tap to open Ranks and Rewards"
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            DisciplineRankBadge(
+                rank = model.displayRank,
+                size = 40.dp,
+                unlocked = !model.isUnranked,
+                liteMode = liteMode,
+                reduceMotion = reduceMotion,
+                showMaxAuraEffect = model.hasMaxAuraHolder && model.displayRank.hasExclusiveAura,
+                showLockIndicator = false
+            )
 
             if (model.hasClaimableReward) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
+                        .padding(top = 4.dp, end = 4.dp)
                         .size(8.dp)
                         .clip(CircleShape)
                         .background(Color(0xFFF59E0B))
@@ -331,7 +315,7 @@ fun ProfileFeaturedBadgeStrip(
                         maxAuraActive ->
                             "Max Aura Active · Tap to customize"
                         else ->
-                            "${highestRank.badgeTitle} · Tap to manage badges"
+                            "${highestRank.requiredDays}d milestone · Tap to manage badges"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = if (maxAuraActive) Color(0xFFFCD34D) else badgeColors.primary.takeIf { displayRank != DisciplineRank.UNRANKED } ?: colors.textSecondary,

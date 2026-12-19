@@ -566,19 +566,17 @@ fun LuminaTopHeader(
     ExecutingHeaderBarRow(
         modifier = Modifier.executingTopSafePadding(),
         horizontalPadding = 16.dp,
-        verticalPadding = 10.dp,
-        leftContent = {
+        verticalPadding = 8.dp,
+        leftContent = { maxLeftWidth ->
             ExecutingTopLeftBrand(
-                editionSuffix = "Lumina",
+                editionSuffix = null,
                 textColor = palette.inkPrimary,
-                pillContainerColor = palette.violetSoft,
-                pillBorderColor = palette.cardBorder,
-                pillTextColor = palette.violet,
-                iconSize = 44.dp,
-                fontSize = 20.sp,
-                letterSpacing = 0.5.sp,
+                iconSize = 36.dp,
+                fontSize = 17.5.sp,
+                letterSpacing = 0.75.sp,
                 fontWeight = FontWeight.ExtraBold,
-                stackEditionPillBelow = true
+                stackEditionPillBelow = false,
+                maxWidth = maxLeftWidth
             )
         },
         centerBadge = {

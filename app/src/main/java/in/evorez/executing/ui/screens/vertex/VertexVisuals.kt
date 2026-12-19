@@ -338,18 +338,16 @@ fun VertexTopBrandBar(
         modifier = Modifier.executingTopSafePadding(),
         horizontalPadding = 16.dp,
         verticalPadding = 8.dp,
-        leftContent = {
+        leftContent = { maxLeftWidth ->
             ExecutingTopLeftBrand(
-                editionSuffix = "Vertex",
+                editionSuffix = null,
                 textColor = palette.inkPrimary,
-                pillContainerColor = palette.accent.copy(alpha = if (palette.isDark) 0.18f else 0.12f),
-                pillBorderColor = palette.accent.copy(alpha = 0.42f),
-                pillTextColor = palette.accent,
-                iconSize = 44.dp,
-                fontSize = 20.sp,
-                letterSpacing = 0.5.sp,
+                iconSize = 36.dp,
+                fontSize = 17.5.sp,
+                letterSpacing = 0.75.sp,
                 fontWeight = FontWeight.ExtraBold,
-                stackEditionPillBelow = true
+                stackEditionPillBelow = false,
+                maxWidth = maxLeftWidth
             )
         },
         centerBadge = if (showRankBadge) {

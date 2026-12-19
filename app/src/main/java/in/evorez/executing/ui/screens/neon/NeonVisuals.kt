@@ -255,18 +255,16 @@ fun NeonTopBrandBar(
         modifier = modifier.executingTopSafePadding(),
         horizontalPadding = 16.dp,
         verticalPadding = 8.dp,
-        leftContent = {
+        leftContent = { maxLeftWidth ->
             ExecutingTopLeftBrand(
-                editionSuffix = "Neon",
+                editionSuffix = null,
                 textColor = palette.inkPrimary,
-                pillContainerColor = palette.cardSoft,
-                pillBorderColor = palette.cyan.copy(alpha = 0.55f),
-                pillTextColor = palette.cyan,
-                iconSize = 44.dp,
-                fontSize = 20.sp,
-                letterSpacing = 0.5.sp,
+                iconSize = 36.dp,
+                fontSize = 17.5.sp,
+                letterSpacing = 0.75.sp,
                 fontWeight = FontWeight.ExtraBold,
-                stackEditionPillBelow = true
+                stackEditionPillBelow = false,
+                maxWidth = maxLeftWidth
             )
         },
         centerBadge = if (showRankBadge) {

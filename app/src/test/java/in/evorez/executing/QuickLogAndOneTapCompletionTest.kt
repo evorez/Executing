@@ -451,4 +451,129 @@ class QuickLogAndOneTapCompletionTest {
         repo.logHabitValueGuarded(habit, todayIso, 60.0, note = "", allowClearNote = true)
         assertThat(db.habitLogDao().getLog(durId, todayIso)?.note).isEmpty()
     }
+
+    @Test
+    fun `binary unit target helper excludes fractional and continuous targets while preserving integer unit habits`() {
+        // 0.25 fractional target -> never binary 0/1
+        assertThat(
+            QuickLogEngine.isBinaryUnitTarget(
+                kind = QuickLogKind.NUMERICAL,
+                target = 0.25,
+                unit = "",
+                currentValue = 0.0
+            )
+        ).isFalse()
+        assertThat(QuickLogEngine.computeSliderMax(0.25, 0.0, 0.25)).isWithin(0.001).of(0.25)
+        assertThat(QuickLogEngine.resolveCompleteTargetValue(0.0, 0.0, 0.25)).isWithin(0.001).of(0.25)
+        assertThat(
+            QuickLogEngine.snapSliderValue(
+                fraction = 0.4f,
+                sliderMax = 0.25,
+                target = 0.25,
+                kind = QuickLogKind.NUMERICAL,
+                unit = "L"
+            )
+        ).isWithin(0.01).of(0.1)
+
+        // 0.5 fractional target -> never binary 0/1
+        assertThat(
+            QuickLogEngine.isBinaryUnitTarget(
+                kind = QuickLogKind.NUMERICAL,
+                target = 0.5,
+                unit = "hr",
+                currentValue = 0.0
+            )
+        ).isFalse()
+        assertThat(QuickLogEngine.computeSliderMax(0.5, 0.0, 0.5)).isWithin(0.001).of(0.5)
+        assertThat(QuickLogEngine.resolveCompleteTargetValue(0.0, 0.0, 0.5)).isWithin(0.001).of(0.5)
+
+        // 1.0 continuous-unit target (1.0 L, 1.0 km, 1.0 kg, 1.0 hr) -> never binary 0/1
+        listOf("L", "km", "kg", "hr").forEach { unit ->
+            assertThat(
+                QuickLogEngine.isBinaryUnitTarget(
+                    kind = QuickLogKind.NUMERICAL,
+                    target = 1.0,
+                    unit = unit,
+                    currentValue = 0.0
+                )
+            ).isFalse()
+            assertThat(
+                QuickLogEngine.snapSliderValue(
+                    fraction = 0.5f,
+                    sliderMax = 1.0,
+                    target = 1.0,
+                    kind = QuickLogKind.NUMERICAL,
+                    unit = unit
+                )
+            ).isWithin(0.05).of(0.5)
+        }
+
+        // Genuine 1.0 single-count integer habit -> binary 0/1 allowed when <= 1.0
+        assertThat(
+            QuickLogEngine.isBinaryUnitTarget(
+                kind = QuickLogKind.NUMERICAL,
+                target = 1.0,
+                unit = "entry",
+                currentValue = 0.0
+            )
+        ).isTrue()
+        assertThat(
+            QuickLogEngine.isBinaryUnitTarget(
+                kind = QuickLogKind.NUMERICAL,
+                target = 1.0,
+                unit = "",
+                currentValue = 1.0
+            )
+        ).isTrue()
+
+        // Over-target (2.0 on 1.0 integer unit habit) -> preserves slider + over-target precision
+        assertThat(
+            QuickLogEngine.isBinaryUnitTarget(
+                kind = QuickLogKind.NUMERICAL,
+                target = 1.0,
+                unit = "entry",
+                currentValue = 2.0
+            )
+        ).isFalse()
+
+        // 1.5 fractional target -> never binary 0/1
+        assertThat(
+            QuickLogEngine.isBinaryUnitTarget(
+                kind = QuickLogKind.NUMERICAL,
+                target = 1.5,
+                unit = "km",
+                currentValue = 0.0
+            )
+        ).isFalse()
+    }
+
+    @Test
+    fun `fractional numerical habit completes at exact fractional target and reverts cleanly on undo`(): Unit = runBlocking {
+        val repo = ExecutingRepository(db, clock = clock)
+        val habitId = repo.saveHabit(
+            HabitEntity(
+                name = "Evening Run",
+                type = HabitType.NUMERICAL,
+                targetValue = 0.5,
+                unit = "km",
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
+            )
+        )
+        val habit = db.habitDao().getHabit(habitId)!!
+
+        val completeVal = QuickLogEngine.resolveCompleteTargetValue(0.0, 0.0, habit.targetValue)
+        assertThat(completeVal).isWithin(0.001).of(0.5)
+
+        repo.logHabitValueGuarded(habit, todayIso, completeVal)
+        val completedLog = db.habitLogDao().getLog(habitId, todayIso)!!
+        assertThat(completedLog.state).isEqualTo(HabitDayState.COMPLETED)
+        assertThat(completedLog.recordedValue).isWithin(0.001).of(0.5)
+
+        // Undo returns cleanly to PENDING / 0.0
+        repo.setHabitExplicitStateGuarded(habit, todayIso, HabitDayState.PENDING)
+        val reverted = db.habitLogDao().getLog(habitId, todayIso)!!
+        assertThat(reverted.state).isEqualTo(HabitDayState.PENDING)
+        assertThat(reverted.recordedValue).isWithin(0.001).of(0.0)
+    }
 }

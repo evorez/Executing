@@ -1467,7 +1467,8 @@ fun ExecutingAppShell(
                                             onConsumeInitialFocus = {
                                                 deepLinkStatsTab = null
                                                 deepLinkStatsSection = null
-                                            }
+                                            },
+                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                         )
                                     }
                                 }
@@ -1503,7 +1504,8 @@ fun ExecutingAppShell(
                                                 onConsumeInitialFocus = {
                                                     deepLinkStatsTab = null
                                                     deepLinkStatsSection = null
-                                                }
+                                                },
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                             )
                                         }
                                     }
@@ -1807,7 +1809,8 @@ fun ExecutingAppShell(
                                         HomescreenWidgetsSettingsScreen(
                                             settings = liveSettings,
                                             onBack = { navController.popBackStack() },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                            onUpdateSettings = { viewModel.updateSettings(it) },
+                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                         )
                                     }
                                 }
@@ -1856,7 +1859,8 @@ fun ExecutingAppShell(
                                         PremiumPlansScreen(
                                             entitlementState = liveEntitlementState,
                                             onBack = { navController.popBackStack() },
-                                            onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
+                                            onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                            activeEdition = liveSettings.appEdition
                                         )
                                     }
                                 }
@@ -1870,7 +1874,8 @@ fun ExecutingAppShell(
                                             onUpdateSettings = { viewModel.updateSettings(it) },
                                             onResetAppearance = {
                                                 viewModel.updateSettings { it.withResetAppearance() }
-                                            }
+                                            },
+                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
                                         )
                                     }
                                 }

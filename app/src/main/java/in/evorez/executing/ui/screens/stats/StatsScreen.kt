@@ -78,11 +78,14 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
+import `in`.evorez.executing.domain.engine.CapabilityPreviewKind
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HeatmapDayCell
 import `in`.evorez.executing.domain.engine.PeriodExecutionScore
+import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
+import `in`.evorez.executing.ui.components.premium.PremiumFeatureCard
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
@@ -155,7 +158,8 @@ fun StatsScreen(
     onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null,
     initialPeriodTab: Int? = null,
     initialSection: String? = null,
-    onConsumeInitialFocus: () -> Unit = {}
+    onConsumeInitialFocus: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -1416,6 +1420,14 @@ fun StatsScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "insights_premium_discovery") {
+                PremiumFeatureCard(
+                    showcase = PremiumPlanCatalog.capabilityShowcases.first { it.previewKind == CapabilityPreviewKind.INSIGHTS },
+                    actionLabel = "Explore Executing Premium",
+                    onActionClick = onOpenPremiumPlans
+                )
             }
 
         }
