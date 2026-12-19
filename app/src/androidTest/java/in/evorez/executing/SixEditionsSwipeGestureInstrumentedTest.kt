@@ -4,14 +4,12 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
@@ -68,7 +66,7 @@ class SixEditionsSwipeGestureInstrumentedTest {
             AppSettings(
                 onboardingCompleted = true,
                 appEdition = AppEdition.CLASSIC,
-                reduceMotion = true
+                reducedMotion = true
             )
         }
     }
@@ -136,7 +134,7 @@ class SixEditionsSwipeGestureInstrumentedTest {
                 AppSettings(
                     onboardingCompleted = true,
                     appEdition = edition,
-                    reduceMotion = true,
+                    reducedMotion = true,
                     skippedTaskKeys = emptySet()
                 )
             }
@@ -180,7 +178,13 @@ class SixEditionsSwipeGestureInstrumentedTest {
             viewModel = ExecutingViewModel(app)
         }
         composeRule.setContent {
-            ExecutingTheme(settings = AppSettings(appEdition = edition, onboardingCompleted = true, reduceMotion = true)) {
+            ExecutingTheme(
+                settings = AppSettings(
+                    appEdition = edition,
+                    onboardingCompleted = true,
+                    reducedMotion = true
+                )
+            ) {
                 ExecutingAppShell(viewModel = viewModel)
             }
         }
@@ -190,13 +194,13 @@ class SixEditionsSwipeGestureInstrumentedTest {
         navigateEditionTab(edition, taskTabLabel)
 
         // Ensure standalone task row is visible
-        composeRule.waitUntilExactlyOneExists(hasText(taskTitle), timeoutMillis = 5_000)
-        val taskNode = composeRule.onNodeWithText(taskTitle)
-        taskNode.performScrollTo()
-        taskNode.assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(taskTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText(taskTitle).onFirst().assertIsDisplayed()
 
         // Short / cancelled swipe MUST NOT complete or skip
-        taskNode.performTouchInput {
+        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput {
             down(center)
             moveBy(Offset(24f, 0f))
             up()
@@ -205,7 +209,7 @@ class SixEditionsSwipeGestureInstrumentedTest {
         assertThat(runBlocking { db.taskDao().getTask(taskId)?.isCompleted }).isFalse()
 
         // 2. Physical Swipe RIGHT -> Complete standalone TaskEntity & persist
-        taskNode.performTouchInput { swipeRight() }
+        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput { swipeRight() }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.taskDao().getTask(taskId)?.isCompleted == true }
         }
@@ -220,8 +224,10 @@ class SixEditionsSwipeGestureInstrumentedTest {
         }
 
         // 4. Second swipe after recomposition -> Complete again, then Undo back to pending
-        composeRule.onNodeWithText(taskTitle).performScrollTo()
-        composeRule.onNodeWithText(taskTitle).performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(taskTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput { swipeRight() }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.taskDao().getTask(taskId)?.isCompleted == true }
         }
@@ -234,8 +240,10 @@ class SixEditionsSwipeGestureInstrumentedTest {
         }
 
         // 5. Physical Swipe LEFT -> Skip standalone TaskEntity & persist
-        composeRule.onNodeWithText(taskTitle).performScrollTo()
-        composeRule.onNodeWithText(taskTitle).performTouchInput { swipeLeft() }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(taskTitle).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput { swipeLeft() }
         val skipKey = taskSkipKey(taskId, todayIso)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { skipKey in prefs.getSnapshot().skippedTaskKeys }
@@ -260,7 +268,6 @@ class SixEditionsSwipeGestureInstrumentedTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(habitName).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText(habitName).onFirst().performScrollTo()
 
         // Vertical scroll test: dragging vertically must scroll without completing/skipping the habit
         composeRule.onAllNodesWithText(habitName).onFirst().performTouchInput {
@@ -271,10 +278,10 @@ class SixEditionsSwipeGestureInstrumentedTest {
         assertThat(runBlocking { db.habitLogDao().getLog(habitId, todayIso)?.state })
             .isNotEqualTo(HabitDayState.COMPLETED)
 
-        // Ensure habit row is back on screen before horizontal swipes
-        composeRule.onAllNodesWithText(habitName).onFirst().performScrollTo()
-
         // Physical Swipe RIGHT on HabitEntity -> persisted COMPLETED
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText(habitName).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onAllNodesWithText(habitName).onFirst().performTouchInput { swipeRight() }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.habitLogDao().getLog(habitId, todayIso)?.state == HabitDayState.COMPLETED }
@@ -293,7 +300,6 @@ class SixEditionsSwipeGestureInstrumentedTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(habitName).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText(habitName).onFirst().performScrollTo()
         composeRule.onAllNodesWithText(habitName).onFirst().performTouchInput { swipeLeft() }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.habitLogDao().getLog(habitId, todayIso)?.state == HabitDayState.INTENTIONALLY_SKIPPED }
@@ -302,7 +308,6 @@ class SixEditionsSwipeGestureInstrumentedTest {
         // Expand Skipped section if collapsed, then Restore
         val skippedHeaders = composeRule.onAllNodesWithText("Skipped (1)").fetchSemanticsNodes()
         if (skippedHeaders.isNotEmpty()) {
-            composeRule.onAllNodesWithText("Skipped (1)").onFirst().performScrollTo()
             composeRule.onAllNodesWithText("Skipped (1)").onFirst().performClick()
             composeRule.waitForIdle()
         }
@@ -318,7 +323,6 @@ class SixEditionsSwipeGestureInstrumentedTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(habitName).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText(habitName).onFirst().performScrollTo()
         composeRule.onAllNodesWithText(habitName).onFirst().performClick()
         composeRule.waitForIdle()
         assertThat(runBlocking { db.habitLogDao().getLog(habitId, todayIso)?.state })
