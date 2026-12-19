@@ -83,11 +83,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -155,6 +152,7 @@ import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
+import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
@@ -805,12 +803,18 @@ fun TasksScreen(
                 val remainingTasks = localTaskOrder.filter { habit ->
                     val hLogs = logsByHabit[habit.id].orEmpty()
                     val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
-                    HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) != HabitDayState.COMPLETED
+                    val st = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today)
+                    st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                 }
                 val completedTasks = localTaskOrder.filter { habit ->
                     val hLogs = logsByHabit[habit.id].orEmpty()
                     val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
                     HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) == HabitDayState.COMPLETED
+                }
+                val skippedTasks = localTaskOrder.filter { habit ->
+                    val hLogs = logsByHabit[habit.id].orEmpty()
+                    val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
+                    HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) == HabitDayState.INTENTIONALLY_SKIPPED
                 }
 
                 if (remainingTasks.isNotEmpty()) {
@@ -990,6 +994,124 @@ fun TasksScreen(
                         }
                     }
                 }
+
+                if (skippedTasks.isNotEmpty()) {
+                    item(key = "skipped_tasks_unified_card") {
+                        var skippedSectionExpanded by rememberSaveable { mutableStateOf(false) }
+                        ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        skippedSectionExpanded = !skippedSectionExpanded
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Skipped (${skippedTasks.size})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.skipped
+                                )
+                                Icon(
+                                    imageVector = if (skippedSectionExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            val tasksPolicy = ExecutingTheme.motionPolicy
+                            AnimatedVisibility(
+                                visible = skippedSectionExpanded,
+                                enter = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelEnter(tasksPolicy),
+                                exit = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelExit(tasksPolicy)
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    skippedTasks.forEach { habit ->
+                                        ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                        val hLogs = logsByHabit[habit.id].orEmpty()
+                                        val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
+                                        val state = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today)
+                                        val stats = habitStatsById[habit.id]
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            TasksScreenHabitRow(
+                                                habit = habit,
+                                                selLog = selLog,
+                                                state = state,
+                                                stats = stats,
+                                                showArchived = showArchived,
+                                                showManageActions = manageTaskActions,
+                                                canCompleteDate = canCompleteSelectedDate,
+                                                selectedDate = selectedDate,
+                                                selectedIso = selectedIso,
+                                                today = today,
+                                                canMoveUp = false,
+                                                canMoveDown = false,
+                                                onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                                onEdit = {
+                                                    editingTask = habit
+                                                    showTaskSheet = true
+                                                },
+                                                onToggleTopThree = { onToggleTopThree(habit) },
+                                                onSkip = { onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED) },
+                                                onDuplicate = { onDuplicateHabit(habit) },
+                                                onMoveUp = {},
+                                                onMoveDown = {},
+                                                onArchive = { onArchiveHabit(habit.id, !showArchived) },
+                                                onDelete = { deleteConfirmHabit = habit },
+                                                onOpenNumeric = {
+                                                    numericDialogDateIso = selectedIso
+                                                    numericDialogHabit = habit
+                                                },
+                                                onToggleDone = {
+                                                    if (canCompleteSelectedDate) {
+                                                        onSetExplicitState(habit, selectedIso, HabitDayState.PENDING)
+                                                    }
+                                                },
+                                                onSwipeDone = {
+                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                        onLogHabitValue(habit, selectedIso, HabitScheduleEngine.effectiveTargetValue(habit))
+                                                    } else {
+                                                        onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
+                                                    }
+                                                }
+                                            )
+                                            if (canCompleteSelectedDate) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                                                    horizontalArrangement = Arrangement.End
+                                                ) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = colors.surfaceMuted,
+                                                        border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(999.dp))
+                                                            .clickable {
+                                                                haptics.buttonPress()
+                                                                onSetExplicitState(habit, selectedIso, HabitDayState.PENDING)
+                                                            }
+                                                    ) {
+                                                        Text(
+                                                            text = "Restore to Pending",
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = colors.accent,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             if (isFutureSelected) {
@@ -1053,7 +1175,8 @@ fun TasksScreen(
                 }
                 val dayIncomplete = remember(dayTasks, logsForSelectedDate, selectedDate, today) {
                     dayTasks.filter {
-                        HabitScheduleEngine.resolveDayState(it, selectedDate, logsForSelectedDate[it.id], today) != HabitDayState.COMPLETED
+                        val st = HabitScheduleEngine.resolveDayState(it, selectedDate, logsForSelectedDate[it.id], today)
+                        st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                     }
                 }
                 val dayTrackerLogsById = remember(trackerLogs, selectedIso) {
@@ -1895,58 +2018,34 @@ private fun TasksScreenHabitRow(
     onSwipeDone: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val haptics = LocalExecutingHaptics.current
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val liteMode = `in`.evorez.executing.ui.theme.LocalAppSettings.current.liteMode
+    val phase4Actions = LocalPhase4Actions.current
     var menuOpen by remember { mutableStateOf(false) }
     val done = state == HabitDayState.COMPLETED
     val partial = state == HabitDayState.PARTIALLY_COMPLETED
     val skipped = state == HabitDayState.INTENTIONALLY_SKIPPED
 
     if (!showArchived && canCompleteDate) {
-        val swipeState = rememberSwipeToDismissBoxState(
-            confirmValueChange = { target ->
-                when (target) {
-                    SwipeToDismissBoxValue.StartToEnd -> {
-                        haptics.habitCheck(true)
-                        onSwipeDone()
-                    }
-                    SwipeToDismissBoxValue.EndToStart -> {
-                        haptics.buttonPress()
-                        onSkip()
-                    }
-                    SwipeToDismissBoxValue.Settled -> Unit
+        ExecutingSwipeActionRow(
+            enabled = true,
+            isCompleted = done,
+            isSkipped = skipped,
+            shape = RoundedCornerShape(14.dp),
+            liteMode = liteMode,
+            reduceMotion = reduceMotion,
+            onSwipeComplete = {
+                if (phase4Actions != null) {
+                    phase4Actions.swipeCompleteHabit(habit, selectedIso)
+                } else {
+                    onSwipeDone()
                 }
-                false
-            }
-        )
-        SwipeToDismissBox(
-            state = swipeState,
-            enableDismissFromStartToEnd = true,
-            enableDismissFromEndToStart = true,
-            backgroundContent = {
-                val dir = swipeState.dismissDirection
-                val isDoneSwipe = dir == SwipeToDismissBoxValue.StartToEnd
-                val bgColor = when (dir) {
-                    SwipeToDismissBoxValue.StartToEnd -> colors.success.copy(alpha = 0.22f)
-                    SwipeToDismissBoxValue.EndToStart -> colors.surfaceMuted
-                    else -> colors.surface
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(bgColor)
-                        .padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (isDoneSwipe) Arrangement.Start else Arrangement.End
-                ) {
-                    if (dir == SwipeToDismissBoxValue.StartToEnd) {
-                        Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.success, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Done", style = MaterialTheme.typography.labelLarge, color = colors.success)
-                    } else if (dir == SwipeToDismissBoxValue.EndToStart) {
-                        Text("Skip", style = MaterialTheme.typography.labelLarge, color = colors.skipped)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(Icons.Outlined.SkipNext, contentDescription = null, tint = colors.skipped, modifier = Modifier.size(20.dp))
-                    }
+            },
+            onSwipeSkip = {
+                if (phase4Actions != null) {
+                    phase4Actions.swipeSkipHabit(habit, selectedIso)
+                } else {
+                    onSkip()
                 }
             }
         ) {

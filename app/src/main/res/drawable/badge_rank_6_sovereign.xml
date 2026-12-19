@@ -1,48 +1,20 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="96dp"
-    android:height="96dp"
-    android:viewportWidth="96"
-    android:viewportHeight="96">
-    <!-- Rank VI: Amethyst Royal Emblem -->
-    <!-- Flanking royal chevron wings -->
-    <path
-        android:fillColor="#3B0764"
-        android:pathData="M8,36 L22,22 L24,64 L10,54 Z" />
-    <path
-        android:fillColor="#3B0764"
-        android:pathData="M88,36 L74,22 L72,64 L86,54 Z" />
-    <path
-        android:fillColor="#9333EA"
-        android:pathData="M11,38 L21,27 L22,59 L12.5,52 Z" />
-    <path
-        android:fillColor="#A855F7"
-        android:pathData="M85,38 L75,27 L74,59 L83.5,52 Z" />
-    <!-- Main octagonal amethyst frame -->
-    <path
-        android:fillColor="#3B0764"
-        android:pathData="M48,8 L72,18 L80,44 L70,74 L48,88 L26,74 L16,44 L24,18 Z" />
-    <path
-        android:fillColor="#9333EA"
-        android:pathData="M48,12 L69,21 L76,44.5 L67.5,71 L48,84 L28.5,71 L20,44.5 L27,21 Z" />
-    <path
-        android:fillColor="#C084FC"
-        android:pathData="M48,12 L27,21 L20,44.5 L28.5,71 L48,84 Z" />
-    <!-- Deep royal obsidian-plum core -->
-    <path
-        android:fillColor="#1E0735"
-        android:pathData="M48,18.5 L64,25.5 L69.5,45 L62.5,66.5 L48,76.5 L33.5,66.5 L26.5,45 L32,25.5 Z" />
-    <!-- Imperial geometric apex diadem -->
-    <path
-        android:fillColor="#E9D5FF"
-        android:pathData="M34,37 L38,24 L44,31 L48,21 L52,31 L58,24 L62,37 Z" />
-    <!-- Faceted amethyst jewel -->
-    <path
-        android:fillColor="#A855F7"
-        android:pathData="M48,40 L63,52 L48,69 L33,52 Z" />
-    <path
-        android:fillColor="#D8B4FE"
-        android:pathData="M48,40 L33,52 L48,69 Z" />
-    <path
-        android:fillColor="#FAF5FF"
-        android:pathData="M48,46 L55.5,52.5 L48,61 L40.5,52.5 Z" />
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Rank VI: SOVEREIGN — Royal Sapphire & Platinum Crown Crest -->
+    <path android:fillColor="#E2E8F0" android:pathData="M28,26 L2,16 L5.5,25 L29,36 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M72,26 L98,16 L94.5,25 L71,36 Z" />
+    <path android:fillColor="#3B82F6" android:pathData="M28,36 L5,29 L8.5,38 L29,46 Z" />
+    <path android:fillColor="#3B82F6" android:pathData="M72,36 L95,29 L91.5,38 L71,46 Z" />
+    <path android:fillColor="#F8FAFC" android:pathData="M29,46 L9,43 L12.5,52 L29,56 Z" />
+    <path android:fillColor="#172554" android:pathData="M71,46 L91,43 L87.5,52 L71,56 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M33,23 L36,11 L43,17 L50,6 L57,17 L64,11 L67,23 Z" />
+    <path android:fillColor="#3B82F6" android:pathData="M50,10 L53,16 L50,21 L47,16 Z" />
+    <path android:fillColor="#3B82F6" android:strokeColor="#E2E8F0" android:strokeWidth="1.5" android:pathData="M50,18 L76,28 L74,59 L62,79 L50,90 L38,79 L26,59 L24,28 Z" />
+    <path android:fillColor="#26FFFFFF" android:pathData="M50,18 L50,90 L38,79 L26,59 L24,28 Z" />
+    <path android:fillColor="#08122B" android:strokeColor="#172554" android:strokeWidth="1.4" android:pathData="M50,25 L68,33 L66,57 L57,73 L50,81 L43,73 L34,57 L32,33 Z" />
+    <path android:fillColor="#3B82F6" android:strokeColor="#E2E8F0" android:strokeWidth="0.9" android:pathData="M50,35.5 L63,44.2 L63,61.8 L50,70.5 L37,61.8 L37,44.2 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M50,43.5 L56.9,48.2 L56.9,57.8 L50,62.5 L43.1,57.8 L43.1,48.2 Z" />
 </vector>

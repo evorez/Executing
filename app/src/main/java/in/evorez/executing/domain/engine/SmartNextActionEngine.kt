@@ -176,8 +176,12 @@ object SmartNextActionEngine {
             )
         }
 
-        // 2. Standalone TaskEntity items (today or overdue)
-        tasks.filter { !it.isCompleted && it.dateIso <= todayIso }.forEach { task ->
+        // 2. Standalone TaskEntity items (today or overdue), excluding intentionally skipped tasks
+        tasks.filter {
+            !it.isCompleted &&
+                it.dateIso <= todayIso &&
+                "${it.id}|${it.dateIso}" !in settings.skippedTaskKeys
+        }.forEach { task ->
             val isOverdue = task.dateIso < todayIso
             var score = 110
             val reasons = mutableListOf<String>()

@@ -407,7 +407,7 @@ private fun StreakHeroOverviewCard(
 
                 DisciplineRankBadge(
                     rank = highestRank,
-                    size = 56.dp,
+                    size = 72.dp,
                     unlocked = highestRank != DisciplineRank.UNRANKED,
                     liteMode = liteMode
                 )

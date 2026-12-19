@@ -35,6 +35,13 @@ data class Phase4Actions(
     val saveTaskGuarded: (suspend (TaskEntity) -> Result<Long>)? = null,
     val savePlannerBlockGuarded: (suspend (PlannerBlockEntity) -> Result<Long>)? = null,
     val linkHabitToTrackerGuarded: (suspend (Long, Long, LinkResolutionStrategy, String) -> Result<Unit>)? = null,
+    val swipeCompleteHabit: (HabitEntity, String) -> Unit = { _, _ -> },
+    val swipeSkipHabit: (HabitEntity, String) -> Unit = { _, _ -> },
+    val unskipHabit: (HabitEntity, String) -> Unit = { _, _ -> },
+    val swipeCompleteTask: (TaskEntity) -> Unit = {},
+    val swipeSkipTask: (TaskEntity) -> Unit = {},
+    val unskipTask: (TaskEntity) -> Unit = {},
+    val skippedTaskKeys: Set<String> = emptySet(),
     val featuredBadgeRank: DisciplineRank? = null,
     val highestEarnedRank: DisciplineRank = DisciplineRank.UNRANKED,
     val isMaxAuraActive: Boolean = false

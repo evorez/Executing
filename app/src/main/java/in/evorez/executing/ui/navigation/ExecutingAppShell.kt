@@ -858,7 +858,15 @@ fun ExecutingAppShell(
                         )
                     }
 
-                    val phase4Actions = remember(viewModel, navController, celebrationTodayIso, liveFeaturedBadgeRank) {
+                    val phase4Actions = remember(
+                        viewModel,
+                        navController,
+                        celebrationTodayIso,
+                        liveFeaturedBadgeRank,
+                        liveSettings.skippedTaskKeys,
+                        liveRankingState.highestEarnedRank,
+                        liveIsMaxAuraActive
+                    ) {
                         Phase4Actions(
                             openQuickLogForHabit = { habit, dateIso ->
                                 quickNumericRequest = habit to dateIso
@@ -964,6 +972,25 @@ fun ExecutingAppShell(
                             linkHabitToTrackerGuarded = { habitId, trackerId, strategy, refDateIso ->
                                 viewModel.linkHabitToTrackerGuarded(habitId, trackerId, strategy, refDateIso)
                             },
+                            swipeCompleteHabit = { habit, dateIso ->
+                                viewModel.swipeCompleteHabit(habit, dateIso)
+                            },
+                            swipeSkipHabit = { habit, dateIso ->
+                                viewModel.swipeSkipHabit(habit, dateIso)
+                            },
+                            unskipHabit = { habit, dateIso ->
+                                viewModel.unskipHabit(habit, dateIso)
+                            },
+                            swipeCompleteTask = { task ->
+                                viewModel.swipeCompleteTask(task)
+                            },
+                            swipeSkipTask = { task ->
+                                viewModel.swipeSkipTask(task)
+                            },
+                            unskipTask = { task ->
+                                viewModel.unskipTask(task)
+                            },
+                            skippedTaskKeys = liveSettings.skippedTaskKeys,
                             featuredBadgeRank = liveFeaturedBadgeRank,
                             highestEarnedRank = liveRankingState.highestEarnedRank,
                             isMaxAuraActive = liveIsMaxAuraActive
@@ -2390,7 +2417,8 @@ fun ExecutingAppShell(
             focusSessions,
             trackers,
             trackerLogs,
-            journalEntries
+            journalEntries,
+            liveSettings.skippedTaskKeys
         ) {
             DayClosingEngine.buildSummary(
                 today = currentDate,
@@ -2400,7 +2428,8 @@ fun ExecutingAppShell(
                 focusSessions = focusSessions,
                 trackers = trackers,
                 trackerLogs = trackerLogs,
-                journalEntries = journalEntries
+                journalEntries = journalEntries,
+                skippedTaskKeys = liveSettings.skippedTaskKeys
             )
         }
         DayClosingSheet(

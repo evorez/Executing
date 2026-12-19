@@ -355,8 +355,9 @@ fun MochiEditionRoot(
     val hasPendingReminders = remember(activeHabits, allLogs, todayIso) {
         val logMap = allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
         activeHabits.any { h ->
+            val st = HabitScheduleEngine.resolveDayState(h, today, logMap[h.id], today)
             HabitScheduleEngine.isScheduledOn(h, today) &&
-                HabitScheduleEngine.resolveDayState(h, today, logMap[h.id], today) != HabitDayState.COMPLETED
+                st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
         }
     }
 
@@ -842,6 +843,7 @@ private fun MochiHabitsTab(
     }
 
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
+    var skippedExpanded by rememberSaveable { mutableStateOf(false) }
     var showTimelineView by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val phase4Actions = LocalPhase4Actions.current
@@ -1166,10 +1168,14 @@ private fun MochiHabitsTab(
             }
         } else {
             val pendingHabits = scheduledHabits.filter { h ->
-                HabitScheduleEngine.resolveDayState(h, selectedDate, selectedLogsMap[h.id], today) != HabitDayState.COMPLETED
+                val st = HabitScheduleEngine.resolveDayState(h, selectedDate, selectedLogsMap[h.id], today)
+                st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
             }
             val completedHabits = scheduledHabits.filter { h ->
                 HabitScheduleEngine.resolveDayState(h, selectedDate, selectedLogsMap[h.id], today) == HabitDayState.COMPLETED
+            }
+            val skippedHabits = scheduledHabits.filter { h ->
+                HabitScheduleEngine.resolveDayState(h, selectedDate, selectedLogsMap[h.id], today) == HabitDayState.INTENTIONALLY_SKIPPED
             }
 
             if (pendingHabits.isEmpty()) {
@@ -1225,6 +1231,7 @@ private fun MochiHabitsTab(
                         log = selectedLogsMap[habit.id],
                         isCompleted = false,
                         canComplete = canCompleteSelectedDate,
+                        dateIso = selectedDateIso,
                         allLogs = allLogs,
                         onCheckToggle = {
                             if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
@@ -1280,10 +1287,65 @@ private fun MochiHabitsTab(
                             log = selectedLogsMap[habit.id],
                             isCompleted = true,
                             canComplete = canCompleteSelectedDate,
+                            dateIso = selectedDateIso,
                             allLogs = allLogs,
                             onCheckToggle = {
                                 // Direct uncheck for completed items across all habit types
                                 onToggleHabit(habit, selectedDateIso)
+                            },
+                            onOpenDetail = { onOpenHabitDetail(habit.id) },
+                            onEdit = { onEditHabit(habit) },
+                            onDelete = { onDeleteHabit(habit.id) },
+                            showDetails = false
+                        )
+                    }
+                }
+            }
+
+            if (skippedHabits.isNotEmpty()) {
+                item(key = "mochi_skipped_header") {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.clayElevated,
+                        border = BorderStroke(1.dp, palette.divider),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.clickable {
+                            haptics.buttonPress()
+                            skippedExpanded = !skippedExpanded
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Skipped (${skippedHabits.size})",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkSecondary
+                            )
+                            Icon(
+                                imageVector = if (skippedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                if (skippedExpanded) {
+                    items(skippedHabits, key = { "mochi_skipped_${it.id}" }) { habit ->
+                        MochiHabitRowCard(
+                            habit = habit,
+                            log = selectedLogsMap[habit.id],
+                            isCompleted = false,
+                            canComplete = canCompleteSelectedDate,
+                            dateIso = selectedDateIso,
+                            allLogs = allLogs,
+                            onCheckToggle = {
+                                phase4Actions?.unskipHabit?.invoke(habit, selectedDateIso)
+                                    ?: onToggleHabit(habit, selectedDateIso)
                             },
                             onOpenDetail = { onOpenHabitDetail(habit.id) },
                             onEdit = { onEditHabit(habit) },
@@ -1360,6 +1422,7 @@ private fun MochiHabitRowCard(
     log: HabitLogEntity?,
     isCompleted: Boolean,
     canComplete: Boolean,
+    dateIso: String = log?.dateIso ?: LocalDate.now().toString(),
     allLogs: List<HabitLogEntity>,
     onCheckToggle: () -> Unit,
     onOpenDetail: () -> Unit,
@@ -1369,6 +1432,10 @@ private fun MochiHabitRowCard(
 ) {
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
+    val phase4Actions = LocalPhase4Actions.current
+    val appSettings = ExecutingTheme.settings
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val isSkipped = log?.state == HabitDayState.INTENTIONALLY_SKIPPED
     var showMenu by remember { mutableStateOf(false) }
 
     val subtitle = remember(habit, log, isCompleted) {
@@ -1397,115 +1464,123 @@ private fun MochiHabitRowCard(
         ).currentStreak
     }
 
-    MochiClayCard(
-        cornerRadius = 22.dp,
-        elevated = true,
-        padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onOpenDetail,
-                onLongClick = {
-                    haptics.buttonPress()
-                    showMenu = true
-                }
-            )
+    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+        enabled = canComplete && phase4Actions != null,
+        isCompleted = isCompleted,
+        isSkipped = isSkipped,
+        shape = RoundedCornerShape(22.dp),
+        liteMode = appSettings.liteMode,
+        reduceMotion = reduceMotion,
+        onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, dateIso) },
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) }
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        MochiClayCard(
+            cornerRadius = 22.dp,
+            elevated = true,
+            padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onOpenDetail,
+                    onLongClick = {
+                        haptics.buttonPress()
+                        showMenu = true
+                    }
+                )
         ) {
-            MochiClayIcon3D(
-                iconKey = habit.iconKey,
-                category = habit.category,
-                size = 44.dp,
-                habitName = habit.name
-            )
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                MochiClayIcon3D(
+                    iconKey = habit.iconKey,
+                    category = habit.category,
+                    size = 44.dp,
+                    habitName = habit.name
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = habit.name,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                        ),
-                        color = if (isCompleted) palette.inkSecondary else palette.inkPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (showDetails && streak > 0) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = palette.clayWell,
-                            border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.25f)),
-                            shadowElevation = 0.dp
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = if (isSkipped) "${habit.name} · Skipped" else habit.name,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                textDecoration = if (isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                            ),
+                            color = if (isCompleted || isSkipped) palette.inkSecondary else palette.inkPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (showDetails && streak > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.clayWell,
+                                border = BorderStroke(1.dp, palette.flameOrange.copy(alpha = 0.25f)),
+                                shadowElevation = 0.dp
                             ) {
-                                MochiClayFlame3D(size = 13.dp, animate = false)
-                                Text(
-                                    text = "${streak}d",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.flameOrange
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    MochiClayFlame3D(size = 13.dp, animate = false)
+                                    Text(
+                                        text = "${streak}d",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.flameOrange
+                                    )
+                                }
                             }
                         }
                     }
+                    if (showDetails) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = palette.inkMuted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-                if (showDetails) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        color = palette.inkMuted,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+
+                if (canComplete && !isCompleted && phase4Actions != null &&
+                    (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+                ) {
+                    HabitSmartQuickActionPill(
+                        habit = habit,
+                        log = log,
+                        linkedTracker = null,
+                        waterCupSizeMl = appSettings.waterCupSizeMl,
+                        onToggleBoolean = onCheckToggle,
+                        onQuickIncrement = { delta ->
+                            phase4Actions.incrementHabitQuickly(habit, dateIso, delta)
+                        },
+                        onOpenQuickLog = {
+                            phase4Actions.openQuickLogForHabit(habit, dateIso)
+                        },
+                        onLaunchFocus = {
+                            phase4Actions.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
+                        }
                     )
                 }
-            }
 
-            val p4 = LocalPhase4Actions.current
-            val appSettings = ExecutingTheme.settings
-            if (canComplete && !isCompleted && p4 != null &&
-                (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
-            ) {
-                val dIso = log?.dateIso ?: LocalDate.now().toString()
-                HabitSmartQuickActionPill(
-                    habit = habit,
-                    log = log,
-                    linkedTracker = null,
-                    waterCupSizeMl = appSettings.waterCupSizeMl,
-                    onToggleBoolean = onCheckToggle,
-                    onQuickIncrement = { delta ->
-                        p4.incrementHabitQuickly(habit, dIso, delta)
-                    },
-                    onOpenQuickLog = {
-                        p4.openQuickLogForHabit(habit, dIso)
-                    },
-                    onLaunchFocus = {
-                        p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
-                    }
-                )
-            }
-
-            if (canComplete) {
-                MochiClayCheckmark(
-                    checked = isCompleted,
-                    enabled = true,
-                    onClick = onCheckToggle,
-                    size = 32.dp
-                )
+                if (canComplete) {
+                    MochiClayCheckmark(
+                        checked = isCompleted,
+                        enabled = true,
+                        onClick = onCheckToggle,
+                        size = 32.dp
+                    )
+                }
             }
         }
     }
@@ -1718,7 +1793,8 @@ private fun MochiPlanTab(
             }
         } else {
             val pendingPlanHabits = scheduledHabits.filter {
-                HabitScheduleEngine.resolveDayState(it, selectedDate, selectedLogsMap[it.id], today) != HabitDayState.COMPLETED
+                val st = HabitScheduleEngine.resolveDayState(it, selectedDate, selectedLogsMap[it.id], today)
+                st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
             }
             val completedPlanHabits = scheduledHabits.filter {
                 HabitScheduleEngine.resolveDayState(it, selectedDate, selectedLogsMap[it.id], today) == HabitDayState.COMPLETED
@@ -1730,6 +1806,7 @@ private fun MochiPlanTab(
                     log = selectedLogsMap[habit.id],
                     isCompleted = false,
                     canComplete = canCompleteSelectedDate,
+                    dateIso = selectedDateIso,
                     allLogs = allLogs,
                     onCheckToggle = {
                         if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
@@ -1746,30 +1823,46 @@ private fun MochiPlanTab(
             }
 
             items(dayTasks, key = { "plan_task_${it.id}" }) { task ->
-                MochiClayCard(cornerRadius = 20.dp, padding = PaddingValues(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = task.title,
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                                ),
-                                color = if (task.isCompleted) palette.inkSecondary else palette.inkPrimary
-                            )
-                            Text("Task", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
-                        }
-                        if (canCompleteSelectedDate) {
-                            MochiClayCheckmark(
-                                checked = task.isCompleted,
-                                enabled = true,
-                                onClick = { onToggleTask(task) },
-                                size = 30.dp
-                            )
+                val phase4Actions = LocalPhase4Actions.current
+                val appSettings = ExecutingTheme.settings
+                val reduceMotion = ExecutingTheme.reduceMotion
+                val isSkipped = !task.isCompleted &&
+                    "${task.id}|${task.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                    enabled = canCompleteSelectedDate && phase4Actions != null,
+                    isCompleted = task.isCompleted,
+                    isSkipped = isSkipped,
+                    shape = RoundedCornerShape(20.dp),
+                    liteMode = appSettings.liteMode,
+                    reduceMotion = reduceMotion,
+                    onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) },
+                    onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) }
+                ) {
+                    MochiClayCard(cornerRadius = 20.dp, padding = PaddingValues(14.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isSkipped) "${task.title} · Skipped" else task.title,
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                                    ),
+                                    color = if (task.isCompleted || isSkipped) palette.inkSecondary else palette.inkPrimary
+                                )
+                                Text("Task", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                            }
+                            if (canCompleteSelectedDate) {
+                                MochiClayCheckmark(
+                                    checked = task.isCompleted,
+                                    enabled = true,
+                                    onClick = { onToggleTask(task) },
+                                    size = 30.dp
+                                )
+                            }
                         }
                     }
                 }
@@ -1810,6 +1903,7 @@ private fun MochiPlanTab(
                             log = selectedLogsMap[habit.id],
                             isCompleted = true,
                             canComplete = canCompleteSelectedDate,
+                            dateIso = selectedDateIso,
                             allLogs = allLogs,
                             onCheckToggle = { onToggleHabit(habit, selectedDateIso) },
                             onOpenDetail = { onOpenHabitDetail(habit.id) },

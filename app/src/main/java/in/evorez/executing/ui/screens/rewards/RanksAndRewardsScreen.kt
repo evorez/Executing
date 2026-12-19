@@ -11,6 +11,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -489,7 +490,9 @@ fun RanksAndRewardsScreen(
                     val pairs = DisciplineRankRegistry.MILESTONE_RANKS.chunked(2)
                     items(pairs.size, key = { "badge_row_$it" }) { rowIdx ->
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             pairs[rowIdx].forEach { rank ->
@@ -511,7 +514,9 @@ fun RanksAndRewardsScreen(
                                         haptics.buttonPress()
                                         onSelectFeaturedBadge(if (isFeatured) null else rank)
                                     },
-                                    modifier = Modifier.weight(1f)
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
                                 )
                             }
                             if (pairs[rowIdx].size == 1) {
@@ -546,36 +551,64 @@ fun RanksAndRewardsScreen(
             ) {
                 DisciplineRankBadge(
                     rank = rank,
-                    size = 96.dp,
+                    size = 192.dp,
                     unlocked = isUnlocked,
                     liteMode = resolved.liteMode,
                     reduceMotion = reduceMotion,
                     showMaxAuraEffect = isMaxAuraActive && rank.hasExclusiveAura
                 )
 
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
                         text = "RANK ${rank.romanNumeral} · ${rank.title}",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                        color = colors.textPrimary
+                        color = colors.textPrimary,
+                        textAlign = TextAlign.Center
                     )
                     Text(
                         text = rank.badgeTitle,
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.primary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (isUnlocked) {
-                            "Unlocked at ${rank.requiredDays} genuine days · ${unlockedInfo?.unlockDateIso.orEmpty()}"
-                        } else {
-                            val remaining = (rank.requiredDays - rankingState.totalGenuineQualifyingDays).coerceAtLeast(0)
-                            "Locked · Requires ${rank.requiredDays} genuine days ($remaining remaining)"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary,
+                        color = palette.primary,
                         textAlign = TextAlign.Center
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (isUnlocked) palette.primary.copy(alpha = 0.16f) else colors.surfaceElevated,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isUnlocked) palette.primary.copy(alpha = 0.55f) else colors.borderSubtle
+                        )
+                    ) {
+                        Text(
+                            text = if (isUnlocked) {
+                                "Unlocked ${unlockedInfo?.unlockDateIso.orEmpty()} · ${rank.requiredDays}d milestone"
+                            } else {
+                                val remaining = (rank.requiredDays - rankingState.totalGenuineQualifyingDays).coerceAtLeast(0)
+                                "${rank.requiredDays}d milestone · $remaining days remaining"
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (isUnlocked) colors.textPrimary else colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    if (!isUnlocked) {
+                        val progress = (rankingState.totalGenuineQualifyingDays.toFloat() / rank.requiredDays.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            color = palette.primary,
+                            trackColor = colors.borderSubtle,
+                            modifier = Modifier
+                                .fillMaxWidth(0.75f)
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                        )
+                    }
                 }
 
                 if (attachedRewards.isNotEmpty()) {
@@ -787,7 +820,7 @@ private fun RankHeroCard(
         color = colors.surface,
         border = BorderStroke(
             width = if (hasMaxAura) 1.4.dp else 1.dp,
-            color = if (hasMaxAura) badgeColors.highlight.copy(alpha = 0.7f) else colors.borderSubtle
+            color = if (hasMaxAura) badgeColors.highlight.copy(alpha = 0.72f) else colors.borderSubtle
         ),
         shadowElevation = if (liteMode) 0.dp else 3.dp,
         modifier = Modifier.fillMaxWidth()
@@ -799,79 +832,78 @@ private fun RankHeroCard(
                         colors = listOf(heroTint, colors.surface)
                     )
                 )
-                .padding(18.dp),
+                .padding(horizontal = 18.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            DisciplineRankBadge(
+                rank = currentRank,
+                size = 132.dp,
+                unlocked = currentRank != DisciplineRank.UNRANKED,
+                liteMode = liteMode,
+                reduceMotion = reduceMotion,
+                showMaxAuraEffect = hasMaxAura && currentRank.hasExclusiveAura,
+                showLockIndicator = false
+            )
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                DisciplineRankBadge(
-                    rank = currentRank,
-                    size = 90.dp,
-                    unlocked = currentRank != DisciplineRank.UNRANKED,
-                    liteMode = liteMode,
-                    reduceMotion = reduceMotion,
-                    showMaxAuraEffect = hasMaxAura && currentRank.hasExclusiveAura
+                Text(
+                    text = if (currentRank == DisciplineRank.UNRANKED) {
+                        "CURRENT RANK"
+                    } else {
+                        "RANK ${currentRank.romanNumeral}"
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.4.sp
+                    ),
+                    color = badgeColors.primary
+                )
+                Text(
+                    text = currentRank.title,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = if (currentRank == DisciplineRank.UNRANKED) {
+                        "Reach 7 genuine days to earn Initiate"
+                    } else {
+                        currentRank.badgeTitle
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center
                 )
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = if (currentRank == DisciplineRank.UNRANKED) {
-                            "CURRENT RANK"
-                        } else {
-                            "RANK ${currentRank.romanNumeral}"
-                        },
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.2.sp
-                        ),
-                        color = badgeColors.primary
-                    )
-                    Text(
-                        text = currentRank.title,
-                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = if (currentRank == DisciplineRank.UNRANKED) {
-                            "Reach 7 genuine days to earn Initiate"
-                        } else {
-                            currentRank.badgeTitle
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-
-                    if (featuredBadgeRank != null && featuredBadgeRank != currentRank) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = colors.surfaceElevated,
-                            border = BorderStroke(1.dp, colors.borderSubtle)
+                if (featuredBadgeRank != null && featuredBadgeRank != currentRank) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = colors.surfaceElevated,
+                        border = BorderStroke(1.dp, colors.borderSubtle)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                DisciplineRankBadge(
-                                    rank = featuredBadgeRank,
-                                    size = 16.dp,
-                                    unlocked = true,
-                                    liteMode = true
-                                )
-                                Text(
-                                    text = "Featured: ${featuredBadgeRank.title}",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            DisciplineRankBadge(
+                                rank = featuredBadgeRank,
+                                size = 18.dp,
+                                unlocked = true,
+                                liteMode = true
+                            )
+                            Text(
+                                text = "Featured: ${featuredBadgeRank.title}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -1258,7 +1290,7 @@ private fun MilestoneJourneyNodeRow(
             ) {
                 DisciplineRankBadge(
                     rank = rank,
-                    size = 48.dp,
+                    size = 60.dp,
                     unlocked = isUnlocked,
                     liteMode = liteMode,
                     reduceMotion = reduceMotion,
@@ -1757,93 +1789,130 @@ private fun CollectibleBadgeTile(
     val badgeColors = DisciplineBadgePalette.colorsFor(rank)
 
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         color = colors.surface,
         border = BorderStroke(
-            width = if (isFeatured) 1.5.dp else 1.dp,
+            width = if (isFeatured) 1.6.dp else 1.dp,
             color = when {
                 isFeatured -> badgeColors.primary
-                isUnlocked -> badgeColors.primary.copy(alpha = 0.45f)
+                isUnlocked -> badgeColors.primary.copy(alpha = 0.52f)
                 else -> colors.borderSubtle
             }
         ),
+        shadowElevation = if (liteMode) 0.dp else 2.dp,
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(20.dp))
             .clickable(role = Role.Button, onClick = onInspect)
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            DisciplineRankBadge(
-                rank = rank,
-                size = 64.dp,
-                unlocked = isUnlocked,
-                liteMode = liteMode,
-                reduceMotion = reduceMotion,
-                showMaxAuraEffect = isUnlocked && maxAuraActive && rank.hasExclusiveAura
-            )
-            Text(
-                text = "${rank.romanNumeral} · ${rank.title}",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                color = colors.textPrimary,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = if (isUnlocked) {
-                    "${rank.requiredDays}d · ${unlockDateIso.orEmpty()}"
-                } else {
-                    "Locked · ${rank.requiredDays}d"
-                },
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (isUnlocked) {
-                OutlinedButton(
-                    onClick = onEquipToggle,
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    border = BorderStroke(1.dp, if (isFeatured) badgeColors.primary else colors.borderSubtle),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    if (isFeatured) {
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = badgeColors.primary,
-                            modifier = Modifier.size(14.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            badgeColors.secondary.copy(
+                                alpha = when {
+                                    isUnlocked && colors.isDark -> 0.24f
+                                    isUnlocked -> 0.10f
+                                    colors.isDark -> 0.12f
+                                    else -> 0.05f
+                                }
+                            ),
+                            colors.surface
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                    }
-                    Text(
-                        text = if (isFeatured) "Unequip" else "Equip",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = if (isFeatured) badgeColors.primary else colors.textPrimary
                     )
-                }
-            } else {
+                )
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.padding(vertical = 6.dp)
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = colors.textTertiary,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = "Preview",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textTertiary
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = colors.surfaceElevated,
+                        border = BorderStroke(1.dp, colors.borderSubtle)
+                    ) {
+                        Text(
+                            text = "${rank.requiredDays}d",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = if (isUnlocked) badgeColors.primary else colors.textSecondary,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                    when {
+                        isFeatured -> Icon(
+                            imageVector = Icons.Rounded.Star,
+                            contentDescription = "Equipped badge",
+                            tint = badgeColors.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        !isUnlocked -> Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = "Locked",
+                            tint = colors.textTertiary,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        else -> Spacer(modifier = Modifier.size(15.dp))
+                    }
+                }
+
+                DisciplineRankBadge(
+                    rank = rank,
+                    size = 96.dp,
+                    unlocked = isUnlocked,
+                    liteMode = liteMode,
+                    reduceMotion = reduceMotion,
+                    showMaxAuraEffect = isUnlocked && maxAuraActive && rank.hasExclusiveAura,
+                    showLockIndicator = false
+                )
+
+                Text(
+                    text = "${rank.romanNumeral} · ${rank.title}",
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Text(
+                    text = if (isUnlocked) {
+                        unlockDateIso.orEmpty().ifBlank { "Unlocked" }
+                    } else {
+                        "${rank.requiredDays}d genuine streak"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (isUnlocked) {
+                    OutlinedButton(
+                        onClick = onEquipToggle,
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        border = BorderStroke(1.dp, if (isFeatured) badgeColors.primary else colors.borderSubtle),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = if (isFeatured) "Equipped" else "Equip",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (isFeatured) badgeColors.primary else colors.textPrimary
+                        )
+                    }
                 }
             }
         }

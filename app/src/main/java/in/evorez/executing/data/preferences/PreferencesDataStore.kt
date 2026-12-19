@@ -189,6 +189,8 @@ data class AppSettings(
     val dayClosingCompletedDateIso: String = "",
     val lastCreditedFocusStartEpochMs: Long = 0L,
     val activeFocusSessionAnchorMs: Long = 0L,
+    // P1-B9.2: Persistent lightweight Skip keys ("taskId|dateIso") for standalone TaskEntity rows without schema migration
+    val skippedTaskKeys: Set<String> = emptySet(),
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
     val cloudSyncUri: String = "",
@@ -202,6 +204,59 @@ data class AppSettings(
     }
 
     fun canShowJournalPreviews(): Boolean = showJournalPreviews && !appLockEnabled
+}
+
+/**
+ * Pure sanitization, parsing, and bounded retention helper for [AppSettings.skippedTaskKeys].
+ */
+object SkippedTaskKeyStore {
+    const val MAX_SKIPPED_TASK_KEYS = 500
+
+    fun formatKey(taskId: Long, dateIso: String): String = "$taskId|$dateIso"
+
+    fun parseKey(key: String): Pair<Long, String>? {
+        val idx = key.indexOf('|')
+        if (idx <= 0 || idx >= key.lastIndex) return null
+        val id = key.substring(0, idx).trim().toLongOrNull()?.takeIf { it > 0L } ?: return null
+        val dateIso = key.substring(idx + 1).trim()
+        val parsed = runCatching { java.time.LocalDate.parse(dateIso) }.getOrNull() ?: return null
+        return id to parsed.toString()
+    }
+
+    fun removeTaskKeys(keys: Set<String>, taskId: Long): Set<String> {
+        if (keys.isEmpty() || taskId <= 0L) return keys
+        val prefix = "$taskId|"
+        return keys.filterNot { it.startsWith(prefix) }.toSet()
+    }
+
+    /**
+     * Normalizes and validates skipped task keys against live tasks when [validTasksById] is provided
+     * (`taskId -> (dateIso, isCompleted)`). Valid keys are NEVER silently truncated by default
+     * ([maxSize] = null) so active skips beyond 500 entries are always preserved.
+     */
+    fun sanitize(
+        keys: Set<String>,
+        validTasksById: Map<Long, Pair<String, Boolean>>? = null,
+        maxSize: Int? = null
+    ): Set<String> {
+        if (keys.isEmpty()) return emptySet()
+        val sorted = keys.asSequence()
+            .mapNotNull { raw ->
+                val (id, dateIso) = parseKey(raw) ?: return@mapNotNull null
+                if (validTasksById != null) {
+                    val taskInfo = validTasksById[id] ?: return@mapNotNull null
+                    val (taskDateIso, isCompleted) = taskInfo
+                    if (isCompleted || taskDateIso != dateIso) return@mapNotNull null
+                }
+                Triple(formatKey(id, dateIso), dateIso, id)
+            }
+            .distinctBy { it.first }
+            .sortedWith(compareByDescending<Triple<String, String, Long>> { it.second }.thenByDescending { it.third })
+        val limited = if (maxSize != null) sorted.take(maxSize.coerceAtLeast(1)) else sorted
+        return limited
+            .map { it.first }
+            .toCollection(linkedSetOf())
+    }
 }
 
 class PreferencesRepository(private val context: Context) {
@@ -323,6 +378,7 @@ class PreferencesRepository(private val context: Context) {
         val DAY_CLOSING_COMPLETED_DATE = stringPreferencesKey("day_closing_completed_date")
         val LAST_CREDITED_FOCUS_START_MS = longPreferencesKey("last_credited_focus_start_ms")
         val AF_SESSION_ANCHOR_MS = longPreferencesKey("af_session_anchor_ms")
+        val SKIPPED_TASK_KEYS = stringPreferencesKey("skipped_task_keys")
         val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
         val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
         val LAST_CLOUD_SYNC_MS = longPreferencesKey("last_cloud_sync_ms")
@@ -492,6 +548,7 @@ class PreferencesRepository(private val context: Context) {
             dayClosingCompletedDateIso = p[Keys.DAY_CLOSING_COMPLETED_DATE] ?: "",
             lastCreditedFocusStartEpochMs = p[Keys.LAST_CREDITED_FOCUS_START_MS] ?: 0L,
             activeFocusSessionAnchorMs = p[Keys.AF_SESSION_ANCHOR_MS] ?: 0L,
+            skippedTaskKeys = SkippedTaskKeyStore.sanitize(parseStringSet(p[Keys.SKIPPED_TASK_KEYS])),
             cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
             lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L,
@@ -677,6 +734,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.DAY_CLOSING_COMPLETED_DATE] = s.dayClosingCompletedDateIso
         p[Keys.LAST_CREDITED_FOCUS_START_MS] = s.lastCreditedFocusStartEpochMs
         p[Keys.AF_SESSION_ANCHOR_MS] = s.activeFocusSessionAnchorMs
+        p[Keys.SKIPPED_TASK_KEYS] = SkippedTaskKeyStore.sanitize(s.skippedTaskKeys).sorted().joinToString(",")
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
         p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis

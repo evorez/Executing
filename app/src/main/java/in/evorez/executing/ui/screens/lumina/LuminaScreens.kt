@@ -346,8 +346,9 @@ fun LuminaEditionRoot(
         val todayIso = today.toString()
         val logMap = allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
         activeHabits.any { h ->
+            val st = HabitScheduleEngine.resolveDayState(h, today, logMap[h.id], today)
             HabitScheduleEngine.isScheduledOn(h, today) &&
-                HabitScheduleEngine.resolveDayState(h, today, logMap[h.id], today) != HabitDayState.COMPLETED
+                st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
         }
     }
 
@@ -1099,11 +1100,16 @@ private fun LuminaTodayTab(
                         } else {
                             val remainingHabits = scheduledHabits.filter { habit ->
                                 val log = selectedLogsMap[habit.id]
-                                HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) != HabitDayState.COMPLETED
+                                val st = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
+                                st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                             }
                             val completedHabits = scheduledHabits.filter { habit ->
                                 val log = selectedLogsMap[habit.id]
                                 HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                            }
+                            val skippedHabits = scheduledHabits.filter { habit ->
+                                val log = selectedLogsMap[habit.id]
+                                HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.INTENTIONALLY_SKIPPED
                             }
                             var completedExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -1126,6 +1132,8 @@ private fun LuminaTodayTab(
                                                 LuminaCompactHabitRow(
                                                     habit = habit,
                                                     isDone = false,
+                                                    isSkipped = selectedLogsMap[habit.id]?.state == HabitDayState.INTENTIONALLY_SKIPPED,
+                                                    dateIso = selectedDateIso,
                                                     streakDays = hStreak,
                                                     canComplete = canCompleteSel,
                                                     trailingExtra = if (canCompleteSel && phase4Actions != null &&
@@ -1261,6 +1269,7 @@ private fun LuminaTodayTab(
                                                     LuminaCompactHabitRow(
                                                         habit = habit,
                                                         isDone = true,
+                                                        dateIso = selectedDateIso,
                                                         streakDays = hStreak,
                                                         canComplete = canCompleteSel,
                                                         onClick = { onOpenHabitDetail(habit.id) },
@@ -1271,6 +1280,71 @@ private fun LuminaTodayTab(
                                                         }
                                                     )
                                                     if (idx < completedHabits.lastIndex) {
+                                                        HorizontalDivider(
+                                                            color = palette.divider,
+                                                            modifier = Modifier.padding(horizontal = 10.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (skippedHabits.isNotEmpty()) {
+                                    var skippedExpanded by rememberSaveable { mutableStateOf(false) }
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable {
+                                                    haptics.buttonPress()
+                                                    skippedExpanded = !skippedExpanded
+                                                }
+                                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Skipped (${skippedHabits.size})",
+                                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                                color = palette.inkSecondary
+                                            )
+                                            Icon(
+                                                imageVector = if (skippedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                                contentDescription = null,
+                                                tint = palette.inkSecondary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                        AnimatedVisibility(visible = skippedExpanded) {
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(palette.cardSoft.copy(alpha = 0.7f))
+                                            ) {
+                                                skippedHabits.forEachIndexed { idx, habit ->
+                                                    val hStreak = remember(habit, allLogs, today) {
+                                                        StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                                    }
+                                                    val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+                                                    LuminaCompactHabitRow(
+                                                        habit = habit,
+                                                        isDone = false,
+                                                        isSkipped = true,
+                                                        dateIso = selectedDateIso,
+                                                        streakDays = hStreak,
+                                                        canComplete = canCompleteSel,
+                                                        onClick = { onOpenHabitDetail(habit.id) },
+                                                        onCheck = {
+                                                            if (!canCompleteSel) return@LuminaCompactHabitRow
+                                                            phase4Actions?.unskipHabit?.invoke(habit, selectedDateIso)
+                                                                ?: onToggleHabit(habit, selectedDateIso)
+                                                        }
+                                                    )
+                                                    if (idx < skippedHabits.lastIndex) {
                                                         HorizontalDivider(
                                                             color = palette.divider,
                                                             modifier = Modifier.padding(horizontal = 10.dp)
@@ -1380,6 +1454,8 @@ private fun LuminaTodayTab(
 private fun LuminaCompactHabitRow(
     habit: HabitEntity,
     isDone: Boolean,
+    isSkipped: Boolean = false,
+    dateIso: String = LocalDate.now().toString(),
     streakDays: Int = 0,
     canComplete: Boolean = true,
     trailingExtra: (@Composable () -> Unit)? = null,
@@ -1387,52 +1463,67 @@ private fun LuminaCompactHabitRow(
     onCheck: () -> Unit
 ) {
     val palette = LocalLuminaColors.current
+    val phase4Actions = LocalPhase4Actions.current
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val liteMode = ExecutingTheme.settings.liteMode
     val iconRes = remember(habit.iconKey, habit.category, habit.name) {
         fluentHabitIconRes(habit.iconKey, habit.category, habit.name)
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+        enabled = canComplete && phase4Actions != null,
+        isCompleted = isDone,
+        isSkipped = isSkipped,
+        shape = RoundedCornerShape(12.dp),
+        liteMode = liteMode,
+        reduceMotion = reduceMotion,
+        onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, dateIso) },
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) }
     ) {
-        Image(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(20.dp)
-        )
-        Text(
-            text = habit.name,
-            style = MaterialTheme.typography.bodySmall.copy(
-                fontWeight = FontWeight.SemiBold,
-                textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-            ),
-            color = if (isDone) palette.inkSecondary else palette.inkPrimary,
-            modifier = Modifier.weight(1f),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        trailingExtra?.invoke()
-        if (canComplete) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(if (isDone) palette.emerald else Color.Transparent)
-                    .border(
-                        width = if (isDone) 0.dp else 1.5.dp,
-                        color = if (isDone) Color.Transparent else palette.inkMuted,
-                        shape = CircleShape
-                    )
-                    .clickable(onClick = onCheck),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isDone) {
-                    Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(14.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(palette.cardSoft.copy(alpha = 0.92f))
+                .clickable(onClick = onClick)
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(20.dp)
+            )
+            Text(
+                text = if (isSkipped) "${habit.name} · Skipped" else habit.name,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    textDecoration = if (isDone || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                ),
+                color = if (isDone || isSkipped) palette.inkSecondary else palette.inkPrimary,
+                modifier = Modifier.weight(1f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            trailingExtra?.invoke()
+            if (canComplete) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(if (isDone) palette.emerald else Color.Transparent)
+                        .border(
+                            width = if (isDone) 0.dp else 1.5.dp,
+                            color = if (isDone) Color.Transparent else palette.inkMuted,
+                            shape = CircleShape
+                        )
+                        .clickable(onClick = onCheck),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isDone) {
+                        Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(14.dp))
+                    }
                 }
             }
         }
@@ -1445,6 +1536,7 @@ private fun LuminaTodayHabitRow(
     habit: HabitEntity,
     log: HabitLogEntity?,
     isDone: Boolean,
+    dateIso: String = log?.dateIso ?: LocalDate.now().toString(),
     streakDays: Int = 0,
     canComplete: Boolean = true,
     onClick: () -> Unit,
@@ -1453,6 +1545,10 @@ private fun LuminaTodayHabitRow(
     trailingExtra: (@Composable () -> Unit)? = null
 ) {
     val palette = LocalLuminaColors.current
+    val phase4Actions = LocalPhase4Actions.current
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val liteMode = ExecutingTheme.settings.liteMode
+    val isSkipped = log?.state == HabitDayState.INTENTIONALLY_SKIPPED
     val progress = HabitScheduleEngine.progressFraction(habit, log)
     val visual = luminaHabitVisual(habit.iconKey, habit.colorKey, habit.name)
     val iconRes = remember(habit.iconKey, habit.category, habit.name) {
@@ -1485,111 +1581,123 @@ private fun LuminaTodayHabitRow(
         else -> null
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (onLongClick != null) {
-                    Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                } else {
-                    Modifier.clickable(onClick = onClick)
-                }
-            )
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+        enabled = canComplete && phase4Actions != null,
+        isCompleted = isDone,
+        isSkipped = isSkipped,
+        shape = RoundedCornerShape(14.dp),
+        liteMode = liteMode,
+        reduceMotion = reduceMotion,
+        onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, dateIso) },
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) }
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(visual.badgeBg),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(id = iconRes),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(26.dp)
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = habit.name,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
-                ),
-                color = if (isDone) palette.inkSecondary else palette.inkPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = palette.inkSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        if (habit.type != HabitType.BOOLEAN) {
-            LuminaSegmentedProgressDots(
-                fraction = progress,
-                accentColor = visual.tint,
-                segments = if (habit.type == HabitType.NUMERICAL) 6 else 4
-            )
-        }
-
-        if (chipText != null) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.cardSoft
-            ) {
-                Text(
-                    text = chipText,
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
-                    color = palette.inkSecondary,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                .fillMaxWidth()
+                .background(palette.cardSoft.copy(alpha = 0.92f))
+                .then(
+                    if (onLongClick != null) {
+                        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    } else {
+                        Modifier.clickable(onClick = onClick)
+                    }
                 )
-            }
-        }
-
-        if (streakDays > 0) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = palette.peachSoft
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.orange, modifier = Modifier.size(11.dp))
-                    Text("${streakDays}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.orange)
-                }
-            }
-        }
-
-        trailingExtra?.invoke()
-
-        if (canComplete) {
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(if (isDone) palette.emerald else Color.Transparent)
-                    .border(
-                        width = if (isDone) 0.dp else 1.8.dp,
-                        color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
-                        shape = CircleShape
-                    )
-                    .clickable(onClick = onCheck),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(visual.badgeBg),
                 contentAlignment = Alignment.Center
             ) {
-                if (isDone) {
-                    Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
+                Image(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (isSkipped) "${habit.name} · Skipped" else habit.name,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        textDecoration = if (isDone || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    color = if (isDone || isSkipped) palette.inkSecondary else palette.inkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.inkSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            if (habit.type != HabitType.BOOLEAN) {
+                LuminaSegmentedProgressDots(
+                    fraction = progress,
+                    accentColor = visual.tint,
+                    segments = if (habit.type == HabitType.NUMERICAL) 6 else 4
+                )
+            }
+
+            if (chipText != null) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.cardSoft
+                ) {
+                    Text(
+                        text = chipText,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp, fontWeight = FontWeight.Medium),
+                        color = palette.inkSecondary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            if (streakDays > 0) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.peachSoft
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(Icons.Outlined.LocalFireDepartment, contentDescription = null, tint = palette.orange, modifier = Modifier.size(11.dp))
+                        Text("${streakDays}d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = palette.orange)
+                    }
+                }
+            }
+
+            trailingExtra?.invoke()
+
+            if (canComplete) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (isDone) palette.emerald else Color.Transparent)
+                        .border(
+                            width = if (isDone) 0.dp else 1.8.dp,
+                            color = if (isDone) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
+                            shape = CircleShape
+                        )
+                        .clickable(onClick = onCheck),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isDone) {
+                        Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
                 }
             }
         }
@@ -2038,7 +2146,8 @@ private fun LuminaCalendarTab(
                     } else {
                             val remainingDayHabits = selectedDayHabits.filter { habit ->
                                 val log = selectedDayLogs[habit.id]
-                                HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) != HabitDayState.COMPLETED
+                                val st = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
+                                st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                             }
                             val completedDayHabits = selectedDayHabits.filter { habit ->
                                 val log = selectedDayLogs[habit.id]
@@ -2061,6 +2170,7 @@ private fun LuminaCalendarTab(
                                                 habit = habit,
                                                 log = selectedDayLogs[habit.id],
                                                 isDone = false,
+                                                dateIso = selectedDateIso,
                                                 streakDays = hStreak,
                                                 canComplete = canCompleteSel,
                                                 onClick = { onOpenHabitDetail(habit.id) },
@@ -2152,6 +2262,7 @@ private fun LuminaCalendarTab(
                                                     habit = habit,
                                                     log = selectedDayLogs[habit.id],
                                                     isDone = true,
+                                                    dateIso = selectedDateIso,
                                                     streakDays = hStreak,
                                                     canComplete = canCompleteSel,
                                                     onClick = { onOpenHabitDetail(habit.id) },

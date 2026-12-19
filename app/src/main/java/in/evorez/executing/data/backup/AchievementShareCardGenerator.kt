@@ -273,7 +273,8 @@ object AchievementShareCardGenerator {
             centerX = w / 2f,
             centerY = emblemCenterY,
             sizePx = emblemSize,
-            showMaxAura = data.showMaxAura && data.rank.hasExclusiveAura
+            showMaxAura = data.showMaxAura && data.rank.hasExclusiveAura,
+            context = context
         )
 
         // Rank Title & Milestone

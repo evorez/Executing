@@ -663,6 +663,7 @@ object BackupManager {
                 )
             }
 
+            var restoredTaskMapForSkipKeys: Map<Long, Pair<String, Boolean>> = emptyMap()
             db.withTransaction {
                 db.clearAllTables()
 
@@ -802,7 +803,9 @@ object BackupManager {
                 val validTrackerLogs = body.trackerLogs.filter { it.trackerId in validTrackerIds }
                 if (validTrackerLogs.isNotEmpty()) db.personalTrackerDao().insertLogs(validTrackerLogs)
                 val finalHabitIds = db.habitDao().getAllHabits().map { it.id }.toSet()
-                val finalTaskIds = db.taskDao().getAllTasks().map { it.id }.toSet()
+                val finalTasks = db.taskDao().getAllTasks()
+                restoredTaskMapForSkipKeys = finalTasks.associate { it.id to (it.dateIso to it.isCompleted) }
+                val finalTaskIds = restoredTaskMapForSkipKeys.keys
                 val finalBlockIds = db.plannerBlockDao().getAllBlocks().map { it.id }.toSet()
                 val sanitizedFocusSessions = body.focusSessions.map { s ->
                     s.copy(
@@ -817,6 +820,12 @@ object BackupManager {
                 if (body.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(body.reviewRecords)
                 if (sanitizedRewards.isNotEmpty()) db.rewardDao().upsertAll(sanitizedRewards)
             }
+            val finalSanitizedSettings = sanitizedSettings.copy(
+                skippedTaskKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.sanitize(
+                    keys = sanitizedSettings.skippedTaskKeys,
+                    validTasksById = restoredTaskMapForSkipKeys
+                )
+            )
             onAfterDbCommit()
             if (journalFile != null) {
                 writeJournalAtomically(
@@ -824,14 +833,14 @@ object BackupManager {
                     PendingRestoreJournal(
                         phase = PendingRestoreJournal.PHASE_DB_COMMITTED_PREFS_PENDING,
                         preRestoreSnapshot = preRestoreSnapshot,
-                        targetSettings = sanitizedSettings
+                        targetSettings = finalSanitizedSettings
                     ),
                     journalCryptoEngine = journalCryptoEngine
                 )
             }
             onAfterJournalPhaseFlip()
             try {
-                onReplaceSettings(sanitizedSettings)
+                onReplaceSettings(finalSanitizedSettings)
                 journalFile?.delete()
             } catch (prefsErr: Throwable) {
                 runCatching { restoreSnapshotToDb(db, preRestoreSnapshot) }

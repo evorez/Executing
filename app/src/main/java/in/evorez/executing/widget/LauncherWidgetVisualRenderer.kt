@@ -754,9 +754,10 @@ object LauncherWidgetVisualRenderer {
     fun renderRankEmblemBitmap(
         rank: DisciplineRank,
         showMaxAura: Boolean,
-        sizePx: Int = 128
+        sizePx: Int = 128,
+        context: Context? = null
     ): Bitmap {
-        val key = "emblem_${rank.name}_${showMaxAura}_$sizePx"
+        val key = "emblem_${rank.name}_${showMaxAura}_${sizePx}_${context != null}"
         bitmapCache.get(key)?.let { if (!it.isRecycled) return it }
         val bmp = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
@@ -766,7 +767,8 @@ object LauncherWidgetVisualRenderer {
             centerX = sizePx / 2f,
             centerY = sizePx / 2f,
             sizePx = sizePx * 0.92f,
-            showMaxAura = showMaxAura
+            showMaxAura = showMaxAura,
+            context = context
         )
         bitmapCache.put(key, bmp)
         return bmp

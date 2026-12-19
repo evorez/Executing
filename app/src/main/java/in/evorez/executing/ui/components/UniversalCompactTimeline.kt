@@ -63,6 +63,8 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.LocalAppSettings
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -445,15 +447,27 @@ fun LazyListScope.universalCompactTimelineItems(
         val hasExtras = dayMood != null || dayJournals.isNotEmpty()
         val hasDayContent = totalCount > 0 || hasExtras
 
+        val phase4Actions = LocalPhase4Actions.current
+        val skippedTaskKeys = phase4Actions?.skippedTaskKeys.orEmpty()
         val doneHabits = if (dayHabits.isEmpty()) emptyList() else dayHabits.filter {
             HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], state.today) == HabitDayState.COMPLETED
         }
+        val skippedHabits = if (dayHabits.isEmpty()) emptyList() else dayHabits.filter {
+            HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], state.today) == HabitDayState.INTENTIONALLY_SKIPPED
+        }
         val activeHabits = if (dayHabits.isEmpty()) emptyList() else dayHabits.filter {
-            HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], state.today) != HabitDayState.COMPLETED
+            val st = HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], state.today)
+            st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
         }
         val doneTasks = if (dayTasks.isEmpty()) emptyList() else dayTasks.filter { it.isCompleted }
-        val activeTasks = if (dayTasks.isEmpty()) emptyList() else dayTasks.filter { !it.isCompleted }
+        val skippedTasks = if (dayTasks.isEmpty()) emptyList() else dayTasks.filter {
+            !it.isCompleted && "${it.id}|${it.dateIso}" in skippedTaskKeys
+        }
+        val activeTasks = if (dayTasks.isEmpty()) emptyList() else dayTasks.filter {
+            !it.isCompleted && "${it.id}|${it.dateIso}" !in skippedTaskKeys
+        }
         val completedCount = doneHabits.size + doneTasks.size
+        val skippedCount = skippedHabits.size + skippedTasks.size
         val activeCount = activeHabits.size + activeTasks.size
         val completionPercent = if (totalCount > 0 && !day.isAfter(state.today)) ((completedCount * 100f) / totalCount).roundToInt() else null
         val dayExpanded = state.expandedDays[iso] == true
@@ -711,6 +725,9 @@ fun LazyListScope.universalCompactTimelineItems(
                     }
 
                     if (dayExpanded && (activeHabits.isNotEmpty() || activeTasks.isNotEmpty())) {
+                        val phase4Actions = LocalPhase4Actions.current
+                        val reduceMotion = ExecutingTheme.reduceMotion
+                        val liteMode = LocalAppSettings.current.liteMode
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -721,80 +738,122 @@ fun LazyListScope.universalCompactTimelineItems(
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             activeHabits.forEach { habit ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 34.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onOpenHabitDetail(habit.id) }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                val habitSkipped = dayLogs[habit.id]?.state == HabitDayState.INTENTIONALLY_SKIPPED
+                                ExecutingSwipeActionRow(
+                                    enabled = dateEditable,
+                                    isCompleted = false,
+                                    isSkipped = habitSkipped,
+                                    shape = RoundedCornerShape(8.dp),
+                                    liteMode = liteMode,
+                                    reduceMotion = reduceMotion,
+                                    onSwipeComplete = {
+                                        if (phase4Actions != null) {
+                                            phase4Actions.swipeCompleteHabit(habit, iso)
+                                        } else {
+                                            onToggleHabitOnDate(habit, day)
+                                        }
+                                    },
+                                    onSwipeSkip = if (phase4Actions != null) {
+                                        { phase4Actions.swipeSkipHabit(habit, iso) }
+                                    } else null
                                 ) {
-                                    if (dateEditable) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(19.dp)
-                                                .clip(CircleShape)
-                                                .border(1.6.dp, style.inkMuted.copy(alpha = 0.65f), CircleShape)
-                                                .clickable { onToggleHabitOnDate(habit, day) }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable { onOpenHabitDetail(habit.id) }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        if (dateEditable) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(19.dp)
+                                                    .clip(CircleShape)
+                                                    .border(1.6.dp, style.inkMuted.copy(alpha = 0.65f), CircleShape)
+                                                    .clickable { onToggleHabitOnDate(habit, day) }
+                                            )
+                                        }
+                                        Text(
+                                            text = if (habitSkipped) "${habit.name} · Skipped" else habit.name,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (habitSkipped) style.inkMuted else style.inkPrimary,
+                                            textDecoration = if (habitSkipped) TextDecoration.LineThrough else null,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Outlined.ChevronRight,
+                                            contentDescription = null,
+                                            tint = style.inkMuted,
+                                            modifier = Modifier.size(15.dp)
                                         )
                                     }
-                                    Text(
-                                        text = habit.name,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = style.inkPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Outlined.ChevronRight,
-                                        contentDescription = null,
-                                        tint = style.inkMuted,
-                                        modifier = Modifier.size(15.dp)
-                                    )
                                 }
                             }
 
                             activeTasks.forEach { task ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 34.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .then(
-                                            if (dateEditable) Modifier.clickable { onToggleTask(task) }
-                                            else Modifier
-                                        )
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                val taskSkipped = "${task.id}|${task.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                                ExecutingSwipeActionRow(
+                                    enabled = dateEditable,
+                                    isCompleted = false,
+                                    isSkipped = taskSkipped,
+                                    shape = RoundedCornerShape(8.dp),
+                                    liteMode = liteMode,
+                                    reduceMotion = reduceMotion,
+                                    onSwipeComplete = {
+                                        if (phase4Actions != null) {
+                                            phase4Actions.swipeCompleteTask(task)
+                                        } else {
+                                            onToggleTask(task)
+                                        }
+                                    },
+                                    onSwipeSkip = if (phase4Actions != null) {
+                                        { phase4Actions.swipeSkipTask(task) }
+                                    } else null
                                 ) {
-                                    if (dateEditable) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(19.dp)
-                                                .clip(CircleShape)
-                                                .border(1.6.dp, style.accent.copy(alpha = 0.72f), CircleShape)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 34.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .then(
+                                                if (dateEditable) Modifier.clickable { onToggleTask(task) }
+                                                else Modifier
+                                            )
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ) {
+                                        if (dateEditable) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(19.dp)
+                                                    .clip(CircleShape)
+                                                    .border(1.6.dp, style.accent.copy(alpha = 0.72f), CircleShape)
+                                            )
+                                        }
+                                        Text(
+                                            text = if (taskSkipped) "${task.title} · Skipped" else task.title,
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = if (taskSkipped) style.inkMuted else style.inkPrimary,
+                                            textDecoration = if (taskSkipped) TextDecoration.LineThrough else null,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Outlined.ChevronRight,
+                                            contentDescription = null,
+                                            tint = style.inkMuted,
+                                            modifier = Modifier.size(15.dp)
                                         )
                                     }
-                                    Text(
-                                        text = task.title,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = style.inkPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Outlined.ChevronRight,
-                                        contentDescription = null,
-                                        tint = style.inkMuted,
-                                        modifier = Modifier.size(15.dp)
-                                    )
                                 }
                             }
                         }
@@ -824,6 +883,9 @@ fun LazyListScope.universalCompactTimelineItems(
                         }
 
                         if (completedExpanded) {
+                            val phase4Actions = LocalPhase4Actions.current
+                            val reduceMotion = ExecutingTheme.reduceMotion
+                            val liteMode = LocalAppSettings.current.liteMode
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -834,79 +896,227 @@ fun LazyListScope.universalCompactTimelineItems(
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 doneHabits.forEach { habit ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 32.dp)
-                                            .then(
-                                                if (dateEditable) Modifier.clickable { onToggleHabitOnDate(habit, day) }
-                                                else Modifier
-                                            )
-                                            .padding(vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ExecutingSwipeActionRow(
+                                        enabled = dateEditable && phase4Actions != null,
+                                        isCompleted = true,
+                                        isSkipped = false,
+                                        shape = RoundedCornerShape(8.dp),
+                                        liteMode = liteMode,
+                                        reduceMotion = reduceMotion,
+                                        onSwipeSkip = {
+                                            phase4Actions?.swipeSkipHabit?.invoke(habit, iso)
+                                        }
                                     ) {
-                                        Box(
+                                        Row(
                                             modifier = Modifier
-                                                .size(18.dp)
-                                                .clip(CircleShape)
-                                                .background(style.accent.copy(alpha = 0.22f)),
-                                            contentAlignment = Alignment.Center
+                                                .fillMaxWidth()
+                                                .heightIn(min = 32.dp)
+                                                .then(
+                                                    if (dateEditable) Modifier.clickable { onToggleHabitOnDate(habit, day) }
+                                                    else Modifier
+                                                )
+                                                .padding(vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(9.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = null,
-                                                tint = style.accent,
-                                                modifier = Modifier.size(12.dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clip(CircleShape)
+                                                    .background(style.accent.copy(alpha = 0.22f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Check,
+                                                    contentDescription = null,
+                                                    tint = style.accent,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = habit.name,
+                                                fontSize = 13.sp,
+                                                color = style.inkMuted,
+                                                textDecoration = TextDecoration.LineThrough,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
-                                        Text(
-                                            text = habit.name,
-                                            fontSize = 13.sp,
-                                            color = style.inkMuted,
-                                            textDecoration = TextDecoration.LineThrough,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
                                     }
                                 }
                                 doneTasks.forEach { task ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 32.dp)
-                                            .then(
-                                                if (dateEditable) Modifier.clickable { onToggleTask(task) }
-                                                else Modifier
-                                            )
-                                            .padding(vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                    ExecutingSwipeActionRow(
+                                        enabled = dateEditable && phase4Actions != null,
+                                        isCompleted = true,
+                                        isSkipped = false,
+                                        shape = RoundedCornerShape(8.dp),
+                                        liteMode = liteMode,
+                                        reduceMotion = reduceMotion,
+                                        onSwipeSkip = {
+                                            phase4Actions?.swipeSkipTask?.invoke(task)
+                                        }
                                     ) {
-                                        Box(
+                                        Row(
                                             modifier = Modifier
-                                                .size(18.dp)
-                                                .clip(CircleShape)
-                                                .background(style.accent.copy(alpha = 0.22f)),
-                                            contentAlignment = Alignment.Center
+                                                .fillMaxWidth()
+                                                .heightIn(min = 32.dp)
+                                                .then(
+                                                    if (dateEditable) Modifier.clickable { onToggleTask(task) }
+                                                    else Modifier
+                                                )
+                                                .padding(vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(9.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = null,
-                                                tint = style.accent,
-                                                modifier = Modifier.size(12.dp)
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(18.dp)
+                                                    .clip(CircleShape)
+                                                    .background(style.accent.copy(alpha = 0.22f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Check,
+                                                    contentDescription = null,
+                                                    tint = style.accent,
+                                                    modifier = Modifier.size(12.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = task.title,
+                                                fontSize = 13.sp,
+                                                color = style.inkMuted,
+                                                textDecoration = TextDecoration.LineThrough,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
-                                        Text(
-                                            text = task.title,
-                                            fontSize = 13.sp,
-                                            color = style.inkMuted,
-                                            textDecoration = TextDecoration.LineThrough,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (dayExpanded && skippedCount > 0) {
+                        var skippedExpanded by rememberSaveable(iso) { mutableStateOf(false) }
+                        val reduceMotion = ExecutingTheme.reduceMotion
+                        val liteMode = LocalAppSettings.current.liteMode
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { skippedExpanded = !skippedExpanded }
+                                .padding(horizontal = 2.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (skippedExpanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = style.inkMuted,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Skipped  $skippedCount",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = style.inkMuted
+                            )
+                        }
+                        if (skippedExpanded) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(style.cardBg.copy(alpha = if (style.isLite) 0.9f else 0.7f))
+                                    .border(1.dp, style.cardBorder, RoundedCornerShape(12.dp))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                skippedHabits.forEach { habit ->
+                                    ExecutingSwipeActionRow(
+                                        enabled = dateEditable && phase4Actions != null,
+                                        isCompleted = false,
+                                        isSkipped = true,
+                                        shape = RoundedCornerShape(8.dp),
+                                        liteMode = liteMode,
+                                        reduceMotion = reduceMotion,
+                                        onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, iso) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 32.dp)
+                                                .clickable { onOpenHabitDetail(habit.id) }
+                                                .padding(vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = habit.name,
+                                                fontSize = 13.sp,
+                                                color = style.inkMuted,
+                                                textDecoration = TextDecoration.LineThrough,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (dateEditable && phase4Actions != null) {
+                                                Text(
+                                                    text = "Restore",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = style.accent,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .clickable { phase4Actions.unskipHabit(habit, iso) }
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                skippedTasks.forEach { task ->
+                                    ExecutingSwipeActionRow(
+                                        enabled = dateEditable && phase4Actions != null,
+                                        isCompleted = false,
+                                        isSkipped = true,
+                                        shape = RoundedCornerShape(8.dp),
+                                        liteMode = liteMode,
+                                        reduceMotion = reduceMotion,
+                                        onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .heightIn(min = 32.dp)
+                                                .padding(vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = task.title,
+                                                fontSize = 13.sp,
+                                                color = style.inkMuted,
+                                                textDecoration = TextDecoration.LineThrough,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (dateEditable && phase4Actions != null) {
+                                                Text(
+                                                    text = "Restore",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = style.accent,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .clickable { phase4Actions.unskipTask(task) }
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

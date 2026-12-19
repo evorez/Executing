@@ -422,6 +422,12 @@ class ToggleTaskWidgetAction : ActionCallback {
             val task = db.taskDao().getTask(taskId) ?: return@withLock
             val outcome = ExecutingRepository(db).toggleTaskGuarded(task, highest)
             if (outcome.allowed) {
+                if (!task.isCompleted) {
+                    val skipKey = "${task.id}|${task.dateIso}"
+                    if (skipKey in snapshot.skippedTaskKeys) {
+                        prefs.update { it.copy(skippedTaskKeys = it.skippedTaskKeys - skipKey) }
+                    }
+                }
                 prefs.recordObservedDateIfHigher(task.dateIso)
             } else {
                 showWidgetFeedbackToast(context, blockReasonFeedback(outcome.reason))
@@ -583,6 +589,8 @@ private data class UniversalGlanceSnapshot(
     val scheduledToday: List<HabitEntity>,
     val activeHabits: List<HabitEntity>,
     val completedIds: Set<Long>,
+    val skippedHabitIds: Set<Long> = emptySet(),
+    val skippedTaskKeys: Set<String> = emptySet(),
     val logsByHabitToday: Map<Long, Double>,
     val allLogsByDate: Map<String, Map<Long, HabitLogEntity>>,
     val todayTasks: List<TaskEntity>,
@@ -697,6 +705,9 @@ private suspend fun loadUniversalGlanceSnapshot(
     val completedIds = scheduledToday.filter {
         HabitScheduleEngine.resolveDayState(it, today, todayLogsMap[it.id], today) == HabitDayState.COMPLETED
     }.map { it.id }.toSet()
+    val skippedHabitIds = scheduledToday.filter {
+        HabitScheduleEngine.resolveDayState(it, today, todayLogsMap[it.id], today) == HabitDayState.INTENTIONALLY_SKIPPED
+    }.map { it.id }.toSet()
     val completionPct = if (scheduledToday.isEmpty()) 0 else ((completedIds.size * 100f) / scheduledToday.size).roundToInt()
 
     val logsByHabit = allLogs.groupBy { it.habitId }
@@ -782,6 +793,8 @@ private suspend fun loadUniversalGlanceSnapshot(
         scheduledToday = scheduledToday,
         activeHabits = activeHabits,
         completedIds = completedIds,
+        skippedHabitIds = skippedHabitIds,
+        skippedTaskKeys = prefs.skippedTaskKeys,
         logsByHabitToday = todayLogsMap.mapValues { it.value.recordedValue ?: 0.0 },
         allLogsByDate = logsByDate,
         todayTasks = allTasksToday,
@@ -1462,21 +1475,23 @@ private fun GlanceChecklistContent(
 ) {
     val openTasksIntent = deepLinkIntent(context, "tasks")
     val addTaskIntent = deepLinkIntent(context, "add_task")
+    val activeWidgetHabits = s.scheduledToday.filter { it.id !in s.skippedHabitIds }
     val orderedHabits = when (dataSource) {
         LauncherWidgetDataSource.TOP_THREE ->
-            s.scheduledToday.filter { it.isTopThree }.ifEmpty { s.scheduledToday }
+            activeWidgetHabits.filter { it.isTopThree }.ifEmpty { activeWidgetHabits }
         LauncherWidgetDataSource.TIMED ->
-            s.scheduledToday.filter { it.startTimeMinutes != null }.sortedBy { it.startTimeMinutes }
+            activeWidgetHabits.filter { it.startTimeMinutes != null }.sortedBy { it.startTimeMinutes }
         LauncherWidgetDataSource.PENDING_FIRST ->
-            s.scheduledToday.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree })
+            activeWidgetHabits.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree })
         LauncherWidgetDataSource.ALL ->
-            s.scheduledToday.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree }.thenBy { it.sortOrder })
+            activeWidgetHabits.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree }.thenBy { it.sortOrder })
     }
-    val orderedTasks = s.todayTasks.sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenByDescending { it.isTopThree })
+    val activeWidgetTasks = s.todayTasks.filter { "${it.id}|${it.dateIso}" !in s.skippedTaskKeys }
+    val orderedTasks = activeWidgetTasks.sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenByDescending { it.isTopThree })
 
     if (hideDetails) {
-        val pendingCount = (s.scheduledToday.size - s.completedIds.size).coerceAtLeast(0) +
-            s.todayTasks.count { !it.isCompleted }
+        val pendingCount = (activeWidgetHabits.size - s.completedIds.size).coerceAtLeast(0) +
+            activeWidgetTasks.count { !it.isCompleted }
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
@@ -1890,8 +1905,8 @@ private fun GlanceDailyProgressContent(
         sizePx = 152,
         centerText = "${s.completionPct}%"
     )
-    val nextAction = s.scheduledToday.firstOrNull { it.id !in s.completedIds }?.name
-        ?: s.todayTasks.firstOrNull { !it.isCompleted }?.title
+    val nextAction = s.scheduledToday.firstOrNull { it.id !in s.completedIds && it.id !in s.skippedHabitIds }?.name
+        ?: s.todayTasks.firstOrNull { !it.isCompleted && "${it.id}|${it.dateIso}" !in s.skippedTaskKeys }?.title
         ?: "All scheduled items complete"
 
     when (sizeTier) {
@@ -2285,7 +2300,8 @@ private fun GlanceRankRewardsContent(
     val emblemBmp = LauncherWidgetVisualRenderer.renderRankEmblemBitmap(
         rank = rank,
         showMaxAura = s.prefs.maxAuraEnabled && !palette.liteMode,
-        sizePx = 128
+        sizePx = 128,
+        context = context
     )
 
     Row(
@@ -2445,7 +2461,9 @@ private fun GlanceScheduleAgendaContent(
     val nowMin = LocalTime.now().hour * 60 + LocalTime.now().minute
 
     if (hideDetails) {
-        val totalCount = s.todayBlocks.size + s.scheduledToday.count { it.startTimeMinutes != null } + s.todayTasks.size
+        val activeCount = s.todayBlocks.size +
+            s.scheduledToday.count { it.startTimeMinutes != null && it.id !in s.skippedHabitIds } +
+            s.todayTasks.count { "${it.id}|${it.dateIso}" !in s.skippedTaskKeys }
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
@@ -2456,7 +2474,7 @@ private fun GlanceScheduleAgendaContent(
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
-                text = "$totalCount scheduled items today • Tap to view",
+                text = "$activeCount scheduled items today • Tap to view",
                 style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 12.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1
             )
@@ -2468,7 +2486,7 @@ private fun GlanceScheduleAgendaContent(
     val rows = buildList {
         if (remindersOnly) {
             s.scheduledToday
-                .filter { it.reminderEnabled && it.reminderTimeMinutes != null && it.id !in s.completedIds }
+                .filter { it.reminderEnabled && it.reminderTimeMinutes != null && it.id !in s.completedIds && it.id !in s.skippedHabitIds }
                 .sortedBy { it.reminderTimeMinutes }
                 .forEach { h ->
                     val rm = h.reminderTimeMinutes ?: 0
@@ -2478,7 +2496,7 @@ private fun GlanceScheduleAgendaContent(
             s.todayBlocks.forEach { b ->
                 add(AgendaRow(formatTime12Hour(b.startMinutes), b.title, b.isCompleted, b.startMinutes, s.todayIso))
             }
-            s.scheduledToday.filter { it.startTimeMinutes != null }.forEach { h ->
+            s.scheduledToday.filter { it.startTimeMinutes != null && it.id !in s.skippedHabitIds }.forEach { h ->
                 val sm = h.startTimeMinutes ?: 0
                 add(AgendaRow(formatTime12Hour(sm), h.name, h.id in s.completedIds, sm, s.todayIso))
             }

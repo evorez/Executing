@@ -1018,6 +1018,7 @@ fun UniversalWidgetBoardSection(
                                                     tokens = cardTokens,
                                                     data = data,
                                                     metrics = metrics,
+                                                    swipeEnabled = !effectiveEditMode,
                                                     onToggleHabitToday = onToggleHabitToday,
                                                     onToggleTask = onToggleTask,
                                                     onOpenHabitDetail = onOpenHabitDetail,
@@ -1543,6 +1544,7 @@ internal fun UniversalWidgetContent(
     tokens: WidgetSurfaceTokens,
     data: UniversalWidgetBoardData,
     metrics: ComputedBoardMetrics,
+    swipeEnabled: Boolean = false,
     onToggleHabitToday: (HabitEntity) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
@@ -1570,6 +1572,7 @@ internal fun UniversalWidgetContent(
             compact = compact,
             expandedTall = expandedTall,
             showTitle = showTitle,
+            swipeEnabled = swipeEnabled,
             onToggleHabitToday = onToggleHabitToday,
             onToggleTask = onToggleTask,
             onOpenHabitDetail = onOpenHabitDetail,
@@ -1588,6 +1591,7 @@ internal fun UniversalWidgetContent(
             compact = compact,
             expandedTall = expandedTall,
             showTitle = showTitle,
+            swipeEnabled = swipeEnabled,
             onToggleHabitToday = onToggleHabitToday,
             onToggleTask = onToggleTask,
             onOpenHabitDetail = onOpenHabitDetail,
@@ -1663,6 +1667,7 @@ private fun UniversalWidgetAuraContent(
     compact: Boolean,
     expandedTall: Boolean,
     showTitle: Boolean,
+    swipeEnabled: Boolean,
     onToggleHabitToday: (HabitEntity) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
@@ -1822,51 +1827,75 @@ private fun UniversalWidgetAuraContent(
                         color = tokens.inkSecondary
                     )
                 } else {
+                    val phase4Actions = `in`.evorez.executing.ui.components.LocalPhase4Actions.current
+                    val reduceMotion = ExecutingTheme.reduceMotion
+                    val todayIso = metrics.today.toString()
                     priorityHabits.take(limit).forEach { habit ->
-                        val done = HabitScheduleEngine.resolveDayState(
+                        val dayState = HabitScheduleEngine.resolveDayState(
                             habit,
                             metrics.today,
                             metrics.todayLogsMap[habit.id],
                             metrics.today
-                        ) == HabitDayState.COMPLETED
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onOpenHabitDetail(habit.id) }
-                                .padding(vertical = 3.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        )
+                        val done = dayState == HabitDayState.COMPLETED
+                        val skipped = dayState == HabitDayState.INTENTIONALLY_SKIPPED
+                        `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                            enabled = swipeEnabled,
+                            isCompleted = done,
+                            isSkipped = skipped,
+                            shape = RoundedCornerShape(10.dp),
+                            liteMode = data.settings.liteMode,
+                            reduceMotion = reduceMotion,
+                            onSwipeComplete = {
+                                if (phase4Actions != null) {
+                                    phase4Actions.swipeCompleteHabit(habit, todayIso)
+                                } else {
+                                    onToggleHabitToday(habit)
+                                }
+                            },
+                            onSwipeSkip = if (phase4Actions != null) {
+                                { phase4Actions.swipeSkipHabit(habit, todayIso) }
+                            } else null
                         ) {
-                            Text(
-                                text = habit.name,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    textDecoration = if (done) TextDecoration.LineThrough else null
-                                ),
-                                color = if (done) tokens.inkMuted else tokens.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (renderEdition == AppEdition.MOCHI) {
-                                MochiClayCheckmark(
-                                    checked = done,
-                                    size = 22.dp,
-                                    onClick = { onToggleHabitToday(habit) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onOpenHabitDetail(habit.id) }
+                                    .padding(vertical = 3.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (skipped) "${habit.name} · Skipped" else habit.name,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        textDecoration = if (done || skipped) TextDecoration.LineThrough else null
+                                    ),
+                                    color = if (done || skipped) tokens.inkMuted else tokens.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(if (done) tokens.accent else Color.Transparent)
-                                        .border(1.5.dp, if (done) tokens.accent else tokens.inkMuted.copy(alpha = 0.5f), RoundedCornerShape(7.dp))
-                                        .clickable { onToggleHabitToday(habit) },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (done) {
-                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                if (renderEdition == AppEdition.MOCHI) {
+                                    MochiClayCheckmark(
+                                        checked = done,
+                                        size = 22.dp,
+                                        onClick = { onToggleHabitToday(habit) }
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(if (done) tokens.accent else Color.Transparent)
+                                            .border(1.5.dp, if (done) tokens.accent else tokens.inkMuted.copy(alpha = 0.5f), RoundedCornerShape(7.dp))
+                                            .clickable { onToggleHabitToday(habit) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (done) {
+                                            Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                        }
                                     }
                                 }
                             }
@@ -1978,6 +2007,7 @@ private fun UniversalWidgetAuraTimelineContent(
     compact: Boolean,
     expandedTall: Boolean,
     showTitle: Boolean,
+    swipeEnabled: Boolean,
     onToggleHabitToday: (HabitEntity) -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
@@ -2048,7 +2078,8 @@ private fun UniversalWidgetAuraTimelineContent(
                         HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], metrics.today) == HabitDayState.COMPLETED
                     }
                     val activeList = sched.filter {
-                        HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], metrics.today) != HabitDayState.COMPLETED
+                        val st = HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], metrics.today)
+                        st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                     }
                     val doneList = sched.filter {
                         HabitScheduleEngine.resolveDayState(it, day, dayLogs[it.id], metrics.today) == HabitDayState.COMPLETED
@@ -2115,34 +2146,59 @@ private fun UniversalWidgetAuraTimelineContent(
                                 }
                             }
 
+                            val phase4Actions = `in`.evorez.executing.ui.components.LocalPhase4Actions.current
+                            val reduceMotion = ExecutingTheme.reduceMotion
                             activeList.take(if (compact) 1 else 2).forEach { habit ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(tokens.trackBg.copy(alpha = 0.55f))
-                                        .clickable { onOpenHabitDetail(habit.id) }
-                                        .padding(horizontal = 9.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                val habitSkipped = dayLogs[habit.id]?.state == HabitDayState.INTENTIONALLY_SKIPPED
+                                `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                    enabled = swipeEnabled && dateEditable,
+                                    isCompleted = false,
+                                    isSkipped = habitSkipped,
+                                    shape = RoundedCornerShape(10.dp),
+                                    liteMode = data.settings.liteMode,
+                                    reduceMotion = reduceMotion,
+                                    onSwipeComplete = {
+                                        if (phase4Actions != null) {
+                                            phase4Actions.swipeCompleteHabit(habit, iso)
+                                        } else {
+                                            onToggleHabitToday(habit)
+                                        }
+                                    },
+                                    onSwipeSkip = if (phase4Actions != null) {
+                                        { phase4Actions.swipeSkipHabit(habit, iso) }
+                                    } else null
                                 ) {
-                                    if (dateEditable) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(17.dp)
-                                                .clip(CircleShape)
-                                                .border(1.4.dp, tokens.inkMuted.copy(alpha = 0.65f), CircleShape)
-                                                .clickable { onToggleHabitToday(habit) }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(tokens.trackBg.copy(alpha = 0.55f))
+                                            .clickable { onOpenHabitDetail(habit.id) }
+                                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        if (dateEditable) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(17.dp)
+                                                    .clip(CircleShape)
+                                                    .border(1.4.dp, tokens.inkMuted.copy(alpha = 0.65f), CircleShape)
+                                                    .clickable { onToggleHabitToday(habit) }
+                                            )
+                                        }
+                                        Text(
+                                            text = if (habitSkipped) "${habit.name} · Skipped" else habit.name,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontWeight = FontWeight.Medium,
+                                                textDecoration = if (habitSkipped) TextDecoration.LineThrough else null
+                                            ),
+                                            color = if (habitSkipped) tokens.inkMuted else tokens.inkPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
                                     }
-                                    Text(
-                                        text = habit.name,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                        color = tokens.inkPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
                                 }
                             }
 

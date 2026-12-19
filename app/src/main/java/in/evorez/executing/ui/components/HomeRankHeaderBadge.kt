@@ -161,16 +161,17 @@ fun HomeRankHeaderBadge(
                     }
             ) {
                 Box(
-                    modifier = Modifier.padding(5.dp),
+                    modifier = Modifier.padding(4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     DisciplineRankBadge(
                         rank = model.displayRank,
-                        size = 28.dp,
+                        size = 38.dp,
                         unlocked = !model.isUnranked,
                         liteMode = liteMode,
                         reduceMotion = reduceMotion,
-                        showMaxAuraEffect = model.hasMaxAuraHolder && model.displayRank.hasExclusiveAura
+                        showMaxAuraEffect = model.hasMaxAuraHolder && model.displayRank.hasExclusiveAura,
+                        showLockIndicator = false
                     )
                 }
             }
@@ -299,11 +300,12 @@ fun ProfileFeaturedBadgeStrip(
         ) {
             DisciplineRankBadge(
                 rank = displayRank,
-                size = 38.dp,
+                size = 44.dp,
                 unlocked = displayRank != DisciplineRank.UNRANKED,
                 liteMode = liteMode,
                 reduceMotion = reduceMotion,
-                showMaxAuraEffect = maxAuraActive && (displayRank.hasExclusiveAura || highestRank.hasExclusiveAura)
+                showMaxAuraEffect = maxAuraActive && (displayRank.hasExclusiveAura || highestRank.hasExclusiveAura),
+                showLockIndicator = false
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(

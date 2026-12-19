@@ -60,9 +60,12 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.theme.LocalAppSettings
 import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -80,6 +83,8 @@ fun RoutinesScreen(
 ) {
     val colors = ExecutingTheme.colors
     val reducedMotion = ExecutingTheme.reduceMotion
+    val liteMode = LocalAppSettings.current.liteMode
+    val phase4Actions = LocalPhase4Actions.current
     val bottomClearance = LocalExecutingBottomClearance.current
     val today = rememberCurrentLocalDate()
     val todayIso = remember(today) { today.toString() }
@@ -167,34 +172,61 @@ fun RoutinesScreen(
                                 if (idx > 0) {
                                     ExecutingHairlineDivider(indentStart = 28.dp, modifier = Modifier.padding(vertical = 4.dp))
                                 }
-                                val completed = logsTodayByHabit[h.id]?.state == HabitDayState.COMPLETED
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { onToggleHabit(h) }
-                                        .padding(vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                val logState = logsTodayByHabit[h.id]?.state
+                                val completed = logState == HabitDayState.COMPLETED
+                                val skipped = logState == HabitDayState.INTENTIONALLY_SKIPPED
+                                ExecutingSwipeActionRow(
+                                    enabled = true,
+                                    isCompleted = completed,
+                                    isSkipped = skipped,
+                                    shape = RoundedCornerShape(10.dp),
+                                    liteMode = liteMode,
+                                    reduceMotion = reducedMotion,
+                                    onSwipeComplete = {
+                                        if (phase4Actions != null) {
+                                            phase4Actions.swipeCompleteHabit(h, todayIso)
+                                        } else if (!completed) {
+                                            onToggleHabit(h)
+                                        }
+                                    },
+                                    onSwipeSkip = if (phase4Actions != null) {
+                                        { phase4Actions.swipeSkipHabit(h, todayIso) }
+                                    } else {
+                                        null
+                                    }
                                 ) {
-                                    Text(
-                                        text = "0${idx + 1}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.textTertiary,
-                                        modifier = Modifier.width(24.dp)
-                                    )
-                                    Icon(
-                                        Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        tint = if (completed) colors.success else colors.textTertiary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        h.name,
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            textDecoration = if (completed) TextDecoration.LineThrough else TextDecoration.None
-                                        ),
-                                        color = if (completed) colors.textTertiary else colors.textPrimary
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onToggleHabit(h) }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "0${idx + 1}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                            color = colors.textTertiary,
+                                            modifier = Modifier.width(24.dp)
+                                        )
+                                        Icon(
+                                            Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = when {
+                                                completed -> colors.success
+                                                skipped -> colors.skipped
+                                                else -> colors.textTertiary
+                                            },
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            if (skipped) "${h.name} · Skipped" else h.name,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                textDecoration = if (completed || skipped) TextDecoration.LineThrough else TextDecoration.None
+                                            ),
+                                            color = if (completed || skipped) colors.textTertiary else colors.textPrimary
+                                        )
+                                    }
                                 }
                             }
                         }

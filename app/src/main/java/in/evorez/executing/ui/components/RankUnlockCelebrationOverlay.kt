@@ -243,7 +243,7 @@ fun RankUnlockCelebrationOverlay(
 
                         // Badge showcase + non-continuous burst
                         Box(
-                            modifier = Modifier.size(134.dp),
+                            modifier = Modifier.size(164.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             if (!liteMode && !reducedMotion && burstProgress.value in 0.01f..0.98f) {
@@ -277,7 +277,7 @@ fun RankUnlockCelebrationOverlay(
                             ) {
                                 DisciplineRankBadge(
                                     rank = rank,
-                                    size = 94.dp,
+                                    size = 136.dp,
                                     unlocked = true,
                                     liteMode = liteMode,
                                     reduceMotion = reducedMotion,

@@ -1179,6 +1179,7 @@ private fun AuraHabitsTab(
 
         val showJournalPreviews = ExecutingTheme.settings.canShowJournalPreviews()
         var auraCompletedExpanded by rememberSaveable { mutableStateOf(false) }
+        var auraSkippedExpanded by rememberSaveable { mutableStateOf(false) }
 
         LazyColumn(
             state = habitsListState,
@@ -1336,10 +1337,14 @@ private fun AuraHabitsTab(
                 val selectedIso = selectedDate.toString()
                 val selDayLogs = logsByDateAndHabit[selectedIso].orEmpty()
                 val pendingAuraHabits = filteredHabits.filter { h ->
-                    HabitScheduleEngine.resolveDayState(h, selectedDate, selDayLogs[h.id], today) != HabitDayState.COMPLETED
+                    val st = HabitScheduleEngine.resolveDayState(h, selectedDate, selDayLogs[h.id], today)
+                    st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                 }
                 val completedAuraHabits = filteredHabits.filter { h ->
                     HabitScheduleEngine.resolveDayState(h, selectedDate, selDayLogs[h.id], today) == HabitDayState.COMPLETED
+                }
+                val skippedAuraHabits = filteredHabits.filter { h ->
+                    HabitScheduleEngine.resolveDayState(h, selectedDate, selDayLogs[h.id], today) == HabitDayState.INTENTIONALLY_SKIPPED
                 }
 
                 items(pendingAuraHabits, key = { "aura_pending_${it.id}" }) { habit ->
@@ -1394,6 +1399,46 @@ private fun AuraHabitsTab(
                         }
                     }
                 }
+
+                if (skippedAuraHabits.isNotEmpty()) {
+                    item(key = "aura_skipped_header") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { auraSkippedExpanded = !auraSkippedExpanded }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Skipped (${skippedAuraHabits.size})",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkSecondary
+                            )
+                            Icon(
+                                imageVector = if (auraSkippedExpanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                    if (auraSkippedExpanded) {
+                        items(skippedAuraHabits, key = { "aura_skipped_${it.id}" }) { habit ->
+                            AuraHabitMatrixCard(
+                                habit = habit,
+                                selectedDate = selectedDate,
+                                today = today,
+                                matrixDays = matrixDays,
+                                logsByDateAndHabit = logsByDateAndHabit,
+                                onOpenHabitDetail = onOpenHabitDetail,
+                                onLongPressHabit = onLongPressHabit,
+                                onToggleHabitOnDate = onToggleHabitOnDate
+                            )
+                        }
+                    }
+                }
             }
         }
         }
@@ -1413,8 +1458,15 @@ private fun AuraHabitMatrixCard(
     onToggleHabitOnDate: (HabitEntity, LocalDate) -> Unit
 ) {
     val palette = LocalAuraColors.current
+    val phase4Actions = LocalPhase4Actions.current
+    val appSettings = ExecutingTheme.settings
+    val reduceMotion = ExecutingTheme.reduceMotion
     val selectedIso = selectedDate.toString()
     val selectedLog = logsByDateAndHabit[selectedIso]?.get(habit.id)
+    val canCompleteSelected = HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today)
+    val selectedDayState = HabitScheduleEngine.resolveDayState(habit, selectedDate, selectedLog, today)
+    val isSelectedDone = selectedDayState == HabitDayState.COMPLETED
+    val isSelectedSkipped = selectedDayState == HabitDayState.INTENTIONALLY_SKIPPED
     val subtitle = remember(habit, selectedLog) {
         val sched = when (habit.scheduleType) {
             ScheduleType.DAILY -> "Daily"
@@ -1433,50 +1485,61 @@ private fun AuraHabitMatrixCard(
         }
     }
 
-    AuraCard(cornerRadius = 20.dp) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = { onOpenHabitDetail(habit.id) },
-                    onLongClick = { onLongPressHabit(habit) }
-                )
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+        enabled = canCompleteSelected && phase4Actions != null,
+        isCompleted = isSelectedDone,
+        isSkipped = isSelectedSkipped,
+        shape = RoundedCornerShape(20.dp),
+        liteMode = appSettings.liteMode,
+        reduceMotion = reduceMotion,
+        onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, selectedIso) },
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, selectedIso) }
+    ) {
+        AuraCard(cornerRadius = 20.dp) {
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(
+                        onClick = { onOpenHabitDetail(habit.id) },
+                        onLongClick = { onLongPressHabit(habit) }
+                    )
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.accentSoft),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = auraIconForHabit(habit),
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = habit.name,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp
-                        ),
-                        color = palette.inkPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.accentSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = auraIconForHabit(habit),
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (isSelectedSkipped) "${habit.name} · Skipped" else habit.name,
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                textDecoration = if (isSelectedDone || isSelectedSkipped) TextDecoration.LineThrough else null
+                            ),
+                            color = if (isSelectedDone || isSelectedSkipped) palette.inkMuted else palette.inkPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp),
                         color = palette.inkSecondary,
@@ -1596,6 +1659,7 @@ private fun AuraHabitMatrixCard(
                 }
             }
         }
+        }
     }
 }
 
@@ -1608,6 +1672,8 @@ private data class AuraTimelineItem(
     val startMinutes: Int,
     val endMinutes: Int,
     val isCompleted: Boolean,
+    val isSkipped: Boolean = false,
+    val habit: HabitEntity? = null,
     val tintKind: Int,
     val iconKey: String = "check",
     val onToggle: () -> Unit,
@@ -1673,13 +1739,17 @@ private fun AuraPlannerTab(
         val habitBlocks = HabitScheduleEngine.habitsForDate(allHabits, dayLogs, selectedDate)
             .mapIndexedNotNull { idx, h ->
                 val start = h.startTimeMinutes ?: h.reminderTimeMinutes ?: return@mapIndexedNotNull null
-                val done = HabitScheduleEngine.resolveDayState(h, selectedDate, dayLogs[h.id], today) == HabitDayState.COMPLETED
+                val dayState = HabitScheduleEngine.resolveDayState(h, selectedDate, dayLogs[h.id], today)
+                val done = dayState == HabitDayState.COMPLETED
+                val skipped = dayState == HabitDayState.INTENTIONALLY_SKIPPED
                 AuraTimelineItem(
                     id = "hab_${h.id}",
                     title = h.name,
                     startMinutes = start,
                     endMinutes = (start + 45).coerceAtMost(1439),
                     isCompleted = done,
+                    isSkipped = skipped,
+                    habit = h,
                     tintKind = (idx + 1) % 4,
                     iconKey = h.iconKey,
                     onToggle = { if (dateEditable) onToggleHabitOnDate(h, selectedDate) },
@@ -2066,63 +2136,83 @@ private fun AuraPlannerTab(
                                 Spacer(modifier = Modifier.width(10.dp))
 
                                 // Right frosted row content + circular check button
-                                AuraCard(
-                                    cornerRadius = 18.dp,
-                                    modifier = Modifier.weight(1f)
+                                val timelineHabit = item.habit
+                                val phase4Actions = LocalPhase4Actions.current
+                                val appSettings = ExecutingTheme.settings
+                                val reduceMotion = ExecutingTheme.reduceMotion
+                                `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                    modifier = Modifier.weight(1f),
+                                    enabled = canCompleteSelectedDate && timelineHabit != null && phase4Actions != null,
+                                    isCompleted = item.isCompleted,
+                                    isSkipped = item.isSkipped,
+                                    shape = RoundedCornerShape(18.dp),
+                                    liteMode = appSettings.liteMode,
+                                    reduceMotion = reduceMotion,
+                                    onSwipeComplete = {
+                                        timelineHabit?.let { phase4Actions?.swipeCompleteHabit?.invoke(it, selectedIso) }
+                                    },
+                                    onSwipeSkip = {
+                                        timelineHabit?.let { phase4Actions?.swipeSkipHabit?.invoke(it, selectedIso) }
+                                    }
                                 ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 13.dp, vertical = 11.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    AuraCard(
+                                        cornerRadius = 18.dp,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 13.dp, vertical = 11.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Text(
-                                                text = "${formatTime12Hour(item.startMinutes)} – ${formatTime12Hour(item.endMinutes)} · $durationLabel",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                color = palette.inkSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = item.title,
-                                                fontSize = 15.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = if (item.isCompleted) palette.inkMuted else palette.inkPrimary,
-                                                textDecoration = if (item.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                                                maxLines = 2,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-
-                                        if (canCompleteSelectedDate) {
-                                            Spacer(modifier = Modifier.width(8.dp))
-
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(26.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (item.isCompleted) palette.accent else palette.cardSoftBg)
-                                                    .border(
-                                                        width = if (item.isCompleted) 0.dp else 1.5.dp,
-                                                        color = if (item.isCompleted) Color.Transparent else palette.inkMuted.copy(alpha = 0.55f),
-                                                        shape = CircleShape
-                                                    )
-                                                    .clickable { item.onToggle() },
-                                                contentAlignment = Alignment.Center
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
                                             ) {
-                                                if (item.isCompleted) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.Check,
-                                                        contentDescription = "Done",
-                                                        tint = Color.White,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
+                                                Text(
+                                                    text = "${formatTime12Hour(item.startMinutes)} – ${formatTime12Hour(item.endMinutes)} · $durationLabel",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = palette.inkSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = if (item.isSkipped) "${item.title} · Skipped" else item.title,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (item.isCompleted || item.isSkipped) palette.inkMuted else palette.inkPrimary,
+                                                    textDecoration = if (item.isCompleted || item.isSkipped) TextDecoration.LineThrough else TextDecoration.None,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+
+                                            if (canCompleteSelectedDate) {
+                                                Spacer(modifier = Modifier.width(8.dp))
+
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(26.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (item.isCompleted) palette.accent else palette.cardSoftBg)
+                                                        .border(
+                                                            width = if (item.isCompleted) 0.dp else 1.5.dp,
+                                                            color = if (item.isCompleted) Color.Transparent else palette.inkMuted.copy(alpha = 0.55f),
+                                                            shape = CircleShape
+                                                        )
+                                                        .clickable { item.onToggle() },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (item.isCompleted) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Check,
+                                                            contentDescription = "Done",
+                                                            tint = Color.White,
+                                                            modifier = Modifier.size(14.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -2189,35 +2279,55 @@ private fun AuraPlannerTab(
 
                 if (dayTasks.isNotEmpty()) {
                     item {
+                        val phase4Actions = LocalPhase4Actions.current
+                        val appSettings = ExecutingTheme.settings
+                        val reduceMotion = ExecutingTheme.reduceMotion
                         AuraCard(cornerRadius = 20.dp) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Unscheduled Tasks", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.inkPrimary)
                                 dayTasks.forEach { task ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .then(
-                                                if (canCompleteSelectedDate) Modifier.clickable { onToggleTask(task) }
-                                                else Modifier
-                                            )
-                                            .padding(vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    val isSkipped = !task.isCompleted &&
+                                        "${task.id}|${task.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                                    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                        enabled = canCompleteSelectedDate && phase4Actions != null,
+                                        isCompleted = task.isCompleted,
+                                        isSkipped = isSkipped,
+                                        shape = RoundedCornerShape(10.dp),
+                                        liteMode = appSettings.liteMode,
+                                        reduceMotion = reduceMotion,
+                                        onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) },
+                                        onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) }
                                     ) {
-                                        if (canCompleteSelectedDate) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.CheckCircle,
-                                                contentDescription = null,
-                                                tint = if (task.isCompleted) palette.mintInk else palette.inkMuted,
-                                                modifier = Modifier.size(18.dp)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(
+                                                    if (canCompleteSelectedDate) Modifier.clickable { onToggleTask(task) }
+                                                    else Modifier
+                                                )
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            if (canCompleteSelectedDate) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = when {
+                                                        task.isCompleted -> palette.mintInk
+                                                        isSkipped -> palette.inkMuted
+                                                        else -> palette.inkMuted
+                                                    },
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = if (isSkipped) "${task.title} · Skipped" else task.title,
+                                                color = if (task.isCompleted || isSkipped) palette.inkMuted else palette.inkPrimary,
+                                                textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None,
+                                                fontSize = 14.sp
                                             )
                                         }
-                                        Text(
-                                            text = task.title,
-                                            color = if (task.isCompleted) palette.inkMuted else palette.inkPrimary,
-                                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                                            fontSize = 14.sp
-                                        )
                                     }
                                 }
                             }

@@ -904,7 +904,8 @@ private fun VertexHomeTab(
     }
     val remainingItems = remember(todayItems, todayLogs, selectedDate, today) {
         todayItems.filter {
-            HabitScheduleEngine.resolveDayState(it, selectedDate, todayLogs[it.id], today) != HabitDayState.COMPLETED
+            val st = HabitScheduleEngine.resolveDayState(it, selectedDate, todayLogs[it.id], today)
+            st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
         }
     }
 
@@ -1246,7 +1247,9 @@ private fun VertexHomeTab(
                                             onCheck = { if (canToggleSelectedDate) onCheckHabit(habit, selectedDateIso, false) },
                                             onClick = { onOpenHabitDetail(habit.id) },
                                             onEdit = { onEditHabit(habit) },
-                                            showDetails = false
+                                            showDetails = false,
+                                            canComplete = canToggleSelectedDate,
+                                            dateIso = selectedDateIso
                                         )
                                         if (idx < remainingItems.lastIndex) {
                                             HorizontalDivider(
@@ -1346,7 +1349,9 @@ private fun VertexHomeTab(
                                                 onCheck = { if (canToggleSelectedDate) onCheckHabit(habit, selectedDateIso, true) },
                                                 onClick = { onOpenHabitDetail(habit.id) },
                                                 onEdit = { onEditHabit(habit) },
-                                                showDetails = false
+                                                showDetails = false,
+                                                canComplete = canToggleSelectedDate,
+                                                dateIso = selectedDateIso
                                             )
                                             if (idx < completedItems.lastIndex) {
                                                 HorizontalDivider(
@@ -1398,10 +1403,15 @@ private fun VertexHabitRow(
     onDelete: (() -> Unit)? = null,
     showEditActions: Boolean = false,
     showDetails: Boolean = true,
-    canComplete: Boolean = true
+    canComplete: Boolean = true,
+    dateIso: String = LocalDate.now().toString()
 ) {
     val palette = LocalVertexColors.current
     val haptics = LocalExecutingHaptics.current
+    val phase4Actions = LocalPhase4Actions.current
+    val appSettings = ExecutingTheme.settings
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val isSkipped = log?.state == HabitDayState.INTENTIONALLY_SKIPPED
     var showLongPressMenu by remember { mutableStateOf(false) }
 
     if (showLongPressMenu && onDelete != null) {
@@ -1429,153 +1439,163 @@ private fun VertexHabitRow(
         }
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (onDelete != null) {
-                    Modifier.combinedClickable(
-                        onClick = onClick,
-                        onLongClick = {
-                            haptics.buttonPress()
-                            showLongPressMenu = true
-                        }
-                    )
-                } else {
-                    Modifier.clickable(onClick = onClick)
-                }
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+        enabled = canComplete && phase4Actions != null,
+        isCompleted = isCompleted,
+        isSkipped = isSkipped,
+        shape = RoundedCornerShape(14.dp),
+        liteMode = appSettings.liteMode,
+        reduceMotion = reduceMotion,
+        onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, dateIso) },
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) }
     ) {
-        VertexCategoryTile(
-            iconKey = habit.iconKey,
-            category = habit.category,
-            size = 40.dp,
-            habitName = habit.name
-        )
-
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(palette.cardBg)
+                .then(
+                    if (onDelete != null) {
+                        Modifier.combinedClickable(
+                            onClick = onClick,
+                            onLongClick = {
+                                haptics.buttonPress()
+                                showLongPressMenu = true
+                            }
+                        )
+                    } else {
+                        Modifier.clickable(onClick = onClick)
+                    }
+                )
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = habit.name,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    textDecoration = if (isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                ),
-                color = if (isCompleted) palette.inkMuted else palette.inkPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+            VertexCategoryTile(
+                iconKey = habit.iconKey,
+                category = habit.category,
+                size = 40.dp,
+                habitName = habit.name
             )
-            if (showDetails) {
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
                 Text(
-                    text = subLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkSecondary,
+                    text = if (isSkipped) "${habit.name} · Skipped" else habit.name,
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    color = if (isCompleted || isSkipped) palette.inkMuted else palette.inkPrimary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-        }
-
-        val p4 = LocalPhase4Actions.current
-        val appSettings = ExecutingTheme.settings
-        if (canComplete && !isCompleted && p4 != null &&
-            (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
-        ) {
-            val todayIso = LocalDate.now().toString()
-            HabitSmartQuickActionPill(
-                habit = habit,
-                log = log,
-                linkedTracker = null,
-                waterCupSizeMl = appSettings.waterCupSizeMl,
-                onToggleBoolean = onCheck,
-                onQuickIncrement = { delta ->
-                    p4.incrementHabitQuickly(habit, log?.dateIso ?: todayIso, delta)
-                },
-                onOpenQuickLog = {
-                    p4.openQuickLogForHabit(habit, log?.dateIso ?: todayIso)
-                },
-                onLaunchFocus = {
-                    p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
-                }
-            )
-        }
-
-        if (showDetails && streak > 0) {
-            Surface(
-                shape = RoundedCornerShape(99.dp),
-                color = palette.flameSoft
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LocalFireDepartment,
-                        contentDescription = null,
-                        tint = palette.flameOrange,
-                        modifier = Modifier.size(12.dp)
-                    )
+                if (showDetails) {
                     Text(
-                        text = "${streak}d",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = palette.flameOrange
+                        text = subLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = palette.inkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-        }
 
-        if (showEditActions) {
-            IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Edit",
-                    tint = palette.inkMuted,
-                    modifier = Modifier.size(16.dp)
+            if (canComplete && !isCompleted && phase4Actions != null &&
+                (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+            ) {
+                val todayIso = LocalDate.now().toString()
+                HabitSmartQuickActionPill(
+                    habit = habit,
+                    log = log,
+                    linkedTracker = null,
+                    waterCupSizeMl = appSettings.waterCupSizeMl,
+                    onToggleBoolean = onCheck,
+                    onQuickIncrement = { delta ->
+                        phase4Actions.incrementHabitQuickly(habit, log?.dateIso ?: todayIso, delta)
+                    },
+                    onOpenQuickLog = {
+                        phase4Actions.openQuickLogForHabit(habit, log?.dateIso ?: todayIso)
+                    },
+                    onLaunchFocus = {
+                        phase4Actions.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
+                    }
                 )
             }
 
-            if (onDelete != null) {
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+            if (showDetails && streak > 0) {
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = palette.flameSoft
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = palette.flameOrange,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "${streak}d",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = palette.flameOrange
+                        )
+                    }
+                }
+            }
+
+            if (showEditActions) {
+                IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
                     Icon(
-                        imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Delete",
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = "Edit",
                         tint = palette.inkMuted,
                         modifier = Modifier.size(16.dp)
                     )
                 }
-            }
-        }
 
-        if (canComplete) {
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(if (isCompleted) palette.accent else Color.Transparent)
-                    .border(
-                        width = 2.dp,
-                        color = if (isCompleted) palette.accent else palette.inkMuted.copy(alpha = 0.55f),
-                        shape = CircleShape
-                    )
-                    .clickable(onClick = onCheck),
-                contentAlignment = Alignment.Center
-            ) {
-                if (isCompleted) {
-                    Icon(
-                        imageVector = Icons.Outlined.Check,
-                        contentDescription = "Completed",
-                        tint = palette.onAccent,
-                        modifier = Modifier.size(16.dp)
-                    )
+                if (onDelete != null) {
+                    IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Outlined.DeleteOutline,
+                            contentDescription = "Delete",
+                            tint = palette.inkMuted,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            if (canComplete) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(if (isCompleted) palette.accent else Color.Transparent)
+                        .border(
+                            width = 2.dp,
+                            color = if (isCompleted) palette.accent else palette.inkMuted.copy(alpha = 0.55f),
+                            shape = CircleShape
+                        )
+                        .clickable(onClick = onCheck),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isCompleted) {
+                        Icon(
+                            imageVector = Icons.Outlined.Check,
+                            contentDescription = "Completed",
+                            tint = palette.onAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1662,10 +1682,16 @@ private fun VertexCalendarTab(
     val activeLogsForList = selectedDayLogs
     val activeDateIsoForList = selectedIso
     val remainingFilteredTasks = remember(filteredAllTasks, activeLogsForList) {
-        filteredAllTasks.filter { activeLogsForList[it.id]?.state != HabitDayState.COMPLETED }
+        filteredAllTasks.filter {
+            val st = activeLogsForList[it.id]?.state
+            st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
+        }
     }
     val completedFilteredTasks = remember(filteredAllTasks, activeLogsForList) {
         filteredAllTasks.filter { activeLogsForList[it.id]?.state == HabitDayState.COMPLETED }
+    }
+    val skippedFilteredTasks = remember(filteredAllTasks, activeLogsForList) {
+        filteredAllTasks.filter { activeLogsForList[it.id]?.state == HabitDayState.INTENTIONALLY_SKIPPED }
     }
 
     val currentOverallStreak = statsByHabit.values.maxOfOrNull { it.currentStreak } ?: 0
@@ -2090,7 +2116,8 @@ private fun VertexCalendarTab(
                                     onEdit = { onEditHabit(habit) },
                                     onDelete = { onDeleteHabit(habit.id) },
                                     showEditActions = manageTaskActions,
-                                    canComplete = HabitScheduleEngine.isCompletionAllowedForDateIso(activeDateIsoForList)
+                                    canComplete = HabitScheduleEngine.isCompletionAllowedForDateIso(activeDateIsoForList),
+                                    dateIso = activeDateIsoForList
                                 )
                                 if (idx < remainingFilteredTasks.lastIndex) {
                                     HorizontalDivider(
@@ -2147,9 +2174,71 @@ private fun VertexCalendarTab(
                                             onEdit = { onEditHabit(habit) },
                                             onDelete = { onDeleteHabit(habit.id) },
                                             showEditActions = manageTaskActions,
-                                            canComplete = HabitScheduleEngine.isCompletionAllowedForDateIso(activeDateIsoForList)
+                                            canComplete = HabitScheduleEngine.isCompletionAllowedForDateIso(activeDateIsoForList),
+                                            dateIso = activeDateIsoForList
                                         )
                                         if (idx < completedFilteredTasks.lastIndex) {
+                                            HorizontalDivider(
+                                                color = palette.cardBorder.copy(alpha = 0.55f),
+                                                modifier = Modifier.padding(horizontal = 16.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (skippedFilteredTasks.isNotEmpty()) {
+                item {
+                    var skippedTasksExpanded by rememberSaveable(activeDateIsoForList) { mutableStateOf(false) }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    haptics.buttonPress()
+                                    skippedTasksExpanded = !skippedTasksExpanded
+                                }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Skipped (${skippedFilteredTasks.size})",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = palette.inkSecondary
+                            )
+                            Icon(
+                                imageVector = if (skippedTasksExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        AnimatedVisibility(visible = skippedTasksExpanded) {
+                            VertexGlassCard {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    skippedFilteredTasks.forEachIndexed { idx, habit ->
+                                        val log = activeLogsForList[habit.id]
+                                        val streak = statsByHabit[habit.id]?.currentStreak ?: 0
+                                        VertexHabitRow(
+                                            habit = habit,
+                                            log = log,
+                                            streak = streak,
+                                            isCompleted = false,
+                                            onCheck = { onCheckHabit(habit, activeDateIsoForList, false) },
+                                            onClick = { onOpenHabitDetail(habit.id) },
+                                            onEdit = { onEditHabit(habit) },
+                                            onDelete = { onDeleteHabit(habit.id) },
+                                            showEditActions = manageTaskActions,
+                                            canComplete = HabitScheduleEngine.isCompletionAllowedForDateIso(activeDateIsoForList),
+                                            dateIso = activeDateIsoForList
+                                        )
+                                        if (idx < skippedFilteredTasks.lastIndex) {
                                             HorizontalDivider(
                                                 color = palette.cardBorder.copy(alpha = 0.55f),
                                                 modifier = Modifier.padding(horizontal = 16.dp)

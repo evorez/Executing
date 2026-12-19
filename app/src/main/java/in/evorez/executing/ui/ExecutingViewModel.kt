@@ -112,8 +112,13 @@ data class PendingUndoAction(
     val trackerOutcome: TrackerMutationOutcome? = null,
     val previousTask: TaskEntity? = null,
     val previousBlock: PlannerBlockEntity? = null,
-    val smartPasteSnapshots: List<HabitEntity>? = null
+    val smartPasteSnapshots: List<HabitEntity>? = null,
+    val skipKeyDeltaAdd: String? = null,
+    val skipKeyDeltaRemove: String? = null
 )
+
+fun taskSkipKey(taskId: Long, dateIso: String): String =
+    `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.formatKey(taskId, dateIso)
 
 class ExecutingViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as ExecutingApplication
@@ -331,6 +336,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
         viewModelScope.launch(Dispatchers.Default) {
             app.pendingRestoreRecovery.await()
+            reconcileSkippedTaskKeysWithLiveTasks()
             combine(
                 sharedAllHabitsFlow,
                 sharedAllLogsFlow,
@@ -565,6 +571,25 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun refreshWidgets(domain: WidgetRefreshDomain) {
         enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(domain)))
+    }
+
+    private suspend fun reconcileSkippedTaskKeysWithLiveTasks() {
+        runCatching {
+            mutationMutex.withLock {
+                val snapshot = prefs.getSnapshot()
+                if (snapshot.skippedTaskKeys.isEmpty()) return@withLock
+                val validTasksById = withContext(Dispatchers.IO) {
+                    db.taskDao().getAllTasks().associate { it.id to (it.dateIso to it.isCompleted) }
+                }
+                val reconciled = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.sanitize(
+                    keys = snapshot.skippedTaskKeys,
+                    validTasksById = validTasksById
+                )
+                if (reconciled != snapshot.skippedTaskKeys) {
+                    prefs.update { it.copy(skippedTaskKeys = reconciled) }
+                }
+            }
+        }
     }
 
     private fun refreshHabitAndOptionalReminder(habit: HabitEntity) {
@@ -822,6 +847,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                     if (!restored) skippedBecauseModified = true
                 }
+                var taskRestoredCleanly = true
                 action.previousTask?.let { prevTask ->
                     val current = db.taskDao().getTask(prevTask.id)
                     if (current != null &&
@@ -832,7 +858,28 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     ) {
                         repo.saveTask(prevTask)
                     } else {
+                        taskRestoredCleanly = false
                         skippedBecauseModified = true
+                    }
+                }
+                if (taskRestoredCleanly) {
+                    action.skipKeyDeltaAdd?.let { addKey ->
+                        val parsed = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.parseKey(addKey)
+                        val liveTask = parsed?.let { db.taskDao().getTask(it.first) }
+                        if (parsed != null && liveTask != null && liveTask.dateIso == parsed.second && !liveTask.isCompleted) {
+                            prefs.update { it.copy(skippedTaskKeys = it.skippedTaskKeys + addKey) }
+                        } else {
+                            skippedBecauseModified = true
+                        }
+                    }
+                    action.skipKeyDeltaRemove?.let { removeKey ->
+                        val parsed = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.parseKey(removeKey)
+                        val liveTask = parsed?.let { db.taskDao().getTask(it.first) }
+                        if (parsed != null && liveTask != null && liveTask.dateIso == parsed.second) {
+                            prefs.update { it.copy(skippedTaskKeys = it.skippedTaskKeys - removeKey) }
+                        } else {
+                            skippedBecauseModified = true
+                        }
                     }
                 }
                 action.previousBlock?.let { prevBlock ->
@@ -864,7 +911,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 val domains = buildSet {
                     if (action.habitOutcome != null || action.smartPasteSnapshots != null) add(WidgetRefreshDomain.HABITS)
                     if (action.trackerOutcome != null) add(WidgetRefreshDomain.TRACKERS)
-                    if (action.previousTask != null) add(WidgetRefreshDomain.TASKS)
+                    if (action.previousTask != null || action.skipKeyDeltaAdd != null || action.skipKeyDeltaRemove != null) add(WidgetRefreshDomain.TASKS)
                     if (action.previousBlock != null) add(WidgetRefreshDomain.PLANNER)
                 }
                 val reminderHabitIds = buildSet {
@@ -887,16 +934,162 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             emitBlockReason(eligibility.reason)
             return
         }
+        val key = "habit_state_${habit.id}_$dateIso"
+        if (!activeActionKeys.add(key)) return
         viewModelScope.launch {
-            mutationMutex.withLock {
-                val cupMl = settings.value.waterCupSizeMl
-                val outcome = repo.setHabitExplicitStateGuarded(habit.id, dateIso, state, value, highest, cupMl)
-                if (!outcome.applied) {
-                    emitBlockReason(outcome.blockReason)
-                } else {
-                    prefs.recordObservedDateIfHigher(clock.today().toString())
-                    refreshHabitAndOptionalReminder(habit)
+            try {
+                mutationMutex.withLock {
+                    val cupMl = settings.value.waterCupSizeMl
+                    val outcome = repo.setHabitExplicitStateGuarded(habit.id, dateIso, state, value, highest, cupMl)
+                    if (!outcome.applied) {
+                        emitBlockReason(outcome.blockReason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshHabitAndOptionalReminder(habit)
+                        val undoLabel = when (state) {
+                            HabitDayState.COMPLETED -> "Completed: ${habit.name}"
+                            HabitDayState.INTENTIONALLY_SKIPPED -> "Skipped: ${habit.name}"
+                            HabitDayState.PENDING -> "Reset: ${habit.name}"
+                            else -> "Updated: ${habit.name}"
+                        }
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = undoLabel,
+                                habitId = habit.id,
+                                dateIso = dateIso,
+                                habitOutcome = outcome
+                            )
+                        )
+                    }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not update task. Please try again.")
+            } finally {
+                activeActionKeys.remove(key)
+            }
+        }
+    }
+
+    fun swipeCompleteHabit(habit: HabitEntity, dateIso: String) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        val key = "habit_swipe_${habit.id}_$dateIso"
+        if (!activeActionKeys.add(key)) return
+        viewModelScope.launch {
+            try {
+                mutationMutex.withLock {
+                    val cupMl = settings.value.waterCupSizeMl
+                    val existing = db.habitLogDao().getLog(habit.id, dateIso)
+                    val target = HabitScheduleEngine.effectiveTargetValue(habit)
+                    val isNumeric = habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION
+                    val alreadyDone = if (isNumeric) {
+                        existing?.state == HabitDayState.COMPLETED ||
+                            (existing != null &&
+                                existing.state != HabitDayState.INTENTIONALLY_SKIPPED &&
+                                existing.recordedValue >= target)
+                    } else {
+                        existing?.state == HabitDayState.COMPLETED
+                    }
+                    if (alreadyDone) return@withLock
+
+                    val outcome = if (isNumeric) {
+                        repo.logHabitValueGuarded(
+                            habit = habit,
+                            dateIso = dateIso,
+                            value = target,
+                            note = existing?.note.orEmpty(),
+                            highestObservedDate = highest,
+                            waterCupMl = cupMl
+                        )
+                    } else {
+                        repo.setHabitExplicitStateGuarded(
+                            habitId = habit.id,
+                            dateIso = dateIso,
+                            explicitState = HabitDayState.COMPLETED,
+                            value = 1.0,
+                            highestObservedDate = highest,
+                            waterCupMl = cupMl
+                        )
+                    }
+                    if (!outcome.applied) {
+                        emitBlockReason(outcome.blockReason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshHabitAndOptionalReminder(habit)
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = "Completed: ${habit.name}",
+                                habitId = habit.id,
+                                dateIso = dateIso,
+                                habitOutcome = outcome
+                            )
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not complete task. Please try again.")
+            } finally {
+                activeActionKeys.remove(key)
+            }
+        }
+    }
+
+    fun swipeSkipHabit(habit: HabitEntity, dateIso: String) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        val key = "habit_swipe_${habit.id}_$dateIso"
+        if (!activeActionKeys.add(key)) return
+        viewModelScope.launch {
+            try {
+                mutationMutex.withLock {
+                    val cupMl = settings.value.waterCupSizeMl
+                    val existing = db.habitLogDao().getLog(habit.id, dateIso)
+                    if (existing?.state == HabitDayState.INTENTIONALLY_SKIPPED) return@withLock
+
+                    val outcome = repo.setHabitExplicitStateGuarded(
+                        habitId = habit.id,
+                        dateIso = dateIso,
+                        explicitState = HabitDayState.INTENTIONALLY_SKIPPED,
+                        value = 0.0,
+                        highestObservedDate = highest,
+                        waterCupMl = cupMl
+                    )
+                    if (!outcome.applied) {
+                        emitBlockReason(outcome.blockReason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshHabitAndOptionalReminder(habit)
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = "Skipped: ${habit.name}",
+                                habitId = habit.id,
+                                dateIso = dateIso,
+                                habitOutcome = outcome
+                            )
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not skip task. Please try again.")
+            } finally {
+                activeActionKeys.remove(key)
             }
         }
     }
@@ -1107,11 +1300,20 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         val highest = currentHighestObservedDate()
         return try {
             val id = mutationMutex.withLock {
-                withContext(Dispatchers.IO) {
+                val previous = if (task.id != 0L) db.taskDao().getTask(task.id) else null
+                val savedId = withContext(Dispatchers.IO) {
                     repo.saveTask(task, highestObservedDate = highest)
-                }.also {
-                    refreshWidgets(WidgetRefreshDomain.TASKS)
                 }
+                if (previous != null && (previous.dateIso != task.dateIso || task.isCompleted)) {
+                    prefs.update {
+                        it.copy(
+                            skippedTaskKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore
+                                .removeTaskKeys(it.skippedTaskKeys, task.id)
+                        )
+                    }
+                }
+                refreshWidgets(WidgetRefreshDomain.TASKS)
+                savedId
             }
             Result.success(id)
         } catch (ce: CancellationException) {
@@ -1133,26 +1335,168 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             try {
                 mutationMutex.withLock {
-                    val outcome = repo.toggleTaskGuarded(task, highest)
+                    val fresh = db.taskDao().getTask(task.id) ?: task
+                    val outcome = repo.toggleTaskGuarded(fresh, highest)
                     if (!outcome.allowed) {
                         emitBlockReason(outcome.reason)
                     } else {
+                        val skipKey = taskSkipKey(fresh.id, fresh.dateIso)
+                        val hadSkipKey = !fresh.isCompleted && skipKey in settings.value.skippedTaskKeys
+                        if (hadSkipKey) {
+                            prefs.update { it.copy(skippedTaskKeys = it.skippedTaskKeys - skipKey) }
+                        }
                         prefs.recordObservedDateIfHigher(clock.today().toString())
                         refreshWidgets(WidgetRefreshDomain.TASKS)
                         _undoEvents.tryEmit(
                             PendingUndoAction(
                                 id = undoSeq.incrementAndGet(),
-                                label = if (!task.isCompleted) "Completed: ${task.title}" else "Marked incomplete: ${task.title}",
-                                dateIso = task.dateIso,
-                                previousTask = task
+                                label = if (!fresh.isCompleted) "Completed: ${fresh.title}" else "Marked incomplete: ${fresh.title}",
+                                dateIso = fresh.dateIso,
+                                previousTask = fresh,
+                                skipKeyDeltaAdd = if (hadSkipKey) skipKey else null
                             )
                         )
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not update task. Please try again.")
             } finally {
                 activeActionKeys.remove(key)
             }
         }
+    }
+
+    fun swipeCompleteTask(task: TaskEntity) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(task.dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        val key = "task_swipe_${task.id}_${task.dateIso}"
+        if (!activeActionKeys.add(key)) return
+        viewModelScope.launch {
+            try {
+                mutationMutex.withLock {
+                    val fresh = db.taskDao().getTask(task.id) ?: task
+                    if (fresh.isCompleted) return@withLock
+
+                    val outcome = repo.toggleTaskGuarded(fresh, highest)
+                    if (!outcome.allowed) {
+                        emitBlockReason(outcome.reason)
+                    } else {
+                        val skipKey = taskSkipKey(fresh.id, fresh.dateIso)
+                        val hadSkipKey = skipKey in settings.value.skippedTaskKeys
+                        if (hadSkipKey) {
+                            prefs.update { it.copy(skippedTaskKeys = it.skippedTaskKeys - skipKey) }
+                        }
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshWidgets(WidgetRefreshDomain.TASKS)
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = "Completed: ${fresh.title}",
+                                dateIso = fresh.dateIso,
+                                previousTask = fresh,
+                                skipKeyDeltaAdd = if (hadSkipKey) skipKey else null
+                            )
+                        )
+                    }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not complete task. Please try again.")
+            } finally {
+                activeActionKeys.remove(key)
+            }
+        }
+    }
+
+    fun swipeSkipTask(task: TaskEntity) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(task.dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        val key = "task_swipe_${task.id}_${task.dateIso}"
+        if (!activeActionKeys.add(key)) return
+        viewModelScope.launch {
+            try {
+                mutationMutex.withLock {
+                    val fresh = db.taskDao().getTask(task.id) ?: task
+                    val skipKey = taskSkipKey(fresh.id, fresh.dateIso)
+                    val curSkipped = settings.value.skippedTaskKeys
+                    if (!fresh.isCompleted && skipKey in curSkipped) return@withLock
+
+                    var previousTaskForUndo: TaskEntity? = null
+                    if (fresh.isCompleted) {
+                        val outcome = repo.toggleTaskGuarded(fresh, highest)
+                        if (!outcome.allowed) {
+                            emitBlockReason(outcome.reason)
+                            return@withLock
+                        }
+                        previousTaskForUndo = fresh
+                    }
+
+                    prefs.update { it.copy(skippedTaskKeys = it.skippedTaskKeys + skipKey) }
+                    prefs.recordObservedDateIfHigher(clock.today().toString())
+                    refreshWidgets(WidgetRefreshDomain.TASKS)
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Skipped: ${fresh.title}",
+                            dateIso = fresh.dateIso,
+                            previousTask = previousTaskForUndo,
+                            skipKeyDeltaRemove = skipKey
+                        )
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not skip task. Please try again.")
+            } finally {
+                activeActionKeys.remove(key)
+            }
+        }
+    }
+
+    fun unskipTask(task: TaskEntity) {
+        val key = "task_unskip_${task.id}_${task.dateIso}"
+        if (!activeActionKeys.add(key)) return
+        viewModelScope.launch {
+            try {
+                mutationMutex.withLock {
+                    val fresh = db.taskDao().getTask(task.id) ?: task
+                    val skipKey = taskSkipKey(fresh.id, fresh.dateIso)
+                    if (skipKey !in settings.value.skippedTaskKeys) return@withLock
+                    prefs.update { it.copy(skippedTaskKeys = it.skippedTaskKeys - skipKey) }
+                    refreshWidgets(WidgetRefreshDomain.TASKS)
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Restored: ${fresh.title}",
+                            dateIso = fresh.dateIso,
+                            skipKeyDeltaAdd = skipKey
+                        )
+                    )
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not restore task. Please try again.")
+            } finally {
+                activeActionKeys.remove(key)
+            }
+        }
+    }
+
+    fun unskipHabit(habit: HabitEntity, dateIso: String) {
+        setHabitState(habit, dateIso, HabitDayState.PENDING, 0.0)
     }
 
     fun togglePlannerBlock(block: PlannerBlockEntity) {
@@ -1208,7 +1552,18 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         targetDateIso: String
     ) {
         viewModelScope.launch {
-            repo.rolloverDayClosingSelection(onceHabitIds, taskIds, targetDateIso)
+            mutationMutex.withLock {
+                repo.rolloverDayClosingSelection(onceHabitIds, taskIds, targetDateIso)
+                if (taskIds.isNotEmpty()) {
+                    prefs.update { current ->
+                        var nextKeys = current.skippedTaskKeys
+                        taskIds.distinct().forEach { tid ->
+                            nextKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.removeTaskKeys(nextKeys, tid)
+                        }
+                        current.copy(skippedTaskKeys = nextKeys)
+                    }
+                }
+            }
             enqueuePlatformRefresh(
                 PlatformRefreshRequest(
                     widgetDomains = buildSet {
@@ -1241,14 +1596,33 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteTask(taskId: Long) {
         viewModelScope.launch {
-            repo.deleteTask(taskId)
+            mutationMutex.withLock {
+                repo.deleteTask(taskId)
+                prefs.update {
+                    it.copy(
+                        skippedTaskKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore
+                            .removeTaskKeys(it.skippedTaskKeys, taskId)
+                    )
+                }
+            }
             refreshWidgets(WidgetRefreshDomain.TASKS)
         }
     }
 
     fun rolloverTasks(taskIds: List<Long>, targetDateIso: String) {
         viewModelScope.launch {
-            repo.rolloverTasks(taskIds, targetDateIso)
+            mutationMutex.withLock {
+                repo.rolloverTasks(taskIds, targetDateIso)
+                if (taskIds.isNotEmpty()) {
+                    prefs.update { current ->
+                        var nextKeys = current.skippedTaskKeys
+                        taskIds.distinct().forEach { tid ->
+                            nextKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.removeTaskKeys(nextKeys, tid)
+                        }
+                        current.copy(skippedTaskKeys = nextKeys)
+                    }
+                }
+            }
             refreshWidgets(WidgetRefreshDomain.TASKS)
             _messages.tryEmit("Moved ${taskIds.size} tasks to $targetDateIso")
         }
