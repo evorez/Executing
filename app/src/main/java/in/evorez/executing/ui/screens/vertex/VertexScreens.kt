@@ -883,13 +883,14 @@ private fun VertexHomeTab(
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
     var skippedExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val topPriorityResolution = remember(allHabits, widgetCtx.data.allLogs, widgetCtx.data.allTasks, selectedDate, today) {
+    val topPriorityResolution = remember(allHabits, todayLogs, widgetCtx.data.allTasks, settings.skippedTaskKeys, selectedDate, today) {
         TopPriorityEngine.resolveForDate(
-            date = selectedDate,
-            today = today,
-            habits = allHabits,
-            logs = widgetCtx.data.allLogs,
-            tasks = widgetCtx.data.allTasks
+            targetDate = selectedDate,
+            allHabits = allHabits,
+            logsForTargetDate = todayLogs,
+            allTasks = widgetCtx.data.allTasks,
+            skippedTaskKeys = settings.skippedTaskKeys,
+            today = today
         )
     }
     val topPriorityHabitIds = remember(topPriorityResolution) {

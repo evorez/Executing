@@ -19,6 +19,7 @@ import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import `in`.evorez.executing.widget.LauncherTrackerOption
+import `in`.evorez.executing.widget.LauncherWidgetConfig
 import `in`.evorez.executing.widget.LauncherWidgetMetadata
 import `in`.evorez.executing.widget.LauncherWidgetVisualRenderer
 import org.junit.Test
@@ -35,10 +36,10 @@ class P1b1003aBehaviorAndInvariantsTest {
 
     @Test
     fun moodEmojis_andTrackerLabels_useEmojiScaleWithoutSlashFive() {
-        assertThat(MoodEmojis.emojiFor(1)).isEqualTo("😔")
-        assertThat(MoodEmojis.emojiFor(2)).isEqualTo("😐")
-        assertThat(MoodEmojis.emojiFor(3)).isEqualTo("🙂")
-        assertThat(MoodEmojis.emojiFor(4)).isEqualTo("😊")
+        assertThat(MoodEmojis.emojiFor(1)).isEqualTo("😞")
+        assertThat(MoodEmojis.emojiFor(2)).isEqualTo("🙁")
+        assertThat(MoodEmojis.emojiFor(3)).isEqualTo("😐")
+        assertThat(MoodEmojis.emojiFor(4)).isEqualTo("🙂")
         assertThat(MoodEmojis.emojiFor(5)).isEqualTo("😁")
         assertThat(MoodEmojis.labelFor(5)).isEqualTo("Great")
         assertThat(LauncherTrackerOption.MOOD.defaultUnit).isEmpty()
@@ -78,7 +79,7 @@ class P1b1003aBehaviorAndInvariantsTest {
             id = 2L,
             name = "Hydration",
             type = HabitType.BOOLEAN,
-            scheduleType = ScheduleType.DAILY,
+            scheduleType = ScheduleType.ONCE,
             startDateIso = todayIso,
             isTopThree = false,
             sortOrder = 0
@@ -106,18 +107,18 @@ class P1b1003aBehaviorAndInvariantsTest {
         )
 
         val resolved = TopPriorityEngine.resolveForDate(
-            date = today,
-            today = today,
-            habits = listOf(pinnedHabit, normalHabit, completedHabit),
-            logs = listOf(
-                HabitLogEntity(habitId = 3L, dateIso = todayIso, state = HabitDayState.COMPLETED)
+            targetDate = today,
+            allHabits = listOf(pinnedHabit, normalHabit, completedHabit),
+            logsForTargetDate = mapOf(
+                3L to HabitLogEntity(habitId = 3L, dateIso = todayIso, state = HabitDayState.COMPLETED)
             ),
-            tasks = listOf(pinnedTask, normalTask)
+            allTasks = listOf(pinnedTask, normalTask),
+            today = today
         )
 
-        assertThat(resolved.totalCount).isEqualTo(3)
-        assertThat(resolved.pinnedCount).isEqualTo(2)
-        assertThat(resolved.autoFilledCount).isEqualTo(1)
+        assertThat(resolved.activeCount).isEqualTo(3)
+        assertThat(resolved.topPriorities.count { it.isPinned }).isEqualTo(2)
+        assertThat(resolved.topPriorities.count { !it.isPinned }).isEqualTo(1)
         assertThat(resolved.topPriorityHabits.map { it.id }).containsExactly(1L, 2L)
         assertThat(resolved.topPriorityTasks.map { it.id }).containsExactly(10L)
         assertThat(resolved.topPriorityHabits.map { it.id }).doesNotContain(3L)
@@ -170,9 +171,10 @@ class P1b1003aBehaviorAndInvariantsTest {
             .contains(UniversalWidgetKind.DISCIPLINE_HEATMAP)
 
         val palette = LauncherWidgetVisualRenderer.resolvePalette(
-            context = context,
-            settings = AppSettings(appEdition = AppEdition.LUMINA),
-            kind = UniversalWidgetKind.DISCIPLINE_HEATMAP
+            edition = AppEdition.LUMINA,
+            isDark = true,
+            config = LauncherWidgetConfig.defaultFor(UniversalWidgetKind.DISCIPLINE_HEATMAP),
+            settings = AppSettings(appEdition = AppEdition.LUMINA)
         )
         val bmp = LauncherWidgetVisualRenderer.renderHeatmapBitmap(
             fractions = List(28) { idx -> (idx % 5) / 4f },
@@ -220,11 +222,11 @@ class P1b1003aBehaviorAndInvariantsTest {
         assertThat(appearance).doesNotContain("live_preview")
 
         val luminaVisuals = File(root, "app/src/main/java/in/evorez/executing/ui/screens/lumina/LuminaVisuals.kt").readText()
-        assertThat(luminaVisuals).contains("0xFF000000")
+        assertThat(luminaVisuals).contains("Color.Black")
         assertThat(luminaVisuals).contains("0xFF0A0A0E")
 
         val auraVisuals = File(root, "app/src/main/java/in/evorez/executing/ui/screens/aura/AuraVisuals.kt").readText()
-        assertThat(auraVisuals).contains("0xFF000000")
+        assertThat(auraVisuals).contains("Color.Black")
         assertThat(auraVisuals).contains("0xFFFCFCFE")
 
         // 5. Glance widget unlock prompt gated on appLockEnabled

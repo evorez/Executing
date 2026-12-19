@@ -1047,13 +1047,17 @@ private fun AuraHabitsTab(
     }
     val auraJournalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
 
-    val topPriorityResolution = remember(allHabits, allLogs, allTasks, selectedDate, today) {
+    val selectedLogsMap = remember(logsByDateAndHabit, selectedDate) {
+        logsByDateAndHabit[selectedDate.toString()].orEmpty()
+    }
+    val topPriorityResolution = remember(allHabits, selectedLogsMap, allTasks, widgetCtx.data.settings.skippedTaskKeys, selectedDate, today) {
         TopPriorityEngine.resolveForDate(
-            date = selectedDate,
-            today = today,
-            habits = allHabits,
-            logs = allLogs,
-            tasks = allTasks
+            targetDate = selectedDate,
+            allHabits = allHabits,
+            logsForTargetDate = selectedLogsMap,
+            allTasks = allTasks,
+            skippedTaskKeys = widgetCtx.data.settings.skippedTaskKeys,
+            today = today
         )
     }
     val topPriorityHabitIds = remember(topPriorityResolution) {

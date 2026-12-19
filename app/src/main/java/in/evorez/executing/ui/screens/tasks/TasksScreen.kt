@@ -340,13 +340,14 @@ fun TasksScreen(
     val dayTasks = remember(allKnownHabits, logsForSelectedDate, selectedDate) {
         HabitScheduleEngine.habitsForDate(allKnownHabits, logsForSelectedDate, selectedDate)
     }
-    val topPriorityResolution = remember(allKnownHabits, allLogs, allTasks, selectedDate, today) {
+    val topPriorityResolution = remember(allKnownHabits, logsForSelectedDate, allTasks, settings.skippedTaskKeys, selectedDate, today) {
         TopPriorityEngine.resolveForDate(
-            date = selectedDate,
-            today = today,
-            habits = allKnownHabits,
-            logs = allLogs,
-            tasks = allTasks
+            targetDate = selectedDate,
+            allHabits = allKnownHabits,
+            logsForTargetDate = logsForSelectedDate,
+            allTasks = allTasks,
+            skippedTaskKeys = settings.skippedTaskKeys,
+            today = today
         )
     }
     val topPriorityHabitIds = remember(topPriorityResolution) {

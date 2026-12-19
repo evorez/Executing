@@ -788,13 +788,14 @@ private fun MochiHabitsTab(
     val selectedLogsMap = remember(logsByDateAndHabit, selectedDateIso) {
         logsByDateAndHabit[selectedDateIso].orEmpty()
     }
-    val topPriorityResolution = remember(allHabits, allLogs, allTasks, selectedDate, today) {
+    val topPriorityResolution = remember(allHabits, selectedLogsMap, allTasks, settings.skippedTaskKeys, selectedDate, today) {
         TopPriorityEngine.resolveForDate(
-            date = selectedDate,
-            today = today,
-            habits = allHabits,
-            logs = allLogs,
-            tasks = allTasks
+            targetDate = selectedDate,
+            allHabits = allHabits,
+            logsForTargetDate = selectedLogsMap,
+            allTasks = allTasks,
+            skippedTaskKeys = settings.skippedTaskKeys,
+            today = today
         )
     }
     val topPriorityHabitIds = remember(topPriorityResolution) {
