@@ -1958,7 +1958,8 @@ private fun AchievementSharePreviewSheet(
             AchievementShareCardGenerator.renderBitmap(
                 data = cardData,
                 format = format,
-                scaleDivisor = 2
+                scaleDivisor = 2,
+                context = context
             )
         }
         previewBitmap = bmp

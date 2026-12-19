@@ -958,7 +958,7 @@ fun HomeScreen(
                                     isSkipped = isSkipped,
                                     shape = RoundedCornerShape(12.dp),
                                     liteMode = settings.liteMode,
-                                    reduceMotion = reduceMotion,
+                                    reduceMotion = reducedMotion,
                                     onSwipeComplete = {
                                         tickPulseCounter++
                                         streakBannerTarget = task.id to task.name
@@ -1276,7 +1276,7 @@ fun HomeScreen(
                                                     isSkipped = isSkipped,
                                                     shape = RoundedCornerShape(14.dp),
                                                     liteMode = settings.liteMode,
-                                                    reduceMotion = reduceMotion,
+                                                    reduceMotion = reducedMotion,
                                                     onSwipeComplete = {
                                                         tickPulseCounter++
                                                         streakBannerTarget = task.id to task.name
@@ -1407,7 +1407,7 @@ fun HomeScreen(
                                                         isSkipped = false,
                                                         shape = RoundedCornerShape(14.dp),
                                                         liteMode = settings.liteMode,
-                                                        reduceMotion = reduceMotion,
+                                                        reduceMotion = reducedMotion,
                                                         onSwipeSkip = {
                                                             phase4Actions?.swipeSkipHabit?.invoke(task, selectedIso)
                                                         }
@@ -1499,7 +1499,7 @@ fun HomeScreen(
                                                         isSkipped = true,
                                                         shape = RoundedCornerShape(14.dp),
                                                         liteMode = settings.liteMode,
-                                                        reduceMotion = reduceMotion,
+                                                        reduceMotion = reducedMotion,
                                                         onSwipeComplete = {
                                                             tickPulseCounter++
                                                             streakBannerTarget = task.id to task.name

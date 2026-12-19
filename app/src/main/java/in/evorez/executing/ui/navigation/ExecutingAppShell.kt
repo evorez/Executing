@@ -2418,7 +2418,7 @@ fun ExecutingAppShell(
             trackers,
             trackerLogs,
             journalEntries,
-            liveSettings.skippedTaskKeys
+            settings.skippedTaskKeys
         ) {
             DayClosingEngine.buildSummary(
                 today = currentDate,
@@ -2429,7 +2429,7 @@ fun ExecutingAppShell(
                 trackers = trackers,
                 trackerLogs = trackerLogs,
                 journalEntries = journalEntries,
-                skippedTaskKeys = liveSettings.skippedTaskKeys
+                skippedTaskKeys = settings.skippedTaskKeys
             )
         }
         DayClosingSheet(

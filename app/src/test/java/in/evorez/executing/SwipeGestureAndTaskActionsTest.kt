@@ -260,10 +260,10 @@ class SwipeGestureAndTaskActionsTest {
         val skipOutcome = repo.setHabitExplicitStateGuarded(
             habitId = habit.id,
             dateIso = todayIso,
-            explicitState = HabitDayState.INTENTIONALLY_SKIPPED,
+            state = HabitDayState.INTENTIONALLY_SKIPPED,
             value = 0.0,
             highestObservedDate = today,
-            waterCupMl = 250
+            waterCupSizeMl = 250
         )
         assertThat(skipOutcome.applied).isTrue()
         val skippedLog = db.habitLogDao().getLog(habit.id, todayIso)

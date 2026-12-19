@@ -1006,16 +1006,16 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                             value = target,
                             note = existing?.note.orEmpty(),
                             highestObservedDate = highest,
-                            waterCupMl = cupMl
+                            waterCupSizeMl = cupMl
                         )
                     } else {
                         repo.setHabitExplicitStateGuarded(
                             habitId = habit.id,
                             dateIso = dateIso,
-                            explicitState = HabitDayState.COMPLETED,
+                            state = HabitDayState.COMPLETED,
                             value = 1.0,
                             highestObservedDate = highest,
-                            waterCupMl = cupMl
+                            waterCupSizeMl = cupMl
                         )
                     }
                     if (!outcome.applied) {
@@ -1063,10 +1063,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     val outcome = repo.setHabitExplicitStateGuarded(
                         habitId = habit.id,
                         dateIso = dateIso,
-                        explicitState = HabitDayState.INTENTIONALLY_SKIPPED,
+                        state = HabitDayState.INTENTIONALLY_SKIPPED,
                         value = 0.0,
                         highestObservedDate = highest,
-                        waterCupMl = cupMl
+                        waterCupSizeMl = cupMl
                     )
                     if (!outcome.applied) {
                         emitBlockReason(outcome.blockReason)

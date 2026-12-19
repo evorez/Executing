@@ -49,7 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import `in`.evorez.executing.platform.haptics.rememberExecutingHaptics
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -198,7 +198,7 @@ fun ExecutingSwipeActionRow(
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val haptics = rememberExecutingHaptics()
+    val haptics = LocalExecutingHaptics.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl

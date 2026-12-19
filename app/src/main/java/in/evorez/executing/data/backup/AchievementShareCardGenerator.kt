@@ -86,7 +86,8 @@ object AchievementShareCardGenerator {
     fun renderBitmap(
         data: AchievementShareCardData,
         format: ShareCardFormat,
-        scaleDivisor: Int = 1
+        scaleDivisor: Int = 1,
+        context: Context? = null
     ): Bitmap {
         val w = (format.widthPx / scaleDivisor).coerceAtLeast(270)
         val h = (format.heightPx / scaleDivisor).coerceAtLeast(270)
@@ -95,7 +96,7 @@ object AchievementShareCardGenerator {
         val sx = w / format.widthPx.toFloat()
         val sy = h / format.heightPx.toFloat()
         canvas.scale(sx, sy)
-        drawCard(canvas, data, format.widthPx.toFloat(), format.heightPx.toFloat(), format)
+        drawCard(canvas, data, format.widthPx.toFloat(), format.heightPx.toFloat(), format, context)
         return bitmap
     }
 
@@ -107,7 +108,7 @@ object AchievementShareCardGenerator {
         require(data.rank != DisciplineRank.UNRANKED) {
             "Locked or unranked badges cannot be shared as earned achievement cards."
         }
-        val bitmap = renderBitmap(data = data, format = format, scaleDivisor = 1)
+        val bitmap = renderBitmap(data = data, format = format, scaleDivisor = 1, context = context)
         return try {
             val dir = File(context.cacheDir, "reports").apply { mkdirs() }
             val slug = data.rank.id.lowercase()
@@ -175,7 +176,8 @@ object AchievementShareCardGenerator {
         data: AchievementShareCardData,
         w: Float,
         h: Float,
-        format: ShareCardFormat
+        format: ShareCardFormat,
+        context: Context? = null
     ) {
         val isStory = format == ShareCardFormat.STORY
         val accentHex = rankPrimaryHex(data.rank)
