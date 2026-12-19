@@ -496,7 +496,7 @@ fun TrackersScreen(
                             if (targetVal != null) {
                                 val quickKind = QuickLogEngine.resolveTrackerQuickLogKind(tracker)
                                 val sliderStyle = QuickLogEditionStyle.resolve(
-                                    ExecutingTheme.edition,
+                                    ExecutingTheme.resolved.edition,
                                     colors,
                                     ExecutingTheme.resolved
                                 )
