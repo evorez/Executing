@@ -465,8 +465,8 @@ fun DisciplineRankBadge(
                         .fillMaxSize(insetFraction)
                         .clip(CircleShape)
                 ) {
-                    val xCenter = size.width * (-0.25f + 1.5f * sweepFrac)
-                    val band = size.width * 0.24f
+                    val xCenter = this.size.width * (-0.25f + 1.5f * sweepFrac)
+                    val band = this.size.width * 0.24f
                     drawRect(
                         brush = Brush.linearGradient(
                             colors = listOf(
@@ -475,7 +475,7 @@ fun DisciplineRankBadge(
                                 Color.Transparent
                             ),
                             start = Offset(xCenter - band, 0f),
-                            end = Offset(xCenter + band, size.height)
+                            end = Offset(xCenter + band, this.size.height)
                         ),
                         blendMode = BlendMode.Plus
                     )
