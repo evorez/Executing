@@ -198,7 +198,7 @@ class SwipeGestureAndTaskActionsTest {
     }
 
     @Test
-    fun `skippedTaskKeys persist cleanly in AppSettings JSON and PreferencesDataStore`() = runBlocking {
+    fun `skippedTaskKeys persist cleanly in AppSettings JSON and PreferencesDataStore`(): Unit = runBlocking {
         val key = taskSkipKey(42L, today.toString())
         assertThat(key).isEqualTo("42|2026-06-15")
 
@@ -214,7 +214,7 @@ class SwipeGestureAndTaskActionsTest {
     }
 
     @Test
-    fun `habit skip and numeric completion persist and undo cleanly without distorting ranking`() = runBlocking {
+    fun `habit skip and numeric completion persist and undo cleanly without distorting ranking`(): Unit = runBlocking {
         val repo = ExecutingRepository(db, clock = clock)
         val numericHabitId = repo.saveHabit(
             HabitEntity(
@@ -436,7 +436,7 @@ class SwipeGestureAndTaskActionsTest {
     }
 
     @Test
-    fun `skippedTaskKeys lifecycle sanitizes bounds and survives backup restore and full wipe`() = runBlocking {
+    fun `skippedTaskKeys lifecycle sanitizes bounds and survives backup restore and full wipe`(): Unit = runBlocking {
         val todayIso = today.toString()
         val tomorrowIso = today.plusDays(1).toString()
 
