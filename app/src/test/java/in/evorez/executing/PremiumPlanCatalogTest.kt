@@ -146,9 +146,10 @@ class PremiumPlanCatalogTest {
         assertThat(PurchaseFlowPreviewState.entries).hasSize(11)
 
         assertThat(ProductionEntitlementAuthority.isTrustedAuthorityAvailable).isFalse()
-        assertThat(EntitlementFeatureConfig.enforceThemeLocks).isFalse()
-        assertThat(EntitlementFeatureConfig.enforceAnalyticsLocks).isFalse()
-        assertThat(EntitlementFeatureConfig.enforceWidgetLocks).isFalse()
+        val defaultConfig = EntitlementFeatureConfig()
+        assertThat(defaultConfig.enforceTaskLimits).isFalse()
+        assertThat(defaultConfig.enforceThemeLocks).isFalse()
+        assertThat(defaultConfig.enforceWidgetCustomizationLock).isFalse()
 
         val liveSummary = PremiumPlanCatalog.resolveMembershipSummary(
             entitlementState = EntitlementState(),

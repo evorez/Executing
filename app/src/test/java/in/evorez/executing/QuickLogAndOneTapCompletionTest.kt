@@ -571,7 +571,7 @@ class QuickLogAndOneTapCompletionTest {
         assertThat(completedLog.recordedValue).isWithin(0.001).of(0.5)
 
         // Undo returns cleanly to PENDING / 0.0
-        repo.setHabitExplicitStateGuarded(habit, todayIso, HabitDayState.PENDING)
+        repo.setHabitExplicitStateGuarded(habitId, todayIso, HabitDayState.PENDING)
         val reverted = db.habitLogDao().getLog(habitId, todayIso)!!
         assertThat(reverted.state).isEqualTo(HabitDayState.PENDING)
         assertThat(reverted.recordedValue).isWithin(0.001).of(0.0)
