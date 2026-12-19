@@ -24,7 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -51,6 +55,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -203,13 +208,15 @@ fun ExecutingSwipeActionRow(
     val density = LocalDensity.current
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 
-    val effectiveComplete = enabled && canSwipeComplete && !isCompleted && onSwipeComplete != null
-    val effectiveSkip = enabled && canSwipeSkip && !isSkipped && onSwipeSkip != null
     val effectiveUnskip = enabled && isSkipped && onSwipeUnskip != null
+    val effectiveComplete = enabled && !isCompleted && (
+        (canSwipeComplete && onSwipeComplete != null) || effectiveUnskip
+    )
+    val effectiveSkip = enabled && canSwipeSkip && !isSkipped && onSwipeSkip != null
     val hasAnyAction = effectiveComplete || effectiveSkip || effectiveUnskip
 
-    val minThresholdPx = with(density) { 82.dp.toPx() }
-    val maxThresholdPx = with(density) { 132.dp.toPx() }
+    val minThresholdPx = with(density) { 64.dp.toPx() }
+    val maxThresholdPx = with(density) { 124.dp.toPx() }
     val maxDragPx = with(density) { 164.dp.toPx() }
     val minFlickVelPxPerSec = remember(density.density) {
         SwipeGesturePhysics.computeFlickVelocityPxPerSec(density.density)
@@ -217,16 +224,38 @@ fun ExecutingSwipeActionRow(
 
     var widthPx by remember { mutableIntStateOf(0) }
     var actionCommittedInGesture by remember { mutableStateOf(false) }
+    var isUserDragging by remember { mutableStateOf(false) }
+    var activeDragOffsetPx by remember { mutableFloatStateOf(0f) }
     val offsetAnim = remember { Animatable(0f) }
+    var activeSettleJob by remember { mutableStateOf<Job?>(null) }
 
+    LaunchedEffect(isCompleted, isSkipped, enabled) {
+        actionCommittedInGesture = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            actionCommittedInGesture = false
+            isUserDragging = false
+            activeDragOffsetPx = 0f
+            activeSettleJob?.cancel()
+            activeSettleJob = null
+        }
+    }
+
+    val latestEnabled = rememberUpdatedState(enabled)
     val latestComplete = rememberUpdatedState(onSwipeComplete)
     val latestSkip = rememberUpdatedState(onSwipeSkip)
     val latestUnskip = rememberUpdatedState(onSwipeUnskip)
     val latestEffectiveComplete = rememberUpdatedState(effectiveComplete)
     val latestEffectiveSkip = rememberUpdatedState(effectiveSkip)
+    val latestEffectiveUnskip = rememberUpdatedState(effectiveUnskip)
+    val latestIsSkipped = rememberUpdatedState(isSkipped)
     val latestLite = rememberUpdatedState(liteMode)
     val latestReduceMotion = rememberUpdatedState(reduceMotion)
     val latestIsRtl = rememberUpdatedState(isRtl)
+    val latestMaxDragPx = rememberUpdatedState(maxDragPx)
+    val latestMinFlickVelPxPerSec = rememberUpdatedState(minFlickVelPxPerSec)
 
     val thresholdPx = remember(widthPx, minThresholdPx, maxThresholdPx) {
         SwipeGesturePhysics.computeThresholdPx(
@@ -235,6 +264,7 @@ fun ExecutingSwipeActionRow(
             maxThresholdPx = maxThresholdPx
         )
     }
+    val latestThresholdPx = rememberUpdatedState(thresholdPx)
 
     val settleSpec = remember(liteMode, reduceMotion) {
         spring<Float>(
@@ -242,15 +272,16 @@ fun ExecutingSwipeActionRow(
             stiffness = if (liteMode || reduceMotion) Spring.StiffnessHigh else Spring.StiffnessMedium
         )
     }
+    val latestSettleSpec = rememberUpdatedState(settleSpec)
 
-    val currentOffset = offsetAnim.value
+    val currentOffset = if (isUserDragging) activeDragOffsetPx else offsetAnim.value
     val revealFraction = SwipeGesturePhysics.computeSwipeRevealFraction(currentOffset, thresholdPx)
     val thresholdReached = abs(currentOffset) >= thresholdPx
 
     val semanticModifier = if (hasAnyAction) {
         Modifier.semantics {
             customActions = buildList {
-                if (effectiveComplete) {
+                if (effectiveComplete && !effectiveUnskip) {
                     add(
                         CustomAccessibilityAction(completeLabel) {
                             latestComplete.value?.invoke()
@@ -280,29 +311,56 @@ fun ExecutingSwipeActionRow(
         Modifier
     }
 
-    val gestureModifier = if (enabled && (onSwipeComplete != null || onSwipeSkip != null)) {
-        Modifier.pointerInput(enabled, effectiveComplete, effectiveSkip, thresholdPx, maxDragPx, minFlickVelPxPerSec, isRtl) {
-            val touchSlopPx = viewConfiguration.touchSlop * 1.15f
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                if (down.isConsumed || actionCommittedInGesture) return@awaitEachGesture
+    fun settleToRest(fromOffsetPx: Float) {
+        activeSettleJob?.cancel()
+        activeSettleJob = scope.launch {
+            try {
+                offsetAnim.snapTo(fromOffsetPx)
+                isUserDragging = false
+                activeDragOffsetPx = 0f
+                if (latestReduceMotion.value || latestLite.value) {
+                    offsetAnim.snapTo(0f)
+                } else {
+                    offsetAnim.animateTo(0f, animationSpec = latestSettleSpec.value)
+                }
+            } finally {
+                isUserDragging = false
+                activeDragOffsetPx = 0f
+                actionCommittedInGesture = false
+            }
+        }
+    }
 
-                val pointerId = down.id
-                var totalDx = 0f
-                var totalDy = 0f
-                var isDragging = false
-                var rawDragPx = offsetAnim.value
-                var crossedThresholdTick = abs(rawDragPx) >= thresholdPx
-                val velocityTracker = VelocityTracker()
+    // Gesture modifier stays on the UN-TRANSLATED outer Box so graphicsLayer translationX
+    // never shifts pointer coordinates frame-to-frame (prevents coordinate oscillation).
+    // PointerEventPass.Initial lets taps/long-presses/nested buttons pass cleanly while
+    // intercepting confirmed horizontal swipes before child clickable/combinedClickable or LazyColumn.
+    val gestureModifier = Modifier.pointerInput(Unit) {
+        val touchSlopPx = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!latestEnabled.value || (!latestEffectiveComplete.value && !latestEffectiveSkip.value)) {
+                return@awaitEachGesture
+            }
+            if (down.isConsumed || actionCommittedInGesture) return@awaitEachGesture
 
+            val pointerId = down.id
+            var totalDx = 0f
+            var totalDy = 0f
+            var isDragging = false
+            val initialOffset = if (isUserDragging) activeDragOffsetPx else offsetAnim.value
+            var rawDragPx = initialOffset
+            var crossedThresholdTick = abs(initialOffset) >= latestThresholdPx.value
+            val velocityTracker = VelocityTracker()
+            var handedOffToSettle = false
+
+            try {
                 while (true) {
-                    val event = awaitPointerEvent()
+                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
                     if (event.changes.count { it.pressed } > 1) {
                         if (isDragging) {
-                            scope.launch {
-                                if (latestReduceMotion.value || latestLite.value) offsetAnim.snapTo(0f)
-                                else offsetAnim.animateTo(0f, animationSpec = settleSpec)
-                            }
+                            handedOffToSettle = true
+                            settleToRest(activeDragOffsetPx)
                         }
                         return@awaitEachGesture
                     }
@@ -327,7 +385,10 @@ fun ExecutingSwipeActionRow(
                             // Vertical or diagonal scroll intent: yield immediately to parent scrollables
                             return@awaitEachGesture
                         }
+                        activeSettleJob?.cancel()
+                        activeSettleJob = null
                         isDragging = true
+                        isUserDragging = true
                         velocityTracker.resetTracking()
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
                         rawDragPx = offsetAnim.value + totalDx
@@ -344,40 +405,41 @@ fun ExecutingSwipeActionRow(
                     val skipAllowed = latestEffectiveSkip.value
                     val clamped = SwipeGesturePhysics.clampDragOffset(
                         rawOffsetPx = rawDragPx,
-                        maxSwipeDistancePx = maxDragPx,
+                        maxSwipeDistancePx = latestMaxDragPx.value,
                         canSwipeComplete = compAllowed,
                         canSwipeSkip = skipAllowed,
                         isRtl = rtlNow
                     )
+                    activeDragOffsetPx = clamped
+
+                    val thrNow = latestThresholdPx.value
                     val isRightSide = clamped > 0f
                     val directionAllowed = if (isRightSide) {
                         if (rtlNow) skipAllowed else compAllowed
                     } else {
                         if (rtlNow) compAllowed else skipAllowed
                     }
-                    val isNowOver = abs(clamped) >= thresholdPx && directionAllowed
+                    val isNowOver = abs(clamped) >= thrNow && directionAllowed
                     if (isNowOver && !crossedThresholdTick) {
                         crossedThresholdTick = true
                         haptics.buttonPress()
                     } else if (!isNowOver && crossedThresholdTick) {
                         crossedThresholdTick = false
                     }
-                    scope.launch {
-                        offsetAnim.snapTo(clamped)
-                    }
                 }
 
                 if (!isDragging) return@awaitEachGesture
 
+                val finalOffset = activeDragOffsetPx
                 val velocityX = runCatching { velocityTracker.calculateVelocity().x }.getOrDefault(0f)
                 val outcome = SwipeGesturePhysics.evaluateSwipeOutcome(
-                    offsetPx = offsetAnim.value,
+                    offsetPx = finalOffset,
                     velocityPxPerSec = velocityX,
-                    thresholdPx = thresholdPx,
+                    thresholdPx = latestThresholdPx.value,
                     canSwipeComplete = latestEffectiveComplete.value,
                     canSwipeSkip = latestEffectiveSkip.value,
                     isLocked = actionCommittedInGesture,
-                    minFlickVelocityPxPerSec = minFlickVelPxPerSec,
+                    minFlickVelocityPxPerSec = latestMinFlickVelPxPerSec.value,
                     isRtl = latestIsRtl.value
                 )
                 if (outcome != SwipeActionDirection.NONE) {
@@ -385,10 +447,13 @@ fun ExecutingSwipeActionRow(
                     when (outcome) {
                         SwipeActionDirection.COMPLETE -> {
                             haptics.habitCheck(true)
-                            latestComplete.value?.invoke()
+                            if (latestIsSkipped.value && latestComplete.value == null && latestEffectiveUnskip.value) {
+                                latestUnskip.value?.invoke()
+                            } else {
+                                latestComplete.value?.invoke()
+                            }
                         }
                         SwipeActionDirection.SKIP -> {
-                            // Avoid duplicate detent haptic if threshold tick already fired during drag
                             if (!crossedThresholdTick) {
                                 haptics.buttonPress()
                             }
@@ -397,21 +462,14 @@ fun ExecutingSwipeActionRow(
                         SwipeActionDirection.NONE -> Unit
                     }
                 }
-                scope.launch {
-                    try {
-                        if (latestReduceMotion.value || latestLite.value) {
-                            offsetAnim.snapTo(0f)
-                        } else {
-                            offsetAnim.animateTo(0f, animationSpec = settleSpec)
-                        }
-                    } finally {
-                        actionCommittedInGesture = false
-                    }
+                handedOffToSettle = true
+                settleToRest(finalOffset)
+            } finally {
+                if (!handedOffToSettle && isDragging) {
+                    settleToRest(activeDragOffsetPx)
                 }
             }
         }
-    } else {
-        Modifier
     }
 
     Box(
@@ -419,6 +477,7 @@ fun ExecutingSwipeActionRow(
             .onSizeChanged { widthPx = it.width }
             .clip(shape)
             .then(semanticModifier)
+            .then(gestureModifier)
     ) {
         // Background action reveal layer (rendered only while displaced to prevent overdraw at rest)
         if (abs(currentOffset) > 0.5f) {
@@ -481,7 +540,11 @@ fun ExecutingSwipeActionRow(
                         )
                         Text(
                             text = if (isCompleteReveal) {
-                                if (isCompleted) "Done" else completeLabel
+                                when {
+                                    isCompleted -> "Done"
+                                    isSkipped && onSwipeComplete == null && effectiveUnskip -> unskipLabel
+                                    else -> completeLabel
+                                }
                             } else {
                                 if (isSkipped) "Skipped" else skipLabel
                             },
@@ -494,7 +557,11 @@ fun ExecutingSwipeActionRow(
                     } else {
                         Text(
                             text = if (isCompleteReveal) {
-                                if (isCompleted) "Done" else completeLabel
+                                when {
+                                    isCompleted -> "Done"
+                                    isSkipped && onSwipeComplete == null && effectiveUnskip -> unskipLabel
+                                    else -> completeLabel
+                                }
                             } else {
                                 if (isSkipped) "Skipped" else skipLabel
                             },
@@ -524,8 +591,7 @@ fun ExecutingSwipeActionRow(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { translationX = currentOffset }
-                .then(gestureModifier),
+                .graphicsLayer { translationX = currentOffset },
             content = content
         )
     }

@@ -515,4 +515,36 @@ class SwipeGestureAndTaskActionsTest {
         BackupManager.clearAllUserData(db, prefs, context = null)
         assertThat(prefs.getSnapshot().skippedTaskKeys).isEmpty()
     }
+
+    @Test
+    fun `rtl swipe physics mirrors right to SKIP and left to COMPLETE cleanly`() {
+        val threshold = 100f
+        assertThat(
+            SwipeGesturePhysics.evaluateSwipeOutcome(
+                offsetPx = -108f,
+                velocityPxPerSec = 0f,
+                thresholdPx = threshold,
+                canSwipeComplete = true,
+                canSwipeSkip = true,
+                isLocked = false,
+                isRtl = true
+            )
+        ).isEqualTo(SwipeActionDirection.COMPLETE)
+
+        assertThat(
+            SwipeGesturePhysics.evaluateSwipeOutcome(
+                offsetPx = 108f,
+                velocityPxPerSec = 0f,
+                thresholdPx = threshold,
+                canSwipeComplete = true,
+                canSwipeSkip = true,
+                isLocked = false,
+                isRtl = true
+            )
+        ).isEqualTo(SwipeActionDirection.SKIP)
+
+        // Vertical drag dominance must yield to scroll containers
+        assertThat(SwipeGesturePhysics.isHorizontalIntentDominant(totalDx = 12f, totalDy = 24f)).isFalse()
+        assertThat(SwipeGesturePhysics.isHorizontalIntentDominant(totalDx = 32f, totalDy = 14f)).isTrue()
+    }
 }

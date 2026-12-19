@@ -1095,6 +1095,9 @@ fun CalendarScreen(
                                         },
                                         onSwipeSkip = {
                                             phase4Actions?.swipeSkipTask?.invoke(t)
+                                        },
+                                        onSwipeUnskip = {
+                                            phase4Actions?.unskipTask?.invoke(t)
                                         }
                                     ) {
                                         Row(
@@ -1129,8 +1132,23 @@ fun CalendarScreen(
                                                 style = MaterialTheme.typography.bodyMedium.copy(
                                                     textDecoration = if (t.isCompleted || isSkipped) TextDecoration.LineThrough else null
                                                 ),
-                                                color = if (t.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary
+                                                color = if (t.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
+                                                modifier = Modifier.weight(1f)
                                             )
+                                            if (isSkipped && phase4Actions != null) {
+                                                Text(
+                                                    text = "Restore",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = colors.accent,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .clickable {
+                                                            haptics.buttonPress()
+                                                            phase4Actions.unskipTask(t)
+                                                        }
+                                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -1153,6 +1171,9 @@ fun CalendarScreen(
                                         },
                                         onSwipeSkip = {
                                             phase4Actions?.swipeSkipTask?.invoke(t)
+                                        },
+                                        onSwipeUnskip = {
+                                            phase4Actions?.unskipTask?.invoke(t)
                                         }
                                     ) {
                                         Row(
@@ -1187,8 +1208,23 @@ fun CalendarScreen(
                                                 style = MaterialTheme.typography.bodySmall.copy(
                                                     textDecoration = if (t.isCompleted || isSkipped) TextDecoration.LineThrough else null
                                                 ),
-                                                color = if (t.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary
+                                                color = if (t.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
+                                                modifier = Modifier.weight(1f)
                                             )
+                                            if (isSkipped && phase4Actions != null) {
+                                                Text(
+                                                    text = "Restore",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = colors.accent,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .clickable {
+                                                            haptics.buttonPress()
+                                                            phase4Actions.unskipTask(t)
+                                                        }
+                                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }

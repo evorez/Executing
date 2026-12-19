@@ -180,4 +180,39 @@ class RankBadgeGeometryAndRenderTest {
         assertThat(executor.primary).isEqualTo(Color(0xFFFBBF24))
         assertThat(executor.coreAccent).isEqualTo(Color(0xFFEF4444))
     }
+
+    @Test
+    fun `immortal and executor optical sizing boosts prominence without clipping artwork bounds`() {
+        val sovereignHero = DisciplineBadgePalette.resolveOpticalSizing(
+            rank = DisciplineRank.SOVEREIGN,
+            detailTier = BadgeDetailTier.HERO,
+            auraActive = true
+        )
+        val immortalBounds = DisciplineBadgePalette.artworkOpticalBoundsFor(DisciplineRank.IMMORTAL)
+        val executorBounds = DisciplineBadgePalette.artworkOpticalBoundsFor(DisciplineRank.THE_EXECUTOR)
+
+        BadgeDetailTier.entries.forEach { tier ->
+            val immortalSizing = DisciplineBadgePalette.resolveOpticalSizing(
+                rank = DisciplineRank.IMMORTAL,
+                detailTier = tier,
+                auraActive = true
+            )
+            val executorSizing = DisciplineBadgePalette.resolveOpticalSizing(
+                rank = DisciplineRank.THE_EXECUTOR,
+                detailTier = tier,
+                auraActive = true
+            )
+
+            // Proportional optical boost must exceed lower-rank default inset
+            assertThat(immortalSizing.scaleMultiplier).isGreaterThan(1.0f)
+            assertThat(executorSizing.scaleMultiplier).isGreaterThan(1.0f)
+            assertThat(executorSizing.insetFraction).isGreaterThan(sovereignHero.insetFraction)
+
+            // Rendered width & height fractions must stay strictly <= 1.0f so wings/dragons/halos never clip
+            assertThat(immortalSizing.effectiveWidthFraction(immortalBounds)).isAtMost(0.99f)
+            assertThat(immortalSizing.effectiveHeightFraction(immortalBounds)).isAtMost(0.65f)
+            assertThat(executorSizing.effectiveWidthFraction(executorBounds)).isAtMost(0.99f)
+            assertThat(executorSizing.effectiveHeightFraction(executorBounds)).isAtMost(0.65f)
+        }
+    }
 }

@@ -893,6 +893,7 @@ private fun VertexHomeTab(
     }
 
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
+    var skippedExpanded by rememberSaveable { mutableStateOf(false) }
 
     val todayItems = remember(allHabits, todayLogs, selectedDate) {
         HabitScheduleEngine.habitsForDate(allHabits, todayLogs, selectedDate)
@@ -900,6 +901,11 @@ private fun VertexHomeTab(
     val completedItems = remember(todayItems, todayLogs, selectedDate, today) {
         todayItems.filter {
             HabitScheduleEngine.resolveDayState(it, selectedDate, todayLogs[it.id], today) == HabitDayState.COMPLETED
+        }
+    }
+    val skippedItems = remember(todayItems, todayLogs, selectedDate, today) {
+        todayItems.filter {
+            HabitScheduleEngine.resolveDayState(it, selectedDate, todayLogs[it.id], today) == HabitDayState.INTENTIONALLY_SKIPPED
         }
     }
     val remainingItems = remember(todayItems, todayLogs, selectedDate, today) {
@@ -1362,10 +1368,64 @@ private fun VertexHomeTab(
                                         }
                                     }
                                 }
+                            }
+                        }
+
+                        if (skippedItems.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        skippedExpanded = !skippedExpanded
+                                    }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Skipped (${skippedItems.size})",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = palette.inkSecondary
+                                )
+                                Icon(
+                                    imageVector = if (skippedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    tint = palette.inkSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+
+                            AnimatedVisibility(visible = skippedExpanded) {
+                                VertexGlassCard {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        skippedItems.forEachIndexed { idx, habit ->
+                                            VertexHabitRow(
+                                                habit = habit,
+                                                log = todayLogs[habit.id],
+                                                streak = statsByHabit[habit.id]?.currentStreak ?: 0,
+                                                isCompleted = false,
+                                                onCheck = { if (canToggleSelectedDate) onCheckHabit(habit, selectedDateIso, false) },
+                                                onClick = { onOpenHabitDetail(habit.id) },
+                                                onEdit = { onEditHabit(habit) },
+                                                showDetails = false,
+                                                canComplete = canToggleSelectedDate,
+                                                dateIso = selectedDateIso
+                                            )
+                                            if (idx < skippedItems.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = palette.cardBorder.copy(alpha = 0.55f),
+                                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
         }
 
         item(key = "vertex_universal_widgets") {
@@ -1447,7 +1507,8 @@ private fun VertexHabitRow(
         liteMode = appSettings.liteMode,
         reduceMotion = reduceMotion,
         onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, dateIso) },
-        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) }
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) },
+        onSwipeUnskip = { phase4Actions?.unskipHabit?.invoke(habit, dateIso) }
     ) {
         Row(
             modifier = Modifier
@@ -1574,6 +1635,26 @@ private fun VertexHabitRow(
                 }
             }
 
+            if (isSkipped && canComplete && phase4Actions != null) {
+                Surface(
+                    shape = RoundedCornerShape(99.dp),
+                    color = palette.accentSoft,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .clickable {
+                            haptics.buttonPress()
+                            phase4Actions.unskipHabit(habit, dateIso)
+                        }
+                ) {
+                    Text(
+                        text = "Restore",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = palette.accent,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
             if (canComplete) {
                 Box(
                     modifier = Modifier
@@ -1646,6 +1727,7 @@ private fun VertexCalendarTab(
 ) {
     val palette = LocalVertexColors.current
     val resolved = ExecutingTheme.resolved
+    val phase4Actions = LocalPhase4Actions.current
     val haptics = LocalExecutingHaptics.current
     val calListState = rememberLazyListState()
     var showTimelineView by rememberSaveable { mutableStateOf(false) }
@@ -2087,7 +2169,8 @@ private fun VertexCalendarTab(
             }
         }
 
-        if (filteredAllTasks.isEmpty()) {
+        val selectedDateTasks = tasksByDate[activeDateIsoForList].orEmpty()
+        if (filteredAllTasks.isEmpty() && selectedDateTasks.isEmpty()) {
             item {
                 VertexGlassCard {
                     Text(
@@ -2099,6 +2182,114 @@ private fun VertexCalendarTab(
                 }
             }
         } else {
+            if (selectedDateTasks.isNotEmpty()) {
+                item(key = "vertex_planned_tasks_$activeDateIsoForList") {
+                    val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(activeDateIsoForList)
+                    VertexGlassCard {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "PLANNED TASKS (${selectedDateTasks.size})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkMuted,
+                                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)
+                            )
+                            selectedDateTasks.forEachIndexed { idx, task ->
+                                val isSkipped = !task.isCompleted &&
+                                    "${task.id}|${task.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                                `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                    enabled = canCompleteSel && phase4Actions != null,
+                                    isCompleted = task.isCompleted,
+                                    isSkipped = isSkipped,
+                                    shape = RoundedCornerShape(14.dp),
+                                    liteMode = resolved.liteMode,
+                                    reduceMotion = ExecutingTheme.reduceMotion,
+                                    onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) },
+                                    onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) },
+                                    onSwipeUnskip = { phase4Actions?.unskipTask?.invoke(task) }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(palette.cardBg)
+                                            .clickable(enabled = canCompleteSel) {
+                                                haptics.habitCheck(!task.isCompleted)
+                                                onToggleTask(task)
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isSkipped) "${task.title} · Skipped" else task.title,
+                                            style = MaterialTheme.typography.bodyLarge.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                                            ),
+                                            color = if (task.isCompleted || isSkipped) palette.inkMuted else palette.inkPrimary,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (isSkipped && canCompleteSel && phase4Actions != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(99.dp),
+                                                color = palette.accentSoft,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(99.dp))
+                                                    .clickable {
+                                                        haptics.buttonPress()
+                                                        phase4Actions.unskipTask(task)
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = "Restore",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = palette.accent,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                        if (canCompleteSel) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(26.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (task.isCompleted) palette.accent else Color.Transparent)
+                                                    .border(
+                                                        width = 2.dp,
+                                                        color = if (task.isCompleted) palette.accent else palette.inkMuted.copy(alpha = 0.55f),
+                                                        shape = CircleShape
+                                                    )
+                                                    .clickable {
+                                                        haptics.habitCheck(!task.isCompleted)
+                                                        onToggleTask(task)
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (task.isCompleted) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Completed",
+                                                        tint = palette.onAccent,
+                                                        modifier = Modifier.size(15.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (idx < selectedDateTasks.lastIndex) {
+                                    HorizontalDivider(
+                                        color = palette.cardBorder.copy(alpha = 0.55f),
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (remainingFilteredTasks.isNotEmpty()) {
                 item {
                     VertexGlassCard {

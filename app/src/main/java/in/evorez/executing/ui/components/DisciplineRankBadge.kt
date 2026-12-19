@@ -199,6 +199,66 @@ object DisciplineBadgePalette {
         DisciplineRank.IMMORTAL -> R.drawable.badge_rank_7_immortal
         DisciplineRank.THE_EXECUTOR -> R.drawable.badge_rank_8_executor
     }
+
+    @Immutable
+    data class ArtworkOpticalBounds(
+        val widthFraction: Float,
+        val heightFraction: Float
+    )
+
+    @Immutable
+    data class OpticalBadgeSizing(
+        val insetFraction: Float,
+        val scaleMultiplier: Float
+    ) {
+        fun effectiveWidthFraction(bounds: ArtworkOpticalBounds): Float =
+            insetFraction * scaleMultiplier * bounds.widthFraction
+
+        fun effectiveHeightFraction(bounds: ArtworkOpticalBounds): Float =
+            insetFraction * scaleMultiplier * bounds.heightFraction
+    }
+
+    /**
+     * Exact tight non-transparent bounding-box fractions measured from the official
+     * transparent WebP badge artworks (preserves aspect ratio & zero clipping).
+     */
+    fun artworkOpticalBoundsFor(rank: DisciplineRank): ArtworkOpticalBounds = when (rank) {
+        DisciplineRank.UNRANKED -> ArtworkOpticalBounds(0.80f, 0.88f)
+        DisciplineRank.INITIATE -> ArtworkOpticalBounds(404f / 512f, 477f / 512f)
+        DisciplineRank.DISCIPLINED -> ArtworkOpticalBounds(400f / 512f, 477f / 512f)
+        DisciplineRank.VANGUARD -> ArtworkOpticalBounds(478f / 512f, 468f / 512f)
+        DisciplineRank.ELITE -> ArtworkOpticalBounds(470f / 512f, 478f / 512f)
+        DisciplineRank.ASCENDANT -> ArtworkOpticalBounds(476f / 512f, 341f / 512f)
+        DisciplineRank.SOVEREIGN -> ArtworkOpticalBounds(403f / 512f, 477f / 512f)
+        DisciplineRank.IMMORTAL -> ArtworkOpticalBounds(478f / 512f, 260f / 512f)
+        DisciplineRank.THE_EXECUTOR -> ArtworkOpticalBounds(596f / 640f, 322f / 640f)
+    }
+
+    /**
+     * Computes proportional optical sizing for wide-silhouette high-tier emblems
+     * (VII — IMMORTAL and VIII — THE EXECUTOR) using their transparent artwork bounds
+     * so they match visual prominence with lower ranks without cropping wings, dragons,
+     * halos, or animation clearance.
+     */
+    fun resolveOpticalSizing(
+        rank: DisciplineRank,
+        detailTier: BadgeDetailTier,
+        auraActive: Boolean
+    ): OpticalBadgeSizing {
+        if (rank == DisciplineRank.IMMORTAL || rank == DisciplineRank.THE_EXECUTOR) {
+            val bounds = artworkOpticalBoundsFor(rank)
+            val inset = if (detailTier == BadgeDetailTier.COMPACT) 0.98f else 0.96f
+            val targetVisibleWidth = if (detailTier >= BadgeDetailTier.HERO) 0.98f else 0.965f
+            val scale = (targetVisibleWidth / (inset * bounds.widthFraction)).coerceIn(1.0f, 1.095f)
+            return OpticalBadgeSizing(insetFraction = inset, scaleMultiplier = scale)
+        }
+        val inset = when {
+            rank.hasExclusiveAura && auraActive && detailTier != BadgeDetailTier.COMPACT -> 0.87f
+            detailTier == BadgeDetailTier.COMPACT -> 0.96f
+            else -> 0.92f
+        }
+        return OpticalBadgeSizing(insetFraction = inset, scaleMultiplier = 1f)
+    }
 }
 
 @DrawableRes
@@ -346,11 +406,11 @@ fun DisciplineRankBadge(
     }
 
     val artRes = remember(rank) { DisciplineBadgePalette.drawableResFor(rank) }
-    val insetFraction = when {
-        rank.hasExclusiveAura && auraActive && detailTier != BadgeDetailTier.COMPACT -> 0.87f
-        detailTier == BadgeDetailTier.COMPACT -> 0.96f
-        else -> 0.92f
+    val opticalSizing = remember(rank, detailTier, auraActive) {
+        DisciplineBadgePalette.resolveOpticalSizing(rank, detailTier, auraActive)
     }
+    val insetFraction = opticalSizing.insetFraction
+    val opticalScale = opticalSizing.scaleMultiplier
 
     Box(
         modifier = modifier
@@ -428,6 +488,8 @@ fun DisciplineRankBadge(
             val artModifier = Modifier
                 .fillMaxSize(insetFraction)
                 .graphicsLayer {
+                    scaleX = opticalScale
+                    scaleY = opticalScale
                     translationX = tiltOffset.x * 8f
                     translationY = floatOffsetPx + tiltOffset.y * 8f
                 }

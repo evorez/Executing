@@ -1589,7 +1589,8 @@ private fun LuminaTodayHabitRow(
         liteMode = liteMode,
         reduceMotion = reduceMotion,
         onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, dateIso) },
-        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) }
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) },
+        onSwipeUnskip = { phase4Actions?.unskipHabit?.invoke(habit, dateIso) }
     ) {
         Row(
             modifier = Modifier
@@ -1681,6 +1682,24 @@ private fun LuminaTodayHabitRow(
 
             trailingExtra?.invoke()
 
+            if (isSkipped && canComplete && phase4Actions != null) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = palette.violetSoft,
+                    modifier = Modifier.clickable {
+                        haptics.buttonPress()
+                        phase4Actions.unskipHabit(habit, dateIso)
+                    }
+                ) {
+                    Text(
+                        text = "Restore",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = palette.violet,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
             if (canComplete) {
                 Box(
                     modifier = Modifier
@@ -1745,6 +1764,7 @@ private fun LuminaCalendarTab(
     val visibleMonth = luminaCalController.visibleMonth
     var manageTaskActions by rememberSaveable { mutableStateOf(false) }
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
+    var skippedExpanded by rememberSaveable { mutableStateOf(false) }
     var longPressedDate by remember { mutableStateOf<LocalDate?>(null) }
     var longPressedHabit by remember { mutableStateOf<HabitEntity?>(null) }
 
@@ -2137,13 +2157,16 @@ private fun LuminaCalendarTab(
                         }
                     }
 
-                    if (selectedDayHabits.isEmpty()) {
+                    val selectedDayTasks = tasksByDate[selectedDateIso].orEmpty()
+                    if (selectedDayHabits.isEmpty() && selectedDayTasks.isEmpty()) {
                         Text(
-                            text = "No habits scheduled on this date.",
+                            text = "No habits or tasks scheduled on this date.",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.inkSecondary
                         )
                     } else {
+                            val luminaPhase4 = LocalPhase4Actions.current
+                            val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                             val remainingDayHabits = selectedDayHabits.filter { habit ->
                                 val log = selectedDayLogs[habit.id]
                                 val st = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
@@ -2152,6 +2175,10 @@ private fun LuminaCalendarTab(
                             val completedDayHabits = selectedDayHabits.filter { habit ->
                                 val log = selectedDayLogs[habit.id]
                                 HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+                            }
+                            val skippedDayHabits = selectedDayHabits.filter { habit ->
+                                val log = selectedDayLogs[habit.id]
+                                HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.INTENTIONALLY_SKIPPED
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (remainingDayHabits.isNotEmpty()) {
@@ -2299,6 +2326,195 @@ private fun LuminaCalendarTab(
                                                     } else null
                                                 )
                                                 if (idx < completedDayHabits.lastIndex) {
+                                                    HorizontalDivider(
+                                                        color = palette.divider,
+                                                        modifier = Modifier.padding(horizontal = 12.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (selectedDayTasks.isNotEmpty()) {
+                                    Text(
+                                        text = "Tasks (${selectedDayTasks.size})",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.inkSecondary,
+                                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(palette.cardSoft.copy(alpha = 0.55f)),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        selectedDayTasks.forEachIndexed { idx, task ->
+                                            val isSkipped = !task.isCompleted &&
+                                                "${task.id}|${task.dateIso}" in (luminaPhase4?.skippedTaskKeys.orEmpty())
+                                            `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                                enabled = canCompleteSel && luminaPhase4 != null,
+                                                isCompleted = task.isCompleted,
+                                                isSkipped = isSkipped,
+                                                shape = RoundedCornerShape(14.dp),
+                                                liteMode = resolved.liteMode,
+                                                reduceMotion = ExecutingTheme.reduceMotion,
+                                                onSwipeComplete = { luminaPhase4?.swipeCompleteTask?.invoke(task) },
+                                                onSwipeSkip = { luminaPhase4?.swipeSkipTask?.invoke(task) },
+                                                onSwipeUnskip = { luminaPhase4?.unskipTask?.invoke(task) }
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .background(palette.cardSoft.copy(alpha = 0.92f))
+                                                        .clickable(enabled = canCompleteSel) {
+                                                            haptics.habitCheck(!task.isCompleted)
+                                                            onToggleTask(task)
+                                                        }
+                                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (isSkipped) "${task.title} · Skipped" else task.title,
+                                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                                                        ),
+                                                        color = if (task.isCompleted || isSkipped) palette.inkSecondary else palette.inkPrimary,
+                                                        modifier = Modifier.weight(1f),
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    if (isSkipped && canCompleteSel && luminaPhase4 != null) {
+                                                        Surface(
+                                                            shape = RoundedCornerShape(999.dp),
+                                                            color = palette.violetSoft,
+                                                            modifier = Modifier.clickable {
+                                                                haptics.buttonPress()
+                                                                luminaPhase4.unskipTask(task)
+                                                            }
+                                                        ) {
+                                                            Text(
+                                                                text = "Restore",
+                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                                color = palette.violet,
+                                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                    if (canCompleteSel) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(26.dp)
+                                                                .clip(CircleShape)
+                                                                .background(if (task.isCompleted) palette.emerald else Color.Transparent)
+                                                                .border(
+                                                                    width = if (task.isCompleted) 0.dp else 1.8.dp,
+                                                                    color = if (task.isCompleted) Color.Transparent else palette.inkMuted.copy(alpha = 0.5f),
+                                                                    shape = CircleShape
+                                                                )
+                                                                .clickable {
+                                                                    haptics.habitCheck(!task.isCompleted)
+                                                                    onToggleTask(task)
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            if (task.isCompleted) {
+                                                                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(15.dp))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            if (idx < selectedDayTasks.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = palette.divider,
+                                                    modifier = Modifier.padding(horizontal = 12.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (skippedDayHabits.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable {
+                                                haptics.buttonPress()
+                                                skippedExpanded = !skippedExpanded
+                                            }
+                                            .padding(horizontal = 2.dp, vertical = 2.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = "Skipped (${skippedDayHabits.size})",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                            color = palette.inkSecondary
+                                        )
+                                        Icon(
+                                            imageVector = if (skippedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                            contentDescription = null,
+                                            tint = palette.inkSecondary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    AnimatedVisibility(visible = skippedExpanded) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(palette.cardSoft.copy(alpha = 0.55f))
+                                        ) {
+                                            skippedDayHabits.forEachIndexed { idx, habit ->
+                                                val hStreak = remember(habit, logsByHabit, today) {
+                                                    StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today).currentStreak
+                                                }
+                                                LuminaTodayHabitRow(
+                                                    habit = habit,
+                                                    log = selectedDayLogs[habit.id],
+                                                    isDone = false,
+                                                    dateIso = selectedDateIso,
+                                                    streakDays = hStreak,
+                                                    canComplete = canCompleteSel,
+                                                    onClick = { onOpenHabitDetail(habit.id) },
+                                                    onLongClick = {
+                                                        haptics.buttonPress()
+                                                        longPressedHabit = habit
+                                                    },
+                                                    onCheck = {
+                                                        if (!canCompleteSel) return@LuminaTodayHabitRow
+                                                        haptics.habitCheck(true)
+                                                        onToggleHabit(habit, selectedDateIso)
+                                                    },
+                                                    trailingExtra = if (manageTaskActions) {
+                                                        {
+                                                            IconButton(
+                                                                onClick = {
+                                                                    haptics.buttonPress()
+                                                                    onEditHabit(habit)
+                                                                },
+                                                                modifier = Modifier.size(26.dp)
+                                                            ) {
+                                                                Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                            }
+                                                            IconButton(
+                                                                onClick = {
+                                                                    haptics.buttonPress()
+                                                                    onDeleteHabit(habit.id)
+                                                                },
+                                                                modifier = Modifier.size(26.dp)
+                                                            ) {
+                                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                            }
+                                                        }
+                                                    } else null
+                                                )
+                                                if (idx < skippedDayHabits.lastIndex) {
                                                     HorizontalDivider(
                                                         color = palette.divider,
                                                         modifier = Modifier.padding(horizontal = 12.dp)

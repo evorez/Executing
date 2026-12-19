@@ -1472,7 +1472,8 @@ private fun MochiHabitRowCard(
         liteMode = appSettings.liteMode,
         reduceMotion = reduceMotion,
         onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, dateIso) },
-        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) }
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) },
+        onSwipeUnskip = { phase4Actions?.unskipHabit?.invoke(habit, dateIso) }
     ) {
         MochiClayCard(
             cornerRadius = 22.dp,
@@ -1573,6 +1574,24 @@ private fun MochiHabitRowCard(
                     )
                 }
 
+                if (isSkipped && canComplete && phase4Actions != null) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.purpleSoft,
+                        modifier = Modifier.clickable {
+                            haptics.buttonPress()
+                            phase4Actions.unskipHabit(habit, dateIso)
+                        }
+                    ) {
+                        Text(
+                            text = "Restore",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = palette.purpleBottom,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
                 if (canComplete) {
                     MochiClayCheckmark(
                         checked = isCompleted,
@@ -1647,6 +1666,7 @@ private fun MochiPlanTab(
     val journalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
     val selJournals = remember(journalsByDate, selectedDateIso) { journalsByDate[selectedDateIso].orEmpty() }
     var planCompletedExpanded by rememberSaveable { mutableStateOf(false) }
+    var planSkippedExpanded by rememberSaveable { mutableStateOf(false) }
 
     LazyColumn(
         state = planListState,
@@ -1799,6 +1819,9 @@ private fun MochiPlanTab(
             val completedPlanHabits = scheduledHabits.filter {
                 HabitScheduleEngine.resolveDayState(it, selectedDate, selectedLogsMap[it.id], today) == HabitDayState.COMPLETED
             }
+            val skippedPlanHabits = scheduledHabits.filter {
+                HabitScheduleEngine.resolveDayState(it, selectedDate, selectedLogsMap[it.id], today) == HabitDayState.INTENTIONALLY_SKIPPED
+            }
 
             items(pendingPlanHabits, key = { "plan_habit_${it.id}" }) { habit ->
                 MochiHabitRowCard(
@@ -1836,12 +1859,13 @@ private fun MochiPlanTab(
                     liteMode = appSettings.liteMode,
                     reduceMotion = reduceMotion,
                     onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) },
-                    onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) }
+                    onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) },
+                    onSwipeUnskip = { phase4Actions?.unskipTask?.invoke(task) }
                 ) {
                     MochiClayCard(cornerRadius = 20.dp, padding = PaddingValues(14.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -1854,6 +1878,20 @@ private fun MochiPlanTab(
                                     color = if (task.isCompleted || isSkipped) palette.inkSecondary else palette.inkPrimary
                                 )
                                 Text("Task", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                            }
+                            if (isSkipped && canCompleteSelectedDate && phase4Actions != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = palette.purpleSoft,
+                                    modifier = Modifier.clickable { phase4Actions.unskipTask(task) }
+                                ) {
+                                    Text(
+                                        text = "Restore",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.purpleBottom,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                    )
+                                }
                             }
                             if (canCompleteSelectedDate) {
                                 MochiClayCheckmark(
@@ -1902,6 +1940,53 @@ private fun MochiPlanTab(
                             habit = habit,
                             log = selectedLogsMap[habit.id],
                             isCompleted = true,
+                            canComplete = canCompleteSelectedDate,
+                            dateIso = selectedDateIso,
+                            allLogs = allLogs,
+                            onCheckToggle = { onToggleHabit(habit, selectedDateIso) },
+                            onOpenDetail = { onOpenHabitDetail(habit.id) },
+                            onEdit = { onEditHabit(habit) },
+                            onDelete = { onDeleteHabit(habit.id) },
+                            showDetails = true
+                        )
+                    }
+                }
+            }
+
+            if (skippedPlanHabits.isNotEmpty()) {
+                item(key = "mochi_plan_skipped_header") {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.clayElevated,
+                        border = BorderStroke(1.dp, palette.divider),
+                        shadowElevation = 0.dp,
+                        modifier = Modifier.clickable { planSkippedExpanded = !planSkippedExpanded }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Skipped (${skippedPlanHabits.size})",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkSecondary
+                            )
+                            Icon(
+                                imageVector = if (planSkippedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                contentDescription = null,
+                                tint = palette.inkSecondary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+                if (planSkippedExpanded) {
+                    items(skippedPlanHabits, key = { "plan_skipped_habit_${it.id}" }) { habit ->
+                        MochiHabitRowCard(
+                            habit = habit,
+                            log = selectedLogsMap[habit.id],
+                            isCompleted = false,
                             canComplete = canCompleteSelectedDate,
                             dateIso = selectedDateIso,
                             allLogs = allLogs,

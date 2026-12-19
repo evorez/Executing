@@ -449,10 +449,16 @@ fun AuraEditionRoot(
                     )
 
                     if (searchOpen) {
+                        val searchTodayIso = remember { LocalDate.now().toString() }
+                        val searchTodayLogs = remember(allLogs, searchTodayIso) {
+                            allLogs.filter { it.dateIso == searchTodayIso }.associateBy { it.habitId }
+                        }
                         AuraSearchPanel(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
                             activeHabits = activeHabits,
+                            todayLogsMap = searchTodayLogs,
+                            todayIso = searchTodayIso,
                             onClose = {
                                 searchOpen = false
                                 searchQuery = ""
@@ -752,10 +758,16 @@ private fun AuraSearchPanel(
     query: String,
     onQueryChange: (String) -> Unit,
     activeHabits: List<HabitEntity>,
+    todayLogsMap: Map<Long, HabitLogEntity>,
+    todayIso: String,
     onClose: () -> Unit,
     onSelectHabit: (HabitEntity) -> Unit
 ) {
     val palette = LocalAuraColors.current
+    val phase4Actions = LocalPhase4Actions.current
+    val appSettings = ExecutingTheme.settings
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val today = remember(todayIso) { runCatching { LocalDate.parse(todayIso) }.getOrDefault(LocalDate.now()) }
     val filtered = remember(query, activeHabits) {
         val q = query.trim().lowercase()
         if (q.isEmpty()) activeHabits
@@ -787,35 +799,69 @@ private fun AuraSearchPanel(
             contentPadding = PaddingValues(bottom = 120.dp)
         ) {
             items(filtered, key = { it.id }) { habit ->
-                AuraCard(onClick = { onSelectHabit(habit) }) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(palette.accentSoft),
-                                contentAlignment = Alignment.Center
+                val dayState = HabitScheduleEngine.resolveDayState(habit, today, todayLogsMap[habit.id], today)
+                val isDone = dayState == HabitDayState.COMPLETED
+                val isSkipped = dayState == HabitDayState.INTENTIONALLY_SKIPPED
+                `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                    enabled = phase4Actions != null,
+                    isCompleted = isDone,
+                    isSkipped = isSkipped,
+                    shape = RoundedCornerShape(22.dp),
+                    liteMode = appSettings.liteMode,
+                    reduceMotion = reduceMotion,
+                    onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, todayIso) },
+                    onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, todayIso) },
+                    onSwipeUnskip = { phase4Actions?.unskipHabit?.invoke(habit, todayIso) }
+                ) {
+                    AuraCard(onClick = { onSelectHabit(habit) }) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(
-                                    imageVector = auraIconForHabit(habit),
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .background(palette.accentSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = auraIconForHabit(habit),
+                                        contentDescription = null,
+                                        tint = palette.accent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = when {
+                                            isSkipped -> "${habit.name} · Skipped"
+                                            isDone -> "${habit.name} · Done"
+                                            else -> habit.name
+                                        },
+                                        color = if (isDone || isSkipped) palette.inkSecondary else palette.inkPrimary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 15.sp
+                                    )
+                                    Text(habit.category.ifBlank { "General" }, color = palette.inkSecondary, fontSize = 12.sp)
+                                }
                             }
-                            Column {
-                                Text(habit.name, color = palette.inkPrimary, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                                Text(habit.category.ifBlank { "General" }, color = palette.inkSecondary, fontSize = 12.sp)
+                            if (isSkipped && phase4Actions != null) {
+                                TextButton(onClick = { phase4Actions.unskipHabit(habit, todayIso) }) {
+                                    Text("Restore", color = palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                }
+                            } else {
+                                Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted)
                             }
                         }
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted)
                     }
                 }
             }

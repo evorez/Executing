@@ -137,10 +137,19 @@ object DisciplineEmblemCanvasRenderer {
             canvas.drawCircle(centerX, centerY, sizePx * 0.48f, glowPaint)
         }
 
-        val inset = if (showMaxAura && rank.hasExclusiveAura) sizePx * 0.08f else sizePx * 0.02f
-        val left = centerX - sizePx / 2f + inset
-        val top = centerY - sizePx / 2f + inset
-        val dim = sizePx - inset * 2f
+        val detailTier = when {
+            sizePx < 120f -> BadgeDetailTier.COMPACT
+            sizePx < 240f -> BadgeDetailTier.COLLECTION
+            else -> BadgeDetailTier.HERO
+        }
+        val opticalSizing = DisciplineBadgePalette.resolveOpticalSizing(
+            rank = rank,
+            detailTier = detailTier,
+            auraActive = showMaxAura && rank.hasExclusiveAura
+        )
+        val dim = sizePx * opticalSizing.insetFraction * opticalSizing.scaleMultiplier
+        val left = centerX - dim / 2f
+        val top = centerY - dim / 2f
 
         val artworkBitmap = resolveArtworkBitmap(context, rank, dim.roundToInt())
         if (artworkBitmap != null) {
@@ -155,12 +164,6 @@ object DisciplineEmblemCanvasRenderer {
 
         canvas.translate(left, top)
         canvas.scale(scale, scale)
-
-        val detailTier = when {
-            sizePx < 120f -> BadgeDetailTier.COMPACT
-            sizePx < 240f -> BadgeDetailTier.COLLECTION
-            else -> BadgeDetailTier.HERO
-        }
 
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
         val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

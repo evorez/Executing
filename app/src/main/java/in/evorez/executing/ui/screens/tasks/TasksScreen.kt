@@ -785,7 +785,126 @@ fun TasksScreen(
                 }
             }
 
-            if (localTaskOrder.isEmpty()) {
+            val classicDayTasks = if (!showArchived) classicTasksByDate[selectedIso].orEmpty().filter {
+                val q = searchQuery.trim().lowercase()
+                q.isEmpty() || it.title.lowercase().contains(q)
+            } else emptyList()
+
+            if (classicDayTasks.isNotEmpty()) {
+                item(key = "classic_day_tasks_$selectedIso") {
+                    val classicPhase4 = LocalPhase4Actions.current
+                    val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedIso)
+                    ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "PLANNED TASKS (${classicDayTasks.size})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textTertiary,
+                                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)
+                            )
+                            classicDayTasks.forEachIndexed { idx, task ->
+                                val isSkipped = !task.isCompleted &&
+                                    "${task.id}|${task.dateIso}" in (classicPhase4?.skippedTaskKeys.orEmpty())
+                                ExecutingSwipeActionRow(
+                                    enabled = canCompleteSel,
+                                    isCompleted = task.isCompleted,
+                                    isSkipped = isSkipped,
+                                    shape = RoundedCornerShape(14.dp),
+                                    liteMode = settings.liteMode,
+                                    reduceMotion = reducedMotion,
+                                    onSwipeComplete = {
+                                        if (classicPhase4 != null) classicPhase4.swipeCompleteTask(task)
+                                        else onToggleTask(task)
+                                    },
+                                    onSwipeSkip = {
+                                        classicPhase4?.swipeSkipTask?.invoke(task)
+                                    },
+                                    onSwipeUnskip = {
+                                        classicPhase4?.unskipTask?.invoke(task)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(colors.surface)
+                                            .clickable(enabled = canCompleteSel) {
+                                                haptics.habitCheck(!task.isCompleted)
+                                                onToggleTask(task)
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (canCompleteSel) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (task.isCompleted) colors.success else Color.Transparent)
+                                                    .border(
+                                                        width = if (task.isCompleted) 0.dp else 1.8.dp,
+                                                        color = if (task.isCompleted) Color.Transparent else colors.textTertiary,
+                                                        shape = CircleShape
+                                                    )
+                                                    .clickable {
+                                                        haptics.habitCheck(!task.isCompleted)
+                                                        onToggleTask(task)
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (task.isCompleted) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Completed",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Text(
+                                            text = if (isSkipped) "${task.title} · Skipped" else task.title,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = FontWeight.Medium,
+                                                textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else null
+                                            ),
+                                            color = if (task.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (isSkipped && canCompleteSel && classicPhase4 != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = colors.surfaceMuted,
+                                                border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .clickable {
+                                                        haptics.buttonPress()
+                                                        classicPhase4.unskipTask(task)
+                                                    }
+                                            ) {
+                                                Text(
+                                                    text = "Restore",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = colors.accent,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                if (idx < classicDayTasks.lastIndex) {
+                                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (localTaskOrder.isEmpty() && classicDayTasks.isEmpty()) {
                 item(key = "tasks_empty") {
                     ExecutingEmptyState(
                         icon = Icons.Outlined.Check,
@@ -2047,6 +2166,9 @@ private fun TasksScreenHabitRow(
                 } else {
                     onSkip()
                 }
+            },
+            onSwipeUnskip = {
+                phase4Actions?.unskipHabit?.invoke(habit, selectedIso)
             }
         ) {
             TasksScreenHabitRowInner(

@@ -2038,7 +2038,8 @@ private fun NeonHabitsTab(
                     liteMode = ExecutingTheme.settings.liteMode,
                     reduceMotion = ExecutingTheme.reduceMotion,
                     onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, targetIso) },
-                    onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, targetIso) }
+                    onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, targetIso) },
+                    onSwipeUnskip = { phase4Actions?.unskipHabit?.invoke(habit, targetIso) }
                 ) {
                     NeonGlassCard(
                         cornerRadius = 18.dp,
@@ -2114,19 +2115,35 @@ private fun NeonHabitsTab(
                                 horizontalAlignment = Alignment.End,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                val badgeText = when {
-                                    habit.isArchived -> "PAUSED"
-                                    habit.isTopThree -> "TOP 3"
-                                    hStreak > 0 -> "${hStreak}D"
-                                    else -> habit.category.take(6).uppercase()
+                                if (isSkipped && canCompleteTarget && phase4Actions != null) {
+                                    Text(
+                                        text = "Restore",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.cyan,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(palette.cyan.copy(alpha = 0.14f))
+                                            .clickable {
+                                                haptics.buttonPress()
+                                                phase4Actions.unskipHabit(habit, targetIso)
+                                            }
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                } else {
+                                    val badgeText = when {
+                                        habit.isArchived -> "PAUSED"
+                                        habit.isTopThree -> "TOP 3"
+                                        hStreak > 0 -> "${hStreak}D"
+                                        else -> habit.category.take(6).uppercase()
+                                    }
+                                    val badgeAccent = when {
+                                        habit.isArchived -> palette.amber
+                                        habit.isTopThree -> palette.magenta
+                                        hStreak > 0 -> palette.flameOrange
+                                        else -> palette.cyan
+                                    }
+                                    NeonBadgeChip(text = badgeText, accent = badgeAccent)
                                 }
-                                val badgeAccent = when {
-                                    habit.isArchived -> palette.amber
-                                    habit.isTopThree -> palette.magenta
-                                    hStreak > 0 -> palette.flameOrange
-                                    else -> palette.cyan
-                                }
-                                NeonBadgeChip(text = badgeText, accent = badgeAccent)
                             }
                         }
 
@@ -2749,7 +2766,8 @@ private fun NeonPlanTab(
                                         liteMode = appSettings.liteMode,
                                         reduceMotion = reduceMotion,
                                         onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) },
-                                        onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) }
+                                        onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) },
+                                        onSwipeUnskip = { phase4Actions?.unskipTask?.invoke(task) }
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -2772,6 +2790,20 @@ private fun NeonPlanTab(
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis
                                             )
+                                            if (isSkipped && canCompleteSel && phase4Actions != null) {
+                                                Text(
+                                                    text = "Restore",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = palette.cyan,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .clickable {
+                                                            haptics.buttonPress()
+                                                            phase4Actions.unskipTask(task)
+                                                        }
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
                                             NeonMissionCheckbox(done = task.isCompleted, enabled = canCompleteSel, onToggle = { onToggleTask(task) })
                                         }
                                     }
