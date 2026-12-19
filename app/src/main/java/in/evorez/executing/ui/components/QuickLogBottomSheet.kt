@@ -101,6 +101,7 @@ import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -137,7 +138,7 @@ fun QuickLogBottomSheet(
 ) {
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
-    val edition = ExecutingTheme.edition
+    val edition = resolved.edition
     val policy = ExecutingTheme.motionPolicy
     val haptics = LocalExecutingHaptics.current
     val coroutineScope = rememberCoroutineScope()

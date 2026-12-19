@@ -29,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -47,7 +48,7 @@ import `in`.evorez.executing.domain.engine.QuickLogEngine
 import `in`.evorez.executing.domain.engine.QuickLogKind
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
-import `in`.evorez.executing.ui.theme.ExecutingColorTokens
+import `in`.evorez.executing.ui.theme.ExecutingColors
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import `in`.evorez.executing.ui.theme.ResolvedAppearance
 import kotlin.math.abs
@@ -84,7 +85,7 @@ data class QuickLogEditionStyle(
     companion object {
         fun resolve(
             edition: AppEdition,
-            colors: ExecutingColorTokens,
+            colors: ExecutingColors,
             resolved: ResolvedAppearance
         ): QuickLogEditionStyle {
             val accent = colors.accent
@@ -156,7 +157,7 @@ data class QuickLogEditionStyle(
                     cardBorder = accent.copy(alpha = if (dark) 0.32f else 0.24f),
                     trackBg = if (dark) Color(0xFF223049) else colors.border.copy(alpha = 0.45f),
                     activeStart = accent,
-                    activeEnd = colors.accentHover,
+                    activeEnd = lerp(accent, Color.White, 0.22f),
                     thumbFill = if (dark) Color(0xFF0B1220) else Color.White,
                     thumbBorder = accent,
                     tickColor = accent.copy(alpha = 0.45f),

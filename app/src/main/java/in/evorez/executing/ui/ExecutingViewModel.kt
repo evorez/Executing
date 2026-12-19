@@ -507,19 +507,20 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     private fun currentHighestObservedDate(): LocalDate? =
         parseIsoDateOrNull(settings.value.streakHighestObservedDateIso)
 
+    private fun blockReasonMessage(reason: HabitScheduleEngine.CompletionDateBlockReason): String? = when (reason) {
+        HabitScheduleEngine.CompletionDateBlockReason.ALLOWED -> null
+        HabitScheduleEngine.CompletionDateBlockReason.FUTURE_DATE ->
+            "Future dates are locked until they arrive."
+        HabitScheduleEngine.CompletionDateBlockReason.BEFORE_YESTERDAY ->
+            "Only today's and yesterday's items can be updated."
+        HabitScheduleEngine.CompletionDateBlockReason.CLOCK_ROLLBACK_DETECTED ->
+            "Device date appears rolled back; restore automatic date & time to log completions."
+        HabitScheduleEngine.CompletionDateBlockReason.INVALID_DATE_FORMAT ->
+            "Invalid date for completion."
+    }
+
     private fun emitBlockReason(reason: HabitScheduleEngine.CompletionDateBlockReason) {
-        val msg = when (reason) {
-            HabitScheduleEngine.CompletionDateBlockReason.ALLOWED -> return
-            HabitScheduleEngine.CompletionDateBlockReason.FUTURE_DATE ->
-                "Future dates are locked until they arrive."
-            HabitScheduleEngine.CompletionDateBlockReason.BEFORE_YESTERDAY ->
-                "Only today's and yesterday's items can be updated."
-            HabitScheduleEngine.CompletionDateBlockReason.CLOCK_ROLLBACK_DETECTED ->
-                "Device date appears rolled back; restore automatic date & time to log completions."
-            HabitScheduleEngine.CompletionDateBlockReason.INVALID_DATE_FORMAT ->
-                "Invalid date for completion."
-        }
-        _messages.tryEmit(msg)
+        blockReasonMessage(reason)?.let { _messages.tryEmit(it) }
     }
 
     private fun enqueuePlatformRefresh(request: PlatformRefreshRequest) {
@@ -769,7 +770,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
         if (!eligibility.allowed) {
             emitBlockReason(eligibility.reason)
-            return eligibility.reason?.message ?: "Date is locked for logging"
+            return blockReasonMessage(eligibility.reason) ?: "Date is locked for logging"
         }
         val key = "habit_log_${habit.id}_$dateIso"
         if (!activeActionKeys.add(key)) return null
@@ -803,7 +804,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
                 if (!outcome.applied) {
                     emitBlockReason(outcome.blockReason)
-                    outcome.blockReason?.message ?: "Could not save progress"
+                    blockReasonMessage(outcome.blockReason) ?: "Could not save progress"
                 } else {
                     prefs.recordObservedDateIfHigher(clock.today().toString())
                     refreshHabitAndOptionalReminder(habit)
@@ -1795,7 +1796,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
                 if (!outcome.applied) {
                     emitBlockReason(outcome.blockReason)
-                    outcome.blockReason?.message ?: "Could not save tracker log"
+                    blockReasonMessage(outcome.blockReason) ?: "Could not save tracker log"
                 } else {
                     refreshWidgets(WidgetRefreshDomain.TRACKERS)
                     val t = trackers.value.firstOrNull { it.id == trackerId }
