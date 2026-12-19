@@ -1546,6 +1546,7 @@ private fun LuminaTodayHabitRow(
 ) {
     val palette = LocalLuminaColors.current
     val phase4Actions = LocalPhase4Actions.current
+    val haptics = LocalExecutingHaptics.current
     val reduceMotion = ExecutingTheme.reduceMotion
     val liteMode = ExecutingTheme.settings.liteMode
     val isSkipped = log?.state == HabitDayState.INTENTIONALLY_SKIPPED
