@@ -146,7 +146,7 @@ class QuickLogAndOneTapCompletionTest {
         // Save partial 20 / 50 with a note
         repo.logHabitValueGuarded(habit, todayIso, 20.0, note = "Morning set")
         val partialLog = db.habitLogDao().getLog(habitId, todayIso)!!
-        assertThat(partialLog.state).isEqualTo(HabitDayState.PENDING)
+        assertThat(partialLog.state).isEqualTo(HabitDayState.PARTIALLY_COMPLETED)
         assertThat(partialLog.recordedValue).isWithin(0.01).of(20.0)
 
         // One-tap completion reaches target 50/50 and preserves note & previousLog=20.0
@@ -169,7 +169,7 @@ class QuickLogAndOneTapCompletionTest {
             previousSiblingHabitLogs = completeOutcome.previousSiblingHabitLogs
         )
         val undoneLog = db.habitLogDao().getLog(habitId, todayIso)!!
-        assertThat(undoneLog.state).isEqualTo(HabitDayState.PENDING)
+        assertThat(undoneLog.state).isEqualTo(HabitDayState.PARTIALLY_COMPLETED)
         assertThat(undoneLog.recordedValue).isWithin(0.01).of(20.0)
         assertThat(undoneLog.note).isEqualTo("Morning set")
     }
@@ -201,8 +201,9 @@ class QuickLogAndOneTapCompletionTest {
         )
         assertThat(resolved).isWithin(0.01).of(11.0)
 
-        // Direct toggle when log has >= target but wasn't marked COMPLETED still keeps 11.0
-        repo.setHabitExplicitStateGuarded(habitId, todayIso, HabitDayState.PENDING, value = 11.0)
+        // Direct toggle when an existing log has >= target (11.0) and isn't COMPLETED keeps 11.0
+        val existingOver = db.habitLogDao().getLog(habitId, todayIso)!!
+        db.habitLogDao().upsert(existingOver.copy(state = HabitDayState.PARTIALLY_COMPLETED, recordedValue = 11.0))
         repo.toggleHabitCompletionGuarded(habit, todayIso)
         val afterToggle = db.habitLogDao().getLog(habitId, todayIso)!!
         assertThat(afterToggle.state).isEqualTo(HabitDayState.COMPLETED)
