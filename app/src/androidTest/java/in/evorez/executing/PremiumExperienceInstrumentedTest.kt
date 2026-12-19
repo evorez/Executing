@@ -155,16 +155,15 @@ class PremiumExperienceInstrumentedTest {
         composeRule.setContent {
             ExecutingTheme(settings = AppSettings(appEdition = AppEdition.CLASSIC)) {
                 QuickLogBottomSheet(
-                    target = QuickLogTarget.HabitTarget(habit = activeHabit),
+                    target = QuickLogTarget.HabitTarget(
+                        habit = activeHabit,
+                        logs = emptyList()
+                    ),
                     initialDateIso = "2026-12-11",
-                    todayIso = "2026-12-11",
-                    habitLogs = emptyList(),
-                    trackerLogs = emptyList(),
                     waterCupSizeMl = 250,
+                    onDismiss = {},
                     onSaveHabitValue = { _, _, _, _ -> },
-                    onToggleHabit = { _, _ -> },
-                    onSaveTrackerValue = { _, _, _, _ -> },
-                    onDismiss = {}
+                    onSaveTrackerValue = { _, _, _, _ -> }
                 )
             }
         }
@@ -183,9 +182,8 @@ class PremiumExperienceInstrumentedTest {
     }
 
     @Test
-    fun p1b1002_settingsAndTaskEditorAndRankInspector_enforceMinimalUiAndBrandRules() {
+    fun p1b1002_settings_displaysDedicatedExecutingPremiumEntry() {
         var openedPremium = false
-        var savedTitle = ""
 
         composeRule.setContent {
             ExecutingTheme(settings = AppSettings(appEdition = AppEdition.CLASSIC)) {
@@ -199,11 +197,7 @@ class PremiumExperienceInstrumentedTest {
                     onOpenPrivacySecurity = {},
                     onOpenAbout = {},
                     onOpenTemplates = {},
-                    onOpenGoals = {},
-                    onOpenTrackers = {},
-                    onOpenRoutines = {},
-                    onOpenJournal = {},
-                    onUpdateSettings = { it },
+                    onUpdateSettings = {},
                     onOpenPremiumPlans = { openedPremium = true }
                 )
             }
@@ -216,8 +210,12 @@ class PremiumExperienceInstrumentedTest {
         assertThat(composeRule.onAllNodesWithText("LAUNCH OFFER").fetchSemanticsNodes()).isEmpty()
         composeRule.onNodeWithText("Executing Premium").performClick()
         assertThat(openedPremium).isTrue()
+    }
 
-        // Add Task UI redesign: title-only fast capture & no duplicate submission
+    @Test
+    fun p1b1002_taskEditor_enforcesFastCaptureUi() {
+        var savedTitle = ""
+
         composeRule.setContent {
             ExecutingTheme(settings = AppSettings(appEdition = AppEdition.CLASSIC)) {
                 `in`.evorez.executing.ui.components.TaskEditorSheet(
