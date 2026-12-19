@@ -174,6 +174,7 @@ class SixEditionsQuickLogInstrumentedTest {
                     targetValue = 8.0,
                     unit = "glasses",
                     scheduleType = ScheduleType.DAILY,
+                    startDateIso = todayIso,
                     isTopThree = true
                 )
             )
@@ -194,7 +195,8 @@ class SixEditionsQuickLogInstrumentedTest {
                         type = HabitType.NUMERICAL,
                         targetValue = 8.0,
                         unit = "glasses",
-                        scheduleType = ScheduleType.DAILY
+                        scheduleType = ScheduleType.DAILY,
+                        startDateIso = todayIso
                     )
                     QuickLogBottomSheet(
                         target = QuickLogTarget.HabitTarget(habit = habit, logs = emptyList()),
@@ -226,7 +228,8 @@ class SixEditionsQuickLogInstrumentedTest {
                             type = HabitType.NUMERICAL,
                             targetValue = 8.0,
                             unit = "glasses",
-                            scheduleType = ScheduleType.DAILY
+                            scheduleType = ScheduleType.DAILY,
+                            startDateIso = todayIso
                         ),
                         todayIso
                     )
@@ -264,7 +267,8 @@ class SixEditionsQuickLogInstrumentedTest {
             type = HabitType.NUMERICAL,
             targetValue = 20.0,
             unit = "pages",
-            scheduleType = ScheduleType.DAILY
+            scheduleType = ScheduleType.DAILY,
+            startDateIso = todayIso
         )
         val logs = listOf(
             `in`.evorez.executing.data.db.HabitLogEntity(
@@ -330,7 +334,8 @@ class SixEditionsQuickLogInstrumentedTest {
             type = HabitType.NUMERICAL,
             targetValue = 1.0,
             unit = "entry",
-            scheduleType = ScheduleType.DAILY
+            scheduleType = ScheduleType.DAILY,
+            startDateIso = todayIso
         )
         var saved = -1.0
 

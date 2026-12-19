@@ -34,6 +34,7 @@ class QuickLogAndOneTapCompletionTest {
     private lateinit var context: Context
     private lateinit var db: ExecutingDatabase
     private val today = LocalDate.of(2026, 6, 15)
+    private val todayIso = today.toString()
     private val clock = FixedExecutingClock(
         today.atTime(10, 0).toInstant(ZoneOffset.UTC),
         ZoneOffset.UTC
@@ -55,10 +56,14 @@ class QuickLogAndOneTapCompletionTest {
     @Test
     fun `one-tap completion completes boolean numerical duration and avoidance habits without inverting avoidance`(): Unit = runBlocking {
         val repo = ExecutingRepository(db, clock = clock)
-        val todayIso = today.toString()
 
         val boolId = repo.saveHabit(
-            HabitEntity(name = "Morning Stretch", type = HabitType.BOOLEAN, scheduleType = ScheduleType.DAILY)
+            HabitEntity(
+                name = "Morning Stretch",
+                type = HabitType.BOOLEAN,
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
+            )
         )
         val numId = repo.saveHabit(
             HabitEntity(
@@ -66,7 +71,8 @@ class QuickLogAndOneTapCompletionTest {
                 type = HabitType.NUMERICAL,
                 targetValue = 20.0,
                 unit = "pages",
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
             )
         )
         val durId = repo.saveHabit(
@@ -76,14 +82,16 @@ class QuickLogAndOneTapCompletionTest {
                 targetValue = 1.0,
                 durationMinutes = 45,
                 unit = "min",
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
             )
         )
         val avoidId = repo.saveHabit(
             HabitEntity(
                 name = "No Sugar",
                 type = HabitType.AVOIDANCE,
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
             )
         )
 
@@ -122,7 +130,6 @@ class QuickLogAndOneTapCompletionTest {
     @Test
     fun `partial progress preserved for exact Undo after one-tap completion`(): Unit = runBlocking {
         val repo = ExecutingRepository(db, clock = clock)
-        val todayIso = today.toString()
 
         val habitId = repo.saveHabit(
             HabitEntity(
@@ -130,7 +137,8 @@ class QuickLogAndOneTapCompletionTest {
                 type = HabitType.NUMERICAL,
                 targetValue = 50.0,
                 unit = "reps",
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
             )
         )
         val habit = db.habitDao().getHabit(habitId)!!
@@ -158,7 +166,7 @@ class QuickLogAndOneTapCompletionTest {
             previous = completeOutcome.previousLog,
             linkedTrackerId = completeOutcome.linkedTrackerId,
             previousTrackerLog = completeOutcome.previousTrackerLog,
-            previousSiblingLogs = completeOutcome.previousSiblingHabitLogs
+            previousSiblingHabitLogs = completeOutcome.previousSiblingHabitLogs
         )
         val undoneLog = db.habitLogDao().getLog(habitId, todayIso)!!
         assertThat(undoneLog.state).isEqualTo(HabitDayState.PENDING)
@@ -169,7 +177,6 @@ class QuickLogAndOneTapCompletionTest {
     @Test
     fun `over-target values are never reduced by one-tap completion or quick-log complete`(): Unit = runBlocking {
         val repo = ExecutingRepository(db, clock = clock)
-        val todayIso = today.toString()
 
         val habitId = repo.saveHabit(
             HabitEntity(
@@ -177,7 +184,8 @@ class QuickLogAndOneTapCompletionTest {
                 type = HabitType.NUMERICAL,
                 targetValue = 8.0,
                 unit = "glasses",
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
             )
         )
         val habit = db.habitDao().getHabit(habitId)!!
@@ -185,7 +193,7 @@ class QuickLogAndOneTapCompletionTest {
         repo.logHabitValueGuarded(habit, todayIso, 11.0, note = "Hot day")
         assertThat(db.habitLogDao().getLog(habitId, todayIso)?.recordedValue).isWithin(0.01).of(11.0)
 
-        // Toggling off then back on, OR resolving complete target, never reduces over-target
+        // Resolving complete target never reduces over-target
         val resolved = QuickLogEngine.resolveCompleteTargetValue(
             existingLogged = 11.0,
             draftValue = 8.0,
@@ -249,9 +257,8 @@ class QuickLogAndOneTapCompletionTest {
     @Test
     fun `linked tracker syncs bidirectionally on one-tap completion and restores cleanly on Undo`(): Unit = runBlocking {
         val repo = ExecutingRepository(db, clock = clock)
-        val todayIso = today.toString()
 
-        val waterId = db.trackerDao().upsert(
+        val waterId = db.personalTrackerDao().upsertTracker(
             PersonalTrackerEntity(
                 key = "water",
                 name = "Water",
@@ -270,20 +277,21 @@ class QuickLogAndOneTapCompletionTest {
                 targetValue = 8.0,
                 unit = "glasses",
                 linkedTrackerId = waterId,
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
             )
         )
         val habit = db.habitDao().getHabit(habitId)!!
 
         // Partial log 4 glasses -> 1.0 L
         repo.logHabitValueGuarded(habit, todayIso, 4.0)
-        val partialTracker = db.trackerLogDao().getLog(waterId, todayIso)!!
+        val partialTracker = db.personalTrackerDao().getLog(waterId, todayIso)!!
         assertThat(partialTracker.value).isWithin(0.05).of(1.0)
 
         // One-tap completion -> 8 glasses -> 2.0 L
         val outcome = repo.toggleHabitCompletionGuarded(habit, todayIso)
         assertThat(outcome.applied).isTrue()
-        assertThat(db.trackerLogDao().getLog(waterId, todayIso)!!.value).isWithin(0.05).of(2.0)
+        assertThat(db.personalTrackerDao().getLog(waterId, todayIso)!!.value).isWithin(0.05).of(2.0)
 
         // Undo restores both habit to 4 glasses AND linked water tracker to 1.0 L
         repo.restoreHabitLog(
@@ -292,10 +300,10 @@ class QuickLogAndOneTapCompletionTest {
             previous = outcome.previousLog,
             linkedTrackerId = outcome.linkedTrackerId,
             previousTrackerLog = outcome.previousTrackerLog,
-            previousSiblingLogs = outcome.previousSiblingHabitLogs
+            previousSiblingHabitLogs = outcome.previousSiblingHabitLogs
         )
         assertThat(db.habitLogDao().getLog(habitId, todayIso)!!.recordedValue).isWithin(0.01).of(4.0)
-        assertThat(db.trackerLogDao().getLog(waterId, todayIso)!!.value).isWithin(0.05).of(1.0)
+        assertThat(db.personalTrackerDao().getLog(waterId, todayIso)!!.value).isWithin(0.05).of(1.0)
     }
 
     @Test
@@ -311,7 +319,8 @@ class QuickLogAndOneTapCompletionTest {
                 type = HabitType.NUMERICAL,
                 targetValue = 5.0,
                 unit = "blocks",
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = threeDaysAgoIso
             )
         )
         val habit = db.habitDao().getHabit(habitId)!!
@@ -320,7 +329,7 @@ class QuickLogAndOneTapCompletionTest {
         assertThat(repo.toggleHabitCompletionGuarded(habit, threeDaysAgoIso).applied).isFalse()
         assertThat(repo.toggleHabitCompletionGuarded(habit, yesterdayIso).applied).isTrue()
 
-        val customTrackerId = db.trackerDao().upsert(
+        val customTrackerId = db.personalTrackerDao().upsertTracker(
             PersonalTrackerEntity(
                 key = "caffeine",
                 name = "Caffeine",
@@ -337,16 +346,16 @@ class QuickLogAndOneTapCompletionTest {
     }
 
     @Test
-    fun `duplicate concurrent completions never inflate XP or streak`(): Unit = runBlocking {
+    fun `duplicate concurrent completions never inflate completions or streak`(): Unit = runBlocking {
         val repo = ExecutingRepository(db, clock = clock)
-        val todayIso = today.toString()
         val habitId = repo.saveHabit(
             HabitEntity(
                 name = "Run",
                 type = HabitType.NUMERICAL,
                 targetValue = 5.0,
                 unit = "km",
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
             )
         )
         val habit = db.habitDao().getHabit(habitId)!!
@@ -360,19 +369,20 @@ class QuickLogAndOneTapCompletionTest {
         assertThat(results.all { it.applied }).isTrue()
 
         val allHabits = listOf(habit)
-        val allLogs = db.habitLogDao().getLogsForHabitOnce(habitId)
+        val allLogs = db.habitLogDao().getAllLogs().filter { it.habitId == habitId }
         assertThat(allLogs).hasSize(1)
 
-        val stats = ExecutionStatsCalculator.calculate(
+        val summary = ExecutionStatsCalculator.summarizeRange(
             habits = allHabits,
             logs = allLogs,
-            tasks = emptyList(),
-            focusSessions = emptyList(),
+            startDate = today,
+            endDate = today,
             today = today
         )
-        val rank = DisciplineRankingEngine.evaluate(stats, activeHabitsCount = 1, today = today)
-        assertThat(stats.totalCompletions).isEqualTo(1)
-        assertThat(rank.totalXp).isEqualTo(DisciplineRankingEngine.evaluate(stats, activeHabitsCount = 1, today = today).totalXp)
+        val eval = DisciplineRankingEngine.evaluate(habits = allHabits, logs = allLogs, today = today)
+        assertThat(summary.completedCount).isEqualTo(1)
+        assertThat(eval.state.totalGenuineQualifyingDays).isEqualTo(1)
+        assertThat(eval.state.currentQualifyingStreak).isEqualTo(1)
     }
 
     @Test
@@ -408,7 +418,6 @@ class QuickLogAndOneTapCompletionTest {
     @Test
     fun `logging duration habit manually never fabricates Focus history and allows explicit note clearing`(): Unit = runBlocking {
         val repo = ExecutingRepository(db, clock = clock)
-        val todayIso = today.toString()
 
         val durId = repo.saveHabit(
             HabitEntity(
@@ -417,7 +426,8 @@ class QuickLogAndOneTapCompletionTest {
                 targetValue = 1.0,
                 durationMinutes = 60,
                 unit = "min",
-                scheduleType = ScheduleType.DAILY
+                scheduleType = ScheduleType.DAILY,
+                startDateIso = todayIso
             )
         )
         val habit = db.habitDao().getHabit(durId)!!
