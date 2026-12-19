@@ -127,6 +127,7 @@ import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
@@ -2291,12 +2292,20 @@ private fun NeonPlanTab(
         HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
             .sortedWith(compareBy<HabitEntity> { it.startTimeMinutes ?: it.reminderTimeMinutes ?: Int.MAX_VALUE }.thenBy { it.sortOrder })
     }
-    val topThreeHabits = remember(selectedDayHabits) {
-        selectedDayHabits.filter { it.isTopThree }.take(3)
-    }
     val selectedDayTasks = remember(allTasks, selectedDateIso) {
         allTasks.filter { it.dateIso == selectedDateIso }
     }
+    val topPriorityResolution = remember(selectedDate, allHabits, selectedLogsMap, selectedDayTasks, settings.skippedTaskKeys, today) {
+        TopPriorityEngine.resolveForDate(
+            targetDate = selectedDate,
+            allHabits = allHabits,
+            logsForTargetDate = selectedLogsMap,
+            allTasks = selectedDayTasks,
+            skippedTaskKeys = settings.skippedTaskKeys,
+            today = today
+        )
+    }
+    val topThreeHabits = topPriorityResolution.topPriorityHabits
     val selectedDayBlocks = remember(allBlocks, selectedDateIso) {
         allBlocks.filter { it.dateIso == selectedDateIso }.sortedBy { it.startMinutes }
     }

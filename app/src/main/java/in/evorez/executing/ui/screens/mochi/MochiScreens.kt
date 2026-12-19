@@ -132,6 +132,7 @@ import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -563,7 +564,8 @@ fun MochiEditionRoot(
                                             val cur = trackerLogs.firstOrNull {
                                                 it.trackerId == water.id && it.dateIso == todayIso
                                             }?.value ?: 0.0
-                                            onLogTrackerValue(water.id, todayIso, cur + 1.0)
+                                            val delta = `in`.evorez.executing.domain.engine.LinkedTrackerEngine.waterCupDeltaInTrackerUnit(water, settings.waterCupSizeMl)
+                                            onLogTrackerValue(water.id, todayIso, cur + delta)
                                         } else {
                                             onOpenTrackers()
                                         }
@@ -786,9 +788,25 @@ private fun MochiHabitsTab(
     val selectedLogsMap = remember(logsByDateAndHabit, selectedDateIso) {
         logsByDateAndHabit[selectedDateIso].orEmpty()
     }
-    val scheduledHabits = remember(allHabits, selectedLogsMap, selectedDate) {
+    val topPriorityResolution = remember(allHabits, allLogs, allTasks, selectedDate, today) {
+        TopPriorityEngine.resolveForDate(
+            date = selectedDate,
+            today = today,
+            habits = allHabits,
+            logs = allLogs,
+            tasks = allTasks
+        )
+    }
+    val topPriorityHabitIds = remember(topPriorityResolution) {
+        topPriorityResolution.topPriorityHabits.map { it.id }.toSet()
+    }
+    val scheduledHabits = remember(allHabits, selectedLogsMap, selectedDate, topPriorityHabitIds) {
         HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
-            .sortedWith(compareByDescending<HabitEntity> { it.isTopThree }.thenBy { it.sortOrder }.thenBy { it.id })
+            .sortedWith(
+                compareByDescending<HabitEntity> { it.isTopThree || it.id in topPriorityHabitIds }
+                    .thenBy { it.sortOrder }
+                    .thenBy { it.id }
+            )
     }
     val completedCount = remember(scheduledHabits, selectedLogsMap, selectedDate, today) {
         scheduledHabits.count { h ->
@@ -2998,7 +3016,7 @@ private fun MochiProfileTab(
         // 6. Productivity Suite
         item(key = "mochi_profile_suite") {
             Text(
-                text = "WORKSPACE",
+                text = "TOOLS",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)

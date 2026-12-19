@@ -131,6 +131,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -156,6 +158,7 @@ import `in`.evorez.executing.domain.engine.HabitStatsSummary
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -880,8 +883,25 @@ private fun VertexHomeTab(
     var completedExpanded by rememberSaveable { mutableStateOf(false) }
     var skippedExpanded by rememberSaveable { mutableStateOf(false) }
 
-    val todayItems = remember(allHabits, todayLogs, selectedDate) {
+    val topPriorityResolution = remember(allHabits, widgetCtx.data.allLogs, widgetCtx.data.allTasks, selectedDate, today) {
+        TopPriorityEngine.resolveForDate(
+            date = selectedDate,
+            today = today,
+            habits = allHabits,
+            logs = widgetCtx.data.allLogs,
+            tasks = widgetCtx.data.allTasks
+        )
+    }
+    val topPriorityHabitIds = remember(topPriorityResolution) {
+        topPriorityResolution.topPriorityHabits.map { it.id }.toSet()
+    }
+    val todayItems = remember(allHabits, todayLogs, selectedDate, topPriorityHabitIds) {
         HabitScheduleEngine.habitsForDate(allHabits, todayLogs, selectedDate)
+            .sortedWith(
+                compareByDescending<HabitEntity> { it.isTopThree || it.id in topPriorityHabitIds }
+                    .thenBy { it.sortOrder }
+                    .thenBy { it.id }
+            )
     }
     val completedItems = remember(todayItems, todayLogs, selectedDate, today) {
         todayItems.filter {
@@ -3193,7 +3213,7 @@ private fun VertexMainSettingsTab(
                     byTitle["Design Edition"],
                     byTitle["Notifications"]
                 ),
-                "WORKSPACE" to listOfNotNull(
+                "TOOLS" to listOfNotNull(
                     byTitle["Templates Library"],
                     byTitle["Goals & Milestones"],
                     byTitle["Journal"]
@@ -3439,7 +3459,6 @@ private fun VertexSettingsSubScreenHost(
             VertexSettingsSubScreen.APPEARANCE -> VertexAppearanceScreen(
                 settings = settings,
                 bottomClearance = bottomClearance,
-                onOpenDesignEdition = { onNavigateSubScreen(VertexSettingsSubScreen.DESIGN_EDITION) },
                 onOpenFontStudio = onOpenFontStudio,
                 onUpdateSettings = onUpdateSettings
             )
@@ -3486,7 +3505,6 @@ private fun VertexSettingsSubScreenHost(
 private fun VertexAppearanceScreen(
     settings: AppSettings,
     bottomClearance: Dp,
-    onOpenDesignEdition: () -> Unit,
     onOpenFontStudio: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
@@ -3563,10 +3581,9 @@ private fun VertexAppearanceScreen(
             }
         }
 
-        // Vertex Accent Customization (Theme Default + 6 curated swatches + Color Vibrancy + Live Preview + Reset)
+        // Accent Color (Theme Default + 6 curated swatches + Color Vibrancy + Reset)
         item {
             val vertexAccents = remember { ThemeAccentCatalog.optionsFor(AppEdition.VERTEX) }
-            val defaultSignatureName = remember { ThemeAccentCatalog.defaultSignatureName(AppEdition.VERTEX) }
             val curatedAccents = remember(vertexAccents) { vertexAccents.drop(1) }
             val currentAccentId = settings.selectedAccentIdFor(AppEdition.VERTEX)
             val isDefaultAccent = settings.isThemeDefaultAccent(AppEdition.VERTEX)
@@ -3581,11 +3598,6 @@ private fun VertexAppearanceScreen(
                     selectedId = currentAccentId,
                     accentIntensity = vibrancyDraft
                 )
-            }
-            val previewOnSwatch = remember(previewSwatch) { resolveAccentOnColor(previewSwatch) }
-            val activeAccentName = remember(currentAccentId, isDefaultAccent) {
-                if (isDefaultAccent) "Theme Default · $defaultSignatureName"
-                else ThemeAccentCatalog.resolveOption(AppEdition.VERTEX, currentAccentId).label
             }
             val vibrancyPercent = (vibrancyDraft * 100f).roundToInt().coerceIn(0, 200)
             val isDefaultVibrancy = abs(vibrancyDraft - ColorVibrancyEngine.DEFAULT_VIBRANCY) < 0.005f
@@ -3602,77 +3614,36 @@ private fun VertexAppearanceScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
-                            Text("Vertex Accent Customization", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("$activeAccentName · $vibrancyPercent%", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                        }
+                        Text(
+                            text = "Accent Color",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkPrimary
+                        )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = if (resolvedAppearance.liteMode) palette.cardSoft else previewSwatch.copy(alpha = 0.16f)
-                        ) {
-                            Text(
-                                text = if (isDefaultAccent) "Default" else "Custom",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = previewSwatch,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    // Live preview strip (respects Light, Dark, System, and Lite Mode)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (resolvedAppearance.liteMode) palette.cardSoft else previewSwatch.copy(alpha = 0.10f))
-                            .border(1.dp, if (resolvedAppearance.liteMode) palette.cardBorder else previewSwatch.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
+                            color = if (isCustomized) {
+                                if (resolvedAppearance.liteMode) palette.cardSoft else previewSwatch.copy(alpha = 0.15f)
+                            } else {
+                                palette.cardSoft
+                            },
                             modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(previewSwatch),
-                            contentAlignment = Alignment.Center
+                                .clip(RoundedCornerShape(999.dp))
+                                .border(1.dp, if (isCustomized) previewSwatch.copy(alpha = 0.6f) else palette.cardBorder, RoundedCornerShape(999.dp))
+                                .clickable(enabled = isCustomized) {
+                                    haptics.segmentSwitch()
+                                    vibrancyDraft = ColorVibrancyEngine.DEFAULT_VIBRANCY
+                                    onUpdateSettings { it.withResetEditionCustomization(AppEdition.VERTEX) }
+                                }
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Check,
-                                contentDescription = null,
-                                tint = previewOnSwatch,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Live Preview", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(palette.cardBorder)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(0.72f)
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .background(previewSwatch)
-                                )
-                            }
-                        }
-                        Surface(shape = RoundedCornerShape(999.dp), color = previewSwatch) {
                             Text(
-                                text = "Sample",
+                                text = "Reset",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = previewOnSwatch,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                color = if (isCustomized) previewSwatch else palette.inkMuted,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                     }
 
-                    // Theme Default option
                     val defaultSwatch = remember(palette.isDark, vibrancyDraft) {
                         ThemeAccentCatalog.resolveColor(
                             edition = AppEdition.VERTEX,
@@ -3682,99 +3653,64 @@ private fun VertexAppearanceScreen(
                         )
                     }
                     val defaultOnSwatch = resolveAccentOnColor(defaultSwatch)
+
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isDefaultAccent && !resolvedAppearance.liteMode) defaultSwatch.copy(alpha = 0.12f) else palette.cardSoft)
-                            .border(if (isDefaultAccent) 1.5.dp else 1.dp, if (isDefaultAccent) defaultSwatch else palette.cardBorder, RoundedCornerShape(12.dp))
-                            .clickable {
-                                haptics.segmentSwitch()
-                                onUpdateSettings { it.withEditionAccent(AppEdition.VERTEX, null) }
-                            }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(defaultSwatch)
-                                    .border(if (isDefaultAccent) 2.dp else 1.dp, if (isDefaultAccent) palette.inkPrimary else palette.cardBorder, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isDefaultAccent) {
-                                    Icon(Icons.Outlined.Check, contentDescription = "Theme Default", tint = defaultOnSwatch, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                            Column {
-                                Text("Theme Default", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Original Vertex · $defaultSignatureName", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(defaultSwatch)
+                                .border(
+                                    width = if (isDefaultAccent) 2.2.dp else 1.dp,
+                                    color = if (isDefaultAccent) palette.inkPrimary else palette.cardBorder,
+                                    shape = CircleShape
+                                )
+                                .semantics { contentDescription = "Theme default accent" }
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings { it.withEditionAccent(AppEdition.VERTEX, null) }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isDefaultAccent) {
+                                Icon(Icons.Outlined.Check, contentDescription = null, tint = defaultOnSwatch, modifier = Modifier.size(15.dp))
                             }
                         }
-                        Text(
-                            text = if (isDefaultAccent) "Selected" else "Use Default",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                            color = if (isDefaultAccent) defaultSwatch else palette.inkSecondary
-                        )
-                    }
 
-                    // Six curated Vertex swatches
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
                         curatedAccents.forEach { opt ->
                             val selected = !isDefaultAccent && currentAccentId == opt.id
                             val swatch = remember(opt, palette.isDark, vibrancyDraft) {
                                 ColorVibrancyEngine.apply(opt.colorFor(palette.isDark), palette.isDark, vibrancyDraft)
                             }
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            Box(
                                 modifier = Modifier
-                                    .width(72.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (selected && !resolvedAppearance.liteMode) swatch.copy(alpha = 0.12f) else palette.cardSoft)
-                                    .border(if (selected) 1.5.dp else 1.dp, if (selected) swatch else palette.cardBorder, RoundedCornerShape(12.dp))
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch)
+                                    .border(
+                                        width = if (selected) 2.2.dp else 1.dp,
+                                        color = if (selected) palette.inkPrimary else palette.cardBorder,
+                                        shape = CircleShape
+                                    )
+                                    .semantics { contentDescription = opt.label }
                                     .clickable {
                                         haptics.segmentSwitch()
                                         onUpdateSettings { it.withEditionAccent(AppEdition.VERTEX, opt.id) }
-                                    }
-                                    .padding(horizontal = 4.dp, vertical = 7.dp)
+                                    },
+                                contentAlignment = Alignment.Center
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(CircleShape)
-                                        .background(swatch)
-                                        .border(
-                                            width = if (selected) 2.dp else 1.dp,
-                                            color = if (selected) palette.inkPrimary else palette.cardBorder,
-                                            shape = CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (selected) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Check,
-                                            contentDescription = opt.label,
-                                            tint = resolveAccentOnColor(swatch),
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Check,
+                                        contentDescription = null,
+                                        tint = resolveAccentOnColor(swatch),
+                                        modifier = Modifier.size(15.dp)
+                                    )
                                 }
-                                Text(
-                                    text = opt.label,
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-                                    color = if (selected) palette.inkPrimary else palette.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                         }
                     }
@@ -3786,10 +3722,7 @@ private fun VertexAppearanceScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text("Color Vibrancy", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text(ColorVibrancyEngine.labelFor(vibrancyDraft), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            }
+                            Text("Color Vibrancy", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                             Text(
                                 text = "$vibrancyPercent%",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -3833,72 +3766,6 @@ private fun VertexAppearanceScreen(
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
                             }
-                        }
-                    }
-
-                    // Reset to Theme Defaults (resets Vertex accent + vibrancy only)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Saved per theme",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.inkMuted
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (isCustomized) {
-                                if (resolvedAppearance.liteMode) palette.cardSoft else previewSwatch.copy(alpha = 0.15f)
-                            } else {
-                                palette.cardSoft
-                            },
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .border(1.dp, if (isCustomized) previewSwatch.copy(alpha = 0.6f) else palette.cardBorder, RoundedCornerShape(999.dp))
-                                .clickable(enabled = isCustomized) {
-                                    haptics.segmentSwitch()
-                                    vibrancyDraft = ColorVibrancyEngine.DEFAULT_VIBRANCY
-                                    onUpdateSettings { it.withResetEditionCustomization(AppEdition.VERTEX) }
-                                }
-                        ) {
-                            Text(
-                                text = "Reset to Theme Defaults",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (isCustomized) previewSwatch else palette.inkMuted,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Design Edition banner card
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Design Edition", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                VertexGlassCard(highlighted = true, onClick = onOpenDesignEdition) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        VertexMountainHeroArt(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(86.dp)
-                        )
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(86.dp)
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text("Vertex", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
-                                Text("Performance & Discipline", style = MaterialTheme.typography.bodySmall, color = Color(0xFFD5E8CF))
-                            }
-                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = Color.White)
                         }
                     }
                 }

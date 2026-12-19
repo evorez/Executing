@@ -7,16 +7,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,11 +51,12 @@ import `in`.evorez.executing.domain.engine.PremiumPlanId
 import `in`.evorez.executing.domain.engine.PricingScheduleMode
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
-import `in`.evorez.executing.ui.components.premium.EditionMiniatureCard
+import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
+import `in`.evorez.executing.ui.components.premium.EditionPreviewCarousel
 import `in`.evorez.executing.ui.components.premium.ExecutingMonogramMark
 import `in`.evorez.executing.ui.components.premium.ExecutingPremiumTokens
 import `in`.evorez.executing.ui.components.premium.ExpandableComparisonSection
-import `in`.evorez.executing.ui.components.premium.FullScreenEditionPreviewOverlay
+import `in`.evorez.executing.ui.components.premium.FullScreenEditionPreview
 import `in`.evorez.executing.ui.components.premium.LaunchOfferBanner
 import `in`.evorez.executing.ui.components.premium.PremiumBenefitShowcaseCarousel
 import `in`.evorez.executing.ui.components.premium.PremiumFaqSection
@@ -66,6 +64,7 @@ import `in`.evorez.executing.ui.components.premium.PremiumHeroCenterpiece
 import `in`.evorez.executing.ui.components.premium.PremiumPlanCard
 import `in`.evorez.executing.ui.components.premium.PremiumStatusCard
 import `in`.evorez.executing.ui.components.premium.TemporaryAccessCard
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -106,11 +105,20 @@ fun PremiumPlansScreen(
             billingAvailable = false
         )
     }
+    val safeInsets = rememberSafeAreaInsets()
+
+    // Ensure status bar icons stay crisp light against the dark obsidian Premium header
+    // even when the rest of the app is in Light mode, and restore on exit.
+    ExecutingSystemBarsEffect(
+        darkStatusBar = true,
+        darkNavBar = selectedPlan.isLifetime || colors.isDark
+    )
 
     Scaffold(
         containerColor = colors.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            // 1. Close / back navigation
+            // 1. Close / back navigation (safe below status bar & display cutout)
             Surface(
                 color = palette.obsidianHeroTop,
                 border = BorderStroke(ExecutingBorders.hairline, ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.14f))
@@ -118,8 +126,12 @@ fun PremiumPlansScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(
+                            top = safeInsets.top + 4.dp,
+                            start = safeInsets.start + 8.dp,
+                            end = safeInsets.end + 8.dp,
+                            bottom = 6.dp
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -182,8 +194,12 @@ fun PremiumPlansScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(
+                            start = safeInsets.start + 16.dp,
+                            end = safeInsets.end + 16.dp,
+                            top = 12.dp,
+                            bottom = safeInsets.bottom + 12.dp
+                        ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(
@@ -254,8 +270,9 @@ fun PremiumPlansScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .padding(start = safeInsets.start, end = safeInsets.end)
                 .testTag("premium_plans_list"),
-            contentPadding = PaddingValues(bottom = 24.dp),
+            contentPadding = PaddingValues(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             // 2. Premium emblem and headline
@@ -263,7 +280,38 @@ fun PremiumPlansScreen(
                 PremiumHeroCenterpiece()
             }
 
-            // 3. Short interactive benefit showcase + quick 6-edition strip
+            // 3. Authentic 6-Edition interactive Home previews + benefit showcase
+            item(key = "section_edition_previews") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = "6 CRAFTED EDITIONS · LIVE PREVIEWS",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.0.sp
+                            ),
+                            color = palette.champagneGoldText,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = "Swipe to compare each Home dashboard, or tap any edition to explore full screen.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    }
+
+                    EditionPreviewCarousel(
+                        currentEdition = activeEdition,
+                        onOpenFullScreen = { edition ->
+                            temporaryPreviewEditionKey = edition.name
+                        }
+                    )
+                }
+            }
+
             item(key = "section_benefit_showcase") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(
@@ -283,24 +331,6 @@ fun PremiumPlansScreen(
                             temporaryPreviewEditionKey = editionItem.edition.name
                         }
                     )
-
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(
-                            items = PremiumPlanCatalog.editionShowcases,
-                            key = { it.edition.name }
-                        ) { editionItem ->
-                            EditionMiniatureCard(
-                                item = editionItem,
-                                isCurrentAppEdition = editionItem.edition == activeEdition,
-                                onPreviewEdition = {
-                                    temporaryPreviewEditionKey = editionItem.edition.name
-                                }
-                            )
-                        }
-                    }
                 }
             }
 
@@ -408,13 +438,12 @@ fun PremiumPlansScreen(
         }
     }
 
-    // Non-persistent 6-edition preview overlay
+    // Non-persistent 6-edition immersive preview dialog
     temporaryPreviewEditionKey?.let { key ->
-        val editionItem = PremiumPlanCatalog.editionShowcases.firstOrNull { it.edition.name == key }
-        if (editionItem != null) {
-            FullScreenEditionPreviewOverlay(
-                item = editionItem,
-                onSelectEdition = { next -> temporaryPreviewEditionKey = next.edition.name },
+        val edition = AppEdition.entries.firstOrNull { it.name == key }
+        if (edition != null) {
+            FullScreenEditionPreview(
+                initialEdition = edition,
                 onDismiss = { temporaryPreviewEditionKey = null }
             )
         }

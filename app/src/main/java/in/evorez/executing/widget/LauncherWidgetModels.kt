@@ -126,7 +126,7 @@ enum class LauncherTrackerOption(
     val defaultUnit: String
 ) {
     WATER("water", "Hydration", "L"),
-    MOOD("mood", "Mood", "/5"),
+    MOOD("mood", "Mood", ""),
     SLEEP("sleep", "Sleep", "hrs"),
     ENERGY("energy", "Energy", "/5");
 
@@ -727,6 +727,20 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.SQUARE_2X2,
                 LauncherWidgetSizeTier.WIDE_4X1,
                 LauncherWidgetSizeTier.STANDARD_4X2
+            ),
+            isRecommended = true
+        ),
+        UniversalWidgetKind.DISCIPLINE_HEATMAP to LauncherWidgetSpec(
+            kind = UniversalWidgetKind.DISCIPLINE_HEATMAP,
+            displayTitle = "Discipline Heatmap",
+            shortSummary = "28-day execution intensity grid & daily consistency pulse",
+            categories = setOf(LauncherGalleryCategory.RECOMMENDED, LauncherGalleryCategory.INSIGHTS),
+            defaultSize = LauncherWidgetSizeTier.WIDE_4X1,
+            supportedSizes = listOf(
+                LauncherWidgetSizeTier.SQUARE_2X2,
+                LauncherWidgetSizeTier.WIDE_4X1,
+                LauncherWidgetSizeTier.STANDARD_4X2,
+                LauncherWidgetSizeTier.EXPANDED_4X4
             ),
             isRecommended = true
         )

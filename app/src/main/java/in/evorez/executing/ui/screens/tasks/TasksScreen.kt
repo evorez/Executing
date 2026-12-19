@@ -128,6 +128,7 @@ import `in`.evorez.executing.data.templates.TemplateTimeBlockItem
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.HabitStatsSummary
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
@@ -339,11 +340,23 @@ fun TasksScreen(
     val dayTasks = remember(allKnownHabits, logsForSelectedDate, selectedDate) {
         HabitScheduleEngine.habitsForDate(allKnownHabits, logsForSelectedDate, selectedDate)
     }
-    val timedTasks = remember(dayTasks) {
+    val topPriorityResolution = remember(allKnownHabits, allLogs, allTasks, selectedDate, today) {
+        TopPriorityEngine.resolveForDate(
+            date = selectedDate,
+            today = today,
+            habits = allKnownHabits,
+            logs = allLogs,
+            tasks = allTasks
+        )
+    }
+    val topPriorityHabitIds = remember(topPriorityResolution) {
+        topPriorityResolution.topPriorityHabits.map { it.id }.toSet()
+    }
+    val timedTasks = remember(dayTasks, topPriorityHabitIds) {
         dayTasks
             .filter { it.startTimeMinutes != null }
             .sortedWith(
-                compareByDescending<HabitEntity> { it.isTopThree }
+                compareByDescending<HabitEntity> { it.isTopThree || it.id in topPriorityHabitIds }
                     .thenBy { it.startTimeMinutes ?: Int.MAX_VALUE }
                     .thenBy { it.sortOrder }
                     .thenBy { it.id }
@@ -375,7 +388,7 @@ fun TasksScreen(
         listOf("All") + sourceList.map { it.category }.distinct().sorted()
     }
 
-    val filteredCanonical = remember(sourceList, searchQuery, selectedCategory) {
+    val filteredCanonical = remember(sourceList, searchQuery, selectedCategory, topPriorityHabitIds) {
         sourceList
             .filter { h ->
                 (selectedCategory == "All" || h.category == selectedCategory) &&
@@ -383,7 +396,7 @@ fun TasksScreen(
                         h.description.contains(searchQuery, ignoreCase = true))
             }
             .sortedWith(
-                compareByDescending<HabitEntity> { it.isTopThree }
+                compareByDescending<HabitEntity> { it.isTopThree || it.id in topPriorityHabitIds }
                     .thenBy { it.sortOrder }
                     .thenBy { it.id }
             )
@@ -1366,7 +1379,7 @@ fun TasksScreen(
                                     val valTxt = if (tl == null) "Not recorded" else if (tr.key == "mood") {
                                         MoodEmojis.emojiFor(kotlin.math.round(tl.value).toInt())
                                     } else {
-                                        val n = if (tl.value % 1.0 == 0.0) tl.value.toInt().toString() else String.format("%.1f", tl.value)
+                                        val n = if (tl.value % 1.0 == 0.0) tl.value.toInt().toString() else String.format(java.util.Locale.US, "%.1f", tl.value)
                                         if (tr.unit.isNotBlank()) "$n ${tr.unit}" else n
                                     }
                                     Row(

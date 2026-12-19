@@ -1,6 +1,10 @@
 package `in`.evorez.executing.ui.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.view.Window
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -28,7 +32,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,13 +45,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -78,6 +81,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +89,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -106,6 +111,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import `in`.evorez.executing.R
 import kotlinx.coroutines.Dispatchers
@@ -140,8 +146,12 @@ data class SafeAreaInsets(
     val top: Dp = 0.dp,
     val bottom: Dp = 0.dp,
     val start: Dp = 0.dp,
-    val end: Dp = 0.dp
-)
+    val end: Dp = 0.dp,
+    val imeBottom: Dp = 0.dp
+) {
+    val effectiveBottomWithIme: Dp
+        get() = maxOf(bottom, imeBottom)
+}
 
 val LocalExecutingSafeInsets = staticCompositionLocalOf { SafeAreaInsets() }
 val LocalExecutingBottomClearance = staticCompositionLocalOf { 124.dp }
@@ -231,10 +241,10 @@ fun formatFriendlyDateIso(iso: String, today: LocalDate = LocalDate.now()): Stri
 fun TaskIconTile(
     iconKey: String,
     category: String,
+    modifier: Modifier = Modifier,
     isCompleted: Boolean = false,
     size: Dp = 36.dp,
-    habitName: String = "",
-    modifier: Modifier = Modifier
+    habitName: String = ""
 ) {
     val colors = ExecutingTheme.colors
     val iconRes = remember(iconKey, category, habitName) { fluentHabitIconRes(iconKey, category, habitName) }
@@ -353,6 +363,71 @@ private fun resolveTaskIcon(iconKey: String, category: String): ImageVector {
 }
 
 /**
+ * Authoritative safe-area inset reader combining [LocalExecutingSafeInsets]
+ * (captured at the Activity root before nested AndroidView/ComposeView boundaries)
+ * with local Compose [WindowInsets], taking the maximum on every edge so nested
+ * screens never lose insets and never double-pad.
+ */
+@Composable
+fun rememberSafeAreaInsets(): SafeAreaInsets {
+    val provided = LocalExecutingSafeInsets.current
+    val dir = LocalLayoutDirection.current
+    val topCutout = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val bottomCutout = WindowInsets.navigationBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val localImeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    return SafeAreaInsets(
+        top = maxOf(provided.top, topCutout.calculateTopPadding()),
+        bottom = maxOf(provided.bottom, bottomCutout.calculateBottomPadding()),
+        start = maxOf(provided.start, topCutout.calculateLeftPadding(dir), bottomCutout.calculateLeftPadding(dir)),
+        end = maxOf(provided.end, topCutout.calculateRightPadding(dir), bottomCutout.calculateRightPadding(dir)),
+        imeBottom = maxOf(provided.imeBottom, localImeBottom)
+    )
+}
+
+private tailrec fun Context.findExecutingActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findExecutingActivity()
+    else -> null
+}
+
+/**
+ * Temporarily overrides status bar and/or navigation bar icon contrast while this screen
+ * is visible (e.g., Obsidian-topped Premium screen in Light mode, FullScreenEditionPreview),
+ * and restores the theme's baseline bar appearance on exit.
+ */
+@Composable
+fun ExecutingSystemBarsEffect(
+    lightStatusBars: Boolean?,
+    lightNavigationBars: Boolean? = null,
+    targetWindow: Window? = null
+) {
+    val view = LocalView.current
+    val defaultLightBars = !ExecutingTheme.colors.isDark
+    DisposableEffect(view, targetWindow, lightStatusBars, lightNavigationBars, defaultLightBars) {
+        val resolvedWindow = targetWindow ?: view.context.findExecutingActivity()?.window
+        val controller = resolvedWindow?.let { w ->
+            runCatching { WindowCompat.getInsetsController(w, view) }.getOrNull()
+        }
+        val prevStatus = controller?.isAppearanceLightStatusBars
+        val prevNav = controller?.isAppearanceLightNavigationBars
+        if (controller != null) {
+            if (lightStatusBars != null) controller.isAppearanceLightStatusBars = lightStatusBars
+            if (lightNavigationBars != null) controller.isAppearanceLightNavigationBars = lightNavigationBars
+        }
+        onDispose {
+            if (controller != null) {
+                if (lightStatusBars != null) {
+                    controller.isAppearanceLightStatusBars = prevStatus ?: defaultLightBars
+                }
+                if (lightNavigationBars != null) {
+                    controller.isAppearanceLightNavigationBars = prevNav ?: defaultLightBars
+                }
+            }
+        }
+    }
+}
+
+/**
  * Centralized top & horizontal display-cutout safe-area padding.
  * Uses the maximum of [LocalExecutingSafeInsets] (captured at the Activity root)
  * and local [WindowInsets.statusBars] union [WindowInsets.displayCutout],
@@ -360,20 +435,14 @@ private fun resolveTaskIcon(iconKey: String, category: String): ImageVector {
  */
 @Composable
 fun Modifier.executingTopSafePadding(): Modifier {
-    val provided = LocalExecutingSafeInsets.current
-    val dir = LocalLayoutDirection.current
-    val topSys = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
-    val effectiveTop = maxOf(provided.top, topSys.calculateTopPadding())
-    val effectiveStart = maxOf(provided.start, topSys.calculateLeftPadding(dir))
-    val effectiveEnd = maxOf(provided.end, topSys.calculateRightPadding(dir))
-    return this.padding(top = effectiveTop, start = effectiveStart, end = effectiveEnd)
+    val safe = rememberSafeAreaInsets()
+    return this.padding(top = safe.top, start = safe.start, end = safe.end)
 }
 
 @Composable
 fun Modifier.executingBottomSafePadding(): Modifier {
-    val provided = LocalExecutingSafeInsets.current
-    val localBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    return this.padding(bottom = maxOf(provided.bottom, localBottom))
+    val safe = rememberSafeAreaInsets()
+    return this.padding(bottom = safe.bottom, start = safe.start, end = safe.end)
 }
 
 /**
@@ -1153,6 +1222,7 @@ fun ExecutingHeaderBarRow(
  */
 @Composable
 fun ExecutingTopLeftBrand(
+    modifier: Modifier = Modifier,
     editionSuffix: String? = null,
     textColor: Color = ExecutingTheme.colors.textPrimary,
     redColor: Color = ExecutingBrandRed,
@@ -1164,8 +1234,7 @@ fun ExecutingTopLeftBrand(
     letterSpacing: TextUnit = 0.85.sp,
     fontWeight: FontWeight = FontWeight.ExtraBold,
     stackEditionPillBelow: Boolean = false,
-    maxWidth: Dp = Dp.Unspecified,
-    modifier: Modifier = Modifier
+    maxWidth: Dp = Dp.Unspecified
 ) {
     val density = LocalDensity.current
     val fontScale = density.fontScale.coerceAtLeast(1f)

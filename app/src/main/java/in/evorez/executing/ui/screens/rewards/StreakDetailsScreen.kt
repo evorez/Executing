@@ -19,10 +19,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,6 +65,8 @@ import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.DisciplineBadgePalette
 import `in`.evorez.executing.ui.components.DisciplineRankBadge
+import `in`.evorez.executing.ui.components.executingBottomSafePadding
+import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -135,8 +135,8 @@ fun StreakDetailsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(colors.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            .executingTopSafePadding()
+            .executingBottomSafePadding()
     ) {
         // Top Header
         Row(

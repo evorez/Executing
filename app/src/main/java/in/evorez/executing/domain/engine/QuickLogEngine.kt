@@ -124,6 +124,10 @@ object QuickLogEngine {
         preferWholeIntegers: Boolean = false
     ): String {
         val safe = value.coerceAtLeast(0.0)
+        if (kind == QuickLogKind.MOOD) {
+            val lvl = safe.roundToInt().coerceIn(1, 5)
+            return "${`in`.evorez.executing.domain.model.MoodEmojis.emojiFor(lvl)} ${`in`.evorez.executing.domain.model.MoodEmojis.labelFor(lvl)}"
+        }
         if (kind == QuickLogKind.DURATION) {
             val parsed = LinkedTrackerEngine.parseUnit(unit)
             val mins = if (parsed == CanonicalUnit.HOUR) safe * 60.0 else safe
@@ -143,6 +147,10 @@ object QuickLogEngine {
         unit: String,
         kind: QuickLogKind
     ): String {
+        if (kind == QuickLogKind.MOOD) {
+            val lvl = value.roundToInt().coerceIn(1, 5)
+            return "${`in`.evorez.executing.domain.model.MoodEmojis.emojiFor(lvl)} ${`in`.evorez.executing.domain.model.MoodEmojis.labelFor(lvl)}"
+        }
         if (kind == QuickLogKind.DURATION) {
             val parsed = LinkedTrackerEngine.parseUnit(unit)
             val valMins = if (parsed == CanonicalUnit.HOUR) value * 60.0 else value

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -88,6 +87,7 @@ import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.components.submitHabitEditorSave
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -135,7 +135,7 @@ fun MochiCreateHabitScreen(
 
     val parsedInitialSpec = remember(initial?.id) {
         if (initial == null) {
-            HabitScheduleSpec()
+            HabitScheduleSpec(type = ScheduleType.ONCE)
         } else {
             HabitScheduleSpec(
                 type = initial.scheduleType,
@@ -183,7 +183,7 @@ fun MochiCreateHabitScreen(
             if (parsedInitialSpec.type in listOf(ScheduleType.ONCE, ScheduleType.EVERY_N_DAYS, ScheduleType.MONTHLY_FREQUENCY)) {
                 parsedInitialSpec.type
             } else {
-                ScheduleType.EVERY_N_DAYS
+                ScheduleType.ONCE
             }
         )
     }
@@ -255,11 +255,13 @@ fun MochiCreateHabitScreen(
         showDiscardDialog = true
     }
 
+    val safeInsets = rememberSafeAreaInsets()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .executingTopSafePadding()
-            .imePadding()
+            .padding(start = safeInsets.start, end = safeInsets.end, bottom = safeInsets.imeBottom)
             .graphicsLayer { translationY = slideOffset.value }
             .verticalScroll(rememberScrollState())
             .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),

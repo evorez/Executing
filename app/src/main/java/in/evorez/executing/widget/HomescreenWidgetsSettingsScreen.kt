@@ -10,13 +10,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -61,6 +60,7 @@ import `in`.evorez.executing.domain.engine.CapabilityPreviewKind
 import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.premium.PremiumFeatureCard
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -92,14 +92,22 @@ fun HomescreenWidgetsSettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val safeInsets = rememberSafeAreaInsets()
+
     Scaffold(
         containerColor = colors.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(
+                        top = safeInsets.top,
+                        start = safeInsets.start + 12.dp,
+                        end = safeInsets.end + 12.dp,
+                        bottom = 8.dp
+                    )
+                    .padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
@@ -145,8 +153,8 @@ fun HomescreenWidgetsSettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = safeInsets.start, end = safeInsets.end),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = safeInsets.bottom + 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
@@ -165,7 +173,7 @@ fun HomescreenWidgetsSettingsScreen(
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "Preview all 29 launcher widgets across compact, square, wide, tall, and expanded sizes, customize opacity and accents, and pin them to your Android home screen. Actual grid dimensions depend on your launcher.",
+                        text = "Preview all 30 launcher widgets across compact, square, wide, tall, and expanded sizes, customize opacity and accents, and pin them to your Android home screen. Actual grid dimensions depend on your launcher.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )

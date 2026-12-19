@@ -83,6 +83,7 @@ import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.ExecutionScoreBreakdown
@@ -1057,8 +1058,20 @@ fun CalendarScreen(
                 val selFocus = selectedDay?.selFocus.orEmpty()
                 val totalPlanItems = selTasks.size + selBlocks.size + selFocus.size
                 var planExpanded by rememberSaveable { mutableStateOf(true) }
-                val top3 = selTasks.filter { it.isTopThree }
-                val generalTasks = selTasks.filter { !it.isTopThree }
+                val topPriorityResolution = remember(selectedDate, habits, logs, selTasks, settings.skippedTaskKeys, today) {
+                    val logsMap = logs.filter { it.dateIso == selIso }.associateBy { it.habitId }
+                    TopPriorityEngine.resolveForDate(
+                        targetDate = selectedDate,
+                        allHabits = habits,
+                        logsForTargetDate = logsMap,
+                        allTasks = selTasks,
+                        skippedTaskKeys = settings.skippedTaskKeys,
+                        today = today
+                    )
+                }
+                val top3 = topPriorityResolution.topPriorityTasks
+                val top3Ids = top3.map { it.id }.toSet()
+                val generalTasks = selTasks.filter { it.id !in top3Ids }
                 ExecutingCard {
                     Row(
                         modifier = Modifier
@@ -1317,7 +1330,7 @@ fun CalendarScreen(
                                     MoodEmojis.emojiFor(kotlin.math.round(log.value).toInt())
                                 } else {
                                     val numTxt = if (log.value % 1.0 == 0.0) log.value.toInt().toString()
-                                    else String.format("%.1f", log.value)
+                                    else String.format(java.util.Locale.US, "%.1f", log.value)
                                     if (tracker.unit.isNotBlank()) "$numTxt ${tracker.unit}" else numTxt
                                 }
                                 Row(

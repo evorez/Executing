@@ -149,6 +149,7 @@ import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -158,6 +159,7 @@ import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.LuminaGlowStyle
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
@@ -388,7 +390,10 @@ fun LuminaEditionRoot(
             }
         ) { bottomClearance ->
             CompositionLocalProvider(LocalLuminaBottomClearance provides bottomClearance) {
-                LuminaSunriseBackdrop {
+                LuminaSunriseBackdrop(
+                    glowStyle = settings.luminaGlowStyle,
+                    glowIntensity = settings.luminaGlowIntensity
+                ) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (!showCreateHabit && currentTab == LuminaTab.TODAY) {
                             LuminaTopHeader(
@@ -652,8 +657,25 @@ private fun LuminaTodayTab(
         (logsByDate[selectedDateIso] ?: emptyList()).associateBy { it.habitId }
     }
 
-    val scheduledHabits = remember(allHabits, selectedLogsMap, selectedDate) {
+    val topPriorityResolution = remember(allHabits, allLogs, allTasks, selectedDate, today) {
+        TopPriorityEngine.resolveForDate(
+            date = selectedDate,
+            today = today,
+            habits = allHabits,
+            logs = allLogs,
+            tasks = allTasks
+        )
+    }
+    val topPriorityHabitIds = remember(topPriorityResolution) {
+        topPriorityResolution.topPriorityHabits.map { it.id }.toSet()
+    }
+    val scheduledHabits = remember(allHabits, selectedLogsMap, selectedDate, topPriorityHabitIds) {
         HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
+            .sortedWith(
+                compareByDescending<HabitEntity> { it.isTopThree || it.id in topPriorityHabitIds }
+                    .thenBy { it.sortOrder }
+                    .thenBy { it.id }
+            )
     }
     val completedCount = remember(scheduledHabits, selectedLogsMap, selectedDate, today) {
         scheduledHabits.count { h ->
@@ -3739,6 +3761,49 @@ private fun LuminaProfileTab(
 
                     HorizontalDivider(color = palette.divider)
                     LuminaNavListRow(Icons.Outlined.Palette, "Appearance Studio", "Customize theme & visual style", onOpenAppearanceStudio)
+                    if (palette.isDark) {
+                        HorizontalDivider(color = palette.divider)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = "AMOLED Glow",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                color = palette.inkPrimary
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                LuminaGlowStyle.entries.forEach { glowOption ->
+                                    val selected = settings.luminaGlowStyle == glowOption
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (selected) palette.violetSoft else palette.cardSoft)
+                                            .border(
+                                                width = if (selected) 1.4.dp else 1.dp,
+                                                color = if (selected) palette.violet else palette.cardBorder,
+                                                shape = RoundedCornerShape(12.dp)
+                                            )
+                                            .clickable {
+                                                haptics.segmentSwitch()
+                                                onUpdateSettings { it.copy(luminaGlowStyle = glowOption) }
+                                            }
+                                            .padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = glowOption.label,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            ),
+                                            color = if (selected) palette.inkPrimary else palette.inkSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     HorizontalDivider(color = palette.divider)
 
                     Row(

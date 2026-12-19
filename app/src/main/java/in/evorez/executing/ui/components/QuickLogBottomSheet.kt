@@ -715,30 +715,29 @@ fun QuickLogBottomSheet(
                         val curMood = draftValue.roundToInt().coerceIn(1, 5)
                         MoodEmojis.entries.forEach { (level, emoji) ->
                             val selected = curMood == level
+                            val moodLabel = MoodEmojis.labelFor(level)
                             Surface(
                                 shape = RoundedCornerShape(style.cardCornerRadius),
                                 color = if (selected) style.accentSoft else style.cardBg,
-                                border = BorderStroke(1.dp, if (selected) style.accent else style.cardBorder),
+                                border = BorderStroke(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) style.accent else style.cardBorder
+                                ),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 56.dp)
+                                    .heightIn(min = 54.dp)
                                     .clip(RoundedCornerShape(style.cardCornerRadius))
+                                    .semantics { contentDescription = moodLabel }
                                     .clickable {
-                                        haptics.buttonPress()
+                                        haptics.segmentSwitch()
                                         applyDraftValue(level.toDouble())
                                     }
                             ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 10.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                Box(
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(emoji, style = MaterialTheme.typography.titleLarge)
-                                    Text(
-                                        "$level",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (selected) style.accent else style.textSecondary
-                                    )
+                                    Text(emoji, style = MaterialTheme.typography.headlineSmall)
                                 }
                             }
                         }

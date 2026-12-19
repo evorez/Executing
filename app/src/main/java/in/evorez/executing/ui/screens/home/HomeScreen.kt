@@ -111,6 +111,8 @@ import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
+import `in`.evorez.executing.domain.engine.TopPriorityItem
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -231,9 +233,17 @@ fun HomeScreen(
             )
     }
 
-    val topThreeTasks = remember(scheduledToday) {
-        scheduledToday.filter { it.isTopThree }.take(3)
+    val topPriorityResolution = remember(selectedDate, allHabits, todayLogsMap, allTasks, settings.skippedTaskKeys, today) {
+        TopPriorityEngine.resolveForDate(
+            targetDate = selectedDate,
+            allHabits = allHabits,
+            logsForTargetDate = todayLogsMap,
+            allTasks = allTasks,
+            skippedTaskKeys = settings.skippedTaskKeys,
+            today = today
+        )
     }
+    val topPriorityItems = topPriorityResolution.topPriorities
 
     val todayUnifiedStats = remember(allHabits, allLogs, selectedDate, today) {
         ExecutionStatsCalculator.computeStats(allHabits, allLogs, selectedDate, selectedDate, today = today)
@@ -914,7 +924,7 @@ fun HomeScreen(
                 }
             }
 
-            if (topThreeTasks.isNotEmpty()) {
+            if (topPriorityItems.isNotEmpty()) {
                 item(key = "top_3_section") {
                     ExecutingCard {
                         Row(
@@ -945,121 +955,197 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(10.dp))
 
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            topThreeTasks.forEachIndexed { idx, task ->
-                                val log = todayLogsMap[task.id]
-                                val dayState = HabitScheduleEngine.resolveDayState(task, selectedDate, log, today)
-                                val isDone = dayState == HabitDayState.COMPLETED
-                                val isSkipped = dayState == HabitDayState.INTENTIONALLY_SKIPPED
-                                val catTint = resolveSemanticCategoryColor(task.iconKey, task.category, colors.isDark, colors.accent)
-                                val selectedIso = selectedDate.toString()
+                            topPriorityItems.forEachIndexed { idx, priorityItem ->
+                                when (priorityItem) {
+                                    is TopPriorityItem.HabitPriority -> {
+                                        val task = priorityItem.habit
+                                        val log = todayLogsMap[task.id]
+                                        val dayState = HabitScheduleEngine.resolveDayState(task, selectedDate, log, today)
+                                        val isDone = dayState == HabitDayState.COMPLETED
+                                        val isSkipped = dayState == HabitDayState.INTENTIONALLY_SKIPPED
+                                        val catTint = resolveSemanticCategoryColor(task.iconKey, task.category, colors.isDark, colors.accent)
+                                        val selectedIso = selectedDate.toString()
 
-                                ExecutingSwipeActionRow(
-                                    enabled = isViewingToday && phase4Actions != null,
-                                    isCompleted = isDone,
-                                    isSkipped = isSkipped,
-                                    shape = RoundedCornerShape(12.dp),
-                                    liteMode = settings.liteMode,
-                                    reduceMotion = reducedMotion,
-                                    onSwipeComplete = {
-                                        tickPulseCounter++
-                                        streakBannerTarget = task.id to task.name
-                                        phase4Actions?.swipeCompleteHabit?.invoke(task, selectedIso)
-                                    },
-                                    onSwipeSkip = {
-                                        phase4Actions?.swipeSkipHabit?.invoke(task, selectedIso)
-                                    }
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(colors.surfaceElevated.copy(alpha = 0.55f))
-                                            .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                            .combinedClickable(
-                                                onClick = { onOpenHabitDetail(task.id) },
-                                                onLongClick = {
-                                                    if (isViewingToday && (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)) {
-                                                        haptics.buttonPress()
-                                                        onOpenHabitNumericLog(task)
-                                                    }
-                                                }
-                                            )
-                                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "0${idx + 1}",
-                                            style = MaterialTheme.typography.labelMedium.copy(
-                                                fontFeatureSettings = "tnum",
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = if (isDone) colors.textTertiary else catTint
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        TaskIconTile(
-                                            iconKey = task.iconKey,
-                                            category = task.category,
+                                        ExecutingSwipeActionRow(
+                                            enabled = isViewingToday && phase4Actions != null,
                                             isCompleted = isDone,
-                                            size = 30.dp,
-                                            habitName = task.name
-                                        )
-                                        Spacer(modifier = Modifier.width(10.dp))
-                                        Text(
-                                            text = task.name,
-                                            style = MaterialTheme.typography.titleSmall.copy(
-                                                textDecoration = if (isDone || isSkipped) TextDecoration.LineThrough else null
-                                            ),
-                                            color = if (isDone || isSkipped) colors.textTertiary else colors.textPrimary,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (isViewingToday && !isDone && phase4Actions != null &&
-                                            (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)
+                                            isSkipped = isSkipped,
+                                            shape = RoundedCornerShape(12.dp),
+                                            liteMode = settings.liteMode,
+                                            reduceMotion = reducedMotion,
+                                            onSwipeComplete = {
+                                                tickPulseCounter++
+                                                streakBannerTarget = task.id to task.name
+                                                phase4Actions?.swipeCompleteHabit?.invoke(task, selectedIso)
+                                            },
+                                            onSwipeSkip = {
+                                                phase4Actions?.swipeSkipHabit?.invoke(task, selectedIso)
+                                            }
                                         ) {
-                                            val linkedTr = task.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
-                                            val curVal = log?.recordedValue ?: 0.0
-                                            HabitSmartQuickActionPill(
-                                                habit = task,
-                                                log = log,
-                                                linkedTracker = linkedTr,
-                                                waterCupSizeMl = settings.waterCupSizeMl,
-                                                onToggleBoolean = { onToggleHabit(task) },
-                                                onQuickIncrement = { delta ->
-                                                    phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
-                                                },
-                                                onOpenQuickLog = {
-                                                    phase4Actions.openQuickLogForHabit(task, today.toString())
-                                                },
-                                                onLaunchFocus = {
-                                                    phase4Actions.launchFocusForHabit(task, curVal)
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(colors.surfaceElevated.copy(alpha = 0.55f))
+                                                    .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
+                                                    .combinedClickable(
+                                                        onClick = { onOpenHabitDetail(task.id) },
+                                                        onLongClick = {
+                                                            if (isViewingToday && (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)) {
+                                                                haptics.buttonPress()
+                                                                onOpenHabitNumericLog(task)
+                                                            }
+                                                        }
+                                                    )
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "0${idx + 1}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFeatureSettings = "tnum",
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = if (isDone) colors.textTertiary else catTint
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                TaskIconTile(
+                                                    iconKey = task.iconKey,
+                                                    category = task.category,
+                                                    isCompleted = isDone,
+                                                    size = 30.dp,
+                                                    habitName = task.name
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Text(
+                                                    text = task.name,
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        textDecoration = if (isDone || isSkipped) TextDecoration.LineThrough else null
+                                                    ),
+                                                    color = if (isDone || isSkipped) colors.textTertiary else colors.textPrimary,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (isViewingToday && !isDone && phase4Actions != null &&
+                                                    (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)
+                                                ) {
+                                                    val linkedTr = task.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+                                                    val curVal = log?.recordedValue ?: 0.0
+                                                    HabitSmartQuickActionPill(
+                                                        habit = task,
+                                                        log = log,
+                                                        linkedTracker = linkedTr,
+                                                        waterCupSizeMl = settings.waterCupSizeMl,
+                                                        onToggleBoolean = { onToggleHabit(task) },
+                                                        onQuickIncrement = { delta ->
+                                                            phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
+                                                        },
+                                                        onOpenQuickLog = {
+                                                            phase4Actions.openQuickLogForHabit(task, today.toString())
+                                                        },
+                                                        onLaunchFocus = {
+                                                            phase4Actions.launchFocusForHabit(task, curVal)
+                                                        }
+                                                    )
+                                                    Spacer(modifier = Modifier.width(6.dp))
                                                 }
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isDone) emeraldTint else colors.surfaceMuted)
+                                                        .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
+                                                        .clickable(enabled = isViewingToday) {
+                                                            val willComplete = !isDone
+                                                            haptics.habitCheck(willComplete)
+                                                            if (willComplete) {
+                                                                tickPulseCounter++
+                                                                streakBannerTarget = task.id to task.name
+                                                            }
+                                                            onToggleHabit(task)
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Complete ${task.name}",
+                                                        tint = if (isDone) Color.White else colors.textTertiary,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
                                         }
-                                        Box(
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(if (isDone) emeraldTint else colors.surfaceMuted)
-                                                .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
-                                                .clickable(enabled = isViewingToday) {
-                                                    val willComplete = !isDone
-                                                    haptics.habitCheck(willComplete)
-                                                    if (willComplete) {
-                                                        tickPulseCounter++
-                                                        streakBannerTarget = task.id to task.name
-                                                    }
-                                                    onToggleHabit(task)
-                                                },
-                                            contentAlignment = Alignment.Center
+                                    }
+                                    is TopPriorityItem.TaskPriority -> {
+                                        val taskEntity = priorityItem.task
+                                        val isDone = taskEntity.isCompleted
+                                        val isSkipped = !isDone && "${taskEntity.id}|${taskEntity.dateIso}" in settings.skippedTaskKeys
+                                        ExecutingSwipeActionRow(
+                                            enabled = isViewingToday && phase4Actions != null,
+                                            isCompleted = isDone,
+                                            isSkipped = isSkipped,
+                                            shape = RoundedCornerShape(12.dp),
+                                            liteMode = settings.liteMode,
+                                            reduceMotion = reducedMotion,
+                                            onSwipeComplete = {
+                                                tickPulseCounter++
+                                                streakBannerTarget = taskEntity.id to taskEntity.title
+                                                phase4Actions?.swipeCompleteTask?.invoke(taskEntity)
+                                            },
+                                            onSwipeSkip = {
+                                                phase4Actions?.swipeSkipTask?.invoke(taskEntity)
+                                            }
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Check,
-                                                contentDescription = "Complete ${task.name}",
-                                                tint = if (isDone) Color.White else colors.textTertiary,
-                                                modifier = Modifier.size(14.dp)
-                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(12.dp))
+                                                    .background(colors.surfaceElevated.copy(alpha = 0.55f))
+                                                    .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
+                                                    .clickable(onClick = onOpenTasks)
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "0${idx + 1}",
+                                                    style = MaterialTheme.typography.labelMedium.copy(
+                                                        fontFeatureSettings = "tnum",
+                                                        fontWeight = FontWeight.Bold
+                                                    ),
+                                                    color = if (isDone) colors.textTertiary else colors.accent
+                                                )
+                                                Spacer(modifier = Modifier.width(10.dp))
+                                                Text(
+                                                    text = taskEntity.title,
+                                                    style = MaterialTheme.typography.titleSmall.copy(
+                                                        textDecoration = if (isDone || isSkipped) TextDecoration.LineThrough else null
+                                                    ),
+                                                    color = if (isDone || isSkipped) colors.textTertiary else colors.textPrimary,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(28.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (isDone) emeraldTint else colors.surfaceMuted)
+                                                        .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
+                                                        .clickable(enabled = isViewingToday && phase4Actions != null) {
+                                                            haptics.habitCheck(!isDone)
+                                                            phase4Actions?.swipeCompleteTask?.invoke(taskEntity)
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = "Complete ${taskEntity.title}",
+                                                        tint = if (isDone) Color.White else colors.textTertiary,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1569,67 +1655,6 @@ fun HomeScreen(
                     }
                 }
             }
-
-            item(key = "quick_workspace_hub") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "WORKSPACE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textTertiary,
-                            modifier = Modifier.padding(horizontal = 4.dp)
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            HomeHubTile(
-                                title = "Focus Timer",
-                                icon = Icons.Outlined.Timer,
-                                tint = indigoTint,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenFocus()
-                                }
-                            )
-                            HomeHubTile(
-                                title = "Daily Debrief",
-                                icon = Icons.Outlined.EditNote,
-                                tint = flameAmber,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenDebrief()
-                                }
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            HomeHubTile(
-                                title = "Weekly Review",
-                                icon = Icons.Outlined.Assessment,
-                                tint = emeraldTint,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenWeeklyReview()
-                                }
-                            )
-                            HomeHubTile(
-                                title = "Goals",
-                                icon = Icons.Outlined.Flag,
-                                tint = lavenderTint,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    haptics.buttonPress()
-                                    onOpenGoals()
-                                }
-                            )
-                        }
-                    }
-                }
 
             item(key = "classic_universal_widgets") {
                 UniversalWidgetBoardSection(

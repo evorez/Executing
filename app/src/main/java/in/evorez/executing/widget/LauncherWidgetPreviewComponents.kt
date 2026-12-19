@@ -282,6 +282,12 @@ fun LauncherWidgetComposePreview(
                         centered = centered
                     )
 
+                    UniversalWidgetKind.DISCIPLINE_HEATMAP -> PreviewDisciplineHeatmapWidget(
+                        palette = palette,
+                        sample = sample,
+                        showSecondary = showSecondary
+                    )
+
                     UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
                     UniversalWidgetKind.JOURNAL_REFLECTION -> PreviewJournalIntention(
                         palette = palette,
@@ -971,7 +977,7 @@ private fun PreviewTrackerWidget(
             sample.hydrationCount / sample.hydrationTarget.toFloat()
         )
         LauncherTrackerOption.MOOD -> Triple(
-            "${sample.moodScore}/5",
+            "${`in`.evorez.executing.domain.model.MoodEmojis.emojiFor(sample.moodScore)} ${`in`.evorez.executing.domain.model.MoodEmojis.labelFor(sample.moodScore)}",
             "Steady & focused",
             sample.moodScore / 5f
         )
@@ -1237,15 +1243,82 @@ private fun PreviewGoalsWidget(
         }
         ComposeLinearBar(sample.goalProgressPct / 100f, palette)
         if (sizeTier != LauncherWidgetSizeTier.WIDE_4X1 && showSecondary) {
-            Text(
-                text = if (hideSensitive) "Milestone locked for privacy" else "Next: ${sample.goalNextMilestone}",
-                fontSize = 10.sp,
-                color = palette.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        Text(
+            text = if (hideSensitive) "Milestone locked for privacy" else "Next: ${sample.goalNextMilestone}",
+            fontSize = 10.sp,
+            color = palette.textSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun PreviewDisciplineHeatmapWidget(
+    palette: LauncherWidgetPalette,
+    sample: LauncherWidgetPreviewSamples.SyntheticPreviewState,
+    showSecondary: Boolean
+) {
+    val cells = remember {
+        listOf(
+            0.2f, 0.8f, 0.5f, 1.0f, 0.9f, 0.4f, 0.7f,
+            0.9f, 1.0f, 0.6f, 0.0f, 0.8f, 1.0f, 0.85f,
+            0.5f, 0.9f, 1.0f, 0.7f, 0.95f, 0.6f, 0.9f,
+            1.0f, 0.8f, 0.9f, 1.0f, 0.75f, 0.9f, 1.0f
+        )
+    }
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        if (showSecondary) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Discipline Heatmap",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                    maxLines = 1
+                )
+                Text(
+                    text = "${sample.consistency30Pct}%",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.accent
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            cells.chunked(7).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    row.forEach { frac ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(
+                                    when {
+                                        frac <= 0.01f -> palette.trackBg
+                                        frac < 0.45f -> palette.accent.copy(alpha = 0.35f)
+                                        frac < 0.80f -> palette.accent.copy(alpha = 0.68f)
+                                        else -> palette.accent
+                                    }
+                                )
+                        )
+                    }
+                }
+            }
         }
     }
+}
 }
 
 @Composable

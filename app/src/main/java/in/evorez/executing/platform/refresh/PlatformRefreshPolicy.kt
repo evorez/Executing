@@ -215,7 +215,8 @@ object PlatformRefreshPolicy {
         UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
         UniversalWidgetKind.AURA_STAT_TRIO,
         UniversalWidgetKind.NEON_TELEMETRY_STACK,
-        UniversalWidgetKind.LUMINA_ENERGY_CURVE
+        UniversalWidgetKind.LUMINA_ENERGY_CURVE,
+        UniversalWidgetKind.DISCIPLINE_HEATMAP
     )
 
     private val TASK_WIDGET_KINDS = setOf(
@@ -227,7 +228,8 @@ object PlatformRefreshPolicy {
         UniversalWidgetKind.AURA_STAT_TRIO,
         UniversalWidgetKind.NEON_TELEMETRY_STACK,
         UniversalWidgetKind.CLASSIC_QUICK_ACTIONS,
-        UniversalWidgetKind.STREAK_REWARDS_BADGE
+        UniversalWidgetKind.STREAK_REWARDS_BADGE,
+        UniversalWidgetKind.DISCIPLINE_HEATMAP
     )
 
     private val PLANNER_WIDGET_KINDS = setOf(

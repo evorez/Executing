@@ -62,6 +62,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -308,7 +310,7 @@ fun TrackersScreen(
                     if (tracker.isEnabled) {
                         ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
                         if (isMood) {
-                            val moods = MoodEmojis.descendingEntries
+                            val moods = MoodEmojis.entries
                             val loggedInt = dateEntry?.value?.toInt()
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -316,7 +318,11 @@ fun TrackersScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = if (loggedInt == null) "Not recorded" else "Mood: ${MoodEmojis.emojiFor(loggedInt)}",
+                                    text = if (loggedInt == null) {
+                                        "Not recorded"
+                                    } else {
+                                        "${MoodEmojis.emojiFor(loggedInt)} ${MoodEmojis.labelFor(loggedInt)}"
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (loggedInt == null) colors.textTertiary else colors.accent
                                 )
@@ -342,6 +348,7 @@ fun TrackersScreen(
                             ) {
                                 moods.forEach { (level, emoji) ->
                                     val selected = loggedInt == level
+                                    val moodLabel = MoodEmojis.labelFor(level)
                                     val trackerPolicy = ExecutingTheme.motionPolicy
                                     val moodBg by animateColorAsState(
                                         targetValue = if (selected) colors.accentSoft else colors.surfaceRecessed,
@@ -373,6 +380,9 @@ fun TrackersScreen(
                                                 color = moodBorder,
                                                 shape = RoundedCornerShape(12.dp)
                                             )
+                                            .semantics {
+                                                contentDescription = moodLabel
+                                            }
                                             .clickable {
                                                 haptics.segmentSwitch()
                                                 onLogValue(tracker.id, selectedDateIso, level.toDouble())
@@ -406,22 +416,17 @@ fun TrackersScreen(
                             ) {
                                 Column(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable {
-                                            haptics.buttonPress()
-                                            if (phase4Actions != null) {
-                                                phase4Actions.openQuickLogForTracker(tracker, selectedDateIso)
-                                            } else {
-                                                directInputTracker = tracker
-                                            }
-                                        }
+                                        .weight(1f)
                                         .padding(end = 8.dp)
                                 ) {
                                     if (shownValue == null) {
                                         Text(
-                                            text = "Tap to log",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = colors.accent
+                                            text = "0 ${tracker.unit}".trim(),
+                                            style = MaterialTheme.typography.headlineSmall.copy(
+                                                fontFeatureSettings = "tnum",
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = colors.textTertiary
                                         )
                                     } else {
                                         Row(
@@ -449,21 +454,35 @@ fun TrackersScreen(
                                 }
 
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    IconButton(
+                                        onClick = {
+                                            haptics.buttonPress()
+                                            directInputTracker = tracker
+                                        },
+                                        modifier = Modifier.size(48.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Edit,
+                                            contentDescription = "Enter ${tracker.name} value",
+                                            tint = colors.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                     if (dateEntry != null) {
                                         IconButton(
                                             onClick = {
                                                 haptics.destructiveAction()
                                                 onDeleteLog(tracker.id, selectedDateIso)
                                             },
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(48.dp)
                                         ) {
-                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Clear log", tint = colors.danger, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Clear log", tint = colors.danger, modifier = Modifier.size(18.dp))
                                         }
                                     }
-                                    StepCircleButton("–") {
+                                    StepCircleButton("–", contentDesc = "Decrease ${tracker.name}") {
                                         haptics.buttonPress()
                                         val delta = if (tracker.key == "water") {
                                             LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, appSettings.waterCupSizeMl)
@@ -472,11 +491,11 @@ fun TrackersScreen(
                                             phase4Actions.incrementTrackerQuickly(tracker.id, selectedDateIso, -delta)
                                         } else {
                                             val base = persistedVal ?: tracker.minScale
-                                            val next = (base - delta).coerceIn(tracker.minScale, tracker.maxScale)
+                                            val next = LinkedTrackerEngine.roundClean(base - delta).coerceIn(tracker.minScale, tracker.maxScale)
                                             onLogValue(tracker.id, selectedDateIso, next)
                                         }
                                     }
-                                    StepCircleButton("+") {
+                                    StepCircleButton("+", contentDesc = "Increase ${tracker.name}") {
                                         haptics.buttonPress()
                                         val delta = if (tracker.key == "water") {
                                             LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, appSettings.waterCupSizeMl)
@@ -485,7 +504,7 @@ fun TrackersScreen(
                                             phase4Actions.incrementTrackerQuickly(tracker.id, selectedDateIso, delta)
                                         } else {
                                             val base = persistedVal ?: tracker.minScale
-                                            val next = (base + delta).coerceIn(tracker.minScale, tracker.maxScale)
+                                            val next = LinkedTrackerEngine.roundClean(base + delta).coerceIn(tracker.minScale, tracker.maxScale)
                                             onLogValue(tracker.id, selectedDateIso, next)
                                         }
                                     }
@@ -582,14 +601,6 @@ fun TrackersScreen(
                             }
                         }
 
-                        if (tracker.key == "water") {
-                            Text(
-                                text = "Quick step: 1 cup (${appSettings.waterCupSizeMl} ml) · Adjustable in Settings",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textTertiary,
-                                modifier = Modifier.padding(top = 4.dp)
-                            )
-                        }
                         Spacer(modifier = Modifier.height(6.dp))
                         TrackerPeriodChart(
                             tracker = tracker,
@@ -598,11 +609,7 @@ fun TrackersScreen(
                             period = chartPeriod,
                             onRequestLog = {
                                 haptics.buttonPress()
-                                if (phase4Actions != null) {
-                                    phase4Actions.openQuickLogForTracker(tracker, selectedDateIso)
-                                } else if (isMood) {
-                                    onLogValue(tracker.id, selectedDateIso, 4.0)
-                                } else {
+                                if (!isMood) {
                                     directInputTracker = tracker
                                 }
                             }
@@ -1015,16 +1022,17 @@ private fun formatTrackerNumber(v: Double): String {
 }
 
 @Composable
-private fun StepCircleButton(label: String, onClick: () -> Unit) {
+private fun StepCircleButton(
+    label: String,
+    contentDesc: String = label,
+    onClick: () -> Unit
+) {
     val colors = ExecutingTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .size(34.dp)
-            .pressScale(interactionSource, targetScale = 0.90f)
-            .clip(CircleShape)
-            .background(colors.surface)
-            .border(ExecutingBorders.hairline, colors.border, CircleShape)
+            .size(48.dp)
+            .semantics { contentDescription = contentDesc }
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -1032,6 +1040,16 @@ private fun StepCircleButton(label: String, onClick: () -> Unit) {
             ),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .pressScale(interactionSource, targetScale = 0.90f)
+                .clip(CircleShape)
+                .background(colors.surface)
+                .border(ExecutingBorders.hairline, colors.border, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(label, style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+        }
     }
 }

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -51,6 +50,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.domain.model.LuminaGlowStyle
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
 import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
@@ -137,16 +137,16 @@ fun buildLuminaPalette(
     return if (!darkMode) {
         LuminaPalette(
             isDark = false,
-            bgTop = Color(0xFFDAD3FF),
-            bgMid = Color(0xFFF3ECFF),
-            bgBottom = Color(0xFFFFEAD9),
-            cardBg = Color(0x9EFFFFFF),
-            cardSoft = Color(0x88EEE8FF),
-            cardBorder = Color(0xD8FFFFFF),
+            bgTop = Color(0xFFF5F2FF),
+            bgMid = Color(0xFFFAF9FF),
+            bgBottom = Color(0xFFFFF8F2),
+            cardBg = Color(0xB8FFFFFF),
+            cardSoft = Color(0x99F3EEFF),
+            cardBorder = Color(0xEBFFFFFF),
             navBg = Color(0xFFFFFFFF),
-            inkPrimary = Color(0xFF1A152E),
-            inkSecondary = Color(0xFF564F73),
-            inkMuted = Color(0xFF8C84AA),
+            inkPrimary = Color(0xFF171426),
+            inkSecondary = Color(0xFF5A5472),
+            inkMuted = Color(0xFF8E88A8),
             violet = primaryAccent,
             violetSoft = primaryAccent.copy(alpha = 0.14f),
             indigo = secondaryAccent,
@@ -156,23 +156,23 @@ fun buildLuminaPalette(
             peachSoft = Color(0x9CFFE7D6),
             sky = Color(0xFF2563EB),
             pink = Color(0xFFEC4899),
-            divider = Color(0x80DCD3F5)
+            divider = Color(0x80DCD6F2)
         )
     } else {
         LuminaPalette(
             isDark = true,
-            bgTop = Color(0xFF161136),
-            bgMid = Color(0xFF0F0C24),
-            bgBottom = Color(0xFF201336),
-            cardBg = Color(0x8E231D46),
-            cardSoft = Color(0x842C2558),
-            cardBorder = Color(0x4CFFFFFF),
-            navBg = Color(0xFF161130),
-            inkPrimary = Color(0xFFF8F6FF),
-            inkSecondary = Color(0xFFC5BCE3),
-            inkMuted = Color(0xFF8980AC),
+            bgTop = Color.Black,
+            bgMid = Color.Black,
+            bgBottom = Color.Black,
+            cardBg = Color(0xFF0A0A0D),
+            cardSoft = Color(0xFF121218),
+            cardBorder = Color(0x2AFFFFFF),
+            navBg = Color(0xFF0A0A0D),
+            inkPrimary = Color(0xFFF8F8FC),
+            inkSecondary = Color(0xFFB4B4C4),
+            inkMuted = Color(0xFF727286),
             violet = primaryAccent,
-            violetSoft = primaryAccent.copy(alpha = 0.24f),
+            violetSoft = primaryAccent.copy(alpha = 0.22f),
             indigo = secondaryAccent,
             emerald = Color(0xFF22C55E),
             emeraldSoft = Color(0x78153C2C),
@@ -180,7 +180,7 @@ fun buildLuminaPalette(
             peachSoft = Color(0x783E231D),
             sky = Color(0xFF60A5FA),
             pink = Color(0xFFF472B6),
-            divider = Color(0x4D473C78)
+            divider = Color(0xFF1F1F28)
         )
     }
 }
@@ -199,10 +199,13 @@ enum class LuminaTab(val label: String, val icon: ImageVector) {
 @Composable
 fun LuminaSunriseBackdrop(
     modifier: Modifier = Modifier,
+    glowStyle: LuminaGlowStyle = ExecutingTheme.settings.luminaGlowStyle,
+    glowIntensity: Float = ExecutingTheme.settings.luminaGlowIntensity,
     content: @Composable BoxScope.() -> Unit
 ) {
     val palette = LocalLuminaColors.current
     val resolved = ExecutingTheme.resolved
+    val clampedGlow = glowIntensity.coerceIn(0f, 1f)
     if (resolved.liteMode || !resolved.illustrationsEnabled) {
         Box(
             modifier = modifier
@@ -217,150 +220,139 @@ fun LuminaSunriseBackdrop(
         modifier = modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    listOf(palette.bgTop, palette.bgMid, palette.bgBottom)
-                )
+                if (palette.isDark) {
+                    SolidColor(Color.Black)
+                } else {
+                    Brush.verticalGradient(listOf(palette.bgTop, palette.bgMid, palette.bgBottom))
+                }
             )
     ) {
-        // Full-screen atmospheric sunrise pastel mesh so frosted glass cards
-        // visibly catch and refract soft ambient color at every scroll depth.
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
+        if (palette.isDark) {
+            // Pure #000000 AMOLED canvas with optional subtle White or Accent luminous glow
+            if (glowStyle != LuminaGlowStyle.OFF && clampedGlow > 0.01f) {
+                val glowColor = if (glowStyle == LuminaGlowStyle.ACCENT) palette.violet else Color.White
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                glowColor.copy(alpha = 0.14f * clampedGlow),
+                                glowColor.copy(alpha = 0.05f * clampedGlow),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.72f, h * 0.14f),
+                            radius = w * 0.62f
+                        ),
+                        center = Offset(w * 0.72f, h * 0.14f),
+                        radius = w * 0.62f
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                glowColor.copy(alpha = 0.09f * clampedGlow),
+                                glowColor.copy(alpha = 0.03f * clampedGlow),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.22f, h * 0.78f),
+                            radius = w * 0.56f
+                        ),
+                        center = Offset(w * 0.22f, h * 0.78f),
+                        radius = w * 0.56f
+                    )
+                }
+            }
+        } else {
+            // Clean restrained pastel sunrise mist for crisp light contrast
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
 
-            // Cool periwinkle-sky glow on upper-left
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (!palette.isDark) {
-                        listOf(Color(0x99C3D4FF), Color(0x44C7D2FE), Color.Transparent)
-                    } else {
-                        listOf(Color(0x523B4CCA), Color(0x223B4CCA), Color.Transparent)
-                    },
-                    center = Offset(w * 0.14f, h * 0.24f),
-                    radius = w * 0.65f
-                ),
-                center = Offset(w * 0.14f, h * 0.24f),
-                radius = w * 0.65f
-            )
-
-            // Warm sunrise rose-apricot glow on mid-right
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (!palette.isDark) {
-                        listOf(Color(0x99FFD2C2), Color(0x44FBCFE8), Color.Transparent)
-                    } else {
-                        listOf(Color(0x457C3AED), Color(0x22EC4899), Color.Transparent)
-                    },
-                    center = Offset(w * 0.88f, h * 0.44f),
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x52C7D2FE), Color(0x1EE0E7FF), Color.Transparent),
+                        center = Offset(w * 0.14f, h * 0.22f),
+                        radius = w * 0.62f
+                    ),
+                    center = Offset(w * 0.14f, h * 0.22f),
                     radius = w * 0.62f
-                ),
-                center = Offset(w * 0.88f, h * 0.44f),
-                radius = w * 0.62f
-            )
-
-            // Soft iris-lavender & sky mist behind lower cards
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (!palette.isDark) {
-                        listOf(Color(0x94D6D4FF), Color(0x38BAE6FD), Color.Transparent)
-                    } else {
-                        listOf(Color(0x484F46E5), Color(0x1E2563EB), Color.Transparent)
-                    },
-                    center = Offset(w * 0.18f, h * 0.72f),
-                    radius = w * 0.68f
-                ),
-                center = Offset(w * 0.18f, h * 0.72f),
-                radius = w * 0.68f
-            )
-
-            // Warm golden-peach bloom near bottom-right / navbar
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (!palette.isDark) {
-                        listOf(Color(0x99FFE0C4), Color(0x44FDE68A), Color.Transparent)
-                    } else {
-                        listOf(Color(0x3DF97316), Color(0x208B5CF6), Color.Transparent)
-                    },
-                    center = Offset(w * 0.84f, h * 0.90f),
-                    radius = w * 0.60f
-                ),
-                center = Offset(w * 0.84f, h * 0.90f),
-                radius = w * 0.60f
-            )
-        }
-
-        // Top mountain sunrise silhouette
-        Canvas(modifier = Modifier.fillMaxWidth().height(300.dp)) {
-            val w = size.width
-            val h = size.height
-
-            // Warm pastel sunrise orb
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (!palette.isDark) {
-                        listOf(
-                            Color(0xE0FFE6A3),
-                            Color(0x88FFCDB2),
-                            Color.Transparent
-                        )
-                    } else {
-                        listOf(
-                            Color(0x668B5CF6),
-                            Color(0x3DF97316),
-                            Color.Transparent
-                        )
-                    },
-                    center = Offset(w * 0.68f, h * 0.44f),
-                    radius = w * 0.46f
-                ),
-                center = Offset(w * 0.68f, h * 0.44f),
-                radius = w * 0.46f
-            )
-
-            // Back pastel ridge
-            val backRidge = Path().apply {
-                moveTo(0f, h * 0.56f)
-                lineTo(w * 0.18f, h * 0.40f)
-                lineTo(w * 0.40f, h * 0.50f)
-                lineTo(w * 0.64f, h * 0.34f)
-                lineTo(w * 0.86f, h * 0.44f)
-                lineTo(w, h * 0.36f)
-                lineTo(w, h)
-                lineTo(0f, h)
-                close()
-            }
-            drawPath(
-                path = backRidge,
-                brush = Brush.verticalGradient(
-                    if (!palette.isDark) {
-                        listOf(Color(0x78C4B5FD), Color(0x00F6F2FF))
-                    } else {
-                        listOf(Color(0x604C3A85), Color(0x00120F28))
-                    }
                 )
-            )
 
-            // Front soft lavender ridge
-            val frontRidge = Path().apply {
-                moveTo(0f, h * 0.64f)
-                lineTo(w * 0.28f, h * 0.49f)
-                lineTo(w * 0.52f, h * 0.57f)
-                lineTo(w * 0.78f, h * 0.43f)
-                lineTo(w, h * 0.53f)
-                lineTo(w, h)
-                lineTo(0f, h)
-                close()
-            }
-            drawPath(
-                path = frontRidge,
-                brush = Brush.verticalGradient(
-                    if (!palette.isDark) {
-                        listOf(Color(0x66DDD6FE), Color(0x00FAF5FF))
-                    } else {
-                        listOf(Color(0x4D3B2D6E), Color(0x00100D22))
-                    }
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x4DFFDEC8), Color(0x1AFDE8D7), Color.Transparent),
+                        center = Offset(w * 0.86f, h * 0.44f),
+                        radius = w * 0.58f
+                    ),
+                    center = Offset(w * 0.86f, h * 0.44f),
+                    radius = w * 0.58f
                 )
-            )
+
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x46DDD6FE), Color(0x16BAE6FD), Color.Transparent),
+                        center = Offset(w * 0.20f, h * 0.74f),
+                        radius = w * 0.62f
+                    ),
+                    center = Offset(w * 0.20f, h * 0.74f),
+                    radius = w * 0.62f
+                )
+            }
+
+            // Top mountain sunrise silhouette
+            Canvas(modifier = Modifier.fillMaxWidth().height(260.dp)) {
+                val w = size.width
+                val h = size.height
+
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xB8FFE6B3),
+                            Color(0x52FFD2BC),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.68f, h * 0.42f),
+                        radius = w * 0.44f
+                    ),
+                    center = Offset(w * 0.68f, h * 0.42f),
+                    radius = w * 0.44f
+                )
+
+                val backRidge = Path().apply {
+                    moveTo(0f, h * 0.58f)
+                    lineTo(w * 0.18f, h * 0.42f)
+                    lineTo(w * 0.40f, h * 0.52f)
+                    lineTo(w * 0.64f, h * 0.36f)
+                    lineTo(w * 0.86f, h * 0.46f)
+                    lineTo(w, h * 0.38f)
+                    lineTo(w, h)
+                    lineTo(0f, h)
+                    close()
+                }
+                drawPath(
+                    path = backRidge,
+                    brush = Brush.verticalGradient(
+                        listOf(Color(0x50C4B5FD), Color(0x00FAF9FF))
+                    )
+                )
+
+                val frontRidge = Path().apply {
+                    moveTo(0f, h * 0.66f)
+                    lineTo(w * 0.28f, h * 0.52f)
+                    lineTo(w * 0.52f, h * 0.60f)
+                    lineTo(w * 0.78f, h * 0.46f)
+                    lineTo(w, h * 0.56f)
+                    lineTo(w, h)
+                    lineTo(0f, h)
+                    close()
+                }
+                drawPath(
+                    path = frontRidge,
+                    brush = Brush.verticalGradient(
+                        listOf(Color(0x42DDD6FE), Color(0x00FAF9FF))
+                    )
+                )
+            }
         }
         content()
     }
@@ -439,11 +431,7 @@ fun LuminaGlassCard(
     val shape = RoundedCornerShape(cornerRadius)
 
     if (resolved.liteMode || !resolved.glassEnabled) {
-        val solidColor = when {
-            tint != null -> if (!palette.isDark) Color.White else Color(0xFF191534)
-            !palette.isDark -> Color.White
-            else -> Color(0xFF191534)
-        }
+        val solidColor = if (!palette.isDark) Color.White else palette.cardBg
         val flatBorder = borderColor ?: palette.cardBorder
         Surface(
             modifier = modifier
@@ -459,6 +447,8 @@ fun LuminaGlassCard(
         return
     }
 
+    val glowStyle = ExecutingTheme.settings.luminaGlowStyle
+    val glowIntensity = ExecutingTheme.settings.luminaGlowIntensity.coerceIn(0f, 1f)
     val alphaScale = resolved.effectiveTransparency.coerceIn(0.42f, 0.99f)
     val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
     val sheenScale = (0.45f + 0.55f * blurNorm) * resolved.effectiveGlassIntensity
@@ -475,17 +465,17 @@ fun LuminaGlassCard(
         } else if (!palette.isDark) {
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = (0.88f * alphaScale).coerceIn(0.42f, 0.98f)),
-                    Color.White.copy(alpha = (0.68f * alphaScale).coerceIn(0.34f, 0.94f)),
-                    Color(0xFFF2EBFF).copy(alpha = (0.56f * alphaScale).coerceIn(0.28f, 0.90f))
+                    Color.White.copy(alpha = (0.90f * alphaScale).coerceIn(0.46f, 0.98f)),
+                    Color.White.copy(alpha = (0.76f * alphaScale).coerceIn(0.38f, 0.95f)),
+                    Color(0xFFF6F3FF).copy(alpha = (0.64f * alphaScale).coerceIn(0.32f, 0.92f))
                 )
             )
         } else {
-            SolidColor(Color(0xFF16122B).copy(alpha = alphaScale))
+            SolidColor(Color(0xFF0A0A0E).copy(alpha = alphaScale))
         }
     }
 
-    val specularBorderBrush = remember(palette.isDark, borderColor) {
+    val specularBorderBrush = remember(palette.isDark, borderColor, glowStyle, glowIntensity, palette.violet) {
         if (!palette.isDark) {
             val mid = borderColor?.copy(alpha = 0.68f) ?: Color(0xFFDCD3F8).copy(alpha = 0.62f)
             Brush.linearGradient(
@@ -496,12 +486,18 @@ fun LuminaGlassCard(
                 )
             )
         } else {
-            val mid = borderColor?.copy(alpha = 0.42f) ?: palette.divider.copy(alpha = 0.85f)
+            val glowBase = when (glowStyle) {
+                LuminaGlowStyle.WHITE -> Color.White
+                LuminaGlowStyle.ACCENT -> palette.violet
+                LuminaGlowStyle.OFF -> Color.White
+            }
+            val glowEdgeAlpha = if (glowStyle == LuminaGlowStyle.OFF) 0.12f else (0.14f + 0.24f * glowIntensity)
+            val mid = borderColor?.copy(alpha = 0.45f) ?: glowBase.copy(alpha = glowEdgeAlpha * 0.55f)
             Brush.linearGradient(
                 listOf(
-                    Color.White.copy(alpha = 0.16f),
+                    glowBase.copy(alpha = glowEdgeAlpha),
                     mid,
-                    Color.White.copy(alpha = 0.10f)
+                    glowBase.copy(alpha = glowEdgeAlpha * 0.65f)
                 )
             )
         }

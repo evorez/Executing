@@ -751,6 +751,47 @@ object LauncherWidgetVisualRenderer {
         return bmp
     }
 
+    fun renderHeatmapBitmap(
+        fractions: List<Float>,
+        palette: LauncherWidgetPalette,
+        widthPx: Int = 280,
+        heightPx: Int = 92
+    ): Bitmap {
+        val normalized = (0 until 28).map { idx -> fractions.getOrElse(idx) { 0f }.coerceIn(0f, 1f) }
+        val encoded = normalized.joinToString(",") { (it * 100).roundToInt().toString() }
+        val key = "heatmap_${palette.edition.name}_${palette.isDark}_${palette.accent.toArgb()}_${palette.trackBg.toArgb()}_${widthPx}_${heightPx}_$encoded"
+        bitmapCache.get(key)?.let { if (!it.isRecycled) return it }
+
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val cols = 7
+        val rows = 4
+        val gap = 6f
+        val cellW = (widthPx - gap * (cols + 1)) / cols.toFloat()
+        val cellH = (heightPx - gap * (rows + 1)) / rows.toFloat()
+        val corner = if (palette.edition == AppEdition.VERTEX) 3f else min(cellW, cellH) * 0.28f
+
+        val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        for (r in 0 until rows) {
+            for (c in 0 until cols) {
+                val idx = r * cols + c
+                val frac = normalized[idx]
+                cellPaint.color = when {
+                    frac <= 0.01f -> palette.trackBg.toArgb()
+                    frac < 0.45f -> palette.accent.copy(alpha = 0.35f).toArgb()
+                    frac < 0.80f -> palette.accent.copy(alpha = 0.68f).toArgb()
+                    else -> palette.accent.toArgb()
+                }
+                val left = gap + c * (cellW + gap)
+                val top = gap + r * (cellH + gap)
+                canvas.drawRoundRect(RectF(left, top, left + cellW, top + cellH), corner, corner, cellPaint)
+            }
+        }
+
+        bitmapCache.put(key, bmp)
+        return bmp
+    }
+
     fun renderRankEmblemBitmap(
         rank: DisciplineRank,
         showMaxAura: Boolean,

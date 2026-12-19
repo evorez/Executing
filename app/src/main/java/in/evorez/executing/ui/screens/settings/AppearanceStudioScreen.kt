@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.LightMode
@@ -47,6 +46,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +56,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +67,7 @@ import `in`.evorez.executing.data.preferences.withBaseAppearanceMode
 import `in`.evorez.executing.domain.model.AnimationIntensity
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.LuminaGlowStyle
 import `in`.evorez.executing.ui.theme.MotionConstraintReason
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
@@ -74,7 +77,10 @@ import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.domain.engine.CapabilityPreviewKind
 import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
+import `in`.evorez.executing.ui.components.premium.EditionCompactThumbnail
+import `in`.evorez.executing.ui.components.premium.FullScreenEditionPreview
 import `in`.evorez.executing.ui.components.premium.PremiumFeatureCard
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy
 import `in`.evorez.executing.ui.navigation.LiquidGlassLiveState
 import `in`.evorez.executing.ui.theme.ColorVibrancyEngine
@@ -116,6 +122,8 @@ fun AppearanceStudioScreen(
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
     val bottomClearance = LocalExecutingBottomClearance.current
+    val safeInsets = rememberSafeAreaInsets()
+    var fullscreenPreviewEditionKey by rememberSaveable { mutableStateOf<String?>(null) }
 
     val storedVibrancy = remember(settings.appEdition, settings.editionVibrancies, settings.accentIntensity) {
         settings.vibrancyFor(settings.appEdition)
@@ -247,113 +255,12 @@ fun AppearanceStudioScreen(
         )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = safeInsets.start, end = safeInsets.end),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            item(key = "live_preview") {
-                val previewGlassOn = !settings.liteMode && settings.glassEffectsEnabled
-                val previewAlpha = if (previewGlassOn) transparencyDraft.coerceIn(0.45f, 0.99f) else 1f
-                val previewBlurNorm = if (previewGlassOn) (blurDraft / 1.0f).coerceIn(0f, 1f) else 0f
-                val previewBackdropColors = remember(colors.background, colors.surfaceRecessed, previewAccent, settings.liteMode, settings.backgroundIllustrationEnabled, colors.isDark) {
-                    if (settings.liteMode || !settings.backgroundIllustrationEnabled) {
-                        listOf(colors.surfaceRecessed, colors.surfaceRecessed)
-                    } else if (colors.isDark) {
-                        listOf(previewAccent.copy(alpha = 0.24f), colors.surfaceRecessed, previewAccent.copy(alpha = 0.10f))
-                    } else {
-                        listOf(previewAccent.copy(alpha = 0.14f), colors.surfaceRecessed, previewAccent.copy(alpha = 0.08f))
-                    }
-                }
-                ExecutingCard(elevated = true, customPadding = PaddingValues(13.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("LIVE PREVIEW", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = previewAccent.copy(alpha = 0.14f),
-                            shadowElevation = 0.dp
-                        ) {
-                            val modeTag = if (resolved.isDark) "Dark" else "Light"
-                            val liteTag = if (resolved.liteMode) " · Lite" else ""
-                            Text(
-                                text = "${resolved.edition.label} · $modeTag$liteTag",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = previewAccent,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(ExecutingRadii.md))
-                            .background(Brush.linearGradient(previewBackdropColors))
-                            .padding(8.dp)
-                    ) {
-                        val innerShape = RoundedCornerShape(ExecutingRadii.sm)
-                        val innerBorder = if (previewGlassOn) {
-                            Brush.verticalGradient(
-                                listOf(
-                                    colors.glassHighlight.copy(alpha = (if (colors.isDark) 0.24f else 0.78f) * (0.4f + 0.6f * previewBlurNorm)),
-                                    colors.borderSubtle
-                                )
-                            )
-                        } else {
-                            Brush.verticalGradient(listOf(colors.border, colors.border))
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(innerShape)
-                                .background(colors.surface.copy(alpha = previewAlpha))
-                                .border(ExecutingBorders.hairline, innerBorder, innerShape)
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            ExecutingProgressRing(
-                                progress = 0.78f,
-                                centerLabel = "78%",
-                                centerSubLabel = "Sample",
-                                size = 64.dp,
-                                progressColor = previewAccent
-                            )
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Execute the day.", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                                LinearProgressIndicator(
-                                    progress = { 0.72f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(99.dp)),
-                                    color = previewAccent,
-                                    trackColor = colors.surfaceMuted
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    UnifiedPreviewPill("Sample Action", previewAccent, previewOnAccent)
-                                    Surface(
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        color = colors.surfaceMuted,
-                                        shadowElevation = 0.dp
-                                    ) {
-                                        Text(
-                                            text = if (settings.liteMode) "Opaque" else "Blur ${(blurDraft * 100).roundToInt()}%",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = colors.textSecondary,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
             item(key = "theme_mode") {
                 ExecutingCard {
                     Row(
@@ -476,30 +383,11 @@ fun AppearanceStudioScreen(
                 val previewTarget = specialOptions.firstOrNull { it.edition == settings.appEdition } ?: specialOptions.first()
 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    // 1. BASIC APPEARANCE — separate standalone card in its existing position
+                    // 1. BASIC APPEARANCE — separate standalone card
                     ExecutingCard(elevated = true) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("BASIC APPEARANCE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                            Surface(
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                color = if (settings.appEdition == AppEdition.CLASSIC) colors.accent.copy(alpha = 0.14f) else colors.surfaceMuted
-                            ) {
-                                Text(
-                                    text = if (settings.appEdition == AppEdition.CLASSIC) "ACTIVE" else "MINIMAL",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (settings.appEdition == AppEdition.CLASSIC) colors.accent else colors.textTertiary,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
                         val isBasicSelected = settings.appEdition == AppEdition.CLASSIC
                         val basicTitleColor = if (basicOption.lightInk) Color(0xFF141322) else Color.White
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(ExecutingRadii.md))
@@ -513,29 +401,29 @@ fun AppearanceStudioScreen(
                                     haptics.segmentSwitch()
                                     onUpdateSettings { it.copy(appEdition = AppEdition.CLASSIC) }
                                 }
-                                .padding(14.dp)
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = basicOption.title,
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = basicTitleColor,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = if (isBasicSelected) basicOption.badgeBg else colors.surfaceMuted
+                            Text(
+                                text = basicOption.title,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = basicTitleColor,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isBasicSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(basicOption.badgeBg),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(
-                                        text = if (isBasicSelected) "Active" else "Select",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (isBasicSelected) basicOption.badgeText else colors.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Active",
+                                        tint = basicOption.badgeText,
+                                        modifier = Modifier.size(14.dp)
                                     )
                                 }
                             }
@@ -549,36 +437,21 @@ fun AppearanceStudioScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("SPECIAL EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Surface(
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    color = colors.surfaceRecessed,
-                                    modifier = Modifier.clickable {
-                                        haptics.buttonPress()
-                                        showExpandedPreview = !showExpandedPreview
-                                    }
-                                ) {
-                                    Text(
-                                        text = if (showExpandedPreview) "Hide Preview" else "Preview",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = colors.textSecondary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
+                            Text("EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Surface(
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                color = colors.surfaceRecessed,
+                                modifier = Modifier.clickable {
+                                    haptics.buttonPress()
+                                    showExpandedPreview = !showExpandedPreview
                                 }
-                                if (settings.appEdition != AppEdition.CLASSIC) {
-                                    Surface(
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        color = colors.accent.copy(alpha = 0.14f)
-                                    ) {
-                                        Text(
-                                            text = settings.appEdition.label.uppercase(),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = colors.accent,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                                        )
-                                    }
-                                }
+                            ) {
+                                Text(
+                                    text = if (showExpandedPreview) "Hide Preview" else "Preview",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
                             }
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -610,45 +483,13 @@ fun AppearanceStudioScreen(
                                                 .padding(10.dp),
                                             verticalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
-                                            // Small visual preview thumbnail
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .height(34.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(Brush.linearGradient(option.gradientColors))
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
-                                                ) {
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .width(24.dp)
-                                                            .height(4.dp)
-                                                            .clip(CircleShape)
-                                                            .background(option.badgeBg)
-                                                    )
-                                                    if (isSelected) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(16.dp)
-                                                                .clip(CircleShape)
-                                                                .background(option.badgeBg),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.Check,
-                                                                contentDescription = "Active",
-                                                                tint = option.badgeText,
-                                                                modifier = Modifier.size(11.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                            // Authentic miniature Home preview thumbnail
+                                            EditionCompactThumbnail(
+                                                edition = option.edition,
+                                                isDark = previewIsDark,
+                                                isSelected = isSelected,
+                                                height = 104.dp
+                                            )
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -660,51 +501,72 @@ fun AppearanceStudioScreen(
                                                     color = colors.textPrimary,
                                                     maxLines = 1
                                                 )
-                                                    if (isSelected) {
-                                                        Text(
-                                                            text = "Active",
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                            color = option.borderColor
+                                                if (isSelected) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(18.dp)
+                                                            .clip(CircleShape)
+                                                            .background(option.borderColor),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Check,
+                                                            contentDescription = "Selected",
+                                                            tint = resolveAccentOnColor(option.borderColor),
+                                                            modifier = Modifier.size(11.dp)
                                                         )
                                                     }
                                                 }
                                             }
                                         }
-                                        if (rowOptions.size == 1) {
-                                            Spacer(modifier = Modifier.weight(1f))
-                                        }
                                     }
+                                    if (rowOptions.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f))
+                                    }
+                                }
                             }
                         }
 
-                        // Optional larger preview without expanding every edition by default
+                        // Optional larger authentic preview with full-screen launch
                         AnimatedVisibility(visible = showExpandedPreview) {
-                            val titleColor = if (previewTarget.lightInk) Color(0xFF141322) else Color.White
-                            Box(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 10.dp)
-                                    .clip(RoundedCornerShape(ExecutingRadii.md))
-                                    .background(Brush.linearGradient(previewTarget.gradientColors))
-                                    .border(1.dp, previewTarget.borderColor.copy(alpha = 0.5f), RoundedCornerShape(ExecutingRadii.md))
-                                    .padding(12.dp)
+                                    .padding(top = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                EditionCompactThumbnail(
+                                    edition = previewTarget.edition,
+                                    isDark = previewIsDark,
+                                    isSelected = settings.appEdition == previewTarget.edition,
+                                    height = 224.dp
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Text(
-                                        text = "${previewTarget.title} — Highlights",
+                                        text = "${previewTarget.title} Home",
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = titleColor
+                                        color = colors.textPrimary
                                     )
+                                    TextButton(
+                                        onClick = {
+                                            haptics.buttonPress()
+                                            fullscreenPreviewEditionKey = previewTarget.edition.name
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "Full Screen",
+                                            color = previewTarget.borderColor,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-
-                    PremiumFeatureCard(
-                        showcase = PremiumPlanCatalog.capabilityShowcases.first { it.previewKind == CapabilityPreviewKind.EDITIONS },
-                        actionLabel = "Explore Executing Premium",
-                        onActionClick = onOpenPremiumPlans
-                    )
                 }
             }
 
@@ -983,21 +845,11 @@ fun AppearanceStudioScreen(
                 val activeEdition = settings.appEdition
                 val swatchIsDark = resolved.isDark
                 val accentOptions = remember(activeEdition) { ThemeAccentCatalog.optionsFor(activeEdition) }
-                val defaultOption = accentOptions.first()
-                val defaultSignatureName = remember(activeEdition) { ThemeAccentCatalog.defaultSignatureName(activeEdition) }
                 val curatedOptions = remember(accentOptions) { accentOptions.drop(1) }
                 val isDefaultSelected = settings.isThemeDefaultAccent(activeEdition)
-                val activeAccentLabel = remember(activeEdition, selectedAccentId, isDefaultSelected, settings.accentPalette) {
-                    when {
-                        isDefaultSelected -> "Theme Default · $defaultSignatureName"
-                        activeEdition == AppEdition.CLASSIC && selectedAccentId == null -> settings.accentPalette.label
-                        else -> ThemeAccentCatalog.resolveOption(activeEdition, selectedAccentId).label
-                    }
-                }
                 val vibrancyPercent = (vibrancyDraft * 100f).roundToInt().coerceIn(0, 200)
                 val isDefaultVibrancy = abs(vibrancyDraft - ColorVibrancyEngine.DEFAULT_VIBRANCY) < 0.005f
                 val isCustomizedForTheme = !isDefaultSelected || !isDefaultVibrancy
-                val tierLabel = remember(vibrancyDraft) { ColorVibrancyEngine.labelFor(vibrancyDraft) }
                 val milestoneStops = remember {
                     listOf(
                         0.0f to "0%",
@@ -1007,138 +859,44 @@ fun AppearanceStudioScreen(
                         2.0f to "200%"
                     )
                 }
-                val modeLabel = remember(settings.baseAppearance, resolved.isDark, resolved.liteMode) {
-                    val baseLabel = when (settings.baseAppearance) {
-                        BaseAppearance.SYSTEM -> "System (${if (resolved.isDark) "Dark" else "Light"})"
-                        BaseAppearance.AMOLED -> "Dark"
-                        BaseAppearance.WHITE -> "Light"
-                    }
-                    if (resolved.liteMode) "$baseLabel · Lite" else baseLabel
-                }
 
                 ExecutingCard(customPadding = PaddingValues(13.dp)) {
-                    // Header + Active Accent Badge
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "${activeEdition.label.uppercase()} ACCENT CUSTOMIZATION",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textTertiary
-                            )
-                            Text(
-                                text = "$activeAccentLabel · $vibrancyPercent%",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = "ACCENT COLOR",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textTertiary
+                        )
                         Surface(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = if (resolved.liteMode) colors.surfaceRecessed else previewAccent.copy(alpha = 0.14f),
-                            border = if (resolved.liteMode) BorderStroke(ExecutingBorders.hairline, previewAccent) else null,
-                            shadowElevation = 0.dp
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(previewAccent)
-                                )
-                                Text(
-                                    text = if (isDefaultSelected) "Default" else "Custom",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = previewAccent
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Live Accent Preview (compatible with Light, Dark, System and Lite Mode)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(ExecutingRadii.md))
-                            .background(
-                                if (resolved.liteMode) colors.surfaceRecessed else previewAccent.copy(alpha = if (previewIsDark) 0.12f else 0.08f)
-                            )
-                            .border(
-                                width = ExecutingBorders.hairline,
-                                color = if (resolved.liteMode) colors.border else previewAccent.copy(alpha = 0.36f),
-                                shape = RoundedCornerShape(ExecutingRadii.md)
-                            )
-                            .padding(horizontal = 11.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(
+                            color = if (isCustomizedForTheme) {
+                                if (resolved.liteMode) colors.surfaceRecessed else previewAccent.copy(alpha = 0.14f)
+                            } else {
+                                colors.surfaceMuted
+                            },
+                            border = if (isCustomizedForTheme) {
+                                BorderStroke(ExecutingBorders.hairline, previewAccent.copy(alpha = 0.6f))
+                            } else {
+                                null
+                            },
+                            shadowElevation = 0.dp,
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(previewAccent)
-                                .border(1.5.dp, colors.surface, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = previewOnAccent,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Live Preview",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = modeLabel,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary
-                                )
-                            }
-                            LinearProgressIndicator(
-                                progress = { 0.72f },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(99.dp)),
-                                color = previewAccent,
-                                trackColor = colors.surfaceMuted
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = previewAccent,
-                            shadowElevation = 0.dp
+                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                .clickable(enabled = isCustomizedForTheme) {
+                                    haptics.segmentSwitch()
+                                    vibrancyDraft = ColorVibrancyEngine.DEFAULT_VIBRANCY
+                                    lastDetentBucket = 20
+                                    onUpdateSettings { it.withResetEditionCustomization(activeEdition) }
+                                }
                         ) {
                             Text(
-                                text = "Sample",
+                                text = "Reset",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = previewOnAccent,
+                                color = if (isCustomizedForTheme) previewAccent else colors.textTertiary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
@@ -1146,7 +904,6 @@ fun AppearanceStudioScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Theme Default option to restore the active theme's signature accent
                     val defaultLiveSwatch = remember(activeEdition, swatchIsDark, vibrancyDraft) {
                         ThemeAccentCatalog.resolveColor(
                             edition = activeEdition,
@@ -1156,160 +913,74 @@ fun AppearanceStudioScreen(
                         )
                     }
                     val defaultCheckTint = resolveAccentOnColor(defaultLiveSwatch)
+
+                    // Compact 7-swatch wrap/grid (Default + 6 curated swatches without visible color names)
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(ExecutingRadii.md))
-                            .background(
-                                when {
-                                    isDefaultSelected && !resolved.liteMode -> defaultLiveSwatch.copy(alpha = 0.12f)
-                                    else -> colors.surfaceRecessed
-                                }
-                            )
-                            .border(
-                                width = if (isDefaultSelected) 1.5.dp else ExecutingBorders.hairline,
-                                color = if (isDefaultSelected) defaultLiveSwatch else colors.borderSubtle,
-                                shape = RoundedCornerShape(ExecutingRadii.md)
-                            )
-                            .clickable {
-                                haptics.segmentSwitch()
-                                onUpdateSettings { it.withEditionAccent(activeEdition, null) }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.weight(1f)
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(defaultLiveSwatch)
+                                .border(
+                                    width = if (isDefaultSelected) 2.2.dp else 1.dp,
+                                    color = if (isDefaultSelected) colors.textPrimary else defaultLiveSwatch.copy(alpha = 0.5f),
+                                    shape = CircleShape
+                                )
+                                .semantics { contentDescription = "Theme default accent" }
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    onUpdateSettings { it.withEditionAccent(activeEdition, null) }
+                                },
+                            contentAlignment = Alignment.Center
                         ) {
+                            if (isDefaultSelected) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = defaultCheckTint,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        curatedOptions.forEach { option ->
+                            val selected = !isDefaultSelected && selectedAccentId == option.id
+                            val swatch = remember(option, swatchIsDark, vibrancyDraft) {
+                                ColorVibrancyEngine.apply(
+                                    rawAccent = option.colorFor(swatchIsDark),
+                                    isDark = swatchIsDark,
+                                    vibrancy = vibrancyDraft
+                                )
+                            }
+                            val checkTint = resolveAccentOnColor(swatch)
                             Box(
                                 modifier = Modifier
-                                    .size(30.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(defaultLiveSwatch)
+                                    .background(swatch)
                                     .border(
-                                        width = if (isDefaultSelected) 2.dp else 0.75.dp,
-                                        color = if (isDefaultSelected) colors.textPrimary else defaultLiveSwatch.copy(alpha = 0.5f),
+                                        width = if (selected) 2.2.dp else 1.dp,
+                                        color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
                                         shape = CircleShape
-                                    ),
+                                    )
+                                    .semantics { contentDescription = option.label }
+                                    .clickable {
+                                        haptics.segmentSwitch()
+                                        onUpdateSettings { it.withEditionAccent(activeEdition, option.id) }
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (isDefaultSelected) {
+                                if (selected) {
                                     Icon(
                                         imageVector = Icons.Rounded.Check,
-                                        contentDescription = "Theme Default",
-                                        tint = defaultCheckTint,
-                                        modifier = Modifier.size(14.dp)
+                                        contentDescription = null,
+                                        tint = checkTint,
+                                        modifier = Modifier.size(16.dp)
                                     )
-                                }
-                            }
-                            Text(
-                                text = "Theme Default",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.textPrimary
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = if (isDefaultSelected) defaultLiveSwatch else colors.surfaceMuted,
-                            shadowElevation = 0.dp
-                        ) {
-                            Text(
-                                text = if (isDefaultSelected) "Selected" else "Use Default",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (isDefaultSelected) defaultCheckTint else colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Six curated theme-specific color swatches with meaningful names
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        curatedOptions.chunked(3).forEach { rowOptions ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                rowOptions.forEach { option ->
-                                    val selected = !isDefaultSelected && selectedAccentId == option.id
-                                    val swatch = remember(option, swatchIsDark, vibrancyDraft) {
-                                        ColorVibrancyEngine.apply(
-                                            rawAccent = option.colorFor(swatchIsDark),
-                                            isDark = swatchIsDark,
-                                            vibrancy = vibrancyDraft
-                                        )
-                                    }
-                                    val checkTint = resolveAccentOnColor(swatch)
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                when {
-                                                    selected && !resolved.liteMode -> swatch.copy(alpha = 0.11f)
-                                                    else -> colors.surfaceRecessed
-                                                }
-                                            )
-                                            .border(
-                                                width = if (selected) 1.5.dp else ExecutingBorders.hairline,
-                                                color = if (selected) swatch else colors.borderSubtle,
-                                                shape = RoundedCornerShape(12.dp)
-                                            )
-                                            .clickable {
-                                                haptics.segmentSwitch()
-                                                onUpdateSettings { it.withEditionAccent(activeEdition, option.id) }
-                                            }
-                                            .padding(horizontal = 6.dp, vertical = 8.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(34.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (selected && !resolved.liteMode) swatch.copy(alpha = 0.22f) else Color.Transparent
-                                                )
-                                                .padding(2.5.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .clip(CircleShape)
-                                                    .background(swatch)
-                                                    .border(
-                                                        width = if (selected) 2.dp else 0.75.dp,
-                                                        color = if (selected) colors.textPrimary else swatch.copy(alpha = 0.5f),
-                                                        shape = CircleShape
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (selected) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = option.label,
-                                                        tint = checkTint,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = option.label,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = if (selected) colors.textPrimary else colors.textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -1317,24 +988,16 @@ fun AppearanceStudioScreen(
 
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
 
-                    // Color Vibrancy Slider (0-200%, saved per theme)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                            Text(
-                                text = "Color Vibrancy",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = tierLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
-                        }
+                        Text(
+                            text = "Color Vibrancy",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.textPrimary
+                        )
                         Text(
                             text = "$vibrancyPercent%",
                             style = MaterialTheme.typography.labelMedium.copy(
@@ -1413,13 +1076,6 @@ fun AppearanceStudioScreen(
                                     }
                                     .padding(horizontal = 4.dp, vertical = 6.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(9.dp)
-                                        .clip(CircleShape)
-                                        .background(stopPreviewColor)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     text = stopLabel,
                                     style = MaterialTheme.typography.labelSmall.copy(
@@ -1433,48 +1089,90 @@ fun AppearanceStudioScreen(
                         }
                     }
 
-                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-
-                    // Reset to Theme Defaults (resets accent + vibrancy for active theme only)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    if (activeEdition == AppEdition.LUMINA) {
+                        var glowDraft by remember(settings.luminaGlowIntensity) {
+                            mutableFloatStateOf(settings.luminaGlowIntensity.coerceIn(0f, 1f))
+                        }
+                        var lastGlowBucket by remember(settings.luminaGlowIntensity) {
+                            mutableIntStateOf((settings.luminaGlowIntensity * 20f).roundToInt())
+                        }
+                        ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
                         Text(
-                            text = "Saved independently for ${activeEdition.label}",
+                            text = "AMOLED GLOW",
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.textTertiary,
-                            modifier = Modifier.weight(1f)
+                            color = colors.textTertiary
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = if (isCustomizedForTheme) {
-                                if (resolved.liteMode) colors.surfaceRecessed else previewAccent.copy(alpha = 0.14f)
-                            } else {
-                                colors.surfaceMuted
-                            },
-                            border = if (isCustomizedForTheme) {
-                                BorderStroke(ExecutingBorders.hairline, previewAccent.copy(alpha = 0.6f))
-                            } else {
-                                null
-                            },
-                            shadowElevation = 0.dp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                .clickable(enabled = isCustomizedForTheme) {
-                                    haptics.segmentSwitch()
-                                    vibrancyDraft = ColorVibrancyEngine.DEFAULT_VIBRANCY
-                                    lastDetentBucket = 20
-                                    onUpdateSettings { it.withResetEditionCustomization(activeEdition) }
-                                }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "Reset to Theme Defaults",
-                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                color = if (isCustomizedForTheme) previewAccent else colors.textTertiary,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                            LuminaGlowStyle.entries.forEach { glowOption ->
+                                val selected = settings.luminaGlowStyle == glowOption
+                                val chipShape = RoundedCornerShape(ExecutingRadii.sm)
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 42.dp)
+                                        .clip(chipShape)
+                                        .background(if (selected) previewAccent.copy(alpha = 0.14f) else colors.surfaceRecessed)
+                                        .border(
+                                            width = if (selected) 1.4.dp else ExecutingBorders.hairline,
+                                            color = if (selected) previewAccent else colors.borderSubtle,
+                                            shape = chipShape
+                                        )
+                                        .clickable {
+                                            haptics.segmentSwitch()
+                                            onUpdateSettings { it.copy(luminaGlowStyle = glowOption) }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = glowOption.label,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        ),
+                                        color = if (selected) colors.textPrimary else colors.textSecondary
+                                    )
+                                }
+                            }
+                        }
+                        if (settings.luminaGlowStyle != LuminaGlowStyle.OFF) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Glow Intensity",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                                Text(
+                                    text = "${(glowDraft * 100f).roundToInt()}%",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = previewAccent
+                                )
+                            }
+                            Slider(
+                                value = glowDraft,
+                                onValueChange = { v ->
+                                    glowDraft = v.coerceIn(0f, 1f)
+                                    val bucket = (glowDraft * 20f).roundToInt()
+                                    if (bucket != lastGlowBucket) {
+                                        lastGlowBucket = bucket
+                                        haptics.sliderDetent()
+                                    }
+                                },
+                                onValueChangeFinished = {
+                                    onUpdateSettings { it.copy(luminaGlowIntensity = glowDraft) }
+                                },
+                                valueRange = 0f..1f,
+                                modifier = Modifier.height(34.dp)
                             )
                         }
                     }
@@ -1485,7 +1183,7 @@ fun AppearanceStudioScreen(
                 val customizationEnabled = WidgetCustomizationPolicy.isCustomizationEnabled(settings)
                 ExecutingCard(customPadding = PaddingValues(13.dp)) {
                     Text(
-                        text = "WIDGET CUSTOMIZATION & MOTION",
+                        text = "WIDGETS & MOTION",
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary
                     )
@@ -1496,18 +1194,12 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Widget Customization",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = "Long-press editing, gallery, and layout presets across all editions",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
-                        }
+                        Text(
+                            text = "Widget Customization",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = customizationEnabled,
                             onCheckedChange = { enabled ->
@@ -1524,18 +1216,12 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "High Refresh Rate",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = "Use highest display refresh rate (90/120/144Hz+) when supported",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
-                        }
+                        Text(
+                            text = "High Refresh Rate",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = settings.highRefreshRatePreferred,
                             onCheckedChange = { enabled ->
@@ -1552,18 +1238,12 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Reduced Motion",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = "Minimize animations and transitions across screens",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
-                        }
+                        Text(
+                            text = "Reduced Motion",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f)
+                        )
                         Switch(
                             checked = settings.reducedMotion,
                             onCheckedChange = { enabled ->
@@ -1583,18 +1263,12 @@ fun AppearanceStudioScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "Animation Intensity",
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = selectedIntensity.subtitle,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary
-                                )
-                            }
+                            Text(
+                                text = "Animation Intensity",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary,
+                                modifier = Modifier.weight(1f)
+                            )
                             Text(
                                 text = motionPolicy.effectiveIntensity.label,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -1644,15 +1318,15 @@ fun AppearanceStudioScreen(
 
                         val capNote = when (motionPolicy.constraintReason) {
                             MotionConstraintReason.SYSTEM_ANIMATIONS_DISABLED ->
-                                "System accessibility animations are off — transitions stay instant."
+                                "System accessibility animations are off."
                             MotionConstraintReason.REDUCED_MOTION ->
-                                "Reduced Motion is active — animations are suppressed while preserving touch feedback."
+                                "Reduced Motion is active."
                             MotionConstraintReason.LITE_MODE ->
-                                "Lite Mode caps motion to Subtle without altering your saved preference."
+                                "Lite Mode caps motion to Subtle."
                             MotionConstraintReason.POWER_SAVE_MODE ->
-                                "Battery Saver temporarily limits motion to Subtle."
+                                "Battery Saver limits motion to Subtle."
                             MotionConstraintReason.THERMAL_THROTTLED ->
-                                "Device thermal protection temporarily limits motion to Subtle."
+                                "Thermal throttling limits motion to Subtle."
                             else -> null
                         }
                         if (capNote != null) {
@@ -1705,6 +1379,20 @@ fun AppearanceStudioScreen(
                     }
                 }
             }
+        }
+    }
+
+    fullscreenPreviewEditionKey?.let { key ->
+        val edition = AppEdition.entries.firstOrNull { it.name == key }
+        if (edition != null) {
+            FullScreenEditionPreview(
+                initialEdition = edition,
+                initialDark = previewIsDark,
+                onSelectEdition = { selected ->
+                    onUpdateSettings { it.copy(appEdition = selected) }
+                },
+                onDismiss = { fullscreenPreviewEditionKey = null }
+            )
         }
     }
 }

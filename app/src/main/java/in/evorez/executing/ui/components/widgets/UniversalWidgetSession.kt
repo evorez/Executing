@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.theme.LocalResolvedAppearance
 
 data class WidgetGalleryRequest(
@@ -308,7 +308,7 @@ fun UniversalWidgetSessionOverlay(
             exit = fadeOut() + slideOutVertically { -it },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
+                .executingTopSafePadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Column(

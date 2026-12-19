@@ -38,11 +38,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -66,13 +63,11 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -118,7 +113,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
@@ -140,11 +134,13 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.ExecutingViewModel
 import `in`.evorez.executing.ui.components.ExecutingBrandRed
+import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.executingWordmark
+import `in`.evorez.executing.ui.components.premium.EditionCompactThumbnail
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.screens.settings.EncryptedBackupDecryptPasswordDialog
 import `in`.evorez.executing.ui.screens.settings.readableBackupMessage
-import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -337,6 +333,14 @@ fun OnboardingScreen(
         else -> Brush.verticalGradient(listOf(colors.background, colors.surfaceRecessed))
     }
 
+    val safeInsets = rememberSafeAreaInsets()
+    val effectiveDarkBar = when {
+        isPage1 -> true
+        currentPage == 3 -> isDarkPreview
+        else -> colors.isDark
+    }
+    ExecutingSystemBarsEffect(darkBackground = effectiveDarkBar)
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -349,9 +353,12 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
+                .padding(
+                    top = safeInsets.top,
+                    start = safeInsets.start,
+                    end = safeInsets.end,
+                    bottom = safeInsets.effectiveBottomWithIme
+                )
         ) {
             // Top bar: Back (pages 2-4) + Step Progress + Skip
             OnboardingTopChrome(
@@ -1717,329 +1724,13 @@ private fun onboardingEditionSurfaceStyle(
 private fun OnboardingEditionMiniPreview(
     edition: AppEdition,
     isDark: Boolean,
-    accentColor: Color
+    @Suppress("UNUSED_PARAMETER") accentColor: Color
 ) {
-    val colors = ExecutingTheme.colors
-    val style = remember(edition, isDark, accentColor, colors) {
-        onboardingEditionSurfaceStyle(edition, isDark, accentColor, colors)
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(186.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.verticalGradient(listOf(style.bgTop, style.bgBottom)))
-            .border(1.dp, style.accent.copy(alpha = 0.34f), RoundedCornerShape(16.dp))
-            .padding(12.dp)
-    ) {
-        when (edition) {
-            AppEdition.CLASSIC -> {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Today", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("M", "T", "W", "T").forEachIndexed { idx, d ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(if (idx == 2) style.accent else style.cardBg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(d, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = if (idx == 2) Color.White else style.inkSecondary)
-                                }
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, style.border, RoundedCornerShape(14.dp))
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawArc(style.accent.copy(alpha = 0.18f), 0f, 360f, false, style = Stroke(3.5.dp.toPx()))
-                                drawArc(style.accent, -90f, 240f, false, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
-                            }
-                            Text("67%", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.inkPrimary)
-                        }
-                        Column {
-                            Text("2 of 3 complete", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary)
-                            Text("Classic · Organized Flow", fontSize = 10.sp, color = style.inkSecondary)
-                        }
-                    }
-                    MiniPreviewRow(title = "Morning Walk · 15 min", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 12.dp)
-                }
-            }
-
-            AppEdition.VERTEX -> {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "EXECUTION // TODAY",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
-                            color = style.inkPrimary
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(style.accentSoft)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text("TOP 3", fontSize = 9.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = style.accent)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf("RATE" to "75%", "STREAK" to "7D").forEach { (k, v) ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(style.cardBg)
-                                    .border(1.dp, style.border, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)
-                            ) {
-                                Text(k, fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = style.inkSecondary)
-                                Text(v, style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold), color = style.accent)
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, style.border, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(modifier = Modifier.width(3.dp).height(18.dp).background(style.accent))
-                        Text("Deep Focus Sprint", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary, modifier = Modifier.weight(1f))
-                        Text("25M", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = style.accent)
-                    }
-                }
-            }
-
-            AppEdition.NEON -> {
-                val neonMagenta = Color(0xFFFF2E93)
-                val neonLime = Color(0xFF39FF88)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("MISSION HUD", style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold), color = style.accent)
-                        Text("LVL 04 · ACTIVE", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = neonLime)
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, Brush.horizontalGradient(listOf(style.accent, neonMagenta)), RoundedCornerShape(10.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("ENERGY SYNC", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = style.inkSecondary)
-                            Text("67%", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = style.accent)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.67f)
-                                    .height(6.dp)
-                                    .background(Brush.horizontalGradient(listOf(neonLime, style.accent, neonMagenta)))
-                            )
-                        }
-                    }
-                    MiniPreviewRow(title = "Night Study Block · 30m", done = false, accent = neonMagenta, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 10.dp)
-                }
-            }
-
-            AppEdition.LUMINA -> {
-                val luminaIndigo = Color(0xFF6366F1)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lumina Today", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary)
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Brush.horizontalGradient(listOf(style.accent, luminaIndigo)))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text("Flow", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(72.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(style.cardBg)
-                                .border(1.dp, style.border, RoundedCornerShape(18.dp))
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        drawArc(style.accent.copy(alpha = 0.16f), 0f, 360f, false, style = Stroke(4.dp.toPx()))
-                                        drawArc(style.accent, -90f, 250f, false, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
-                                    }
-                                    Text("70%", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.accent)
-                                }
-                                Text("Bento\nPulse", fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, color = style.inkPrimary)
-                            }
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(72.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(style.cardBg)
-                                .border(1.dp, style.border, RoundedCornerShape(18.dp))
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text("NEXT UP", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.accent)
-                            Text("Deep Work", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary, maxLines = 1)
-                        }
-                    }
-                    MiniPreviewRow(title = "Hydrate · 2 / 3 glasses", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 18.dp)
-                }
-            }
-
-            AppEdition.MOCHI -> {
-                val mochiLavender = Color(0xFF9B7BFF)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hey there!", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = style.inkPrimary)
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(mochiLavender.copy(alpha = 0.2f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text("7d streak", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = mochiLavender)
-                        }
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, style.border, RoundedCornerShape(22.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("Soft Clay Progress · 2/3", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = style.inkPrimary)
-                        LinearProgressIndicator(
-                            progress = { 0.67f },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)),
-                            color = style.accent,
-                            trackColor = style.accent.copy(alpha = 0.16f)
-                        )
-                    }
-                    MiniPreviewRow(title = "Stretch · 5 min", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 20.dp)
-                }
-            }
-
-            AppEdition.AURA -> {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Column {
-                        Text("GOOD MORNING", fontSize = 8.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, color = style.inkSecondary)
-                        Text("Today.", style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold), color = style.inkPrimary)
-                    }
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(style.border))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, style.border, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Read 15 minutes", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary)
-                            Text("Quiet Focus", fontSize = 9.sp, color = style.accent)
-                        }
-                        LinearProgressIndicator(
-                            progress = { 0.67f },
-                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
-                            color = style.accent,
-                            trackColor = style.border
-                        )
-                    }
-                    MiniPreviewRow(title = "Evening Reflection", done = false, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 14.dp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniPreviewRow(
-    title: String,
-    done: Boolean,
-    accent: Color,
-    cardBg: Color,
-    ink: Color,
-    muted: Color,
-    radius: androidx.compose.ui.unit.Dp
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(radius))
-            .background(cardBg)
-            .padding(horizontal = 10.dp, vertical = 7.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(if (done) accent else Color.Transparent)
-                    .border(1.5.dp, accent, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                if (done) {
-                    Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(9.dp))
-                }
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (done) muted else ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    EditionCompactThumbnail(
+        edition = edition,
+        isDark = isDark,
+        height = 186.dp
+    )
 }
 
 @Composable

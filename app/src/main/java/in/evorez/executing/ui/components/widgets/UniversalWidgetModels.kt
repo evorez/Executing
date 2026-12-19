@@ -486,6 +486,19 @@ enum class UniversalWidgetKind(
             UniversalWidgetSize.WIDE,
             UniversalWidgetSize.LARGE
         )
+    ),
+    DISCIPLINE_HEATMAP(
+        title = "Discipline Heatmap",
+        description = "28-day execution intensity grid & daily consistency pulse",
+        origin = WidgetOriginTheme.CLASSIC,
+        category = WidgetCategory.ANALYTICS,
+        defaultSize = UniversalWidgetSize.WIDE,
+        supportedSizes = listOf(
+            UniversalWidgetSize.MEDIUM,
+            UniversalWidgetSize.WIDE,
+            UniversalWidgetSize.LARGE,
+            UniversalWidgetSize.EXPANDED
+        )
     )
 }
 

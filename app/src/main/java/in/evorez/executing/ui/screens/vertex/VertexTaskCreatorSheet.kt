@@ -142,7 +142,7 @@ private val VertexSwatches = listOf(
 fun VertexTaskCreatorSheet(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
-    defaultScheduleType: ScheduleType = ScheduleType.DAILY,
+    defaultScheduleType: ScheduleType = ScheduleType.ONCE,
     trackers: List<PersonalTrackerEntity> = emptyList(),
     habitLogs: List<HabitLogEntity> = emptyList(),
     trackerLogs: List<TrackerLogEntity> = emptyList(),

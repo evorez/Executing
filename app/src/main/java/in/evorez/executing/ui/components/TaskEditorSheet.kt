@@ -112,7 +112,7 @@ fun TaskEditorSheet(
     initial: HabitEntity?,
     goals: List<GoalWithMilestones>,
     defaultDateIso: String = LocalDate.now().toString(),
-    defaultScheduleType: ScheduleType = ScheduleType.DAILY,
+    defaultScheduleType: ScheduleType = ScheduleType.ONCE,
     defaultStartMinutes: Int? = null,
     defaultTopThree: Boolean = false,
     trackers: List<PersonalTrackerEntity> = emptyList(),

@@ -20,7 +20,6 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -34,22 +33,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Tune
@@ -59,7 +52,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -78,14 +70,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import `in`.evorez.executing.R
@@ -100,8 +87,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import `in`.evorez.executing.domain.engine.CapabilityPreviewKind
 import `in`.evorez.executing.domain.engine.CommercialTier
 import `in`.evorez.executing.domain.engine.ComparisonGroup
@@ -125,8 +110,8 @@ import `in`.evorez.executing.ui.theme.LocalMotionPolicy
 
 @Composable
 fun PremiumBadge(
-    text: String = "PREMIUM",
     modifier: Modifier = Modifier,
+    text: String = "PREMIUM",
     isLifetime: Boolean = false,
     isLaunch: Boolean = false
 ) {
@@ -294,9 +279,9 @@ fun PremiumHeroCenterpiece(
  */
 @Composable
 fun PremiumBenefitShowcaseCarousel(
-    showcases: List<PremiumCapabilityShowcase> = PremiumPlanCatalog.capabilityShowcases,
     onPreviewEdition: (EditionShowcaseItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showcases: List<PremiumCapabilityShowcase> = PremiumPlanCatalog.capabilityShowcases
 ) {
     val colors = ExecutingTheme.colors
     val palette = ExecutingPremiumTokens.rememberPalette()
@@ -382,8 +367,8 @@ fun PremiumBenefitShowcaseCarousel(
 
 @Composable
 fun LaunchOfferBanner(
-    model: LaunchOfferBannerModel = PremiumPlanCatalog.launchOfferBanner,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    model: LaunchOfferBannerModel = PremiumPlanCatalog.launchOfferBanner
 ) {
     val colors = ExecutingTheme.colors
     val palette = ExecutingPremiumTokens.rememberPalette()
@@ -631,9 +616,9 @@ fun PremiumPlanCard(
  */
 @Composable
 fun ExpandableComparisonSection(
+    modifier: Modifier = Modifier,
     rows: List<ProvisionalComparisonRow> = PremiumPlanCatalog.comparisonRows,
-    initiallyExpanded: Boolean = false,
-    modifier: Modifier = Modifier
+    initiallyExpanded: Boolean = false
 ) {
     val colors = ExecutingTheme.colors
     val palette = ExecutingPremiumTokens.rememberPalette()
@@ -689,7 +674,7 @@ fun ExpandableComparisonSection(
                     if (groupRows.isNotEmpty()) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = group.title.uppercase(),
+                                text = group.title.uppercase(java.util.Locale.US),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 0.8.sp
@@ -768,8 +753,8 @@ fun PremiumComparisonRow(
 
 @Composable
 fun PremiumFaqSection(
-    items: List<PremiumFaqItem> = PremiumPlanCatalog.faqItems,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    items: List<PremiumFaqItem> = PremiumPlanCatalog.faqItems
 ) {
     val colors = ExecutingTheme.colors
     val policy = LocalMotionPolicy.current
@@ -835,9 +820,9 @@ fun PremiumFaqSection(
 @Composable
 fun PremiumFeatureCard(
     showcase: PremiumCapabilityShowcase,
+    modifier: Modifier = Modifier,
     onActionClick: (() -> Unit)? = null,
-    actionLabel: String = "Explore",
-    modifier: Modifier = Modifier
+    actionLabel: String = "Explore"
 ) {
     val colors = ExecutingTheme.colors
     val palette = ExecutingPremiumTokens.rememberPalette()
@@ -923,8 +908,8 @@ fun PremiumFeatureCard(
 @Composable
 fun PremiumFeaturePreview(
     kind: CapabilityPreviewKind,
-    onPreviewEdition: ((EditionShowcaseItem) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onPreviewEdition: ((EditionShowcaseItem) -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -947,56 +932,27 @@ fun PremiumFeaturePreview(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     featured.forEach { item ->
-                        val style = EditionShowcaseTokens.resolve(item.edition, colors.isDark)
+                        val style = EditionShowcaseTokens.resolve(item.edition, EditionPreviewCatalog.defaultDarkFor(item.edition))
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(104.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(Brush.verticalGradient(listOf(style.bgTop, style.bgBottom)))
-                                .border(1.dp, style.accent.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
                                 .clickable(enabled = onPreviewEdition != null) {
                                     haptics.buttonPress()
                                     onPreviewEdition?.invoke(item)
-                                }
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
+                                },
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
+                            EditionCompactThumbnail(
+                                edition = item.edition,
+                                height = 122.dp
+                            )
                             Text(
                                 text = item.title,
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = style.accent,
                                 maxLines = 1
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = style.cardColor,
-                                border = BorderStroke(0.7.dp, style.borderColor)
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(0.75f)
-                                            .height(4.dp)
-                                            .clip(CircleShape)
-                                            .background(style.accent)
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(0.45f)
-                                            .height(3.dp)
-                                            .clip(CircleShape)
-                                            .background(style.secondaryAccent.copy(alpha = 0.7f))
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "Preview",
-                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                color = style.textSecondary
                             )
                         }
                     }
@@ -1209,9 +1165,9 @@ fun PremiumFeaturePreview(
 
 @Composable
 fun TemporaryAccessCard(
+    modifier: Modifier = Modifier,
     presentation: TemporaryAccessPresentation = PremiumPlanCatalog.defaultTemporaryRewardPreview,
-    onViewRanks: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onViewRanks: (() -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -1228,7 +1184,7 @@ fun TemporaryAccessCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "${presentation.requiredStreakDays} DAYS · ${presentation.milestoneRankName.uppercase()}",
+                text = "${presentation.requiredStreakDays} DAYS · ${presentation.milestoneRankName.uppercase(java.util.Locale.US)}",
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp),
                 color = luminaStyle.accent
             )
@@ -1267,8 +1223,8 @@ fun TemporaryAccessCard(
 fun PremiumStatusCard(
     summary: MembershipStatusSummary,
     onActionClick: () -> Unit,
-    actionLabel: String = "Explore Executing Premium",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actionLabel: String = "Explore Executing Premium"
 ) {
     val colors = ExecutingTheme.colors
     val palette = ExecutingPremiumTokens.rememberPalette()
@@ -1377,6 +1333,30 @@ fun PremiumUpgradeSheet(
                 }
             }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(AppEdition.VERTEX, AppEdition.LUMINA, AppEdition.NEON).forEach { ed ->
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        EditionCompactThumbnail(
+                            edition = ed,
+                            height = 108.dp
+                        )
+                        Text(
+                            text = EditionPreviewCatalog.titleFor(ed),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.textSecondary,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
             Surface(
                 shape = RoundedCornerShape(ExecutingRadii.md),
                 color = colors.surfaceRecessed,
@@ -1442,53 +1422,53 @@ fun EditionMiniatureCard(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
-    val style = EditionShowcaseTokens.resolve(item.edition, colors.isDark)
+    val isDarkPreview = EditionPreviewCatalog.defaultDarkFor(item.edition)
+    val style = EditionShowcaseTokens.resolve(item.edition, isDarkPreview)
     val haptics = LocalExecutingHaptics.current
 
     Surface(
         shape = RoundedCornerShape(ExecutingRadii.lg),
-        color = Color.Transparent,
+        color = colors.surfaceElevated,
         border = BorderStroke(
             width = if (isCurrentAppEdition) 1.8.dp else ExecutingBorders.hairline,
-            color = if (isCurrentAppEdition) style.accent else style.borderColor
+            color = if (isCurrentAppEdition) style.accent else colors.borderSubtle
         ),
         modifier = modifier
             .width(156.dp)
             .clip(RoundedCornerShape(ExecutingRadii.lg))
-            .background(Brush.verticalGradient(listOf(style.bgTop, style.bgBottom)))
             .clickable {
                 haptics.buttonPress()
                 onPreviewEdition()
             }
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            EditionCompactThumbnail(
+                edition = item.edition,
+                isDark = isDarkPreview,
+                isSelected = isCurrentAppEdition,
+                height = 148.dp
+            )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
-                    color = style.textPrimary
+                    color = colors.textPrimary,
+                    maxLines = 1
                 )
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(style.accent)
+                Text(
+                    text = if (isCurrentAppEdition) "Active" else "Preview",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = style.accent,
+                    maxLines = 1
                 )
             }
-            Text(
-                text = item.surfaceStyleLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = style.textSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
@@ -1500,202 +1480,11 @@ fun EditionMiniatureCard(
 @Composable
 fun FullScreenEditionPreviewOverlay(
     item: EditionShowcaseItem,
-    onSelectEdition: (EditionShowcaseItem) -> Unit,
+    @Suppress("UNUSED_PARAMETER") onSelectEdition: (EditionShowcaseItem) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = ExecutingTheme.colors
-    val style = EditionShowcaseTokens.resolve(item.edition, colors.isDark)
-    val haptics = LocalExecutingHaptics.current
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(style.bgTop, style.bgBottom)))
-                .statusBarsPadding()
-                .navigationBarsPadding()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "EDITION PREVIEW",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.8.sp
-                            ),
-                            color = style.accent
-                        )
-                        Text(
-                            text = "${item.title} Edition",
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                            color = style.textPrimary
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            haptics.buttonPress()
-                            onDismiss()
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(style.cardColor)
-                            .border(1.dp, style.borderColor, CircleShape)
-                    ) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Close edition preview", tint = style.textPrimary)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    PremiumPlanCatalog.editionShowcases.forEach { candidate ->
-                        val active = candidate.edition == item.edition
-                        Surface(
-                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                            color = if (active) style.accent else style.cardColor,
-                            border = BorderStroke(1.dp, if (active) style.accent else style.borderColor),
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 40.dp)
-                                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    onSelectEdition(candidate)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                                Text(
-                                    text = candidate.title.take(4),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = if (active) style.bgTop else style.textSecondary,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = style.cardColor,
-                    border = BorderStroke(1.dp, style.borderColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = item.surfaceStyleLabel.uppercase(),
-                                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.7.sp),
-                                    color = style.accent
-                                )
-                                Text(
-                                    text = "Today's Execution",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = style.textPrimary
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = style.accent.copy(alpha = 0.16f)
-                            ) {
-                                Text(
-                                    text = "4 / 5 Done",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = style.accent,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        listOf(
-                            "Deep Focus Block" to "45m · Completed",
-                            "Hydration Target" to "2.0 / 2.5 L",
-                            "Evening Review" to "Scheduled 21:00"
-                        ).forEach { (task, meta) ->
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = style.bgTop.copy(alpha = 0.55f),
-                                border = BorderStroke(1.dp, style.borderColor)
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(task, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = style.textPrimary)
-                                    Text(meta, style = MaterialTheme.typography.labelSmall, color = style.textSecondary)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = style.cardColor,
-                    border = BorderStroke(1.dp, style.borderColor),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = item.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = style.textPrimary
-                        )
-                        item.previewChecklist.forEach { bullet ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Outlined.Check, contentDescription = null, tint = style.accent, modifier = Modifier.size(16.dp))
-                                Text(bullet, style = MaterialTheme.typography.bodySmall, color = style.textSecondary)
-                            }
-                        }
-                    }
-                }
-
-                Button(
-                    onClick = {
-                        haptics.buttonPress()
-                        onDismiss()
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                    shape = RoundedCornerShape(999.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = style.accent,
-                        contentColor = style.bgTop
-                    )
-                ) {
-                    Text("Close Preview", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
+    FullScreenEditionPreview(
+        initialEdition = item.edition,
+        onDismiss = onDismiss
+    )
 }

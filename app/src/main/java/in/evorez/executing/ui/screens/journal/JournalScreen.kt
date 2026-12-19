@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,10 +22,14 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,12 +43,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +66,7 @@ import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.formatFriendlyDateIso
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.theme.ExecutingFonts
 import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
@@ -445,6 +451,7 @@ private fun JournalEditorView(
     var style by remember { mutableStateOf(initial.style) }
     var tags by remember { mutableStateOf(initial.tagsCsv) }
     var moodLevel by remember { mutableStateOf(initial.moodLevel) }
+    var isPreviewMode by rememberSaveable(initial.id) { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("Saved locally") }
 
     // Reliable debounced autosave (never silently discards user input)
@@ -489,16 +496,38 @@ private fun JournalEditorView(
         unfocusedPlaceholderColor = colors.textTertiary
     )
 
+    val safeInsets = rememberSafeAreaInsets()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
-            .navigationBarsPadding()
+            .padding(
+                start = safeInsets.start,
+                end = safeInsets.end,
+                bottom = safeInsets.effectiveBottomWithIme
+            )
     ) {
         ExecutingTopBar(
             title = "Notebook",
             subtitle = "${formatFriendlyDateIso(dateIso)} · $saveStatus",
-            onBack = onClose
+            onBack = onClose,
+            actions = {
+                TextButton(onClick = { isPreviewMode = !isPreviewMode }) {
+                    Icon(
+                        imageVector = if (isPreviewMode) Icons.Outlined.Edit else Icons.Outlined.Visibility,
+                        contentDescription = if (isPreviewMode) "Edit note" else "Preview note",
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(4.dp))
+                    Text(
+                        text = if (isPreviewMode) "Edit" else "Preview",
+                        color = colors.accent,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
         )
 
         if (dateIso == todayIso || dateIso == yesterdayIso) {
@@ -572,28 +601,147 @@ private fun JournalEditorView(
                     .fillMaxWidth()
                     .weight(1f),
                 elevated = true,
-                customPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+                customPadding = PaddingValues(horizontal = if (isPreviewMode) 16.dp else 6.dp, vertical = if (isPreviewMode) 14.dp else 6.dp)
             ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
-                    placeholder = { Text("Untitled page", style = editorTitleStyle) },
-                    textStyle = editorTitleStyle,
-                    singleLine = true,
-                    colors = seamlessFieldColors,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 12.dp))
-                OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
-                    placeholder = { Text("Begin writing...", style = editorTextStyle) },
-                    textStyle = editorTextStyle,
-                    colors = seamlessFieldColors,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                )
+                if (isPreviewMode) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = title.ifBlank { "Untitled page" },
+                            style = editorTitleStyle.copy(fontWeight = FontWeight.Bold),
+                            color = if (title.isBlank()) colors.textTertiary else colors.textPrimary
+                        )
+                        ExecutingHairlineDivider()
+                        if (content.isBlank()) {
+                            Text(
+                                text = "Nothing written yet. Tap Edit to start writing.",
+                                style = editorTextStyle,
+                                color = colors.textTertiary
+                            )
+                        } else {
+                            val lines = content.split("\n")
+                            lines.forEachIndexed { lineIdx, rawLine ->
+                                val trimmed = rawLine.trimStart()
+                                when {
+                                    trimmed.startsWith("- [ ] ") || trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ") -> {
+                                        val checked = trimmed.startsWith("- [x] ") || trimmed.startsWith("- [X] ")
+                                        val itemText = trimmed.drop(6)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable {
+                                                    val updatedLines = lines.toMutableList()
+                                                    updatedLines[lineIdx] = if (checked) {
+                                                        rawLine.replaceFirst(Regex("- \\[[xX]\\] "), "- [ ] ")
+                                                    } else {
+                                                        rawLine.replaceFirst("- [ ] ", "- [x] ")
+                                                    }
+                                                    content = updatedLines.joinToString("\n")
+                                                }
+                                                .padding(vertical = 4.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(20.dp)
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(if (checked) colors.accent else Color.Transparent)
+                                                    .border(
+                                                        width = 1.5.dp,
+                                                        color = if (checked) colors.accent else colors.border,
+                                                        shape = RoundedCornerShape(6.dp)
+                                                    ),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (checked) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = null,
+                                                        tint = colors.onAccent,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = itemText,
+                                                style = editorTextStyle.copy(
+                                                    textDecoration = if (checked) TextDecoration.LineThrough else null
+                                                ),
+                                                color = if (checked) colors.textTertiary else colors.textPrimary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                    trimmed.startsWith("# ") -> {
+                                        Text(
+                                            text = trimmed.drop(2),
+                                            style = editorTitleStyle.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                    trimmed.startsWith("## ") -> {
+                                        Text(
+                                            text = trimmed.drop(3),
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontFamily = resolvedFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                    trimmed.startsWith("- ") || trimmed.startsWith("* ") -> {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text("•", style = editorTextStyle, color = colors.accent)
+                                            Text(
+                                                text = trimmed.drop(2),
+                                                style = editorTextStyle,
+                                                color = colors.textPrimary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
+                                    }
+                                    else -> {
+                                        Text(
+                                            text = rawLine,
+                                            style = editorTextStyle,
+                                            color = colors.textPrimary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        placeholder = { Text("Untitled page", style = editorTitleStyle) },
+                        textStyle = editorTitleStyle,
+                        singleLine = true,
+                        colors = seamlessFieldColors,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                    OutlinedTextField(
+                        value = content,
+                        onValueChange = { content = it },
+                        placeholder = { Text("Begin writing...", style = editorTextStyle) },
+                        textStyle = editorTextStyle,
+                        colors = seamlessFieldColors,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
             }
 
             OutlinedTextField(

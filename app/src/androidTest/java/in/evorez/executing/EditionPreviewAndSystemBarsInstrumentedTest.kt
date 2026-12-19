@@ -1,0 +1,81 @@
+package `in`.evorez.executing
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.engine.EntitlementState
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.ui.screens.rewards.PremiumPlansScreen
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class EditionPreviewAndSystemBarsInstrumentedTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun editionPreviewCarousel_andFullScreenPreview_supportInteractiveSampleAndPreserveState() {
+        composeRule.setContent {
+            ExecutingTheme(settings = AppSettings(appEdition = AppEdition.CLASSIC)) {
+                PremiumPlansScreen(
+                    entitlementState = EntitlementState(),
+                    onBack = {},
+                    activeEdition = AppEdition.CLASSIC
+                )
+            }
+        }
+
+        // Authentic carousel header and Classic preview card are reachable
+        composeRule.onNodeWithTag("premium_plans_list")
+            .performScrollToNode(hasText("6 CRAFTED EDITIONS · LIVE PREVIEWS"))
+        composeRule.onNodeWithText("6 CRAFTED EDITIONS · LIVE PREVIEWS").assertIsDisplayed()
+        composeRule.onNodeWithText("Classic Edition").assertIsDisplayed()
+
+        // Launch full-screen interactive preview via accessible Full Preview button
+        composeRule.onNodeWithText("Full Preview").performClick()
+        composeRule.onNodeWithText("Read-only sample preview").assertIsDisplayed()
+        composeRule.onNodeWithText("Hydration").assertIsDisplayed()
+
+        // Temporary UI-only interaction updates sample state without persisting
+        composeRule.onNodeWithText("Hydration").performClick()
+        composeRule.onNodeWithText("5 of 6 Complete").assertIsDisplayed()
+
+        // Horizontal edition switching inside FullScreenEditionPreview works cleanly
+        composeRule.onNodeWithText("Mochi").performClick()
+        composeRule.onNodeWithText("Mochi Edition").assertIsDisplayed()
+
+        // Dismissing restores underlying Premium screen state cleanly
+        composeRule.onNodeWithText("Close Preview").performClick()
+        composeRule.onNodeWithText("Continue with Yearly · ₹799").assertIsDisplayed()
+    }
+
+    @Test
+    fun premiumPlansScreen_keepsTopActionsAndStickyCtaVisible() {
+        composeRule.setContent {
+            ExecutingTheme(settings = AppSettings(appEdition = AppEdition.VERTEX)) {
+                PremiumPlansScreen(
+                    entitlementState = EntitlementState(),
+                    onBack = {},
+                    activeEdition = AppEdition.VERTEX
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Close Executing Premium").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue Free").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue with Yearly · ₹799").assertIsDisplayed()
+        composeRule.onNodeWithText("Purchases coming soon").assertIsDisplayed()
+    }
+}

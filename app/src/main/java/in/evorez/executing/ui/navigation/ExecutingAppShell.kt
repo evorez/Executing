@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -287,12 +288,14 @@ fun ExecutingAppShell(
     val composeDensity = LocalDensity.current
     val layoutDir = LocalLayoutDirection.current
     val topCutoutPadding = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
-    val bottomBarPadding = WindowInsets.navigationBars.asPaddingValues()
+    val bottomBarPadding = WindowInsets.navigationBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val safeInsets = SafeAreaInsets(
         top = topCutoutPadding.calculateTopPadding(),
         bottom = bottomBarPadding.calculateBottomPadding(),
-        start = topCutoutPadding.calculateLeftPadding(layoutDir),
-        end = topCutoutPadding.calculateRightPadding(layoutDir)
+        start = maxOf(topCutoutPadding.calculateLeftPadding(layoutDir), bottomBarPadding.calculateLeftPadding(layoutDir)),
+        end = maxOf(topCutoutPadding.calculateRightPadding(layoutDir), bottomBarPadding.calculateRightPadding(layoutDir)),
+        imeBottom = imeBottomPadding
     )
     val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
 
@@ -2347,7 +2350,7 @@ fun ExecutingAppShell(
         TaskEditorSheet(
             initial = null,
             goals = goals,
-            defaultScheduleType = ScheduleType.DAILY,
+            defaultScheduleType = ScheduleType.ONCE,
             defaultTopThree = false,
             trackers = trackers,
             habitLogs = allLogs,

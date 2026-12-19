@@ -487,8 +487,8 @@ object PremiumPlanCatalog {
         PremiumCapabilityShowcase(
             id = "cap_widgets",
             title = "Personalize your widgets",
-            subtitle = "29 interactive launcher and board widgets for timelines, hydration, streaks, and Focus.",
-            highlightMetric = "29 Widgets",
+            subtitle = "30 interactive launcher and board widgets for timelines, hydration, streaks, and Focus.",
+            highlightMetric = "30 Widgets",
             details = listOf(
                 "Customizable board layout and launcher widget presets",
                 "Backed by private, encrypted local storage"
@@ -561,11 +561,11 @@ object PremiumPlanCatalog {
         ),
         ProvisionalComparisonRow(
             id = "cmp_widgets",
-            featureTitle = "29 launcher & board widgets + custom presets",
+            featureTitle = "30 launcher & board widgets + custom presets",
             category = "Widgets",
             group = ComparisonGroup.WIDGETS,
             freeValue = "Early access",
-            premiumValue = "All 29 Widgets",
+            premiumValue = "All 30 Widgets",
             alwaysFreeGuarantee = false,
             isProvisionalPreview = true
         ),
@@ -746,7 +746,7 @@ object PremiumPlanCatalog {
 
     val includedFeatures: List<Pair<String, String>> = listOf(
         "Six unique editions" to "Classic, Vertex, Neon, Lumina, Mochi & Aura",
-        "Personalize your widgets" to "29 interactive home-screen and board widgets",
+        "Personalize your widgets" to "30 interactive home-screen and board widgets",
         "Discover deeper insights" to "Heatmaps, scores & period reviews",
         "Make every detail yours" to "Accent palettes, glass depth & typography"
     )

@@ -121,6 +121,7 @@ fun EditionFloatingPillShell(
     val parentComposition = rememberCompositionContext()
     val composeDensity = LocalDensity.current
     val providedSafeBottomPx = with(composeDensity) { LocalExecutingSafeInsets.current.bottom.roundToPx() }
+    val providedSafeEndPx = with(composeDensity) { LocalExecutingSafeInsets.current.end.roundToPx() }
     val localNavBottomPx = WindowInsets.navigationBars.getBottom(composeDensity)
     val navBarBottomInsetPx = maxOf(providedSafeBottomPx, localNavBottomPx)
     val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
@@ -355,7 +356,7 @@ fun EditionFloatingPillShell(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM or Gravity.END
                 ).apply {
-                    rightMargin = horizMarginPx
+                    rightMargin = horizMarginPx + providedSafeEndPx
                     bottomMargin = fabBottomMarginInit
                 }
                 visibility = if (showFabState.value) View.VISIBLE else View.GONE

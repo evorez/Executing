@@ -118,6 +118,7 @@ import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -563,7 +564,7 @@ fun AuraEditionRoot(
             initial = editingHabit,
             goals = goals,
             defaultDateIso = selectedDateIso,
-            defaultScheduleType = ScheduleType.DAILY,
+            defaultScheduleType = ScheduleType.ONCE,
             defaultTopThree = editorDefaultTopThree,
             trackers = trackers,
             habitLogs = allLogs,
@@ -1046,9 +1047,26 @@ private fun AuraHabitsTab(
     }
     val auraJournalsByDate = remember(journalEntries) { journalEntries.groupBy { it.dateIso } }
 
-    val filteredHabits = remember(activeHabits, selectedCategory) {
-        if (selectedCategory == "All") activeHabits
+    val topPriorityResolution = remember(allHabits, allLogs, allTasks, selectedDate, today) {
+        TopPriorityEngine.resolveForDate(
+            date = selectedDate,
+            today = today,
+            habits = allHabits,
+            logs = allLogs,
+            tasks = allTasks
+        )
+    }
+    val topPriorityHabitIds = remember(topPriorityResolution) {
+        topPriorityResolution.topPriorityHabits.map { it.id }.toSet()
+    }
+    val filteredHabits = remember(activeHabits, selectedCategory, topPriorityHabitIds) {
+        val base = if (selectedCategory == "All") activeHabits
         else activeHabits.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+        base.sortedWith(
+            compareByDescending<HabitEntity> { it.isTopThree || it.id in topPriorityHabitIds }
+                .thenBy { it.sortOrder }
+                .thenBy { it.id }
+        )
     }
     val timelineHabits = remember(allHabits, selectedCategory) {
         if (selectedCategory == "All") allHabits

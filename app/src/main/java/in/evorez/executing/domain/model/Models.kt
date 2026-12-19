@@ -328,22 +328,37 @@ enum class RewardVerificationStatus {
     REJECTED
 }
 
+@Serializable
+enum class LuminaGlowStyle(val label: String) {
+    WHITE("White"),
+    ACCENT("Accent"),
+    OFF("Off")
+}
+
 object MoodEmojis {
     val entries: List<Pair<Int, String>> = listOf(
         1 to "😞",
         2 to "🙁",
         3 to "😐",
         4 to "🙂",
-        5 to "😄"
+        5 to "😁"
     )
 
     val descendingEntries: List<Pair<Int, String>> = entries.reversed()
 
     fun emojiFor(level: Int): String = when (level.coerceIn(1, 5)) {
-        5 -> "😄"
+        5 -> "😁"
         4 -> "🙂"
         3 -> "😐"
         2 -> "🙁"
         else -> "😞"
+    }
+
+    fun labelFor(level: Int): String = when (level.coerceIn(1, 5)) {
+        5 -> "Great"
+        4 -> "Good"
+        3 -> "Neutral"
+        2 -> "Low"
+        else -> "Very low"
     }
 }

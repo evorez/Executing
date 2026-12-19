@@ -199,8 +199,8 @@ class Phase7RegressionAndStressTest {
             val instance = clazz.getDeclaredConstructor().newInstance()
             assertThat(instance).isNotNull()
         }
-        assertThat(UniversalWidgetKind.entries).hasSize(29)
-        assertThat(LauncherWidgetMetadata.allSpecs()).hasSize(29)
+        assertThat(UniversalWidgetKind.entries).hasSize(30)
+        assertThat(LauncherWidgetMetadata.allSpecs()).hasSize(30)
         assertThat(LauncherWidgetBindingStore.allReceiverClasses()).hasSize(10)
     }
 

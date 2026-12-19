@@ -77,6 +77,7 @@ import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.FocusModeType
@@ -1029,7 +1030,8 @@ private fun UniversalGlanceWidgetContent(
         UniversalWidgetKind.NEON_WEEK_MATRIX,
         UniversalWidgetKind.LUMINA_ENERGY_CURVE -> "insights/week"
 
-        UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY -> "insights/month"
+        UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY,
+        UniversalWidgetKind.DISCIPLINE_HEATMAP -> "insights/month"
 
         UniversalWidgetKind.AURA_FOCUS_DISCIPLINE,
         UniversalWidgetKind.MOCHI_QUICK_FOCUS -> "focus"
@@ -1205,6 +1207,14 @@ private fun UniversalGlanceWidgetContent(
                 sizeTier = sizeTier,
                 showSecondary = showSecondary,
                 centered = centered,
+                openRoute = defaultRoute,
+                context = context
+            )
+
+            UniversalWidgetKind.DISCIPLINE_HEATMAP -> GlanceDisciplineHeatmapContent(
+                palette = palette,
+                s = s,
+                showSecondary = showSecondary,
                 openRoute = defaultRoute,
                 context = context
             )
@@ -1476,9 +1486,20 @@ private fun GlanceChecklistContent(
     val openTasksIntent = deepLinkIntent(context, "tasks")
     val addTaskIntent = deepLinkIntent(context, "add_task")
     val activeWidgetHabits = s.scheduledToday.filter { it.id !in s.skippedHabitIds }
+    val activeWidgetTasks = s.todayTasks.filter { "${it.id}|${it.dateIso}" !in s.skippedTaskKeys }
+    val topResolution = if (dataSource == LauncherWidgetDataSource.TOP_THREE) {
+        TopPriorityEngine.resolveForDate(
+            targetDate = s.today,
+            allHabits = s.activeHabits,
+            logsForTargetDate = s.allLogsByDate[s.todayIso].orEmpty(),
+            allTasks = s.todayTasks,
+            skippedTaskKeys = s.skippedTaskKeys,
+            today = s.today,
+            maxSlots = TopPriorityEngine.DEFAULT_MAX_SLOTS
+        )
+    } else null
     val orderedHabits = when (dataSource) {
-        LauncherWidgetDataSource.TOP_THREE ->
-            activeWidgetHabits.filter { it.isTopThree }.ifEmpty { activeWidgetHabits }
+        LauncherWidgetDataSource.TOP_THREE -> topResolution?.topPriorityHabits ?: emptyList()
         LauncherWidgetDataSource.TIMED ->
             activeWidgetHabits.filter { it.startTimeMinutes != null }.sortedBy { it.startTimeMinutes }
         LauncherWidgetDataSource.PENDING_FIRST ->
@@ -1486,12 +1507,16 @@ private fun GlanceChecklistContent(
         LauncherWidgetDataSource.ALL ->
             activeWidgetHabits.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree }.thenBy { it.sortOrder })
     }
-    val activeWidgetTasks = s.todayTasks.filter { "${it.id}|${it.dateIso}" !in s.skippedTaskKeys }
-    val orderedTasks = activeWidgetTasks.sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenByDescending { it.isTopThree })
+    val orderedTasks = if (dataSource == LauncherWidgetDataSource.TOP_THREE) {
+        topResolution?.topPriorityTasks ?: emptyList()
+    } else {
+        activeWidgetTasks.sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenByDescending { it.isTopThree })
+    }
 
     if (hideDetails) {
         val pendingCount = (activeWidgetHabits.size - s.completedIds.size).coerceAtLeast(0) +
             activeWidgetTasks.count { !it.isCompleted }
+        val statusSuffix = if (s.prefs.appLockEnabled) " • Tap to unlock" else ""
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
@@ -1509,7 +1534,7 @@ private fun GlanceChecklistContent(
                 )
                 Spacer(modifier = GlanceModifier.height(3.dp))
                 Text(
-                    text = "${s.completedIds.size}/${s.scheduledToday.size} habits done • Tap to unlock",
+                    text = "${s.completedIds.size}/${s.scheduledToday.size} habits done$statusSuffix",
                     style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
                     maxLines = 1
                 )
@@ -1630,8 +1655,12 @@ private fun GlanceChecklistContent(
                     }
                 }
             }
-            if (sizeTier != LauncherWidgetSizeTier.WIDE_4X1 && sizeTier != LauncherWidgetSizeTier.SQUARE_2X2) {
-                items(orderedTasks.take(6)) { task ->
+            val remainingTaskSlots = (maxPreviewCount - orderedHabits.take(maxPreviewCount).size).coerceAtLeast(0)
+            val taskLimit = if (dataSource == LauncherWidgetDataSource.TOP_THREE) remainingTaskSlots else 6
+            if ((dataSource == LauncherWidgetDataSource.TOP_THREE && remainingTaskSlots > 0) ||
+                (sizeTier != LauncherWidgetSizeTier.WIDE_4X1 && sizeTier != LauncherWidgetSizeTier.SQUARE_2X2)
+            ) {
+                items(orderedTasks.take(taskLimit)) { task ->
                     Row(
                         modifier = GlanceModifier
                             .fillMaxWidth()
@@ -2121,7 +2150,7 @@ private fun GlanceTrackerContent(
         }
         val formattedVal = when (trackerOption) {
             LauncherTrackerOption.SLEEP -> String.format(Locale.US, "%.1f hrs", rawValue)
-            LauncherTrackerOption.MOOD -> if (rawValue > 0) "${MoodEmojis.emojiFor(rawValue.roundToInt())} ${rawValue.roundToInt()}/5" else "Not logged"
+            LauncherTrackerOption.MOOD -> if (rawValue > 0) "${MoodEmojis.emojiFor(rawValue.roundToInt())} ${MoodEmojis.labelFor(rawValue.roundToInt())}" else "Not logged"
             else -> "${rawValue.roundToInt()}/${target.roundToInt()}"
         }
         val frac = (rawValue / target.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
@@ -2339,6 +2368,57 @@ private fun GlanceRankRewardsContent(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun GlanceDisciplineHeatmapContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    showSecondary: Boolean,
+    openRoute: String,
+    context: Context
+) {
+    val openIntent = deepLinkIntent(context, openRoute)
+    val fractions = (27 downTo 0).map { offset ->
+        val d = s.today.minusDays(offset.toLong())
+        val dLogs = s.allLogsByDate[d.toString()].orEmpty()
+        val scheduled = s.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+        if (scheduled.isEmpty()) 0f
+        else {
+            val done = scheduled.count { h ->
+                HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], s.today) == HabitDayState.COMPLETED
+            }
+            done.toFloat() / scheduled.size.toFloat()
+        }
+    }
+    val heatmapBmp = LauncherWidgetVisualRenderer.renderHeatmapBitmap(
+        fractions = fractions,
+        palette = palette
+    )
+    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent))) {
+        if (showSecondary) {
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Discipline Heatmap",
+                    style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    modifier = GlanceModifier.defaultWeight(),
+                    maxLines = 1
+                )
+                Text(
+                    text = "${s.consistency30Pct}%",
+                    style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = GlanceModifier.height(6.dp))
+        }
+        Image(
+            provider = ImageProvider(heatmapBmp),
+            contentDescription = "28-day discipline heatmap",
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            contentScale = ContentScale.FillBounds
+        )
     }
 }
 

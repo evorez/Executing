@@ -22,6 +22,7 @@ import `in`.evorez.executing.domain.model.FontChoice
 import `in`.evorez.executing.domain.model.GraphicsQuality
 import `in`.evorez.executing.domain.model.HapticIntensity
 import `in`.evorez.executing.domain.model.JournalFontStyle
+import `in`.evorez.executing.domain.model.LuminaGlowStyle
 import `in`.evorez.executing.domain.model.NavStyle
 import `in`.evorez.executing.domain.model.migrateBaseAppearance
 import kotlinx.coroutines.flow.Flow
@@ -78,6 +79,8 @@ data class AppSettings(
     val surfaceTransparency: Float = 0.85f,
     val backgroundIllustrationEnabled: Boolean = true,
     val accentIntensity: Float = 1.0f,
+    val luminaGlowStyle: LuminaGlowStyle = LuminaGlowStyle.WHITE,
+    val luminaGlowIntensity: Float = 0.55f,
     // Font Studio
     val fontChoice: FontChoice = FontChoice.DEFAULT,
     val fontScaleMultiplier: Float = 1.0f,
@@ -281,6 +284,8 @@ class PreferencesRepository(private val context: Context) {
         val SURFACE_TRANSPARENCY = floatPreferencesKey("surface_transparency")
         val BG_ILLUSTRATION = booleanPreferencesKey("bg_illustration")
         val ACCENT_INTENSITY = floatPreferencesKey("accent_intensity")
+        val LUMINA_GLOW_STYLE = stringPreferencesKey("lumina_glow_style")
+        val LUMINA_GLOW_INTENSITY = floatPreferencesKey("lumina_glow_intensity")
 
         val FONT_CHOICE = stringPreferencesKey("font_choice")
         val FONT_SCALE = floatPreferencesKey("font_scale")
@@ -431,6 +436,9 @@ class PreferencesRepository(private val context: Context) {
             surfaceTransparency = p[Keys.SURFACE_TRANSPARENCY] ?: 0.85f,
             backgroundIllustrationEnabled = p[Keys.BG_ILLUSTRATION] ?: true,
             accentIntensity = p[Keys.ACCENT_INTENSITY] ?: 1.0f,
+            luminaGlowStyle = p[Keys.LUMINA_GLOW_STYLE]?.let { safeEnum(it, LuminaGlowStyle.WHITE) }
+                ?: LuminaGlowStyle.WHITE,
+            luminaGlowIntensity = (p[Keys.LUMINA_GLOW_INTENSITY] ?: 0.55f).coerceIn(0f, 1f),
 
             fontChoice = p[Keys.FONT_CHOICE]?.let { safeEnum(it, FontChoice.DEFAULT) }
                 ?: FontChoice.DEFAULT,
@@ -637,6 +645,8 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.SURFACE_TRANSPARENCY] = s.surfaceTransparency
         p[Keys.BG_ILLUSTRATION] = s.backgroundIllustrationEnabled
         p[Keys.ACCENT_INTENSITY] = s.accentIntensity
+        p[Keys.LUMINA_GLOW_STYLE] = s.luminaGlowStyle.name
+        p[Keys.LUMINA_GLOW_INTENSITY] = s.luminaGlowIntensity.coerceIn(0f, 1f)
 
         p[Keys.FONT_CHOICE] = s.fontChoice.name
         p[Keys.FONT_SCALE] = s.fontScaleMultiplier
@@ -937,6 +947,8 @@ fun AppSettings.withResetAppearance(): AppSettings = copy(
     surfaceTransparency = 0.85f,
     backgroundIllustrationEnabled = true,
     accentIntensity = 1.0f,
+    luminaGlowStyle = LuminaGlowStyle.WHITE,
+    luminaGlowIntensity = 0.55f,
     navStyle = NavStyle.MINIMAL_FLOATING,
     showNavLabels = true,
     autoHideNavOnScroll = false,

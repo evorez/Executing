@@ -132,20 +132,20 @@ fun buildAuraPalette(
         Color(0xFF9487F6)
     }
     return if (!isDark) {
-        val soft = if (accentOverride != null) lerp(Color.White, accentOverride, 0.14f) else Color(0xFFEBE7FE)
+        val soft = if (accentOverride != null) lerp(Color.White, accentOverride, 0.12f) else Color(0xFFEFECFD)
         AuraPalette(
             isDark = false,
-            bgTop = Color(0xFFF9F8FD),
-            bgBottom = Color(0xFFF2EFFA),
-            wavePrimary = Color(0xFFE7E1FB),
-            waveSecondary = Color(0xFFEDE8FC),
+            bgTop = Color(0xFFFCFCFE),
+            bgBottom = Color(0xFFF6F5FB),
+            wavePrimary = Color(0xFFF0EEF9),
+            waveSecondary = Color(0xFFF5F3FC),
             cardBg = Color(0xFFFFFFFF),
-            cardSoftBg = Color(0xFFF6F4FC),
-            cardBorder = Color(0xFFE8E3F6),
-            navBg = Color(0xEBFFFFFF),
-            inkPrimary = Color(0xFF171625),
-            inkSecondary = Color(0xFF6A687E),
-            inkMuted = Color(0xFF9A97B0),
+            cardSoftBg = Color(0xFFF7F6FB),
+            cardBorder = Color(0xFFEAE7F4),
+            navBg = Color(0xF5FFFFFF),
+            inkPrimary = Color(0xFF141320),
+            inkSecondary = Color(0xFF605E73),
+            inkMuted = Color(0xFF9390A8),
             accent = accent,
             accentDeep = accentDeep,
             accentSoft = soft,
@@ -158,23 +158,23 @@ fun buildAuraPalette(
             skyInk = Color(0xFF3B82F6),
             danger = Color(0xFFEF4444),
             chipInactiveBg = Color(0xFFF0EDF8),
-            shadowColor = Color(0x16534599)
+            shadowColor = Color(0x12534599)
         )
     } else {
-        val soft = if (accentOverride != null) lerp(Color(0xFF171528), accentOverride, 0.28f) else Color(0xFF2B2552)
+        val soft = if (accentOverride != null) lerp(Color(0xFF0F0E16), accentOverride, 0.24f) else Color(0xFF1B1833)
         AuraPalette(
             isDark = true,
-            bgTop = Color(0xFF0B0A14),
-            bgBottom = Color(0xFF121022),
-            wavePrimary = Color(0xFF211C3D),
-            waveSecondary = Color(0xFF191530),
-            cardBg = Color(0xFF171528),
-            cardSoftBg = Color(0xFF1E1B34),
-            cardBorder = Color(0xFF2E294D),
-            navBg = Color(0xDC151324),
-            inkPrimary = Color(0xFFF4F2FF),
-            inkSecondary = Color(0xFFBBB5DA),
-            inkMuted = Color(0xFF817BA5),
+            bgTop = Color.Black,
+            bgBottom = Color.Black,
+            wavePrimary = Color(0xFF0C0B12),
+            waveSecondary = Color(0xFF07070B),
+            cardBg = Color(0xFF0B0B0F),
+            cardSoftBg = Color(0xFF121218),
+            cardBorder = Color(0xFF22212E),
+            navBg = Color(0xEB0A0A0E),
+            inkPrimary = Color(0xFFF6F6FC),
+            inkSecondary = Color(0xFFB5B3C9),
+            inkMuted = Color(0xFF75728A),
             accent = accent,
             accentDeep = accentDeep,
             accentSoft = soft,
@@ -186,7 +186,7 @@ fun buildAuraPalette(
             skyBg = Color(0xFF172742),
             skyInk = Color(0xFF60A5FA),
             danger = Color(0xFFFB7185),
-            chipInactiveBg = Color(0xFF211D38),
+            chipInactiveBg = Color(0xFF14141B),
             shadowColor = Color(0x66000000)
         )
     }
@@ -222,61 +222,18 @@ fun AuraWaveBackdrop(
         modifier = modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    colors = listOf(palette.bgTop, palette.bgBottom)
-                )
+                if (palette.isDark) {
+                    SolidColor(Color.Black)
+                } else {
+                    Brush.verticalGradient(colors = listOf(palette.bgTop, palette.bgBottom))
+                }
             )
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
 
-            // Upper-left luminous aura bloom so frosted glass cards catch subtle radiance
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.accentMid.copy(alpha = if (palette.isDark) 0.24f else 0.30f),
-                        palette.wavePrimary.copy(alpha = if (palette.isDark) 0.12f else 0.16f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.14f, h * 0.18f),
-                    radius = w * 0.72f
-                ),
-                center = Offset(w * 0.14f, h * 0.18f),
-                radius = w * 0.72f
-            )
-
-            // Mid-right cool sky-lavender aura glow behind dashboard widgets
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.skyInk.copy(alpha = if (palette.isDark) 0.18f else 0.18f),
-                        palette.accent.copy(alpha = if (palette.isDark) 0.10f else 0.12f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.88f, h * 0.44f),
-                    radius = w * 0.68f
-                ),
-                center = Offset(w * 0.88f, h * 0.44f),
-                radius = w * 0.68f
-            )
-
-            // Lower-left soft mint/violet bloom behind bottom widgets & floating navbar
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.accent.copy(alpha = if (palette.isDark) 0.20f else 0.20f),
-                        palette.mintInk.copy(alpha = if (palette.isDark) 0.08f else 0.10f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.24f, h * 0.82f),
-                    radius = w * 0.72f
-                ),
-                center = Offset(w * 0.24f, h * 0.82f),
-                radius = w * 0.72f
-            )
-
-            // Soft diagonal flowing translucent lavender ribbon (top-right sweep)
+            // Restrained minimal wave contours — clean pearl-white in Light, pure #000000 AMOLED in Dark
             val upperWave = Path().apply {
                 moveTo(0f, h * 0.14f)
                 cubicTo(w * 0.34f, h * 0.24f, w * 0.62f, h * 0.04f, w, h * 0.17f)
@@ -288,15 +245,14 @@ fun AuraWaveBackdrop(
                 path = upperWave,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.48f else 0.68f),
-                        palette.wavePrimary.copy(alpha = if (palette.isDark) 0.62f else 0.85f)
+                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.22f else 0.42f),
+                        palette.wavePrimary.copy(alpha = if (palette.isDark) 0.28f else 0.52f)
                     ),
                     start = Offset(0f, h * 0.12f),
                     end = Offset(w, h * 0.44f)
                 )
             )
 
-            // Secondary gentle lower-left swoop
             val lowerWave = Path().apply {
                 moveTo(0f, h * 0.60f)
                 cubicTo(w * 0.38f, h * 0.48f, w * 0.68f, h * 0.76f, w, h * 0.62f)
@@ -308,7 +264,7 @@ fun AuraWaveBackdrop(
                 path = lowerWave,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.38f else 0.56f),
+                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.18f else 0.36f),
                         Color.Transparent
                     ),
                     startY = h * 0.56f,

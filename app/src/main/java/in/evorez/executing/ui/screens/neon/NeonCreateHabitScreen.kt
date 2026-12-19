@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -101,6 +100,7 @@ import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.fluentHabitIconRes
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.components.inferHabitIconKey
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
 import `in`.evorez.executing.ui.components.submitHabitEditorSave
@@ -192,10 +192,11 @@ fun NeonCreateHabitScreen(
             when (initial?.scheduleType) {
                 ScheduleType.HOURLY -> NeonScheduleChoice.HOURLY
                 ScheduleType.ONCE -> NeonScheduleChoice.TODAY
+                ScheduleType.DAILY -> NeonScheduleChoice.DAILY
                 ScheduleType.WEEKLY_FREQUENCY, ScheduleType.SELECTED_WEEKDAYS -> NeonScheduleChoice.WEEKLY
                 ScheduleType.MONTHLY_FREQUENCY -> NeonScheduleChoice.MONTHLY
                 ScheduleType.YEARLY -> NeonScheduleChoice.YEARLY
-                else -> NeonScheduleChoice.DAILY
+                else -> NeonScheduleChoice.TODAY
             }
         )
     }
@@ -203,7 +204,7 @@ fun NeonCreateHabitScreen(
     var showAllSchedules by remember { mutableStateOf(false) }
     var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
     var reminderEnabled by remember(initial) {
-        mutableStateOf(initial?.let { it.reminderEnabled || it.reminderMode != ReminderMode.NONE } ?: true)
+        mutableStateOf(initial?.let { it.reminderEnabled || it.reminderMode != ReminderMode.NONE } ?: false)
     }
     var reminderMode by remember(initial) {
         mutableStateOf(
@@ -285,11 +286,13 @@ fun NeonCreateHabitScreen(
         showDiscardDialog = true
     }
 
+    val safeInsets = rememberSafeAreaInsets()
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .executingTopSafePadding()
-            .imePadding(),
+            .padding(start = safeInsets.start, end = safeInsets.end, bottom = safeInsets.imeBottom),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = bottomClearance),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
