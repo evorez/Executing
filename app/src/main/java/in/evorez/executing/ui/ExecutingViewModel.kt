@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import `in`.evorez.executing.ExecutingApplication
+import `in`.evorez.executing.data.backup.BackupInputFormat
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupPreview
 import `in`.evorez.executing.data.backup.BackupValidationResult
@@ -23,22 +24,69 @@ import `in`.evorez.executing.data.db.MilestoneEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
+import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.templates.StarterTemplate
+import `in`.evorez.executing.data.repository.HabitMutationOutcome
+import `in`.evorez.executing.data.repository.SmartPasteBatchOutcome
+import `in`.evorez.executing.data.repository.SmartPasteBulkSettings
+import `in`.evorez.executing.data.repository.SmartPasteImportEntry
+import `in`.evorez.executing.data.repository.TrackerMutationOutcome
+import `in`.evorez.executing.domain.engine.DisabledStreakRescuePolicy
+import `in`.evorez.executing.domain.engine.DisciplineRank
+import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.EntitlementFeatureConfig
+import `in`.evorez.executing.domain.engine.EntitlementResolver
+import `in`.evorez.executing.domain.engine.EntitlementState
+import `in`.evorez.executing.domain.engine.ExecutingClock
+import `in`.evorez.executing.domain.engine.ExecutionStreakSummary
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.OnboardingEngine
+import `in`.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
+import `in`.evorez.executing.domain.engine.ProductionEntitlementAuthority
+import `in`.evorez.executing.domain.engine.ProductionRewardVerificationProvider
+import `in`.evorez.executing.domain.engine.RewardClaimResult
+import `in`.evorez.executing.domain.engine.RewardsEngine
+import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
+import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
+import `in`.evorez.executing.domain.engine.SystemExecutingClock
 import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.RewardLifecycleStatus
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import `in`.evorez.executing.platform.focus.FocusForegroundService
+import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
+import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
+import `in`.evorez.executing.platform.refresh.PlatformRefreshRequest
+import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
+import `in`.evorez.executing.ui.screens.onboarding.OnboardingHabitPreset
 import `in`.evorez.executing.widget.WidgetRefresher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -46,16 +94,25 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
-data class UndoHabitState(
-    val habitId: Long,
-    val habitName: String,
+data class PendingUndoAction(
+    val id: Long,
+    val label: String,
+    val habitId: Long? = null,
     val dateIso: String,
-    val previousLog: HabitLogEntity?
+    val habitOutcome: HabitMutationOutcome? = null,
+    val trackerOutcome: TrackerMutationOutcome? = null,
+    val previousTask: TaskEntity? = null,
+    val previousBlock: PlannerBlockEntity? = null,
+    val smartPasteSnapshots: List<HabitEntity>? = null
 )
 
 class ExecutingViewModel(application: Application) : AndroidViewModel(application) {
@@ -63,8 +120,18 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val db = app.database
     val prefs = app.preferences
     val repo = app.repository
+    val clock: ExecutingClock = SystemExecutingClock
 
-    val settings: StateFlow<AppSettings> = prefs.settingsFlow
+    private val _currentDate = MutableStateFlow(clock.today())
+    val currentDate: StateFlow<LocalDate> = _currentDate.asStateFlow()
+    private val _nowMillis = MutableStateFlow(clock.nowMillis())
+    private var lastObservedZoneId: java.time.ZoneId = clock.zoneId()
+
+    val loadedSettings: StateFlow<AppSettings?> = prefs.settingsFlow
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val settings: StateFlow<AppSettings> = loadedSettings
+        .map { it ?: AppSettings() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     val activeHabits: StateFlow<List<HabitEntity>> = repo.observeActiveHabits()
@@ -73,10 +140,17 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val archivedHabits: StateFlow<List<HabitEntity>> = repo.observeArchivedHabits()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val allHabits: StateFlow<List<HabitEntity>> = repo.observeAllHabits()
+    private val sharedAllHabitsFlow = repo.observeAllHabits()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    private val sharedAllLogsFlow = repo.observeAllLogs()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+    private val sharedAllTasksFlow = repo.observeAllTasks()
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    val allHabits: StateFlow<List<HabitEntity>> = sharedAllHabitsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val allLogs: StateFlow<List<HabitLogEntity>> = repo.observeAllLogs()
+    val allLogs: StateFlow<List<HabitLogEntity>> = sharedAllLogsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val routines: StateFlow<List<RoutineWithHabits>> = repo.observeRoutines()
@@ -85,7 +159,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val goals: StateFlow<List<GoalWithMilestones>> = repo.observeActiveGoals()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val allTasks: StateFlow<List<TaskEntity>> = repo.observeAllTasks()
+    val allTasks: StateFlow<List<TaskEntity>> = sharedAllTasksFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val allBlocks: StateFlow<List<PlannerBlockEntity>> = repo.observeAllBlocks()
@@ -109,110 +183,793 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val reviews: StateFlow<List<ReviewRecordEntity>> = repo.observeAllReviews()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _undoState = MutableStateFlow<UndoHabitState?>(null)
-    val undoState: StateFlow<UndoHabitState?> = _undoState.asStateFlow()
+    val executionStreak: StateFlow<ExecutionStreakSummary> = combine(
+        allHabits,
+        allLogs,
+        allTasks,
+        settings,
+        currentDate
+    ) { habits, logs, tasks, currentSettings, today ->
+        StreakCalculator.calculateExecutionStreak(
+            habits = habits,
+            logs = logs,
+            tasks = tasks,
+            rescuedDateIsos = currentSettings.streakRescuedDateIsos,
+            today = today,
+            highestObservedDate = parseIsoDateOrNull(currentSettings.streakHighestObservedDateIso),
+            rescuePolicy = DisabledStreakRescuePolicy
+        )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExecutionStreakSummary())
+
+    private val _rankingState = MutableStateFlow(DisciplineRankingState())
+    val rankingState: StateFlow<DisciplineRankingState> = _rankingState.asStateFlow()
+
+    /**
+     * In-memory ViewModel-scoped Smart Paste draft so up to 200k-char inputs and 1,000-item
+     * previews survive configuration changes without entering Android's Binder-limited SavedState.
+     */
+    private val _smartPasteDraft = MutableStateFlow<SmartPasteDraft?>(null)
+    val smartPasteDraft: StateFlow<SmartPasteDraft?> = _smartPasteDraft.asStateFlow()
+
+    fun updateSmartPasteDraft(draft: SmartPasteDraft?) {
+        _smartPasteDraft.value = draft
+    }
+
+    val rewardRecords: StateFlow<List<RewardRecordEntity>> = repo.observeRewardRecords()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val entitlementState: StateFlow<EntitlementState> = combine(
+        rewardRecords,
+        currentDate,
+        _nowMillis
+    ) { records, _, nowMs ->
+        EntitlementResolver.resolve(
+            rewardRecords = records,
+            billingSnapshot = PlayBillingEntitlementSnapshot(),
+            featureConfig = EntitlementFeatureConfig(
+                enforceTaskLimits = false,
+                enforceThemeLocks = false
+            ),
+            authority = ProductionEntitlementAuthority,
+            nowMillis = nowMs
+        )
+    }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntitlementState())
+
+    val rewardsSnapshot: StateFlow<RewardsEngineSnapshot> = combine(
+        rewardRecords,
+        _nowMillis
+    ) { records, nowMs ->
+        RewardsEngine.buildSnapshot(records, nowMs)
+    }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RewardsEngineSnapshot())
+
+    val isMaxAuraActive: StateFlow<Boolean> = combine(
+        rewardsSnapshot,
+        settings
+    ) { snapshot, currentSettings ->
+        snapshot.hasMaxAuraHolderCosmetic && currentSettings.maxAuraEnabled
+    }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    val streakIntelligence: StateFlow<StreakIntelligenceSummary> = combine(
+        allHabits,
+        allLogs,
+        allTasks,
+        settings,
+        _rankingState,
+        currentDate
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val habits = values[0] as List<HabitEntity>
+        @Suppress("UNCHECKED_CAST")
+        val logs = values[1] as List<HabitLogEntity>
+        @Suppress("UNCHECKED_CAST")
+        val tasks = values[2] as List<TaskEntity>
+        val currentSettings = values[3] as AppSettings
+        val currentRanking = values[4] as DisciplineRankingState
+        val today = values[5] as LocalDate
+        StreakIntelligenceEngine.analyze(
+            habits = habits,
+            logs = logs,
+            tasks = tasks,
+            rescuedDateIsos = currentSettings.streakRescuedDateIsos,
+            rankingState = currentRanking,
+            today = today,
+            highestObservedDate = parseIsoDateOrNull(currentSettings.streakHighestObservedDateIso),
+            rescuePolicy = DisabledStreakRescuePolicy
+        )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StreakIntelligenceSummary())
+
+    val featuredBadgeRank: StateFlow<DisciplineRank?> = combine(
+        settings,
+        _rankingState
+    ) { currentSettings, currentRanking ->
+        val selectedId = currentSettings.featuredBadgeRankId.trim()
+        if (selectedId.isEmpty()) null
+        else currentRanking.unlockedBadges.firstOrNull { it.rank.id == selectedId }?.rank
+    }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _pendingRankCelebrationQueue = MutableStateFlow<List<DisciplineRank>>(emptyList())
+    val pendingRankCelebrationQueue: StateFlow<List<DisciplineRank>> = _pendingRankCelebrationQueue.asStateFlow()
+    val pendingRankCelebration: StateFlow<DisciplineRank?> = _pendingRankCelebrationQueue
+        .map { it.firstOrNull() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _restoreEpoch = MutableStateFlow(0L)
+    val restoreEpoch: StateFlow<Long> = _restoreEpoch.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
+    private val _undoEvents = MutableSharedFlow<PendingUndoAction>(extraBufferCapacity = 4)
+    val undoEvents: SharedFlow<PendingUndoAction> = _undoEvents.asSharedFlow()
+    private val focusFinishMutex = Mutex()
+    private val mutationMutex = Mutex()
+    private val onboardingMutex = Mutex()
+    private val activeActionKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    private val undoSeq = java.util.concurrent.atomic.AtomicLong(0L)
 
-    private fun refreshPlatform() {
-        viewModelScope.launch(Dispatchers.IO) {
-            WidgetRefresher.refreshAll(app)
-            ReminderScheduler.rescheduleAll(app)
+    private val refreshStateLock = Any()
+    private var pendingRefreshRequest = PlatformRefreshRequest()
+    private var refreshDrainJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            while (isActive) {
+                refreshCurrentDate()
+                val zone = java.time.ZoneId.systemDefault()
+                val nowZdt = java.time.ZonedDateTime.now(zone)
+                val nextMidnight = nowZdt.toLocalDate().plusDays(1).atStartOfDay(zone)
+                val msToMidnight = java.time.Duration.between(nowZdt, nextMidnight).toMillis().coerceAtLeast(1_000L)
+                delay(minOf(msToMidnight, 5 * 60_000L))
+            }
         }
+        viewModelScope.launch(Dispatchers.Default) {
+            app.pendingRestoreRecovery.await()
+            combine(
+                sharedAllHabitsFlow,
+                sharedAllLogsFlow,
+                sharedAllTasksFlow,
+                loadedSettings.filterNotNull(),
+                currentDate
+            ) { habits, logs, tasks, currentSettings, today ->
+                val evaluation = DisciplineRankingEngine.evaluate(
+                    habits = habits,
+                    logs = logs,
+                    tasks = tasks,
+                    persistedRawRecords = currentSettings.rankUnlockRecords,
+                    today = today,
+                    nowMillis = clock.nowMillis()
+                )
+                Pair(evaluation, currentSettings)
+            }.collect { (evaluation, currentSettings) ->
+                _rankingState.value = evaluation.state
+                if (evaluation.reconciledRecords != currentSettings.rankUnlockRecords) {
+                    prefs.saveRankUnlockRecordsIfChanged(evaluation.reconciledRecords)
+                }
+                if (currentSettings.celebratedRankIds.any { it !in evaluation.reconciledRecords.keys }) {
+                    prefs.pruneCelebratedRanksTo(evaluation.reconciledRecords.keys)
+                }
+                val unlockedIds = evaluation.state.unlockedBadges.map { it.rank.id }.toSet()
+                if (currentSettings.featuredBadgeRankId.isNotBlank() &&
+                    currentSettings.featuredBadgeRankId !in unlockedIds
+                ) {
+                    prefs.setFeaturedBadgeRankId("")
+                }
+                if (currentSettings.onboardingCompleted) {
+                    val alreadyQueued = _pendingRankCelebrationQueue.value.map { it.id }.toSet()
+                    val uncelebrated = evaluation.state.newlyUnlockedRanks
+                        .filter { it.id !in currentSettings.celebratedRankIds && it.id !in alreadyQueued }
+                        .sortedBy { it.tier }
+                    if (uncelebrated.isNotEmpty()) {
+                        _pendingRankCelebrationQueue.value = (_pendingRankCelebrationQueue.value + uncelebrated)
+                            .distinctBy { it.id }
+                            .sortedBy { it.tier }
+                        prefs.markRanksCelebrated(uncelebrated.map { it.id }.toSet())
+                    }
+                }
+                withContext(Dispatchers.IO) {
+                    repo.syncRewardsWithRanking(
+                        rankingState = evaluation.state,
+                        consumedRewardClaims = currentSettings.consumedRewardClaims,
+                        billingSnapshot = PlayBillingEntitlementSnapshot(),
+                        featureConfig = EntitlementFeatureConfig(
+                            enforceTaskLimits = false,
+                            enforceThemeLocks = false
+                        ),
+                        entitlementAuthority = ProductionEntitlementAuthority
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissRankCelebration() {
+        val current = _pendingRankCelebrationQueue.value
+        if (current.isNotEmpty()) {
+            _pendingRankCelebrationQueue.value = current.drop(1)
+        }
+    }
+
+    fun setFeaturedBadgeRank(rank: DisciplineRank?) {
+        viewModelScope.launch {
+            if (rank == null || rank == DisciplineRank.UNRANKED) {
+                prefs.setFeaturedBadgeRankId("")
+                _messages.tryEmit("Featured profile badge reset to your highest earned rank.")
+                return@launch
+            }
+            val isUnlocked = _rankingState.value.unlockedBadges.any { it.rank == rank }
+            if (!isUnlocked) {
+                _messages.tryEmit("Unlock ${rank.title} (${rank.requiredDays}d) before featuring this badge.")
+                return@launch
+            }
+            prefs.setFeaturedBadgeRankId(rank.id)
+            _messages.tryEmit("${rank.title} equipped as featured profile badge.")
+        }
+    }
+
+    fun setMaxAuraEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            if (!rewardsSnapshot.value.hasMaxAuraHolderCosmetic) {
+                _messages.tryEmit("Earn 365 genuine qualifying days to unlock Max Aura.")
+                return@launch
+            }
+            prefs.setMaxAuraEnabled(enabled)
+            _messages.tryEmit(if (enabled) "Max Aura visual treatment enabled." else "Max Aura visual treatment paused.")
+        }
+    }
+
+    fun claimReward(rewardId: String) {
+        viewModelScope.launch {
+            val consumed = loadedSettings.value?.consumedRewardClaims ?: emptySet()
+            val result = withContext(Dispatchers.IO) {
+                repo.claimTemporaryPremiumReward(
+                    rewardId = rewardId,
+                    consumedRewardClaims = consumed,
+                    billingSnapshot = PlayBillingEntitlementSnapshot(),
+                    featureConfig = EntitlementFeatureConfig(
+                        enforceTaskLimits = false,
+                        enforceThemeLocks = false
+                    ),
+                    entitlementAuthority = ProductionEntitlementAuthority,
+                    verificationProvider = ProductionRewardVerificationProvider,
+                    onClaimConsumed = { claimedId -> prefs.recordConsumedRewardClaim(claimedId) }
+                )
+            }
+            when (result) {
+                is RewardClaimResult.PendingVerification ->
+                    _messages.tryEmit("Reward claim submitted and awaiting server verification.")
+                is RewardClaimResult.Activated ->
+                    _messages.tryEmit("Temporary Premium reward activated.")
+                is RewardClaimResult.PreservedDueToActiveEntitlement ->
+                    _messages.tryEmit("Reward preserved while ${result.activeTier.displayName} is active.")
+                is RewardClaimResult.AlreadyClaimed ->
+                    _messages.tryEmit("This reward has already been claimed.")
+                is RewardClaimResult.NotEarned ->
+                    _messages.tryEmit("Complete the required milestone before claiming this reward.")
+                is RewardClaimResult.AutoUnlockedNotManuallyClaimable ->
+                    _messages.tryEmit("Badges and permanent cosmetics unlock automatically.")
+                is RewardClaimResult.Rejected ->
+                    _messages.tryEmit(result.reason)
+            }
+        }
+    }
+
+    fun refreshCurrentDate() {
+        val nowMs = clock.nowMillis()
+        val observedZone = clock.zoneId()
+        val observedToday = clock.today()
+        val dateOrZoneChanged = observedToday != _currentDate.value || observedZone != lastObservedZoneId
+        val hasExpiryBoundaryCrossed = rewardRecords.value.any { record ->
+            record.status == RewardLifecycleStatus.ACTIVE &&
+                record.expiresAtMillis != null &&
+                nowMs >= record.expiresAtMillis
+        }
+        if (dateOrZoneChanged || hasExpiryBoundaryCrossed) {
+            _nowMillis.value = nowMs
+        }
+        if (dateOrZoneChanged) {
+            lastObservedZoneId = observedZone
+            _currentDate.value = observedToday
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.FULL),
+                    rescheduleReminders = true,
+                    forceFullReminderReschedule = true
+                )
+            )
+        }
+        val currentLoaded = loadedSettings.value ?: return
+        val highest = parseIsoDateOrNull(currentLoaded.streakHighestObservedDateIso)
+        if (highest == null || observedToday.isAfter(highest)) {
+            viewModelScope.launch {
+                prefs.recordObservedDateIfHigher(observedToday.toString())
+            }
+        }
+    }
+
+    private fun parseIsoDateOrNull(raw: String): LocalDate? {
+        if (raw.isBlank()) return null
+        return runCatching { LocalDate.parse(raw) }.getOrNull()
+    }
+
+    private fun currentHighestObservedDate(): LocalDate? =
+        parseIsoDateOrNull(settings.value.streakHighestObservedDateIso)
+
+    private fun emitBlockReason(reason: HabitScheduleEngine.CompletionDateBlockReason) {
+        val msg = when (reason) {
+            HabitScheduleEngine.CompletionDateBlockReason.ALLOWED -> return
+            HabitScheduleEngine.CompletionDateBlockReason.FUTURE_DATE ->
+                "Future dates are locked until they arrive."
+            HabitScheduleEngine.CompletionDateBlockReason.BEFORE_YESTERDAY ->
+                "Only today's and yesterday's items can be updated."
+            HabitScheduleEngine.CompletionDateBlockReason.CLOCK_ROLLBACK_DETECTED ->
+                "Device date appears rolled back; restore automatic date & time to log completions."
+            HabitScheduleEngine.CompletionDateBlockReason.INVALID_DATE_FORMAT ->
+                "Invalid date for completion."
+        }
+        _messages.tryEmit(msg)
+    }
+
+    private fun enqueuePlatformRefresh(request: PlatformRefreshRequest) {
+        if (request.isEmpty) return
+        val shouldLaunch = synchronized(refreshStateLock) {
+            pendingRefreshRequest = pendingRefreshRequest.merge(request)
+            if (refreshDrainJob?.isActive == true) {
+                false
+            } else {
+                true
+            }
+        }
+        if (!shouldLaunch) return
+        refreshDrainJob = viewModelScope.launch(Dispatchers.IO) {
+            // Brief coalescing window for rapid taps so bursts become 1 targeted refresh
+            if (!request.forceFullReminderReschedule && WidgetRefreshDomain.FULL !in request.widgetDomains) {
+                delay(85L)
+            }
+            while (true) {
+                val batch = synchronized(refreshStateLock) {
+                    val next = pendingRefreshRequest
+                    if (next.isEmpty) {
+                        refreshDrainJob = null
+                        null
+                    } else {
+                        pendingRefreshRequest = PlatformRefreshRequest()
+                        next
+                    }
+                } ?: break
+
+                if (batch.widgetDomains.isNotEmpty()) {
+                    runCatching { WidgetRefresher.refreshForDomains(app, batch.widgetDomains) }
+                }
+                when {
+                    batch.rescheduleReminders -> {
+                        runCatching {
+                            ReminderScheduler.rescheduleAll(app, force = batch.forceFullReminderReschedule)
+                        }
+                    }
+                    batch.reminderHabitIds.isNotEmpty() -> {
+                        runCatching {
+                            ReminderScheduler.rescheduleHabitReminders(app, batch.reminderHabitIds)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun refreshWidgets(domain: WidgetRefreshDomain) {
+        enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(domain)))
+    }
+
+    private fun refreshHabitAndOptionalReminder(habit: HabitEntity) {
+        val hasReminder = habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE
+        enqueuePlatformRefresh(
+            PlatformRefreshRequest(
+                widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                reminderHabitIds = if (hasReminder && habit.id > 0L) setOf(habit.id) else emptySet()
+            )
+        )
+    }
+
+    private fun refreshPlatformFull(forceAlarms: Boolean = false) {
+        enqueuePlatformRefresh(
+            PlatformRefreshRequest(
+                widgetDomains = setOf(WidgetRefreshDomain.FULL),
+                rescheduleReminders = true,
+                forceFullReminderReschedule = forceAlarms
+            )
+        )
     }
 
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
+            val previous = prefs.getSnapshot()
             prefs.update(transform)
-            refreshPlatform()
+            val updated = prefs.getSnapshot()
+            val req = PlatformRefreshPolicy.classifySettingsChange(previous, updated)
+            enqueuePlatformRefresh(req)
         }
+    }
+
+    private val _onboardingError = MutableStateFlow<String?>(null)
+    val onboardingError: StateFlow<String?> = _onboardingError.asStateFlow()
+
+    fun clearOnboardingError() {
+        _onboardingError.value = null
     }
 
     fun completeOnboarding(
         appearance: BaseAppearance,
         accent: AccentPalette,
-        template: StarterTemplate?,
-        firstHabitName: String?
+        userName: String,
+        selectedHabits: List<OnboardingHabitPreset>,
+        enableNotifications: Boolean,
+        onResult: (Result<Unit>) -> Unit = {}
     ) {
         viewModelScope.launch {
-            prefs.update {
-                it.copy(
-                    onboardingCompleted = true,
-                    baseAppearance = appearance,
-                    accentPalette = accent
-                )
+            val result = completeOnboardingGuarded(
+                appearance = appearance,
+                accent = accent,
+                userName = userName,
+                selectedHabits = selectedHabits,
+                enableNotifications = enableNotifications
+            )
+            onResult(result)
+        }
+    }
+
+    suspend fun completeOnboardingGuarded(
+        appearance: BaseAppearance,
+        accent: AccentPalette,
+        userName: String,
+        selectedHabits: List<OnboardingHabitPreset>,
+        enableNotifications: Boolean
+    ): Result<Unit> {
+        return onboardingMutex.withLock {
+            _onboardingError.value = null
+            val snapshot = prefs.getSnapshot()
+            if (snapshot.onboardingCompleted) {
+                return@withLock Result.success(Unit)
             }
-            if (template != null) {
-                repo.importTemplateSelection(
-                    template = template,
-                    selectedHabitNames = template.habits.map { it.name }.toSet(),
-                    selectedBlockTitles = template.timeBlocks.map { it.title }.toSet(),
-                    importRoutine = true
-                )
+            val safeEdition = if (OnboardingEngine.isEditionUnlocked(snapshot.appEdition, entitlementState.value)) {
+                snapshot.appEdition
+            } else {
+                AppEdition.CLASSIC
             }
-            if (!firstHabitName.isNullOrBlank()) {
-                repo.saveHabit(
+            val writeResult = runCatching {
+                val todayIso = clock.today().toString()
+                val existingHabits = repo.getAllHabits()
+                val rawCandidates = selectedHabits.mapIndexed { idx, preset ->
                     HabitEntity(
-                        name = firstHabitName.trim(),
-                        startDateIso = LocalDate.now().toString()
+                        name = preset.name.trim(),
+                        description = if (preset.isQuitHabit) "Successful when not reached" else "",
+                        category = preset.category,
+                        iconKey = preset.iconKey,
+                        colorKey = preset.colorKey,
+                        type = preset.type,
+                        targetValue = preset.targetValue,
+                        unit = preset.unit,
+                        durationMinutes = preset.durationMinutes,
+                        startDateIso = todayIso,
+                        sortOrder = existingHabits.size + idx
                     )
-                )
+                }
+                val deduped = OnboardingEngine.deduplicateHabitsForInsert(rawCandidates, existingHabits)
+                repo.saveHabitsAtomically(deduped)
+                prefs.update {
+                    it.copy(
+                        onboardingCompleted = true,
+                        appEdition = safeEdition,
+                        baseAppearance = appearance,
+                        accentPalette = accent,
+                        userName = userName.ifBlank { it.userName },
+                        notificationsEnabled = enableNotifications || it.notificationsEnabled,
+                        habitRemindersEnabled = if (enableNotifications) true else it.habitRemindersEnabled,
+                        plannerRemindersEnabled = if (enableNotifications) true else it.plannerRemindersEnabled
+                    )
+                }
             }
-            refreshPlatform()
+            if (writeResult.isFailure) {
+                _onboardingError.value = "Could not save your starter setup. Nothing was partially saved — please try again."
+                _messages.tryEmit("Could not save onboarding setup. Please try again.")
+                return@withLock Result.failure(writeResult.exceptionOrNull() ?: IllegalStateException("Onboarding save failed"))
+            }
+            refreshPlatformFull(forceAlarms = enableNotifications)
+            Result.success(Unit)
         }
     }
 
     // --- Habits ---
-    fun toggleHabit(habit: HabitEntity, dateIso: String = LocalDate.now().toString()) {
+    fun toggleHabit(habit: HabitEntity, dateIso: String = _currentDate.value.toString()) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        val key = "habit_toggle_${habit.id}_$dateIso"
+        if (!activeActionKeys.add(key)) return
         viewModelScope.launch {
-            val prev = repo.toggleHabitCompletion(habit, dateIso)
-            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
-            refreshPlatform()
+            try {
+                mutationMutex.withLock {
+                    val cupMl = settings.value.waterCupSizeMl
+                    val outcome = repo.toggleHabitCompletionGuarded(habit, dateIso, highest, cupMl)
+                    if (!outcome.applied) {
+                        emitBlockReason(outcome.blockReason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshHabitAndOptionalReminder(habit)
+                        val wasDone = outcome.previousLog?.state == HabitDayState.COMPLETED
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = if (wasDone) "Marked incomplete: ${habit.name}" else "Completed: ${habit.name}",
+                                habitId = habit.id,
+                                dateIso = dateIso,
+                                habitOutcome = outcome
+                            )
+                        )
+                    }
+                }
+            } finally {
+                activeActionKeys.remove(key)
+            }
         }
     }
 
     fun logHabitValue(habit: HabitEntity, dateIso: String, value: Double, note: String = "") {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        val key = "habit_log_${habit.id}_$dateIso"
+        if (!activeActionKeys.add(key)) return
         viewModelScope.launch {
-            val prev = repo.logHabitValue(habit, dateIso, value, note)
-            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
-            refreshPlatform()
+            try {
+                mutationMutex.withLock {
+                    val cupMl = settings.value.waterCupSizeMl
+                    val outcome = repo.logHabitValueGuarded(habit, dateIso, value, note, highest, cupMl)
+                    if (!outcome.applied) {
+                        emitBlockReason(outcome.blockReason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshHabitAndOptionalReminder(habit)
+                        val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
+                        val qty = LinkedTrackerEngine.formatQuantity(value.coerceAtLeast(0.0), unitLabel)
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = "${habit.name}: $qty",
+                                habitId = habit.id,
+                                dateIso = dateIso,
+                                habitOutcome = outcome
+                            )
+                        )
+                    }
+                }
+            } finally {
+                activeActionKeys.remove(key)
+            }
+        }
+    }
+
+    fun incrementHabitQuickly(habit: HabitEntity, dateIso: String, delta: Double) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val cupMl = settings.value.waterCupSizeMl
+                val outcome = repo.incrementHabitValueGuarded(habit.id, dateIso, delta, highest, cupMl)
+                if (!outcome.applied) {
+                    emitBlockReason(outcome.blockReason)
+                } else {
+                    prefs.recordObservedDateIfHigher(clock.today().toString())
+                    refreshHabitAndOptionalReminder(habit)
+                    val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
+                    val target = HabitScheduleEngine.effectiveTargetValue(habit)
+                    val msg = "${habit.name}: ${LinkedTrackerEngine.formatQuantity(outcome.newRecordedValue, unitLabel)} / ${LinkedTrackerEngine.formatQuantity(target, unitLabel)}"
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = msg,
+                            habitId = habit.id,
+                            dateIso = dateIso,
+                            habitOutcome = outcome
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun performUndo(action: PendingUndoAction) {
+        val highest = currentHighestObservedDate()
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                var skippedBecauseModified = false
+                action.habitOutcome?.let { hOut ->
+                    action.habitId?.let { hid ->
+                        val restored = repo.restoreHabitLog(
+                            habitId = hid,
+                            dateIso = action.dateIso,
+                            previous = hOut.previousLog,
+                            highestObservedDate = highest,
+                            linkedTrackerId = hOut.linkedTrackerId,
+                            previousTrackerLog = hOut.previousTrackerLog,
+                            previousSiblingHabitLogs = hOut.previousSiblingHabitLogs,
+                            expectedRecordedValue = hOut.newRecordedValue
+                        )
+                        if (!restored) skippedBecauseModified = true
+                    }
+                }
+                action.trackerOutcome?.let { tOut ->
+                    val restored = repo.restoreTrackerAndHabitLogs(
+                        outcome = tOut,
+                        highestObservedDate = highest,
+                        requireUnmodifiedSinceOutcome = true
+                    )
+                    if (!restored) skippedBecauseModified = true
+                }
+                action.previousTask?.let { prevTask ->
+                    val current = db.taskDao().getTask(prevTask.id)
+                    if (current != null &&
+                        current.title == prevTask.title &&
+                        current.notes == prevTask.notes &&
+                        current.dateIso == prevTask.dateIso &&
+                        current.isCompleted != prevTask.isCompleted
+                    ) {
+                        repo.saveTask(prevTask)
+                    } else {
+                        skippedBecauseModified = true
+                    }
+                }
+                action.previousBlock?.let { prevBlock ->
+                    val current = db.plannerBlockDao().getBlock(prevBlock.id)
+                    if (current != null &&
+                        current.title == prevBlock.title &&
+                        current.notes == prevBlock.notes &&
+                        current.dateIso == prevBlock.dateIso &&
+                        current.isCompleted != prevBlock.isCompleted
+                    ) {
+                        repo.savePlannerBlock(prevBlock)
+                    } else {
+                        skippedBecauseModified = true
+                    }
+                }
+                action.smartPasteSnapshots?.let { snapshots ->
+                    val outcome = repo.undoSmartPasteBatch(snapshots)
+                    if (outcome.protectedCount > 0 && outcome.removedCount == 0) {
+                        skippedBecauseModified = true
+                    } else if (outcome.protectedCount > 0) {
+                        _messages.tryEmit(
+                            "Undid ${outcome.removedCount} task${if (outcome.removedCount == 1) "" else "s"} (${outcome.protectedCount} edited or completed kept)"
+                        )
+                    }
+                }
+                if (skippedBecauseModified) {
+                    _messages.tryEmit("Undo skipped: newer edit already saved")
+                }
+                val domains = buildSet {
+                    if (action.habitOutcome != null || action.smartPasteSnapshots != null) add(WidgetRefreshDomain.HABITS)
+                    if (action.trackerOutcome != null) add(WidgetRefreshDomain.TRACKERS)
+                    if (action.previousTask != null) add(WidgetRefreshDomain.TASKS)
+                    if (action.previousBlock != null) add(WidgetRefreshDomain.PLANNER)
+                }
+                val reminderHabitIds = buildSet {
+                    action.habitId?.takeIf { it > 0L }?.let { add(it) }
+                }
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        widgetDomains = domains,
+                        reminderHabitIds = reminderHabitIds
+                    )
+                )
+            }
         }
     }
 
     fun setHabitState(habit: HabitEntity, dateIso: String, state: HabitDayState, value: Double = 0.0) {
-        viewModelScope.launch {
-            val prev = repo.setHabitExplicitState(habit.id, dateIso, state, value)
-            _undoState.value = UndoHabitState(habit.id, habit.name, dateIso, prev)
-            refreshPlatform()
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
         }
-    }
-
-    fun undoLastHabitAction() {
-        val undo = _undoState.value ?: return
-        _undoState.value = null
         viewModelScope.launch {
-            repo.restoreHabitLog(undo.habitId, undo.dateIso, undo.previousLog)
-            refreshPlatform()
+            mutationMutex.withLock {
+                val cupMl = settings.value.waterCupSizeMl
+                val outcome = repo.setHabitExplicitStateGuarded(habit.id, dateIso, state, value, highest, cupMl)
+                if (!outcome.applied) {
+                    emitBlockReason(outcome.blockReason)
+                } else {
+                    prefs.recordObservedDateIfHigher(clock.today().toString())
+                    refreshHabitAndOptionalReminder(habit)
+                }
+            }
         }
-    }
-
-    fun dismissUndo() {
-        _undoState.value = null
     }
 
     fun saveHabit(habit: HabitEntity) {
         viewModelScope.launch {
-            repo.saveHabit(habit)
-            refreshPlatform()
+            val result = saveHabitGuarded(habit)
+            if (result.isFailure) {
+                _messages.tryEmit(
+                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not save task. Please try again."
+                )
+            }
+        }
+    }
+
+    suspend fun saveHabitGuarded(habit: HabitEntity): Result<Long> {
+        return try {
+            val savedId = mutationMutex.withLock {
+                val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
+                    name = habit.name,
+                    category = habit.category,
+                    currentKey = habit.iconKey
+                )
+                val prevSettings = prefs.getSnapshot()
+                if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
+                    prefs.update {
+                        if (it.notificationsEnabled && it.habitRemindersEnabled && it.plannerRemindersEnabled) it
+                        else it.copy(
+                            notificationsEnabled = true,
+                            habitRemindersEnabled = true,
+                            plannerRemindersEnabled = true
+                        )
+                    }
+                }
+                val id = withContext(Dispatchers.IO) {
+                    repo.saveHabit(
+                        habit = habit.copy(iconKey = resolvedIconKey),
+                        syncTrackerOnNewLinkDateIso = clock.today().toString(),
+                        waterCupSizeMl = settings.value.waterCupSizeMl
+                    )
+                }
+                val updatedSettings = prefs.getSnapshot()
+                val settingsReq = PlatformRefreshPolicy.classifySettingsChange(prevSettings, updatedSettings)
+                enqueuePlatformRefresh(
+                    settingsReq.merge(
+                        PlatformRefreshRequest(
+                            widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                            reminderHabitIds = if (id > 0L) setOf(id) else emptySet()
+                        )
+                    )
+                )
+                id
+            }
             _messages.tryEmit("Task saved")
+            Result.success(savedId)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     fun duplicateHabit(habit: HabitEntity) {
         viewModelScope.launch {
-            repo.duplicateHabit(habit)
-            refreshPlatform()
+            val duplicatedId = repo.duplicateHabit(habit)
+            val hasReminder = habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                    reminderHabitIds = if (hasReminder && duplicatedId > 0L) setOf(duplicatedId) else emptySet()
+                )
+            )
             _messages.tryEmit("Task duplicated")
         }
     }
@@ -220,7 +977,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun setHabitArchived(habitId: Long, archived: Boolean) {
         viewModelScope.launch {
             repo.setHabitArchived(habitId, archived)
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                    reminderHabitIds = setOf(habitId)
+                )
+            )
             _messages.tryEmit(if (archived) "Task archived (history preserved)" else "Task restored")
         }
     }
@@ -228,7 +990,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteHabit(habitId: Long) {
         viewModelScope.launch {
             repo.deleteHabit(habitId)
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                    reminderHabitIds = setOf(habitId)
+                )
+            )
             _messages.tryEmit("Task deleted")
         }
     }
@@ -236,7 +1003,48 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun reorderHabits(orderedIds: List<Long>) {
         viewModelScope.launch {
             repo.reorderHabits(orderedIds)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.HABITS)
+        }
+    }
+
+    fun toggleHabitTopThree(habit: HabitEntity) {
+        viewModelScope.launch {
+            repo.toggleHabitTopThree(habit)
+            refreshWidgets(WidgetRefreshDomain.HABITS)
+        }
+    }
+
+    fun rolloverOnceTasks(taskIds: List<Long>, targetDateIso: String) {
+        viewModelScope.launch {
+            repo.rolloverOnceTasks(taskIds, targetDateIso)
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                    reminderHabitIds = taskIds.toSet()
+                )
+            )
+            _messages.tryEmit("Moved ${taskIds.size} tasks to $targetDateIso")
+        }
+    }
+
+    fun ensureRemindersEnabled() {
+        viewModelScope.launch {
+            val current = settings.value
+            if (!current.notificationsEnabled || !current.habitRemindersEnabled || !current.plannerRemindersEnabled) {
+                prefs.update {
+                    it.copy(
+                        notificationsEnabled = true,
+                        habitRemindersEnabled = true,
+                        plannerRemindersEnabled = true
+                    )
+                }
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        rescheduleReminders = true,
+                        forceFullReminderReschedule = true
+                    )
+                )
+            }
         }
     }
 
@@ -285,44 +1093,201 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     // --- Tasks & Planner ---
     fun saveTask(task: TaskEntity) {
         viewModelScope.launch {
-            repo.saveTask(task)
-            refreshPlatform()
+            val result = saveTaskGuarded(task)
+            if (result.isFailure) {
+                _messages.tryEmit(
+                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not save task. Please try again."
+                )
+            }
+        }
+    }
+
+    suspend fun saveTaskGuarded(task: TaskEntity): Result<Long> {
+        val highest = currentHighestObservedDate()
+        return try {
+            val id = mutationMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    repo.saveTask(task, highestObservedDate = highest)
+                }.also {
+                    refreshWidgets(WidgetRefreshDomain.TASKS)
+                }
+            }
+            Result.success(id)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     fun toggleTask(task: TaskEntity) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(task.dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        val key = "task_toggle_${task.id}"
+        if (!activeActionKeys.add(key)) return
         viewModelScope.launch {
-            repo.toggleTask(task)
-            refreshPlatform()
+            try {
+                mutationMutex.withLock {
+                    val outcome = repo.toggleTaskGuarded(task, highest)
+                    if (!outcome.allowed) {
+                        emitBlockReason(outcome.reason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshWidgets(WidgetRefreshDomain.TASKS)
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = if (!task.isCompleted) "Completed: ${task.title}" else "Marked incomplete: ${task.title}",
+                                dateIso = task.dateIso,
+                                previousTask = task
+                            )
+                        )
+                    }
+                }
+            } finally {
+                activeActionKeys.remove(key)
+            }
+        }
+    }
+
+    fun togglePlannerBlock(block: PlannerBlockEntity) {
+        val highest = currentHighestObservedDate()
+        val eligibility = HabitScheduleEngine.checkCompletionEligibility(block.dateIso, clock.today(), highest)
+        if (!eligibility.allowed) {
+            emitBlockReason(eligibility.reason)
+            return
+        }
+        val key = "block_toggle_${block.id}"
+        if (!activeActionKeys.add(key)) return
+        viewModelScope.launch {
+            try {
+                mutationMutex.withLock {
+                    val outcome = repo.togglePlannerBlockGuarded(block, highest)
+                    if (!outcome.allowed) {
+                        emitBlockReason(outcome.reason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshWidgets(WidgetRefreshDomain.PLANNER)
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = if (!block.isCompleted) "Completed block: ${block.title}" else "Reopened block: ${block.title}",
+                                dateIso = block.dateIso,
+                                previousBlock = block
+                            )
+                        )
+                    }
+                }
+            } finally {
+                activeActionKeys.remove(key)
+            }
+        }
+    }
+
+    fun dismissSmartNextAction(key: String) {
+        val todayIso = clock.today().toString()
+        viewModelScope.launch {
+            prefs.update { s ->
+                val existing = if (s.dismissedNextActionDateIso == todayIso) s.dismissedNextActionKeys else emptySet()
+                s.copy(
+                    dismissedNextActionDateIso = todayIso,
+                    dismissedNextActionKeys = existing + key
+                )
+            }
+        }
+    }
+
+    fun rolloverDayClosingSelection(
+        onceHabitIds: List<Long>,
+        taskIds: List<Long>,
+        targetDateIso: String
+    ) {
+        viewModelScope.launch {
+            repo.rolloverDayClosingSelection(onceHabitIds, taskIds, targetDateIso)
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = buildSet {
+                        if (onceHabitIds.isNotEmpty()) add(WidgetRefreshDomain.HABITS)
+                        if (taskIds.isNotEmpty()) add(WidgetRefreshDomain.TASKS)
+                    },
+                    reminderHabitIds = onceHabitIds.toSet()
+                )
+            )
+            val total = onceHabitIds.distinct().size + taskIds.distinct().size
+            if (total > 0) {
+                _messages.tryEmit("Moved $total item${if (total == 1) "" else "s"} to tomorrow")
+            }
+        }
+    }
+
+    fun saveTomorrowTopThree(tomorrowIso: String, titles: List<String>, replaceExisting: Boolean = false) {
+        viewModelScope.launch {
+            repo.saveTomorrowTopThree(tomorrowIso, titles, replaceExisting)
+            refreshWidgets(WidgetRefreshDomain.TASKS)
+            _messages.tryEmit("Tomorrow's Top 3 updated")
+        }
+    }
+
+    fun markDayClosingCompleted(dateIso: String = clock.today().toString()) {
+        viewModelScope.launch {
+            prefs.update { it.copy(dayClosingCompletedDateIso = dateIso) }
         }
     }
 
     fun deleteTask(taskId: Long) {
         viewModelScope.launch {
             repo.deleteTask(taskId)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.TASKS)
         }
     }
 
     fun rolloverTasks(taskIds: List<Long>, targetDateIso: String) {
         viewModelScope.launch {
             repo.rolloverTasks(taskIds, targetDateIso)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.TASKS)
             _messages.tryEmit("Moved ${taskIds.size} tasks to $targetDateIso")
         }
     }
 
     fun savePlannerBlock(block: PlannerBlockEntity) {
         viewModelScope.launch {
-            repo.savePlannerBlock(block)
-            refreshPlatform()
+            val result = savePlannerBlockGuarded(block)
+            if (result.isFailure) {
+                _messages.tryEmit(
+                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not save time block. Please try again."
+                )
+            }
+        }
+    }
+
+    suspend fun savePlannerBlockGuarded(block: PlannerBlockEntity): Result<Long> {
+        val highest = currentHighestObservedDate()
+        return try {
+            val id = mutationMutex.withLock {
+                withContext(Dispatchers.IO) {
+                    repo.savePlannerBlock(block, highestObservedDate = highest)
+                }.also {
+                    refreshWidgets(WidgetRefreshDomain.PLANNER)
+                }
+            }
+            Result.success(id)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
         }
     }
 
     fun deletePlannerBlock(id: Long) {
         viewModelScope.launch {
             repo.deletePlannerBlock(id)
-            refreshPlatform()
+            refreshWidgets(WidgetRefreshDomain.PLANNER)
         }
     }
 
@@ -377,16 +1342,63 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun logTrackerValue(trackerId: Long, dateIso: String, value: Double, note: String = "") {
+        val key = "tracker_log_${trackerId}_$dateIso"
+        if (!activeActionKeys.add(key)) return
         viewModelScope.launch {
-            repo.logTrackerValue(trackerId, dateIso, value, note)
-            refreshPlatform()
+            try {
+                mutationMutex.withLock {
+                    val highest = currentHighestObservedDate()
+                    val cupMl = settings.value.waterCupSizeMl
+                    val outcome = repo.logTrackerValueWithLinkedHabits(
+                        trackerId = trackerId,
+                        dateIso = dateIso,
+                        value = value,
+                        note = note,
+                        highestObservedDate = highest,
+                        waterCupSizeMl = cupMl
+                    )
+                    if (!outcome.applied) {
+                        emitBlockReason(outcome.blockReason)
+                    } else {
+                        refreshWidgets(WidgetRefreshDomain.TRACKERS)
+                        val t = trackers.value.firstOrNull { it.id == trackerId }
+                        val label = t?.let {
+                            "${it.name}: ${LinkedTrackerEngine.formatQuantity(value, it.unit)}"
+                        } ?: "Tracker updated"
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = label,
+                                dateIso = dateIso,
+                                trackerOutcome = outcome
+                            )
+                        )
+                    }
+                }
+            } finally {
+                activeActionKeys.remove(key)
+            }
         }
     }
 
     fun deleteTrackerLog(trackerId: Long, dateIso: String) {
         viewModelScope.launch {
-            repo.deleteTrackerLog(trackerId, dateIso)
-            refreshPlatform()
+            mutationMutex.withLock {
+                val highest = currentHighestObservedDate()
+                val outcome = repo.deleteTrackerLogWithLinkedHabits(trackerId, dateIso, highest)
+                if (outcome.applied) {
+                    refreshWidgets(WidgetRefreshDomain.TRACKERS)
+                    val t = trackers.value.firstOrNull { it.id == trackerId }
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Cleared ${t?.name ?: "tracker"} record",
+                            dateIso = dateIso,
+                            trackerOutcome = outcome
+                        )
+                    )
+                }
+            }
         }
     }
 
@@ -397,15 +1409,166 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun quickLogWater(deltaLitres: Double = 0.25) {
+    fun linkHabitToTracker(
+        habitId: Long,
+        trackerId: Long,
+        strategy: LinkResolutionStrategy,
+        referenceDateIso: String = clock.today().toString()
+    ) {
         viewModelScope.launch {
-            val water = trackers.value.firstOrNull { it.key == "water" } ?: return@launch
-            val todayIso = LocalDate.now().toString()
-            val cur = trackerLogs.value.firstOrNull { it.trackerId == water.id && it.dateIso == todayIso }?.value ?: 0.0
-            val next = (cur + deltaLitres).coerceAtMost(water.maxScale)
-            repo.logTrackerValue(water.id, todayIso, next)
-            _messages.tryEmit("Water logged: %.2f %s".format(next, water.unit))
+            val result = linkHabitToTrackerGuarded(habitId, trackerId, strategy, referenceDateIso)
+            if (result.isFailure) {
+                _messages.tryEmit(
+                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not link habit to tracker."
+                )
+            }
         }
+    }
+
+    suspend fun linkHabitToTrackerGuarded(
+        habitId: Long,
+        trackerId: Long,
+        strategy: LinkResolutionStrategy,
+        referenceDateIso: String = clock.today().toString()
+    ): Result<Unit> {
+        return try {
+            val linked = mutationMutex.withLock {
+                val cupMl = settings.value.waterCupSizeMl
+                withContext(Dispatchers.IO) {
+                    repo.linkHabitToTracker(habitId, trackerId, strategy, referenceDateIso, cupMl)
+                }
+            }
+            if (linked) {
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        widgetDomains = setOf(WidgetRefreshDomain.TRACKERS, WidgetRefreshDomain.HABITS),
+                        reminderHabitIds = setOf(habitId)
+                    )
+                )
+                _messages.tryEmit("Habit linked to tracker")
+                Result.success(Unit)
+            } else {
+                Result.failure(IllegalStateException("Could not link habit to tracker."))
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
+    }
+
+    fun unlinkHabitFromTracker(habitId: Long) {
+        viewModelScope.launch {
+            if (repo.unlinkHabitFromTracker(habitId)) {
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        widgetDomains = setOf(WidgetRefreshDomain.TRACKERS, WidgetRefreshDomain.HABITS)
+                    )
+                )
+                _messages.tryEmit("Tracker unlinked (history preserved)")
+            }
+        }
+    }
+
+    fun incrementTrackerQuickly(trackerId: Long, dateIso: String, delta: Double, clampToScale: Boolean = true) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val highest = currentHighestObservedDate()
+                val cupMl = settings.value.waterCupSizeMl
+                val outcome = repo.incrementTrackerValueWithLinkedHabits(
+                    trackerId = trackerId,
+                    dateIso = dateIso,
+                    delta = delta,
+                    clampToScale = clampToScale,
+                    highestObservedDate = highest,
+                    waterCupSizeMl = cupMl
+                )
+                if (!outcome.applied) {
+                    emitBlockReason(outcome.blockReason)
+                } else {
+                    refreshWidgets(WidgetRefreshDomain.TRACKERS)
+                    val t = trackers.value.firstOrNull { it.id == trackerId }
+                    val label = t?.let {
+                        "${it.name}: ${LinkedTrackerEngine.formatQuantity(outcome.newTrackerValue, it.unit)}"
+                    } ?: "Tracker updated"
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = label,
+                            dateIso = dateIso,
+                            trackerOutcome = outcome
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun quickLogWater(deltaLitres: Double? = null) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val water = trackers.value.firstOrNull { it.key == "water" } ?: return@launch
+                val cupMl = settings.value.waterCupSizeMl
+                val step = deltaLitres ?: LinkedTrackerEngine.waterCupDeltaInTrackerUnit(water, cupMl)
+                val todayIso = clock.today().toString()
+                val highest = currentHighestObservedDate()
+                val outcome = repo.incrementTrackerValueWithLinkedHabits(
+                    trackerId = water.id,
+                    dateIso = todayIso,
+                    delta = step,
+                    clampToScale = true,
+                    highestObservedDate = highest,
+                    waterCupSizeMl = cupMl
+                )
+                if (!outcome.applied) {
+                    emitBlockReason(outcome.blockReason)
+                } else {
+                    refreshWidgets(WidgetRefreshDomain.TRACKERS)
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "${water.name}: ${LinkedTrackerEngine.formatQuantity(outcome.newTrackerValue, water.unit)}",
+                            dateIso = todayIso,
+                            trackerOutcome = outcome
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    /**
+     * Pre-populates Focus Studio for a habit without resetting any active/paused Focus session.
+     * Returns true if pre-populated cleanly, false if an active session was preserved.
+     */
+    fun prepareFocusForHabit(habit: HabitEntity, currentRecordedMinutes: Double = 0.0): Boolean {
+        val cur = settings.value
+        if (cur.activeFocusRunning || cur.activeFocusAccumulatedMs > 0L) {
+            _messages.tryEmit("Active Focus session preserved")
+            return false
+        }
+        val targetMin = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
+        val remainingMin = (targetMin - currentRecordedMinutes.toInt()).coerceAtLeast(1).coerceAtMost(180)
+        val mode = if (remainingMin in listOf(15, 25, 30, 45, 50, 60)) FocusModeType.POMODORO else FocusModeType.COUNTDOWN
+        viewModelScope.launch {
+            prefs.update {
+                if (it.activeFocusRunning || it.activeFocusAccumulatedMs > 0L) {
+                    it
+                } else {
+                    it.copy(
+                        activeFocusMode = mode.name,
+                        activeFocusPhase = FocusSessionPhase.WORK.name,
+                        activeFocusPlannedSeconds = remainingMin * 60,
+                        activeFocusLinkedHabitId = habit.id,
+                        activeFocusLinkedTaskId = -1L,
+                        activeFocusLinkedGoalId = habit.linkedGoalId ?: -1L,
+                        activeFocusLabel = habit.name
+                    )
+                }
+            }
+        }
+        return true
     }
 
     // --- Focus Mode ---
@@ -421,11 +1584,17 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             prefs.update {
+                val anchor = if (it.activeFocusAccumulatedMs <= 0L || it.activeFocusSessionAnchorMs <= 0L) {
+                    now
+                } else {
+                    it.activeFocusSessionAnchorMs
+                }
                 it.copy(
                     activeFocusRunning = true,
                     activeFocusMode = mode.name,
                     activeFocusPhase = phase.name,
                     activeFocusStartEpochMs = now,
+                    activeFocusSessionAnchorMs = anchor,
                     activeFocusPlannedSeconds = plannedSeconds,
                     activeFocusLinkedHabitId = linkedHabitId ?: -1L,
                     activeFocusLinkedTaskId = linkedTaskId ?: -1L,
@@ -434,6 +1603,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.start(app)
+            refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }
 
@@ -454,63 +1624,96 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.stop(app)
+            refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }
 
     fun finishFocusSession(completed: Boolean, updateLinkedHabit: Boolean) {
         viewModelScope.launch {
-            val cur = prefs.getSnapshot()
-            val elapsedMs = FocusTimerEngine.computeElapsedMillis(
-                isRunning = cur.activeFocusRunning,
-                startEpochMs = cur.activeFocusStartEpochMs,
-                accumulatedMs = cur.activeFocusAccumulatedMs
-            )
-            val elapsedSec = (elapsedMs / 1000L).toInt()
-            val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
-            val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK)
-            val now = System.currentTimeMillis()
-            val todayIso = LocalDate.now().toString()
+            focusFinishMutex.withLock {
+                val cur = prefs.getSnapshot()
+                if (!cur.activeFocusRunning && cur.activeFocusAccumulatedMs <= 0L && cur.activeFocusStartEpochMs <= 0L) {
+                    return@withLock
+                }
+                val elapsedMs = FocusTimerEngine.computeElapsedMillis(
+                    isRunning = cur.activeFocusRunning,
+                    startEpochMs = cur.activeFocusStartEpochMs,
+                    accumulatedMs = cur.activeFocusAccumulatedMs
+                )
+                val elapsedSec = (elapsedMs / 1000L).toInt()
+                val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
+                val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK)
+                val now = clock.nowMillis()
+                val todayIso = clock.today().toString()
+                val highest = parseIsoDateOrNull(cur.streakHighestObservedDateIso)
+                val sessionStartEpoch = cur.activeFocusSessionAnchorMs.takeIf { it > 0L }
+                    ?: cur.activeFocusStartEpochMs.takeIf { it > 0L }
+                    ?: (now - elapsedMs).coerceAtLeast(1L)
+                val alreadyCredited = sessionStartEpoch > 0L && cur.lastCreditedFocusStartEpochMs == sessionStartEpoch
 
-            if (elapsedSec >= 10 || completed) {
-                repo.recordFocusSession(
-                    FocusSessionEntity(
-                        dateIso = todayIso,
-                        mode = mode,
-                        phase = phase,
-                        plannedSeconds = cur.activeFocusPlannedSeconds,
-                        elapsedSeconds = elapsedSec,
-                        startedAtMillis = now - elapsedMs,
-                        endedAtMillis = now,
-                        completed = completed,
-                        linkedHabitId = cur.activeFocusLinkedHabitId.takeIf { it > 0 },
-                        linkedTaskId = cur.activeFocusLinkedTaskId.takeIf { it > 0 },
-                        linkedGoalId = cur.activeFocusLinkedGoalId.takeIf { it > 0 },
-                        label = cur.activeFocusLabel
+                // Persist idempotently in Room FIRST so an interrupted save or process kill
+                // never drops a completed session; repeated retries remain safely ignored.
+                if ((elapsedSec >= 10 || completed) && !alreadyCredited) {
+                    val inserted = repo.recordFocusSessionAndCreditHabitOnce(
+                        session = FocusSessionEntity(
+                            dateIso = todayIso,
+                            mode = mode,
+                            phase = phase,
+                            plannedSeconds = cur.activeFocusPlannedSeconds,
+                            elapsedSeconds = elapsedSec,
+                            startedAtMillis = sessionStartEpoch,
+                            endedAtMillis = now,
+                            completed = completed,
+                            linkedHabitId = cur.activeFocusLinkedHabitId.takeIf { it > 0 },
+                            linkedTaskId = cur.activeFocusLinkedTaskId.takeIf { it > 0 },
+                            linkedGoalId = cur.activeFocusLinkedGoalId.takeIf { it > 0 },
+                            label = cur.activeFocusLabel
+                        ),
+                        updateLinkedHabit = updateLinkedHabit && phase == FocusSessionPhase.WORK,
+                        highestObservedDate = highest,
+                        waterCupSizeMl = cur.waterCupSizeMl
+                    )
+                    if (inserted && updateLinkedHabit && cur.activeFocusLinkedHabitId > 0 && phase == FocusSessionPhase.WORK) {
+                        prefs.recordObservedDateIfHigher(todayIso)
+                    }
+                }
+
+                prefs.update {
+                    it.copy(
+                        activeFocusRunning = false,
+                        activeFocusStartEpochMs = 0L,
+                        activeFocusAccumulatedMs = 0L,
+                        activeFocusSessionAnchorMs = 0L,
+                        lastCreditedFocusStartEpochMs = if (sessionStartEpoch > 0L) sessionStartEpoch else it.lastCreditedFocusStartEpochMs
+                    )
+                }
+
+                if (completed && cur.focusSoundEnabled) {
+                    runCatching {
+                        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                        RingtoneManager.getRingtone(app, uri)?.play()
+                    }
+                }
+
+                FocusForegroundService.stop(app)
+                val focusDomains = if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0L) {
+                    setOf(WidgetRefreshDomain.FOCUS, WidgetRefreshDomain.HABITS)
+                } else {
+                    setOf(WidgetRefreshDomain.FOCUS)
+                }
+                val linkedHabitIds = if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0L) {
+                    setOf(cur.activeFocusLinkedHabitId)
+                } else {
+                    emptySet()
+                }
+                enqueuePlatformRefresh(
+                    PlatformRefreshRequest(
+                        widgetDomains = focusDomains,
+                        reminderHabitIds = linkedHabitIds
                     )
                 )
-                if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0 && phase == FocusSessionPhase.WORK) {
-                    val mins = (elapsedSec / 60).coerceAtLeast(1)
-                    repo.addFocusProgressToHabit(cur.activeFocusLinkedHabitId, todayIso, mins)
-                }
+                _messages.tryEmit(if (completed) "Focus session completed" else "Focus session saved")
             }
-
-            if (completed && cur.focusSoundEnabled) {
-                runCatching {
-                    val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                    RingtoneManager.getRingtone(app, uri)?.play()
-                }
-            }
-
-            prefs.update {
-                it.copy(
-                    activeFocusRunning = false,
-                    activeFocusStartEpochMs = 0L,
-                    activeFocusAccumulatedMs = 0L
-                )
-            }
-            FocusForegroundService.stop(app)
-            refreshPlatform()
-            _messages.tryEmit(if (completed) "Focus session completed" else "Focus session saved")
         }
     }
 
@@ -520,10 +1723,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 it.copy(
                     activeFocusRunning = false,
                     activeFocusStartEpochMs = 0L,
-                    activeFocusAccumulatedMs = 0L
+                    activeFocusAccumulatedMs = 0L,
+                    activeFocusSessionAnchorMs = 0L
                 )
             }
             FocusForegroundService.stop(app)
+            refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }
 
@@ -541,8 +1746,25 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 selectedBlockTitles = selectedBlockTitles,
                 importRoutine = importRoutine
             )
-            refreshPlatform()
+            enqueuePlatformRefresh(
+                PlatformRefreshRequest(
+                    widgetDomains = setOf(WidgetRefreshDomain.HABITS, WidgetRefreshDomain.PLANNER),
+                    rescheduleReminders = true
+                )
+            )
             _messages.tryEmit("Imported $count items from ${template.name}")
+        }
+    }
+
+    fun applyTemplateDay(template: StarterTemplate, targetDateIso: String) {
+        viewModelScope.launch {
+            val added = repo.applyTemplateDayBlocks(template, targetDateIso)
+            refreshWidgets(WidgetRefreshDomain.PLANNER)
+            if (added > 0) {
+                _messages.tryEmit("Applied $added timed task${if (added == 1) "" else "s"} from ${template.name}")
+            } else {
+                _messages.tryEmit("${template.name} tasks are already scheduled for this day")
+            }
         }
     }
 
@@ -553,8 +1775,132 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun duplicateCustomTemplate(id: Long) {
+        viewModelScope.launch {
+            val newId = repo.duplicateCustomTemplate(id)
+            if (newId != null) {
+                _messages.tryEmit("Template duplicated")
+            }
+        }
+    }
+
     fun deleteCustomTemplate(id: Long) {
         viewModelScope.launch { repo.deleteCustomTemplate(id) }
+    }
+
+    // --- Smart Paste Batch Import ---
+    fun submitSmartPaste(
+        titles: List<String>,
+        bulkSettings: SmartPasteBulkSettings,
+        saveAsTemplate: Boolean,
+        importAsTasks: Boolean,
+        templateName: String = "",
+        templateDescription: String = "",
+        onCompleted: (Boolean, String?) -> Unit = { _, _ -> }
+    ) {
+        val opKey = "smart_paste_submit"
+        if (!activeActionKeys.add(opKey)) return
+        viewModelScope.launch {
+            try {
+                mutationMutex.withLock {
+                    val entries = titles.mapNotNull { raw ->
+                        val t = raw.trim()
+                        if (t.isEmpty()) null else SmartPasteImportEntry(
+                            title = t,
+                            iconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
+                                name = t,
+                                category = bulkSettings.category,
+                                currentKey = "check"
+                            )
+                        )
+                    }
+                    if (entries.isEmpty()) {
+                        onCompleted(false, "Select at least one task")
+                        return@withLock
+                    }
+
+                    if (!importAsTasks && saveAsTemplate) {
+                        if (templateName.trim().isEmpty()) {
+                            onCompleted(false, "Enter a template name")
+                            return@withLock
+                        }
+                        repo.saveSmartPasteTemplate(
+                            templateName = templateName,
+                            templateDescription = templateDescription,
+                            entries = entries,
+                            bulkSettings = bulkSettings
+                        )
+                        _smartPasteDraft.value = null
+                        _messages.tryEmit("Template \"${templateName.trim()}\" saved")
+                        onCompleted(true, null)
+                        return@withLock
+                    }
+
+                    if (bulkSettings.reminderMode != ReminderMode.NONE) {
+                        prefs.update {
+                            if (it.notificationsEnabled && it.habitRemindersEnabled && it.plannerRemindersEnabled) it
+                            else it.copy(
+                                notificationsEnabled = true,
+                                habitRemindersEnabled = true,
+                                plannerRemindersEnabled = true
+                            )
+                        }
+                    }
+
+                    val outcome = repo.importSmartPasteBatch(
+                        entries = entries,
+                        bulkSettings = bulkSettings,
+                        maxActiveTasksLimit = entitlementState.value.maxActiveTasks,
+                        alsoSaveTemplate = if (saveAsTemplate) templateName to templateDescription else null
+                    )
+
+                    when (outcome) {
+                        is SmartPasteBatchOutcome.Success -> {
+                            _smartPasteDraft.value = null
+                            enqueuePlatformRefresh(
+                                PlatformRefreshRequest(
+                                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                                    reminderHabitIds = if (bulkSettings.reminderMode != ReminderMode.NONE) {
+                                        outcome.insertedHabits.map { it.id }.toSet()
+                                    } else {
+                                        emptySet()
+                                    }
+                                )
+                            )
+                            val count = outcome.insertedHabits.size
+                            val confirmMsg = if (count == 1) "1 task added successfully" else "$count tasks added successfully"
+                            _undoEvents.tryEmit(
+                                PendingUndoAction(
+                                    id = undoSeq.incrementAndGet(),
+                                    label = confirmMsg,
+                                    dateIso = bulkSettings.dateIso,
+                                    smartPasteSnapshots = outcome.insertedHabits
+                                )
+                            )
+                            onCompleted(true, null)
+                        }
+                        is SmartPasteBatchOutcome.LimitExceeded -> {
+                            val remaining = (outcome.maxActiveTasks - outcome.currentActiveTasks).coerceAtLeast(0)
+                            val msg = "Active task limit reached (${outcome.currentActiveTasks}/${outcome.maxActiveTasks}). Only $remaining slot${if (remaining == 1) "" else "s"} available."
+                            _messages.tryEmit(msg)
+                            onCompleted(false, msg)
+                        }
+                        is SmartPasteBatchOutcome.TopThreeLimitExceeded -> {
+                            val remaining = (outcome.maxTopThree - outcome.currentTopThree).coerceAtLeast(0)
+                            val msg = "Top 3 limit reached (${outcome.currentTopThree}/${outcome.maxTopThree} on ${bulkSettings.dateIso}). Only $remaining priority slot${if (remaining == 1) "" else "s"} available."
+                            _messages.tryEmit(msg)
+                            onCompleted(false, msg)
+                        }
+                        is SmartPasteBatchOutcome.InvalidInput -> {
+                            _messages.tryEmit(outcome.reason)
+                            onCompleted(false, outcome.reason)
+                        }
+                    }
+                }
+            } finally {
+                activeActionKeys.remove(opKey)
+            }
+        }
     }
 
     // --- Weekly Review & Reports ---
@@ -575,27 +1921,114 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     // --- Backup & Restore ---
     suspend fun buildBackupJson(): String = withContext(Dispatchers.IO) {
+        app.pendingRestoreRecovery.await()
         BackupManager.createBackupJson(db, prefs)
     }
 
+    suspend fun buildEncryptedBackup(passwordChars: CharArray): String = withContext(Dispatchers.Default) {
+        app.pendingRestoreRecovery.await()
+        BackupManager.createEncryptedBackup(
+            db = db,
+            prefs = prefs,
+            passwordChars = passwordChars
+        )
+    }
+
+    suspend fun recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        prefs.recordLocalBackupTimestamp(millis)
+    }
+
     suspend fun buildCsvExport(): String = withContext(Dispatchers.IO) {
+        app.pendingRestoreRecovery.await()
         CsvExporter.exportHabitsAndLogsCsv(db)
     }
 
+    fun inspectBackupFormat(rawText: String): BackupInputFormat = BackupManager.inspectBackupFormat(rawText)
+
     fun validateBackup(rawJson: String): BackupValidationResult = BackupManager.validateAndPreview(rawJson)
 
+    suspend fun validateEncryptedBackup(
+        rawEnvelopeText: String,
+        passwordChars: CharArray
+    ): Result<BackupValidationResult.Valid> = withContext(Dispatchers.Default) {
+        BackupManager.validateAndDecryptEncryptedBackup(
+            rawEnvelopeText = rawEnvelopeText,
+            passwordChars = passwordChars
+        )
+    }
+
     suspend fun restoreBackup(rawJson: String): Result<BackupPreview> = withContext(Dispatchers.IO) {
-        BackupManager.restoreFromJson(rawJson, db, prefs).also {
-            if (it.isSuccess) refreshPlatform()
+        app.pendingRestoreRecovery.await()
+        BackupManager.restoreFromJson(
+            rawJson = rawJson,
+            db = db,
+            prefs = prefs,
+            journalFile = BackupManager.defaultRestoreJournalFile(app)
+        ).also {
+            if (it.isSuccess) {
+                suppressCelebrationsAfterRestore()
+                refreshPlatformFull(forceAlarms = true)
+            }
+        }
+    }
+
+    suspend fun restoreEncryptedBackup(
+        rawEnvelopeText: String,
+        passwordChars: CharArray
+    ): Result<BackupPreview> = withContext(Dispatchers.IO) {
+        app.pendingRestoreRecovery.await()
+        BackupManager.restoreFromEncryptedBackup(
+            rawEnvelopeText = rawEnvelopeText,
+            passwordChars = passwordChars,
+            db = db,
+            prefs = prefs,
+            journalFile = BackupManager.defaultRestoreJournalFile(app)
+        ).also {
+            if (it.isSuccess) {
+                suppressCelebrationsAfterRestore()
+                refreshPlatformFull(forceAlarms = true)
+            }
+        }
+    }
+
+    private suspend fun suppressCelebrationsAfterRestore() {
+        _pendingRankCelebrationQueue.value = emptyList()
+        _restoreEpoch.value = _restoreEpoch.value + 1L
+        val today = clock.today()
+        val habits = repo.getAllHabits()
+        val logs = db.habitLogDao().getAllLogs()
+        val tasks = db.taskDao().getAllTasks()
+        val currentSettings = prefs.getSnapshot()
+        val evaluation = DisciplineRankingEngine.evaluate(
+            habits = habits,
+            logs = logs,
+            tasks = tasks,
+            persistedRawRecords = currentSettings.rankUnlockRecords,
+            today = today,
+            nowMillis = clock.nowMillis()
+        )
+        val unlockedRankIds = evaluation.state.unlockedBadges.map { it.rank.id }.toSet()
+        prefs.update {
+            it.copy(
+                celebratedRankIds = it.celebratedRankIds + unlockedRankIds,
+                lastCelebratedAllDoneDateIso = today.toString()
+            )
         }
     }
 
     fun clearAllData() {
+        _smartPasteDraft.value = null
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                BackupManager.clearAllUserData(db, prefs)
+                app.pendingRestoreRecovery.await()
+                BackupManager.clearAllUserData(
+                    db = db,
+                    prefs = prefs,
+                    context = app,
+                    journalFile = BackupManager.defaultRestoreJournalFile(app)
+                )
             }
-            refreshPlatform()
+            refreshPlatformFull(forceAlarms = true)
             _messages.tryEmit("All local data cleared")
         }
     }

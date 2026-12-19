@@ -1,20 +1,36 @@
 package `in`.evorez.executing.ui.screens.settings
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,40 +44,61 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import `in`.evorez.executing.domain.engine.formatTime12Hour
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.evorez.executing.BuildConfig
 import `in`.evorez.executing.R
-import `in`.evorez.executing.data.backup.BackupPreview
-import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.notifications.NotificationChannels
+import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.platform.security.findFragmentActivity
+import `in`.evorez.executing.platform.security.findHostActivity
 import `in`.evorez.executing.ui.components.ExecutingCard
-import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.executingWordmark
+import `in`.evorez.executing.ui.components.outwardGlassShadow
 import `in`.evorez.executing.ui.theme.ExecutingBorders
-import `in`.evorez.executing.ui.theme.ExecutingFonts
+import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -71,60 +108,64 @@ fun NotificationsSettingsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val context = LocalContext.current
-    var permissionDeniedNote by remember { mutableStateOf(false) }
-
-    val permLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            permissionDeniedNote = false
-            onUpdateSettings { it.copy(notificationsEnabled = true) }
-        } else {
-            permissionDeniedNote = true
-            onUpdateSettings { it.copy(notificationsEnabled = false) }
-        }
-    }
+    val notifController = `in`.evorez.executing.ui.components.rememberNotificationPermissionController(onUpdateSettings)
+    val hasSystemPermission = notifController.hasSystemPermission
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(title = "Notifications", subtitle = "Calm, non-intrusive reminders", onBack = onBack)
+        ExecutingTopBar(title = "Notifications", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    SettingsSwitchRow("Enable Reminders", settings.notificationsEnabled) { enable ->
-                        if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !NotificationChannels.hasNotificationPermission(context)
-                        ) {
-                            permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            onUpdateSettings { it.copy(notificationsEnabled = enable) }
-                        }
+                    SettingsSwitchRow(
+                        title = "Enable Reminders",
+                        checked = notifController.isChecked(settings)
+                    ) { enable ->
+                        notifController.setEnabled(enable)
                     }
-                    if (permissionDeniedNote) {
-                        Spacer(modifier = Modifier.height(6.dp))
+
+                    if (!hasSystemPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = "Notification permission was denied. Enable it in Android App Settings to receive reminders.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.warning
+                            text = executingWordmark(
+                                "Grant Android notification permission so EXECUTING can deliver scheduled reminders.",
+                                baseColor = colors.textSecondary
+                            ),
+                            style = MaterialTheme.typography.bodySmall
                         )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = { notifController.requestEnable() },
+                            modifier = Modifier.fillMaxWidth().height(44.dp),
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            border = BorderStroke(ExecutingBorders.standard, colors.border)
+                        ) {
+                            Text(
+                                text = "Allow Notification Permission",
+                                color = colors.textPrimary
+                            )
+                        }
                     }
                 }
             }
 
             item {
                 ExecutingCard {
-                    Text("REMINDER CHANNELS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    SettingsSwitchRow("Task Reminders", settings.habitRemindersEnabled) { v ->
+                    Text(
+                        "REMINDER TYPES",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SettingsSwitchRow("Recurring Task Reminders", settings.habitRemindersEnabled) { v ->
                         onUpdateSettings { it.copy(habitRemindersEnabled = v) }
                     }
                     ExecutingHairlineDivider()
-                    SettingsSwitchRow("Planner Block Reminders", settings.plannerRemindersEnabled) { v ->
+                    SettingsSwitchRow("One-Time Task Reminders", settings.plannerRemindersEnabled) { v ->
                         onUpdateSettings { it.copy(plannerRemindersEnabled = v) }
                     }
                     ExecutingHairlineDivider()
@@ -172,221 +213,9 @@ fun NotificationsSettingsScreen(
                             }
                         }
                     }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Reminders use battery-friendly Android scheduling and reschedule automatically after reboot or timezone changes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textTertiary
-                    )
                 }
             }
         }
-    }
-}
-
-@Composable
-fun BackupRestoreScreen(
-    habitCount: Int,
-    logCount: Int,
-    journalCount: Int,
-    onBack: () -> Unit,
-    onCreateBackupJson: suspend () -> String,
-    onCreateCsv: suspend () -> String,
-    onValidateBackup: (String) -> BackupValidationResult,
-    onRestoreBackup: suspend (String) -> Result<BackupPreview>,
-    onClearAllData: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-
-    var statusMsg by remember { mutableStateOf<String?>(null) }
-    var pendingRestoreJson by remember { mutableStateOf<String?>(null) }
-    var pendingPreview by remember { mutableStateOf<BackupPreview?>(null) }
-    var showClearConfirm by remember { mutableStateOf(false) }
-
-    val backupSaver = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                runCatching {
-                    val jsonStr = onCreateBackupJson()
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(jsonStr.toByteArray(Charsets.UTF_8))
-                    }
-                }.onSuccess {
-                    statusMsg = "Full backup saved successfully."
-                }.onFailure {
-                    statusMsg = "Backup export failed: ${it.message}"
-                }
-            }
-        }
-    }
-
-    val csvSaver = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("text/csv")
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                runCatching {
-                    val csv = onCreateCsv()
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(csv.toByteArray(Charsets.UTF_8))
-                    }
-                }.onSuccess {
-                    statusMsg = "CSV exported successfully."
-                }.onFailure {
-                    statusMsg = "CSV export failed: ${it.message}"
-                }
-            }
-        }
-    }
-
-    val backupOpener = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            }.onSuccess { raw ->
-                when (val res = onValidateBackup(raw)) {
-                    is BackupValidationResult.Valid -> {
-                        pendingRestoreJson = raw
-                        pendingPreview = res.preview
-                        statusMsg = null
-                    }
-                    is BackupValidationResult.Invalid -> {
-                        statusMsg = res.reason
-                    }
-                }
-            }.onFailure {
-                statusMsg = "Could not read selected file: ${it.message}"
-            }
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(title = "Backup & Restore", subtitle = "Local data ownership", onBack = onBack)
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                ExecutingCard(elevated = true) {
-                    Text("LOCAL STORAGE INVENTORY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "$habitCount tasks · $logCount logs · $journalCount journal entries",
-                        style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
-                        color = colors.textPrimary
-                    )
-                }
-            }
-
-            if (statusMsg != null) {
-                item {
-                    ExecutingCard(accentBorder = true) {
-                        Text(statusMsg!!, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                    }
-                }
-            }
-
-            item {
-                ExecutingCard {
-                    Text("EXPORT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Button(
-                        onClick = { backupSaver.launch("executing_backup_${System.currentTimeMillis()}.json") },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                    ) { Text("Create Full JSON Backup") }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = { csvSaver.launch("executing_records_${System.currentTimeMillis()}.csv") },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Export Task & Focus CSV", color = colors.textPrimary) }
-                }
-            }
-
-            item {
-                ExecutingCard {
-                    Text("RESTORE FROM BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Backups are verified with SHA-256 checksums and previewed before replacing local records.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = { backupOpener.launch(arrayOf("application/json", "*/*")) },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Select Backup File", color = colors.textPrimary) }
-                }
-            }
-
-            item {
-                ExecutingCard {
-                    Text("DANGER ZONE", style = MaterialTheme.typography.labelSmall, color = colors.danger)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    OutlinedButton(
-                        onClick = { showClearConfirm = true },
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Delete All Local Data", color = colors.danger) }
-                }
-            }
-        }
-    }
-
-    if (pendingPreview != null && pendingRestoreJson != null) {
-        val p = pendingPreview!!
-        ExecutingConfirmDialog(
-            title = "Restore Validated Backup?",
-            message = "Schema v${p.schemaVersion}\n" +
-                "Tasks: ${p.habitCount} · Logs: ${p.habitLogCount}\n" +
-                "Goals: ${p.goalCount} · Priorities: ${p.taskCount}\n" +
-                "Planner Blocks: ${p.blockCount} · Journal: ${p.journalCount}\n" +
-                "Focus Sessions: ${p.focusSessionCount}\n\n" +
-                "This replaces your current local database atomically.",
-            confirmLabel = "Restore Now",
-            isDestructive = true,
-            onConfirm = {
-                val raw = pendingRestoreJson!!
-                pendingPreview = null
-                pendingRestoreJson = null
-                scope.launch {
-                    val res = onRestoreBackup(raw)
-                    statusMsg = if (res.isSuccess) "Backup restored successfully."
-                    else "Restore failed (existing data preserved): ${res.exceptionOrNull()?.message}"
-                }
-            },
-            onDismiss = {
-                pendingPreview = null
-                pendingRestoreJson = null
-            }
-        )
-    }
-
-    if (showClearConfirm) {
-        ExecutingConfirmDialog(
-            title = "Delete All Data?",
-            message = "This permanently removes all tasks, logs, goals, planner blocks, journal entries, and focus history from this device.",
-            confirmLabel = "Delete Everything",
-            isDestructive = true,
-            onConfirm = {
-                onClearAllData()
-                showClearConfirm = false
-                statusMsg = "Workspace cleared."
-            },
-            onDismiss = { showClearConfirm = false }
-        )
     }
 }
 
@@ -397,20 +226,28 @@ fun PrivacySecurityScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val context = LocalContext.current
+    val activity = remember(context) { context.findFragmentActivity() }
+    var lockStatusMessage by remember { mutableStateOf<String?>(null) }
+
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-        ExecutingTopBar(title = "Privacy & Security", subtitle = "Offline-first architecture", onBack = onBack)
+        ExecutingTopBar(title = "Privacy & Security", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ExecutingSpacing.navClearance),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    Text("PRIVACY GUARANTEES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "• No INTERNET permission requested.\n• No accounts, ads, telemetry, or analytics SDKs.\n• Journal entries never appear in notifications.\n• Cloud auto-backup is disabled so your data stays strictly on-device.",
+                        "PRIVACY GUARANTEES",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "• No accounts, ads, third-party tracking, or analytics.\n• Journal entries never appear in notifications.\n• Journal text previews stay hidden outside the journal unless you enable them below.\n• Google Drive cloud backup is user-controlled in Backup & Restore.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -419,21 +256,50 @@ fun PrivacySecurityScreen(
 
             item {
                 ExecutingCard {
-                    SettingsSwitchRow("Require Device Lock on Launch", settings.appLockEnabled) { v ->
-                        onUpdateSettings { it.copy(appLockEnabled = v) }
+                    SettingsSwitchRow(
+                        title = "Require Device Lock on Launch",
+                        checked = settings.appLockEnabled
+                    ) { enable ->
+                        AppLockManager.requestAppLockToggle(
+                            context = context,
+                            activity = activity,
+                            desiredEnabled = enable,
+                            onUpdateSettings = onUpdateSettings,
+                            onStatusMessage = { lockStatusMessage = it }
+                        )
                     }
-                    Text(
-                        text = "Uses Android BiometricPrompt / device PIN to protect UI access.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textTertiary
-                    )
+                    if (lockStatusMessage != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = lockStatusMessage!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.warning
+                        )
+                    }
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
                     SettingsSwitchRow("Hide Details on Home Widgets", settings.hideSensitiveWidgets) { v ->
                         onUpdateSettings { it.copy(hideSensitiveWidgets = v) }
                     }
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    SettingsSwitchRow("Hide Reminder Details on Lockscreen", settings.hideNotificationContent) { v ->
+                    SettingsSwitchRow(
+                        title = "Hide Reminder Details on Lockscreen",
+                        checked = settings.hideNotificationContent
+                    ) { v ->
                         onUpdateSettings { it.copy(hideNotificationContent = v) }
+                    }
+                    ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    SettingsSwitchRow(
+                        title = "Show Journal Previews",
+                        checked = settings.showJournalPreviews && !settings.appLockEnabled,
+                        subtitle = if (settings.appLockEnabled) {
+                            "Disabled automatically while App Lock is enabled"
+                        } else {
+                            "Allow short entry previews on calendar, timeline, and widgets"
+                        }
+                    ) { v ->
+                        if (!settings.appLockEnabled) {
+                            onUpdateSettings { it.copy(showJournalPreviews = v) }
+                        }
                     }
                 }
             }
@@ -441,76 +307,250 @@ fun PrivacySecurityScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private data class AboutLinkItem(
+    @DrawableRes val iconRes: Int,
+    val contentDescription: String,
+    val url: String
+)
+
+private val aboutLinks = listOf(
+    AboutLinkItem(
+        iconRes = R.drawable.ic_brand_telegram,
+        contentDescription = "Telegram",
+        url = "https://t.me/evorezlabs"
+    ),
+    AboutLinkItem(
+        iconRes = R.drawable.ic_brand_website,
+        contentDescription = "Website",
+        url = "https://evorez.in"
+    )
+)
+
 @Composable
 fun AboutScreen(
     onBack: () -> Unit,
     onOpenLicenses: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val haptics = LocalExecutingHaptics.current
     val context = LocalContext.current
+    val density = LocalDensity.current
+    val bottomClearance = LocalExecutingBottomClearance.current
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+    val heroProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val linkProgress = remember { List(aboutLinks.size) { Animatable(if (reducedMotion) 1f else 0f) } }
+    val ideasProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
+
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            heroProgress.snapTo(1f)
+            linkProgress.forEach { it.snapTo(1f) }
+            ideasProgress.snapTo(1f)
+        } else {
+            launch {
+                heroProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 360,
+                        easing = ExecutingMotion.StandardEasing
+                    )
+                )
+            }
+            linkProgress.forEachIndexed { index, anim ->
+                launch {
+                    delay(120L + index * 80L)
+                    anim.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.62f,
+                            stiffness = 420f
+                        )
+                    )
+                }
+            }
+            launch {
+                delay(260L)
+                ideasProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = 280,
+                        easing = ExecutingMotion.StandardEasing
+                    )
+                )
+            }
+        }
+    }
+
+    val shouldAnimateGlow = `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive(
+        reduceMotion = reducedMotion
+    )
+    val glowPulse = if (!shouldAnimateGlow) {
+        0.4f
+    } else {
+        val infiniteTransition = rememberInfiniteTransition(label = "aboutAvatarGlow")
+        val pulse by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "aboutGlowPulse"
+        )
+        pulse
+    }
+
+    val slideOffsetPx = with(density) { 18.dp.toPx() }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+    ) {
         ExecutingTopBar(title = "About", onBack = onBack)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ExecutingSpacing.navClearance),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            contentPadding = PaddingValues(
+                start = ExecutingSpacing.md,
+                end = ExecutingSpacing.md,
+                top = ExecutingSpacing.md,
+                bottom = bottomClearance
+            ),
+            verticalArrangement = Arrangement.spacedBy(ExecutingSpacing.lg)
         ) {
-            item {
-                ExecutingCard(elevated = true, customPadding = PaddingValues(24.dp)) {
+            item(key = "about_hero") {
+                val heroVal = heroProgress.value
+                ExecutingCard(
+                    elevated = true,
+                    customPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
+                    modifier = Modifier.graphicsLayer {
+                        alpha = heroVal.coerceIn(0f, 1f)
+                        translationY = (1f - heroVal) * slideOffsetPx
+                    }
+                ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.evorez_profile),
-                            contentDescription = "EVOREZ profile",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(92.dp)
-                                .clip(CircleShape)
-                                .border(ExecutingBorders.focused, colors.accentBorder, CircleShape)
-                        )
+                        Box(
+                            modifier = Modifier.size(116.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val maxRadius = size.minDimension / 2f
+                                val glowAlpha = 0.14f + 0.12f * glowPulse
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            colors.accent.copy(alpha = glowAlpha),
+                                            colors.accent.copy(alpha = glowAlpha * 0.35f),
+                                            Color.Transparent
+                                        ),
+                                        radius = maxRadius
+                                    ),
+                                    radius = maxRadius
+                                )
+                                val ringRadius = 47.dp.toPx() + 2.5.dp.toPx() * glowPulse
+                                drawCircle(
+                                    color = colors.accent.copy(alpha = 0.22f + 0.18f * glowPulse),
+                                    radius = ringRadius,
+                                    style = Stroke(width = 1.5.dp.toPx())
+                                )
+                            }
+                            Image(
+                                painter = painterResource(R.drawable.evorez_profile),
+                                contentDescription = "EVOREZ avatar",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(88.dp)
+                                    .clip(CircleShape)
+                                    .border(ExecutingBorders.focused, colors.accentBorder, CircleShape)
+                            )
+                        }
 
                         Text(
                             text = "EVOREZ",
                             style = MaterialTheme.typography.headlineMedium.copy(
-                                fontFamily = ExecutingFonts.SourceSerif4Family,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.6.sp
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 1.8.sp
                             ),
                             color = colors.textPrimary
                         )
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AboutLinkPill("GitHub · @evorez") {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/evorez")))
-                            }
-                            AboutLinkPill("Telegram · @evorez") {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/evorez")))
-                            }
-                            AboutLinkPill("Website · evorez.in") {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://evorez.in")))
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(4.dp))
                         Surface(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             color = colors.surfaceRecessed,
-                            border = androidx.compose.foundation.BorderStroke(ExecutingBorders.hairline, colors.borderSubtle)
+                            border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle)
                         ) {
                             Text(
                                 text = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                 color = colors.textSecondary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item(key = "about_links") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    aboutLinks.forEachIndexed { index, item ->
+                        AboutClayIconButton(
+                            iconRes = item.iconRes,
+                            contentDescription = item.contentDescription,
+                            entranceProgress = linkProgress[index].value,
+                            onClick = {
+                                haptics.buttonPress()
+                                openExternalUrl(context, item.url)
+                            }
+                        )
+                    }
+                }
+            }
+
+            item(key = "about_ideas") {
+                val ideasVal = ideasProgress.value
+                ExecutingCard(
+                    elevated = true,
+                    customPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                    modifier = Modifier.graphicsLayer {
+                        alpha = ideasVal.coerceIn(0f, 1f)
+                        translationY = (1f - ideasVal) * (slideOffsetPx * 0.7f)
+                    },
+                    onClick = {
+                        haptics.buttonPress()
+                        openExternalUrl(context, "https://t.me/evorezlabs")
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Any new ideas? \uD83D\uDCA1",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.textPrimary
+                        )
+
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = colors.accentSoft,
+                            border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
+                        ) {
+                            Text(
+                                text = "DM me",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.accent,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
                     }
@@ -521,24 +561,138 @@ fun AboutScreen(
 }
 
 @Composable
-private fun AboutLinkPill(label: String, onClick: () -> Unit) {
+private fun AboutClayIconButton(
+    @DrawableRes iconRes: Int,
+    contentDescription: String,
+    entranceProgress: Float,
+    onClick: () -> Unit
+) {
     val colors = ExecutingTheme.colors
-    Surface(
+    val resolved = ExecutingTheme.resolved
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val lite = resolved.liteMode
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 0.90f else 1f,
+        animationSpec = if (reducedMotion) snap() else spring(
+            dampingRatio = 0.58f,
+            stiffness = 520f
+        ),
+        label = "aboutClayBtnScale"
+    )
+    val pressSinkDp by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) 2.5f else 0f,
+        animationSpec = if (reducedMotion) snap() else spring(
+            dampingRatio = 0.58f,
+            stiffness = 520f
+        ),
+        label = "aboutClayBtnSink"
+    )
+
+    val popScale = 0.70f + 0.30f * entranceProgress
+    val totalScale = popScale * pressScale
+
+    val shadowElev = if (!lite && resolved.shadowsEnabled) 10.dp else 0.dp
+    val shadowColor = if (colors.isDark) {
+        Color.Black.copy(alpha = 0.48f)
+    } else {
+        colors.accent.copy(alpha = 0.20f)
+    }
+
+    val fillBrush = if (lite) {
+        Brush.verticalGradient(listOf(colors.surfaceElevated, colors.surfaceElevated))
+    } else {
+        Brush.verticalGradient(listOf(colors.surfaceElevated, colors.surface))
+    }
+    val rimBrush = if (lite) {
+        Brush.verticalGradient(listOf(colors.border, colors.border))
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                if (colors.isDark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.96f),
+                colors.border.copy(alpha = 0.65f)
+            )
+        )
+    }
+
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(ExecutingRadii.pill))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(ExecutingRadii.pill),
-        color = colors.accentSoft,
-        border = androidx.compose.foundation.BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
+            .size(58.dp)
+            .graphicsLayer {
+                alpha = entranceProgress.coerceIn(0f, 1f)
+                scaleX = totalScale
+                scaleY = totalScale
+                translationY = pressSinkDp.dp.toPx()
+            }
+            .outwardGlassShadow(
+                cornerRadius = 999.dp,
+                elevation = shadowElev,
+                shadowColor = shadowColor
+            )
+            .clip(CircleShape)
+            .background(fillBrush)
+            .then(
+                if (!lite) {
+                    Modifier.drawBehind {
+                        drawCircle(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.90f),
+                                    Color.Transparent
+                                ),
+                                startY = 0f,
+                                endY = size.height * 0.48f
+                            )
+                        )
+                        drawCircle(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    colors.border.copy(alpha = if (colors.isDark) 0.30f else 0.42f)
+                                ),
+                                startY = size.height * 0.62f,
+                                endY = size.height
+                            )
+                        )
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .border(width = 1.2.dp, brush = rimBrush, shape = CircleShape)
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = colors.accent,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+        Icon(
+            painter = painterResource(id = iconRes),
+            contentDescription = null,
+            tint = colors.textPrimary,
+            modifier = Modifier.size(24.dp)
         )
     }
 }
+
+private fun openExternalUrl(context: Context, url: String) {
+    runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            if (context.findActivity() == null) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
+        context.startActivity(intent)
+    }
+}
+
+private fun Context.findActivity(): Activity? = findHostActivity()
 
 @Composable
 fun LicensesScreen(onBack: () -> Unit) {
@@ -547,7 +701,7 @@ fun LicensesScreen(onBack: () -> Unit) {
         ExecutingTopBar(title = "Licenses", onBack = onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = ExecutingSpacing.navClearance)
         ) {
             item {
                 ExecutingCard {
@@ -558,7 +712,4 @@ fun LicensesScreen(onBack: () -> Unit) {
     }
 }
 
-private fun fmtTime(minutes: Int): String {
-    val safe = minutes.coerceIn(0, 1439)
-    return "%02d:%02d".format(safe / 60, safe % 60)
-}
+private fun fmtTime(minutes: Int): String = formatTime12Hour(minutes)

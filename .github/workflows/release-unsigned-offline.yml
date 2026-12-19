@@ -1,0 +1,432 @@
+name: Build Official Unsigned Release APK (Offline Signing)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_unsigned_release:
+        description: "Confirm building unsigned R8 release APK (in.evorez.executing v1.0.0.1) for offline signing"
+        required: true
+        default: "yes"
+        type: string
+  push:
+    branches:
+      - "arena/**"
+    paths:
+      - ".github/workflows/release-unsigned-offline.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build_unsigned_release:
+    if: github.event_name != 'workflow_dispatch' || inputs.confirm_unsigned_release == 'yes'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: write
+
+    steps:
+      - name: Checkout repository (no credential persistence)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Ensure No Signing Environment Variables Are Set
+        run: |
+          for v in EXECUTING_RELEASE_STORE_FILE EXECUTING_RELEASE_STORE_PASSWORD EXECUTING_RELEASE_KEY_ALIAS EXECUTING_RELEASE_KEY_PASSWORD EXECUTING_QA_STORE_FILE EXECUTING_DEBUG_STORE_FILE; do
+            if [ -n "${!v:-}" ]; then
+              echo "SECURITY GATE FAILED: Unexpected signing variable $v is set."
+              exit 1
+            fi
+          done
+          echo "Verified clean unsigned environment (no signing secrets or keystores accessed)."
+
+      - name: Assemble R8-Optimized Unsigned Official Release APK
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_unsigned_release.log
+
+      - name: Stage, Zipalign Check, and Validate Official Unsigned Release APK
+        id: validate_apk
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+
+          RAW_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$RAW_APK" ]; then
+            echo "ERROR: Expected unsigned release APK missing at $RAW_APK"
+            ls -la app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          if [ -f "app/build/outputs/apk/release/app-release.apk" ]; then
+            echo "SECURITY GATE FAILED: Unexpected signed app-release.apk generated."
+            exit 1
+          fi
+
+          STAGE_DIR="$RUNNER_TEMP/offline-release-bundle"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR"
+          OUT_APK="$STAGE_DIR/Executing-1.0.0.1-release-unsigned.apk"
+          cp "$RAW_APK" "$OUT_APK"
+
+          # Check zipalign; align only if needed before generating final SHA-256
+          ZIPALIGN_WAS_NEEDED="false"
+          if ! "$BUILD_TOOLS_DIR/zipalign" -c -v -p 4 "$OUT_APK" > "$RUNNER_TEMP/zipalign_initial.txt" 2>&1; then
+            ZIPALIGN_WAS_NEEDED="true"
+            "$BUILD_TOOLS_DIR/zipalign" -f -p 4 "$OUT_APK" "$OUT_APK.aligned"
+            mv "$OUT_APK.aligned" "$OUT_APK"
+          fi
+          "$BUILD_TOOLS_DIR/zipalign" -c -v -p 4 "$OUT_APK" > "$RUNNER_TEMP/zipalign_final.txt" 2>&1
+          echo "Zipalign verified (re-aligned=$ZIPALIGN_WAS_NEEDED)"
+
+          # Archive integrity check
+          unzip -tq "$OUT_APK" > "$RUNNER_TEMP/unzip_integrity.txt"
+          echo "Archive integrity verified: $(cat "$RUNNER_TEMP/unzip_integrity.txt")"
+
+          # Unsigned status verification (apksigner verify must reject; META-INF checked in Python)
+          if "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$OUT_APK" > "$RUNNER_TEMP/apksigner_check.txt" 2>&1; then
+            echo "SECURITY GATE FAILED: APK unexpectedly passed signature verification."
+            exit 1
+          fi
+
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$OUT_APK" > "$RUNNER_TEMP/badging.txt"
+          "$BUILD_TOOLS_DIR/aapt2" dump xmltree "$OUT_APK" --file AndroidManifest.xml > "$RUNNER_TEMP/manifest_xmltree.txt"
+
+          # Immutable SHA-256 checksum generated now; APK untouched hereafter
+          (cd "$STAGE_DIR" && sha256sum "Executing-1.0.0.1-release-unsigned.apk" > SHA256SUMS.txt)
+
+          STAGE_DIR="$STAGE_DIR" \
+          OUT_APK="$OUT_APK" \
+          ZIPALIGN_WAS_NEEDED="$ZIPALIGN_WAS_NEEDED" \
+          python3 -c '
+          import os, re, traceback, zipfile
+
+          e = os.environ
+          rt = e["RUNNER_TEMP"]
+          stage_dir = e["STAGE_DIR"]
+          out_apk = e["OUT_APK"]
+
+          try:
+              # 1. Confirm no JAR signature entries in META-INF
+              with zipfile.ZipFile(out_apk, "r") as zf:
+                  sig_files = [n for n in zf.namelist() if re.match(r"^META-INF/.*\.(RSA|DSA|EC|SF)$", n, re.IGNORECASE)]
+                  if sig_files:
+                      raise SystemExit(f"SECURITY GATE FAILED: signature entries present: {sig_files}")
+
+              apksigner_out = open(os.path.join(rt, "apksigner_check.txt"), encoding="utf-8", errors="ignore").read().strip()
+              badging = open(os.path.join(rt, "badging.txt"), encoding="utf-8", errors="ignore").read()
+              xmltree = open(os.path.join(rt, "manifest_xmltree.txt"), encoding="utf-8", errors="ignore").read()
+              zip_tail = "\n".join(open(os.path.join(rt, "zipalign_final.txt"), encoding="utf-8", errors="ignore").read().splitlines()[-3:])
+              unzip_msg = open(os.path.join(rt, "unzip_integrity.txt"), encoding="utf-8", errors="ignore").read().strip()
+
+              def first_line(prefix):
+                  for ln in badging.splitlines():
+                      if ln.startswith(prefix):
+                          return ln
+                  return ""
+
+              pkg_line = first_line("package:")
+              sdk_line = first_line("sdkVersion:") or first_line("minSdkVersion:")
+              tsdk_line = first_line("targetSdkVersion:")
+              lbl_line = first_line("application-label:")
+              app_line = first_line("application:")
+              perms = [ln for ln in badging.splitlines() if ln.startswith("uses-permission:")]
+
+              assert f"name={chr(39)}in.evorez.executing{chr(39)}" in pkg_line, f"Unexpected package: {pkg_line}"
+              assert f"versionCode={chr(39)}17{chr(39)}" in pkg_line, f"Unexpected versionCode: {pkg_line}"
+              assert f"versionName={chr(39)}1.0.0.1{chr(39)}" in pkg_line, f"Unexpected versionName: {pkg_line}"
+              assert f"{chr(39)}26{chr(39)}" in sdk_line, f"Unexpected minSdk: {sdk_line}"
+              for ln in badging.splitlines():
+                  if ln.startswith("application-debuggable"):
+                      raise SystemExit("SECURITY GATE FAILED: application-debuggable present!")
+
+              # Extract receiver names from xmltree cleanly
+              receivers = []
+              in_receiver = False
+              rec_indent = 0
+              for ln in xmltree.splitlines():
+                  m_elem = re.match(r"^(\s*)E:\s+(\S+)", ln)
+                  if m_elem:
+                      indent = len(m_elem.group(1))
+                      tag = m_elem.group(2)
+                      if tag == "receiver":
+                          in_receiver = True
+                          rec_indent = indent
+                      elif in_receiver and indent <= rec_indent:
+                          in_receiver = False
+                      continue
+                  if in_receiver and "android:name" in ln:
+                      m_raw = re.search(r"Raw:\s+\"([^\"]+)\"", ln)
+                      if m_raw and m_raw.group(1) not in receivers:
+                          receivers.append(m_raw.group(1))
+
+              mapping_file = "app/build/outputs/mapping/release/mapping.txt"
+              resources_file = "app/build/outputs/mapping/release/resources.txt"
+              if not os.path.exists(mapping_file) or os.path.getsize(mapping_file) == 0:
+                  raise SystemExit("ERROR: R8 mapping.txt missing or empty!")
+              mapping_bytes = os.path.getsize(mapping_file)
+              res_bytes = os.path.getsize(resources_file) if os.path.exists(resources_file) else 0
+
+              glog = open("gradle_unsigned_release.log", encoding="utf-8", errors="ignore").read() if os.path.exists("gradle_unsigned_release.log") else ""
+              r8_count = len(re.findall(r"> Task :app:minifyReleaseWithR8", glog))
+              shrink_count = len(re.findall(r"> Task :app:(shrinkReleaseRes|optimizeReleaseResources)", glog))
+              assert r8_count >= 1, "R8 task did not run!"
+              assert shrink_count >= 1, "Resource shrinking task did not run!"
+
+              apk_bytes = os.path.getsize(out_apk)
+              sha_txt = open(os.path.join(stage_dir, "SHA256SUMS.txt"), encoding="utf-8").read().strip()
+              apk_sha256 = sha_txt.split()[0]
+              diff_bytes = apk_bytes - 7156602
+
+              g_sha = e.get("GITHUB_SHA", "")
+              g_run = e.get("GITHUB_RUN_ID", "")
+              z_re = e.get("ZIPALIGN_WAS_NEEDED", "")
+              rec_csv = ", ".join(receivers)
+
+              meta_lines = [
+                  "EXECUTING BY EVOREZ — Official Release APK Metadata (Unsigned for Offline Signing)",
+                  f"Commit SHA: {g_sha}",
+                  f"GitHub Run ID: {g_run}",
+                  "Filename: Executing-1.0.0.1-release-unsigned.apk",
+                  f"Size Bytes: {apk_bytes}",
+                  f"SHA-256: {apk_sha256}",
+                  f"Package Badging: {pkg_line}",
+                  f"Min SDK: {sdk_line}",
+                  f"Target SDK: {tsdk_line}",
+                  f"App Label: {lbl_line}",
+                  f"App Entry: {app_line}",
+                  "Debuggable: false",
+                  f"Unsigned Check (apksigner verify): {apksigner_out}",
+                  f"Archive Integrity: {unzip_msg}",
+                  f"Zipalign: re_aligned={z_re} | {zip_tail}",
+                  f"R8 Mapping Bytes (excluded from artifact): {mapping_bytes} (task_count={r8_count})",
+                  f"Resource Shrinking: resources_log_bytes={res_bytes} (task_count={shrink_count})",
+                  f"Manifest Receivers ({len(receivers)}): {rec_csv}",
+                  "Permissions:",
+                  *perms,
+                  "",
+                  "Offline Signing Steps (Termux / Local Android SDK build-tools):",
+                  "1. Verify checksum: sha256sum -c SHA256SUMS.txt",
+                  "2. Sign with owner keystore:",
+                  "   apksigner sign --ks <your-release.jks> --ks-key-alias <alias> --out Executing-1.0.0.1-release-signed.apk Executing-1.0.0.1-release-unsigned.apk",
+                  "3. Verify signature:",
+                  "   apksigner verify --verbose --print-certs Executing-1.0.0.1-release-signed.apk",
+              ]
+              with open(os.path.join(stage_dir, "APK-METADATA.txt"), "w", encoding="utf-8") as fh:
+                  fh.write("\n".join(meta_lines) + "\n")
+
+              with open(e["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+                  fh.write(f"apk_bytes={apk_bytes}\n")
+                  fh.write(f"apk_sha256={apk_sha256}\n")
+                  fh.write(f"prev_diff_bytes={diff_bytes}\n")
+                  fh.write(f"mapping_bytes={mapping_bytes}\n")
+                  fh.write(f"resources_log_bytes={res_bytes}\n")
+                  fh.write(f"receiver_count={len(receivers)}\n")
+                  fh.write(f"zipalign_realigned={z_re}\n")
+                  fh.write(f"r8_task_ran={r8_count}\n")
+                  fh.write(f"shrink_task_ran={shrink_count}\n")
+              print("Validation passed:", apk_bytes, "bytes, sha256=", apk_sha256, "receivers=", len(receivers))
+          except BaseException as exc:
+              tb = traceback.format_exc()
+              bad_preview = open(os.path.join(rt, "badging.txt"), encoding="utf-8", errors="ignore").read()[:1200] if os.path.exists(os.path.join(rt, "badging.txt")) else "no badging"
+              map_dir = str(os.listdir("app/build/outputs/mapping/release")) if os.path.isdir("app/build/outputs/mapping/release") else "no mapping/release dir"
+              err_msg = f"EXC: {exc}\nTRACEBACK:\n{tb}\nMAPPING_DIR: {map_dir}\nBADGING:\n{bad_preview}\n"
+              with open(os.path.join(rt, "validation_error.txt"), "w", encoding="utf-8") as fh:
+                  fh.write(err_msg)
+              print(err_msg)
+              raise
+          '
+
+      - name: Evaluate Secure Artifact Delivery Policy (Public vs Private Repository)
+        id: delivery_gate
+        env:
+          OWNER_AGE_RECIPIENT: ${{ secrets.OWNER_AGE_RECIPIENT || '' }}
+          OWNER_GPG_PUBLIC_KEY: ${{ secrets.OWNER_GPG_PUBLIC_KEY || '' }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          set -euo pipefail
+          STAGE_DIR="$RUNNER_TEMP/offline-release-bundle"
+          DELIVERY_DIR="$RUNNER_TEMP/offline-release-upload"
+          rm -rf "$DELIVERY_DIR"
+          mkdir -p "$DELIVERY_DIR"
+
+          if [ "$IS_PRIVATE" = "true" ]; then
+            cp "$STAGE_DIR/Executing-1.0.0.1-release-unsigned.apk" "$DELIVERY_DIR/"
+            cp "$STAGE_DIR/SHA256SUMS.txt" "$DELIVERY_DIR/"
+            cp "$STAGE_DIR/APK-METADATA.txt" "$DELIVERY_DIR/"
+            echo "allow_upload=true" >> "$GITHUB_OUTPUT"
+            echo "mode=private-repo-direct" >> "$GITHUB_OUTPUT"
+          elif [ -n "$OWNER_AGE_RECIPIENT" ]; then
+            mkdir -p "$RUNNER_TEMP/age-bin"
+            curl -fsSL "https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-amd64.tar.gz" -o "$RUNNER_TEMP/age.tar.gz"
+            echo "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd  $RUNNER_TEMP/age.tar.gz" | sha256sum -c -
+            tar -xzf "$RUNNER_TEMP/age.tar.gz" -C "$RUNNER_TEMP/age-bin"
+            AGE_BIN="$RUNNER_TEMP/age-bin/age/age"
+            "$AGE_BIN" --version
+
+            RECIP_FILE="$RUNNER_TEMP/age_recipient.txt"
+            rm -f "$RECIP_FILE"
+            RECIP_PATH="$RECIP_FILE" python3 -c '
+          import os, re
+          raw = os.environ.get("OWNER_AGE_RECIPIENT", "")
+          m = re.search(r"age1[0-9a-z]{50,}", raw.strip())
+          if not m:
+              raise SystemExit("DELIVERY GATE ERROR: OWNER_AGE_RECIPIENT does not contain a valid age1... public recipient.")
+          p = os.environ["RECIP_PATH"]
+          with open(p, "w", encoding="utf-8") as fh:
+              fh.write(m.group(0) + "\n")
+          os.chmod(p, 0o600)
+          ' 2> "$RUNNER_TEMP/delivery_error.txt" || {
+              cat "$RUNNER_TEMP/delivery_error.txt"
+              exit 1
+            }
+
+            if ! (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.1-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
+              "$AGE_BIN" -R "$RECIP_FILE" -o "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.age" 2> "$RUNNER_TEMP/age_err.txt"; then
+              sed -E 's/age1[0-9a-z]+/[REDACTED_RECIPIENT]/g' "$RUNNER_TEMP/age_err.txt" > "$RUNNER_TEMP/delivery_error.txt"
+              cat "$RUNNER_TEMP/delivery_error.txt"
+              rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt"
+              exit 1
+            fi
+            rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt" "$RUNNER_TEMP/age.tar.gz"
+            test -s "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.age"
+            cp "$STAGE_DIR/SHA256SUMS.txt" "$DELIVERY_DIR/"
+            cp "$STAGE_DIR/APK-METADATA.txt" "$DELIVERY_DIR/"
+            echo "allow_upload=true" >> "$GITHUB_OUTPUT"
+            echo "mode=public-repo-age-encrypted" >> "$GITHUB_OUTPUT"
+          elif [ -n "$OWNER_GPG_PUBLIC_KEY" ]; then
+            GPG_HOME="$RUNNER_TEMP/gpg-recipient"
+            rm -rf "$GPG_HOME" && mkdir -p "$GPG_HOME" && chmod 700 "$GPG_HOME"
+            printf '%s\n' "$OWNER_GPG_PUBLIC_KEY" | gpg --homedir "$GPG_HOME" --batch --import
+            FPR=$(gpg --homedir "$GPG_HOME" --with-colons --list-keys | awk -F: '/^fpr:/ {print $10; exit}')
+            (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.1-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
+              gpg --homedir "$GPG_HOME" --batch --yes --trust-model always --encrypt --recipient "$FPR" \
+              -o "$DELIVERY_DIR/Executing-1.0.0.1-release-unsigned.tar.gpg"
+            rm -rf "$GPG_HOME"
+            cp "$STAGE_DIR/SHA256SUMS.txt" "$DELIVERY_DIR/"
+            cp "$STAGE_DIR/APK-METADATA.txt" "$DELIVERY_DIR/"
+            echo "allow_upload=true" >> "$GITHUB_OUTPUT"
+            echo "mode=public-repo-gpg-encrypted" >> "$GITHUB_OUTPUT"
+          else
+            echo "PUBLIC REPO SECURITY GATE: Repository is public and no owner-controlled recipient public key (OWNER_AGE_RECIPIENT or OWNER_GPG_PUBLIC_KEY) is configured."
+            echo "Skipping unencrypted production-package APK artifact upload to avoid public exposure."
+            echo "allow_upload=false" >> "$GITHUB_OUTPUT"
+            echo "mode=blocked-public-repo-no-recipient-key" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload Release Artifact (Private Repo or Owner-Encrypted Bundle Only)
+        if: steps.delivery_gate.outputs.allow_upload == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: executing-1.0.0.1-release-unsigned
+          path: ${{ runner.temp }}/offline-release-upload/*
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Publish Offline Release Validation Report & Check Run
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          V_APK_BYTES: ${{ steps.validate_apk.outputs.apk_bytes }}
+          V_PREV_DIFF: ${{ steps.validate_apk.outputs.prev_diff_bytes }}
+          V_MAPPING_BYTES: ${{ steps.validate_apk.outputs.mapping_bytes }}
+          V_RES_BYTES: ${{ steps.validate_apk.outputs.resources_log_bytes }}
+          V_MODE: ${{ steps.delivery_gate.outputs.mode }}
+          V_ALLOW_UPLOAD: ${{ steps.delivery_gate.outputs.allow_upload }}
+        run: |
+          python3 -c '
+          import json, os, urllib.request
+
+          e = os.environ
+          rt = e["RUNNER_TEMP"]
+          meta_path = os.path.join(rt, "offline-release-bundle", "APK-METADATA.txt")
+          err_path = os.path.join(rt, "validation_error.txt")
+          deliv_err_path = os.path.join(rt, "delivery_error.txt")
+          sha_path = os.path.join(rt, "offline-release-bundle", "SHA256SUMS.txt")
+          zip_path = os.path.join(rt, "zipalign_final.txt")
+          meta = open(meta_path, encoding="utf-8").read().strip() if os.path.exists(meta_path) else (open(err_path, encoding="utf-8").read().strip() if os.path.exists(err_path) else "metadata unavailable")
+          if os.path.exists(deliv_err_path):
+              meta += "\n\nDELIVERY_ERROR:\n" + open(deliv_err_path, encoding="utf-8").read().strip()
+          upload_dir = os.path.join(rt, "offline-release-upload")
+          uploaded_files = sorted(f"{fn} ({os.path.getsize(os.path.join(upload_dir, fn))} B)" for fn in os.listdir(upload_dir)) if os.path.isdir(upload_dir) else []
+          sha = open(sha_path, encoding="utf-8").read().strip() if os.path.exists(sha_path) else "sha unavailable"
+          zip_tail = "\n".join(open(zip_path, encoding="utf-8", errors="ignore").read().splitlines()[-5:]) if os.path.exists(zip_path) else "unavailable"
+
+          apk_bytes = e.get("V_APK_BYTES", "")
+          prev_diff = e.get("V_PREV_DIFF", "")
+          mapping_bytes = e.get("V_MAPPING_BYTES", "")
+          res_bytes = e.get("V_RES_BYTES", "")
+          mode = e.get("V_MODE", "")
+          allow_upload = e.get("V_ALLOW_UPLOAD", "")
+
+          log_tail = ""
+          if os.path.exists("gradle_unsigned_release.log"):
+              log_tail = "\n".join(open("gradle_unsigned_release.log", encoding="utf-8", errors="ignore").read().splitlines()[-80:])
+
+          run_num = e.get("GITHUB_RUN_NUMBER", "?")
+          repo = e["GITHUB_REPOSITORY"]
+          gh_tok = e["GH_TOKEN"]
+          apk_label = apk_bytes or "?"
+
+          summary = (
+              f"### Official Unsigned Release APK Validation (Run #{run_num})\n"
+              f"- Delivery Gate Mode: `{mode}` (`allow_upload={allow_upload}`)\n"
+              f"- Staged Upload Files: `{uploaded_files}`\n"
+              f"- APK Size: **{apk_bytes} bytes** (diff vs 7,156,602 B: `{prev_diff}` bytes)\n"
+              f"- R8 Mapping (`mapping.txt`, excluded from artifact): **{mapping_bytes} bytes**\n"
+              f"- Resource Shrinking Log (`resources.txt`): **{res_bytes} bytes**\n"
+              f"- SHA-256:\n```\n{sha}\n```\n"
+              f"- Zipalign Check Tail:\n```\n{zip_tail}\n```\n"
+              f"- Full APK Metadata:\n```\n{meta}\n```\n"
+          )
+          print(summary)
+          with open(e["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
+
+          body = {
+              "name": "Offline-Release-Validation",
+              "head_sha": e.get("PR_HEAD_SHA") or e["GITHUB_SHA"],
+              "status": "completed",
+              "conclusion": "success" if (apk_bytes and mode) else "failure",
+              "output": {
+                  "title": f"Unsigned Release APK {apk_label} B | Delivery={mode}",
+                  "summary": summary[:60000],
+                  "text": (log_tail or "no gradle log")[:60000]
+              }
+          }
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/check-runs",
+              data=json.dumps(body).encode("utf-8"),
+              headers={
+                  "Authorization": f"Bearer {gh_tok}",
+                  "Accept": "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "Content-Type": "application/json"
+              },
+              method="POST"
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print("CheckRun status:", resp.status)
+          except Exception as exc:
+              err_body = exc.read().decode("utf-8", errors="ignore") if hasattr(exc, "read") else str(exc)
+              print(f"::warning::CheckRun post failed: {exc} {err_body}")
+          '

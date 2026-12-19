@@ -28,15 +28,20 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.SectionHeader
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.formatFriendlyDateWithDay
 import `in`.evorez.executing.ui.theme.ExecutingRadii
-import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 
@@ -49,12 +54,14 @@ fun DailyDebriefScreen(
     onSaveDebrief: (String, String, String, String, String, Int?, () -> Unit) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val today = remember { LocalDate.now() }
-    val todayIso = remember { today.toString() }
+    val today = rememberCurrentLocalDate()
+    val todayIso = remember(today) { today.toString() }
 
-    val scheduled = remember(habits, today) { habits.filter { HabitScheduleEngine.isScheduledOn(it, today) } }
-    val logsToday = remember(logs, todayIso) { logs.filter { it.dateIso == todayIso }.associateBy { it.habitId } }
-    val completed = scheduled.count { logsToday[it.id]?.state == HabitDayState.COMPLETED }
+    val todaySummary = remember(habits, logs, today) {
+        AnalyticsCalculator.completionSummaryForRange(habits, logs, today, today, today)
+    }
+    val completed = todaySummary.completedCount
+    val scheduledCount = todaySummary.scheduledCount
 
     var wentWell by remember { mutableStateOf("") }
     var struggled by remember { mutableStateOf("") }
@@ -64,27 +71,39 @@ fun DailyDebriefScreen(
 
     val pastDebriefs = remember(entries) { entries.filter { it.isDailyDebrief } }
 
+    val bottomClearance = LocalExecutingBottomClearance.current
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
             title = "Daily Debrief",
-            subtitle = "Evening close · $todayIso",
+            subtitle = "Evening close · ${formatFriendlyDateWithDay(today, today)}",
             onBack = onBack
         )
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
+                val phase4Actions = LocalPhase4Actions.current
                 ExecutingCard(elevated = true) {
                     Text("TODAY'S ACTUAL EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "$completed of ${scheduled.size} scheduled tasks completed",
+                        text = "$completed of $scheduledCount scheduled tasks completed",
                         style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                         color = colors.textPrimary
                     )
+                    if (phase4Actions != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { phase4Actions.openDayClosing() },
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Open Day Closing & Tomorrow Top 3", color = colors.accent)
+                        }
+                    }
                 }
             }
 
@@ -125,8 +144,8 @@ fun DailyDebriefScreen(
                         )
                         Text("EVENING MOOD (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            (1..5).forEach { m ->
-                                ExecutingPillChip("$m / 5", mood == m, { mood = if (mood == m) null else m })
+                            MoodEmojis.entries.forEach { (m, emoji) ->
+                                ExecutingPillChip(emoji, mood == m, { mood = if (mood == m) null else m })
                             }
                         }
                         Spacer(modifier = Modifier.height(4.dp))

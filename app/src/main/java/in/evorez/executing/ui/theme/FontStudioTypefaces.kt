@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.R
 import `in`.evorez.executing.domain.model.FontChoice
+import `in`.evorez.executing.domain.model.JournalFontStyle
 
 @OptIn(ExperimentalTextApi::class)
 object ExecutingFonts {
@@ -104,6 +105,13 @@ object ExecutingFonts {
         FontChoice.TERMINAL -> IbmPlexMonoFamily
         FontChoice.NEO -> ManropeFamily
     }
+
+    fun resolveJournal(style: JournalFontStyle, appFontChoice: FontChoice): FontFamily = when (style) {
+        JournalFontStyle.DEFAULT -> resolve(appFontChoice)
+        JournalFontStyle.SERIF -> SourceSerif4Family
+        JournalFontStyle.MONO -> IbmPlexMonoFamily
+        JournalFontStyle.HANDWRITING -> PatrickHandFamily
+    }
 }
 
 fun buildExecutingTypography(
@@ -114,7 +122,7 @@ fun buildExecutingTypography(
 ): Typography {
     val s = scaleMultiplier.coerceIn(0.85f, 1.25f)
     val bodyFamily = if (headingOnlyCustomFont) ExecutingFonts.InterFamily else ExecutingFonts.resolve(bodyChoice)
-    val headFamily = ExecutingFonts.resolve(if (headingOnlyCustomFont) headingChoice else bodyChoice)
+    val headFamily = if (headingOnlyCustomFont) ExecutingFonts.resolve(headingChoice) else ExecutingFonts.resolve(bodyChoice)
     val isMonoBody = bodyFamily == ExecutingFonts.IbmPlexMonoFamily
 
     fun spScaled(base: Float) = (base * s).sp
@@ -186,35 +194,35 @@ fun buildExecutingTypography(
         bodyMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = spScaled(if (isMonoBody) 13f else 14f),
-            lineHeight = spScaled(20.5f)
+            fontSize = spScaled(if (isMonoBody) 13.5f else 14.5f),
+            lineHeight = spScaled(21f)
         ),
         bodySmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = spScaled(12.2f),
-            lineHeight = spScaled(17f)
+            fontSize = spScaled(13.2f),
+            lineHeight = spScaled(18.5f)
         ),
         labelLarge = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = spScaled(13f),
-            lineHeight = spScaled(18f),
+            fontSize = spScaled(13.5f),
+            lineHeight = spScaled(18.5f),
             letterSpacing = 0.1.sp
         ),
         labelMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
-            fontSize = spScaled(11.5f),
-            lineHeight = spScaled(15f),
-            letterSpacing = 0.25.sp
+            fontSize = spScaled(12.5f),
+            lineHeight = spScaled(16.5f),
+            letterSpacing = 0.2.sp
         ),
         labelSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = spScaled(10.5f),
-            lineHeight = spScaled(14f),
-            letterSpacing = 0.75.sp
+            fontSize = spScaled(11.5f),
+            lineHeight = spScaled(15.5f),
+            letterSpacing = 0.6.sp
         )
     )
 }

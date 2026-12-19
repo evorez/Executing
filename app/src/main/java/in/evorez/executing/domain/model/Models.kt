@@ -20,12 +20,22 @@ enum class HabitType {
 
 @Serializable
 enum class ScheduleType {
+    ONCE,
+    HOURLY,
     DAILY,
     SELECTED_WEEKDAYS,
     WEEKLY_FREQUENCY,
     MONTHLY_FREQUENCY,
+    YEARLY,
     EVERY_N_DAYS,
     CUSTOM
+}
+
+@Serializable
+enum class ReminderMode {
+    NONE,
+    NOTIFICATION,
+    ALARM
 }
 
 @Serializable
@@ -70,6 +80,37 @@ enum class JournalStyle(val displayName: String, val defaultPrompt: String) {
     WEEKLY_REVIEW("Weekly Review", "What defined this week, and what deserves focus next?")
 }
 
+@Serializable(with = AppEditionSerializer::class)
+enum class AppEdition(val label: String, val subtitle: String) {
+    CLASSIC("Basic", "Clean minimal focus · Adaptive dark, light & system surfaces"),
+    VERTEX("Vertex", "Special Edition · Emerald glass UI, execution score & discipline suite"),
+    NEON("Neon", "Special Edition · Electric cyan-violet glass, summit art & streak calendar"),
+    LUMINA("Lumina", "Special Edition · Pastel sunrise horizon, streak calendar & smart insights"),
+    MOCHI("Mochi", "Special Edition · Soft 3D claymorphism, pastel lavender & tactile surfaces"),
+    AURA("Aura", "Special Edition · Alabaster lavender frost, execution score & 5-day habit matrix")
+}
+
+fun migrateAppEdition(raw: String?): AppEdition = when (raw?.uppercase()) {
+    "VERTEX" -> AppEdition.VERTEX
+    "NEON" -> AppEdition.NEON
+    "LUMINA" -> AppEdition.LUMINA
+    "MOCHI" -> AppEdition.MOCHI
+    "AURA" -> AppEdition.AURA
+    else -> AppEdition.CLASSIC
+}
+
+object AppEditionSerializer : KSerializer<AppEdition> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("AppEdition", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: AppEdition) {
+        encoder.encodeString(value.name)
+    }
+
+    override fun deserialize(decoder: Decoder): AppEdition =
+        migrateAppEdition(decoder.decodeString())
+}
+
 @Serializable(with = BaseAppearanceSerializer::class)
 enum class BaseAppearance(val label: String, val subtitle: String) {
     AMOLED("AMOLED", "True black background with refined charcoal surfaces"),
@@ -78,7 +119,7 @@ enum class BaseAppearance(val label: String, val subtitle: String) {
 }
 
 fun migrateBaseAppearance(raw: String?): BaseAppearance = when (raw?.uppercase()) {
-    "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK" -> BaseAppearance.AMOLED
+    "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK", "PURPLE_TWILIGHT" -> BaseAppearance.AMOLED
     "WHITE", "PORCELAIN_WHITE", "PAPER_LEDGER" -> BaseAppearance.WHITE
     "SYSTEM" -> BaseAppearance.SYSTEM
     else -> BaseAppearance.AMOLED
@@ -99,11 +140,16 @@ object BaseAppearanceSerializer : KSerializer<BaseAppearance> {
 
 @Serializable
 enum class AccentPalette(val label: String, val hexPreview: String) {
-    CRIMSON("Red", "#FF2E3B"),
     SAPPHIRE("Blue", "#2E7BFF"),
+    OCEAN_BLUE("Ocean Blue", "#0EA5E9"),
     AMETHYST("Purple", "#9456FF"),
-    EMERALD("Green", "#18D46B"),
-    GOLDEN("Yellow", "#FFCA28")
+    ROSE_PINK("Pink", "#EC4899"),
+    CRIMSON("Red", "#FF2E3B"),
+    GOLDEN("Yellow", "#FFCA28"),
+    LIME("Lime", "#7CFF1B"),
+    EMERALD("Dark Green", "#15803D"),
+    SUNSET_ORANGE("Orange", "#F97316"),
+    INDIGO("Indigo", "#6366F1")
 }
 
 @Serializable
@@ -113,6 +159,14 @@ enum class FontChoice(val label: String, val tagline: String) {
     EDITORIAL("Serif", "Editorial"),
     TERMINAL("Mono", "Monospace"),
     NEO("Neo", "Geometric")
+}
+
+@Serializable
+enum class JournalFontStyle(val label: String) {
+    DEFAULT("Default"),
+    SERIF("Serif"),
+    MONO("Mono"),
+    HANDWRITING("Handwriting")
 }
 
 @Serializable
@@ -141,6 +195,25 @@ enum class GraphicsQuality(val label: String) {
     HIGH("Full Effects"),
     BALANCED("Balanced"),
     REDUCED("Lightweight")
+}
+
+@Serializable
+enum class AnimationIntensity(val label: String, val storedFloat: Float, val subtitle: String) {
+    OFF("Off", 0.0f, "Instant state updates, touch feedback preserved"),
+    SUBTLE("Subtle", 0.5f, "Short fades, minimal movement, no decorative particles"),
+    BALANCED("Balanced", 1.0f, "Refined natural transitions and edition personality"),
+    EXPRESSIVE("Expressive", 1.5f, "Richer edition effects and enhanced milestone reactions");
+
+    companion object {
+        fun fromFloat(value: Float): AnimationIntensity = when {
+            !value.isFinite() -> BALANCED
+            value < 0f || value > 2.0f -> BALANCED
+            value <= 0.1f -> OFF
+            value < 0.75f -> SUBTLE
+            value <= 1.25f -> BALANCED
+            else -> EXPRESSIVE
+        }
+    }
 }
 
 @Serializable
@@ -202,3 +275,75 @@ data class TimeBlockOverlap(
 )
 
 fun todayIso(): String = LocalDate.now().toString()
+
+@Serializable
+enum class RewardType {
+    BADGE,
+    TEMPORARY_PREMIUM,
+    PERMANENT_COSMETIC
+}
+
+@Serializable
+enum class RewardLifecycleStatus {
+    LOCKED,
+    EARNED,
+    CLAIMABLE,
+    PENDING_VERIFICATION,
+    ACTIVE,
+    EXPIRED,
+    COMPLETED
+}
+
+@Serializable
+enum class AccessTier(
+    val rankOrder: Int,
+    val displayName: String,
+    val defaultAdsEnabled: Boolean
+) {
+    FREE(
+        rankOrder = 0,
+        displayName = "Free",
+        defaultAdsEnabled = true
+    ),
+    PREMIUM_LITE(
+        rankOrder = 1,
+        displayName = "Premium Lite",
+        defaultAdsEnabled = true
+    ),
+    FULL_PREMIUM(
+        rankOrder = 2,
+        displayName = "Full Premium",
+        defaultAdsEnabled = false
+    );
+
+    fun isAtLeast(other: AccessTier): Boolean = this.rankOrder >= other.rankOrder
+}
+
+@Serializable
+enum class RewardVerificationStatus {
+    UNVERIFIED,
+    LOCAL_MILESTONE_VERIFIED,
+    PENDING_SERVER_VERIFICATION,
+    TRUSTED_VERIFIED,
+    REJECTED
+}
+
+object MoodEmojis {
+    val entries: List<Pair<Int, String>> = listOf(
+        1 to "😞",
+        2 to "🙁",
+        3 to "😐",
+        4 to "🙂",
+        5 to "😄"
+    )
+
+    val descendingEntries: List<Pair<Int, String>> = entries.reversed()
+
+    fun emojiFor(level: Int): String = when (level.coerceIn(1, 5)) {
+        5 -> "😄"
+        4 -> "🙂"
+        3 -> "😐"
+        2 -> "🙁"
+        else -> "😞"
+    }
+}

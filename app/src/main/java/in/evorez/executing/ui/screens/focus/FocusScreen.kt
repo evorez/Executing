@@ -1,5 +1,10 @@
 package `in`.evorez.executing.ui.screens.focus
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,13 +45,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +68,7 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.ui.components.ExecutingCard
@@ -106,7 +117,28 @@ fun FocusScreen(
     var selectedPhase by remember(settings.activeFocusPhase) {
         mutableStateOf(runCatching { FocusSessionPhase.valueOf(settings.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK))
     }
-    var customMinutes by remember { mutableIntStateOf(settings.defaultPomodoroWorkMin) }
+    var customMinutes by remember(
+        settings.activeFocusPlannedSeconds,
+        settings.activeFocusRunning,
+        settings.activeFocusAccumulatedMs,
+        settings.activeFocusLinkedHabitId,
+        settings.activeFocusLinkedTaskId,
+        settings.activeFocusLinkedGoalId,
+        settings.defaultPomodoroWorkMin
+    ) {
+        val hasSessionOrLink = settings.activeFocusRunning ||
+            settings.activeFocusAccumulatedMs > 0L ||
+            settings.activeFocusLinkedHabitId > 0L ||
+            settings.activeFocusLinkedTaskId > 0L ||
+            settings.activeFocusLinkedGoalId > 0L
+        val prefilledMin = (settings.activeFocusPlannedSeconds / 60).coerceIn(1, 180)
+        val initialMin = if (hasSessionOrLink && settings.activeFocusPlannedSeconds > 0) {
+            prefilledMin
+        } else {
+            settings.defaultPomodoroWorkMin
+        }
+        mutableIntStateOf(initialMin)
+    }
     var linkedHabitId by remember(settings.activeFocusLinkedHabitId) {
         mutableStateOf(settings.activeFocusLinkedHabitId.takeIf { it > 0 })
     }
@@ -117,6 +149,7 @@ fun FocusScreen(
         mutableStateOf(settings.activeFocusLinkedGoalId.takeIf { it > 0 })
     }
     var updateLinkedHabitOnComplete by remember { mutableStateOf(true) }
+    var showRecentSessions by rememberSaveable { mutableStateOf(false) }
     var completionSummary by remember { mutableStateOf<FocusCompletionSummary?>(null) }
 
     val plannedSeconds = remember(selectedMode, selectedPhase, customMinutes, settings) {
@@ -124,16 +157,18 @@ fun FocusScreen(
             FocusModeType.STOPWATCH -> 0
             FocusModeType.COUNTDOWN -> customMinutes * 60
             FocusModeType.POMODORO -> when (selectedPhase) {
-                FocusSessionPhase.WORK -> settings.defaultPomodoroWorkMin * 60
+                FocusSessionPhase.WORK -> customMinutes * 60
                 FocusSessionPhase.SHORT_BREAK -> settings.defaultShortBreakMin * 60
                 FocusSessionPhase.LONG_BREAK -> settings.defaultLongBreakMin * 60
             }
         }
     }
 
-    val activeTargetLabel = remember(linkedHabitId, linkedTaskId, habits, tasks) {
+    val activeTargetLabel = remember(linkedHabitId, linkedTaskId, linkedGoalId, habits, tasks, goals, settings.activeFocusLabel) {
         habits.firstOrNull { it.id == linkedHabitId }?.name
             ?: tasks.firstOrNull { it.id == linkedTaskId }?.title
+            ?: goals.firstOrNull { it.goal.id == linkedGoalId }?.goal?.title
+            ?: settings.activeFocusLabel.trim().takeIf { it.isNotEmpty() }
             ?: "Deep Execution"
     }
 
@@ -154,21 +189,31 @@ fun FocusScreen(
         onFinish(naturallyCompleted, updateLinkedHabitOnComplete)
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(settings.activeFocusRunning) {
-        while (settings.activeFocusRunning) {
-            nowMs = System.currentTimeMillis()
-            val elapsed = FocusTimerEngine.computeElapsedMillis(
-                isRunning = true,
-                startEpochMs = settings.activeFocusStartEpochMs,
-                accumulatedMs = settings.activeFocusAccumulatedMs,
-                nowEpochMs = nowMs
-            )
-            if (FocusTimerEngine.isCountdownFinished(selectedMode, settings.activeFocusPlannedSeconds, elapsed)) {
-                finishAndSummarize(true, elapsed)
-                break
+    var autoFinishDispatchedForEpoch by remember(settings.activeFocusSessionAnchorMs, settings.activeFocusStartEpochMs) {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(lifecycleOwner, settings.activeFocusRunning, settings.activeFocusStartEpochMs) {
+        if (!settings.activeFocusRunning) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (settings.activeFocusRunning) {
+                nowMs = System.currentTimeMillis()
+                val elapsed = FocusTimerEngine.computeElapsedMillis(
+                    isRunning = true,
+                    startEpochMs = settings.activeFocusStartEpochMs,
+                    accumulatedMs = settings.activeFocusAccumulatedMs,
+                    nowEpochMs = nowMs
+                )
+                if (FocusTimerEngine.isCountdownFinished(selectedMode, settings.activeFocusPlannedSeconds, elapsed)) {
+                    if (!autoFinishDispatchedForEpoch) {
+                        autoFinishDispatchedForEpoch = true
+                        finishAndSummarize(true, elapsed)
+                    }
+                    break
+                }
+                delay(333L)
             }
-            delay(250L)
         }
     }
 
@@ -187,7 +232,25 @@ fun FocusScreen(
         ((elapsedMs / 1000f) / effectivePlanned).coerceIn(0f, 1f)
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+    val resolved = ExecutingTheme.resolved
+    val isNeonOverdrive = settings.appEdition == AppEdition.NEON
+    val neonGlowBrush = remember(colors.isDark, colors.accent, resolved.liteMode, resolved.illustrationsEnabled, isNeonOverdrive) {
+        if (!isNeonOverdrive || resolved.liteMode || !resolved.illustrationsEnabled) null
+        else Brush.verticalGradient(
+            listOf(
+                colors.accent.copy(alpha = if (colors.isDark) 0.10f else 0.06f),
+                Color.Transparent,
+                Color(0xFFFF00B8).copy(alpha = if (colors.isDark) 0.08f else 0.04f)
+            )
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .then(if (neonGlowBrush != null) Modifier.background(neonGlowBrush) else Modifier)
+    ) {
         ExecutingTopBar(
             title = "Focus Studio",
             subtitle = when {
@@ -323,16 +386,25 @@ fun FocusScreen(
 
                     if (selectedMode == FocusModeType.POMODORO) {
                         item(key = "pomodoro_phases") {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ExecutingPillChip("Work (${settings.defaultPomodoroWorkMin}m)", selectedPhase == FocusSessionPhase.WORK, { selectedPhase = FocusSessionPhase.WORK })
-                                ExecutingPillChip("Short Break (${settings.defaultShortBreakMin}m)", selectedPhase == FocusSessionPhase.SHORT_BREAK, { selectedPhase = FocusSessionPhase.SHORT_BREAK })
-                                ExecutingPillChip("Long Break (${settings.defaultLongBreakMin}m)", selectedPhase == FocusSessionPhase.LONG_BREAK, { selectedPhase = FocusSessionPhase.LONG_BREAK })
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ExecutingPillChip("Work (${customMinutes}m)", selectedPhase == FocusSessionPhase.WORK, { selectedPhase = FocusSessionPhase.WORK })
+                                    ExecutingPillChip("Short Break (${settings.defaultShortBreakMin}m)", selectedPhase == FocusSessionPhase.SHORT_BREAK, { selectedPhase = FocusSessionPhase.SHORT_BREAK })
+                                    ExecutingPillChip("Long Break (${settings.defaultLongBreakMin}m)", selectedPhase == FocusSessionPhase.LONG_BREAK, { selectedPhase = FocusSessionPhase.LONG_BREAK })
+                                }
+                                if (selectedPhase == FocusSessionPhase.WORK) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(15, 25, 45, 60).forEach { mins ->
+                                            ExecutingPillChip("${mins}m", customMinutes == mins, { customMinutes = mins })
+                                        }
+                                    }
+                                }
                             }
                         }
                     } else if (selectedMode == FocusModeType.COUNTDOWN) {
                         item(key = "countdown_durations") {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(15, 25, 45, 60, 90).forEach { mins ->
+                                listOf(15, 25, 45, 60).forEach { mins ->
                                     ExecutingPillChip("${mins}m", customMinutes == mins, { customMinutes = mins })
                                 }
                             }
@@ -400,20 +472,31 @@ fun FocusScreen(
                                         style = Stroke(stroke, cap = StrokeCap.Round)
                                     )
                                     if (ringProgress > 0.002f) {
+                                        if (!resolved.liteMode) {
+                                            drawArc(
+                                                color = colors.accent.copy(alpha = 0.16f),
+                                                startAngle = -90f,
+                                                sweepAngle = 360f * ringProgress,
+                                                useCenter = false,
+                                                topLeft = topLeft,
+                                                size = arcSize,
+                                                style = Stroke(stroke * 2f, cap = StrokeCap.Round)
+                                            )
+                                        }
                                         drawArc(
-                                            color = colors.accent.copy(alpha = 0.16f),
-                                            startAngle = -90f,
-                                            sweepAngle = 360f * ringProgress,
-                                            useCenter = false,
-                                            topLeft = topLeft,
-                                            size = arcSize,
-                                            style = Stroke(stroke * 2f, cap = StrokeCap.Round)
-                                        )
-                                        drawArc(
-                                            brush = Brush.sweepGradient(
-                                                0f to colors.accent.copy(alpha = 0.85f),
-                                                1f to colors.accent
-                                            ),
+                                            brush = if (isNeonOverdrive) {
+                                                Brush.sweepGradient(
+                                                    0f to colors.accent,
+                                                    0.5f to Color(0xFF8B35FF),
+                                                    0.85f to Color(0xFFFF00B8),
+                                                    1f to colors.accent
+                                                )
+                                            } else {
+                                                Brush.sweepGradient(
+                                                    0f to colors.accent.copy(alpha = 0.85f),
+                                                    1f to colors.accent
+                                                )
+                                            },
                                             startAngle = -90f,
                                             sweepAngle = 360f * ringProgress,
                                             useCenter = false,
@@ -464,46 +547,62 @@ fun FocusScreen(
                                 )
                             }
 
+                            val focusPolicy = ExecutingTheme.motionPolicy
                             Spacer(modifier = Modifier.height(20.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (settings.activeFocusRunning) {
-                                    Button(
-                                        onClick = onPause,
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.textPrimary,
-                                            contentColor = colors.background
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Pause")
-                                    }
-                                } else {
-                                    Button(
-                                        onClick = {
-                                            completionSummary = null
-                                            onStartOrResume(
-                                                selectedMode,
-                                                selectedPhase,
-                                                effectivePlanned,
-                                                linkedHabitId,
-                                                linkedTaskId,
-                                                linkedGoalId,
-                                                activeTargetLabel
-                                            )
-                                        },
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.textPrimary,
-                                            contentColor = colors.background
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp)
-                                    ) {
-                                        Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(if (hasActiveSession) "Resume" else "Start Focus")
+                                AnimatedContent(
+                                    targetState = settings.activeFocusRunning to hasActiveSession,
+                                    transitionSpec = {
+                                        if (focusPolicy.isOff) {
+                                            fadeIn(androidx.compose.animation.core.tween(0)) togetherWith
+                                                fadeOut(androidx.compose.animation.core.tween(0))
+                                        } else {
+                                            val fadeSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.microSpec<Float>(focusPolicy)
+                                            (fadeIn(fadeSpec) + scaleIn(initialScale = 0.94f, animationSpec = fadeSpec)) togetherWith
+                                                fadeOut(fadeSpec)
+                                        }
+                                    },
+                                    label = "focusControlToggle"
+                                ) { (running, active) ->
+                                    if (running) {
+                                        Button(
+                                            onClick = onPause,
+                                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.textPrimary,
+                                                contentColor = colors.background
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Pause")
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = {
+                                                completionSummary = null
+                                                onStartOrResume(
+                                                    selectedMode,
+                                                    selectedPhase,
+                                                    effectivePlanned,
+                                                    linkedHabitId,
+                                                    linkedTaskId,
+                                                    linkedGoalId,
+                                                    activeTargetLabel
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.textPrimary,
+                                                contentColor = colors.background
+                                            ),
+                                            contentPadding = PaddingValues(horizontal = 26.dp, vertical = 12.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(if (active) "Resume" else "Start Focus")
+                                        }
                                     }
                                 }
 
@@ -589,50 +688,62 @@ fun FocusScreen(
                         }
                     }
 
-                    item(key = "history_header") {
-                        SectionHeader("Recent Sessions")
-                    }
-                    if (sessions.isEmpty()) {
-                        item(key = "history_empty") {
-                            ExecutingCard(recessed = true) {
-                                Text(
-                                    text = "Completed deep work sessions will be logged here automatically.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
+                    if (sessions.isNotEmpty()) {
+                        item(key = "history_toggle") {
+                            ExecutingCard(
+                                customPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                                onClick = { showRecentSessions = !showRecentSessions }
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Recent Sessions (${sessions.size.coerceAtMost(10)})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = if (showRecentSessions) "Hide" else "Show",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.accent
+                                    )
+                                }
                             }
                         }
-                    } else {
-                        item(key = "history_list") {
-                            ExecutingCard {
-                                Column {
-                                    val recent = sessions.take(10)
-                                    recent.forEachIndexed { idx, s ->
-                                        if (idx > 0) {
-                                            ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
-                                        }
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column {
+                        if (showRecentSessions) {
+                            item(key = "history_list") {
+                                ExecutingCard {
+                                    Column {
+                                        val recent = sessions.take(10)
+                                        recent.forEachIndexed { idx, s ->
+                                            if (idx > 0) {
+                                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Column {
+                                                    Text(
+                                                        text = s.label.ifBlank { s.mode.name },
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        color = colors.textPrimary
+                                                    )
+                                                    Text(
+                                                        text = "${s.dateIso} · ${s.phase.name.lowercase().replace('_', ' ')}",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colors.textTertiary
+                                                    )
+                                                }
                                                 Text(
-                                                    text = s.label.ifBlank { s.mode.name },
-                                                    style = MaterialTheme.typography.titleSmall,
+                                                    text = "${(s.elapsedSeconds / 60).coerceAtLeast(1)} min",
+                                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                                     color = colors.textPrimary
                                                 )
-                                                Text(
-                                                    text = "${s.dateIso} · ${s.phase.name.lowercase().replace('_', ' ')}",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = colors.textTertiary
-                                                )
                                             }
-                                            Text(
-                                                text = "${(s.elapsedSeconds / 60).coerceAtLeast(1)} min",
-                                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
-                                                color = colors.textPrimary
-                                            )
                                         }
                                     }
                                 }

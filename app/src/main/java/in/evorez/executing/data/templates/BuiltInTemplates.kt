@@ -1,6 +1,7 @@
 package `in`.evorez.executing.data.templates
 
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 
@@ -14,7 +15,12 @@ data class TemplateHabitItem(
     val targetValue: Double = 1.0,
     val unit: String = "",
     val scheduleType: ScheduleType = ScheduleType.DAILY,
-    val scheduleDaysMask: Int = 0b1111111
+    val scheduleDaysMask: Int = 0b1111111,
+    val startTimeMinutes: Int? = null,
+    val durationMinutes: Int = 30,
+    val reminderMode: ReminderMode = ReminderMode.NONE,
+    val reminderTimeMinutes: Int? = null,
+    val isTopThree: Boolean = false
 )
 
 @Serializable
@@ -44,7 +50,7 @@ object BuiltInTemplates {
             category = "Core",
             description = "High-leverage daily anchors to build consistency and momentum without clutter.",
             habits = listOf(
-                TemplateHabitItem("Morning Sunlight & Hydration", "10 min outdoors + 500ml water", "Health", "sun", HabitType.BOOLEAN),
+                TemplateHabitItem("Morning Sunlight & Hydration", "10 min outdoors + 500ml water", "Health", "water", HabitType.BOOLEAN),
                 TemplateHabitItem("Deep Focus Block", "Uninterrupted primary work", "Focus", "bolt", HabitType.DURATION, 60.0, "min"),
                 TemplateHabitItem("Evening Reset", "Review day and prep top 3 for tomorrow", "Planning", "moon", HabitType.BOOLEAN)
             ),

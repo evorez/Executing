@@ -67,6 +67,7 @@ class BackdropSourceLayout @JvmOverloads constructor(
                 recorded = false
             }
             if (recorded && holder.node.hasDisplayList()) {
+                markObserversDirtyOnly()
                 canvas.drawRenderNode(holder.node)
             } else {
                 super.dispatchDraw(canvas)
@@ -90,6 +91,14 @@ class BackdropSourceLayout @JvmOverloads constructor(
         for (obs in observers.keys) {
             if (obs.isAttachedToWindow && obs.isShown && obs.isActiveBlur()) {
                 obs.onBackdropInvalidated()
+            }
+        }
+    }
+
+    private fun markObserversDirtyOnly() {
+        for (obs in observers.keys) {
+            if (obs.isAttachedToWindow && obs.isShown && obs.isActiveBlur()) {
+                obs.markBackdropDirty()
             }
         }
     }

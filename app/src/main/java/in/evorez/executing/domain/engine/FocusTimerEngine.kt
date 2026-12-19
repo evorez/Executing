@@ -36,7 +36,7 @@ object FocusTimerEngine {
         plannedSeconds: Int,
         elapsedMillis: Long
     ): Boolean {
-        if (mode == FocusModeType.STOPWATCH) return false
+        if (mode == FocusModeType.STOPWATCH || plannedSeconds <= 0) return false
         return (elapsedMillis / 1000L) >= plannedSeconds
     }
 

@@ -1,0 +1,32 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Rank II: Bronze Insignia -->
+    <path
+        android:fillColor="#4A2511"
+        android:pathData="M48,8 L74,18 L86,44 L76,72 L48,88 L20,72 L10,44 L22,18 Z" />
+    <path
+        android:fillColor="#B45309"
+        android:pathData="M48,11.5 L71.5,20.5 L82.5,44.5 L73.5,69.5 L48,84 L22.5,69.5 L13.5,44.5 L24.5,20.5 Z" />
+    <!-- Burnished bronze left facet -->
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M48,11.5 L24.5,20.5 L13.5,44.5 L22.5,69.5 L48,84 Z" />
+    <!-- Inner octagonal recess -->
+    <path
+        android:fillColor="#3B1D0A"
+        android:pathData="M48,18.5 L66.5,25.5 L75,45 L68,64.5 L48,76 L28,64.5 L21,45 L29.5,25.5 Z" />
+    <!-- Twin ascending bronze chevrons -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M48,27 L64,41 L59.5,45.5 L48,35.5 L36.5,45.5 L32,41 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M48,43 L64,57 L59.5,61.5 L48,51.5 L36.5,61.5 L32,57 Z" />
+    <!-- Bottom rivet diamond -->
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M48,60 L53,65 L48,70 L43,65 Z" />
+</vector>

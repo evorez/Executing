@@ -2,21 +2,26 @@ package `in`.evorez.executing.data.preferences
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.migrateAppEdition
 import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.FontChoice
 import `in`.evorez.executing.domain.model.GraphicsQuality
 import `in`.evorez.executing.domain.model.HapticIntensity
+import `in`.evorez.executing.domain.model.JournalFontStyle
 import `in`.evorez.executing.domain.model.NavStyle
 import `in`.evorez.executing.domain.model.migrateBaseAppearance
 import kotlinx.coroutines.flow.Flow
@@ -25,7 +30,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 private val Context.executingDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "executing_settings"
+    name = "executing_settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 )
 
 enum class HomeSectionKey(val label: String) {
@@ -53,10 +59,23 @@ enum class QuickActionKey(val label: String) {
 data class AppSettings(
     val onboardingCompleted: Boolean = false,
     // Appearance Studio
+    val appEdition: AppEdition = AppEdition.CLASSIC,
+    val vertexDarkMode: Boolean = true,
+    val vertexWidgetStyle: String = "MODERN",
+    val neonDarkMode: Boolean = true,
+    val luminaDarkMode: Boolean = false,
+    val mochiDarkMode: Boolean = false,
+    val mochiWidgetLayoutJson: String = "",
+    val universalWidgetLayoutsJson: String = "",
     val baseAppearance: BaseAppearance = BaseAppearance.AMOLED,
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
+    val editionAccentIds: Map<String, String> = emptyMap(),
+    val editionVibrancies: Map<String, Float> = emptyMap(),
     val cardDensity: CardDensity = CardDensity.COMPACT,
+    val liteMode: Boolean = false,
     val glassEffectsEnabled: Boolean = true,
+    val blurIntensity: Float = 1.0f,
+    val surfaceTransparency: Float = 0.85f,
     val backgroundIllustrationEnabled: Boolean = true,
     val accentIntensity: Float = 1.0f,
     // Font Studio
@@ -65,18 +84,22 @@ data class AppSettings(
     val headingFontChoice: FontChoice = FontChoice.DEFAULT,
     val headingOnlyCustomFont: Boolean = false,
     val notebookJournalTypography: Boolean = true,
+    val journalFont: JournalFontStyle = JournalFontStyle.DEFAULT,
+    val deletedBuiltInTemplateIds: Set<String> = emptySet(),
     // Navigation & Effects
     val navStyle: NavStyle = NavStyle.MINIMAL_FLOATING,
     val glassIntensity: Float = 0.85f,
     val animationIntensity: Float = 1.0f,
     val graphicsQuality: GraphicsQuality = GraphicsQuality.HIGH,
     val showNavLabels: Boolean = true,
-    val autoHideNavOnScroll: Boolean = true,
+    val autoHideNavOnScroll: Boolean = false,
     val hapticsEnabled: Boolean = true,
     val hapticIntensity: HapticIntensity = HapticIntensity.STANDARD,
     val reducedMotion: Boolean = false,
     val highRefreshRatePreferred: Boolean = true,
-    // Home Dashboard customization
+    // Profile & Home Dashboard customization
+    val userName: String = "",
+    val profilePhotoPath: String = "",
     val showGreetings: Boolean = true,
     val userMantra: String = "Wake up. Do the work. Be better than yesterday. Build the life you want. Repeat.\nBecome your future you.",
     val todayIntention: String = "",
@@ -117,7 +140,10 @@ data class AppSettings(
     // Privacy & Security
     val appLockEnabled: Boolean = false,
     val hideSensitiveWidgets: Boolean = true,
-    val hideNotificationContent: Boolean = true,
+    val hideNotificationContent: Boolean = false,
+    val showJournalPreviews: Boolean = false,
+    // Calendar & Weekly Schedule Preferences (1 = Monday, 7 = Sunday, 0 = System default)
+    val weekStartDay: Int = 1,
     // Active Focus Timer Persistence (survives minimize/rotation/process kill)
     val activeFocusRunning: Boolean = false,
     val activeFocusMode: String = "POMODORO",
@@ -128,16 +154,76 @@ data class AppSettings(
     val activeFocusLinkedHabitId: Long = -1L,
     val activeFocusLinkedTaskId: Long = -1L,
     val activeFocusLinkedGoalId: Long = -1L,
-    val activeFocusLabel: String = ""
-)
+    val activeFocusLabel: String = "",
+    val launcherWidgetTheme: String = "FOLLOW_APP",
+    // Mochi Clay Widgets & Phase 3 Universal Widget Customization
+    val showClayWidgets: Boolean = false,
+    val widgetCustomizationEnabled: Boolean = false,
+    val savedWidgetPresetsJson: String = "",
+    val widgetFavoriteKinds: Set<String> = emptySet(),
+    val widgetRecentKinds: List<String> = emptyList(),
+    val widgetLayoutLocked: Boolean = false,
+    // Project Legacy Phase 01: Streak Engine & disabled Streak Rescue extension point
+    val streakRescuedDateIsos: Set<String> = emptySet(),
+    val streakHighestObservedDateIso: String = "",
+    val streakRescueEnabled: Boolean = false,
+    // Project Legacy Phase 02: Discipline Ranking Engine persisted milestone records (rankId -> "dateIso|epochMs")
+    val rankUnlockRecords: Map<String, String> = emptyMap(),
+    // Project Legacy Phase 03: Anti-replay consumed temporary reward claims (never grants Premium authorization)
+    val consumedRewardClaims: Set<String> = emptySet(),
+    // Project Legacy Phase 04: Rank unlock celebration deduplication across restarts
+    val celebratedRankIds: Set<String> = emptySet(),
+    // Phase 5: Optional featured profile badge selection (empty = automatic highest earned rank)
+    val featuredBadgeRankId: String = "",
+    // Phase 5K: Optional Max Aura customization toggle (effective only for eligible 365-day Executors)
+    val maxAuraEnabled: Boolean = true,
+    // Phase 2C: Full daily completion celebration shown at most once per qualifying date
+    val lastCelebratedAllDoneDateIso: String = "",
+    // Phase 4: Smart Quick Actions, Linked Trackers, Focus Guard & Day Closing
+    val waterCupSizeMl: Int = 250,
+    val showSmartNextAction: Boolean = true,
+    val showDayClosingPrompt: Boolean = true,
+    val dayClosingReminderMinutes: Int = 19 * 60,
+    val dismissedNextActionDateIso: String = "",
+    val dismissedNextActionKeys: Set<String> = emptySet(),
+    val dayClosingCompletedDateIso: String = "",
+    val lastCreditedFocusStartEpochMs: Long = 0L,
+    val activeFocusSessionAnchorMs: Long = 0L,
+    // Google Drive Manual Export / Sync
+    val cloudSyncEnabled: Boolean = false,
+    val cloudSyncUri: String = "",
+    val lastCloudSyncAtMillis: Long = 0L,
+    val lastLocalBackupAtMillis: Long = 0L
+) {
+    fun resolvedFirstDayOfWeek(locale: java.util.Locale = java.util.Locale.getDefault()): java.time.DayOfWeek = when (weekStartDay) {
+        1 -> java.time.DayOfWeek.MONDAY
+        7 -> java.time.DayOfWeek.SUNDAY
+        else -> java.time.temporal.WeekFields.of(locale).firstDayOfWeek
+    }
+
+    fun canShowJournalPreviews(): Boolean = showJournalPreviews && !appLockEnabled
+}
 
 class PreferencesRepository(private val context: Context) {
     private object Keys {
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
+        val APP_EDITION = stringPreferencesKey("app_edition")
+        val VERTEX_DARK_MODE = booleanPreferencesKey("vertex_dark_mode")
+        val VERTEX_WIDGET_STYLE = stringPreferencesKey("vertex_widget_style")
+        val NEON_DARK_MODE = booleanPreferencesKey("neon_dark_mode")
+        val LUMINA_DARK_MODE = booleanPreferencesKey("lumina_dark_mode")
+        val MOCHI_DARK_MODE = booleanPreferencesKey("mochi_dark_mode")
+        val MOCHI_WIDGET_LAYOUT = stringPreferencesKey("mochi_widget_layout_json")
+        val UNIVERSAL_WIDGET_LAYOUTS = stringPreferencesKey("universal_widget_layouts_json")
         val BASE_APPEARANCE = stringPreferencesKey("base_appearance")
         val ACCENT_PALETTE = stringPreferencesKey("accent_palette")
+        val EDITION_ACCENTS = stringPreferencesKey("edition_accents")
+        val EDITION_VIBRANCIES = stringPreferencesKey("edition_vibrancies")
         val CARD_DENSITY = stringPreferencesKey("card_density")
+        val LITE_MODE = booleanPreferencesKey("lite_mode")
         val GLASS_EFFECTS = booleanPreferencesKey("glass_effects")
+        val BLUR_INTENSITY = floatPreferencesKey("blur_intensity")
+        val SURFACE_TRANSPARENCY = floatPreferencesKey("surface_transparency")
         val BG_ILLUSTRATION = booleanPreferencesKey("bg_illustration")
         val ACCENT_INTENSITY = floatPreferencesKey("accent_intensity")
 
@@ -146,6 +232,8 @@ class PreferencesRepository(private val context: Context) {
         val HEADING_FONT = stringPreferencesKey("heading_font")
         val HEADING_ONLY_CUSTOM = booleanPreferencesKey("heading_only_custom")
         val NOTEBOOK_JOURNAL_TYPO = booleanPreferencesKey("notebook_journal_typo")
+        val JOURNAL_FONT = stringPreferencesKey("journal_font")
+        val DELETED_BUILTIN_TEMPLATES = stringPreferencesKey("deleted_builtin_templates")
 
         val NAV_STYLE = stringPreferencesKey("nav_style")
         val GLASS_INTENSITY = floatPreferencesKey("glass_intensity")
@@ -158,6 +246,8 @@ class PreferencesRepository(private val context: Context) {
         val REDUCED_MOTION = booleanPreferencesKey("reduced_motion")
         val HIGH_REFRESH_PREFERRED = booleanPreferencesKey("high_refresh_preferred")
 
+        val USER_NAME = stringPreferencesKey("user_name")
+        val PROFILE_PHOTO_PATH = stringPreferencesKey("profile_photo_path")
         val SHOW_GREETINGS = booleanPreferencesKey("show_greetings")
         val USER_MANTRA = stringPreferencesKey("user_mantra")
         val TODAY_INTENTION = stringPreferencesKey("today_intention")
@@ -194,6 +284,9 @@ class PreferencesRepository(private val context: Context) {
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val HIDE_WIDGET_SENSITIVE = booleanPreferencesKey("hide_widget_sensitive")
         val HIDE_NOTIF_CONTENT = booleanPreferencesKey("hide_notif_content")
+        val HIDE_NOTIF_CONTENT_V2_MIGRATED = booleanPreferencesKey("hide_notif_content_v2_migrated")
+        val SHOW_JOURNAL_PREVIEWS = booleanPreferencesKey("show_journal_previews")
+        val WEEK_START_DAY = intPreferencesKey("week_start_day")
 
         val AF_RUNNING = booleanPreferencesKey("af_running")
         val AF_MODE = stringPreferencesKey("af_mode")
@@ -205,6 +298,35 @@ class PreferencesRepository(private val context: Context) {
         val AF_TASK_ID = longPreferencesKey("af_task_id")
         val AF_GOAL_ID = longPreferencesKey("af_goal_id")
         val AF_LABEL = stringPreferencesKey("af_label")
+        val LAUNCHER_WIDGET_THEME = stringPreferencesKey("launcher_widget_theme")
+        val SHOW_CLAY_WIDGETS = booleanPreferencesKey("show_clay_widgets")
+        val WIDGET_CUSTOMIZATION_ENABLED = booleanPreferencesKey("widget_customization_enabled")
+        val SAVED_WIDGET_PRESETS = stringPreferencesKey("saved_widget_presets_json")
+        val WIDGET_FAVORITE_KINDS = stringPreferencesKey("widget_favorite_kinds")
+        val WIDGET_RECENT_KINDS = stringPreferencesKey("widget_recent_kinds")
+        val WIDGET_LAYOUT_LOCKED = booleanPreferencesKey("widget_layout_locked")
+        val LAST_CELEBRATED_ALL_DONE_DATE = stringPreferencesKey("last_celebrated_all_done_date")
+        val STREAK_RESCUED_DATES = stringPreferencesKey("streak_rescued_dates")
+        val STREAK_HIGHEST_DATE = stringPreferencesKey("streak_highest_observed_date")
+        val STREAK_RESCUE_ENABLED = booleanPreferencesKey("streak_rescue_enabled")
+        val RANK_UNLOCK_RECORDS = stringPreferencesKey("rank_unlock_records")
+        val CONSUMED_REWARD_CLAIMS = stringPreferencesKey("consumed_reward_claims")
+        val CELEBRATED_RANK_IDS = stringPreferencesKey("celebrated_rank_ids")
+        val FEATURED_BADGE_RANK_ID = stringPreferencesKey("featured_badge_rank_id")
+        val MAX_AURA_ENABLED = booleanPreferencesKey("max_aura_enabled")
+        val WATER_CUP_SIZE_ML = intPreferencesKey("water_cup_size_ml")
+        val SHOW_SMART_NEXT_ACTION = booleanPreferencesKey("show_smart_next_action")
+        val SHOW_DAY_CLOSING_PROMPT = booleanPreferencesKey("show_day_closing_prompt")
+        val DAY_CLOSING_REMINDER_MINUTES = intPreferencesKey("day_closing_reminder_minutes")
+        val DISMISSED_NEXT_ACTION_DATE = stringPreferencesKey("dismissed_next_action_date")
+        val DISMISSED_NEXT_ACTION_KEYS = stringPreferencesKey("dismissed_next_action_keys")
+        val DAY_CLOSING_COMPLETED_DATE = stringPreferencesKey("day_closing_completed_date")
+        val LAST_CREDITED_FOCUS_START_MS = longPreferencesKey("last_credited_focus_start_ms")
+        val AF_SESSION_ANCHOR_MS = longPreferencesKey("af_session_anchor_ms")
+        val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
+        val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
+        val LAST_CLOUD_SYNC_MS = longPreferencesKey("last_cloud_sync_ms")
+        val LAST_LOCAL_BACKUP_MS = longPreferencesKey("last_local_backup_ms")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -222,18 +344,35 @@ class PreferencesRepository(private val context: Context) {
             runCatching { QuickActionKey.valueOf(name) }.getOrNull()
         }?.takeIf { it.isNotEmpty() } ?: defaultQuickActions()
 
-        val legacyHapticsEnabled = p[Keys.HAPTICS] ?: true
-        val hapticIntensity = p[Keys.HAPTIC_INTENSITY]?.let { safeEnum(it, HapticIntensity.STANDARD) }
-            ?: if (legacyHapticsEnabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+        val parsedIntensity = p[Keys.HAPTIC_INTENSITY]?.let { safeEnum(it, HapticIntensity.STANDARD) }
+        val hapticsEnabled = p[Keys.HAPTICS] ?: (parsedIntensity != HapticIntensity.OFF)
+        val hapticIntensity = when {
+            !hapticsEnabled -> HapticIntensity.OFF
+            parsedIntensity != null && parsedIntensity != HapticIntensity.OFF -> parsedIntensity
+            else -> HapticIntensity.STANDARD
+        }
 
         return AppSettings(
             onboardingCompleted = p[Keys.ONBOARDING] ?: false,
+            appEdition = migrateAppEdition(p[Keys.APP_EDITION]),
+            vertexDarkMode = p[Keys.VERTEX_DARK_MODE] ?: true,
+            vertexWidgetStyle = p[Keys.VERTEX_WIDGET_STYLE] ?: "MODERN",
+            neonDarkMode = p[Keys.NEON_DARK_MODE] ?: true,
+            luminaDarkMode = p[Keys.LUMINA_DARK_MODE] ?: false,
+            mochiDarkMode = p[Keys.MOCHI_DARK_MODE] ?: false,
+            mochiWidgetLayoutJson = p[Keys.MOCHI_WIDGET_LAYOUT] ?: "",
+            universalWidgetLayoutsJson = p[Keys.UNIVERSAL_WIDGET_LAYOUTS] ?: "",
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
             accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
                 ?: AccentPalette.CRIMSON,
+            editionAccentIds = parseEditionAccents(p[Keys.EDITION_ACCENTS]),
+            editionVibrancies = parseEditionVibrancies(p[Keys.EDITION_VIBRANCIES]),
             cardDensity = p[Keys.CARD_DENSITY]?.let { safeEnum(it, CardDensity.COMPACT) }
                 ?: CardDensity.COMPACT,
+            liteMode = p[Keys.LITE_MODE] ?: false,
             glassEffectsEnabled = p[Keys.GLASS_EFFECTS] ?: true,
+            blurIntensity = p[Keys.BLUR_INTENSITY] ?: 1.0f,
+            surfaceTransparency = p[Keys.SURFACE_TRANSPARENCY] ?: 0.85f,
             backgroundIllustrationEnabled = p[Keys.BG_ILLUSTRATION] ?: true,
             accentIntensity = p[Keys.ACCENT_INTENSITY] ?: 1.0f,
 
@@ -244,6 +383,13 @@ class PreferencesRepository(private val context: Context) {
                 ?: FontChoice.DEFAULT,
             headingOnlyCustomFont = p[Keys.HEADING_ONLY_CUSTOM] ?: false,
             notebookJournalTypography = p[Keys.NOTEBOOK_JOURNAL_TYPO] ?: true,
+            journalFont = p[Keys.JOURNAL_FONT]?.let { safeEnum(it, JournalFontStyle.DEFAULT) }
+                ?: JournalFontStyle.DEFAULT,
+            deletedBuiltInTemplateIds = p[Keys.DELETED_BUILTIN_TEMPLATES]
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.toSet() ?: emptySet(),
 
             navStyle = p[Keys.NAV_STYLE]?.let { safeEnum(it, NavStyle.MINIMAL_FLOATING) }
                 ?: NavStyle.MINIMAL_FLOATING,
@@ -252,12 +398,14 @@ class PreferencesRepository(private val context: Context) {
             graphicsQuality = p[Keys.GRAPHICS_QUALITY]?.let { safeEnum(it, GraphicsQuality.HIGH) }
                 ?: GraphicsQuality.HIGH,
             showNavLabels = p[Keys.SHOW_NAV_LABELS] ?: true,
-            autoHideNavOnScroll = p[Keys.AUTO_HIDE_NAV_ON_SCROLL] ?: true,
-            hapticsEnabled = hapticIntensity != HapticIntensity.OFF,
+            autoHideNavOnScroll = p[Keys.AUTO_HIDE_NAV_ON_SCROLL] ?: false,
+            hapticsEnabled = hapticsEnabled,
             hapticIntensity = hapticIntensity,
             reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
             highRefreshRatePreferred = p[Keys.HIGH_REFRESH_PREFERRED] ?: true,
 
+            userName = p[Keys.USER_NAME] ?: "",
+            profilePhotoPath = p[Keys.PROFILE_PHOTO_PATH] ?: "",
             showGreetings = p[Keys.SHOW_GREETINGS] ?: true,
             userMantra = p[Keys.USER_MANTRA] ?: AppSettings().userMantra,
             todayIntention = p[Keys.TODAY_INTENTION] ?: "",
@@ -295,7 +443,13 @@ class PreferencesRepository(private val context: Context) {
 
             appLockEnabled = p[Keys.APP_LOCK] ?: false,
             hideSensitiveWidgets = p[Keys.HIDE_WIDGET_SENSITIVE] ?: true,
-            hideNotificationContent = p[Keys.HIDE_NOTIF_CONTENT] ?: true,
+            hideNotificationContent = if (p[Keys.HIDE_NOTIF_CONTENT_V2_MIGRATED] == true) {
+                p[Keys.HIDE_NOTIF_CONTENT] ?: false
+            } else {
+                false
+            },
+            showJournalPreviews = p[Keys.SHOW_JOURNAL_PREVIEWS] ?: false,
+            weekStartDay = p[Keys.WEEK_START_DAY] ?: 1,
 
             activeFocusRunning = p[Keys.AF_RUNNING] ?: false,
             activeFocusMode = p[Keys.AF_MODE] ?: "POMODORO",
@@ -306,8 +460,54 @@ class PreferencesRepository(private val context: Context) {
             activeFocusLinkedHabitId = p[Keys.AF_HABIT_ID] ?: -1L,
             activeFocusLinkedTaskId = p[Keys.AF_TASK_ID] ?: -1L,
             activeFocusLinkedGoalId = p[Keys.AF_GOAL_ID] ?: -1L,
-            activeFocusLabel = p[Keys.AF_LABEL] ?: ""
+            activeFocusLabel = p[Keys.AF_LABEL] ?: "",
+            launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP",
+            showClayWidgets = p[Keys.SHOW_CLAY_WIDGETS] ?: false,
+            widgetCustomizationEnabled = p[Keys.WIDGET_CUSTOMIZATION_ENABLED] ?: false,
+            savedWidgetPresetsJson = p[Keys.SAVED_WIDGET_PRESETS] ?: "",
+            widgetFavoriteKinds = parseStringSet(p[Keys.WIDGET_FAVORITE_KINDS]),
+            widgetRecentKinds = p[Keys.WIDGET_RECENT_KINDS]
+                ?.split(",")
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.distinct()
+                ?.take(12)
+                ?: emptyList(),
+            widgetLayoutLocked = p[Keys.WIDGET_LAYOUT_LOCKED] ?: false,
+            streakRescuedDateIsos = parseIsoDateSet(p[Keys.STREAK_RESCUED_DATES]),
+            streakHighestObservedDateIso = p[Keys.STREAK_HIGHEST_DATE] ?: "",
+            streakRescueEnabled = false, // Disabled in Phase 01 (future rewarded-ad extension point)
+            rankUnlockRecords = parseRankUnlockRecords(p[Keys.RANK_UNLOCK_RECORDS]),
+            consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS]),
+            celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS]),
+            featuredBadgeRankId = p[Keys.FEATURED_BADGE_RANK_ID] ?: "",
+            maxAuraEnabled = p[Keys.MAX_AURA_ENABLED] ?: true,
+            lastCelebratedAllDoneDateIso = p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] ?: "",
+            waterCupSizeMl = (p[Keys.WATER_CUP_SIZE_ML] ?: 250).coerceIn(50, 1000),
+            showSmartNextAction = p[Keys.SHOW_SMART_NEXT_ACTION] ?: true,
+            showDayClosingPrompt = p[Keys.SHOW_DAY_CLOSING_PROMPT] ?: true,
+            dayClosingReminderMinutes = (p[Keys.DAY_CLOSING_REMINDER_MINUTES] ?: (19 * 60)).coerceIn(0, 1439),
+            dismissedNextActionDateIso = p[Keys.DISMISSED_NEXT_ACTION_DATE] ?: "",
+            dismissedNextActionKeys = parseStringSet(p[Keys.DISMISSED_NEXT_ACTION_KEYS]),
+            dayClosingCompletedDateIso = p[Keys.DAY_CLOSING_COMPLETED_DATE] ?: "",
+            lastCreditedFocusStartEpochMs = p[Keys.LAST_CREDITED_FOCUS_START_MS] ?: 0L,
+            activeFocusSessionAnchorMs = p[Keys.AF_SESSION_ANCHOR_MS] ?: 0L,
+            cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
+            cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
+            lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L,
+            lastLocalBackupAtMillis = p[Keys.LAST_LOCAL_BACKUP_MS] ?: 0L
         )
+    }
+
+    suspend fun recordObservedDateIfHigher(dateIso: String) {
+        val candidate = runCatching { java.time.LocalDate.parse(dateIso) }.getOrNull() ?: return
+        context.executingDataStore.edit { p ->
+            val currentRaw = p[Keys.STREAK_HIGHEST_DATE].orEmpty()
+            val current = runCatching { java.time.LocalDate.parse(currentRaw) }.getOrNull()
+            if (current == null || candidate.isAfter(current)) {
+                p[Keys.STREAK_HIGHEST_DATE] = candidate.toString()
+            }
+        }
     }
 
     private fun defaultQuickActions(): List<QuickActionKey> = listOf(
@@ -335,16 +535,7 @@ class PreferencesRepository(private val context: Context) {
         }
     }
 
-    suspend fun resetAppearance() = update {
-        it.copy(
-            baseAppearance = BaseAppearance.AMOLED,
-            accentPalette = AccentPalette.CRIMSON,
-            cardDensity = CardDensity.COMPACT,
-            glassEffectsEnabled = true,
-            backgroundIllustrationEnabled = true,
-            accentIntensity = 1.0f
-        )
-    }
+    suspend fun resetAppearance() = update { it.withResetAppearance() }
 
     suspend fun resetFonts() = update {
         it.copy(
@@ -352,7 +543,8 @@ class PreferencesRepository(private val context: Context) {
             fontScaleMultiplier = 1.0f,
             headingFontChoice = FontChoice.DEFAULT,
             headingOnlyCustomFont = false,
-            notebookJournalTypography = true
+            notebookJournalTypography = true,
+            journalFont = JournalFontStyle.DEFAULT
         )
     }
 
@@ -369,10 +561,23 @@ class PreferencesRepository(private val context: Context) {
 
     private fun writeToPrefs(p: androidx.datastore.preferences.core.MutablePreferences, s: AppSettings) {
         p[Keys.ONBOARDING] = s.onboardingCompleted
+        p[Keys.APP_EDITION] = s.appEdition.name
+        p[Keys.VERTEX_DARK_MODE] = s.vertexDarkMode
+        p[Keys.VERTEX_WIDGET_STYLE] = s.vertexWidgetStyle
+        p[Keys.NEON_DARK_MODE] = s.neonDarkMode
+        p[Keys.LUMINA_DARK_MODE] = s.luminaDarkMode
+        p[Keys.MOCHI_DARK_MODE] = s.mochiDarkMode
+        p[Keys.MOCHI_WIDGET_LAYOUT] = s.mochiWidgetLayoutJson
+        p[Keys.UNIVERSAL_WIDGET_LAYOUTS] = s.universalWidgetLayoutsJson
         p[Keys.BASE_APPEARANCE] = s.baseAppearance.name
         p[Keys.ACCENT_PALETTE] = s.accentPalette.name
+        p[Keys.EDITION_ACCENTS] = encodeEditionAccents(s.editionAccentIds)
+        p[Keys.EDITION_VIBRANCIES] = encodeEditionVibrancies(s.editionVibrancies)
         p[Keys.CARD_DENSITY] = s.cardDensity.name
+        p[Keys.LITE_MODE] = s.liteMode
         p[Keys.GLASS_EFFECTS] = s.glassEffectsEnabled
+        p[Keys.BLUR_INTENSITY] = s.blurIntensity
+        p[Keys.SURFACE_TRANSPARENCY] = s.surfaceTransparency
         p[Keys.BG_ILLUSTRATION] = s.backgroundIllustrationEnabled
         p[Keys.ACCENT_INTENSITY] = s.accentIntensity
 
@@ -381,6 +586,8 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.HEADING_FONT] = s.headingFontChoice.name
         p[Keys.HEADING_ONLY_CUSTOM] = s.headingOnlyCustomFont
         p[Keys.NOTEBOOK_JOURNAL_TYPO] = s.notebookJournalTypography
+        p[Keys.JOURNAL_FONT] = s.journalFont.name
+        p[Keys.DELETED_BUILTIN_TEMPLATES] = s.deletedBuiltInTemplateIds.joinToString(",")
 
         p[Keys.NAV_STYLE] = s.navStyle.name
         p[Keys.GLASS_INTENSITY] = s.glassIntensity
@@ -388,11 +595,13 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.GRAPHICS_QUALITY] = s.graphicsQuality.name
         p[Keys.SHOW_NAV_LABELS] = s.showNavLabels
         p[Keys.AUTO_HIDE_NAV_ON_SCROLL] = s.autoHideNavOnScroll
-        p[Keys.HAPTICS] = s.hapticIntensity != HapticIntensity.OFF
-        p[Keys.HAPTIC_INTENSITY] = s.hapticIntensity.name
+        p[Keys.HAPTICS] = s.hapticsEnabled
+        p[Keys.HAPTIC_INTENSITY] = if (s.hapticsEnabled) s.hapticIntensity.name else HapticIntensity.OFF.name
         p[Keys.REDUCED_MOTION] = s.reducedMotion
         p[Keys.HIGH_REFRESH_PREFERRED] = s.highRefreshRatePreferred
 
+        p[Keys.USER_NAME] = s.userName
+        p[Keys.PROFILE_PHOTO_PATH] = s.profilePhotoPath
         p[Keys.SHOW_GREETINGS] = s.showGreetings
         p[Keys.USER_MANTRA] = s.userMantra
         p[Keys.TODAY_INTENTION] = s.todayIntention
@@ -429,6 +638,9 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.APP_LOCK] = s.appLockEnabled
         p[Keys.HIDE_WIDGET_SENSITIVE] = s.hideSensitiveWidgets
         p[Keys.HIDE_NOTIF_CONTENT] = s.hideNotificationContent
+        p[Keys.HIDE_NOTIF_CONTENT_V2_MIGRATED] = true
+        p[Keys.SHOW_JOURNAL_PREVIEWS] = s.showJournalPreviews
+        p[Keys.WEEK_START_DAY] = s.weekStartDay
 
         p[Keys.AF_RUNNING] = s.activeFocusRunning
         p[Keys.AF_MODE] = s.activeFocusMode
@@ -440,9 +652,239 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.AF_TASK_ID] = s.activeFocusLinkedTaskId
         p[Keys.AF_GOAL_ID] = s.activeFocusLinkedGoalId
         p[Keys.AF_LABEL] = s.activeFocusLabel
+        p[Keys.LAUNCHER_WIDGET_THEME] = s.launcherWidgetTheme
+        p[Keys.SHOW_CLAY_WIDGETS] = s.showClayWidgets
+        p[Keys.WIDGET_CUSTOMIZATION_ENABLED] = s.widgetCustomizationEnabled
+        p[Keys.SAVED_WIDGET_PRESETS] = s.savedWidgetPresetsJson
+        p[Keys.WIDGET_FAVORITE_KINDS] = s.widgetFavoriteKinds.sorted().joinToString(",")
+        p[Keys.WIDGET_RECENT_KINDS] = s.widgetRecentKinds.distinct().take(12).joinToString(",")
+        p[Keys.WIDGET_LAYOUT_LOCKED] = s.widgetLayoutLocked
+        p[Keys.STREAK_RESCUED_DATES] = s.streakRescuedDateIsos.sorted().joinToString(",")
+        p[Keys.STREAK_HIGHEST_DATE] = s.streakHighestObservedDateIso
+        p[Keys.STREAK_RESCUE_ENABLED] = false
+        p[Keys.RANK_UNLOCK_RECORDS] = encodeRankUnlockRecords(s.rankUnlockRecords)
+        p[Keys.CONSUMED_REWARD_CLAIMS] = s.consumedRewardClaims.sorted().joinToString(",")
+        p[Keys.CELEBRATED_RANK_IDS] = s.celebratedRankIds.sorted().joinToString(",")
+        p[Keys.FEATURED_BADGE_RANK_ID] = s.featuredBadgeRankId
+        p[Keys.MAX_AURA_ENABLED] = s.maxAuraEnabled
+        p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] = s.lastCelebratedAllDoneDateIso
+        p[Keys.WATER_CUP_SIZE_ML] = s.waterCupSizeMl.coerceIn(50, 1000)
+        p[Keys.SHOW_SMART_NEXT_ACTION] = s.showSmartNextAction
+        p[Keys.SHOW_DAY_CLOSING_PROMPT] = s.showDayClosingPrompt
+        p[Keys.DAY_CLOSING_REMINDER_MINUTES] = s.dayClosingReminderMinutes.coerceIn(0, 1439)
+        p[Keys.DISMISSED_NEXT_ACTION_DATE] = s.dismissedNextActionDateIso
+        p[Keys.DISMISSED_NEXT_ACTION_KEYS] = s.dismissedNextActionKeys.sorted().joinToString(",")
+        p[Keys.DAY_CLOSING_COMPLETED_DATE] = s.dayClosingCompletedDateIso
+        p[Keys.LAST_CREDITED_FOCUS_START_MS] = s.lastCreditedFocusStartEpochMs
+        p[Keys.AF_SESSION_ANCHOR_MS] = s.activeFocusSessionAnchorMs
+        p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
+        p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
+        p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis
+        p[Keys.LAST_LOCAL_BACKUP_MS] = s.lastLocalBackupAtMillis
+    }
+
+    suspend fun recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) {
+        context.executingDataStore.edit { p ->
+            p[Keys.LAST_LOCAL_BACKUP_MS] = millis
+        }
+    }
+
+    suspend fun markRanksCelebrated(rankIds: Set<String>) {
+        if (rankIds.isEmpty()) return
+        context.executingDataStore.edit { p ->
+            val current = parseStringSet(p[Keys.CELEBRATED_RANK_IDS])
+            val merged = (current + rankIds.map { it.trim() }.filter { it.isNotEmpty() }).toSortedSet()
+            p[Keys.CELEBRATED_RANK_IDS] = merged.joinToString(",")
+        }
+    }
+
+    suspend fun pruneCelebratedRanksTo(validRankIds: Set<String>) {
+        context.executingDataStore.edit { p ->
+            val current = parseStringSet(p[Keys.CELEBRATED_RANK_IDS])
+            val pruned = current.filter { it in validRankIds }.toSortedSet()
+            if (pruned != current) {
+                p[Keys.CELEBRATED_RANK_IDS] = pruned.joinToString(",")
+            }
+        }
+    }
+
+    suspend fun setFeaturedBadgeRankId(rankId: String) {
+        context.executingDataStore.edit { p ->
+            val clean = rankId.trim()
+            if (p[Keys.FEATURED_BADGE_RANK_ID].orEmpty() != clean) {
+                p[Keys.FEATURED_BADGE_RANK_ID] = clean
+            }
+        }
+    }
+
+    suspend fun setMaxAuraEnabled(enabled: Boolean) {
+        context.executingDataStore.edit { p ->
+            if (p[Keys.MAX_AURA_ENABLED] != enabled) {
+                p[Keys.MAX_AURA_ENABLED] = enabled
+            }
+        }
+    }
+
+    suspend fun recordConsumedRewardClaim(rewardId: String) {
+        if (rewardId.isBlank()) return
+        mergeConsumedRewardClaims(setOf(rewardId.trim()))
+    }
+
+    suspend fun mergeConsumedRewardClaims(rewardIds: Set<String>) {
+        if (rewardIds.isEmpty()) return
+        context.executingDataStore.edit { p ->
+            val current = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS])
+            val merged = (current + rewardIds.map { it.trim() }.filter { it.isNotEmpty() }).toSortedSet()
+            p[Keys.CONSUMED_REWARD_CLAIMS] = merged.joinToString(",")
+        }
+    }
+
+    private fun parseStringSet(raw: String?): Set<String> {
+        if (raw.isNullOrBlank()) return emptySet()
+        return raw.split(",")
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toCollection(linkedSetOf())
+    }
+
+    suspend fun saveRankUnlockRecordsIfChanged(records: Map<String, String>) {
+        context.executingDataStore.edit { p ->
+            val encoded = encodeRankUnlockRecords(records)
+            if (p[Keys.RANK_UNLOCK_RECORDS].orEmpty() != encoded) {
+                p[Keys.RANK_UNLOCK_RECORDS] = encoded
+            }
+        }
+    }
+
+    private fun parseRankUnlockRecords(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return buildMap {
+            raw.split(",").forEach { entry ->
+                val idx = entry.indexOf(':')
+                if (idx > 0 && idx < entry.lastIndex) {
+                    val key = entry.substring(0, idx).trim()
+                    val value = entry.substring(idx + 1).trim()
+                    if (key.isNotEmpty() && value.isNotEmpty()) {
+                        put(key, value)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun encodeRankUnlockRecords(map: Map<String, String>): String {
+        if (map.isEmpty()) return ""
+        return map.entries
+            .filter { it.key.isNotBlank() && it.value.isNotBlank() }
+            .sortedBy { it.key }
+            .joinToString(",") { "${it.key.trim()}:${it.value.trim()}" }
+    }
+
+    private fun parseIsoDateSet(raw: String?): Set<String> {
+        if (raw.isNullOrBlank()) return emptySet()
+        return raw.split(",")
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && runCatching { java.time.LocalDate.parse(it) }.isSuccess }
+            .toCollection(linkedSetOf())
     }
 
     private inline fun <reified T : Enum<T>> safeEnum(raw: String, fallback: T): T {
         return runCatching { enumValueOf<T>(raw) }.getOrDefault(fallback)
     }
+
+    private fun parseEditionAccents(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return buildMap {
+            raw.split(",").forEach { entry ->
+                val idx = entry.indexOf(':')
+                if (idx > 0 && idx < entry.lastIndex) {
+                    val key = entry.substring(0, idx).trim()
+                    val value = entry.substring(idx + 1).trim()
+                    if (key.isNotEmpty() && value.isNotEmpty()) {
+                        put(key, value)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun encodeEditionAccents(map: Map<String, String>): String {
+        if (map.isEmpty()) return ""
+        return map.entries
+            .filter { it.key.isNotBlank() && it.value.isNotBlank() }
+            .joinToString(",") { "${it.key.trim()}:${it.value.trim()}" }
+    }
+
+    private fun parseEditionVibrancies(raw: String?): Map<String, Float> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return buildMap {
+            raw.split(",").forEach { entry ->
+                val idx = entry.indexOf(':')
+                if (idx > 0 && idx < entry.lastIndex) {
+                    val key = entry.substring(0, idx).trim()
+                    val parsed = entry.substring(idx + 1).trim().toFloatOrNull()
+                    if (key.isNotEmpty() && parsed != null && parsed.isFinite()) {
+                        put(key, parsed.coerceIn(0f, 2f))
+                    }
+                }
+            }
+        }
+    }
+
+    private fun encodeEditionVibrancies(map: Map<String, Float>): String {
+        if (map.isEmpty()) return ""
+        return map.entries
+            .filter { it.key.isNotBlank() && it.value.isFinite() }
+            .joinToString(",") {
+                "${it.key.trim()}:${String.format(java.util.Locale.US, "%.3f", it.value.coerceIn(0f, 2f))}"
+            }
+    }
 }
+
+fun AppSettings.withUnifiedDarkMode(dark: Boolean): AppSettings {
+    val base = if (dark) BaseAppearance.AMOLED else BaseAppearance.WHITE
+    return copy(
+        baseAppearance = base,
+        vertexDarkMode = dark,
+        neonDarkMode = dark,
+        luminaDarkMode = dark,
+        mochiDarkMode = dark
+    )
+}
+
+fun AppSettings.withBaseAppearanceMode(base: BaseAppearance): AppSettings = when (base) {
+    BaseAppearance.AMOLED -> withUnifiedDarkMode(true)
+    BaseAppearance.WHITE -> withUnifiedDarkMode(false)
+    BaseAppearance.SYSTEM -> copy(baseAppearance = BaseAppearance.SYSTEM)
+}
+
+fun AppSettings.withResetAppearance(): AppSettings = copy(
+    appEdition = AppEdition.CLASSIC,
+    vertexDarkMode = true,
+    vertexWidgetStyle = "MODERN",
+    neonDarkMode = true,
+    luminaDarkMode = false,
+    mochiDarkMode = false,
+    baseAppearance = BaseAppearance.AMOLED,
+    accentPalette = AccentPalette.CRIMSON,
+    editionAccentIds = emptyMap(),
+    editionVibrancies = emptyMap(),
+    cardDensity = CardDensity.COMPACT,
+    liteMode = false,
+    glassEffectsEnabled = true,
+    glassIntensity = 0.85f,
+    blurIntensity = 1.0f,
+    surfaceTransparency = 0.85f,
+    backgroundIllustrationEnabled = true,
+    accentIntensity = 1.0f,
+    navStyle = NavStyle.MINIMAL_FLOATING,
+    showNavLabels = true,
+    autoHideNavOnScroll = false,
+    fontChoice = FontChoice.DEFAULT,
+    fontScaleMultiplier = 1.0f,
+    headingFontChoice = FontChoice.DEFAULT,
+    headingOnlyCustomFont = false,
+    animationIntensity = 1.0f
+)

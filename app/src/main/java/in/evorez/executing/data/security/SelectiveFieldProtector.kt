@@ -1,0 +1,481 @@
+package `in`.evorez.executing.data.security
+
+import `in`.evorez.executing.data.backup.BackupDataBody
+import `in`.evorez.executing.data.db.GoalEntity
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.ReviewRecordEntity
+import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.platform.security.DecryptResult
+import `in`.evorez.executing.platform.security.SelectiveCryptoContext
+import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
+import `in`.evorez.executing.platform.security.SelectiveEncryptionConfig
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Selective field-level protector for sensitive user-authored text.
+ *
+ * Binds AES-256-GCM AAD to `(table, field, stableRecordKey)` to prevent ciphertext substitution
+ * between records, handles legitimate plaintext starting with `execenc:v1:`, and never
+ * overwrites unreadable encrypted fields.
+ */
+class SelectiveFieldProtector(
+    private val engine: SelectiveCryptoEngine = SelectiveCryptoEngine(),
+    private val encryptionEnabledProvider: () -> Boolean = {
+        SelectiveEncryptionConfig.ENABLE_SELECTIVE_ENCRYPTION
+    }
+) {
+    companion object {
+        const val UNREADABLE_PLACEHOLDER = "[Protected content unavailable — original preserved]"
+
+        val CTX_JOURNAL_TITLE = SelectiveCryptoContext("journal_entries", "title")
+        val CTX_JOURNAL_CONTENT = SelectiveCryptoContext("journal_entries", "content")
+        val CTX_JOURNAL_TAGS = SelectiveCryptoContext("journal_entries", "tagsCsv")
+        val CTX_JOURNAL_PROMPT = SelectiveCryptoContext("journal_entries", "promptUsed")
+
+        val CTX_REVIEW_REFLECTION = SelectiveCryptoContext("review_records", "reflectionText")
+        val CTX_REVIEW_PRIORITIES = SelectiveCryptoContext("review_records", "nextPrioritiesText")
+
+        val CTX_HABIT_LOG_NOTE = SelectiveCryptoContext("habit_logs", "note")
+        val CTX_TRACKER_LOG_NOTE = SelectiveCryptoContext("tracker_logs", "note")
+
+        val CTX_HABIT_NOTES = SelectiveCryptoContext("habits", "notes")
+        val CTX_HABIT_DESC = SelectiveCryptoContext("habits", "description")
+        val CTX_TASK_NOTES = SelectiveCryptoContext("tasks", "notes")
+        val CTX_GOAL_NOTES = SelectiveCryptoContext("goals", "notes")
+        val CTX_GOAL_DESC = SelectiveCryptoContext("goals", "description")
+        val CTX_BLOCK_NOTES = SelectiveCryptoContext("planner_blocks", "notes")
+
+        fun journalKey(entry: JournalEntryEntity): String = "id=${entry.id}|c=${entry.createdAtMillis}"
+        fun reviewKey(record: ReviewRecordEntity): String = "${record.reviewType}:${record.periodKey}"
+        fun habitLogKey(log: HabitLogEntity): String = "h=${log.habitId}:d=${log.dateIso}"
+        fun trackerLogKey(log: TrackerLogEntity): String = "t=${log.trackerId}:d=${log.dateIso}"
+        fun habitKey(habit: HabitEntity): String = "id=${habit.id}|c=${habit.createdAtMillis}"
+        fun taskKey(task: TaskEntity): String = "id=${task.id}|c=${task.createdAtMillis}"
+        fun goalKey(goal: GoalEntity): String = "id=${goal.id}|c=${goal.createdAtMillis}"
+        fun blockKey(block: PlannerBlockEntity): String = "id=${block.id}|c=${block.createdAtMillis}"
+    }
+
+    val isEncryptionEnabled: Boolean
+        get() = encryptionEnabledProvider()
+
+    private val unreadableRecordKeys: MutableSet<String> =
+        Collections.newSetFromMap(ConcurrentHashMap())
+
+    fun isRecordMarkedUnreadable(table: String, id: Long): Boolean {
+        if (id <= 0L) return false
+        return unreadableRecordKeys.contains("$table:$id")
+    }
+
+    private fun markUnreadable(table: String, id: Long) {
+        if (id > 0L) unreadableRecordKeys.add("$table:$id")
+    }
+
+    private fun clearUnreadable(table: String, id: Long) {
+        if (id > 0L) unreadableRecordKeys.remove("$table:$id")
+    }
+
+    fun clearUnreadableMarkers() {
+        unreadableRecordKeys.clear()
+    }
+
+    fun protectString(
+        value: String,
+        context: SelectiveCryptoContext,
+        hasExistingEncryptedData: Boolean = false,
+        existingStoredRaw: String? = null
+    ): String {
+        if (!isEncryptionEnabled || value.isEmpty()) return value
+        if (existingStoredRaw != null &&
+            value == existingStoredRaw &&
+            SelectiveCryptoEngine.looksLikeEnvelopeStructure(value)
+        ) {
+            return value
+        }
+        return engine.encryptUserPlaintext(
+            plaintext = value,
+            context = context,
+            hasExistingEncryptedData = hasExistingEncryptedData
+        )
+    }
+
+    fun protectNullableString(
+        value: String?,
+        context: SelectiveCryptoContext,
+        hasExistingEncryptedData: Boolean = false,
+        existingStoredRaw: String? = null
+    ): String? {
+        value ?: return null
+        return protectString(value, context, hasExistingEncryptedData, existingStoredRaw)
+    }
+
+    fun unprotectString(
+        value: String,
+        context: SelectiveCryptoContext,
+        recordTable: String? = null,
+        recordId: Long = 0L
+    ): String {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(value)) return value
+        if (!isEncryptionEnabled && !SelectiveCryptoEngine.looksLikeEnvelopeStructure(value)) {
+            return value
+        }
+        return when (val res = engine.decrypt(value, context)) {
+            is DecryptResult.Plaintext -> res.value
+            is DecryptResult.Failed -> {
+                if (recordTable != null && recordId > 0L) {
+                    markUnreadable(recordTable, recordId)
+                }
+                UNREADABLE_PLACEHOLDER
+            }
+        }
+    }
+
+    fun unprotectNullableString(
+        value: String?,
+        context: SelectiveCryptoContext,
+        recordTable: String? = null,
+        recordId: Long = 0L
+    ): String? {
+        value ?: return null
+        return unprotectString(value, context, recordTable, recordId)
+    }
+
+    private fun strictUnprotectString(value: String, context: SelectiveCryptoContext): String {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(value)) return value
+        if (!isEncryptionEnabled && !SelectiveCryptoEngine.looksLikeEnvelopeStructure(value)) {
+            return value
+        }
+        return when (val res = engine.decrypt(value, context)) {
+            is DecryptResult.Plaintext -> res.value
+            is DecryptResult.Failed -> throw IllegalStateException(
+                "Unable to decrypt ${context.table}.${context.field} (${res.reason}) for portable export. Existing encrypted data was left untouched.",
+                res.cause
+            )
+        }
+    }
+
+    private fun strictUnprotectNullableString(value: String?, context: SelectiveCryptoContext): String? {
+        value ?: return null
+        return strictUnprotectString(value, context)
+    }
+
+    // --- Journal & Daily Debrief ---
+
+    fun protectJournalEntry(
+        entry: JournalEntryEntity,
+        existingRaw: JournalEntryEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): JournalEntryEntity {
+        if (!isEncryptionEnabled) return entry
+        if (existingRaw != null && isRecordMarkedUnreadable("journal_entries", entry.id)) {
+            return existingRaw.copy(
+                dateIso = entry.dateIso,
+                style = entry.style,
+                moodLevel = entry.moodLevel,
+                isDailyDebrief = entry.isDailyDebrief,
+                updatedAtMillis = entry.updatedAtMillis
+            )
+        }
+        val key = journalKey(entry)
+        return entry.copy(
+            title = protectString(entry.title, CTX_JOURNAL_TITLE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.title),
+            content = protectString(entry.content, CTX_JOURNAL_CONTENT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.content),
+            tagsCsv = protectString(entry.tagsCsv, CTX_JOURNAL_TAGS.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.tagsCsv),
+            promptUsed = protectNullableString(entry.promptUsed, CTX_JOURNAL_PROMPT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.promptUsed)
+        )
+    }
+
+    fun unprotectJournalEntry(entry: JournalEntryEntity): JournalEntryEntity {
+        val hasAnyEncrypted = SelectiveCryptoEngine.isEncryptedPayload(entry.title) ||
+            SelectiveCryptoEngine.isEncryptedPayload(entry.content) ||
+            SelectiveCryptoEngine.isEncryptedPayload(entry.tagsCsv) ||
+            SelectiveCryptoEngine.isEncryptedPayload(entry.promptUsed)
+        if (!hasAnyEncrypted) return entry
+
+        clearUnreadable("journal_entries", entry.id)
+        val key = journalKey(entry)
+        return entry.copy(
+            title = unprotectString(entry.title, CTX_JOURNAL_TITLE.copy(recordKey = key), "journal_entries", entry.id),
+            content = unprotectString(entry.content, CTX_JOURNAL_CONTENT.copy(recordKey = key), "journal_entries", entry.id),
+            tagsCsv = unprotectString(entry.tagsCsv, CTX_JOURNAL_TAGS.copy(recordKey = key), "journal_entries", entry.id),
+            promptUsed = unprotectNullableString(entry.promptUsed, CTX_JOURNAL_PROMPT.copy(recordKey = key), "journal_entries", entry.id)
+        )
+    }
+
+    // --- Weekly / Monthly Reviews ---
+
+    fun protectReviewRecord(
+        record: ReviewRecordEntity,
+        existingRaw: ReviewRecordEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): ReviewRecordEntity {
+        if (!isEncryptionEnabled) return record
+        if (existingRaw != null && isRecordMarkedUnreadable("review_records", record.id)) {
+            return existingRaw.copy(
+                summaryJson = record.summaryJson,
+                updatedAtMillis = record.updatedAtMillis
+            )
+        }
+        val key = reviewKey(record)
+        return record.copy(
+            reflectionText = protectString(record.reflectionText, CTX_REVIEW_REFLECTION.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.reflectionText),
+            nextPrioritiesText = protectString(record.nextPrioritiesText, CTX_REVIEW_PRIORITIES.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.nextPrioritiesText)
+        )
+    }
+
+    fun unprotectReviewRecord(record: ReviewRecordEntity): ReviewRecordEntity {
+        val hasAnyEncrypted = SelectiveCryptoEngine.isEncryptedPayload(record.reflectionText) ||
+            SelectiveCryptoEngine.isEncryptedPayload(record.nextPrioritiesText)
+        if (!hasAnyEncrypted) return record
+
+        clearUnreadable("review_records", record.id)
+        val key = reviewKey(record)
+        return record.copy(
+            reflectionText = unprotectString(record.reflectionText, CTX_REVIEW_REFLECTION.copy(recordKey = key), "review_records", record.id),
+            nextPrioritiesText = unprotectString(record.nextPrioritiesText, CTX_REVIEW_PRIORITIES.copy(recordKey = key), "review_records", record.id)
+        )
+    }
+
+    // --- Sensitive Notes on Logs, Habits, Tasks, Goals, Planner Blocks ---
+
+    fun protectHabitLog(
+        log: HabitLogEntity,
+        existingRaw: HabitLogEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): HabitLogEntity {
+        if (!isEncryptionEnabled) return log
+        if (existingRaw != null && isRecordMarkedUnreadable("habit_logs", log.id)) {
+            return existingRaw.copy(
+                state = log.state,
+                recordedValue = log.recordedValue,
+                updatedAtMillis = log.updatedAtMillis
+            )
+        }
+        val key = habitLogKey(log)
+        return log.copy(
+            note = protectString(log.note, CTX_HABIT_LOG_NOTE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.note)
+        )
+    }
+
+    fun unprotectHabitLog(log: HabitLogEntity): HabitLogEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(log.note)) return log
+        clearUnreadable("habit_logs", log.id)
+        val key = habitLogKey(log)
+        return log.copy(
+            note = unprotectString(log.note, CTX_HABIT_LOG_NOTE.copy(recordKey = key), "habit_logs", log.id)
+        )
+    }
+
+    fun protectTrackerLog(
+        log: TrackerLogEntity,
+        existingRaw: TrackerLogEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): TrackerLogEntity {
+        if (!isEncryptionEnabled) return log
+        if (existingRaw != null && isRecordMarkedUnreadable("tracker_logs", log.id)) {
+            return existingRaw.copy(
+                value = log.value,
+                updatedAtMillis = log.updatedAtMillis
+            )
+        }
+        val key = trackerLogKey(log)
+        return log.copy(
+            note = protectString(log.note, CTX_TRACKER_LOG_NOTE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.note)
+        )
+    }
+
+    fun unprotectTrackerLog(log: TrackerLogEntity): TrackerLogEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(log.note)) return log
+        clearUnreadable("tracker_logs", log.id)
+        val key = trackerLogKey(log)
+        return log.copy(
+            note = unprotectString(log.note, CTX_TRACKER_LOG_NOTE.copy(recordKey = key), "tracker_logs", log.id)
+        )
+    }
+
+    fun protectHabit(
+        habit: HabitEntity,
+        existingRaw: HabitEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): HabitEntity {
+        if (!isEncryptionEnabled) return habit
+        if (existingRaw != null && isRecordMarkedUnreadable("habits", habit.id)) {
+            return habit.copy(notes = existingRaw.notes, description = existingRaw.description)
+        }
+        val key = habitKey(habit)
+        return habit.copy(
+            notes = protectString(habit.notes, CTX_HABIT_NOTES.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.notes),
+            description = protectString(habit.description, CTX_HABIT_DESC.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.description)
+        )
+    }
+
+    fun unprotectHabit(habit: HabitEntity): HabitEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(habit.notes) ||
+            SelectiveCryptoEngine.isEncryptedPayload(habit.description)
+        if (!hasAny) return habit
+        clearUnreadable("habits", habit.id)
+        val key = habitKey(habit)
+        return habit.copy(
+            notes = unprotectString(habit.notes, CTX_HABIT_NOTES.copy(recordKey = key), "habits", habit.id),
+            description = unprotectString(habit.description, CTX_HABIT_DESC.copy(recordKey = key), "habits", habit.id)
+        )
+    }
+
+    fun protectTask(
+        task: TaskEntity,
+        existingRaw: TaskEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): TaskEntity {
+        if (!isEncryptionEnabled) return task
+        if (existingRaw != null && isRecordMarkedUnreadable("tasks", task.id)) {
+            return task.copy(notes = existingRaw.notes)
+        }
+        val key = taskKey(task)
+        return task.copy(
+            notes = protectString(task.notes, CTX_TASK_NOTES.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.notes)
+        )
+    }
+
+    fun unprotectTask(task: TaskEntity): TaskEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(task.notes)) return task
+        clearUnreadable("tasks", task.id)
+        val key = taskKey(task)
+        return task.copy(
+            notes = unprotectString(task.notes, CTX_TASK_NOTES.copy(recordKey = key), "tasks", task.id)
+        )
+    }
+
+    fun protectGoal(
+        goal: GoalEntity,
+        existingRaw: GoalEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): GoalEntity {
+        if (!isEncryptionEnabled) return goal
+        if (existingRaw != null && isRecordMarkedUnreadable("goals", goal.id)) {
+            return goal.copy(notes = existingRaw.notes, description = existingRaw.description)
+        }
+        val key = goalKey(goal)
+        return goal.copy(
+            notes = protectString(goal.notes, CTX_GOAL_NOTES.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.notes),
+            description = protectString(goal.description, CTX_GOAL_DESC.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.description)
+        )
+    }
+
+    fun unprotectGoal(goal: GoalEntity): GoalEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(goal.notes) ||
+            SelectiveCryptoEngine.isEncryptedPayload(goal.description)
+        if (!hasAny) return goal
+        clearUnreadable("goals", goal.id)
+        val key = goalKey(goal)
+        return goal.copy(
+            notes = unprotectString(goal.notes, CTX_GOAL_NOTES.copy(recordKey = key), "goals", goal.id),
+            description = unprotectString(goal.description, CTX_GOAL_DESC.copy(recordKey = key), "goals", goal.id)
+        )
+    }
+
+    fun protectPlannerBlock(
+        block: PlannerBlockEntity,
+        existingRaw: PlannerBlockEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): PlannerBlockEntity {
+        if (!isEncryptionEnabled) return block
+        if (existingRaw != null && isRecordMarkedUnreadable("planner_blocks", block.id)) {
+            return block.copy(notes = existingRaw.notes)
+        }
+        val key = blockKey(block)
+        return block.copy(
+            notes = protectString(block.notes, CTX_BLOCK_NOTES.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.notes)
+        )
+    }
+
+    fun unprotectPlannerBlock(block: PlannerBlockEntity): PlannerBlockEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(block.notes)) return block
+        clearUnreadable("planner_blocks", block.id)
+        val key = blockKey(block)
+        return block.copy(
+            notes = unprotectString(block.notes, CTX_BLOCK_NOTES.copy(recordKey = key), "planner_blocks", block.id)
+        )
+    }
+
+    // --- Portable Backup Export / Destination Re-Encryption ---
+
+    /**
+     * Converts local storage records into readable logical plaintext records for portable backups.
+     * Never copies device-bound `execenc:v1:` ciphertext; throws if any record cannot be decrypted.
+     */
+    fun unprotectDataBodyForPortableExport(body: BackupDataBody): BackupDataBody {
+        return body.copy(
+            goals = body.goals.map { g ->
+                val key = goalKey(g)
+                g.copy(
+                    notes = strictUnprotectString(g.notes, CTX_GOAL_NOTES.copy(recordKey = key)),
+                    description = strictUnprotectString(g.description, CTX_GOAL_DESC.copy(recordKey = key))
+                )
+            },
+            habits = body.habits.map { h ->
+                val key = habitKey(h)
+                h.copy(
+                    notes = strictUnprotectString(h.notes, CTX_HABIT_NOTES.copy(recordKey = key)),
+                    description = strictUnprotectString(h.description, CTX_HABIT_DESC.copy(recordKey = key))
+                )
+            },
+            habitLogs = body.habitLogs.map { l ->
+                val key = habitLogKey(l)
+                l.copy(note = strictUnprotectString(l.note, CTX_HABIT_LOG_NOTE.copy(recordKey = key)))
+            },
+            tasks = body.tasks.map { t ->
+                val key = taskKey(t)
+                t.copy(notes = strictUnprotectString(t.notes, CTX_TASK_NOTES.copy(recordKey = key)))
+            },
+            plannerBlocks = body.plannerBlocks.map { b ->
+                val key = blockKey(b)
+                b.copy(notes = strictUnprotectString(b.notes, CTX_BLOCK_NOTES.copy(recordKey = key)))
+            },
+            journalEntries = body.journalEntries.map { j ->
+                val key = journalKey(j)
+                j.copy(
+                    title = strictUnprotectString(j.title, CTX_JOURNAL_TITLE.copy(recordKey = key)),
+                    content = strictUnprotectString(j.content, CTX_JOURNAL_CONTENT.copy(recordKey = key)),
+                    tagsCsv = strictUnprotectString(j.tagsCsv, CTX_JOURNAL_TAGS.copy(recordKey = key)),
+                    promptUsed = strictUnprotectNullableString(j.promptUsed, CTX_JOURNAL_PROMPT.copy(recordKey = key))
+                )
+            },
+            trackerLogs = body.trackerLogs.map { tl ->
+                val key = trackerLogKey(tl)
+                tl.copy(note = strictUnprotectString(tl.note, CTX_TRACKER_LOG_NOTE.copy(recordKey = key)))
+            },
+            reviewRecords = body.reviewRecords.map { r ->
+                val key = reviewKey(r)
+                r.copy(
+                    reflectionText = strictUnprotectString(r.reflectionText, CTX_REVIEW_REFLECTION.copy(recordKey = key)),
+                    nextPrioritiesText = strictUnprotectString(r.nextPrioritiesText, CTX_REVIEW_PRIORITIES.copy(recordKey = key))
+                )
+            }
+        )
+    }
+
+    /**
+     * Re-encrypts readable portable backup records using this destination device's own Keystore
+     * key when selective encryption is active; returns plaintext unchanged while gated off.
+     */
+    fun protectDataBodyForLocalStorage(
+        body: BackupDataBody,
+        hasExistingEncryptedData: Boolean = false
+    ): BackupDataBody {
+        if (!isEncryptionEnabled) return body
+        return body.copy(
+            goals = body.goals.map { protectGoal(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            habits = body.habits.map { protectHabit(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            habitLogs = body.habitLogs.map { protectHabitLog(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            tasks = body.tasks.map { protectTask(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            plannerBlocks = body.plannerBlocks.map { protectPlannerBlock(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            journalEntries = body.journalEntries.map { protectJournalEntry(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            trackerLogs = body.trackerLogs.map { protectTrackerLog(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            reviewRecords = body.reviewRecords.map { protectReviewRecord(it, hasExistingEncryptedData = hasExistingEncryptedData) }
+        )
+    }
+}

@@ -43,19 +43,29 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.PersonalTrackerEntity
+import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.components.TaskIconTile
+import `in`.evorez.executing.ui.components.formatFriendlyDate
+import `in`.evorez.executing.ui.components.sharedTaskBounds
+import `in`.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
-import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 
@@ -64,6 +74,8 @@ fun HabitDetailScreen(
     habit: HabitEntity?,
     logs: List<HabitLogEntity>,
     goals: List<GoalWithMilestones>,
+    trackers: List<PersonalTrackerEntity> = emptyList(),
+    trackerLogs: List<TrackerLogEntity> = emptyList(),
     onBack: () -> Unit,
     onToggleDate: (HabitEntity, String) -> Unit,
     onLogValueDate: (HabitEntity, String, Double) -> Unit,
@@ -83,11 +95,13 @@ fun HabitDetailScreen(
         return
     }
 
-    val today = remember { LocalDate.now() }
-    val todayIso = remember { today.toString() }
+    val today = rememberCurrentLocalDate()
+    val todayIso = remember(today) { today.toString() }
     val stats = remember(habit, logs, today) { StreakCalculator.calculate(habit, logs, today) }
     val logsByDate = remember(logs) { logs.associateBy { it.dateIso } }
     val todayState = HabitScheduleEngine.resolveDayState(habit, today, logsByDate[todayIso], today)
+    val phase4Actions = LocalPhase4Actions.current
+    val appSettings = ExecutingTheme.settings
 
     var showEdit by remember { mutableStateOf(false) }
     var showNumericDialog by remember { mutableStateOf(false) }
@@ -110,7 +124,15 @@ fun HabitDetailScreen(
             title = habit.name,
             subtitle = "${habit.category} · ${habit.scheduleType.name.lowercase().replace('_', ' ')}",
             onBack = onBack,
+            titleModifier = Modifier.sharedTaskBounds("task_title_${habit.id}"),
             actions = {
+                TaskIconTile(
+                    iconKey = habit.iconKey,
+                    category = habit.category,
+                    isCompleted = todayState == HabitDayState.COMPLETED,
+                    size = 34.dp,
+                    habitName = habit.name
+                )
                 IconButton(onClick = { showEdit = true }, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
@@ -129,13 +151,17 @@ fun HabitDetailScreen(
             }
         )
 
+        val bottomClearance = LocalExecutingBottomClearance.current
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item(key = "hero_stats") {
-                ExecutingCard(elevated = true) {
+                ExecutingCard(
+                    modifier = Modifier.sharedTaskBounds("task_card_${habit.id}"),
+                    elevated = true
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +200,11 @@ fun HabitDetailScreen(
                         Button(
                             onClick = {
                                 if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                    showNumericDialog = true
+                                    if (phase4Actions != null) {
+                                        phase4Actions.openQuickLogForHabit(habit, todayIso)
+                                    } else {
+                                        showNumericDialog = true
+                                    }
                                 } else {
                                     onToggleDate(habit, todayIso)
                                 }
@@ -188,12 +218,47 @@ fun HabitDetailScreen(
                         ) {
                             Text(if (todayState == HabitDayState.COMPLETED) "Completed Today" else "Log Today")
                         }
+                        if (habit.type == HabitType.DURATION && phase4Actions != null && todayState != HabitDayState.COMPLETED) {
+                            OutlinedButton(
+                                onClick = {
+                                    val recorded = logsByDate[todayIso]?.recordedValue ?: 0.0
+                                    phase4Actions.launchFocusForHabit(habit, recorded)
+                                },
+                                modifier = Modifier.height(46.dp),
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
+                                Text("Focus", color = colors.accent)
+                            }
+                        }
                         OutlinedButton(
                             onClick = { onSetExplicitState(habit, todayIso, HabitDayState.INTENTIONALLY_SKIPPED) },
                             modifier = Modifier.height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
                             Text("Skip Rest", color = colors.textSecondary)
+                        }
+                    }
+                    if (habit.linkedTrackerId != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Linked to Personal Tracker",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent
+                            )
+                            Text(
+                                text = "Unlink",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                modifier = Modifier.clickable {
+                                    phase4Actions?.unlinkHabitFromTracker?.invoke(habit.id)
+                                        ?: onSaveHabit(habit.copy(linkedTrackerId = null))
+                                }
+                            )
                         }
                     }
                 }
@@ -257,7 +322,7 @@ fun HabitDetailScreen(
             }
 
             item(key = "recent_header") {
-                SectionHeader("Recent History (Tap row to toggle)")
+                SectionHeader("Recent History (Today & Yesterday editable)")
             }
 
             item(key = "recent_list") {
@@ -270,19 +335,20 @@ fun HabitDetailScreen(
                             val iso = d.toString()
                             val log = logsByDate[iso]
                             val st = HabitScheduleEngine.resolveDayState(habit, d, log, today)
+                            val isEditable = HabitScheduleEngine.isCompletionAllowedForDate(d, today)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onToggleDate(habit, iso) }
+                                    .clickable(enabled = isEditable) { onToggleDate(habit, iso) }
                                     .padding(vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
                                     Text(
-                                        text = iso,
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.textPrimary
+                                        text = formatFriendlyDate(d, today),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (isEditable) colors.textPrimary else colors.textSecondary
                                     )
                                     if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
                                         val v = log?.recordedValue ?: 0.0
@@ -293,8 +359,9 @@ fun HabitDetailScreen(
                                         )
                                     }
                                 }
+                                val statusText = st.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
                                 Text(
-                                    text = st.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() },
+                                    text = if (isEditable) statusText else "$statusText · Locked",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = when (st) {
                                         HabitDayState.COMPLETED -> colors.success
@@ -312,9 +379,13 @@ fun HabitDetailScreen(
     }
 
     if (showEdit) {
-        HabitEditorSheet(
+        TaskEditorSheet(
             initial = habit,
             goals = goals,
+            trackers = trackers,
+            habitLogs = logs,
+            trackerLogs = trackerLogs,
+            waterCupSizeMl = appSettings.waterCupSizeMl,
             onDismiss = { showEdit = false },
             onSave = { updated ->
                 onSaveHabit(updated)

@@ -14,11 +14,50 @@ android {
         applicationId = "in.evorez.executing"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 17
+        versionName = "1.0.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorCredentialsSupport()
+    }
+
+    val debugStorePath = System.getenv("EXECUTING_DEBUG_STORE_FILE")?.takeIf {
+        it.isNotBlank() && file(it).exists()
+    }
+    val releaseStorePath = System.getenv("EXECUTING_RELEASE_STORE_FILE")?.takeIf {
+        it.isNotBlank() && file(it).exists()
+    }
+    val qaStorePath = System.getenv("EXECUTING_QA_STORE_FILE")?.takeIf {
+        it.isNotBlank() && file(it).exists()
+    }
+    // Strict signing isolation: release uses ONLY EXECUTING_RELEASE_*; qaRelease uses ONLY EXECUTING_QA_*.
+    if (debugStorePath != null || releaseStorePath != null || qaStorePath != null) {
+        signingConfigs {
+            if (debugStorePath != null) {
+                create("ciDebug") {
+                    storeFile = file(debugStorePath)
+                    storePassword = System.getenv("EXECUTING_DEBUG_STORE_PASSWORD") ?: "android"
+                    keyAlias = System.getenv("EXECUTING_DEBUG_KEY_ALIAS") ?: "androiddebugkey"
+                    keyPassword = System.getenv("EXECUTING_DEBUG_KEY_PASSWORD") ?: storePassword
+                }
+            }
+            if (releaseStorePath != null) {
+                create("ciRelease") {
+                    storeFile = file(releaseStorePath)
+                    storePassword = System.getenv("EXECUTING_RELEASE_STORE_PASSWORD") ?: ""
+                    keyAlias = System.getenv("EXECUTING_RELEASE_KEY_ALIAS") ?: ""
+                    keyPassword = System.getenv("EXECUTING_RELEASE_KEY_PASSWORD") ?: storePassword
+                }
+            }
+            if (qaStorePath != null) {
+                create("ciQa") {
+                    storeFile = file(qaStorePath)
+                    storePassword = System.getenv("EXECUTING_QA_STORE_PASSWORD") ?: ""
+                    keyAlias = System.getenv("EXECUTING_QA_KEY_ALIAS") ?: ""
+                    keyPassword = System.getenv("EXECUTING_QA_KEY_PASSWORD") ?: storePassword
+                }
+            }
+        }
     }
 
     buildTypes {
@@ -29,10 +68,30 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (releaseStorePath != null) {
+                signingConfig = signingConfigs.getByName("ciRelease")
+            }
+        }
+        create("qaRelease") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".qa"
+            versionNameSuffix = "-qa"
+            matchingFallbacks += listOf("release")
+            isDebuggable = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (qaStorePath != null) {
+                signingConfig = signingConfigs.getByName("ciQa")
+            } else {
+                signingConfig = null
+            }
         }
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            if (debugStorePath != null) {
+                signingConfig = signingConfigs.getByName("ciDebug")
+            }
         }
     }
 
@@ -59,6 +118,15 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all { test ->
+                val roboDir = System.getenv("ROBOLECTRIC_DEPENDENCY_DIR")
+                if (!roboDir.isNullOrBlank() &&
+                    file("$roboDir/android-all-instrumented-15-robolectric-12650502-i7.jar").exists()
+                ) {
+                    test.systemProperty("robolectric.offline", "true")
+                    test.systemProperty("robolectric.dependency.dir", roboDir)
+                }
+            }
         }
     }
 }
@@ -72,12 +140,28 @@ ksp {
     arg("room.incremental", "true")
 }
 
+tasks.configureEach {
+    if (name == "kspReleaseKotlin") {
+        mustRunAfter("kspDebugKotlin")
+    }
+    if (name == "compileReleaseKotlin") {
+        mustRunAfter("compileDebugKotlin")
+    }
+    if (name == "kspReleaseUnitTestKotlin") {
+        mustRunAfter("kspDebugUnitTestKotlin")
+    }
+    if (name == "compileReleaseUnitTestKotlin") {
+        mustRunAfter("compileDebugUnitTestKotlin")
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation("androidx.fragment:fragment-ktx:1.8.9")
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

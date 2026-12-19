@@ -6,6 +6,7 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 
@@ -22,20 +23,99 @@ object LiquidGlassShader {
         uniform float2 lensCenter;
         uniform float2 lensHalfSize;
         uniform float strength;
+        uniform float velocityTilt;
 
         half4 main(float2 fragCoord) {
-            float2 d = abs(fragCoord - lensCenter) - lensHalfSize;
+            float2 rel = fragCoord - lensCenter;
+            float2 shearedRel = float2(rel.x - rel.y * velocityTilt, rel.y);
+            float2 d = abs(shearedRel) - lensHalfSize;
             float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0);
-            if (dist < 14.0 && strength > 0.01) {
-                float edgeFactor = smoothstep(14.0, -18.0, dist);
-                float2 dir = normalize(fragCoord - lensCenter + float2(0.0001, 0.0001));
-                float2 offset = dir * edgeFactor * strength * 4.5;
+            if (dist < 16.0 && strength > 0.01) {
+                float edgeFactor = smoothstep(16.0, -20.0, dist);
+                float2 dir = normalize(shearedRel + float2(0.0001, 0.0001));
+                float2 offset = dir * edgeFactor * strength * 4.8;
                 float2 samplePos = clamp(fragCoord - offset, float2(0.0, 0.0), resolution - float2(1.0, 1.0));
                 return contents.eval(samplePos);
             }
             return contents.eval(fragCoord);
         }
     """
+
+    fun createRefractionShaderOrNull(): Any? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        return createRefractionShaderApi33()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun createRefractionShaderApi33(): RuntimeShader? = try {
+        RuntimeShader(AGSL_REFRACTION)
+    } catch (_: Throwable) {
+        null
+    }
+
+    /**
+     * Zero-recomposition dynamic lens refraction modifier evaluated strictly inside
+     * [Modifier.graphicsLayer] during RenderNode update.
+     */
+    fun createDynamicLensRefractionModifier(
+        enabled: Boolean,
+        cachedShader: Any?,
+        lensCenterXProvider: (Size) -> Float,
+        lensCenterYProvider: (Size) -> Float,
+        lensHalfWidthProvider: (Size) -> Float,
+        lensHalfHeightProvider: (Size) -> Float,
+        strengthProvider: () -> Float,
+        velocityTiltProvider: () -> Float
+    ): Modifier {
+        if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || cachedShader == null) {
+            return Modifier
+        }
+        return dynamicLensRefractionApi33(
+            cachedShader = cachedShader,
+            lensCenterXProvider = lensCenterXProvider,
+            lensCenterYProvider = lensCenterYProvider,
+            lensHalfWidthProvider = lensHalfWidthProvider,
+            lensHalfHeightProvider = lensHalfHeightProvider,
+            strengthProvider = strengthProvider,
+            velocityTiltProvider = velocityTiltProvider
+        )
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun dynamicLensRefractionApi33(
+        cachedShader: Any,
+        lensCenterXProvider: (Size) -> Float,
+        lensCenterYProvider: (Size) -> Float,
+        lensHalfWidthProvider: (Size) -> Float,
+        lensHalfHeightProvider: (Size) -> Float,
+        strengthProvider: () -> Float,
+        velocityTiltProvider: () -> Float
+    ): Modifier {
+        val shader = cachedShader as? RuntimeShader ?: return Modifier
+        return Modifier.graphicsLayer {
+            val strength = strengthProvider()
+            if (size.width > 1f && size.height > 1f && strength > 0.015f) {
+                shader.setFloatUniform("resolution", size.width, size.height)
+                shader.setFloatUniform(
+                    "lensCenter",
+                    lensCenterXProvider(size),
+                    lensCenterYProvider(size)
+                )
+                shader.setFloatUniform(
+                    "lensHalfSize",
+                    lensHalfWidthProvider(size).coerceAtLeast(1f),
+                    lensHalfHeightProvider(size).coerceAtLeast(1f)
+                )
+                shader.setFloatUniform("strength", strength)
+                shader.setFloatUniform("velocityTilt", velocityTiltProvider())
+                renderEffect = RenderEffect
+                    .createRuntimeShaderEffect(shader, "contents")
+                    .asComposeRenderEffect()
+            } else {
+                renderEffect = null
+            }
+        }
+    }
 
     fun createLensRefractionModifier(
         enabled: Boolean,
@@ -65,6 +145,7 @@ object LiquidGlassShader {
                 setFloatUniform("lensCenter", lensCenterX, lensCenterY)
                 setFloatUniform("lensHalfSize", lensHalfWidth, lensHalfHeight)
                 setFloatUniform("strength", strength)
+                setFloatUniform("velocityTilt", 0f)
             }
             renderEffect = RenderEffect
                 .createRuntimeShaderEffect(shader, "contents")

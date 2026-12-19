@@ -5,8 +5,17 @@
     <!-- Requested only when user explicitly enables reminders or focus notifications (Android 13+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Exact alarm delivery with zero batching delay for scheduled task & habit reminders -->
+    <uses-permission
+        android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission
+        android:name="android.permission.USE_EXACT_ALARM"
+        tools:ignore="ExactAlarm" />
+
     <!-- Reschedule user-configured reminders after device reboot or time/timezone updates -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Foreground service for accurate Focus Mode timer while minimized or locked -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -15,16 +24,33 @@
     <!-- Haptic feedback support across Android devices -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Android 11+ package visibility for zero-permission photo & document pickers -->
+    <queries>
+        <intent>
+            <action android:name="android.provider.action.PICK_IMAGES" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT" />
+            <data android:mimeType="image/*" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.OPEN_DOCUMENT" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
+
     <application
         android:name=".ExecutingApplication"
-        android:allowBackup="false"
+        android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Executing">
+        android:theme="@style/Theme.Executing"
+        tools:targetApi="tiramisu">
 
         <activity
             android:name=".MainActivity"
@@ -47,6 +73,25 @@
                 android:value="User-initiated distraction-free focus countdown and stopwatch timer" />
         </service>
 
+        <!-- Full-screen Task Alarm Service & Activity -->
+        <service
+            android:name=".platform.notifications.AlarmRingingService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-scheduled task alarm ringing with snooze, stop, and mark-done controls" />
+        </service>
+
+        <activity
+            android:name=".platform.notifications.AlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.Executing"
+            android:turnScreenOn="true" />
+
         <!-- Reminder & Notification Receivers (non-exported internal or system broadcast filtered) -->
         <receiver
             android:name=".platform.notifications.ReminderReceiver"
@@ -63,10 +108,22 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 
         <!-- Home Screen Widgets (Jetpack Glance) -->
+        <activity
+            android:name=".widget.ExecutingWidgetConfigureActivity"
+            android:exported="true"
+            android:theme="@style/Theme.Executing">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <receiver
             android:name=".widget.HabitChecklistWidgetReceiver"
             android:exported="true"
@@ -114,6 +171,82 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quick_focus_info" />
         </receiver>
+
+        <receiver
+            android:name=".widget.AuraGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_aura_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_aura_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MochiGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_mochi_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_mochi_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.VertexGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_vertex_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_vertex_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NeonGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_neon_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_neon_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LuminaGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_lumina_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_lumina_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.ClassicGalleryWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_gallery_classic_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gallery_classic_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.LauncherWidgetPinnedReceiver"
+            android:exported="false" />
 
         <!-- Secure FileProvider for local report PNG/PDF sharing -->
         <provider

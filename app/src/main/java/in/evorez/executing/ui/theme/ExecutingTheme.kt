@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.theme
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -8,9 +9,19 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.HapticIntensity
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.haptics.rememberExecutingHaptics
 
@@ -22,6 +33,8 @@ val LocalAppSettings = staticCompositionLocalOf<AppSettings> {
     AppSettings()
 }
 
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
 object ExecutingTheme {
     val colors: ExecutingColors
         @Composable
@@ -32,23 +45,127 @@ object ExecutingTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalAppSettings.current
+
+    val reduceMotion: Boolean
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalReduceMotion.current
+
+    val resolved: ResolvedAppearance
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalResolvedAppearance.current
+
+    val motionPolicy: ResolvedMotionPolicy
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalMotionPolicy.current
+
+    val motionTokens: EditionMotionTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = ExecutingMotionTokens.tokensFor(LocalMotionPolicy.current)
+}
+
+/**
+ * Returns `true` only when infinite decorative animations should tick:
+ * [enabled] is true, ambient loops are allowed by [ExecutingTheme.motionPolicy]
+ * (not OFF, SUBTLE, Reduced Motion, Lite Mode, Power Saver, or Thermal Throttled),
+ * and the host lifecycle is at least [Lifecycle.State.STARTED].
+ */
+@Composable
+fun rememberLifecycleAnimationActive(
+    enabled: Boolean = true,
+    reduceMotion: Boolean = ExecutingTheme.reduceMotion,
+    liteMode: Boolean = ExecutingTheme.resolved.liteMode,
+    allowAmbientLoops: Boolean = ExecutingTheme.motionPolicy.allowAmbientLoops
+): Boolean {
+    if (!enabled || reduceMotion || liteMode || !allowAmbientLoops) return false
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var started by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        started = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+    return started
 }
 
 @Composable
 fun ExecutingTheme(
     settings: AppSettings,
+    isPowerSaveMode: Boolean = false,
+    thermalStatus: Int = 0,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val colors = buildExecutingColors(
-        baseAppearance = settings.baseAppearance,
-        accentPalette = settings.accentPalette,
+    val systemAnimationsDisabled = rememberSystemAnimationsDisabled()
+    val resolved = resolveAppearance(
+        settings = settings,
         systemIsDark = systemDark,
-        accentIntensity = settings.accentIntensity
+        systemAnimationsDisabled = systemAnimationsDisabled
+    )
+    val motionPolicy = remember(
+        settings,
+        systemAnimationsDisabled,
+        isPowerSaveMode,
+        thermalStatus
+    ) {
+        ExecutingMotionPolicy.resolve(
+            settings = settings,
+            systemAnimationsDisabled = systemAnimationsDisabled,
+            isPowerSaveMode = isPowerSaveMode,
+            thermalStatus = thermalStatus
+        )
+    }
+    val effectiveReduceMotion = resolved.reducedMotion || motionPolicy.isOff
+    val editionAccentOverride = ThemeAccentCatalog.resolveAccentOverrideOrNull(
+        edition = resolved.edition,
+        isDark = resolved.isDark,
+        selectedId = resolved.editionAccentId,
+        accentIntensity = resolved.accentIntensity
+    )
+    val rawColors = when (resolved.edition) {
+        AppEdition.VERTEX -> buildVertexExecutingColors(resolved.isDark, editionAccentOverride)
+        AppEdition.NEON -> buildNeonExecutingColors(resolved.isDark, editionAccentOverride)
+        AppEdition.LUMINA -> buildLuminaExecutingColors(resolved.isDark, editionAccentOverride)
+        AppEdition.MOCHI -> buildMochiExecutingColors(resolved.isDark, editionAccentOverride)
+        AppEdition.AURA -> buildAuraExecutingColors(resolved.isDark, editionAccentOverride)
+        AppEdition.CLASSIC -> buildExecutingColors(
+            baseAppearance = settings.baseAppearance,
+            accentPalette = settings.accentPalette,
+            systemIsDark = systemDark,
+            accentIntensity = resolved.accentIntensity,
+            accentOverride = editionAccentOverride
+        )
+    }
+    val baseColors = applyResolvedAppearanceToColors(rawColors, resolved)
+    val themeColorSpec = ExecutingMotionTokens.componentSpec<androidx.compose.ui.graphics.Color>(motionPolicy)
+    val animBg by animateColorAsState(baseColors.background, themeColorSpec, label = "themeBg")
+    val animSurface by animateColorAsState(baseColors.surface, themeColorSpec, label = "themeSurface")
+    val animElevated by animateColorAsState(baseColors.surfaceElevated, themeColorSpec, label = "themeElevated")
+    val animRecessed by animateColorAsState(baseColors.surfaceRecessed, themeColorSpec, label = "themeRecessed")
+    val animAccent by animateColorAsState(baseColors.accent, themeColorSpec, label = "themeAccent")
+    val animAccentSoft by animateColorAsState(baseColors.accentSoft, themeColorSpec, label = "themeAccentSoft")
+    val colors = baseColors.copy(
+        background = animBg,
+        surface = animSurface,
+        surfaceElevated = animElevated,
+        surfaceRecessed = animRecessed,
+        accent = animAccent,
+        accentSoft = animAccentSoft
     )
     val hapticsController = rememberExecutingHaptics(
         hapticsEnabled = settings.hapticsEnabled,
-        intensity = settings.hapticIntensity
+        intensity = if (settings.hapticsEnabled) settings.hapticIntensity else HapticIntensity.OFF,
+        soundEnabled = settings.focusSoundEnabled
     )
 
     val materialScheme = if (colors.isDark) {
@@ -89,11 +206,20 @@ fun ExecutingTheme(
         )
     }
 
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    val scaledDensity = androidx.compose.runtime.remember(baseDensity, settings.fontScaleMultiplier) {
+        androidx.compose.ui.unit.Density(
+            density = baseDensity.density,
+            fontScale = (baseDensity.fontScale * settings.fontScaleMultiplier.coerceIn(0.85f, 1.25f))
+                .coerceIn(0.8f, 2.2f)
+        )
+    }
+
     val typography = buildExecutingTypography(
         bodyChoice = settings.fontChoice,
         headingChoice = settings.headingFontChoice,
         headingOnlyCustomFont = settings.headingOnlyCustomFont,
-        scaleMultiplier = settings.fontScaleMultiplier
+        scaleMultiplier = 1.0f
     )
 
     val shapes = Shapes(
@@ -104,8 +230,12 @@ fun ExecutingTheme(
     )
 
     CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides scaledDensity,
         LocalExecutingColors provides colors,
         LocalAppSettings provides settings,
+        LocalResolvedAppearance provides resolved,
+        LocalMotionPolicy provides motionPolicy,
+        LocalReduceMotion provides effectiveReduceMotion,
         LocalExecutingHaptics provides hapticsController
     ) {
         MaterialTheme(

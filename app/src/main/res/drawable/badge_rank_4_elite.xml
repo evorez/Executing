@@ -1,0 +1,44 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Rank IV: Golden Crest -->
+    <!-- Outer architectural wings -->
+    <path
+        android:fillColor="#78350F"
+        android:pathData="M10,32 L26,24 L26,56 L14,48 Z" />
+    <path
+        android:fillColor="#78350F"
+        android:pathData="M86,32 L70,24 L70,56 L82,48 Z" />
+    <path
+        android:fillColor="#D97706"
+        android:pathData="M13,34 L25,27 L25,52 L16,46 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M83,34 L71,27 L71,52 L80,46 Z" />
+    <!-- Main Golden Crest Body -->
+    <path
+        android:fillColor="#78350F"
+        android:pathData="M48,8 L74,20 L74,54 L48,88 L22,54 L22,20 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M48,12 L70,22.5 L70,52.5 L48,82.5 L26,52.5 L26,22.5 Z" />
+    <path
+        android:fillColor="#FCD34D"
+        android:pathData="M48,12 L26,22.5 L26,52.5 L48,82.5 Z" />
+    <!-- Inner deep gold-amber well -->
+    <path
+        android:fillColor="#451A03"
+        android:pathData="M48,19 L64,26.5 L64,50 L48,73.5 L32,50 L32,26.5 Z" />
+    <!-- Triple-peak geometric crown & radiant core diamond (non-religious architectural motif) -->
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M35,44 L37,29 L43,36 L48,25 L53,36 L59,29 L61,44 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M48,47 L58,56 L48,66 L38,56 Z" />
+    <path
+        android:fillColor="#FEF3C7"
+        android:pathData="M48,50.5 L53.5,56 L48,61.5 L42.5,56 Z" />
+</vector>

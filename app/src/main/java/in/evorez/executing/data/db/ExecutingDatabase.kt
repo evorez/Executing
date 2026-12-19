@@ -25,7 +25,8 @@ import kotlinx.coroutines.launch
         TrackerLogEntity::class,
         FocusSessionEntity::class,
         CustomTemplateEntity::class,
-        ReviewRecordEntity::class
+        ReviewRecordEntity::class,
+        RewardRecordEntity::class
     ],
     version = ExecutingDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -43,10 +44,11 @@ abstract class ExecutingDatabase : RoomDatabase() {
     abstract fun focusSessionDao(): FocusSessionDao
     abstract fun customTemplateDao(): CustomTemplateDao
     abstract fun reviewRecordDao(): ReviewRecordDao
+    abstract fun rewardDao(): RewardDao
 
     companion object {
         const val DATABASE_NAME = "executing.db"
-        const val CURRENT_VERSION = 1
+        const val CURRENT_VERSION = 4
 
         @Volatile
         private var INSTANCE: ExecutingDatabase? = null
@@ -66,13 +68,6 @@ abstract class ExecutingDatabase : RoomDatabase() {
                 // Never use fallbackToDestructiveMigration(); add explicit Migration objects in DatabaseMigrations.
                 .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
                 .addCallback(object : Callback() {
-                    override fun onCreate(db: SupportSQLiteDatabase) {
-                        super.onCreate(db)
-                        CoroutineScope(Dispatchers.IO).launch {
-                            seedBuiltInTrackers(getInstance(context).personalTrackerDao())
-                        }
-                    }
-
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
                         CoroutineScope(Dispatchers.IO).launch {

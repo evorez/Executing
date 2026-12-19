@@ -7,12 +7,17 @@ import androidx.room.Index
 import androidx.room.Junction
 import androidx.room.PrimaryKey
 import androidx.room.Relation
+import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.GoalHorizon
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.JournalStyle
+import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.RewardLifecycleStatus
+import `in`.evorez.executing.domain.model.RewardType
+import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
 import kotlinx.serialization.Serializable
 
@@ -67,9 +72,15 @@ data class MilestoneEntity(
             parentColumns = ["id"],
             childColumns = ["linkedGoalId"],
             onDelete = ForeignKey.SET_NULL
+        ),
+        ForeignKey(
+            entity = PersonalTrackerEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["linkedTrackerId"],
+            onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("linkedGoalId"), Index("isArchived"), Index("sortOrder")]
+    indices = [Index("linkedGoalId"), Index("linkedTrackerId"), Index("isArchived"), Index("sortOrder")]
 )
 data class HabitEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -89,10 +100,15 @@ data class HabitEntity(
     val customDatesCsv: String = "",
     val startDateIso: String,
     val endDateIso: String? = null,
+    val startTimeMinutes: Int? = null, // nullable 0..1439; null = untimed
+    val durationMinutes: Int = 30,
     val reminderEnabled: Boolean = false,
     val reminderTimeMinutes: Int? = null, // minutes since midnight 0..1439
+    val reminderMode: ReminderMode = ReminderMode.NONE,
+    val isTopThree: Boolean = false,
     val notes: String = "",
     val linkedGoalId: Long? = null,
+    val linkedTrackerId: Long? = null,
     val sortOrder: Int = 0,
     val isArchived: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis()
@@ -353,5 +369,29 @@ data class ReviewRecordEntity(
     val reflectionText: String = "",
     val nextPrioritiesText: String = "",
     val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "reward_records",
+    indices = [
+        Index(value = ["milestoneId"]),
+        Index(value = ["status"])
+    ]
+)
+data class RewardRecordEntity(
+    @PrimaryKey val rewardId: String,
+    val milestoneId: String,
+    val rewardType: RewardType,
+    val entitlementTier: AccessTier? = null,
+    val durationDays: Int = 0,
+    val status: RewardLifecycleStatus = RewardLifecycleStatus.LOCKED,
+    val earnedAtMillis: Long? = null,
+    val claimedAtMillis: Long? = null,
+    val activatedAtMillis: Long? = null,
+    val expiresAtMillis: Long? = null,
+    val verificationStatus: RewardVerificationStatus = RewardVerificationStatus.UNVERIFIED,
+    val verificationProofId: String? = null,
     val updatedAtMillis: Long = System.currentTimeMillis()
 )

@@ -1,0 +1,54 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Rank VIII: THE EXECUTOR — Legendary Obsidian & Gold Insignia -->
+    <!-- Twin gilded execution wings -->
+    <path
+        android:fillColor="#92400E"
+        android:pathData="M6,28 L24,18 L24,62 L10,50 Z" />
+    <path
+        android:fillColor="#92400E"
+        android:pathData="M90,28 L72,18 L72,62 L86,50 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M9,30 L23,21 L23,56 L12,47 Z" />
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M87,30 L73,21 L73,56 L84,47 Z" />
+    <!-- Outer golden bevel border -->
+    <path
+        android:fillColor="#B45309"
+        android:pathData="M48,6 L76,18 L82,48 L70,76 L48,90 L26,76 L14,48 L20,18 Z" />
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M48,9.5 L73,20.5 L78.5,48 L67.5,73.5 L48,86 L28.5,73.5 L17.5,48 L23,20.5 Z" />
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M48,9.5 L23,20.5 L17.5,48 L28.5,73.5 L48,86 Z" />
+    <!-- Deep obsidian monolith plate -->
+    <path
+        android:fillColor="#0B0D12"
+        android:pathData="M48,14.5 L69,24 L74,48 L64.5,69.5 L48,80.5 L31.5,69.5 L22,48 L27,24 Z" />
+    <path
+        android:fillColor="#161B24"
+        android:pathData="M48,14.5 L27,24 L22,48 L31.5,69.5 L48,80.5 Z" />
+    <!-- Sovereign golden crown prism -->
+    <path
+        android:fillColor="#FBBF24"
+        android:pathData="M34,35 L38,22 L44,29 L48,18 L52,29 L58,22 L62,35 Z" />
+    <!-- Central golden monolith star-diamond (non-religious geometric emblem) -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M48,36 L63,51 L48,70 L33,51 Z" />
+    <path
+        android:fillColor="#FDE68A"
+        android:pathData="M48,36 L33,51 L48,70 Z" />
+    <path
+        android:fillColor="#0B0D12"
+        android:pathData="M48,43.5 L55.5,51.5 L48,61 L40.5,51.5 Z" />
+    <path
+        android:fillColor="#FEF3C7"
+        android:pathData="M48,47 L52,51.5 L48,56.5 L44,51.5 Z" />
+</vector>

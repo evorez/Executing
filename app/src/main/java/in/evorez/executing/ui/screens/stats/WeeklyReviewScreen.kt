@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.stats
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
@@ -43,16 +44,20 @@ import `in`.evorez.executing.data.db.ReviewRecordEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
+import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.executingWordmark
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
@@ -77,7 +82,7 @@ fun WeeklyReviewScreen(
     val colors = ExecutingTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val today = remember { LocalDate.now() }
+    val today = rememberCurrentLocalDate()
 
     var isMonthlyMode by remember { mutableStateOf(false) }
     val startDate = if (isMonthlyMode) today.withDayOfMonth(1) else today.minusDays(6)
@@ -85,12 +90,12 @@ fun WeeklyReviewScreen(
 
     val logsByHabit = remember(logs) { logs.groupBy { it.habitId } }
 
-    val periodScore = remember(habits, logs, tasks, startDate, today) {
-        ExecutionScoreCalculator.calculateForRange(
-            startDate = startDate,
-            endDate = today,
+    val unifiedStats = remember(habits, logs, tasks, startDate, today) {
+        ExecutionStatsCalculator.computeStats(
             habits = habits,
             logs = logs,
+            startDate = startDate,
+            endDate = today,
             tasks = tasks,
             journalEntries = emptyList(),
             trackerLogs = emptyList(),
@@ -98,8 +103,9 @@ fun WeeklyReviewScreen(
             today = today
         )
     }
-    val scheduledTotal = periodScore.scheduledHabitsCount
-    val completedTotal = periodScore.completedHabitsCount
+    val periodScore = unifiedStats.periodScore
+    val scheduledTotal = unifiedStats.completionSummary.scheduledCount
+    val completedTotal = unifiedStats.completionSummary.completedCount
     val missedTotal = remember(habits, logsByHabit, startDate, today) {
         var missed = 0
         habits.forEach { h ->
@@ -116,15 +122,10 @@ fun WeeklyReviewScreen(
         }
         missed
     }
-    val ratePct = remember(habits, logs, startDate, today) {
-        AnalyticsCalculator.completionRateForRange(habits, logs, startDate, today, today) ?: 0
-    }
+    val ratePct: Int? = unifiedStats.completionSummary.ratePercent
 
     val focusMins = remember(focusSessions, startDate, today) {
-        focusSessions.filter {
-            val d = runCatching { LocalDate.parse(it.dateIso) }.getOrNull()
-            d != null && !d.isBefore(startDate) && !d.isAfter(today)
-        }.sumOf { it.elapsedSeconds } / 60
+        ExecutionStatsCalculator.summarizeFocus(focusSessions, startDate, today).totalMinutes
     }
 
     val rangeTasks = remember(tasks, startDate, today) {
@@ -135,12 +136,22 @@ fun WeeklyReviewScreen(
     }
     val priDone = rangeTasks.count { it.isCompleted }
 
-    val habitRates = remember(habits, logs, today) {
-        habits.map { h -> h.name to StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).completionRatePercent }
-            .sortedByDescending { it.second }
+    val habitRates = remember(habits, logsByHabit, startDate, today) {
+        habits.mapNotNull { h ->
+            val hLogs = logsByHabit[h.id].orEmpty()
+            val summary = ExecutionStatsCalculator.summarizeRange(
+                habits = listOf(h),
+                logs = hLogs,
+                startDate = startDate,
+                endDate = today,
+                today = today,
+                includePendingAsScheduled = true
+            )
+            summary.ratePercent?.let { rate -> h.name to rate }
+        }.sortedByDescending { it.second }
     }
     val strongest = habitRates.firstOrNull()?.let { "${it.first} (${it.second}%)" } ?: "No data yet"
-    val growth = habitRates.lastOrNull()?.let { "${it.first} (${it.second}%)" } ?: "No data yet"
+    val needsAttention = habitRates.filter { it.second < 100 }.lastOrNull()?.let { "${it.first} (${it.second}%)" }
 
     val weekKey = "${today.year}-W${today.get(WeekFields.ISO.weekOfWeekBasedYear())}"
     val monthKey = "${today.year}-${"%02d".format(today.monthValue)}"
@@ -154,6 +165,7 @@ fun WeeklyReviewScreen(
     var includeFocus by remember { mutableStateOf(true) }
     var includePriorities by remember { mutableStateOf(true) }
     var includeReflection by remember { mutableStateOf(false) }
+    var exportError by remember { mutableStateOf<String?>(null) }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -184,9 +196,9 @@ fun WeeklyReviewScreen(
                         horizontalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         ExecutingProgressRing(
-                            progress = ratePct / 100f,
-                            centerLabel = "$ratePct%",
-                            centerSubLabel = "Rate",
+                            progress = (ratePct ?: 0) / 100f,
+                            centerLabel = ratePct?.let { "$it%" } ?: "—",
+                            centerSubLabel = if (ratePct == null) "No data" else "Rate",
                             size = 96.dp
                         )
                         Row(
@@ -208,7 +220,12 @@ fun WeeklyReviewScreen(
                         style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(modifier = Modifier.height(2.dp))
-                    Text("Needs attention: $growth · Missed: $missedTotal · Goals: ${goals.size}", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    val attentionSummary = when {
+                        habitRates.isEmpty() -> "No tasks logged"
+                        needsAttention != null -> "Needs attention: $needsAttention"
+                        else -> "All tasks on track (100%)"
+                    }
+                    Text("$attentionSummary · Missed: $missedTotal · Goals: ${goals.size}", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                 }
             }
 
@@ -243,7 +260,7 @@ fun WeeklyReviewScreen(
                                     id = existing?.id ?: 0,
                                     periodKey = activePeriodKey,
                                     reviewType = if (isMonthlyMode) "MONTHLY" else "WEEKLY",
-                                    summaryJson = "{\"rate\":$ratePct,\"focusMin\":$focusMins}",
+                                    summaryJson = "{\"rate\":${ratePct ?: 0},\"focusMin\":$focusMins}",
                                     reflectionText = reflectionText.trim(),
                                     nextPrioritiesText = nextPrioritiesText.trim(),
                                     updatedAtMillis = System.currentTimeMillis()
@@ -272,11 +289,14 @@ fun WeeklyReviewScreen(
 
                     // Live Report Card Preview
                     ExecutingCard(recessed = true, customPadding = PaddingValues(12.dp)) {
-                        Text("EVOREZ LABS · EXECUTING REPORT", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                        Text(
+                            text = executingWordmark("EVOREZ LABS · EXECUTING REPORT", baseColor = colors.accent),
+                            style = MaterialTheme.typography.labelSmall
+                        )
                         Text(periodLabel, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                         Spacer(modifier = Modifier.height(4.dp))
                         val previewItems = buildList {
-                            if (includeHabits) add("Tasks $ratePct%")
+                            if (includeHabits) add("Tasks ${ratePct?.let { "$it%" } ?: "No data"}")
                             if (includeFocus) add("Focus ${focusMins}m")
                             if (includePriorities) add("Priorities $priDone/${rangeTasks.size}")
                             if (includeReflection && reflectionText.isNotBlank()) add("Reflection included")
@@ -294,33 +314,52 @@ fun WeeklyReviewScreen(
                     ToggleRow("Include Top Priorities", includePriorities) { includePriorities = it }
                     ToggleRow("Include Reflection Notes", includeReflection) { includeReflection = it }
                     Spacer(modifier = Modifier.height(12.dp))
+                    if (exportError != null) {
+                        Text(
+                            text = exportError!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.danger
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         OutlinedButton(
                             onClick = {
                                 scope.launch {
-                                    val reportData = ExecutionReportData(
-                                        periodLabel = periodLabel,
-                                        habitCompletionPercent = ratePct,
-                                        completedHabits = completedTotal,
-                                        scheduledHabits = scheduledTotal,
-                                        focusMinutes = focusMins,
-                                        prioritiesCompleted = priDone,
-                                        prioritiesTotal = rangeTasks.size,
-                                        strongestArea = strongest,
-                                        growthArea = growth,
-                                        reflectionSummary = reflectionText,
-                                        includeHabits = includeHabits,
-                                        includeFocus = includeFocus,
-                                        includePriorities = includePriorities,
-                                        includeReflection = includeReflection
-                                    )
-                                    val uri = onExportPng(reportData)
-                                    val share = Intent(Intent.ACTION_SEND).apply {
-                                        type = "image/png"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    exportError = null
+                                    runCatching {
+                                        val reportData = ExecutionReportData(
+                                            periodLabel = periodLabel,
+                                            habitCompletionPercent = ratePct ?: 0,
+                                            completedHabits = completedTotal,
+                                            scheduledHabits = scheduledTotal,
+                                            focusMinutes = focusMins,
+                                            prioritiesCompleted = priDone,
+                                            prioritiesTotal = rangeTasks.size,
+                                            strongestArea = strongest,
+                                            growthArea = needsAttention ?: "All tasks on track",
+                                            reflectionSummary = reflectionText,
+                                            includeHabits = includeHabits,
+                                            includeFocus = includeFocus,
+                                            includePriorities = includePriorities,
+                                            includeReflection = includeReflection
+                                        )
+                                        val uri = onExportPng(reportData)
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "image/png"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            clipData = ClipData.newRawUri("Executing PNG Report", uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        val chooser = Intent.createChooser(share, "Share EXECUTING PNG Report").apply {
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        AppLockManager.suppressNextRelockForSystemActivity()
+                                        context.startActivity(chooser)
+                                    }.onFailure { err ->
+                                        AppLockManager.clearSuppressRelock()
+                                        exportError = "PNG export failed: ${err.localizedMessage ?: "Unable to share"}"
                                     }
-                                    context.startActivity(Intent.createChooser(share, "Share EXECUTING PNG Report"))
                                 }
                             },
                             modifier = Modifier.weight(1f).height(46.dp),
@@ -331,29 +370,40 @@ fun WeeklyReviewScreen(
                         Button(
                             onClick = {
                                 scope.launch {
-                                    val reportData = ExecutionReportData(
-                                        periodLabel = periodLabel,
-                                        habitCompletionPercent = ratePct,
-                                        completedHabits = completedTotal,
-                                        scheduledHabits = scheduledTotal,
-                                        focusMinutes = focusMins,
-                                        prioritiesCompleted = priDone,
-                                        prioritiesTotal = rangeTasks.size,
-                                        strongestArea = strongest,
-                                        growthArea = growth,
-                                        reflectionSummary = reflectionText,
-                                        includeHabits = includeHabits,
-                                        includeFocus = includeFocus,
-                                        includePriorities = includePriorities,
-                                        includeReflection = includeReflection
-                                    )
-                                    val uri = onExportPdf(reportData)
-                                    val share = Intent(Intent.ACTION_SEND).apply {
-                                        type = "application/pdf"
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    exportError = null
+                                    runCatching {
+                                        val reportData = ExecutionReportData(
+                                            periodLabel = periodLabel,
+                                            habitCompletionPercent = ratePct ?: 0,
+                                            completedHabits = completedTotal,
+                                            scheduledHabits = scheduledTotal,
+                                            focusMinutes = focusMins,
+                                            prioritiesCompleted = priDone,
+                                            prioritiesTotal = rangeTasks.size,
+                                            strongestArea = strongest,
+                                            growthArea = needsAttention ?: "All tasks on track",
+                                            reflectionSummary = reflectionText,
+                                            includeHabits = includeHabits,
+                                            includeFocus = includeFocus,
+                                            includePriorities = includePriorities,
+                                            includeReflection = includeReflection
+                                        )
+                                        val uri = onExportPdf(reportData)
+                                        val share = Intent(Intent.ACTION_SEND).apply {
+                                            type = "application/pdf"
+                                            putExtra(Intent.EXTRA_STREAM, uri)
+                                            clipData = ClipData.newRawUri("Executing PDF Report", uri)
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        val chooser = Intent.createChooser(share, "Share EXECUTING PDF Report").apply {
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                        }
+                                        AppLockManager.suppressNextRelockForSystemActivity()
+                                        context.startActivity(chooser)
+                                    }.onFailure { err ->
+                                        AppLockManager.clearSuppressRelock()
+                                        exportError = "PDF export failed: ${err.localizedMessage ?: "Unable to share"}"
                                     }
-                                    context.startActivity(Intent.createChooser(share, "Share EXECUTING PDF Report"))
                                 }
                             },
                             modifier = Modifier.weight(1f).height(46.dp),

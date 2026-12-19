@@ -2,17 +2,22 @@ package `in`.evorez.executing
 
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
+import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
+import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ScheduleType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -203,5 +208,143 @@ class ExecutionScoreAndAnalyticsTest {
         )
         assertNotNull(rate)
         assertEquals(100, rate)
+    }
+
+    @Test
+    fun completionSummaryForRange_excludesSkippedTasks_consistentlyWithExecutionScore() {
+        val today = LocalDate.of(2026, 12, 11)
+        val habits = listOf(
+            habit(1L, startDateIso = today.toString()),
+            habit(2L, startDateIso = today.toString()),
+            habit(3L, type = HabitType.NUMERICAL, target = 4.0, startDateIso = today.toString())
+        )
+        val logs = listOf(
+            HabitLogEntity(habitId = 1L, dateIso = today.toString(), state = HabitDayState.COMPLETED),
+            HabitLogEntity(habitId = 2L, dateIso = today.toString(), state = HabitDayState.INTENTIONALLY_SKIPPED),
+            HabitLogEntity(habitId = 3L, dateIso = today.toString(), state = HabitDayState.PARTIALLY_COMPLETED, recordedValue = 2.0)
+        )
+
+        val summary = AnalyticsCalculator.completionSummaryForRange(habits, logs, today, today, today)
+        assertEquals(1, summary.completedCount)
+        assertEquals(2, summary.scheduledCount)
+        assertEquals(1, summary.skippedCount)
+        // (1.0 + 0.5) / 2 = 75%
+        assertEquals(75, summary.ratePercent)
+        assertEquals(0.75f, summary.fraction, 0.001f)
+
+        val score = ExecutionScoreCalculator.calculateForDate(
+            date = today,
+            habits = habits,
+            logsForDate = logs,
+            tasksForDate = emptyList(),
+            journalEntriesForDate = emptyList(),
+            trackerLogsForDate = emptyList(),
+            weights = ExecutionScoreWeights(50, 30, 20),
+            today = today
+        )
+        assertEquals(summary.ratePercent, score.habitScore)
+
+        val partialHabitStreak = StreakCalculator.calculate(
+            habits[2],
+            listOf(logs[2]),
+            today.plusDays(1)
+        )
+        // Dec 11 partial (0.5), Dec 12 pending (excluded from streak denominator): 0.5 / 1 = 50%
+        assertEquals(50, partialHabitStreak.completionRatePercent)
+    }
+
+    @Test
+    fun sharedStats_backdatedTicks_agreeAcrossStreakRateAndScore() {
+        val today = LocalDate.of(2026, 12, 12)
+        val backdatedDay = today.minusDays(2)
+        val taskCreatedToday = habit(10L, startDateIso = today.toString())
+        val logs = listOf(
+            HabitLogEntity(habitId = 10L, dateIso = backdatedDay.toString(), state = HabitDayState.COMPLETED),
+            HabitLogEntity(habitId = 10L, dateIso = today.minusDays(1).toString(), state = HabitDayState.COMPLETED),
+            HabitLogEntity(habitId = 10L, dateIso = today.toString(), state = HabitDayState.COMPLETED)
+        )
+
+        val unified = ExecutionStatsCalculator.computeStats(
+            habits = listOf(taskCreatedToday),
+            logs = logs,
+            startDate = backdatedDay,
+            endDate = today,
+            weights = ExecutionScoreWeights(50, 30, 20),
+            today = today
+        )
+
+        assertEquals(3, unified.habitStats[10L]?.currentStreak)
+        assertEquals(100, unified.completionSummary.ratePercent)
+        assertEquals(100, unified.periodScore.totalScore)
+    }
+
+    @Test
+    fun skippedDay_allTasksSkipped_returnsNullRateAndNullScore() {
+        val today = LocalDate.of(2026, 12, 12)
+        val habits = listOf(
+            habit(1L, startDateIso = today.toString()),
+            habit(2L, startDateIso = today.toString())
+        )
+        val logs = listOf(
+            HabitLogEntity(habitId = 1L, dateIso = today.toString(), state = HabitDayState.INTENTIONALLY_SKIPPED),
+            HabitLogEntity(habitId = 2L, dateIso = today.toString(), state = HabitDayState.INTENTIONALLY_SKIPPED)
+        )
+
+        val unified = ExecutionStatsCalculator.computeStats(
+            habits = habits,
+            logs = logs,
+            startDate = today,
+            endDate = today,
+            weights = ExecutionScoreWeights(50, 30, 20),
+            today = today
+        )
+
+        assertNull(unified.completionSummary.ratePercent)
+        assertEquals(2, unified.completionSummary.skippedCount)
+        assertNull(unified.periodScore.totalScore)
+    }
+
+    @Test
+    fun emptyDay_withJournalAndTrackerOnly_returnsNoDataNotScore100() {
+        val today = LocalDate.of(2026, 12, 12)
+        val unified = ExecutionStatsCalculator.computeStats(
+            habits = emptyList(),
+            logs = emptyList(),
+            startDate = today,
+            endDate = today,
+            tasks = emptyList(),
+            journalEntries = listOf(JournalEntryEntity(id = 1L, dateIso = today.toString(), content = "Reflection")),
+            trackerLogs = listOf(TrackerLogEntity(id = 1L, trackerId = 1L, dateIso = today.toString(), value = 5.0)),
+            weights = ExecutionScoreWeights(50, 30, 20),
+            today = today
+        )
+
+        assertNull(unified.completionSummary.ratePercent)
+        assertNull(unified.periodScore.totalScore)
+    }
+
+    @Test
+    fun brandNewHabit_oneDayOfHistory_insufficientForInsightsPercentage() {
+        val today = LocalDate.of(2026, 12, 12)
+        val newHabit = habit(99L, startDateIso = today.toString())
+        val logs = listOf(
+            HabitLogEntity(habitId = 99L, dateIso = today.toString(), state = HabitDayState.COMPLETED)
+        )
+
+        assertFalse(ExecutionStatsCalculator.hasSufficientHistory(newHabit, logs, today))
+        assertFalse(ExecutionStatsCalculator.hasSufficientAppHistory(listOf(newHabit), logs, today))
+    }
+
+    @Test
+    fun establishedHabit_fourDaysOfHistory_sufficientForInsightsPercentage() {
+        val today = LocalDate.of(2026, 12, 12)
+        val fourDaysAgo = today.minusDays(3)
+        val established = habit(100L, startDateIso = fourDaysAgo.toString())
+        val logs = (0L..3L).map { offset ->
+            HabitLogEntity(habitId = 100L, dateIso = fourDaysAgo.plusDays(offset).toString(), state = HabitDayState.COMPLETED)
+        }
+
+        assertTrue(ExecutionStatsCalculator.hasSufficientHistory(established, logs, today))
+        assertTrue(ExecutionStatsCalculator.hasSufficientAppHistory(listOf(established), logs, today))
     }
 }

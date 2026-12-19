@@ -1,3 +1,4 @@
+# IDE, Gradle & build outputs
 *.iml
 .gradle/
 /local.properties
@@ -12,7 +13,53 @@ build/
 *.ap_
 *.dex
 *.class
+.DS_Store
+
+# Signing keystores, PKCS12 containers, private keys & encrypted key backups
 *.jks
 *.keystore
+*.bks
+*.p12
+*.pfx
+*.pkcs12
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.pepk
+*_upload_key*
+*_private_key*
+*.age
+*.gpg
+*.asc
+*.enc
+release-signing/
+qa-signing/
+
+# Environment files & local signing / secret properties
+.env
+.env.*
+*.env
 keystore.properties
-.DS_Store
+signing.properties
+secrets.properties
+local.signing.properties
+google-services.json
+
+# CI/verification logs, temporary artifact metadata & local SQLite databases
+gradle_build.log
+gradle_qa_build.log
+gradle_prod_build.log
+qa_cert_info.txt
+qa_sha256.txt
+qa_badging.txt
+release_cert_info.txt
+release_sha256.txt
+release_badging.txt
+release_meta.txt
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3

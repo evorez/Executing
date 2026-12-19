@@ -1,0 +1,750 @@
+package `in`.evorez.executing.ui.screens.aura
+
+import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
+import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
+import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
+import `in`.evorez.executing.ui.components.outwardGlassShadow
+import `in`.evorez.executing.ui.navigation.EditionNavItem
+import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
+import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+
+@Immutable
+data class AuraPalette(
+    val isDark: Boolean,
+    val bgTop: Color,
+    val bgBottom: Color,
+    val wavePrimary: Color,
+    val waveSecondary: Color,
+    val cardBg: Color,
+    val cardSoftBg: Color,
+    val cardBorder: Color,
+    val navBg: Color,
+    val inkPrimary: Color,
+    val inkSecondary: Color,
+    val inkMuted: Color,
+    val accent: Color,
+    val accentDeep: Color,
+    val accentSoft: Color,
+    val accentMid: Color,
+    val mintBg: Color,
+    val mintInk: Color,
+    val peachBg: Color,
+    val peachInk: Color,
+    val skyBg: Color,
+    val skyInk: Color,
+    val danger: Color,
+    val chipInactiveBg: Color,
+    val shadowColor: Color
+)
+
+fun buildAuraPalette(
+    isDark: Boolean,
+    accentOverride: Color? = null
+): AuraPalette {
+    val accent = accentOverride ?: if (isDark) Color(0xFF8C7EF8) else Color(0xFF7364F0)
+    val accentDeep = if (accentOverride != null) {
+        lerp(accentOverride, Color.Black, if (isDark) 0.16f else 0.20f)
+    } else if (isDark) {
+        Color(0xFF7060ED)
+    } else {
+        Color(0xFF5D4DE0)
+    }
+    val accentMid = if (accentOverride != null) {
+        lerp(accentOverride, Color.White, if (isDark) 0.24f else 0.26f)
+    } else if (isDark) {
+        Color(0xFFA79CFA)
+    } else {
+        Color(0xFF9487F6)
+    }
+    return if (!isDark) {
+        val soft = if (accentOverride != null) lerp(Color.White, accentOverride, 0.14f) else Color(0xFFEBE7FE)
+        AuraPalette(
+            isDark = false,
+            bgTop = Color(0xFFF9F8FD),
+            bgBottom = Color(0xFFF2EFFA),
+            wavePrimary = Color(0xFFE7E1FB),
+            waveSecondary = Color(0xFFEDE8FC),
+            cardBg = Color(0xFFFFFFFF),
+            cardSoftBg = Color(0xFFF6F4FC),
+            cardBorder = Color(0xFFE8E3F6),
+            navBg = Color(0xEBFFFFFF),
+            inkPrimary = Color(0xFF171625),
+            inkSecondary = Color(0xFF6A687E),
+            inkMuted = Color(0xFF9A97B0),
+            accent = accent,
+            accentDeep = accentDeep,
+            accentSoft = soft,
+            accentMid = accentMid,
+            mintBg = Color(0xFFDCF7EA),
+            mintInk = Color(0xFF0E8F63),
+            peachBg = Color(0xFFFBF0E6),
+            peachInk = Color(0xFFD97706),
+            skyBg = Color(0xFFE8F1FD),
+            skyInk = Color(0xFF3B82F6),
+            danger = Color(0xFFEF4444),
+            chipInactiveBg = Color(0xFFF0EDF8),
+            shadowColor = Color(0x16534599)
+        )
+    } else {
+        val soft = if (accentOverride != null) lerp(Color(0xFF171528), accentOverride, 0.28f) else Color(0xFF2B2552)
+        AuraPalette(
+            isDark = true,
+            bgTop = Color(0xFF0B0A14),
+            bgBottom = Color(0xFF121022),
+            wavePrimary = Color(0xFF211C3D),
+            waveSecondary = Color(0xFF191530),
+            cardBg = Color(0xFF171528),
+            cardSoftBg = Color(0xFF1E1B34),
+            cardBorder = Color(0xFF2E294D),
+            navBg = Color(0xDC151324),
+            inkPrimary = Color(0xFFF4F2FF),
+            inkSecondary = Color(0xFFBBB5DA),
+            inkMuted = Color(0xFF817BA5),
+            accent = accent,
+            accentDeep = accentDeep,
+            accentSoft = soft,
+            accentMid = accentMid,
+            mintBg = Color(0xFF12362B),
+            mintInk = Color(0xFF34D399),
+            peachBg = Color(0xFF352418),
+            peachInk = Color(0xFFFBBF24),
+            skyBg = Color(0xFF172742),
+            skyInk = Color(0xFF60A5FA),
+            danger = Color(0xFFFB7185),
+            chipInactiveBg = Color(0xFF211D38),
+            shadowColor = Color(0x66000000)
+        )
+    }
+}
+
+val LocalAuraColors = compositionLocalOf { buildAuraPalette(false) }
+
+enum class AuraTab(val label: String, val icon: ImageVector) {
+    TODAY("Today", ExecutingNavbarIcons.Home),
+    HABITS("Habits", ExecutingNavbarIcons.Habits),
+    PLANNER("Planner", ExecutingNavbarIcons.Planner),
+    INSIGHTS("Insights", ExecutingNavbarIcons.Insights)
+}
+
+@Composable
+fun AuraWaveBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val palette = LocalAuraColors.current
+    val resolved = ExecutingTheme.resolved
+    if (resolved.liteMode || !resolved.illustrationsEnabled) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(palette.bgTop)
+        ) {
+            content()
+        }
+        return
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(palette.bgTop, palette.bgBottom)
+                )
+            )
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+
+            // Upper-left luminous aura bloom so frosted glass cards catch subtle radiance
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.accentMid.copy(alpha = if (palette.isDark) 0.24f else 0.30f),
+                        palette.wavePrimary.copy(alpha = if (palette.isDark) 0.12f else 0.16f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.14f, h * 0.18f),
+                    radius = w * 0.72f
+                ),
+                center = Offset(w * 0.14f, h * 0.18f),
+                radius = w * 0.72f
+            )
+
+            // Mid-right cool sky-lavender aura glow behind dashboard widgets
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.skyInk.copy(alpha = if (palette.isDark) 0.18f else 0.18f),
+                        palette.accent.copy(alpha = if (palette.isDark) 0.10f else 0.12f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.88f, h * 0.44f),
+                    radius = w * 0.68f
+                ),
+                center = Offset(w * 0.88f, h * 0.44f),
+                radius = w * 0.68f
+            )
+
+            // Lower-left soft mint/violet bloom behind bottom widgets & floating navbar
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.accent.copy(alpha = if (palette.isDark) 0.20f else 0.20f),
+                        palette.mintInk.copy(alpha = if (palette.isDark) 0.08f else 0.10f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.24f, h * 0.82f),
+                    radius = w * 0.72f
+                ),
+                center = Offset(w * 0.24f, h * 0.82f),
+                radius = w * 0.72f
+            )
+
+            // Soft diagonal flowing translucent lavender ribbon (top-right sweep)
+            val upperWave = Path().apply {
+                moveTo(0f, h * 0.14f)
+                cubicTo(w * 0.34f, h * 0.24f, w * 0.62f, h * 0.04f, w, h * 0.17f)
+                lineTo(w, h * 0.44f)
+                cubicTo(w * 0.66f, h * 0.31f, w * 0.34f, h * 0.51f, 0f, h * 0.39f)
+                close()
+            }
+            drawPath(
+                path = upperWave,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.48f else 0.68f),
+                        palette.wavePrimary.copy(alpha = if (palette.isDark) 0.62f else 0.85f)
+                    ),
+                    start = Offset(0f, h * 0.12f),
+                    end = Offset(w, h * 0.44f)
+                )
+            )
+
+            // Secondary gentle lower-left swoop
+            val lowerWave = Path().apply {
+                moveTo(0f, h * 0.60f)
+                cubicTo(w * 0.38f, h * 0.48f, w * 0.68f, h * 0.76f, w, h * 0.62f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(
+                path = lowerWave,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.38f else 0.56f),
+                        Color.Transparent
+                    ),
+                    startY = h * 0.56f,
+                    endY = h
+                )
+            )
+        }
+        content()
+    }
+}
+
+@Composable
+fun AuraCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 22.dp,
+    softFill: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val palette = LocalAuraColors.current
+    val resolved = ExecutingTheme.resolved
+    val shape = RoundedCornerShape(cornerRadius)
+
+    if (resolved.liteMode || !resolved.glassEnabled) {
+        Surface(
+            modifier = modifier
+                .then(if (onClick != null) Modifier.clip(shape).clickable(onClick = onClick) else Modifier),
+            shape = shape,
+            color = if (softFill) palette.cardSoftBg else palette.cardBg,
+            border = BorderStroke(1.dp, palette.cardBorder),
+            shadowElevation = 0.dp
+        ) {
+            Column(content = content)
+        }
+        return
+    }
+
+    val alphaScale = resolved.effectiveTransparency.coerceIn(0.36f, 0.96f)
+    val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
+    val sheenStrength = (0.48f + 0.52f * blurNorm) * resolved.effectiveGlassIntensity
+
+    val fillBrush = remember(palette.isDark, palette.cardBg, palette.cardSoftBg, softFill, alphaScale) {
+        if (!palette.isDark) {
+            val baseA = if (softFill) 0.76f else 0.88f
+            val midA = if (softFill) 0.64f else 0.74f
+            val botA = if (softFill) 0.54f else 0.64f
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = (baseA * alphaScale).coerceIn(0.34f, 0.97f)),
+                    palette.cardBg.copy(alpha = (midA * alphaScale).coerceIn(0.28f, 0.94f)),
+                    palette.cardSoftBg.copy(alpha = (botA * alphaScale).coerceIn(0.24f, 0.90f))
+                )
+            )
+        } else {
+            val topColor = if (softFill) palette.cardSoftBg else lerp(palette.cardBg, palette.accent, 0.08f)
+            val botColor = palette.cardBg
+            Brush.linearGradient(
+                listOf(
+                    topColor.copy(alpha = (0.90f * alphaScale).coerceIn(0.32f, 0.96f)),
+                    botColor.copy(alpha = (0.78f * alphaScale).coerceIn(0.28f, 0.92f))
+                )
+            )
+        }
+    }
+
+    val glassBorderBrush = remember(palette.isDark, palette.cardBorder, palette.accentMid, resolved.effectiveGlassIntensity) {
+        if (!palette.isDark) {
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.96f),
+                    palette.cardBorder.copy(alpha = 0.78f),
+                    Color.White.copy(alpha = 0.84f)
+                )
+            )
+        } else {
+            val rimAlpha = (0.14f + 0.14f * resolved.effectiveGlassIntensity).coerceIn(0.10f, 0.30f)
+            Brush.linearGradient(
+                listOf(
+                    Color.White.copy(alpha = rimAlpha),
+                    palette.cardBorder.copy(alpha = 0.85f),
+                    palette.accentMid.copy(alpha = rimAlpha * 0.9f)
+                )
+            )
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .outwardGlassShadow(
+                cornerRadius = cornerRadius,
+                elevation = if (resolved.shadowsEnabled) (if (palette.isDark) 8.dp else 10.dp) else 0.dp,
+                shadowColor = if (palette.isDark) Color.Black.copy(alpha = 0.45f) else palette.accent.copy(alpha = 0.13f)
+            )
+            .clip(shape)
+            .background(fillBrush)
+            .then(
+                if (sheenStrength > 0.01f) {
+                    Modifier.drawBehind {
+                        val rPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
+                        val peakAlpha = (if (palette.isDark) 0.13f else 0.46f) * sheenStrength
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.White.copy(alpha = peakAlpha), Color.Transparent),
+                                startY = 0f,
+                                endY = size.height * 0.48f
+                            ),
+                            cornerRadius = CornerRadius(rPx, rPx)
+                        )
+                    }
+                } else Modifier
+            )
+            .border(BorderStroke(1.dp, glassBorderBrush), shape)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        content = content
+    )
+}
+
+@Composable
+fun auraGlassChipFill(selected: Boolean = false): Brush {
+    val palette = LocalAuraColors.current
+    val resolved = ExecutingTheme.resolved
+    if (selected) {
+        return Brush.linearGradient(listOf(palette.accentMid, palette.accentDeep))
+    }
+    if (resolved.liteMode || !resolved.glassEnabled) {
+        return SolidColor(palette.chipInactiveBg)
+    }
+    val alphaScale = resolved.effectiveTransparency.coerceIn(0.38f, 0.95f)
+    return if (!palette.isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = (0.82f * alphaScale).coerceIn(0.32f, 0.94f)),
+                palette.chipInactiveBg.copy(alpha = (0.68f * alphaScale).coerceIn(0.28f, 0.90f))
+            )
+        )
+    } else {
+        SolidColor(palette.chipInactiveBg.copy(alpha = (0.85f * alphaScale).coerceIn(0.34f, 0.92f)))
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun AuraTopBrandBar(
+    @Suppress("UNUSED_PARAMETER") showAvatar: Boolean,
+    userInitials: String,
+    avatarBitmap: Bitmap? = null,
+    onToggleTheme: () -> Unit = {},
+    onSearchClick: () -> Unit,
+    onAvatarOrProfileClick: () -> Unit,
+    onProfilePhotoClick: () -> Unit = onAvatarOrProfileClick,
+    onOpenSettings: () -> Unit,
+    onOpenAppearanceStudio: () -> Unit,
+    onOpenFocus: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenRoutines: () -> Unit,
+    onOpenBackup: () -> Unit,
+    modifier: Modifier = Modifier,
+    showRankBadge: Boolean = false,
+    rankingState: DisciplineRankingState = DisciplineRankingState(),
+    rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
+    onOpenRanksAndRewards: () -> Unit = {},
+    onOpenPremiumPlans: () -> Unit = {}
+) {
+    val palette = LocalAuraColors.current
+    val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    ExecutingHeaderBarRow(
+        modifier = modifier,
+        horizontalPadding = 16.dp,
+        verticalPadding = 10.dp,
+        leftContent = {
+            ExecutingTopLeftBrand(
+                editionSuffix = "Aura",
+                textColor = palette.inkPrimary,
+                pillContainerColor = palette.accentSoft,
+                pillBorderColor = palette.cardBorder,
+                pillTextColor = palette.accent,
+                iconSize = 44.dp,
+                fontSize = 20.sp,
+                letterSpacing = 0.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                stackEditionPillBelow = true
+            )
+        },
+        centerBadge = if (showRankBadge) {
+            {
+                HomeRankHeaderBadge(
+                    rankingState = rankingState,
+                    rewardsSnapshot = rewardsSnapshot,
+                    isDark = palette.isDark,
+                    onClick = onOpenRanksAndRewards,
+                    fillWidth = false
+                )
+            }
+        } else null,
+        rightContent = {
+            // Right: Dark/Light toggle + Search + Avatar (on Today) or Menu (on other tabs)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val themeToggleInteraction = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(palette.cardSoftBg)
+                        .border(1.dp, palette.cardBorder, CircleShape)
+                        .combinedClickable(
+                            interactionSource = themeToggleInteraction,
+                            indication = ripple(bounded = true, radius = 17.dp),
+                            onClick = {
+                                haptics.segmentSwitch()
+                                onToggleTheme()
+                            },
+                            onLongClick = {
+                                haptics.segmentSwitch()
+                                onOpenAppearanceStudio()
+                            }
+                        )
+                        .semantics {
+                            contentDescription = if (palette.isDark) {
+                                "Switch to Light mode. Long press to open Appearance Studio"
+                            } else {
+                                "Switch to Dark mode. Long press to open Appearance Studio"
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+
+                IconButton(
+                    onClick = onSearchClick,
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Search,
+                        contentDescription = "Search",
+                        tint = palette.inkSecondary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Box {
+                    val auraMaxActive = LocalPhase4Actions.current?.isMaxAuraActive == true
+                    MaxAuraAvatarFrame(
+                        enabled = auraMaxActive,
+                        size = 34.dp
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(palette.accentMid, palette.accentDeep)
+                                    )
+                                )
+                                .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                                .clickable { menuExpanded = true },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (avatarBitmap != null) {
+                                Image(
+                                    bitmap = avatarBitmap.asImageBitmap(),
+                                    contentDescription = "Profile photo",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else if (userInitials.isNotBlank()) {
+                                Text(
+                                    text = userInitials.take(2),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    ),
+                                    color = Color.White
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Outlined.AccountCircle,
+                                    contentDescription = "Profile & Settings",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = if (resolved.liteMode || !resolved.glassEnabled) {
+                            palette.cardBg
+                        } else {
+                            palette.cardBg.copy(alpha = resolved.effectiveTransparency.coerceIn(0.75f, 0.96f))
+                        }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Profile Photo", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onProfilePhotoClick() }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                val p4 = LocalPhase4Actions.current
+                                val badgeLabel = p4?.featuredBadgeRank?.title ?: p4?.highestEarnedRank?.title ?: "Unranked"
+                                Text("Ranks & Rewards · $badgeLabel", color = palette.inkPrimary)
+                            },
+                            onClick = { menuExpanded = false; onOpenRanksAndRewards() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Focus Timer", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenFocus() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Goals", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenGoals() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Routines", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenRoutines() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Appearance Studio", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenAppearanceStudio() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Backup & Restore", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenBackup() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Premium Plans", color = palette.accent, fontWeight = FontWeight.SemiBold) },
+                            onClick = { menuExpanded = false; onOpenPremiumPlans() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Ranks & Rewards", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenRanksAndRewards() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Settings", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenSettings() }
+                        )
+                    }
+                }
+            }
+        }
+    )
+}
+
+@Composable
+fun AuraGradientFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalAuraColors.current
+    Box(
+        modifier = modifier
+            .size(56.dp)
+            .shadow(
+                elevation = 14.dp,
+                shape = CircleShape,
+                ambientColor = palette.accent.copy(alpha = 0.45f),
+                spotColor = palette.accent.copy(alpha = 0.45f)
+            )
+            .clip(CircleShape)
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(palette.accentMid, palette.accentDeep),
+                    start = Offset(0f, 0f),
+                    end = Offset(140f, 140f)
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Add,
+            contentDescription = "Create",
+            tint = Color.White,
+            modifier = Modifier.size(26.dp)
+        )
+    }
+}
+
+@Composable
+fun AuraBottomNavBar(
+    currentTab: AuraTab,
+    onSelectTab: (AuraTab) -> Unit,
+    useExternalGlassSurface: Boolean = false,
+    onInteractionChanged: (Boolean) -> Unit = {}
+) {
+    val palette = LocalAuraColors.current
+    val tabs = AuraTab.entries
+    val items = remember(tabs) {
+        tabs.map { EditionNavItem(it.label, it.icon, it.icon) }
+    }
+    EditionSlidingNavBar(
+        items = items,
+        selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0),
+        onSelectIndex = { idx -> tabs.getOrNull(idx)?.let(onSelectTab) },
+        containerColor = if (useExternalGlassSurface) Color.Transparent else palette.navBg,
+        containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBorder,
+        lensFillBrush = Brush.verticalGradient(
+            if (!palette.isDark) {
+                listOf(Color.White.copy(alpha = 0.72f), palette.accent.copy(alpha = 0.14f))
+            } else {
+                listOf(Color.White.copy(alpha = 0.14f), palette.accent.copy(alpha = 0.24f))
+            }
+        ),
+        lensBorderBrush = Brush.verticalGradient(
+            if (!palette.isDark) {
+                listOf(Color.White.copy(alpha = 0.90f), palette.accent.copy(alpha = 0.34f))
+            } else {
+                listOf(Color.White.copy(alpha = 0.30f), palette.accent.copy(alpha = 0.44f))
+            }
+        ),
+        activeContentColor = palette.accent,
+        inactiveContentColor = if (palette.isDark) palette.inkSecondary else Color(0xFF2D323C),
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
+        verticalMargin = 10.dp,
+        navHeight = 64.dp,
+        shadowElevation = if (useExternalGlassSurface) 0.dp else 10.dp,
+        iconSize = 22.dp,
+        labelFontSize = 11.5.sp,
+        hostedInExternalPill = useExternalGlassSurface,
+        onInteractionChanged = onInteractionChanged
+    )
+}

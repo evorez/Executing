@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.planner
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +63,9 @@ import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -79,6 +82,8 @@ fun GoalsScreen(
     onSaveGoal: (GoalEntity, List<String>?) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val reducedMotion = ExecutingTheme.reduceMotion
+    val bottomClearance = LocalExecutingBottomClearance.current
     var showCreate by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
@@ -95,7 +100,7 @@ fun GoalsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = ExecutingSpacing.navClearance),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (goals.isEmpty()) {
@@ -113,7 +118,15 @@ fun GoalsScreen(
                     val linkedTasks = tasks.filter { it.linkedGoalId == gwm.goal.id }
                     val linkedHabits = habits.filter { it.linkedGoalId == gwm.goal.id }
                     val pct = AnalyticsCalculator.computeGoalProgress(gwm, linkedTasks, linkedHabits, logs)
-                    ExecutingCard(onClick = { onOpenGoalDetail(gwm.goal.id) }, elevated = true) {
+                    ExecutingCard(
+                        modifier = Modifier.animateItem(
+                            fadeInSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            placementSpec = ExecutingMotion.iosSpring(reducedMotion),
+                            fadeOutSpec = ExecutingMotion.iosSpring(reducedMotion)
+                        ),
+                        onClick = { onOpenGoalDetail(gwm.goal.id) },
+                        elevated = true
+                    ) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
@@ -136,8 +149,13 @@ fun GoalsScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         if (pct != null) {
+                            val animatedPct by animateFloatAsState(
+                                targetValue = pct.coerceIn(0f, 1f),
+                                animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.contentSpec(ExecutingTheme.motionPolicy),
+                                label = "goalProgress"
+                            )
                             LinearProgressIndicator(
-                                progress = { pct },
+                                progress = { animatedPct },
                                 modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(99.dp)),
                                 color = colors.accent,
                                 trackColor = colors.surfaceMuted

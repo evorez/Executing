@@ -1,0 +1,37 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <!-- Rank V: Cyan Energy Insignia -->
+    <path
+        android:fillColor="#083344"
+        android:pathData="M48,7 L83,28 L83,68 L48,89 L13,68 L13,28 Z" />
+    <path
+        android:fillColor="#0E7490"
+        android:pathData="M48,11 L79,30 L79,66 L48,85 L17,66 L17,30 Z" />
+    <path
+        android:fillColor="#06B6D4"
+        android:pathData="M48,11 L17,30 L17,66 L48,85 Z" />
+    <!-- Inner dark reactor housing -->
+    <path
+        android:fillColor="#042430"
+        android:pathData="M48,17.5 L73,33 L73,63 L48,78.5 L23,63 L23,33 Z" />
+    <!-- Twin orbital energy arc brackets -->
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M27,36 C22,43 22,53 27,60 L31.5,57 C27.5,51.5 27.5,44.5 31.5,39 Z" />
+    <path
+        android:fillColor="#22D3EE"
+        android:pathData="M69,36 C74,43 74,53 69,60 L64.5,57 C68.5,51.5 68.5,44.5 64.5,39 Z" />
+    <!-- Crystalline cyan prism core -->
+    <path
+        android:fillColor="#67E8F9"
+        android:pathData="M48,22 L64,48 L48,74 L32,48 Z" />
+    <path
+        android:fillColor="#0891B2"
+        android:pathData="M48,22 L64,48 L48,74 Z" />
+    <path
+        android:fillColor="#ECFEFF"
+        android:pathData="M48,33 L56.5,48 L48,63 L39.5,48 Z" />
+</vector>

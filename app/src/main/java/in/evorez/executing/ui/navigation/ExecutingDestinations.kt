@@ -1,15 +1,7 @@
 package `in`.evorez.executing.ui.navigation
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Analytics
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.rounded.Analytics
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Home
 import androidx.compose.ui.graphics.vector.ImageVector
+import java.time.LocalDate
 
 enum class PrimaryTab(
     val route: String,
@@ -17,10 +9,9 @@ enum class PrimaryTab(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    HOME("tab_home", "Home", Icons.Rounded.Home, Icons.Outlined.Home),
-    HABITS("tab_habits", "Tasks", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
-    PLANNER("tab_planner", "Plan", Icons.Rounded.CalendarMonth, Icons.Outlined.CalendarMonth),
-    STATS("tab_stats", "Insights", Icons.Rounded.Analytics, Icons.Outlined.Analytics)
+    HOME("tab_home", "Home", ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home),
+    TASKS("tab_tasks", "Tasks", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+    STATS("tab_stats", "Insights", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
 }
 
 object Routes {
@@ -40,13 +31,81 @@ object Routes {
     const val TRACKERS = "trackers"
     const val TEMPLATES = "templates"
     const val WEEKLY_REVIEW = "weekly_review"
+    const val WIDGET_INSIGHTS = "widget_insights"
+    const val WIDGET_TASKS = "widget_tasks"
 
     const val SETTINGS = "settings"
+    const val RANKS_REWARDS = "ranks_rewards"
+    const val STREAK_DETAILS = "streak_details"
+    const val PREMIUM_PLANS = "premium_plans"
     const val APPEARANCE_STUDIO = "appearance_studio"
+    const val HOMESCREEN_WIDGETS = "homescreen_widgets"
     const val FONT_STUDIO = "font_studio"
     const val NOTIFICATIONS_SETTINGS = "notifications_settings"
     const val BACKUP_RESTORE = "backup_restore"
     const val PRIVACY_SECURITY = "privacy_security"
     const val ABOUT = "about"
     const val LICENSES = "licenses"
+}
+
+sealed interface ValidatedDeepLink {
+    data class Static(val route: String) : ValidatedDeepLink
+    data class Calendar(val dateIso: String?) : ValidatedDeepLink
+    data class Trackers(val trackerKey: String?) : ValidatedDeepLink
+    data class GoalDetail(val goalId: Long) : ValidatedDeepLink
+}
+
+object DeepLinkValidator {
+    private val TRACKER_KEY_REGEX = Regex("^[a-z0-9_]{1,48}$")
+    private val MIN_CALENDAR_DATE = LocalDate.of(2000, 1, 1)
+    private val MAX_CALENDAR_DATE = LocalDate.of(2100, 12, 31)
+
+    private val ALLOWED_STATIC_ROUTES = setOf(
+        "insights/score",
+        "insights/week",
+        "insights/month",
+        "tasks",
+        "focus",
+        "add_task",
+        "journal",
+        "daily_debrief",
+        "goals",
+        "ranks_rewards",
+        "streak_details"
+    )
+
+    fun sanitizeCalendarDateIso(rawDate: String?): String? {
+        val trimmed = rawDate?.trim()?.takeIf { it.length in 8..10 } ?: return null
+        val parsed = runCatching { LocalDate.parse(trimmed) }.getOrNull() ?: return null
+        if (parsed.isBefore(MIN_CALENDAR_DATE) || parsed.isAfter(MAX_CALENDAR_DATE)) return null
+        return parsed.toString()
+    }
+
+    fun sanitizeTrackerKey(rawKey: String?): String? {
+        val trimmed = rawKey?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return trimmed.takeIf { TRACKER_KEY_REGEX.matches(it) }
+    }
+
+    fun sanitizeGoalId(rawId: String?): Long? {
+        val id = rawId?.trim()?.toLongOrNull() ?: return null
+        return id.takeIf { it > 0L }
+    }
+
+    fun parseRoute(rawRoute: String?): ValidatedDeepLink? {
+        val route = rawRoute?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        return when {
+            route in ALLOWED_STATIC_ROUTES -> ValidatedDeepLink.Static(route)
+            route == "calendar" -> ValidatedDeepLink.Calendar(null)
+            route.startsWith("calendar/") ->
+                ValidatedDeepLink.Calendar(sanitizeCalendarDateIso(route.removePrefix("calendar/")))
+            route == "trackers" -> ValidatedDeepLink.Trackers(null)
+            route.startsWith("trackers/") ->
+                ValidatedDeepLink.Trackers(sanitizeTrackerKey(route.removePrefix("trackers/")))
+            route.startsWith("goal_detail/") -> {
+                val goalId = sanitizeGoalId(route.removePrefix("goal_detail/"))
+                if (goalId != null) ValidatedDeepLink.GoalDetail(goalId) else ValidatedDeepLink.Static("goals")
+            }
+            else -> null
+        }
+    }
 }
