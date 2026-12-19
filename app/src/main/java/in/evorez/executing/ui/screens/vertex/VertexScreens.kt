@@ -361,13 +361,8 @@ fun VertexEditionRoot(
         onToggleHabitToday = { h ->
             val isDone = vertexTodayLogs[h.id]?.state == HabitDayState.COMPLETED
             if (HabitScheduleEngine.isCompletionAllowedForDateIso(vertexTodayIso)) {
-                if (h.type == HabitType.BOOLEAN || h.type == HabitType.AVOIDANCE || isDone) {
-                    haptics.habitCheck(!isDone)
-                    onToggleHabitOnDate(h, vertexTodayIso)
-                } else {
-                    haptics.buttonPress()
-                    onOpenNumericLog(h, vertexTodayIso)
-                }
+                haptics.habitCheck(!isDone)
+                onToggleHabitOnDate(h, vertexTodayIso)
             }
         },
         onOpenHabitDetail = onOpenHabitDetail,
@@ -627,13 +622,8 @@ fun VertexEditionRoot(
                                 widgetCtx = vertexWidgetCtx,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                     if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) return@VertexHomeTab
-                                    if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE || isCurrentlyDone) {
-                                        haptics.habitCheck(!isCurrentlyDone)
-                                        onToggleHabitOnDate(habit, dateIso)
-                                    } else {
-                                        haptics.buttonPress()
-                                        onOpenNumericLog(habit, dateIso)
-                                    }
+                                    haptics.habitCheck(!isCurrentlyDone)
+                                    onToggleHabitOnDate(habit, dateIso)
                                 },
                                 onOpenHabitDetail = onOpenHabitDetail,
                                 onEditHabit = { habit ->
@@ -667,13 +657,8 @@ fun VertexEditionRoot(
                                 bottomClearance = bottomClearance,
                                 onCheckHabit = { habit, dateIso, isCurrentlyDone ->
                                     if (!HabitScheduleEngine.isCompletionAllowedForDateIso(dateIso)) return@VertexCalendarTab
-                                    if (habit.type == HabitType.BOOLEAN || habit.type == HabitType.AVOIDANCE || isCurrentlyDone) {
-                                        haptics.habitCheck(!isCurrentlyDone)
-                                        onToggleHabitOnDate(habit, dateIso)
-                                    } else {
-                                        haptics.buttonPress()
-                                        onOpenNumericLog(habit, dateIso)
-                                    }
+                                    haptics.habitCheck(!isCurrentlyDone)
+                                    onToggleHabitOnDate(habit, dateIso)
                                 },
                                 onToggleTask = onToggleTask,
                                 onOpenHabitDetail = onOpenHabitDetail,

@@ -99,6 +99,8 @@ import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.QuickLogBottomSheet
+import `in`.evorez.executing.ui.components.QuickLogTarget
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.UniversalExpandableCalendar
 import `in`.evorez.executing.ui.components.UniversalJournalPillChip
@@ -113,7 +115,6 @@ import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
-import `in`.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
@@ -981,6 +982,24 @@ fun CalendarScreen(
                                                     } else stateLabel
                                                     Text(subText, style = MaterialTheme.typography.labelSmall, color = stateColor)
                                                 }
+                                                if (canCompleteSelectedDate && (h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION)) {
+                                                    Text(
+                                                        text = "Log",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colors.accent,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .clickable {
+                                                                haptics.buttonPress()
+                                                                if (phase4Actions != null) {
+                                                                    phase4Actions.openQuickLogForHabit(h, selIso)
+                                                                } else {
+                                                                    numericHabitEdit = h
+                                                                }
+                                                            }
+                                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
                                                 if (canCompleteSelectedDate && displayState != HabitDayState.INTENTIONALLY_SKIPPED && displayState != HabitDayState.COMPLETED) {
                                                     Text(
                                                         text = "Skip",
@@ -1008,13 +1027,8 @@ fun CalendarScreen(
                                                             .background(if (displayState == HabitDayState.COMPLETED) colors.success else colors.surfaceElevated)
                                                             .border(ExecutingBorders.hairline, stateColor, CircleShape)
                                                             .clickable {
-                                                                if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) && displayState != HabitDayState.COMPLETED) {
-                                                                    haptics.buttonPress()
-                                                                    numericHabitEdit = h
-                                                                } else {
-                                                                    haptics.habitCheck(displayState != HabitDayState.COMPLETED)
-                                                                    onToggleHabitOnDate(h, selIso)
-                                                                }
+                                                                haptics.habitCheck(displayState != HabitDayState.COMPLETED)
+                                                                onToggleHabitOnDate(h, selIso)
                                                             },
                                                         contentAlignment = Alignment.Center
                                                     ) {
@@ -1451,17 +1465,29 @@ fun CalendarScreen(
     }
 
     numericHabitEdit?.let { habit ->
-        val cur = selectedDay?.selHabits?.firstOrNull { it.habit.id == habit.id }?.log?.recordedValue ?: 0.0
-        NumericHabitLogDialog(
-            habit = habit,
-            currentValue = cur,
-            onDismiss = { numericHabitEdit = null },
-            onSave = { v ->
-                haptics.saveSuccess()
-                onLogHabitValue(habit, selIso, v)
+        if (phase4Actions != null) {
+            LaunchedEffect(habit.id, selIso) {
+                phase4Actions.openQuickLogForHabit(habit, selIso)
                 numericHabitEdit = null
             }
-        )
+        } else {
+            val logsForHabit = selectedDay?.selHabits?.firstOrNull { it.habit.id == habit.id }?.log?.let { listOf(it) }.orEmpty()
+            QuickLogBottomSheet(
+                target = QuickLogTarget.HabitTarget(
+                    habit = habit,
+                    logs = logsForHabit,
+                    linkedTracker = null
+                ),
+                initialDateIso = selIso,
+                waterCupSizeMl = ExecutingTheme.settings.waterCupSizeMl,
+                onDismiss = { numericHabitEdit = null },
+                onSaveHabitValue = { h, dIso, v, _ ->
+                    haptics.saveSuccess()
+                    onLogHabitValue(h, dIso, v)
+                },
+                onSaveTrackerValue = { _, _, _, _ -> }
+            )
+        }
     }
 
     trackerEdit?.let { tracker ->

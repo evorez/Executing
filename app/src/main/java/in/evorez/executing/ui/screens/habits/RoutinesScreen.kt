@@ -1,7 +1,9 @@
 package `in`.evorez.executing.ui.screens.habits
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -71,6 +73,7 @@ import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun RoutinesScreen(
     routines: List<RoutineWithHabits>,
@@ -198,7 +201,12 @@ fun RoutinesScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable { onToggleHabit(h) }
+                                            .combinedClickable(
+                                                onClick = { onToggleHabit(h) },
+                                                onLongClick = {
+                                                    phase4Actions?.openQuickLogForHabit(h, todayIso)
+                                                }
+                                            )
                                             .padding(vertical = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {

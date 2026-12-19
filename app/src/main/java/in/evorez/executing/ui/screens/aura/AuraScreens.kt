@@ -362,12 +362,8 @@ fun AuraEditionRoot(
         onUpdateLayout = updateWidgetLayout,
         onToggleHabitToday = { h ->
             val today = LocalDate.now()
-            if (h.type == HabitType.NUMERICAL) {
-                onOpenNumericLog(h, today)
-            } else {
-                haptics.habitCheck(true)
-                onToggleHabitOnDate(h, today)
-            }
+            haptics.habitCheck(true)
+            onToggleHabitOnDate(h, today)
         },
         onToggleTask = { t ->
             haptics.habitCheck(!t.isCompleted)
@@ -496,12 +492,8 @@ fun AuraEditionRoot(
                                 widgetCtx = widgetCtx,
                                 bottomClearance = bottomClearance,
                                 onToggleHabitOnDate = { h, d ->
-                                    if (h.type == HabitType.NUMERICAL) {
-                                        onOpenNumericLog(h, d)
-                                    } else {
-                                        haptics.habitCheck(true)
-                                        onToggleHabitOnDate(h, d)
-                                    }
+                                    haptics.habitCheck(true)
+                                    onToggleHabitOnDate(h, d)
                                 },
                                 onToggleTask = onToggleTask,
                                 onOpenHabitDetail = onOpenHabitDetail,
@@ -530,12 +522,8 @@ fun AuraEditionRoot(
                                 widgetCtx = widgetCtx,
                                 bottomClearance = bottomClearance,
                                 onToggleHabitOnDate = { h, d ->
-                                    if (h.type == HabitType.NUMERICAL) {
-                                        onOpenNumericLog(h, d)
-                                    } else {
-                                        haptics.habitCheck(true)
-                                        onToggleHabitOnDate(h, d)
-                                    }
+                                    haptics.habitCheck(true)
+                                    onToggleHabitOnDate(h, d)
                                 },
                                 onToggleTask = onToggleTask,
                                 onToggleBlockCompleted = { block ->

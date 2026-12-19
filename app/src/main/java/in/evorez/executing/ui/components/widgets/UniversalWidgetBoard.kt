@@ -133,11 +133,13 @@ import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -1877,6 +1879,23 @@ private fun UniversalWidgetAuraContent(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
+                                if (phase4Actions != null && !done &&
+                                    (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+                                ) {
+                                    val curVal = metrics.todayLogsMap[habit.id]?.recordedValue ?: 0.0
+                                    val tgtVal = HabitScheduleEngine.effectiveTargetValue(habit)
+                                    Text(
+                                        text = "${LinkedTrackerEngine.formatQuantity(curVal)}/${LinkedTrackerEngine.formatQuantity(tgtVal)}",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = tokens.accent,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(tokens.accent.copy(alpha = 0.14f))
+                                            .clickable { phase4Actions.openQuickLogForHabit(habit, todayIso) }
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                }
                                 if (renderEdition == AppEdition.MOCHI) {
                                     MochiClayCheckmark(
                                         checked = done,
@@ -2198,6 +2217,22 @@ private fun UniversalWidgetAuraTimelineContent(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        if (dateEditable && phase4Actions != null &&
+                                            (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+                                        ) {
+                                            val curVal = dayLogs[habit.id]?.recordedValue ?: 0.0
+                                            val tgtVal = HabitScheduleEngine.effectiveTargetValue(habit)
+                                            Text(
+                                                text = "${LinkedTrackerEngine.formatQuantity(curVal)}/${LinkedTrackerEngine.formatQuantity(tgtVal)}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = tokens.accent,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(tokens.accent.copy(alpha = 0.14f))
+                                                    .clickable { phase4Actions.openQuickLogForHabit(habit, iso) }
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }

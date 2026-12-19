@@ -969,12 +969,8 @@ private fun MochiHabitsTab(
                 logsByDateAndHabit = logsByDateAndHabit,
                 tasksByDate = tasksByDate,
                 onToggleHabitOnDate = { h, d ->
-                    if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION)) {
-                        onOpenNumericLog(h, d.toString())
-                    } else {
-                        haptics.habitCheck(true)
-                        onToggleHabit(h, d.toString())
-                    }
+                    haptics.habitCheck(true)
+                    onToggleHabit(h, d.toString())
                 },
                 onToggleTask = onToggleTask,
                 onOpenHabitDetail = onOpenHabitDetail,
@@ -1233,13 +1229,7 @@ private fun MochiHabitsTab(
                         canComplete = canCompleteSelectedDate,
                         dateIso = selectedDateIso,
                         allLogs = allLogs,
-                        onCheckToggle = {
-                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                onOpenNumericLog(habit, selectedDateIso)
-                            } else {
-                                onToggleHabit(habit, selectedDateIso)
-                            }
-                        },
+                        onCheckToggle = { onToggleHabit(habit, selectedDateIso) },
                         onOpenDetail = { onOpenHabitDetail(habit.id) },
                         onEdit = { onEditHabit(habit) },
                         onDelete = { onDeleteHabit(habit.id) },
@@ -1831,13 +1821,7 @@ private fun MochiPlanTab(
                     canComplete = canCompleteSelectedDate,
                     dateIso = selectedDateIso,
                     allLogs = allLogs,
-                    onCheckToggle = {
-                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                            onOpenNumericLog(habit, selectedDateIso)
-                        } else {
-                            onToggleHabit(habit, selectedDateIso)
-                        }
-                    },
+                    onCheckToggle = { onToggleHabit(habit, selectedDateIso) },
                     onOpenDetail = { onOpenHabitDetail(habit.id) },
                     onEdit = { onEditHabit(habit) },
                     onDelete = { onDeleteHabit(habit.id) },

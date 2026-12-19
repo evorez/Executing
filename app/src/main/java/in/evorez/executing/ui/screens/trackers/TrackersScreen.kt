@@ -41,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -69,14 +68,17 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.QuickLogEngine
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingInteractiveProgressSlider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.QuickLogEditionStyle
 import `in`.evorez.executing.ui.components.pressScale
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingBorders
@@ -490,36 +492,78 @@ fun TrackersScreen(
                                 }
                             }
 
-                            Slider(
-                                value = sliderDraft,
-                                onValueChange = { raw ->
-                                    isSliding = true
-                                    val stepped = (Math.round((raw - tracker.minScale) / tracker.step) * tracker.step + tracker.minScale)
-                                        .coerceIn(tracker.minScale, tracker.maxScale)
-                                    sliderDraft = stepped.toFloat()
-                                    val bucket = ((stepped - tracker.minScale) / tracker.step.coerceAtLeast(0.1)).roundToInt()
-                                    if (bucket != lastDetentBucket) {
-                                        lastDetentBucket = bucket
-                                        haptics.sliderDetent()
-                                    }
-                                },
-                                onValueChangeFinished = {
-                                    isSliding = false
-                                    haptics.saveSuccess()
-                                    onLogValue(tracker.id, selectedDateIso, sliderDraft.toDouble())
-                                },
-                                valueRange = tracker.minScale.toFloat()..tracker.maxScale.toFloat()
-                            )
-
                             val targetVal = tracker.dailyTarget?.takeIf { it > 0.0 }
                             if (targetVal != null) {
+                                val quickKind = QuickLogEngine.resolveTrackerQuickLogKind(tracker)
+                                val sliderStyle = QuickLogEditionStyle.resolve(
+                                    ExecutingTheme.edition,
+                                    colors,
+                                    ExecutingTheme.resolved
+                                )
+                                val sliderMax = QuickLogEngine.computeSliderMax(
+                                    target = targetVal,
+                                    currentValue = sliderDraft.toDouble(),
+                                    scaleMax = tracker.maxScale
+                                ).coerceAtMost(tracker.maxScale)
+
+                                ExecutingInteractiveProgressSlider(
+                                    value = sliderDraft.toDouble(),
+                                    maxRange = sliderMax,
+                                    targetValue = targetVal,
+                                    kind = quickKind,
+                                    unitLabel = tracker.unit,
+                                    style = sliderStyle,
+                                    valueFormatter = { v ->
+                                        QuickLogEngine.formatValueOnly(v, tracker.unit, quickKind)
+                                    },
+                                    onValueChange = { next ->
+                                        isSliding = true
+                                        sliderDraft = next.toFloat().coerceIn(tracker.minScale.toFloat(), sliderMax.toFloat())
+                                    },
+                                    trackerStep = tracker.step.takeIf { it > 0.0 },
+                                    accessibilityLabel = tracker.name
+                                )
+
+                                if (isSliding) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        TextButton(
+                                            onClick = {
+                                                isSliding = false
+                                                sliderDraft = (persistedVal ?: tracker.minScale)
+                                                    .toFloat()
+                                                    .coerceIn(tracker.minScale.toFloat(), tracker.maxScale.toFloat())
+                                            }
+                                        ) {
+                                            Text("Cancel", color = colors.textSecondary)
+                                        }
+                                        Button(
+                                            onClick = {
+                                                isSliding = false
+                                                haptics.saveSuccess()
+                                                onLogValue(tracker.id, selectedDateIso, sliderDraft.toDouble())
+                                            },
+                                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = colors.accent,
+                                                contentColor = colors.onAccent
+                                            )
+                                        ) {
+                                            Text("Save")
+                                        }
+                                    }
+                                }
+
                                 val targetFrac = ((shownValue ?: 0.0) / targetVal).toFloat().coerceIn(0f, 1f)
                                 val animLevel by animateFloatAsState(
                                     targetValue = targetFrac,
                                     animationSpec = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.contentSpec(ExecutingTheme.motionPolicy),
                                     label = "trackerWaterLevel"
                                 )
-                                Spacer(modifier = Modifier.height(6.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()

@@ -156,6 +156,8 @@ import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.QuickLogBottomSheet
+import `in`.evorez.executing.ui.components.QuickLogTarget
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
 import `in`.evorez.executing.ui.components.UniversalTimelineModeToggle
@@ -1449,16 +1451,21 @@ fun TasksScreen(
                 numericDialogHabit = null
             }
         } else {
-            val cur = logsByHabit[habit.id]?.firstOrNull { it.dateIso == numericDialogDateIso }?.recordedValue ?: 0.0
-            NumericHabitLogDialog(
-                habit = habit,
-                currentValue = cur,
+            val habitLogs = logsByHabit[habit.id].orEmpty()
+            QuickLogBottomSheet(
+                target = QuickLogTarget.HabitTarget(
+                    habit = habit,
+                    logs = habitLogs,
+                    linkedTracker = null
+                ),
+                initialDateIso = numericDialogDateIso,
+                waterCupSizeMl = ExecutingTheme.settings.waterCupSizeMl,
                 onDismiss = { numericDialogHabit = null },
-                onSave = { v ->
+                onSaveHabitValue = { h, dIso, v, _ ->
                     haptics.saveSuccess()
-                    onLogHabitValue(habit, numericDialogDateIso, v)
-                    numericDialogHabit = null
-                }
+                    onLogHabitValue(h, dIso, v)
+                },
+                onSaveTrackerValue = { _, _, _, _ -> }
             )
         }
     }
@@ -2557,14 +2564,9 @@ private fun TasksScreenHabitRowInner(
                         shape = CircleShape
                     )
                     .clickable {
-                        if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
-                            haptics.buttonPress()
-                            onOpenNumeric()
-                        } else {
-                            val willComplete = !done
-                            haptics.habitCheck(willComplete)
-                            onToggleDone(willComplete)
-                        }
+                        val willComplete = !done
+                        haptics.habitCheck(willComplete)
+                        onToggleDone(willComplete)
                     },
                 contentAlignment = Alignment.Center
             ) {

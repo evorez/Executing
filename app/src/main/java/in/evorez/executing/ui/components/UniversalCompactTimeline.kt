@@ -60,8 +60,10 @@ import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.domain.model.HabitDayState
+import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import `in`.evorez.executing.ui.theme.LocalAppSettings
@@ -786,6 +788,25 @@ fun LazyListScope.universalCompactTimelineItems(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        if (dateEditable && phase4Actions != null &&
+                                            (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+                                        ) {
+                                            val curVal = dayLogs[habit.id]?.recordedValue ?: 0.0
+                                            val tgtVal = HabitScheduleEngine.effectiveTargetValue(habit)
+                                            val unitTxt = LinkedTrackerEngine.effectiveHabitUnit(habit)
+                                            val chipText = "${LinkedTrackerEngine.formatQuantity(curVal)}/${LinkedTrackerEngine.formatQuantity(tgtVal, unitTxt)}"
+                                            Text(
+                                                text = chipText,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = style.accent,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(style.accent.copy(alpha = 0.12f))
+                                                    .clickable { phase4Actions.openQuickLogForHabit(habit, iso) }
+                                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                                            )
+                                        }
                                         Icon(
                                             imageVector = Icons.Outlined.ChevronRight,
                                             contentDescription = null,

@@ -974,7 +974,15 @@ fun HomeScreen(
                                             .clip(RoundedCornerShape(12.dp))
                                             .background(colors.surfaceElevated.copy(alpha = 0.55f))
                                             .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                            .clickable { onOpenHabitDetail(task.id) }
+                                            .combinedClickable(
+                                                onClick = { onOpenHabitDetail(task.id) },
+                                                onLongClick = {
+                                                    if (isViewingToday && (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)) {
+                                                        haptics.buttonPress()
+                                                        onOpenHabitNumericLog(task)
+                                                    }
+                                                }
+                                            )
                                             .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -1035,18 +1043,13 @@ fun HomeScreen(
                                                 .background(if (isDone) emeraldTint else colors.surfaceMuted)
                                                 .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
                                                 .clickable(enabled = isViewingToday) {
-                                                    if ((task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) && !isDone) {
-                                                        haptics.buttonPress()
-                                                        onOpenHabitNumericLog(task)
-                                                    } else {
-                                                        val willComplete = !isDone
-                                                        haptics.habitCheck(willComplete)
-                                                        if (willComplete) {
-                                                            tickPulseCounter++
-                                                            streakBannerTarget = task.id to task.name
-                                                        }
-                                                        onToggleHabit(task)
+                                                    val willComplete = !isDone
+                                                    haptics.habitCheck(willComplete)
+                                                    if (willComplete) {
+                                                        tickPulseCounter++
+                                                        streakBannerTarget = task.id to task.name
                                                     }
+                                                    onToggleHabit(task)
                                                 },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1290,7 +1293,15 @@ fun HomeScreen(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
                                                             .background(colors.surface)
-                                                            .clickable { onOpenHabitDetail(task.id) }
+                                                            .combinedClickable(
+                                                                onClick = { onOpenHabitDetail(task.id) },
+                                                                onLongClick = {
+                                                                    if (isViewingToday && (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)) {
+                                                                        haptics.buttonPress()
+                                                                        onOpenHabitNumericLog(task)
+                                                                    }
+                                                                }
+                                                            )
                                                             .padding(horizontal = 14.dp, vertical = 11.dp),
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
@@ -1342,15 +1353,10 @@ fun HomeScreen(
                                                                 .background(colors.surfaceMuted)
                                                                 .border(ExecutingBorders.hairline, colors.border, CircleShape)
                                                                 .clickable(enabled = isViewingToday) {
-                                                                    if (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION) {
-                                                                        haptics.buttonPress()
-                                                                        onOpenHabitNumericLog(task)
-                                                                    } else {
-                                                                        haptics.habitCheck(true)
-                                                                        tickPulseCounter++
-                                                                        streakBannerTarget = task.id to task.name
-                                                                        onToggleHabit(task)
-                                                                    }
+                                                                    haptics.habitCheck(true)
+                                                                    tickPulseCounter++
+                                                                    streakBannerTarget = task.id to task.name
+                                                                    onToggleHabit(task)
                                                                 },
                                                             contentAlignment = Alignment.Center
                                                         ) {

@@ -1161,13 +1161,8 @@ private fun LuminaTodayTab(
                                                     onClick = { onOpenHabitDetail(habit.id) },
                                                     onCheck = {
                                                         if (!canCompleteSel) return@LuminaCompactHabitRow
-                                                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                            haptics.buttonPress()
-                                                            onOpenNumericLog(habit, selectedDateIso)
-                                                        } else {
-                                                            haptics.habitCheck(true)
-                                                            onToggleHabit(habit, selectedDateIso)
-                                                        }
+                                                        haptics.habitCheck(true)
+                                                        onToggleHabit(habit, selectedDateIso)
                                                     }
                                                 )
                                                 if (idx < remainingHabits.lastIndex) {
@@ -1929,12 +1924,8 @@ private fun LuminaCalendarTab(
                 logsByDateAndHabit = logsByDateAndHabit,
                 tasksByDate = tasksByDate,
                 onToggleHabitOnDate = { h, d ->
-                    if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION)) {
-                        onOpenNumericLog(h, d.toString())
-                    } else {
-                        haptics.habitCheck(true)
-                        onToggleHabit(h, d.toString())
-                    }
+                    haptics.habitCheck(true)
+                    onToggleHabit(h, d.toString())
                 },
                 onToggleTask = onToggleTask,
                 onOpenHabitDetail = onOpenHabitDetail,
@@ -2208,13 +2199,8 @@ private fun LuminaCalendarTab(
                                                 },
                                                 onCheck = {
                                                     if (!canCompleteSel) return@LuminaTodayHabitRow
-                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                        haptics.buttonPress()
-                                                        onOpenNumericLog(habit, selectedDateIso)
-                                                    } else {
-                                                        haptics.habitCheck(true)
-                                                        onToggleHabit(habit, selectedDateIso)
-                                                    }
+                                                    haptics.habitCheck(true)
+                                                    onToggleHabit(habit, selectedDateIso)
                                                 },
                                                 trailingExtra = if (manageTaskActions) {
                                                     {

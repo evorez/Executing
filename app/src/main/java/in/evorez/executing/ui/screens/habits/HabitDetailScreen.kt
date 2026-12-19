@@ -52,6 +52,8 @@ import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.QuickLogBottomSheet
+import `in`.evorez.executing.ui.components.QuickLogTarget
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
@@ -63,7 +65,6 @@ import `in`.evorez.executing.ui.components.SectionHeader
 import `in`.evorez.executing.ui.components.TaskIconTile
 import `in`.evorez.executing.ui.components.formatFriendlyDate
 import `in`.evorez.executing.ui.components.sharedTaskBounds
-import `in`.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -198,17 +199,7 @@ fun HabitDetailScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = {
-                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                    if (phase4Actions != null) {
-                                        phase4Actions.openQuickLogForHabit(habit, todayIso)
-                                    } else {
-                                        showNumericDialog = true
-                                    }
-                                } else {
-                                    onToggleDate(habit, todayIso)
-                                }
-                            },
+                            onClick = { onToggleDate(habit, todayIso) },
                             modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             colors = ButtonDefaults.buttonColors(
@@ -216,7 +207,22 @@ fun HabitDetailScreen(
                                 contentColor = if (todayState == HabitDayState.COMPLETED) colors.onAccent else colors.background
                             )
                         ) {
-                            Text(if (todayState == HabitDayState.COMPLETED) "Completed Today" else "Log Today")
+                            Text(if (todayState == HabitDayState.COMPLETED) "Completed Today" else "Complete Today")
+                        }
+                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (phase4Actions != null) {
+                                        phase4Actions.openQuickLogForHabit(habit, todayIso)
+                                    } else {
+                                        showNumericDialog = true
+                                    }
+                                },
+                                modifier = Modifier.height(46.dp),
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
+                                Text("Log")
+                            }
                         }
                         if (habit.type == HabitType.DURATION && phase4Actions != null && todayState != HabitDayState.COMPLETED) {
                             OutlinedButton(
@@ -395,14 +401,20 @@ fun HabitDetailScreen(
     }
 
     if (showNumericDialog) {
-        NumericHabitLogDialog(
-            habit = habit,
-            currentValue = logsByDate[todayIso]?.recordedValue ?: 0.0,
+        val linkedTracker = habit.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+        QuickLogBottomSheet(
+            target = QuickLogTarget.HabitTarget(
+                habit = habit,
+                logs = logs,
+                linkedTracker = linkedTracker
+            ),
+            initialDateIso = todayIso,
+            waterCupSizeMl = ExecutingTheme.settings.waterCupSizeMl,
             onDismiss = { showNumericDialog = false },
-            onSave = { v ->
-                onLogValueDate(habit, todayIso, v)
-                showNumericDialog = false
-            }
+            onSaveHabitValue = { h, dIso, v, _ ->
+                onLogValueDate(h, dIso, v)
+            },
+            onSaveTrackerValue = { _, _, _, _ -> }
         )
     }
 

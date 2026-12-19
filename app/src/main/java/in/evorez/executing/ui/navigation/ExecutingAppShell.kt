@@ -2376,6 +2376,12 @@ fun ExecutingAppShell(
             onSaveTrackerValue = { tId, dIso, v, note ->
                 viewModel.logTrackerValue(tId, dIso, v, note)
             },
+            onCommitHabitValue = { h, dIso, v, note ->
+                viewModel.logHabitValueAwait(h, dIso, v, note, allowClearNote = true)
+            },
+            onCommitTrackerValue = { tId, dIso, v, note ->
+                viewModel.logTrackerValueAwait(tId, dIso, v, note)
+            },
             onLaunchFocusForHabit = { h, curVal ->
                 viewModel.prepareFocusForHabit(h, curVal)
                 navController.navigate(Routes.FOCUS) {
@@ -2401,6 +2407,12 @@ fun ExecutingAppShell(
             },
             onSaveTrackerValue = { tId, dIso, v, note ->
                 viewModel.logTrackerValue(tId, dIso, v, note)
+            },
+            onCommitHabitValue = { h, dIso, v, note ->
+                viewModel.logHabitValueAwait(h, dIso, v, note, allowClearNote = true)
+            },
+            onCommitTrackerValue = { tId, dIso, v, note ->
+                viewModel.logTrackerValueAwait(tId, dIso, v, note)
             },
             onClearTrackerLog = { tId, dIso ->
                 viewModel.deleteTrackerLog(tId, dIso)

@@ -1092,13 +1092,8 @@ private fun NeonHomeTab(
                                     canComplete = canCompleteSel,
                                     onToggle = {
                                         if (!canCompleteSel) return@NeonMissionRow
-                                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                            haptics.buttonPress()
-                                            onOpenNumericLog(habit, selectedDateIso)
-                                        } else {
-                                            haptics.habitCheck(true)
-                                            onToggleHabitOnDate(habit, selectedDateIso)
-                                        }
+                                        haptics.habitCheck(true)
+                                        onToggleHabitOnDate(habit, selectedDateIso)
                                     },
                                     onOpenDetail = {
                                         haptics.buttonPress()
@@ -1920,12 +1915,8 @@ private fun NeonHabitsTab(
                 logsByDateAndHabit = logsByDateAndHabit,
                 tasksByDate = tasksByDate,
                 onToggleHabitOnDate = { h, d ->
-                    if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION)) {
-                        onOpenNumericLog(h, d.toString())
-                    } else {
-                        haptics.habitCheck(true)
-                        onToggleHabitOnDate(h, d.toString())
-                    }
+                    haptics.habitCheck(true)
+                    onToggleHabitOnDate(h, d.toString())
                 },
                 onToggleTask = onToggleTask,
                 onOpenHabitDetail = onOpenHabitDetail,
@@ -2185,18 +2176,36 @@ private fun NeonHabitsTab(
                         } else {
                             val targetIso = if (selectedDateIso.isNotBlank()) selectedDateIso else todayIso
                             val canCompleteTarget = HabitScheduleEngine.isCompletionAllowedForDateIso(targetIso)
+                            if (canCompleteTarget && !done && phase4Actions != null &&
+                                (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+                            ) {
+                                HabitSmartQuickActionPill(
+                                    habit = habit,
+                                    log = targetLog,
+                                    linkedTracker = null,
+                                    waterCupSizeMl = ExecutingTheme.settings.waterCupSizeMl,
+                                    onToggleBoolean = {
+                                        haptics.habitCheck(!done)
+                                        onToggleHabitOnDate(habit, targetIso)
+                                    },
+                                    onQuickIncrement = { delta ->
+                                        phase4Actions.incrementHabitQuickly(habit, targetIso, delta)
+                                    },
+                                    onOpenQuickLog = {
+                                        phase4Actions.openQuickLogForHabit(habit, targetIso)
+                                    },
+                                    onLaunchFocus = {
+                                        phase4Actions.launchFocusForHabit(habit, targetLog?.recordedValue ?: 0.0)
+                                    }
+                                )
+                            }
                             NeonMissionCheckbox(
                                 done = done,
                                 enabled = canCompleteTarget,
                                 onToggle = {
                                     if (!canCompleteTarget) return@NeonMissionCheckbox
-                                    if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
-                                        haptics.buttonPress()
-                                        onOpenNumericLog(habit, targetIso)
-                                    } else {
-                                        haptics.habitCheck(!done)
-                                        onToggleHabitOnDate(habit, targetIso)
-                                    }
+                                    haptics.habitCheck(!done)
+                                    onToggleHabitOnDate(habit, targetIso)
                                 }
                             )
                         }
@@ -2566,12 +2575,8 @@ private fun NeonPlanTab(
                                     }
                                     NeonMissionCheckbox(done = done, enabled = canCompleteSel, onToggle = {
                                         if (!canCompleteSel) return@NeonMissionCheckbox
-                                        if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
-                                            onOpenNumericLog(habit, selectedDateIso)
-                                        } else {
-                                            haptics.habitCheck(!done)
-                                            onToggleHabitOnDate(habit, selectedDateIso)
-                                        }
+                                        haptics.habitCheck(!done)
+                                        onToggleHabitOnDate(habit, selectedDateIso)
                                     })
                                 }
                             }
@@ -2744,12 +2749,8 @@ private fun NeonPlanTab(
                                             }
                                             NeonMissionCheckbox(done = false, enabled = canCompleteSel, onToggle = {
                                                 if (!canCompleteSel) return@NeonMissionCheckbox
-                                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                    onOpenNumericLog(habit, selectedDateIso)
-                                                } else {
-                                                    haptics.habitCheck(true)
-                                                    onToggleHabitOnDate(habit, selectedDateIso)
-                                                }
+                                                haptics.habitCheck(true)
+                                                onToggleHabitOnDate(habit, selectedDateIso)
                                             })
                                         }
                                     }

@@ -742,6 +742,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         )
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not update progress. Please try again.")
             } finally {
                 activeActionKeys.remove(key)
             }
@@ -749,40 +753,82 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun logHabitValue(habit: HabitEntity, dateIso: String, value: Double, note: String = "") {
+        viewModelScope.launch {
+            logHabitValueAwait(habit, dateIso, value, note, allowClearNote = false)
+        }
+    }
+
+    suspend fun logHabitValueAwait(
+        habit: HabitEntity,
+        dateIso: String,
+        value: Double,
+        note: String = "",
+        allowClearNote: Boolean = false
+    ): String? {
         val highest = currentHighestObservedDate()
         val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
         if (!eligibility.allowed) {
             emitBlockReason(eligibility.reason)
-            return
+            return eligibility.reason?.message ?: "Date is locked for logging"
         }
         val key = "habit_log_${habit.id}_$dateIso"
-        if (!activeActionKeys.add(key)) return
-        viewModelScope.launch {
-            try {
-                mutationMutex.withLock {
-                    val cupMl = settings.value.waterCupSizeMl
-                    val outcome = repo.logHabitValueGuarded(habit, dateIso, value, note, highest, cupMl)
-                    if (!outcome.applied) {
-                        emitBlockReason(outcome.blockReason)
-                    } else {
-                        prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshHabitAndOptionalReminder(habit)
-                        val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
-                        val qty = LinkedTrackerEngine.formatQuantity(value.coerceAtLeast(0.0), unitLabel)
-                        _undoEvents.tryEmit(
-                            PendingUndoAction(
-                                id = undoSeq.incrementAndGet(),
-                                label = "${habit.name}: $qty",
-                                habitId = habit.id,
-                                dateIso = dateIso,
-                                habitOutcome = outcome
-                            )
-                        )
-                    }
+        if (!activeActionKeys.add(key)) return null
+        return try {
+            mutationMutex.withLock {
+                val cupMl = settings.value.waterCupSizeMl
+                val safeValue = if (value.isFinite()) value.coerceAtLeast(0.0) else 0.0
+                val existing = db.habitLogDao().getLog(habit.id, dateIso)
+                val expectedState = HabitScheduleEngine.evaluateLogState(habit, safeValue)
+                val trimmedNote = note.trim()
+                val noteUnchanged = if (allowClearNote) {
+                    trimmedNote == (existing?.note?.trim().orEmpty())
+                } else {
+                    trimmedNote.isEmpty() || trimmedNote == (existing?.note?.trim().orEmpty())
                 }
-            } finally {
-                activeActionKeys.remove(key)
+                if (existing != null &&
+                    existing.state == expectedState &&
+                    kotlin.math.abs(existing.recordedValue - safeValue) < 0.0001 &&
+                    noteUnchanged
+                ) {
+                    return@withLock null
+                }
+                val outcome = repo.logHabitValueGuarded(
+                    habit = habit,
+                    dateIso = dateIso,
+                    value = safeValue,
+                    note = note,
+                    highestObservedDate = highest,
+                    waterCupSizeMl = cupMl,
+                    allowClearNote = allowClearNote
+                )
+                if (!outcome.applied) {
+                    emitBlockReason(outcome.blockReason)
+                    outcome.blockReason?.message ?: "Could not save progress"
+                } else {
+                    prefs.recordObservedDateIfHigher(clock.today().toString())
+                    refreshHabitAndOptionalReminder(habit)
+                    val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
+                    val qty = LinkedTrackerEngine.formatQuantity(safeValue, unitLabel)
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "${habit.name}: $qty",
+                            habitId = habit.id,
+                            dateIso = dateIso,
+                            habitOutcome = outcome
+                        )
+                    )
+                    null
+                }
             }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            val msg = "Could not save progress. Please try again."
+            _messages.tryEmit(msg)
+            msg
+        } finally {
+            activeActionKeys.remove(key)
         }
     }
 
@@ -794,27 +840,33 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
         viewModelScope.launch {
-            mutationMutex.withLock {
-                val cupMl = settings.value.waterCupSizeMl
-                val outcome = repo.incrementHabitValueGuarded(habit.id, dateIso, delta, highest, cupMl)
-                if (!outcome.applied) {
-                    emitBlockReason(outcome.blockReason)
-                } else {
-                    prefs.recordObservedDateIfHigher(clock.today().toString())
-                    refreshHabitAndOptionalReminder(habit)
-                    val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
-                    val target = HabitScheduleEngine.effectiveTargetValue(habit)
-                    val msg = "${habit.name}: ${LinkedTrackerEngine.formatQuantity(outcome.newRecordedValue, unitLabel)} / ${LinkedTrackerEngine.formatQuantity(target, unitLabel)}"
-                    _undoEvents.tryEmit(
-                        PendingUndoAction(
-                            id = undoSeq.incrementAndGet(),
-                            label = msg,
-                            habitId = habit.id,
-                            dateIso = dateIso,
-                            habitOutcome = outcome
+            try {
+                mutationMutex.withLock {
+                    val cupMl = settings.value.waterCupSizeMl
+                    val outcome = repo.incrementHabitValueGuarded(habit.id, dateIso, delta, highest, cupMl)
+                    if (!outcome.applied) {
+                        emitBlockReason(outcome.blockReason)
+                    } else {
+                        prefs.recordObservedDateIfHigher(clock.today().toString())
+                        refreshHabitAndOptionalReminder(habit)
+                        val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
+                        val target = HabitScheduleEngine.effectiveTargetValue(habit)
+                        val msg = "${habit.name}: ${LinkedTrackerEngine.formatQuantity(outcome.newRecordedValue, unitLabel)} / ${LinkedTrackerEngine.formatQuantity(target, unitLabel)}"
+                        _undoEvents.tryEmit(
+                            PendingUndoAction(
+                                id = undoSeq.incrementAndGet(),
+                                label = msg,
+                                habitId = habit.id,
+                                dateIso = dateIso,
+                                habitOutcome = outcome
+                            )
                         )
-                    )
+                    }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                _messages.tryEmit("Could not update progress. Please try again.")
             }
         }
     }
@@ -1003,7 +1055,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         repo.logHabitValueGuarded(
                             habit = habit,
                             dateIso = dateIso,
-                            value = target,
+                            value = maxOf(existing?.recordedValue ?: 0.0, target),
                             note = existing?.note.orEmpty(),
                             highestObservedDate = highest,
                             waterCupSizeMl = cupMl
@@ -1716,42 +1768,59 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun logTrackerValue(trackerId: Long, dateIso: String, value: Double, note: String = "") {
-        val key = "tracker_log_${trackerId}_$dateIso"
-        if (!activeActionKeys.add(key)) return
         viewModelScope.launch {
-            try {
-                mutationMutex.withLock {
-                    val highest = currentHighestObservedDate()
-                    val cupMl = settings.value.waterCupSizeMl
-                    val outcome = repo.logTrackerValueWithLinkedHabits(
-                        trackerId = trackerId,
-                        dateIso = dateIso,
-                        value = value,
-                        note = note,
-                        highestObservedDate = highest,
-                        waterCupSizeMl = cupMl
-                    )
-                    if (!outcome.applied) {
-                        emitBlockReason(outcome.blockReason)
-                    } else {
-                        refreshWidgets(WidgetRefreshDomain.TRACKERS)
-                        val t = trackers.value.firstOrNull { it.id == trackerId }
-                        val label = t?.let {
-                            "${it.name}: ${LinkedTrackerEngine.formatQuantity(value, it.unit)}"
-                        } ?: "Tracker updated"
-                        _undoEvents.tryEmit(
-                            PendingUndoAction(
-                                id = undoSeq.incrementAndGet(),
-                                label = label,
-                                dateIso = dateIso,
-                                trackerOutcome = outcome
-                            )
+            logTrackerValueAwait(trackerId, dateIso, value, note)
+        }
+    }
+
+    suspend fun logTrackerValueAwait(
+        trackerId: Long,
+        dateIso: String,
+        value: Double,
+        note: String = ""
+    ): String? {
+        val key = "tracker_log_${trackerId}_$dateIso"
+        if (!activeActionKeys.add(key)) return null
+        return try {
+            mutationMutex.withLock {
+                val highest = currentHighestObservedDate()
+                val cupMl = settings.value.waterCupSizeMl
+                val outcome = repo.logTrackerValueWithLinkedHabits(
+                    trackerId = trackerId,
+                    dateIso = dateIso,
+                    value = value,
+                    note = note,
+                    highestObservedDate = highest,
+                    waterCupSizeMl = cupMl
+                )
+                if (!outcome.applied) {
+                    emitBlockReason(outcome.blockReason)
+                    outcome.blockReason?.message ?: "Could not save tracker log"
+                } else {
+                    refreshWidgets(WidgetRefreshDomain.TRACKERS)
+                    val t = trackers.value.firstOrNull { it.id == trackerId }
+                    val label = t?.let {
+                        "${it.name}: ${LinkedTrackerEngine.formatQuantity(value, it.unit)}"
+                    } ?: "Tracker updated"
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = label,
+                            dateIso = dateIso,
+                            trackerOutcome = outcome
                         )
-                    }
+                    )
+                    null
                 }
-            } finally {
-                activeActionKeys.remove(key)
             }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            val msg = "Could not save tracker log. Please try again."
+            _messages.tryEmit(msg)
+            msg
+        } finally {
+            activeActionKeys.remove(key)
         }
     }
 

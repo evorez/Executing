@@ -24,8 +24,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,6 +67,13 @@ enum class SwipeActionDirection {
     COMPLETE,
     SKIP
 }
+
+/**
+ * Shared gesture-ownership lock so interactive child controls (such as progress sliders)
+ * can immediately claim pointer events on [PointerEventPass.Initial] before the parent
+ * swipe row evaluates horizontal drag intent.
+ */
+val LocalSwipeRowChildGestureLock = compositionLocalOf<MutableState<Boolean>?> { null }
 
 /**
  * Pure gesture physics helper for [ExecutingSwipeActionRow].
@@ -228,6 +238,7 @@ fun ExecutingSwipeActionRow(
     var activeDragOffsetPx by remember { mutableFloatStateOf(0f) }
     val offsetAnim = remember { Animatable(0f) }
     var activeSettleJob by remember { mutableStateOf<Job?>(null) }
+    val childGestureLock = remember { mutableStateOf(false) }
 
     LaunchedEffect(isCompleted, isSkipped, enabled) {
         actionCommittedInGesture = false
@@ -238,6 +249,7 @@ fun ExecutingSwipeActionRow(
             actionCommittedInGesture = false
             isUserDragging = false
             activeDragOffsetPx = 0f
+            childGestureLock.value = false
             activeSettleJob?.cancel()
             activeSettleJob = null
         }
@@ -342,7 +354,7 @@ fun ExecutingSwipeActionRow(
             if (!latestEnabled.value || (!latestEffectiveComplete.value && !latestEffectiveSkip.value)) {
                 return@awaitEachGesture
             }
-            if (down.isConsumed || actionCommittedInGesture) return@awaitEachGesture
+            if (down.isConsumed || actionCommittedInGesture || childGestureLock.value) return@awaitEachGesture
 
             val pointerId = down.id
             var totalDx = 0f
@@ -357,6 +369,9 @@ fun ExecutingSwipeActionRow(
             try {
                 while (true) {
                     val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                    if (childGestureLock.value && !isDragging) {
+                        return@awaitEachGesture
+                    }
                     if (event.changes.count { it.pressed } > 1) {
                         if (isDragging) {
                             handedOffToSettle = true
@@ -591,8 +606,11 @@ fun ExecutingSwipeActionRow(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .graphicsLayer { translationX = currentOffset },
-            content = content
-        )
+                .graphicsLayer { translationX = currentOffset }
+        ) {
+            CompositionLocalProvider(LocalSwipeRowChildGestureLock provides childGestureLock) {
+                content()
+            }
+        }
     }
 }

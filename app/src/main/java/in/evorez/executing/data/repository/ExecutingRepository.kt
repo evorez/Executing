@@ -352,19 +352,29 @@ class ExecutingRepository(
             val existing = habitLogDao.getLog(freshHabit.id, dateIso)
             val isCurrentlyDone = existing?.state == HabitDayState.COMPLETED
             val nextState = if (isCurrentlyDone) HabitDayState.PENDING else HabitDayState.COMPLETED
-            val nextValue = if (isCurrentlyDone) 0.0 else freshHabit.targetValue.coerceAtLeast(1.0)
+            val effectiveTarget = HabitScheduleEngine.effectiveTargetValue(freshHabit)
+            val nextValue = if (isCurrentlyDone) {
+                0.0
+            } else if (freshHabit.type == HabitType.NUMERICAL || freshHabit.type == HabitType.DURATION) {
+                maxOf(existing?.recordedValue ?: 0.0, effectiveTarget)
+            } else {
+                effectiveTarget
+            }
             if (nextState == HabitDayState.PENDING && existing?.note.isNullOrBlank()) {
                 habitLogDao.deleteForHabitOnDate(freshHabit.id, dateIso)
             } else {
                 habitLogDao.upsert(
-                    HabitLogEntity(
-                        id = existing?.id ?: 0,
-                        habitId = freshHabit.id,
-                        dateIso = dateIso,
-                        state = nextState,
-                        recordedValue = nextValue,
-                        note = existing?.note.orEmpty(),
-                        updatedAtMillis = clock.nowMillis()
+                    fieldProtector.protectHabitLog(
+                        HabitLogEntity(
+                            id = existing?.id ?: 0,
+                            habitId = freshHabit.id,
+                            dateIso = dateIso,
+                            state = nextState,
+                            recordedValue = nextValue,
+                            note = existing?.note.orEmpty(),
+                            updatedAtMillis = clock.nowMillis()
+                        ),
+                        existingRaw = existing
                     )
                 )
             }
@@ -427,7 +437,8 @@ class ExecutingRepository(
         value: Double,
         note: String = "",
         highestObservedDate: LocalDate? = null,
-        waterCupSizeMl: Int = 250
+        waterCupSizeMl: Int = 250,
+        allowClearNote: Boolean = false
     ): HabitMutationOutcome {
         val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate)
         if (!eligibility.allowed) {
@@ -445,7 +456,8 @@ class ExecutingRepository(
                 sanitized = sanitized,
                 note = note,
                 existing = existing,
-                waterCupSizeMl = waterCupSizeMl
+                waterCupSizeMl = waterCupSizeMl,
+                allowClearNote = allowClearNote
             )
         }
     }
@@ -457,13 +469,19 @@ class ExecutingRepository(
         sanitized: Double,
         note: String,
         existing: HabitLogEntity?,
-        waterCupSizeMl: Int
+        waterCupSizeMl: Int,
+        allowClearNote: Boolean = false
     ): HabitMutationOutcome {
         val state = HabitScheduleEngine.evaluateLogState(habit, sanitized)
-        if (state == HabitDayState.PENDING && note.isBlank() && existing?.note.isNullOrBlank()) {
+        val effectiveNoteBlank = if (allowClearNote) note.isBlank() else (note.isBlank() && existing?.note.isNullOrBlank())
+        if (state == HabitDayState.PENDING && effectiveNoteBlank) {
             habitLogDao.deleteForHabitOnDate(habit.id, dateIso)
         } else {
-            val rawNote = if (note.isNotBlank()) note else existing?.note.orEmpty()
+            val rawNote = when {
+                note.isNotBlank() -> note
+                allowClearNote -> ""
+                else -> existing?.note.orEmpty()
+            }
             habitLogDao.upsert(
                 fieldProtector.protectHabitLog(
                     HabitLogEntity(
@@ -475,7 +493,7 @@ class ExecutingRepository(
                         note = rawNote,
                         updatedAtMillis = clock.nowMillis()
                     ),
-                    existingRaw = if (note.isBlank()) existing else null
+                    existingRaw = if (!allowClearNote && note.isBlank()) existing else null
                 )
             )
         }
