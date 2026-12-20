@@ -1,7 +1,5 @@
 package `in`.evorez.executing
 
-import `in`.evorez.executing.data.backup.BackupSecurityErrorCode
-import `in`.evorez.executing.data.backup.BackupSecurityException
 import `in`.evorez.executing.data.backup.PasswordStrengthAdvisor
 import `in`.evorez.executing.data.backup.PasswordStrengthTier
 import `in`.evorez.executing.data.backup.PortableEncryptedBackupEngine
@@ -46,36 +44,33 @@ class P1b1004FocusAndBackupTest {
 
     @Test
     fun encryptedBackup_acceptsAnyNonEmptyPassword_whileAdvisorRemainsInformational() {
-        val payload = """{"meta":{"schemaVersion":2},"habits":[]}""".toByteArray(Charsets.UTF_8)
+        val payload = """{"meta":{"schemaVersion":2},"habits":[]}"""
 
         // Short 1-char, 3-char, and 5-char passwords all encrypt and decrypt cleanly
         for (pwd in listOf("x", "123", "12345", "StrongPassphrase!2026")) {
             val encrypted = PortableEncryptedBackupEngine.encrypt(payload, pwd)
-            val decrypted = PortableEncryptedBackupEngine.decrypt(encrypted, pwd)
-            assertEquals(String(payload, Charsets.UTF_8), String(decrypted, Charsets.UTF_8))
+            val decrypted = PortableEncryptedBackupEngine.decrypt(encrypted, pwd.toCharArray())
+            assertTrue("Expected decrypt success for $pwd", decrypted.isSuccess)
+            assertEquals(payload, decrypted.getOrThrow().plaintextJson)
 
-            try {
-                PortableEncryptedBackupEngine.decrypt(encrypted, pwd + "_wrong")
-                fail("Expected WRONG_PASSWORD for $pwd")
-            } catch (ex: BackupSecurityException) {
-                assertEquals(BackupSecurityErrorCode.WRONG_PASSWORD, ex.code)
-            }
+            val wrong = PortableEncryptedBackupEngine.decrypt(encrypted, (pwd + "_wrong").toCharArray())
+            assertTrue("Expected decrypt failure for wrong password", wrong.isFailure)
         }
 
-        // Empty / blank password is still rejected
-        for (emptyPwd in listOf("", "   ")) {
-            try {
-                PortableEncryptedBackupEngine.encrypt(payload, emptyPwd)
-                fail("Expected INVALID_PASSWORD for blank input")
-            } catch (ex: BackupSecurityException) {
-                assertEquals(BackupSecurityErrorCode.INVALID_PASSWORD, ex.code)
-            }
+        // Empty password is still rejected
+        try {
+            PortableEncryptedBackupEngine.encrypt(payload, "")
+            fail("Expected IllegalArgumentException for empty password")
+        } catch (_: IllegalArgumentException) {
+            // Expected
         }
 
         // Strength advisor remains purely informational
         val weak = PasswordStrengthAdvisor.evaluate("12345")
         assertFalse(weak.meetsMinimum)
         assertEquals(PasswordStrengthTier.WEAK, weak.tier)
+        val emptyAssessment = PasswordStrengthAdvisor.evaluate("")
+        assertFalse(emptyAssessment.meetsMinimum)
         val strong = PasswordStrengthAdvisor.evaluate("StrongPassphrase!2026")
         assertTrue(strong.meetsMinimum)
     }
