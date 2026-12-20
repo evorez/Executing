@@ -42,6 +42,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -82,6 +83,16 @@ class P1b1004bFocusCoordinatorBehavioralTest {
         prefs.update { AppSettings() }
         FocusProtectionRuntime.clearAllowances()
         Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    @After
+    fun tearDown() = runBlocking {
+        context.stopService(Intent(context, FocusForegroundService::class.java))
+        FocusProtectionRuntime.clearAllowances()
+        prefs.update { AppSettings() }
+        withContext(Dispatchers.IO) {
+            db.clearAllTables()
+        }
     }
 
     private suspend fun awaitUntil(timeoutMs: Long = 5_000L, predicate: suspend () -> Boolean) {
@@ -215,7 +226,7 @@ class P1b1004bFocusCoordinatorBehavioralTest {
         val log = db.habitLogDao().getLog(habitId, todayIso)
         assertNotNull(log)
         assertEquals(HabitDayState.PARTIALLY_COMPLETED, log!!.state)
-        assertEquals(2.5, log.recordedValue, 0.2)
+        assertEquals(2.0, log.recordedValue, 0.01)
     }
 
     @Test
@@ -312,13 +323,22 @@ class P1b1004bFocusCoordinatorBehavioralTest {
         ReminderReceiver().onReceive(context, deadlineIntent)
 
         awaitUntil {
-            !prefs.getSnapshot().activeFocusRunning &&
-                db.focusSessionDao().getAllSessions().isNotEmpty()
+            db.focusSessionDao().getAllSessions().isNotEmpty() &&
+                prefs.getSnapshot().activeFocusPhase == FocusSessionPhase.SHORT_BREAK.name
         }
 
         val cappedSession = db.focusSessionDao().getAllSessions().first()
         assertTrue(cappedSession.completed)
         assertEquals(1500, cappedSession.elapsedSeconds)
+
+        // Clean up auto-started break before next test
+        FocusSessionCoordinator.finalizeSession(
+            context = context,
+            completed = false,
+            updateLinkedHabit = false,
+            emitCompletionAlert = false,
+            cancelScheduledAutoContinue = true
+        )
 
         // Stopwatch remains open-ended (uncapped)
         assertEquals(2100, FocusTimerEngine.computeCappedElapsedSeconds(FocusModeType.STOPWATCH, 0, 2_100_000L))
@@ -506,12 +526,16 @@ class P1b1004bFocusCoordinatorBehavioralTest {
             putExtra(ReminderScheduler.EXTRA_BODY, "Deep Work")
             putExtra(ReminderScheduler.EXTRA_DATE_ISO, futureTime.toLocalDate().toString())
         }
+        val shadowNotif = Shadows.shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
         ReminderReceiver().onReceive(context, fireIntent)
         awaitUntil {
-            FocusScheduleEngine.promptKey(rule.id, triggerMin) in prefs.getSnapshot().focusLastPromptedScheduleKeys
+            FocusScheduleEngine.promptKey(rule.id, triggerMin) in prefs.getSnapshot().focusLastPromptedScheduleKeys &&
+                shadowNotif.allNotifications.isNotEmpty()
         }
-        val shadowNotif = Shadows.shadowOf(context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-        assertTrue(shadowNotif.allNotifications.isNotEmpty())
+        val countAfterFirst = shadowNotif.allNotifications.size
+        ReminderReceiver().onReceive(context, fireIntent)
+        delay(100L)
+        assertEquals(countAfterFirst, shadowNotif.allNotifications.size)
 
         // Skip action records skipKey and clears notification
         val skipIntent = Intent(context, NotificationActionReceiver::class.java).apply {
