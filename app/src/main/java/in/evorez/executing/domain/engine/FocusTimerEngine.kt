@@ -427,12 +427,12 @@ object FocusScheduleEngine {
             .filter { it.dateIso == todayIso }
             .sortedBy { it.startMinutes }
             .take(3)
-            .map { b -> "${TimeFormatter.formatMinutes(b.startMinutes)} · ${b.title}" }
+            .map { b -> "${formatTime12Hour(b.startMinutes)} · ${b.title}" }
         val fromHabits = habits
             .filter { !it.isArchived && it.startTimeMinutes != null && it.durationMinutes != null }
             .sortedBy { it.startTimeMinutes }
             .take(3)
-            .map { h -> "${TimeFormatter.formatMinutes(h.startTimeMinutes ?: 0)} · ${h.name}" }
+            .map { h -> "${formatTime12Hour(h.startTimeMinutes ?: 0)} · ${h.name}" }
         return (fromBlocks + fromHabits).distinct().take(4)
     }
 }

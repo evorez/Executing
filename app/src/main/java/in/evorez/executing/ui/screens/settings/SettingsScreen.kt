@@ -331,10 +331,10 @@ fun SettingsScreen(
                     ExecutingHairlineDivider()
                     SettingsSwitchRow(
                         title = "Hide Focus Target on Lockscreen",
-                        checked = settings.focusHideDetailsOnLockscreen
+                        checked = settings.hideNotificationContent
                     ) { v ->
                         haptics.buttonPress()
-                        onUpdateSettings { it.copy(focusHideDetailsOnLockscreen = v) }
+                        onUpdateSettings { it.copy(hideNotificationContent = v) }
                     }
                     ExecutingHairlineDivider()
                     SettingsSwitchRow(

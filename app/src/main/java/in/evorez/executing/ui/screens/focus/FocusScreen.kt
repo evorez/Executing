@@ -76,7 +76,7 @@ import `in`.evorez.executing.domain.engine.FocusAnalyticsEngine
 import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
-import `in`.evorez.executing.domain.engine.TimeFormatter
+import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusBlockerMode
@@ -509,7 +509,7 @@ fun FocusScreen(
                     FocusSectionTab.TIMER -> {
                         if (!settings.focusOnboardingCompleted) {
                             item(key = "focus_onboarding_banner") {
-                                ExecutingCard(cornerRadius = ExecutingRadii.lg, onClick = { showOnboardingSheet = true }) {
+                                ExecutingCard(onClick = { showOnboardingSheet = true }) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -528,7 +528,7 @@ fun FocusScreen(
                         if (activeScheduleNow != null && !hasActiveSession) {
                             item(key = "active_schedule_prompt") {
                                 val schedProf = profiles.firstOrNull { it.id == activeScheduleNow.profileId } ?: activeProfile
-                                ExecutingCard(cornerRadius = ExecutingRadii.lg) {
+                                ExecutingCard {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -637,7 +637,7 @@ fun FocusScreen(
 
                         // Isolated Timer Hero Card
                         item(key = "timer_hero") {
-                            ExecutingCard(cornerRadius = ExecutingRadii.xl) {
+                            ExecutingCard(elevated = true) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally
@@ -690,7 +690,7 @@ fun FocusScreen(
                                         if (settings.activeFocusRunning) {
                                             OutlinedButton(
                                                 onClick = {
-                                                    haptics.toggleTick()
+                                                    haptics.buttonPress()
                                                     effPause()
                                                 },
                                                 modifier = Modifier.weight(1f),
@@ -841,9 +841,8 @@ fun FocusScreen(
 
                         // Link Execution Target
                         item(key = "link_target") {
-                            SectionHeader(title = "LINK EXECUTION TARGET", subtitle = "Auto-credit progress upon completion")
-                            Spacer(Modifier.height(8.dp))
-                            ExecutingCard(cornerRadius = ExecutingRadii.lg) {
+                            SectionHeader(title = "LINK EXECUTION TARGET")
+                            ExecutingCard {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Recurring Tasks", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -925,7 +924,6 @@ fun FocusScreen(
                         // Today's Quick Summary Footer
                         item(key = "today_quick_stat") {
                             ExecutingCard(
-                                cornerRadius = ExecutingRadii.lg,
                                 onClick = { activeSection = FocusSectionTab.ANALYTICS }
                             ) {
                                 Row(
@@ -950,7 +948,7 @@ fun FocusScreen(
                     FocusSectionTab.ANALYTICS -> {
                         item(key = "analytics_summary") {
                             val goalProgress = (analytics.todayMinutes.toFloat() / settings.focusDailyGoalMinutes.coerceAtLeast(10)).coerceIn(0f, 1f)
-                            ExecutingCard(cornerRadius = ExecutingRadii.xl) {
+                            ExecutingCard(elevated = true) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("Daily Focus Target", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
@@ -984,7 +982,7 @@ fun FocusScreen(
                         }
 
                         item(key = "analytics_7day_bars") {
-                            ExecutingCard(cornerRadius = ExecutingRadii.lg) {
+                            ExecutingCard {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("Last 7 Days", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                     val maxMin = (analytics.dailyMinutesLast7Days.maxOfOrNull { it.second } ?: 0).coerceAtLeast(30)
@@ -1020,7 +1018,7 @@ fun FocusScreen(
 
                         if (analytics.topLinkedTargets.isNotEmpty()) {
                             item(key = "analytics_top_targets") {
-                                ExecutingCard(cornerRadius = ExecutingRadii.lg) {
+                                ExecutingCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("Top Focus Targets", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                         analytics.topLinkedTargets.forEach { (label, mins) ->
@@ -1052,7 +1050,7 @@ fun FocusScreen(
                         }
                         if (showRecentSessions) {
                             items(sessions.take(20), key = { it.id }) { s ->
-                                ExecutingCard(cornerRadius = ExecutingRadii.md) {
+                                ExecutingCard {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(s.label.ifBlank { "Deep Focus" }, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
@@ -1068,7 +1066,7 @@ fun FocusScreen(
                     FocusSectionTab.PROFILES -> {
                         item(key = "profiles_header_btn") {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                SectionHeader(title = "FOCUS PROFILES", subtitle = "Preset timers, soundscapes & app blockers")
+                                SectionHeader(title = "FOCUS PROFILES", modifier = Modifier.weight(1f))
                                 OutlinedButton(onClick = { showCreateProfile = true }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
@@ -1079,7 +1077,7 @@ fun FocusScreen(
                         items(profiles, key = { it.id }) { prof ->
                             val isSelected = prof.id == activeProfile.id
                             ExecutingCard(
-                                cornerRadius = ExecutingRadii.lg,
+                                accentBorder = isSelected,
                                 onClick = {
                                     if (!hasActiveSession) {
                                         selectedMode = prof.mode
@@ -1123,7 +1121,7 @@ fun FocusScreen(
                     FocusSectionTab.SCHEDULES -> {
                         item(key = "schedules_header") {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                SectionHeader(title = "SMART FOCUS SCHEDULING", subtitle = "Quiet hours & daily execution windows")
+                                SectionHeader(title = "SMART FOCUS SCHEDULING", modifier = Modifier.weight(1f))
                                 OutlinedButton(onClick = { showCreateSchedule = true }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
@@ -1134,7 +1132,7 @@ fun FocusScreen(
 
                         if (schedules.isEmpty()) {
                             item(key = "schedules_empty") {
-                                ExecutingCard(cornerRadius = ExecutingRadii.lg) {
+                                ExecutingCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("No recurring Focus windows yet", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                         Text("Create a daily morning or evening Focus window to automatically stage your profile and distraction guard.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
@@ -1150,12 +1148,12 @@ fun FocusScreen(
                         } else {
                             items(schedules, key = { it.id }) { rule ->
                                 val linkedProf = profiles.firstOrNull { it.id == rule.profileId }?.name ?: "Deep Work"
-                                ExecutingCard(cornerRadius = ExecutingRadii.lg) {
+                                ExecutingCard {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(rule.label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                             Text(
-                                                "${TimeFormatter.formatMinutes(rule.startMinutes)} – ${TimeFormatter.formatMinutes(rule.endMinutes)} · $linkedProf",
+                                                "${formatTime12Hour(rule.startMinutes)} – ${formatTime12Hour(rule.endMinutes)} · $linkedProf",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = colors.textSecondary
                                             )
@@ -1182,7 +1180,7 @@ fun FocusScreen(
                         }
                         if (suggestions.isNotEmpty()) {
                             item(key = "planner_suggestions") {
-                                ExecutingCard(cornerRadius = ExecutingRadii.lg) {
+                                ExecutingCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Icon(Icons.Outlined.Schedule, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))

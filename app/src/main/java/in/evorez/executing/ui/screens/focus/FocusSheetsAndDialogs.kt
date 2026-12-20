@@ -61,7 +61,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
-import `in`.evorez.executing.domain.engine.TimeFormatter
+import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusBlockerMode
 import `in`.evorez.executing.domain.model.FocusCapabilityStatus
@@ -210,7 +210,7 @@ private fun PermissionOnboardingCard(
     onAction: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    ExecutingCard(cornerRadius = ExecutingRadii.md) {
+    ExecutingCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -475,7 +475,7 @@ fun FocusScheduleEditorSheet(
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = "Start: ${TimeFormatter.formatMinutes(startHour * 60)} · Length: ${durationHours}h",
+                text = "Start: ${formatTime12Hour(startHour * 60)} · Length: ${durationHours}h",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.textPrimary
             )
@@ -676,7 +676,7 @@ fun FocusProtectionConsoleSheet(
                 status = caps.intentionalOpeningStatus,
                 detail = "Adds a ${settings.focusIntentionalDelaySeconds}s mindful breathing pause + reason check before allowing ${settings.focusIntentionalAllowMinutes}m access."
             )
-            ExecutingCard(cornerRadius = ExecutingRadii.md) {
+            ExecutingCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Short-Form Feed Guard · ${caps.shortFormFeedStatus.label}", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
@@ -732,7 +732,7 @@ private fun CapabilityRowCard(
         FocusCapabilityStatus.POLICY_BOUNDED -> colors.textSecondary
         FocusCapabilityStatus.UNSUPPORTED -> colors.danger
     }
-    ExecutingCard(cornerRadius = ExecutingRadii.md) {
+    ExecutingCard {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary, modifier = Modifier.weight(1f))

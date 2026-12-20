@@ -535,7 +535,7 @@ fun ExecutingAppShell(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) {
                 viewModel.refreshCurrentDate()
-                viewModel.recoverActiveFocusOnLaunch()
+                viewModel.ensureFocusRecoveryOnStart()
             } else if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshCurrentDate()
             }
@@ -1681,7 +1681,7 @@ fun ExecutingAppShell(
                                             onDeleteMilestone = { viewModel.deleteMilestone(it) },
                                             onDeleteGoal = { viewModel.deleteGoal(it) },
                                             onStartFocus = {
-                                                viewModel.prepareFocusForGoal(goalId)
+                                                gwm?.goal?.let { viewModel.prepareFocusForGoal(it) }
                                                 navController.navigate(Routes.FOCUS)
                                             }
                                         )

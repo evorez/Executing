@@ -2024,6 +2024,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     // --- Focus Mode (Authoritative Shared Engine) ---
+    fun ensureFocusRecoveryOnStart() {
+        viewModelScope.launch {
+            recoverActiveFocusOnLaunch()
+        }
+    }
+
     private suspend fun recoverActiveFocusOnLaunch() {
         val cur = prefs.getSnapshot()
         if (!cur.activeFocusRunning) return
