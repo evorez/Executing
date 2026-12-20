@@ -29,7 +29,7 @@ Branch: `arena/bce92a81-executing` (`versionName = "1.0.0.3"`, `versionCode = 19
   - [x] `CalendarScreen` Timetable integration + `TimetableScheduleResolver` (skip date, edit single vs future split, pause/archive/delete batch, `TYPE_TIMETABLE_CLASS` notifications, zero score/rank/streak/Top-3 pollution)
 - [x] **BATCH F — 6-Edition Parity, Accessibility & Free-For-All Audit**
   - [x] `SmartProductivityActionStrip` wired across Classic, Aura, Mochi, Lumina, Neon, and Vertex; zero paid/premium restrictions
-- [ ] **BATCH G — Comprehensive Tests, CI Verification & Final Report**
+- [x] **BATCH G — Comprehensive Tests, CI Verification & Final Report**
   - [x] Added `P1b1005SmartProductivityTest.kt` & `P1b1005TimetableAndSecurityTest.kt` + updated Room v5 baseline assertions
-  - [ ] Verify GitHub Actions CI (`H3-Combined-Report` & `Offline-Release-Validation`) green across unit/Robolectric/security/lint/APK checks
-  - [ ] Deliver final classified report
+  - [x] Verify GitHub Actions CI (`H3-Combined-Report` & `Offline-Release-Validation`) green across unit/Robolectric/security/lint/APK checks
+  - [x] Deliver final classified report
