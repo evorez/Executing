@@ -301,7 +301,7 @@ class P1b1005TimetableAndSecurityTest {
         assertThat(scoreAfter).isEqualTo(scoreBefore)
         assertThat(statsAfter).isEqualTo(statsBefore)
         assertThat(streakAfter).isEqualTo(streakBefore)
-        assertThat(rankAfter.state.currentRank).isEqualTo(rankBefore.state.currentRank)
+        assertThat(rankAfter.state.highestEarnedRank).isEqualTo(rankBefore.state.highestEarnedRank)
         assertThat(top3After.topPriorityTasks).isEqualTo(top3Before.topPriorityTasks)
     }
 
