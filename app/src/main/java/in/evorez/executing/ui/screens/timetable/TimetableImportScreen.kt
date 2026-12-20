@@ -11,10 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,7 +27,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
@@ -39,6 +36,9 @@ import androidx.compose.material.icons.outlined.RotateRight
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -66,13 +67,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
 import `in`.evorez.executing.data.db.TimetableEntryEntity
-import `in`.evorez.executing.domain.engine.ParsedTimetableClassCandidate
-import `in`.evorez.executing.domain.engine.SkippedNonClassItem
+import `in`.evorez.executing.domain.engine.ParsedTimetableSlot
 import `in`.evorez.executing.domain.engine.TimetableParsingEngine
 import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
+import `in`.evorez.executing.domain.engine.TimetableSlotConfidence
 import `in`.evorez.executing.domain.engine.formatTime12Hour
-import `in`.evorez.executing.domain.model.TimetableSourceType
+import `in`.evorez.executing.domain.model.TimetableInputSource
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.platform.timetable.DecodedImageOutcome
@@ -82,7 +84,6 @@ import `in`.evorez.executing.platform.timetable.TimetableCropSpec
 import `in`.evorez.executing.platform.timetable.TimetableImageProcessor
 import `in`.evorez.executing.platform.timetable.TimetableOcrProvider
 import `in`.evorez.executing.ui.components.ExecutingCard
-import `in`.evorez.executing.ui.components.ExecutingDatePickerDialog
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
@@ -96,24 +97,35 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 private enum class TimetableImportStep {
     SOURCE,
     REVIEW
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+data class TimetableReviewCandidate(
+    val key: String,
+    val slot: ParsedTimetableSlot,
+    val isSelected: Boolean = true,
+    val reminderEnabled: Boolean = false,
+    val reminderOffsetMinutes: Int = 10
+)
+
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun TimetableImportScreen(
     existingEntries: List<TimetableEntryEntity>,
     existingBlocks: List<PlannerBlockEntity>,
     todayIso: String,
+    existingBatches: List<TimetableBatchEntity> = emptyList(),
     ocrProvider: TimetableOcrProvider = OfflineOcrFallbackProvider,
     onBack: () -> Unit,
     onImportBatch: (
         batchName: String,
-        sourceType: TimetableSourceType,
+        sourceType: TimetableInputSource,
         entries: List<TimetableEntryEntity>,
         effectiveFromDateIso: String,
         effectiveUntilDateIso: String?
@@ -127,7 +139,7 @@ fun TimetableImportScreen(
 
     var step by remember { mutableStateOf(TimetableImportStep.SOURCE) }
     var batchName by remember { mutableStateOf("Semester Timetable") }
-    var sourceType by remember { mutableStateOf(TimetableSourceType.MANUAL_TEXT) }
+    var sourceType by remember { mutableStateOf(TimetableInputSource.TEXT_PASTE) }
     var rawText by remember { mutableStateOf("") }
     var effectiveFromIso by remember(todayIso) { mutableStateOf(todayIso) }
     var effectiveUntilIso by remember { mutableStateOf<String?>(null) }
@@ -140,8 +152,8 @@ fun TimetableImportScreen(
     var ocrBanner by remember { mutableStateOf<String?>(null) }
     var errorBanner by remember { mutableStateOf<String?>(null) }
 
-    var candidates by remember { mutableStateOf<List<ParsedTimetableClassCandidate>>(emptyList()) }
-    var skippedItems by remember { mutableStateOf<List<SkippedNonClassItem>>(emptyList()) }
+    var candidates by remember { mutableStateOf<List<TimetableReviewCandidate>>(emptyList()) }
+    var excludedSlots by remember { mutableStateOf<List<ParsedTimetableSlot>>(emptyList()) }
     var showSkippedRows by remember { mutableStateOf(false) }
     var nextCandidateId by remember { mutableIntStateOf(1) }
 
@@ -159,7 +171,7 @@ fun TimetableImportScreen(
         }
     }
 
-    fun handleImageUri(uri: Uri?, pickedSource: TimetableSourceType) {
+    fun handleImageUri(uri: Uri?, pickedSource: TimetableInputSource) {
         if (uri == null) return
         sourceType = pickedSource
         errorBanner = null
@@ -180,10 +192,15 @@ fun TimetableImportScreen(
                     when (ocr) {
                         is OcrRecognitionResult.Success -> {
                             val parsed = TimetableParsingEngine.parseSpatialBlocks(ocr.blocks)
-                            candidates = parsed.classes
-                            skippedItems = parsed.skippedNonClassItems
+                            candidates = parsed.slots.map { slot ->
+                                TimetableReviewCandidate(
+                                    key = "ocr_${nextCandidateId++}",
+                                    slot = slot
+                                )
+                            }
+                            excludedSlots = parsed.excludedSlots
                             if (ocr.rawText.isNotBlank()) rawText = ocr.rawText
-                            ocrBanner = "Extracted ${parsed.classes.size} classes from image."
+                            ocrBanner = "Extracted ${parsed.slots.size} classes from image."
                         }
                         is OcrRecognitionResult.Unavailable -> {
                             ocrBanner = ocr.message
@@ -198,14 +215,14 @@ fun TimetableImportScreen(
         ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         AppLockManager.clearSuppressRelock()
-        handleImageUri(uri, TimetableSourceType.IMAGE_GALLERY)
+        handleImageUri(uri, TimetableInputSource.IMAGE_GALLERY)
     }
 
     val legacyImageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
         AppLockManager.clearSuppressRelock()
-        handleImageUri(uri, TimetableSourceType.IMAGE_GALLERY)
+        handleImageUri(uri, TimetableInputSource.IMAGE_GALLERY)
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
@@ -215,7 +232,7 @@ fun TimetableImportScreen(
         val file = pendingCameraFile
         if (saved && file != null && file.exists()) {
             val uri = Uri.fromFile(file)
-            handleImageUri(uri, TimetableSourceType.IMAGE_CAMERA)
+            handleImageUri(uri, TimetableInputSource.IMAGE_CAMERA)
         } else {
             TimetableImageProcessor.deleteTempFile(file)
             pendingCameraFile = null
@@ -223,25 +240,27 @@ fun TimetableImportScreen(
     }
 
     val candidateEntries = remember(candidates, effectiveFromIso, effectiveUntilIso) {
-        candidates.filter { it.isSelected && it.subject.isNotBlank() }.map { c ->
-            TimetableEntryEntity(
+        candidates.filter { it.isSelected }.mapNotNull { cand ->
+            cand.slot.toEntryOrNull(
                 batchId = 0L,
-                subject = c.subject.trim(),
-                room = c.room.trim(),
-                instructor = c.instructor.trim(),
-                dayOfWeek = c.dayOfWeek.value,
-                startMinutes = c.startMinutes,
-                endMinutes = c.endMinutes,
                 effectiveFromDateIso = effectiveFromIso,
-                effectiveUntilDateIso = effectiveUntilIso,
-                reminderEnabled = c.reminderEnabled,
-                reminderOffsetMinutes = c.reminderOffsetMinutes
+                effectiveUntilDateIso = effectiveUntilIso
+            )?.copy(
+                reminderEnabled = cand.reminderEnabled,
+                reminderOffsetMinutes = cand.reminderOffsetMinutes
             )
         }
     }
 
-    val conflicts = remember(candidateEntries, existingEntries, existingBlocks) {
-        TimetableScheduleResolver.detectConflicts(candidateEntries, existingEntries, existingBlocks)
+    val conflicts = remember(candidateEntries, existingEntries, existingBatches, existingBlocks, todayIso) {
+        val parsedToday = runCatching { LocalDate.parse(todayIso) }.getOrDefault(LocalDate.now())
+        TimetableScheduleResolver.detectConflicts(
+            candidates = candidateEntries,
+            existingEntries = existingEntries,
+            existingBatches = existingBatches,
+            existingBlocks = existingBlocks,
+            today = parsedToday
+        )
     }
 
     Column(
@@ -262,14 +281,17 @@ fun TimetableImportScreen(
                 if (step == TimetableImportStep.REVIEW) {
                     TextButton(
                         onClick = {
-                            val newId = "manual_${nextCandidateId++}"
-                            candidates = candidates + ParsedTimetableClassCandidate(
-                                id = newId,
-                                subject = "New Class",
-                                dayOfWeek = DayOfWeek.MONDAY,
-                                startMinutes = 9 * 60,
-                                endMinutes = 10 * 60,
-                                isUncertain = false,
+                            val newId = nextCandidateId++
+                            candidates = candidates + TimetableReviewCandidate(
+                                key = "manual_$newId",
+                                slot = ParsedTimetableSlot(
+                                    id = newId.toLong(),
+                                    dayOfWeek = DayOfWeek.MONDAY.value,
+                                    subject = "New Class",
+                                    startMinutes = 9 * 60,
+                                    endMinutes = 10 * 60,
+                                    confidence = TimetableSlotConfidence.HIGH
+                                ),
                                 isSelected = true
                             )
                         }
@@ -479,16 +501,22 @@ fun TimetableImportScreen(
                                 OutlinedButton(
                                     onClick = {
                                         if (candidates.isEmpty()) {
+                                            val nid = nextCandidateId++
                                             candidates = listOf(
-                                                ParsedTimetableClassCandidate(
-                                                    id = "manual_${nextCandidateId++}",
-                                                    subject = "Morning Class",
-                                                    dayOfWeek = DayOfWeek.MONDAY,
-                                                    startMinutes = 9 * 60,
-                                                    endMinutes = 10 * 60
+                                                TimetableReviewCandidate(
+                                                    key = "manual_$nid",
+                                                    slot = ParsedTimetableSlot(
+                                                        id = nid.toLong(),
+                                                        dayOfWeek = DayOfWeek.MONDAY.value,
+                                                        subject = "Morning Class",
+                                                        startMinutes = 9 * 60,
+                                                        endMinutes = 10 * 60,
+                                                        confidence = TimetableSlotConfidence.HIGH
+                                                    )
                                                 )
                                             )
                                         }
+                                        sourceType = TimetableInputSource.MANUAL
                                         step = TimetableImportStep.REVIEW
                                     },
                                     modifier = Modifier.weight(1f).height(48.dp),
@@ -503,10 +531,15 @@ fun TimetableImportScreen(
                                         haptics.buttonPress()
                                         if (rawText.isNotBlank()) {
                                             val parsed = TimetableParsingEngine.parseTimetableText(rawText)
-                                            candidates = parsed.classes
-                                            skippedItems = parsed.skippedNonClassItems
+                                            candidates = parsed.slots.map { slot ->
+                                                TimetableReviewCandidate(
+                                                    key = "parsed_${nextCandidateId++}",
+                                                    slot = slot
+                                                )
+                                            }
+                                            excludedSlots = parsed.excludedSlots
                                             if (sourceBitmap == null) {
-                                                sourceType = TimetableSourceType.MANUAL_TEXT
+                                                sourceType = TimetableInputSource.TEXT_PASTE
                                             }
                                         }
                                         step = TimetableImportStep.REVIEW
@@ -592,7 +625,7 @@ fun TimetableImportScreen(
                                 )
                                 conflicts.take(3).forEach { c ->
                                     Text(
-                                        text = "${c.candidate.subject} overlaps with ${c.reason}",
+                                        text = "${c.candidateSubject} overlaps with ${c.conflictingTitle} (${c.conflictSource})",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary
                                     )
@@ -602,7 +635,7 @@ fun TimetableImportScreen(
                     }
                 }
 
-                if (skippedItems.isNotEmpty()) {
+                if (excludedSlots.isNotEmpty()) {
                     item {
                         ExecutingCard {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -614,7 +647,7 @@ fun TimetableImportScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "${skippedItems.size} Break / Free Slot${if (skippedItems.size == 1) "" else "s"} Excluded",
+                                        text = "${excludedSlots.size} Break / Free Slot${if (excludedSlots.size == 1) "" else "s"} Excluded",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = colors.textSecondary
                                     )
@@ -625,31 +658,36 @@ fun TimetableImportScreen(
                                     )
                                 }
                                 if (showSkippedRows) {
-                                    skippedItems.forEach { sk ->
+                                    excludedSlots.forEach { sk ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "${sk.rawText} (${sk.reason})",
+                                                text = "${sk.rawSourceText.ifBlank { sk.subject }} (${sk.exclusionReason ?: "Excluded"})",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = colors.textSecondary,
                                                 modifier = Modifier.weight(1f)
                                             )
                                             TextButton(
                                                 onClick = {
-                                                    candidates = candidates + ParsedTimetableClassCandidate(
-                                                        id = "restored_${nextCandidateId++}",
-                                                        subject = sk.rawText,
-                                                        dayOfWeek = sk.dayOfWeek ?: DayOfWeek.MONDAY,
-                                                        startMinutes = sk.startMinutes ?: (12 * 60),
-                                                        endMinutes = sk.endMinutes ?: (13 * 60),
-                                                        isUncertain = true,
-                                                        uncertaintyReason = "Restored from excluded row",
+                                                    val rid = nextCandidateId++
+                                                    candidates = candidates + TimetableReviewCandidate(
+                                                        key = "restored_$rid",
+                                                        slot = sk.copy(
+                                                            id = rid.toLong(),
+                                                            dayOfWeek = sk.dayOfWeek ?: DayOfWeek.MONDAY.value,
+                                                            startMinutes = sk.startMinutes ?: (12 * 60),
+                                                            endMinutes = sk.endMinutes ?: (13 * 60),
+                                                            isExcluded = false,
+                                                            exclusionReason = null,
+                                                            uncertaintyReasons = listOf("Restored from excluded row"),
+                                                            confidence = TimetableSlotConfidence.NEEDS_REVIEW
+                                                        ),
                                                         isSelected = true
                                                     )
-                                                    skippedItems = skippedItems - sk
+                                                    excludedSlots = excludedSlots - sk
                                                 }
                                             ) {
                                                 Text("Restore", color = colors.accent)
@@ -684,7 +722,7 @@ fun TimetableImportScreen(
                         }
                     }
                 } else {
-                    itemsIndexed(candidates, key = { _, item -> item.id }) { idx, cand ->
+                    itemsIndexed(candidates, key = { _, item -> item.key }) { idx, cand ->
                         TimetableCandidateCard(
                             candidate = cand,
                             onChange = { updated ->
@@ -733,43 +771,83 @@ fun TimetableImportScreen(
     }
 
     if (showFromDatePicker) {
-        ExecutingDatePickerDialog(
-            initialDate = runCatching { LocalDate.parse(effectiveFromIso) }.getOrDefault(LocalDate.now()),
-            onDismiss = { showFromDatePicker = false },
-            onDateSelected = { picked ->
-                effectiveFromIso = picked.toString()
-                showFromDatePicker = false
+        val initMs = remember(effectiveFromIso) {
+            runCatching {
+                LocalDate.parse(effectiveFromIso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrElse { System.currentTimeMillis() }
+        }
+        val state = rememberDatePickerState(initialSelectedDateMillis = initMs)
+        DatePickerDialog(
+            onDismissRequest = { showFromDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms ->
+                        effectiveFromIso = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                    }
+                    showFromDatePicker = false
+                }) { Text("Select", color = colors.accent, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFromDatePicker = false }) { Text("Cancel", color = colors.textSecondary) }
             }
-        )
+        ) { DatePicker(state = state) }
     }
 
     if (showUntilDatePicker) {
-        ExecutingDatePickerDialog(
-            initialDate = effectiveUntilIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now().plusMonths(4),
-            onDismiss = { showUntilDatePicker = false },
-            onDateSelected = { picked ->
-                effectiveUntilIso = picked.toString()
-                showUntilDatePicker = false
+        val initMs = remember(effectiveUntilIso) {
+            val base = effectiveUntilIso?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                ?: LocalDate.now().plusMonths(4)
+            base.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
+        val state = rememberDatePickerState(initialSelectedDateMillis = initMs)
+        DatePickerDialog(
+            onDismissRequest = { showUntilDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { ms ->
+                        effectiveUntilIso = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toString()
+                    }
+                    showUntilDatePicker = false
+                }) { Text("Select", color = colors.accent, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUntilDatePicker = false }) { Text("Cancel", color = colors.textSecondary) }
             }
-        )
+        ) { DatePicker(state = state) }
     }
 
     timePickerTarget?.let { (idx, isStart) ->
         val cand = candidates.getOrNull(idx)
         if (cand != null) {
+            val curStart = cand.slot.startMinutes ?: (9 * 60)
+            val curEnd = cand.slot.endMinutes ?: (10 * 60)
             ExecutingTimePickerDialog(
-                initialMinutes = if (isStart) cand.startMinutes else cand.endMinutes,
+                initialMinutes = if (isStart) curStart else curEnd,
                 onDismiss = { timePickerTarget = null },
                 onConfirm = { h, m ->
                     val mins = h * 60 + m
-                    val updated = if (isStart) {
-                        val safeEnd = maxOf(cand.endMinutes, mins + 30).coerceAtMost(1440)
-                        cand.copy(startMinutes = mins, endMinutes = safeEnd, isUncertain = false)
+                    val updatedSlot = if (isStart) {
+                        val safeEnd = maxOf(curEnd, mins + 30).coerceAtMost(1440)
+                        cand.slot.copy(
+                            startMinutes = mins,
+                            endMinutes = safeEnd,
+                            isTimeAmbiguous = false,
+                            uncertaintyReasons = emptyList(),
+                            confidence = TimetableSlotConfidence.HIGH
+                        )
                     } else {
-                        val safeEnd = mins.coerceAtLeast(cand.startMinutes + 15).coerceAtMost(1440)
-                        cand.copy(endMinutes = safeEnd, isUncertain = false)
+                        val safeEnd = mins.coerceAtLeast(curStart + 15).coerceAtMost(1440)
+                        cand.slot.copy(
+                            startMinutes = curStart,
+                            endMinutes = safeEnd,
+                            isTimeAmbiguous = false,
+                            uncertaintyReasons = emptyList(),
+                            confidence = TimetableSlotConfidence.HIGH
+                        )
                     }
-                    candidates = candidates.toMutableList().apply { set(idx, updated) }
+                    candidates = candidates.toMutableList().apply {
+                        set(idx, cand.copy(slot = updatedSlot))
+                    }
                     timePickerTarget = null
                 }
             )
@@ -779,14 +857,18 @@ fun TimetableImportScreen(
 
 @Composable
 private fun TimetableCandidateCard(
-    candidate: ParsedTimetableClassCandidate,
-    onChange: (ParsedTimetableClassCandidate) -> Unit,
+    candidate: TimetableReviewCandidate,
+    onChange: (TimetableReviewCandidate) -> Unit,
     onRemove: () -> Unit,
     onPickStart: () -> Unit,
     onPickEnd: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    ExecutingCard(elevated = candidate.isUncertain) {
+    val slot = candidate.slot
+    val startMin = slot.startMinutes ?: (9 * 60)
+    val endMin = slot.endMinutes ?: (10 * 60)
+
+    ExecutingCard(elevated = slot.needsAttention) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -803,8 +885,17 @@ private fun TimetableCandidateCard(
                     )
                 }
                 OutlinedTextField(
-                    value = candidate.subject,
-                    onValueChange = { onChange(candidate.copy(subject = it.take(120), isUncertain = false)) },
+                    value = slot.subject,
+                    onValueChange = {
+                        onChange(
+                            candidate.copy(
+                                slot = slot.copy(
+                                    subject = it.take(120),
+                                    confidence = if (it.isNotBlank() && !slot.isTimeAmbiguous) TimetableSlotConfidence.HIGH else slot.confidence
+                                )
+                            )
+                        )
+                    },
                     label = { Text("Subject") },
                     singleLine = true,
                     colors = executingTextFieldColors(),
@@ -815,9 +906,9 @@ private fun TimetableCandidateCard(
                 }
             }
 
-            if (candidate.isUncertain && candidate.uncertaintyReason != null) {
+            if (slot.needsAttention && slot.uncertaintyReasons.isNotEmpty()) {
                 Text(
-                    text = "Check details: ${candidate.uncertaintyReason}",
+                    text = "Check details: ${slot.uncertaintyReasons.joinToString(", ")}",
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.danger
                 )
@@ -830,13 +921,13 @@ private fun TimetableCandidateCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 DayOfWeek.entries.forEach { dow ->
-                    val active = candidate.dayOfWeek == dow
+                    val active = slot.dayOfWeek == dow.value
                     Surface(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         color = if (active) colors.accentSoft else colors.surfaceElevated,
                         border = BorderStroke(ExecutingBorders.standard, if (active) colors.accent else colors.border),
                         modifier = Modifier.clickable(role = Role.RadioButton) {
-                            onChange(candidate.copy(dayOfWeek = dow, isUncertain = false))
+                            onChange(candidate.copy(slot = slot.copy(dayOfWeek = dow.value)))
                         }
                     ) {
                         Text(
@@ -862,7 +953,7 @@ private fun TimetableCandidateCard(
                 ) {
                     Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.accent)
                     Spacer(modifier = Modifier.size(4.dp))
-                    Text(formatTime12Hour(candidate.startMinutes), color = colors.textPrimary)
+                    Text(formatTime12Hour(startMin), color = colors.textPrimary)
                 }
                 OutlinedButton(
                     onClick = onPickEnd,
@@ -871,7 +962,7 @@ private fun TimetableCandidateCard(
                 ) {
                     Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.accent)
                     Spacer(modifier = Modifier.size(4.dp))
-                    Text(formatTime12Hour(candidate.endMinutes), color = colors.textPrimary)
+                    Text(formatTime12Hour(endMin), color = colors.textPrimary)
                 }
             }
 
@@ -880,16 +971,16 @@ private fun TimetableCandidateCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedTextField(
-                    value = candidate.room,
-                    onValueChange = { onChange(candidate.copy(room = it.take(40))) },
+                    value = slot.room,
+                    onValueChange = { onChange(candidate.copy(slot = slot.copy(room = it.take(40)))) },
                     label = { Text("Room") },
                     singleLine = true,
                     colors = executingTextFieldColors(),
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
-                    value = candidate.instructor,
-                    onValueChange = { onChange(candidate.copy(instructor = it.take(60))) },
+                    value = slot.instructor,
+                    onValueChange = { onChange(candidate.copy(slot = slot.copy(instructor = it.take(60)))) },
                     label = { Text("Instructor") },
                     singleLine = true,
                     colors = executingTextFieldColors(),

@@ -2991,7 +2991,7 @@ class QuickInboxWidget : GlanceAppWidget() {
                     Text(
                         text = "+ Capture",
                         style = TextStyle(
-                            color = ColorProvider(palette.accentColor),
+                            color = ColorProvider(palette.accent),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         ),

@@ -185,7 +185,7 @@ fun NotificationsSettingsScreen(
                         onUpdateSettings { it.copy(weeklyReviewReminderEnabled = v) }
                     }
                     ExecutingHairlineDivider()
-                    val eveningMin = settings.eveningInboxReviewHour * 60 + settings.eveningInboxReviewMinute
+                    val eveningMin = settings.eveningInboxReviewTimeMinutes.coerceIn(0, 1439)
                     SettingsSwitchRow("Evening Inbox Review (${fmtTime(eveningMin)})", settings.eveningInboxReviewEnabled) { v ->
                         onUpdateSettings { it.copy(eveningInboxReviewEnabled = v) }
                     }
@@ -195,10 +195,7 @@ fun NotificationsSettingsScreen(
                             onClick = {
                                 val nextMin = (eveningMin + 30) % 1440
                                 onUpdateSettings {
-                                    it.copy(
-                                        eveningInboxReviewHour = nextMin / 60,
-                                        eveningInboxReviewMinute = nextMin % 60
-                                    )
+                                    it.copy(eveningInboxReviewTimeMinutes = nextMin)
                                 }
                             },
                             shape = RoundedCornerShape(ExecutingRadii.pill)

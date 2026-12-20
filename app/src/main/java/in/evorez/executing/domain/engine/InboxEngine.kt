@@ -21,6 +21,23 @@ data class InboxDuplicateCheckResult(
     val matchingItem: InboxItemEntity?
 )
 
+enum class InboxFilter {
+    ALL,
+    TASKS,
+    THOUGHTS,
+    READ_LATER,
+    LINKS,
+    PINNED
+}
+
+data class SharedInboxPayload(
+    val content: String,
+    val note: String,
+    val extractedUrl: String?,
+    val suggestedKind: InboxItemKind,
+    val isValid: Boolean
+)
+
 data class EveningReviewStepResult(
     val reviewedCount: Int,
     val totalCount: Int,
@@ -235,6 +252,128 @@ object InboxEngine {
             createdAtMillis = nowMillis,
             updatedAtMillis = nowMillis
         )
+    }
+
+    fun extractSafeHttpUrl(text: String): String? = extractSafeHttpUrlOrNull(text)
+
+    fun classify(rawText: String): InboxItemKind {
+        val clean = sanitizeText(rawText)
+        if (clean.isBlank()) return InboxItemKind.THOUGHT
+        val url = extractSafeHttpUrlOrNull(clean)
+        if (url != null) {
+            return if (clean.lines().size <= 3) InboxItemKind.READ_LATER else InboxItemKind.LINK
+        }
+        val lower = clean.lowercase()
+        val taskStarters = listOf(
+            "buy ", "call ", "email ", "send ", "submit ", "prepare ", "finish ",
+            "fix ", "check ", "schedule ", "book ", "pay ", "clean ", "review ",
+            "complete ", "update ", "write ", "reply ", "follow up", "todo", "to-do"
+        )
+        return if (taskStarters.any { lower.startsWith(it) } || lower.contains(" tomorrow") || lower.contains(" today")) {
+            InboxItemKind.TASK_DRAFT
+        } else {
+            InboxItemKind.THOUGHT
+        }
+    }
+
+    fun splitMultilineCapture(rawText: String): List<String> {
+        val clean = sanitizeText(rawText, MAX_SHARE_PAYLOAD_CHARS)
+        if (clean.isBlank()) return emptyList()
+        return clean.lines()
+            .map { line ->
+                line.trim()
+                    .removePrefix("- [ ] ")
+                    .removePrefix("- [x] ")
+                    .removePrefix("- [X] ")
+                    .removePrefix("* [ ] ")
+                    .removePrefix("- ")
+                    .removePrefix("* ")
+                    .removePrefix("• ")
+                    .replace(Regex("^\\d+[.)]\\s+"), "")
+                    .trim()
+            }
+            .filter { it.isNotBlank() }
+    }
+
+    fun extractSharedPayload(
+        rawExtraText: String?,
+        rawExtraSubject: String?
+    ): SharedInboxPayload {
+        val cleanBody = sanitizeText(rawExtraText, MAX_SHARE_PAYLOAD_CHARS)
+        val cleanSubject = sanitizeText(rawExtraSubject, 300)
+        if (cleanBody.isBlank() && cleanSubject.isBlank()) {
+            return SharedInboxPayload("", "", null, InboxItemKind.THOUGHT, false)
+        }
+        val content = cleanBody.ifBlank { cleanSubject }
+        val note = if (cleanSubject.isNotBlank() && cleanBody.isNotBlank() && !cleanBody.contains(cleanSubject)) {
+            cleanSubject
+        } else {
+            ""
+        }
+        val url = extractSafeHttpUrlOrNull(content)
+        val kind = if (url != null) InboxItemKind.READ_LATER else classify(content)
+        return SharedInboxPayload(
+            content = content,
+            note = note,
+            extractedUrl = url,
+            suggestedKind = kind,
+            isValid = true
+        )
+    }
+
+    fun createItem(
+        rawText: String,
+        note: String = "",
+        sourceType: InboxSourceType = InboxSourceType.MANUAL,
+        sourceLabel: String = "",
+        explicitKind: InboxItemKind? = null,
+        existingItems: List<InboxItemEntity> = emptyList(),
+        nowMillis: Long = System.currentTimeMillis()
+    ): InboxItemEntity {
+        val cleanContent = sanitizeText(rawText, MAX_ITEM_CHARS)
+        val cleanNote = sanitizeText(note, MAX_NOTE_CHARS)
+        val safeKind = explicitKind ?: classify(cleanContent)
+        return InboxItemEntity(
+            content = cleanContent,
+            note = cleanNote,
+            sourceType = sourceType,
+            sourceLabel = sanitizeText(sourceLabel, 80),
+            itemKind = safeKind,
+            isPinned = false,
+            createdAtMillis = nowMillis,
+            updatedAtMillis = nowMillis
+        )
+    }
+
+    fun filterAndSort(
+        items: List<InboxItemEntity>,
+        filter: InboxFilter,
+        query: String
+    ): List<InboxItemEntity> {
+        val trimmedQuery = query.trim()
+        return items.asSequence()
+            .filter { item ->
+                when (filter) {
+                    InboxFilter.ALL -> true
+                    InboxFilter.TASKS -> item.itemKind == InboxItemKind.TASK_DRAFT
+                    InboxFilter.THOUGHTS -> item.itemKind == InboxItemKind.THOUGHT
+                    InboxFilter.READ_LATER -> item.itemKind == InboxItemKind.READ_LATER
+                    InboxFilter.LINKS -> item.itemKind == InboxItemKind.LINK || extractSafeHttpUrlOrNull(item.content) != null
+                    InboxFilter.PINNED -> item.isPinned
+                }
+            }
+            .filter {
+                trimmedQuery.isEmpty() ||
+                    it.content.contains(trimmedQuery, ignoreCase = true) ||
+                    it.note.contains(trimmedQuery, ignoreCase = true) ||
+                    it.sourceLabel.contains(trimmedQuery, ignoreCase = true)
+            }
+            .sortedWith(
+                compareByDescending<InboxItemEntity> { it.isPinned }
+                    .thenByDescending { it.createdAtMillis }
+                    .thenByDescending { it.id }
+            )
+            .toList()
     }
 
     fun formatRelativeCapturedTime(createdAtMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {

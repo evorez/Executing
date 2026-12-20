@@ -8,9 +8,7 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
-import `in`.evorez.executing.data.backup.BackupDataBody
 import `in`.evorez.executing.data.backup.BackupManager
-import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.db.DatabaseMigrations
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.HabitEntity
@@ -20,7 +18,6 @@ import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TimetableBatchEntity
 import `in`.evorez.executing.data.db.TimetableEntryEntity
-import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.security.SelectiveEncryptionMigrationCoordinator
@@ -31,6 +28,7 @@ import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.FixedExecutingClock
 import `in`.evorez.executing.domain.engine.OcrTextBlock
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.TimetableBoundingBox
 import `in`.evorez.executing.domain.engine.TimetableParsingEngine
 import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
 import `in`.evorez.executing.domain.engine.TopPriorityEngine
@@ -39,7 +37,7 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.InboxItemKind
 import `in`.evorez.executing.domain.model.ScheduleType
-import `in`.evorez.executing.domain.model.TimetableSourceType
+import `in`.evorez.executing.domain.model.TimetableInputSource
 import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
 import `in`.evorez.executing.platform.security.SelectiveMasterKeyProvider
 import `in`.evorez.executing.platform.timetable.OcrRecognitionResult
@@ -102,25 +100,25 @@ class P1b1005TimetableAndSecurityTest {
         """.trimIndent()
 
         val result = TimetableParsingEngine.parseTimetableText(raw)
-        assertThat(result.classes).hasSize(3)
-        assertThat(result.skippedNonClassItems).hasSize(1)
-        assertThat(result.skippedNonClassItems.first().rawText).contains("Tea Break")
+        assertThat(result.slots).hasSize(3)
+        assertThat(result.excludedSlots).hasSize(1)
+        assertThat(result.excludedSlots.first().rawSourceText).contains("Tea Break")
 
-        val ds = result.classes[0]
-        assertThat(ds.dayOfWeek).isEqualTo(DayOfWeek.MONDAY)
+        val ds = result.slots[0]
+        assertThat(ds.dayOfWeek).isEqualTo(DayOfWeek.MONDAY.value)
         assertThat(ds.startMinutes).isEqualTo(9 * 60)
         assertThat(ds.endMinutes).isEqualTo(10 * 60)
         assertThat(ds.subject).contains("Data Structures")
         assertThat(ds.room).contains("204")
         assertThat(ds.instructor).contains("Sharma")
 
-        val phys = result.classes[1]
-        assertThat(phys.dayOfWeek).isEqualTo(DayOfWeek.TUESDAY)
+        val phys = result.slots[1]
+        assertThat(phys.dayOfWeek).isEqualTo(DayOfWeek.TUESDAY.value)
         assertThat(phys.startMinutes).isEqualTo(14 * 60)
         assertThat(phys.endMinutes).isEqualTo(15 * 60 + 30)
 
-        val hindi = result.classes[2]
-        assertThat(hindi.dayOfWeek).isEqualTo(DayOfWeek.MONDAY)
+        val hindi = result.slots[2]
+        assertThat(hindi.dayOfWeek).isEqualTo(DayOfWeek.MONDAY.value)
         assertThat(hindi.startMinutes).isEqualTo(14 * 60)
     }
 
@@ -128,43 +126,44 @@ class P1b1005TimetableAndSecurityTest {
     fun `parseTimetableText marks ambiguous 12h range without AM PM as uncertain instead of fabricating`() {
         val raw = "Wednesday 1:00 - 2:00 Operating Systems"
         val res = TimetableParsingEngine.parseTimetableText(raw)
-        assertThat(res.classes).hasSize(1)
-        assertThat(res.classes.first().isUncertain).isTrue()
-        assertThat(res.classes.first().uncertaintyReason).contains("AM/PM")
+        assertThat(res.slots).hasSize(1)
+        assertThat(res.slots.first().isTimeAmbiguous).isTrue()
+        assertThat(res.slots.first().needsAttention).isTrue()
+        assertThat(res.slots.first().uncertaintyReasons.joinToString()).contains("AM/PM")
     }
 
     @Test
     fun `parseSpatialBlocks handles Days-as-columns and Times-as-rows grid`() {
         val blocks = listOf(
-            OcrTextBlock("Monday", 200f, 50f, 300f, 80f),
-            OcrTextBlock("Tuesday", 400f, 50f, 500f, 80f),
-            OcrTextBlock("9:00-10:00", 20f, 150f, 120f, 180f),
-            OcrTextBlock("10:00-11:00", 20f, 250f, 120f, 280f),
-            OcrTextBlock("Math 101 Room A2", 205f, 152f, 310f, 185f),
-            OcrTextBlock("Lunch Break", 205f, 252f, 310f, 285f),
-            OcrTextBlock("Chemistry Lab", 405f, 252f, 510f, 285f)
+            OcrTextBlock("Monday", TimetableBoundingBox(200f, 50f, 300f, 80f)),
+            OcrTextBlock("Tuesday", TimetableBoundingBox(400f, 50f, 500f, 80f)),
+            OcrTextBlock("9:00-10:00", TimetableBoundingBox(20f, 150f, 120f, 180f)),
+            OcrTextBlock("10:00-11:00", TimetableBoundingBox(20f, 250f, 120f, 280f)),
+            OcrTextBlock("Math 101 Room A2", TimetableBoundingBox(205f, 152f, 310f, 185f)),
+            OcrTextBlock("Lunch Break", TimetableBoundingBox(205f, 252f, 310f, 285f)),
+            OcrTextBlock("Chemistry Lab", TimetableBoundingBox(405f, 252f, 510f, 285f))
         )
         val res = TimetableParsingEngine.parseSpatialBlocks(blocks)
-        assertThat(res.classes).hasSize(2)
-        assertThat(res.skippedNonClassItems).hasSize(1)
-        assertThat(res.classes.any { it.dayOfWeek == DayOfWeek.MONDAY && it.subject.contains("Math 101") }).isTrue()
-        assertThat(res.classes.any { it.dayOfWeek == DayOfWeek.TUESDAY && it.subject.contains("Chemistry") }).isTrue()
+        assertThat(res.slots).hasSize(2)
+        assertThat(res.excludedSlots).hasSize(1)
+        assertThat(res.slots.any { it.dayOfWeek == DayOfWeek.MONDAY.value && it.subject.contains("Math 101") }).isTrue()
+        assertThat(res.slots.any { it.dayOfWeek == DayOfWeek.TUESDAY.value && it.subject.contains("Chemistry") }).isTrue()
     }
 
     @Test
     fun `parseSpatialBlocks handles Times-as-columns and Days-as-rows grid`() {
         val blocks = listOf(
-            OcrTextBlock("09:00-10:00", 200f, 40f, 320f, 70f),
-            OcrTextBlock("10:00-11:00", 400f, 40f, 520f, 70f),
-            OcrTextBlock("Mon", 20f, 140f, 100f, 170f),
-            OcrTextBlock("Tue", 20f, 240f, 100f, 270f),
-            OcrTextBlock("Linear Algebra", 205f, 142f, 325f, 175f),
-            OcrTextBlock("Compiler Design", 405f, 242f, 525f, 275f)
+            OcrTextBlock("09:00-10:00", TimetableBoundingBox(200f, 40f, 320f, 70f)),
+            OcrTextBlock("10:00-11:00", TimetableBoundingBox(400f, 40f, 520f, 70f)),
+            OcrTextBlock("Mon", TimetableBoundingBox(20f, 140f, 100f, 170f)),
+            OcrTextBlock("Tue", TimetableBoundingBox(20f, 240f, 100f, 270f)),
+            OcrTextBlock("Linear Algebra", TimetableBoundingBox(205f, 142f, 325f, 175f)),
+            OcrTextBlock("Compiler Design", TimetableBoundingBox(405f, 242f, 525f, 275f))
         )
         val res = TimetableParsingEngine.parseSpatialBlocks(blocks)
-        assertThat(res.classes).hasSize(2)
-        assertThat(res.classes.any { it.dayOfWeek == DayOfWeek.MONDAY && it.startMinutes == 9 * 60 }).isTrue()
-        assertThat(res.classes.any { it.dayOfWeek == DayOfWeek.TUESDAY && it.startMinutes == 10 * 60 }).isTrue()
+        assertThat(res.slots).hasSize(2)
+        assertThat(res.slots.any { it.dayOfWeek == DayOfWeek.MONDAY.value && it.startMinutes == 9 * 60 }).isTrue()
+        assertThat(res.slots.any { it.dayOfWeek == DayOfWeek.TUESDAY.value && it.startMinutes == 10 * 60 }).isTrue()
     }
 
     // --- 2. TimetableScheduleResolver & Edit/Skip/Conflict Semantics ---
@@ -172,7 +171,7 @@ class P1b1005TimetableAndSecurityTest {
     @Test
     fun `timetable batch import skip single occurrence and future split behave accurately`() = runTest {
         val outcome = repo.importTimetableBatch(
-            batch = TimetableBatchEntity(name = "Fall 2026", effectiveFromDateIso = "2026-12-01"),
+            batch = TimetableBatchEntity(name = "Fall 2026", startDateIso = "2026-12-01"),
             entries = listOf(
                 TimetableEntryEntity(
                     batchId = 0L,
@@ -192,14 +191,14 @@ class P1b1005TimetableAndSecurityTest {
         var batches = db.timetableDao().getAllBatches()
         var entries = db.timetableDao().getAllEntries()
         var overrides = db.timetableDao().getAllOverrides()
-        assertThat(TimetableScheduleResolver.resolveForDate(LocalDate.of(2026, 12, 11), batches, entries, overrides)).isEmpty()
-        assertThat(TimetableScheduleResolver.resolveForDate(LocalDate.of(2026, 12, 18), batches, entries, overrides)).hasSize(1)
+        assertThat(TimetableScheduleResolver.occurrencesForDate(LocalDate.of(2026, 12, 11), batches, entries, overrides)).isEmpty()
+        assertThat(TimetableScheduleResolver.occurrencesForDate(LocalDate.of(2026, 12, 18), batches, entries, overrides)).hasSize(1)
 
         // Single-date edit on Dec 18 -> Dec 25 remains original
         repo.editTimetableSingleOccurrence(entryId, "2026-12-18", "Guest Lecture", "Auditorium", "Dr. Rao", 9 * 60 + 30, 11 * 60)
         overrides = db.timetableDao().getAllOverrides()
-        val dec18 = TimetableScheduleResolver.resolveForDate(LocalDate.of(2026, 12, 18), batches, entries, overrides).single()
-        val dec25 = TimetableScheduleResolver.resolveForDate(LocalDate.of(2026, 12, 25), batches, entries, overrides).single()
+        val dec18 = TimetableScheduleResolver.occurrencesForDate(LocalDate.of(2026, 12, 18), batches, entries, overrides).single()
+        val dec25 = TimetableScheduleResolver.occurrencesForDate(LocalDate.of(2026, 12, 25), batches, entries, overrides).single()
         assertThat(dec18.subject).isEqualTo("Guest Lecture")
         assertThat(dec25.subject).isEqualTo("Algorithms")
 
@@ -208,8 +207,8 @@ class P1b1005TimetableAndSecurityTest {
         batches = db.timetableDao().getAllBatches()
         entries = db.timetableDao().getAllEntries()
         overrides = db.timetableDao().getAllOverrides()
-        val dec04 = TimetableScheduleResolver.resolveForDate(LocalDate.of(2026, 12, 4), batches, entries, overrides).single()
-        val dec25Updated = TimetableScheduleResolver.resolveForDate(LocalDate.of(2026, 12, 25), batches, entries, overrides).single()
+        val dec04 = TimetableScheduleResolver.occurrencesForDate(LocalDate.of(2026, 12, 4), batches, entries, overrides).single()
+        val dec25Updated = TimetableScheduleResolver.occurrencesForDate(LocalDate.of(2026, 12, 25), batches, entries, overrides).single()
         assertThat(dec04.subject).isEqualTo("Algorithms")
         assertThat(dec25Updated.subject).isEqualTo("Advanced Algorithms")
         assertThat(dec25Updated.room).isEqualTo("R202")
@@ -217,12 +216,14 @@ class P1b1005TimetableAndSecurityTest {
 
     @Test
     fun `detectConflicts finds overlaps against existing timetable entries and planner blocks`() {
+        val existingBatch = TimetableBatchEntity(id = 1L, name = "Existing", startDateIso = "2026-12-01")
         val candidate = TimetableEntryEntity(
             batchId = 0L,
             subject = "Physics",
             dayOfWeek = DayOfWeek.FRIDAY.value,
             startMinutes = 9 * 60 + 30,
-            endMinutes = 10 * 60 + 30
+            endMinutes = 10 * 60 + 30,
+            effectiveFromDateIso = "2026-12-01"
         )
         val existingEntry = TimetableEntryEntity(
             id = 10L,
@@ -230,7 +231,8 @@ class P1b1005TimetableAndSecurityTest {
             subject = "Math",
             dayOfWeek = DayOfWeek.FRIDAY.value,
             startMinutes = 9 * 60,
-            endMinutes = 10 * 60
+            endMinutes = 10 * 60,
+            effectiveFromDateIso = "2026-12-01"
         )
         val existingBlock = PlannerBlockEntity(
             id = 20L,
@@ -242,7 +244,9 @@ class P1b1005TimetableAndSecurityTest {
         val conflicts = TimetableScheduleResolver.detectConflicts(
             candidates = listOf(candidate),
             existingEntries = listOf(existingEntry),
-            existingPlannerBlocks = listOf(existingBlock)
+            existingBatches = listOf(existingBatch),
+            existingBlocks = listOf(existingBlock),
+            today = fixedDate
         )
         assertThat(conflicts).hasSize(2)
     }
@@ -267,10 +271,10 @@ class P1b1005TimetableAndSecurityTest {
 
         // Add 20 Inbox items + Timetable batch with 5 classes
         repeat(20) { idx ->
-            repo.saveInboxItem(InboxItemEntity(content = "Unscheduled thought $idx", itemKind = InboxItemKind.TASK))
+            repo.saveInboxItem(InboxItemEntity(content = "Unscheduled thought $idx", itemKind = InboxItemKind.TASK_DRAFT))
         }
         repo.importTimetableBatch(
-            batch = TimetableBatchEntity(name = "Semester", effectiveFromDateIso = "2026-12-01"),
+            batch = TimetableBatchEntity(name = "Semester", startDateIso = "2026-12-01"),
             entries = (1..5).map { idx ->
                 TimetableEntryEntity(
                     batchId = 0L,
@@ -352,7 +356,17 @@ class P1b1005TimetableAndSecurityTest {
         val swapped = enc1.copy(id = 11L)
         assertThat(protector.unprotectInboxItem(swapped).content).isEqualTo(SelectiveFieldProtector.UNREADABLE_PLACEHOLDER)
 
-        val ttEntry = TimetableEntryEntity(id = 5L, batchId = 1L, subject = "Cryptography", room = "Lab B", instructor = "Dr. Sen")
+        val ttEntry = TimetableEntryEntity(
+            id = 5L,
+            batchId = 1L,
+            subject = "Cryptography",
+            room = "Lab B",
+            instructor = "Dr. Sen",
+            dayOfWeek = 1,
+            startMinutes = 540,
+            endMinutes = 600,
+            effectiveFromDateIso = "2026-12-01"
+        )
         val encTt = protector.protectTimetableEntry(ttEntry)
         assertThat(encTt.subject).startsWith("execenc:v1:")
         assertThat(protector.unprotectTimetableEntry(encTt).subject).isEqualTo("Cryptography")
@@ -365,8 +379,18 @@ class P1b1005TimetableAndSecurityTest {
             encryptionEnabledProvider = { true }
         )
         db.inboxDao().insert(InboxItemEntity(content = "Confidential brain dump", note = "Extra"))
-        val batchId = db.timetableDao().insertBatch(TimetableBatchEntity(name = "M.Tech Sem 1"))
-        db.timetableDao().insertEntry(TimetableEntryEntity(batchId = batchId, subject = "Distributed Systems", room = "C301", dayOfWeek = 1, startMinutes = 540, endMinutes = 600))
+        val batchId = db.timetableDao().insertBatch(TimetableBatchEntity(name = "M.Tech Sem 1", startDateIso = "2026-12-01"))
+        db.timetableDao().insertEntry(
+            TimetableEntryEntity(
+                batchId = batchId,
+                subject = "Distributed Systems",
+                room = "C301",
+                dayOfWeek = 1,
+                startMinutes = 540,
+                endMinutes = 600,
+                effectiveFromDateIso = "2026-12-01"
+            )
+        )
 
         SelectiveEncryptionMigrationCoordinator.migratePlaintextToEncryptedIfNeeded(db, protector)
         assertThat(db.inboxDao().getAllItems().single().content).startsWith("execenc:v1:")
@@ -381,9 +405,9 @@ class P1b1005TimetableAndSecurityTest {
 
     @Test
     fun `BackupManager round-trips Inbox and Timetable JSON and Encrypted backups and cleans temp cache`() = runTest {
-        repo.saveInboxItem(InboxItemEntity(content = "Read research paper", sourceUrl = "https://arxiv.org/abs/1234.5678", itemKind = InboxItemKind.READ_LATER))
+        repo.saveInboxItem(InboxItemEntity(content = "Read research paper https://arxiv.org/abs/1234.5678", itemKind = InboxItemKind.READ_LATER))
         repo.importTimetableBatch(
-            batch = TimetableBatchEntity(name = "Spring Term", sourceType = TimetableSourceType.MANUAL_TEXT, effectiveFromDateIso = "2026-12-01"),
+            batch = TimetableBatchEntity(name = "Spring Term", sourceType = TimetableInputSource.TEXT_PASTE, startDateIso = "2026-12-01"),
             entries = listOf(TimetableEntryEntity(batchId = 0L, subject = "Networks", dayOfWeek = 2, startMinutes = 600, endMinutes = 660, effectiveFromDateIso = "2026-12-01"))
         )
 
@@ -404,7 +428,7 @@ class P1b1005TimetableAndSecurityTest {
 
         val restoreRes = BackupManager.restoreFromEncryptedBackup(encryptedBackup, "pass123".toCharArray(), db, prefs)
         assertThat(restoreRes.isSuccess).isTrue()
-        assertThat(db.inboxDao().getAllItems().single().content).isEqualTo("Read research paper")
+        assertThat(db.inboxDao().getAllItems().single().content).contains("Read research paper")
         assertThat(db.timetableDao().getAllEntries().single().subject).isEqualTo("Networks")
     }
 

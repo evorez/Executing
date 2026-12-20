@@ -40,6 +40,9 @@ import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,14 +74,15 @@ import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
-import `in`.evorez.executing.ui.components.ExecutingDatePickerDialog
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 @Composable
 fun EveningInboxReviewPromptCard(
@@ -130,7 +135,7 @@ fun EveningInboxReviewPromptCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun InboxScreen(
     items: List<InboxItemEntity>,
@@ -435,15 +440,36 @@ fun InboxScreen(
     }
 
     pickDateItems?.let { list ->
-        ExecutingDatePickerDialog(
-            initialDate = runCatching { LocalDate.parse(todayIso) }.getOrDefault(LocalDate.now()),
-            onDismiss = { pickDateItems = null },
-            onDateSelected = { picked ->
-                onConvertToTasks(list, picked.toString(), false)
-                selectedIds = emptySet()
-                pickDateItems = null
+        val initialMillis = remember(todayIso) {
+            runCatching {
+                LocalDate.parse(todayIso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrElse { System.currentTimeMillis() }
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { pickDateItems = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                            onConvertToTasks(list, picked.toString(), false)
+                            selectedIds = emptySet()
+                        }
+                        pickDateItems = null
+                    }
+                ) {
+                    Text("Select", color = colors.accent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pickDateItems = null }) {
+                    Text("Cancel", color = colors.textSecondary)
+                }
             }
-        )
+        ) {
+            androidx.compose.material3.DatePicker(state = datePickerState)
+        }
     }
 
     habitConvertItem?.let { item ->
@@ -533,7 +559,7 @@ private fun InboxItemCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         InboxBadge(label = kindBadgeText(item.itemKind))
-                        if (item.sourceType == InboxSourceType.SHARE_INTENT) {
+                        if (item.sourceType == InboxSourceType.SHARE) {
                             InboxBadge(label = "Shared")
                         }
                         if (item.isPinned) {
@@ -556,7 +582,7 @@ private fun InboxItemCard(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    item.sourceUrl?.let { url ->
+                    InboxEngine.extractSafeHttpUrlOrNull(item.content)?.let { url ->
                         Row(
                             modifier = Modifier
                                 .clickable { onOpenUrl(url) }
@@ -736,7 +762,7 @@ private fun InboxEditDialog(
                                 content = clean,
                                 note = InboxEngine.sanitizeText(note, InboxEngine.MAX_NOTE_CHARS),
                                 itemKind = kind,
-                                sourceUrl = InboxEngine.extractSafeHttpUrl(clean) ?: item.sourceUrl
+                                updatedAtMillis = System.currentTimeMillis()
                             )
                         )
                     }
@@ -754,7 +780,7 @@ private fun InboxEditDialog(
 }
 
 private fun kindBadgeText(kind: InboxItemKind): String = when (kind) {
-    InboxItemKind.TASK -> "Task"
+    InboxItemKind.TASK_DRAFT -> "Task"
     InboxItemKind.THOUGHT -> "Thought"
     InboxItemKind.READ_LATER -> "Read Later"
     InboxItemKind.LINK -> "Link"

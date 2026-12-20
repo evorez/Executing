@@ -896,20 +896,26 @@ fun ExecutingAppShell(
                     val shouldPromptEveningInbox = remember(
                         liveInboxCount,
                         liveSettings.eveningInboxReviewEnabled,
-                        liveSettings.eveningInboxReviewHour,
-                        liveSettings.eveningInboxReviewMinute,
-                        liveSettings.lastDismissedEveningInboxDateIso,
+                        liveSettings.eveningInboxReviewTimeMinutes,
+                        liveSettings.lastEveningReviewPromptDateIso,
                         liveSettings.quietHoursEnabled,
                         liveSettings.quietHoursStartMinutes,
                         liveSettings.quietHoursEndMinutes,
+                        liveFocusRunning,
                         celebrationTodayIso
                     ) {
                         val nowTime = java.time.LocalTime.now()
-                        InboxEngine.shouldPromptEveningReview(
+                        InboxEngine.shouldShowEveningReviewPrompt(
+                            eveningReviewEnabled = liveSettings.eveningInboxReviewEnabled,
                             inboxCount = liveInboxCount,
-                            settings = liveSettings,
-                            nowMinutesOfDay = nowTime.hour * 60 + nowTime.minute,
-                            todayIso = celebrationTodayIso
+                            reviewTimeMinutes = liveSettings.eveningInboxReviewTimeMinutes,
+                            nowMinutes = nowTime.hour * 60 + nowTime.minute,
+                            todayIso = celebrationTodayIso,
+                            lastPromptedDateIso = liveSettings.lastEveningReviewPromptDateIso,
+                            isFocusRunning = liveFocusRunning,
+                            quietHoursEnabled = liveSettings.quietHoursEnabled,
+                            quietStartMinutes = liveSettings.quietHoursStartMinutes,
+                            quietEndMinutes = liveSettings.quietHoursEndMinutes
                         )
                     }
 
@@ -1897,6 +1903,7 @@ fun ExecutingAppShell(
                                             existingEntries = liveTimetableEntries,
                                             existingBlocks = liveAllBlocks,
                                             todayIso = celebrationTodayIso,
+                                            existingBatches = liveTimetableBatches,
                                             onBack = { navController.popBackStack() },
                                             onImportBatch = { name, src, entries, fromIso, untilIso ->
                                                 viewModel.importTimetableBatch(name, src, entries, fromIso, untilIso)
@@ -2732,7 +2739,7 @@ fun ExecutingAppShell(
                     rawText = rawText,
                     kind = kind,
                     note = note,
-                    sourceType = InboxSourceType.QUICK_CAPTURE,
+                    sourceType = InboxSourceType.MANUAL,
                     splitMultiline = splitMultiline
                 )
             },
@@ -2768,7 +2775,7 @@ fun ExecutingAppShell(
                 val text = titles.joinToString("\n")
                 viewModel.addToInbox(
                     rawText = text,
-                    sourceType = InboxSourceType.MULTILINE_PASTE,
+                    sourceType = InboxSourceType.SMART_PASTE,
                     splitMultiline = true
                 )
                 onDone(true, null)

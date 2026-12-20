@@ -84,7 +84,7 @@ import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.ScheduleType
-import `in`.evorez.executing.domain.model.TimetableSourceType
+import `in`.evorez.executing.domain.model.TimetableInputSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -2741,7 +2741,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         rawText: String,
         kind: InboxItemKind? = null,
         note: String = "",
-        sourceType: InboxSourceType = InboxSourceType.QUICK_CAPTURE,
+        sourceType: InboxSourceType = InboxSourceType.MANUAL,
         sourceLabel: String = "",
         splitMultiline: Boolean = false
     ) {
@@ -2787,7 +2787,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     val id = repo.saveInboxItem(entity)
                     if (id > 0L) {
                         _messages.tryEmit(
-                            if (duplicate != null) "Saved to Inbox (similar item already captured)"
+                            if (duplicate.isDuplicate) "Saved to Inbox (similar item already captured)"
                             else "Saved to Inbox"
                         )
                         enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
@@ -2971,8 +2971,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             prefs.update {
                 it.copy(
                     eveningInboxReviewEnabled = enabled,
-                    eveningInboxReviewHour = hour.coerceIn(0, 23),
-                    eveningInboxReviewMinute = minute.coerceIn(0, 59),
+                    eveningInboxReviewTimeMinutes = (hour.coerceIn(0, 23) * 60 + minute.coerceIn(0, 59)).coerceIn(0, 1439),
                     quietHoursStartMinutes = quietStartMinutes.coerceIn(0, 1439),
                     quietHoursEndMinutes = quietEndMinutes.coerceIn(0, 1439)
                 )
@@ -2985,7 +2984,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun dismissEveningInboxReviewForToday() {
         val todayIso = clock.today().toString()
         viewModelScope.launch {
-            prefs.update { it.copy(lastDismissedEveningInboxDateIso = todayIso) }
+            prefs.update { it.copy(lastEveningReviewPromptDateIso = todayIso) }
         }
     }
 
@@ -2993,7 +2992,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun importTimetableBatch(
         batchName: String,
-        sourceType: TimetableSourceType,
+        sourceType: TimetableInputSource,
         entries: List<TimetableEntryEntity>,
         effectiveFromDateIso: String = clock.today().toString(),
         effectiveUntilDateIso: String? = null
@@ -3008,8 +3007,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 val batch = TimetableBatchEntity(
                     name = batchName.trim().ifBlank { "Semester Timetable" },
                     sourceType = sourceType,
-                    effectiveFromDateIso = effectiveFromDateIso,
-                    effectiveUntilDateIso = effectiveUntilDateIso,
+                    startDateIso = effectiveFromDateIso,
+                    endDateIso = effectiveUntilDateIso,
                     createdAtMillis = now,
                     updatedAtMillis = now
                 )

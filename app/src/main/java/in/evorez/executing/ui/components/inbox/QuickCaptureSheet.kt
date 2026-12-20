@@ -140,7 +140,7 @@ fun QuickCaptureSheet(
             ) {
                 val options = listOf(
                     null to "Auto (${kindLabel(autoDetectedKind)})",
-                    InboxItemKind.TASK to "Task",
+                    InboxItemKind.TASK_DRAFT to "Task",
                     InboxItemKind.THOUGHT to "Thought",
                     InboxItemKind.READ_LATER to "Read Later",
                     InboxItemKind.LINK to "Link"
@@ -283,7 +283,7 @@ fun QuickCaptureSheet(
 }
 
 private fun kindLabel(kind: InboxItemKind): String = when (kind) {
-    InboxItemKind.TASK -> "Task"
+    InboxItemKind.TASK_DRAFT -> "Task"
     InboxItemKind.THOUGHT -> "Thought"
     InboxItemKind.READ_LATER -> "Read Later"
     InboxItemKind.LINK -> "Link"

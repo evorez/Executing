@@ -333,8 +333,9 @@ object ReminderScheduler {
             if (hasNotifPerm && prefs.eveningInboxReviewEnabled) {
                 val inboxCount = runCatching { db.inboxDao().getAllItems().size }.getOrDefault(0)
                 if (inboxCount > 0) {
-                    val safeHour = prefs.eveningInboxReviewHour.coerceIn(0, 23)
-                    val safeMin = prefs.eveningInboxReviewMinute.coerceIn(0, 59)
+                    val safeTotalMin = prefs.eveningInboxReviewTimeMinutes.coerceIn(0, 1439)
+                    val safeHour = safeTotalMin / 60
+                    val safeMin = safeTotalMin % 60
                     var target = LocalDateTime.of(today, LocalTime.of(safeHour, safeMin))
                     if (!target.isAfter(now)) target = target.plusDays(1)
                     val triggerMs = target.withSecond(0).withNano(0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -359,7 +360,7 @@ object ReminderScheduler {
                         var plannedClass: PlannedAlarm? = null
                         for (offset in 0L..14L) {
                             val candidateDate = today.plusDays(offset)
-                            val occs = TimetableScheduleResolver.resolveForDate(candidateDate, batches, listOf(entry), overrides)
+                            val occs = TimetableScheduleResolver.occurrencesForDate(candidateDate, batches, listOf(entry), overrides)
                             val occ = occs.firstOrNull() ?: continue
                             val remindMin = (occ.startMinutes - entry.reminderOffsetMinutes.coerceIn(0, 120)).coerceIn(0, 1439)
                             val candidateDt = LocalDateTime.of(candidateDate, LocalTime.of(remindMin / 60, remindMin % 60))
@@ -889,7 +890,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     val db = ExecutingDatabase.getInstance(context)
                     val inboxSize = runCatching { db.inboxDao().getAllItems().size }.getOrDefault(0)
                     if (!settings.eveningInboxReviewEnabled || inboxSize <= 0 ||
-                        settings.lastDismissedEveningInboxDateIso == LocalDate.now().toString()
+                        settings.lastEveningReviewPromptDateIso == LocalDate.now().toString()
                     ) {
                         ReminderScheduler.rescheduleAll(context)
                         return@launch
@@ -902,7 +903,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     val entries = db.timetableDao().getAllEntries().map(fieldProtector::unprotectTimetableEntry)
                     val overrides = db.timetableDao().getAllOverrides().map(fieldProtector::unprotectTimetableOverride)
                     val targetDate = runCatching { LocalDate.parse(dateIso) }.getOrDefault(LocalDate.now())
-                    val activeOcc = TimetableScheduleResolver.resolveForDate(targetDate, batches, entries, overrides)
+                    val activeOcc = TimetableScheduleResolver.occurrencesForDate(targetDate, batches, entries, overrides)
                         .firstOrNull { it.entryId == entityId }
                     if (activeOcc == null) {
                         ReminderScheduler.rescheduleAll(context)

@@ -383,7 +383,7 @@ class ShareReceiverActivity : FragmentActivity() {
                                                                 InboxEngine.createItem(
                                                                     rawText = line,
                                                                     note = cleanNote,
-                                                                    sourceType = InboxSourceType.SHARE_INTENT,
+                                                                    sourceType = InboxSourceType.SHARE,
                                                                     explicitKind = explicitKind
                                                                 )
                                                             }
@@ -392,7 +392,7 @@ class ShareReceiverActivity : FragmentActivity() {
                                                             val item = InboxEngine.createItem(
                                                                 rawText = clean,
                                                                 note = cleanNote,
-                                                                sourceType = InboxSourceType.SHARE_INTENT,
+                                                                sourceType = InboxSourceType.SHARE,
                                                                 explicitKind = explicitKind
                                                             )
                                                             repo.saveInboxItem(item)

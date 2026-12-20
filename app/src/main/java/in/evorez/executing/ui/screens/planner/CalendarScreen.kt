@@ -547,7 +547,7 @@ fun CalendarScreen(
     var showManageTimetablesDialog by remember { mutableStateOf(false) }
 
     val dayTimetableOccurrences = remember(selectedDate, timetableBatches, timetableEntries, timetableOverrides) {
-        TimetableScheduleResolver.resolveForDate(
+        TimetableScheduleResolver.occurrencesForDate(
             date = selectedDate,
             batches = timetableBatches,
             entries = timetableEntries,
@@ -1365,7 +1365,7 @@ fun CalendarScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "CLASS TIMETABLE (${dayTimetableOccurrences.count { !it.isSkipped }})",
+                                    text = "CLASS TIMETABLE (${dayTimetableOccurrences.count { !it.isSkippedForDate }})",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textTertiary
                                 )
@@ -1417,12 +1417,12 @@ fun CalendarScreen(
                                     ) {
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = if (occ.isSkipped) "${occ.subject} · Skipped" else occ.subject,
+                                                text = if (occ.isSkippedForDate) "${occ.subject} · Skipped" else occ.subject,
                                                 style = MaterialTheme.typography.bodyMedium.copy(
                                                     fontWeight = FontWeight.Medium,
-                                                    textDecoration = if (occ.isSkipped) TextDecoration.LineThrough else null
+                                                    textDecoration = if (occ.isSkippedForDate) TextDecoration.LineThrough else null
                                                 ),
-                                                color = if (occ.isSkipped) colors.textTertiary else colors.textPrimary,
+                                                color = if (occ.isSkippedForDate) colors.textTertiary else colors.textPrimary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1437,7 +1437,7 @@ fun CalendarScreen(
                                                 color = colors.textSecondary
                                             )
                                         }
-                                        if (occ.isSkipped) {
+                                        if (occ.isSkippedForDate) {
                                             Text(
                                                 text = "Restore",
                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -1886,10 +1886,10 @@ fun CalendarScreen(
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = colors.textPrimary
                                 )
-                                Text(
+                                    Text(
                                     text = buildString {
-                                        append("From ${batch.effectiveFromDateIso}")
-                                        if (batch.effectiveUntilDateIso != null) append(" to ${batch.effectiveUntilDateIso}")
+                                        append("From ${batch.startDateIso}")
+                                        if (batch.endDateIso != null) append(" to ${batch.endDateIso}")
                                         if (batch.isPaused) append(" · Paused")
                                         if (batch.isArchived) append(" · Archived")
                                     },

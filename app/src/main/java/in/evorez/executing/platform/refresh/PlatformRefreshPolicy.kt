@@ -80,8 +80,7 @@ object PlatformRefreshPolicy {
                 previous.weeklyReviewDayOfWeek != updated.weeklyReviewDayOfWeek ||
                 previous.weeklyReviewTimeMinutes != updated.weeklyReviewTimeMinutes ||
                 previous.eveningInboxReviewEnabled != updated.eveningInboxReviewEnabled ||
-                previous.eveningInboxReviewHour != updated.eveningInboxReviewHour ||
-                previous.eveningInboxReviewMinute != updated.eveningInboxReviewMinute ||
+                previous.eveningInboxReviewTimeMinutes != updated.eveningInboxReviewTimeMinutes ||
                 previous.quietHoursEnabled != updated.quietHoursEnabled ||
                 previous.quietHoursStartMinutes != updated.quietHoursStartMinutes ||
                 previous.quietHoursEndMinutes != updated.quietHoursEndMinutes ||

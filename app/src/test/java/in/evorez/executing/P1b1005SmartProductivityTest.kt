@@ -14,7 +14,6 @@ import `in`.evorez.executing.domain.engine.FixedExecutingClock
 import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.InboxFilter
 import `in`.evorez.executing.domain.model.InboxItemKind
-import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.ui.navigation.DeepLinkValidator
@@ -62,9 +61,9 @@ class P1b1005SmartProductivityTest {
     @Test
     fun `sanitizeText strips invisible control chars and bounds length`() {
         val dirty = "Buy\u0000 milk\u0007 and\u001B eggs\n  Call mom\t"
-        val cleaned = InboxEngine.sanitizeText(dirty, maxLength = 40)
+        val cleaned = InboxEngine.sanitizeText(dirty, maxChars = 40)
         assertThat(cleaned).isEqualTo("Buy milk and eggs\n  Call mom")
-        assertThat(InboxEngine.sanitizeText("a".repeat(200), maxLength = 50).length).isEqualTo(50)
+        assertThat(InboxEngine.sanitizeText("a".repeat(200), maxChars = 50).length).isEqualTo(50)
     }
 
     @Test
@@ -81,7 +80,7 @@ class P1b1005SmartProductivityTest {
     @Test
     fun `classify detects links read later tasks and thoughts accurately`() {
         assertThat(InboxEngine.classify("https://developer.android.com/guide")).isEqualTo(InboxItemKind.READ_LATER)
-        assertThat(InboxEngine.classify("Buy groceries tomorrow")).isEqualTo(InboxItemKind.TASK)
+        assertThat(InboxEngine.classify("Buy groceries tomorrow")).isEqualTo(InboxItemKind.TASK_DRAFT)
         assertThat(InboxEngine.classify("Maybe explore Rust macros sometime")).isEqualTo(InboxItemKind.THOUGHT)
     }
 
@@ -104,16 +103,16 @@ class P1b1005SmartProductivityTest {
         val existing = listOf(
             InboxItemEntity(id = 1, content = "Submit   lab report")
         )
-        assertThat(InboxEngine.findDuplicate("submit lab report", existing)?.id).isEqualTo(1L)
-        assertThat(InboxEngine.findDuplicate("submit physics homework", existing)).isNull()
+        assertThat(InboxEngine.findDuplicate("submit lab report", existing).matchingItem?.id).isEqualTo(1L)
+        assertThat(InboxEngine.findDuplicate("submit physics homework", existing).isDuplicate).isFalse()
     }
 
     @Test
     fun `filterAndSort keeps pinned items first and applies kind and query filters`() {
         val items = listOf(
             InboxItemEntity(id = 1, content = "Unpinned older", itemKind = InboxItemKind.THOUGHT, isPinned = false, createdAtMillis = 100L),
-            InboxItemEntity(id = 2, content = "Pinned task", itemKind = InboxItemKind.TASK, isPinned = true, createdAtMillis = 50L),
-            InboxItemEntity(id = 3, content = "Article link", itemKind = InboxItemKind.READ_LATER, sourceUrl = "https://example.com", createdAtMillis = 200L)
+            InboxItemEntity(id = 2, content = "Pinned task", itemKind = InboxItemKind.TASK_DRAFT, isPinned = true, createdAtMillis = 50L),
+            InboxItemEntity(id = 3, content = "Article https://example.com", itemKind = InboxItemKind.READ_LATER, createdAtMillis = 200L)
         )
         val sortedAll = InboxEngine.filterAndSort(items, InboxFilter.ALL, "")
         assertThat(sortedAll.map { it.id }).containsExactly(2L, 3L, 1L).inOrder()
@@ -126,22 +125,79 @@ class P1b1005SmartProductivityTest {
     fun `eveningReview gating respects count enabled flag time dismissal and quiet hours`() {
         val base = AppSettings(
             eveningInboxReviewEnabled = true,
-            eveningInboxReviewHour = 20,
-            eveningInboxReviewMinute = 0,
+            eveningInboxReviewTimeMinutes = 20 * 60,
             quietHoursEnabled = true,
             quietHoursStartMinutes = 22 * 60,
             quietHoursEndMinutes = 7 * 60
         )
-        assertThat(InboxEngine.shouldPromptEveningReview(0, base, 20 * 60 + 30, "2026-12-11")).isFalse()
-        assertThat(InboxEngine.shouldPromptEveningReview(3, base, 19 * 60 + 59, "2026-12-11")).isFalse()
-        assertThat(InboxEngine.shouldPromptEveningReview(3, base, 20 * 60 + 15, "2026-12-11")).isTrue()
-        assertThat(InboxEngine.shouldPromptEveningReview(3, base, 22 * 60 + 30, "2026-12-11")).isFalse()
         assertThat(
-            InboxEngine.shouldPromptEveningReview(
-                3,
-                base.copy(lastDismissedEveningInboxDateIso = "2026-12-11"),
-                20 * 60 + 30,
-                "2026-12-11"
+            InboxEngine.shouldShowEveningReviewPrompt(
+                eveningReviewEnabled = base.eveningInboxReviewEnabled,
+                inboxCount = 0,
+                reviewTimeMinutes = base.eveningInboxReviewTimeMinutes,
+                nowMinutes = 20 * 60 + 30,
+                todayIso = "2026-12-11",
+                lastPromptedDateIso = "",
+                isFocusRunning = false,
+                quietHoursEnabled = base.quietHoursEnabled,
+                quietStartMinutes = base.quietHoursStartMinutes,
+                quietEndMinutes = base.quietHoursEndMinutes
+            )
+        ).isFalse()
+        assertThat(
+            InboxEngine.shouldShowEveningReviewPrompt(
+                eveningReviewEnabled = base.eveningInboxReviewEnabled,
+                inboxCount = 3,
+                reviewTimeMinutes = base.eveningInboxReviewTimeMinutes,
+                nowMinutes = 19 * 60 + 59,
+                todayIso = "2026-12-11",
+                lastPromptedDateIso = "",
+                isFocusRunning = false,
+                quietHoursEnabled = base.quietHoursEnabled,
+                quietStartMinutes = base.quietHoursStartMinutes,
+                quietEndMinutes = base.quietHoursEndMinutes
+            )
+        ).isFalse()
+        assertThat(
+            InboxEngine.shouldShowEveningReviewPrompt(
+                eveningReviewEnabled = base.eveningInboxReviewEnabled,
+                inboxCount = 3,
+                reviewTimeMinutes = base.eveningInboxReviewTimeMinutes,
+                nowMinutes = 20 * 60 + 15,
+                todayIso = "2026-12-11",
+                lastPromptedDateIso = "",
+                isFocusRunning = false,
+                quietHoursEnabled = base.quietHoursEnabled,
+                quietStartMinutes = base.quietHoursStartMinutes,
+                quietEndMinutes = base.quietHoursEndMinutes
+            )
+        ).isTrue()
+        assertThat(
+            InboxEngine.shouldShowEveningReviewPrompt(
+                eveningReviewEnabled = base.eveningInboxReviewEnabled,
+                inboxCount = 3,
+                reviewTimeMinutes = base.eveningInboxReviewTimeMinutes,
+                nowMinutes = 22 * 60 + 30,
+                todayIso = "2026-12-11",
+                lastPromptedDateIso = "",
+                isFocusRunning = false,
+                quietHoursEnabled = base.quietHoursEnabled,
+                quietStartMinutes = base.quietHoursStartMinutes,
+                quietEndMinutes = base.quietHoursEndMinutes
+            )
+        ).isFalse()
+        assertThat(
+            InboxEngine.shouldShowEveningReviewPrompt(
+                eveningReviewEnabled = base.eveningInboxReviewEnabled,
+                inboxCount = 3,
+                reviewTimeMinutes = base.eveningInboxReviewTimeMinutes,
+                nowMinutes = 20 * 60 + 30,
+                todayIso = "2026-12-11",
+                lastPromptedDateIso = "2026-12-11",
+                isFocusRunning = false,
+                quietHoursEnabled = base.quietHoursEnabled,
+                quietStartMinutes = base.quietHoursStartMinutes,
+                quietEndMinutes = base.quietHoursEndMinutes
             )
         ).isFalse()
     }
@@ -150,8 +206,8 @@ class P1b1005SmartProductivityTest {
 
     @Test
     fun `convertInboxItemsToTasks creates dated ONCE tasks removes inbox source and supports full Undo`() = runTest {
-        val id1 = repo.saveInboxItem(InboxItemEntity(content = "Prepare slides", itemKind = InboxItemKind.TASK))
-        val id2 = repo.saveInboxItem(InboxItemEntity(content = "Email advisor", note = "Attach PDF", itemKind = InboxItemKind.TASK))
+        val id1 = repo.saveInboxItem(InboxItemEntity(content = "Prepare slides", itemKind = InboxItemKind.TASK_DRAFT))
+        val id2 = repo.saveInboxItem(InboxItemEntity(content = "Email advisor", note = "Attach PDF", itemKind = InboxItemKind.TASK_DRAFT))
         val items = repo.getAllInboxItems()
         assertThat(items).hasSize(2)
 
