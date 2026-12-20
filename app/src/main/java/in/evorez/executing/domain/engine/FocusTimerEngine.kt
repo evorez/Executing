@@ -429,7 +429,7 @@ object FocusScheduleEngine {
             .take(3)
             .map { b -> "${formatTime12Hour(b.startMinutes)} · ${b.title}" }
         val fromHabits = habits
-            .filter { !it.isArchived && it.startTimeMinutes != null && it.durationMinutes != null }
+            .filter { !it.isArchived && it.startTimeMinutes != null && it.durationMinutes > 0 }
             .sortedBy { it.startTimeMinutes }
             .take(3)
             .map { h -> "${formatTime12Hour(h.startTimeMinutes ?: 0)} · ${h.name}" }

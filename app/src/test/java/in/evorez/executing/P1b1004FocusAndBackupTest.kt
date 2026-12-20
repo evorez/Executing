@@ -35,6 +35,7 @@ import java.io.File
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class P1b1004FocusAndBackupTest {
 
@@ -208,6 +209,9 @@ class P1b1004FocusAndBackupTest {
         assertEquals(null, inactiveAtMon12)
 
         val today = LocalDate.of(2026, 12, 11)
+        val zoneId = ZoneId.systemDefault()
+        val todayStartMs = today.atTime(10, 0).atZone(zoneId).toInstant().toEpochMilli()
+        val yesterdayStartMs = today.minusDays(1).atTime(10, 0).atZone(zoneId).toInstant().toEpochMilli()
         val sessions = listOf(
             FocusSessionEntity(
                 id = 1,
@@ -216,9 +220,10 @@ class P1b1004FocusAndBackupTest {
                 phase = FocusSessionPhase.WORK,
                 plannedSeconds = 1500,
                 elapsedSeconds = 1500,
+                startedAtMillis = todayStartMs,
+                endedAtMillis = todayStartMs + 1_500_000L,
                 completed = true,
-                label = "Architecture Spec",
-                startedAtEpochMs = 1_765_440_000_000L
+                label = "Architecture Spec"
             ),
             FocusSessionEntity(
                 id = 2,
@@ -227,15 +232,22 @@ class P1b1004FocusAndBackupTest {
                 phase = FocusSessionPhase.WORK,
                 plannedSeconds = 2700,
                 elapsedSeconds = 2700,
+                startedAtMillis = yesterdayStartMs,
+                endedAtMillis = yesterdayStartMs + 2_700_000L,
                 completed = true,
-                label = "Algorithm Study",
-                startedAtEpochMs = 1_765_353_600_000L
+                label = "Algorithm Study"
             )
         )
         val interruptions = listOf(
-            FocusInterruptionEvent(1000L, "com.instagram.android", "Shielded", proceeded = false)
+            FocusInterruptionEvent(
+                timestampMillis = todayStartMs + 60_000L,
+                packageName = "com.instagram.android",
+                appLabel = "Instagram",
+                actionTaken = "blocked",
+                note = "Shielded"
+            )
         )
-        val snapshot = FocusAnalyticsEngine.buildSnapshot(sessions, interruptions, today)
+        val snapshot = FocusAnalyticsEngine.buildSnapshot(sessions, interruptions, today, zoneId)
         assertEquals(25, snapshot.todayMinutes)
         assertEquals(70, snapshot.weekMinutes)
         assertEquals(2, snapshot.focusStreakDays)
@@ -244,8 +256,8 @@ class P1b1004FocusAndBackupTest {
         assertEquals(1, snapshot.interruptionCountWeek)
 
         val suggestions = FocusScheduleEngine.suggestFocusBlocksFromPlanner(
-            plannerBlocks = listOf(PlannerBlockEntity(id = 1, dateIso = today.toString(), title = "Deep Code", startMinutes = 540, endMinutes = 630)),
-            habits = listOf(HabitEntity(id = 1, name = "Reading", reminderEnabled = true, reminderHour = 20, reminderMinute = 0)),
+            blocks = listOf(PlannerBlockEntity(id = 1, dateIso = today.toString(), title = "Deep Code", startMinutes = 540, endMinutes = 630)),
+            habits = listOf(HabitEntity(id = 1, name = "Reading", startDateIso = today.toString(), startTimeMinutes = 20 * 60, durationMinutes = 30)),
             today = today
         )
         assertEquals(2, suggestions.size)
