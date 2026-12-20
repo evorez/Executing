@@ -591,8 +591,8 @@ class P1b1004bFocusCoordinatorBehavioralTest {
             plannedSeconds = 600,
             linkedBlockId = blockOptIn,
             label = "Opt-In",
-            nowEpochMs = nowEpoch - 600_000L,
-            nowMonoMs = nowMono - 600_000L
+            nowEpochMs = nowEpoch - 300_000L,
+            nowMonoMs = nowMono - 300_000L
         )
         FocusSessionCoordinator.finalizeSession(context, completed = true, updateLinkedHabit = false, emitCompletionAlert = false)
         assertTrue(repo.getPlannerBlock(blockOptIn)!!.isCompleted)
