@@ -132,8 +132,8 @@ fun FocusAppIconBox(
 @Composable
 fun FocusProtectionReadinessBadge(
     readiness: FocusProtectionReadiness,
-    onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val tint = when (readiness) {
