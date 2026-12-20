@@ -343,7 +343,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.Default) {
             app.pendingRestoreRecovery.await()
             reconcileSkippedTaskKeysWithLiveTasks()
-            recoverActiveFocusOnLaunch()
+            FocusSessionCoordinator.recoverOnStart(app)
             combine(
                 sharedAllHabitsFlow,
                 sharedAllLogsFlow,

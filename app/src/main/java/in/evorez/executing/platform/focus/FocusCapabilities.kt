@@ -63,6 +63,12 @@ object FocusCapabilities {
         val overlay = hasOverlayPermission(context)
         val a11y = isAccessibilityServiceEnabled(context)
         val notif = NotificationChannels.hasNotificationPermission(context)
+        val supportsA11y = runCatching {
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).resolveActivity(context.packageManager) != null
+        }.getOrDefault(true)
+        val supportsTile = runCatching {
+            context.getSystemService(StatusBarManager::class.java) != null
+        }.getOrDefault(false)
 
         val blockerStatus = when {
             a11y || usage -> FocusCapabilityStatus.ACTIVE
@@ -84,7 +90,8 @@ object FocusCapabilities {
             hasOverlayPermission = overlay,
             isAccessibilityServiceEnabled = a11y,
             hasNotificationPermission = notif,
-            supportsQuickSettingsTile = true,
+            supportsAccessibility = supportsA11y,
+            supportsQuickSettingsTile = supportsTile,
             appBlockerStatus = blockerStatus,
             intentionalOpeningStatus = intentionalStatus,
             shortFormFeedStatus = shortFormStatus,

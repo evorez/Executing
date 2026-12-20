@@ -484,7 +484,7 @@ object FocusScheduleEngine {
         .filter { isRuleActiveAt(it, now, skippedKeys) }
         .maxWithOrNull(
             compareBy<FocusScheduleRule>(
-                { it.blockerMode.ordinal },
+                { it.autoActivate },
                 { it.startMinutes },
                 { it.id }
             )

@@ -100,6 +100,7 @@ data class FocusCapabilitySnapshot(
     val hasOverlayPermission: Boolean = false,
     val isAccessibilityServiceEnabled: Boolean = false,
     val hasNotificationPermission: Boolean = false,
+    val supportsAccessibility: Boolean = true,
     val supportsQuickSettingsTile: Boolean = true,
     val appBlockerStatus: FocusCapabilityStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
     val intentionalOpeningStatus: FocusCapabilityStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
