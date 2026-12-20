@@ -678,25 +678,63 @@ fun NeonBottomNavBar(
     onSelectTab: (NeonTab) -> Unit,
     modifier: Modifier = Modifier,
     hostedInExternalPill: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = false,
+    isFocusSelected: Boolean = false,
+    onSelectFocus: () -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
     val tabs = NeonTab.entries
-    val items = remember {
-        tabs.map { tab ->
-            when (tab) {
-                NeonTab.HOME -> EditionNavItem(tab.label, ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home)
-                NeonTab.HABITS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits)
-                NeonTab.PLAN -> EditionNavItem(tab.label, ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner)
-                NeonTab.STATUS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
-                NeonTab.PROFILE -> EditionNavItem(tab.label, Icons.Outlined.Person, Icons.Outlined.Person)
+    val items = remember(showFocusTab) {
+        if (!showFocusTab) {
+            tabs.map { tab ->
+                when (tab) {
+                    NeonTab.HOME -> EditionNavItem(tab.label, ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home)
+                    NeonTab.HABITS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits)
+                    NeonTab.PLAN -> EditionNavItem(tab.label, ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner)
+                    NeonTab.STATUS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
+                    NeonTab.PROFILE -> EditionNavItem(tab.label, Icons.Outlined.Person, Icons.Outlined.Person)
+                }
             }
+        } else {
+            listOf(
+                EditionNavItem(NeonTab.HOME.label, ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home),
+                EditionNavItem(NeonTab.HABITS.label, ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+                EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
+                EditionNavItem(NeonTab.PLAN.label, ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
+                EditionNavItem(NeonTab.STATUS.label, ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
+            )
+        }
+    }
+    val selectedIndex = if (!showFocusTab) {
+        tabs.indexOf(selectedTab).coerceAtLeast(0)
+    } else if (isFocusSelected) {
+        2
+    } else {
+        when (selectedTab) {
+            NeonTab.HOME -> 0
+            NeonTab.HABITS -> 1
+            NeonTab.PLAN -> 3
+            NeonTab.STATUS -> 4
+            NeonTab.PROFILE -> 0
         }
     }
     EditionSlidingNavBar(
         items = items,
-        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
-        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        selectedIndex = selectedIndex,
+        onSelectIndex = { idx ->
+            if (!showFocusTab) {
+                onSelectTab(tabs[idx])
+            } else {
+                when (idx) {
+                    0 -> onSelectTab(NeonTab.HOME)
+                    1 -> onSelectTab(NeonTab.HABITS)
+                    2 -> onSelectFocus()
+                    3 -> onSelectTab(NeonTab.PLAN)
+                    4 -> onSelectTab(NeonTab.STATUS)
+                }
+            }
+        },
         containerColor = palette.navBg,
         containerBorderColor = palette.cardBorder,
         lensFillBrush = Brush.linearGradient(

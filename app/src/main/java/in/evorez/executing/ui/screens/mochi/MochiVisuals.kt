@@ -1779,23 +1779,59 @@ fun MochiBottomNavBar(
     currentTab: MochiTab,
     onSelectTab: (MochiTab) -> Unit,
     useExternalGlassSurface: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = false,
+    isFocusSelected: Boolean = false,
+    onSelectFocus: () -> Unit = {}
 ) {
     val palette = LocalMochiColors.current
-    val navItems = remember {
-        listOf(
-            EditionNavItem("Habits", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
-            EditionNavItem("Plan", ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
-            EditionNavItem("Status", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights),
-            EditionNavItem("Profile", Icons.Outlined.AccountCircle, Icons.Outlined.AccountCircle)
-        )
+    val navItems = remember(showFocusTab) {
+        if (!showFocusTab) {
+            listOf(
+                EditionNavItem("Habits", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+                EditionNavItem("Plan", ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
+                EditionNavItem("Status", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights),
+                EditionNavItem("Profile", Icons.Outlined.AccountCircle, Icons.Outlined.AccountCircle)
+            )
+        } else {
+            listOf(
+                EditionNavItem("Habits", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+                EditionNavItem("Plan", ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
+                EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
+                EditionNavItem("Status", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights),
+                EditionNavItem("Profile", Icons.Outlined.AccountCircle, Icons.Outlined.AccountCircle)
+            )
+        }
+    }
+
+    val selectedIndex = if (!showFocusTab) {
+        currentTab.ordinal
+    } else if (isFocusSelected) {
+        2
+    } else {
+        when (currentTab) {
+            MochiTab.HABITS -> 0
+            MochiTab.PLAN -> 1
+            MochiTab.STATUS -> 3
+            MochiTab.PROFILE -> 4
+        }
     }
 
     EditionSlidingNavBar(
         items = navItems,
-        selectedIndex = currentTab.ordinal,
+        selectedIndex = selectedIndex,
         onSelectIndex = { idx ->
-            MochiTab.entries.getOrNull(idx)?.let(onSelectTab)
+            if (!showFocusTab) {
+                MochiTab.entries.getOrNull(idx)?.let(onSelectTab)
+            } else {
+                when (idx) {
+                    0 -> onSelectTab(MochiTab.HABITS)
+                    1 -> onSelectTab(MochiTab.PLAN)
+                    2 -> onSelectFocus()
+                    3 -> onSelectTab(MochiTab.STATUS)
+                    4 -> onSelectTab(MochiTab.PROFILE)
+                }
+            }
         },
         containerColor = palette.navBg,
         containerBorderColor = palette.cardBorder,

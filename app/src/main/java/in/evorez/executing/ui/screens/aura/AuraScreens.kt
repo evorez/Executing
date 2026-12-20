@@ -129,6 +129,9 @@ import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.screens.focus.FocusControllerCallbacks
+import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
@@ -224,7 +227,8 @@ fun AuraEditionRoot(
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
     onOpenRanksAndRewards: () -> Unit = {},
-    onOpenPremiumPlans: () -> Unit = {}
+    onOpenPremiumPlans: () -> Unit = {},
+    focusCallbacks: FocusControllerCallbacks? = null
 ) {
     val resolved = ExecutingTheme.resolved
     val haptics = LocalExecutingHaptics.current
@@ -239,6 +243,7 @@ fun AuraEditionRoot(
     }
 
     var currentTab by rememberSaveable { mutableStateOf(AuraTab.TODAY) }
+    var showFocusTab by rememberSaveable { mutableStateOf(false) }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
@@ -388,8 +393,8 @@ fun AuraEditionRoot(
             litePillBackgroundColor = palette.cardBg,
             litePillBorderColor = palette.cardBorder,
             glassTintColor = Color.Transparent,
-            resetKey = currentTab,
-            floatingActionContent = if (!searchOpen && (currentTab == AuraTab.HABITS || currentTab == AuraTab.PLANNER)) {
+            resetKey = currentTab to showFocusTab,
+            floatingActionContent = if (!searchOpen && !showFocusTab && (currentTab == AuraTab.HABITS || currentTab == AuraTab.PLANNER)) {
                 {
                     AuraGradientFab(
                         onClick = {
@@ -410,14 +415,42 @@ fun AuraEditionRoot(
                     currentTab = currentTab,
                     onSelectTab = { tab ->
                         haptics.segmentSwitch()
+                        showFocusTab = false
                         currentTab = tab
                     },
                     useExternalGlassSurface = true,
-                    onInteractionChanged = onInteractionChanged
+                    onInteractionChanged = onInteractionChanged,
+                    showFocusTab = settings.focusShowInNavbar,
+                    isFocusSelected = showFocusTab,
+                    onSelectFocus = {
+                        haptics.segmentSwitch()
+                        showFocusTab = true
+                    }
                 )
             }
         ) { bottomClearance ->
             AuraWaveBackdrop {
+                if (showFocusTab && !searchOpen) {
+                    CompositionLocalProvider(LocalExecutingBottomClearance provides bottomClearance) {
+                        FocusScreen(
+                            settings = settings,
+                            habits = activeHabits,
+                            tasks = allTasks,
+                            goals = goals,
+                            sessions = focusSessions,
+                            onBack = { showFocusTab = false },
+                            onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
+                                focusCallbacks?.onStartOrResume?.invoke(m, p, sec, hId, tId, gId, lbl) ?: onOpenFocus()
+                            },
+                            onPause = { focusCallbacks?.onPause?.invoke() },
+                            onFinish = { c, u -> focusCallbacks?.onFinish?.invoke(c, u, false) },
+                            onCancel = { focusCallbacks?.onCancel?.invoke() },
+                            onUpdateSettings = onUpdateSettings,
+                            showBackButton = false,
+                            focusCallbacks = focusCallbacks
+                        )
+                    }
+                } else {
                 Column(modifier = Modifier.fillMaxSize().executingTopSafePadding()) {
                     AuraTopBrandBar(
                         showAvatar = currentTab == AuraTab.TODAY,
@@ -554,6 +587,7 @@ fun AuraEditionRoot(
                             )
                         }
                     }
+                }
                 }
             }
         }

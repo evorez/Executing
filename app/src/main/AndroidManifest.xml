@@ -24,8 +24,17 @@
     <!-- Haptic feedback support across Android devices -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
-    <!-- Android 11+ package visibility for zero-permission photo & document pickers -->
+    <!-- Optional Digital Wellbeing permission granted explicitly by user for Focus app blocker -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Android 11+ package visibility for zero-permission photo & document pickers + launchable Focus blocker picker -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
         <intent>
             <action android:name="android.provider.action.PICK_IMAGES" />
         </intent>
@@ -63,7 +72,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Focus Mode Foreground Service -->
+        <!-- Focus Mode Foreground Service, Shield, Quick Settings Tile, and Optional Accessibility Guard -->
         <service
             android:name=".platform.focus.FocusForegroundService"
             android:exported="false"
@@ -71,6 +80,37 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-initiated distraction-free focus countdown and stopwatch timer" />
+        </service>
+
+        <activity
+            android:name=".platform.focus.FocusShieldActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Executing" />
+
+        <service
+            android:name=".platform.focus.FocusTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_executing"
+            android:label="@string/focus_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".platform.focus.FocusAccessibilityGuardService"
+            android:exported="true"
+            android:label="EXECUTING Focus Guard"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/focus_accessibility_config" />
         </service>
 
         <!-- Full-screen Task Alarm Service & Activity -->

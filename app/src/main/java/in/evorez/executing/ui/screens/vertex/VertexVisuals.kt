@@ -801,17 +801,54 @@ fun VertexBottomNavBar(
     onSelectTab: (VertexTab) -> Unit,
     modifier: Modifier = Modifier,
     hostedInExternalPill: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = false,
+    isFocusSelected: Boolean = false,
+    onSelectFocus: () -> Unit = {}
 ) {
     val palette = LocalVertexColors.current
     val tabs = VertexTab.entries
-    val items = remember(tabs) {
-        tabs.map { EditionNavItem(it.label, it.unselectedIcon, it.unselectedIcon) }
+    val items = remember(tabs, showFocusTab) {
+        if (!showFocusTab) {
+            tabs.map { EditionNavItem(it.label, it.unselectedIcon, it.unselectedIcon) }
+        } else {
+            listOf(
+                EditionNavItem(VertexTab.HOME.label, VertexTab.HOME.unselectedIcon, VertexTab.HOME.unselectedIcon),
+                EditionNavItem(VertexTab.CALENDAR.label, VertexTab.CALENDAR.unselectedIcon, VertexTab.CALENDAR.unselectedIcon),
+                EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
+                EditionNavItem(VertexTab.STATS.label, VertexTab.STATS.unselectedIcon, VertexTab.STATS.unselectedIcon),
+                EditionNavItem(VertexTab.SETTINGS.label, VertexTab.SETTINGS.unselectedIcon, VertexTab.SETTINGS.unselectedIcon)
+            )
+        }
+    }
+    val selectedIndex = if (!showFocusTab) {
+        tabs.indexOf(selectedTab).coerceAtLeast(0)
+    } else if (isFocusSelected) {
+        2
+    } else {
+        when (selectedTab) {
+            VertexTab.HOME -> 0
+            VertexTab.CALENDAR -> 1
+            VertexTab.STATS -> 3
+            VertexTab.SETTINGS -> 4
+        }
     }
     EditionSlidingNavBar(
         items = items,
-        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
-        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        selectedIndex = selectedIndex,
+        onSelectIndex = { idx ->
+            if (!showFocusTab) {
+                onSelectTab(tabs[idx])
+            } else {
+                when (idx) {
+                    0 -> onSelectTab(VertexTab.HOME)
+                    1 -> onSelectTab(VertexTab.CALENDAR)
+                    2 -> onSelectFocus()
+                    3 -> onSelectTab(VertexTab.STATS)
+                    4 -> onSelectTab(VertexTab.SETTINGS)
+                }
+            }
+        },
         containerColor = palette.navBg,
         containerBorderColor = palette.cardBorder,
         lensFillBrush = SolidColor(palette.accent.copy(alpha = 0.16f)),

@@ -645,6 +645,7 @@ object BackupManager {
                 celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
                 featuredBadgeRankId = validRestoredFeaturedId,
                 maxAuraEnabled = if (hasRestoredMaxAura) body.settings.maxAuraEnabled else true,
+                activeFocusElapsedRealtimeMs = 0L,
                 cloudSyncEnabled = false,
                 cloudSyncUri = "",
                 lastCloudSyncAtMillis = 0L,

@@ -661,17 +661,54 @@ fun AuraBottomNavBar(
     currentTab: AuraTab,
     onSelectTab: (AuraTab) -> Unit,
     useExternalGlassSurface: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = false,
+    isFocusSelected: Boolean = false,
+    onSelectFocus: () -> Unit = {}
 ) {
     val palette = LocalAuraColors.current
     val tabs = AuraTab.entries
-    val items = remember(tabs) {
-        tabs.map { EditionNavItem(it.label, it.icon, it.icon) }
+    val items = remember(tabs, showFocusTab) {
+        if (!showFocusTab) {
+            tabs.map { EditionNavItem(it.label, it.icon, it.icon) }
+        } else {
+            listOf(
+                EditionNavItem(AuraTab.TODAY.label, AuraTab.TODAY.icon, AuraTab.TODAY.icon),
+                EditionNavItem(AuraTab.HABITS.label, AuraTab.HABITS.icon, AuraTab.HABITS.icon),
+                EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
+                EditionNavItem(AuraTab.PLANNER.label, AuraTab.PLANNER.icon, AuraTab.PLANNER.icon),
+                EditionNavItem(AuraTab.INSIGHTS.label, AuraTab.INSIGHTS.icon, AuraTab.INSIGHTS.icon)
+            )
+        }
+    }
+    val selectedIndex = if (!showFocusTab) {
+        tabs.indexOf(currentTab).coerceAtLeast(0)
+    } else if (isFocusSelected) {
+        2
+    } else {
+        when (currentTab) {
+            AuraTab.TODAY -> 0
+            AuraTab.HABITS -> 1
+            AuraTab.PLANNER -> 3
+            AuraTab.INSIGHTS -> 4
+        }
     }
     EditionSlidingNavBar(
         items = items,
-        selectedIndex = tabs.indexOf(currentTab).coerceAtLeast(0),
-        onSelectIndex = { idx -> tabs.getOrNull(idx)?.let(onSelectTab) },
+        selectedIndex = selectedIndex,
+        onSelectIndex = { idx ->
+            if (!showFocusTab) {
+                tabs.getOrNull(idx)?.let(onSelectTab)
+            } else {
+                when (idx) {
+                    0 -> onSelectTab(AuraTab.TODAY)
+                    1 -> onSelectTab(AuraTab.HABITS)
+                    2 -> onSelectFocus()
+                    3 -> onSelectTab(AuraTab.PLANNER)
+                    4 -> onSelectTab(AuraTab.INSIGHTS)
+                }
+            }
+        },
         containerColor = if (useExternalGlassSurface) Color.Transparent else palette.navBg,
         containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBorder,
         lensFillBrush = Brush.verticalGradient(

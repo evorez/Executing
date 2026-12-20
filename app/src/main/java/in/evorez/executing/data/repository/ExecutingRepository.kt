@@ -936,6 +936,8 @@ class ExecutingRepository(
         }
     }
 
+    suspend fun getTask(id: Long): TaskEntity? = taskDao.getTask(id)?.let { fieldProtector.unprotectTask(it) }
+
     suspend fun toggleTaskGuarded(
         task: TaskEntity,
         highestObservedDate: LocalDate? = null

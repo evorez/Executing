@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -75,7 +76,8 @@ fun SettingsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenRanksAndRewards: () -> Unit = {},
     onOpenPremiumPlans: () -> Unit = {},
-    onOpenHomescreenWidgets: () -> Unit = {}
+    onOpenHomescreenWidgets: () -> Unit = {},
+    onOpenFocus: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -298,6 +300,60 @@ fun SettingsScreen(
                         haptics.buttonPress()
                         onUpdateSettings { it.copy(focusSoundEnabled = v) }
                     }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Show Focus Tab in Navbar",
+                        checked = settings.focusShowInNavbar
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(focusShowInNavbar = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    var dailyGoalDraft by remember(settings.focusDailyGoalMinutes) {
+                        mutableFloatStateOf(settings.focusDailyGoalMinutes.toFloat())
+                    }
+                    SliderRowHeader("Daily Focus Target", "${dailyGoalDraft.roundToInt()} min")
+                    Slider(
+                        value = dailyGoalDraft,
+                        onValueChange = { v ->
+                            if (v.roundToInt() != dailyGoalDraft.roundToInt()) {
+                                haptics.sliderDetent()
+                            }
+                            dailyGoalDraft = v
+                        },
+                        onValueChangeFinished = {
+                            onUpdateSettings { it.copy(focusDailyGoalMinutes = dailyGoalDraft.roundToInt()) }
+                        },
+                        valueRange = 30f..240f,
+                        steps = 6,
+                        modifier = Modifier.height(34.dp)
+                    )
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Hide Focus Target on Lockscreen",
+                        checked = settings.focusHideDetailsOnLockscreen
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(focusHideDetailsOnLockscreen = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Experimental Short-Form Feed Guard",
+                        checked = settings.focusShortFormGuardEnabled
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(focusShortFormGuardEnabled = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Timer,
+                        title = "Focus & Distraction Shield",
+                        value = if (settings.activeFocusRunning) "Active" else "Open",
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenFocus()
+                        }
+                    )
                     ExecutingHairlineDivider()
                     SettingsSwitchRow(
                         title = "Haptics",

@@ -138,6 +138,9 @@ import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.screens.focus.FocusControllerCallbacks
+import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
@@ -234,7 +237,8 @@ fun NeonEditionRoot(
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
     onOpenRanksAndRewards: () -> Unit = {},
-    onOpenPremiumPlans: () -> Unit = {}
+    onOpenPremiumPlans: () -> Unit = {},
+    focusCallbacks: FocusControllerCallbacks? = null
 ) {
     val resolved = ExecutingTheme.resolved
     val palette = remember(resolved.isDark, resolved.editionAccentId, resolved.accentIntensity) {
@@ -247,6 +251,7 @@ fun NeonEditionRoot(
         neonColorsFor(isDark = resolved.isDark, accentOverride = accentOverride)
     }
     var selectedTab by rememberSaveable { mutableStateOf(NeonTab.HOME) }
+    var showFocusTab by rememberSaveable { mutableStateOf(false) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
     var widgetEditMode by rememberSaveable { mutableStateOf(false) }
@@ -337,18 +342,20 @@ fun NeonEditionRoot(
     }
 
     val activeWidgetSession = LocalUniversalWidgetSession.current
-    BackHandler(enabled = activeWidgetSession?.isEditing != true && (showCreateHabit || selectedTab != NeonTab.HOME)) {
+    BackHandler(enabled = activeWidgetSession?.isEditing != true && (showCreateHabit || showFocusTab || selectedTab != NeonTab.HOME)) {
         if (showCreateHabit) {
             showCreateHabit = false
             editingHabitId = null
+        } else if (showFocusTab) {
+            showFocusTab = false
         } else {
             selectedTab = NeonTab.HOME
         }
     }
 
     val currentSettings = ExecutingTheme.settings
-    val effectiveNeonSettings = remember(currentSettings, selectedTab, showCreateHabit) {
-        if (selectedTab == NeonTab.HOME && !showCreateHabit) {
+    val effectiveNeonSettings = remember(currentSettings, selectedTab, showCreateHabit, showFocusTab) {
+        if (selectedTab == NeonTab.HOME && !showCreateHabit && !showFocusTab) {
             currentSettings.copy(autoHideNavOnScroll = false)
         } else {
             currentSettings
@@ -364,17 +371,25 @@ fun NeonEditionRoot(
             litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
             litePillBorderColor = palette.cardBorder,
             glassTintColor = palette.navBg.copy(alpha = if (palette.isDark) 0.46f else 0.54f),
-            resetKey = selectedTab to showCreateHabit,
+            resetKey = Triple(selectedTab, showCreateHabit, showFocusTab),
             navBarContent = { onInteractionChanged ->
                 NeonBottomNavBar(
                     selectedTab = selectedTab,
                     onSelectTab = { tab ->
                         showCreateHabit = false
+                        showFocusTab = false
                         editingHabitId = null
                         selectedTab = tab
                     },
                     hostedInExternalPill = true,
-                    onInteractionChanged = onInteractionChanged
+                    onInteractionChanged = onInteractionChanged,
+                    showFocusTab = settings.focusShowInNavbar,
+                    isFocusSelected = showFocusTab,
+                    onSelectFocus = {
+                        showCreateHabit = false
+                        editingHabitId = null
+                        showFocusTab = true
+                    }
                 )
             }
         ) { bottomClearance ->
@@ -385,6 +400,27 @@ fun NeonEditionRoot(
             ) {
                 NeonBackdropCanvas()
 
+                if (showFocusTab && !showCreateHabit) {
+                    CompositionLocalProvider(LocalExecutingBottomClearance provides bottomClearance) {
+                        FocusScreen(
+                            settings = settings,
+                            habits = activeHabits,
+                            tasks = allTasks,
+                            goals = goals,
+                            sessions = focusSessions,
+                            onBack = { showFocusTab = false },
+                            onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
+                                focusCallbacks?.onStartOrResume?.invoke(m, p, sec, hId, tId, gId, lbl) ?: onOpenFocus()
+                            },
+                            onPause = { focusCallbacks?.onPause?.invoke() },
+                            onFinish = { c, u -> focusCallbacks?.onFinish?.invoke(c, u, false) },
+                            onCancel = { focusCallbacks?.onCancel?.invoke() },
+                            onUpdateSettings = onUpdateSettings,
+                            showBackButton = false,
+                            focusCallbacks = focusCallbacks
+                        )
+                    }
+                } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (!showCreateHabit && (selectedTab == NeonTab.HOME || selectedTab == NeonTab.HABITS)) {
                         NeonTopBrandBar(
@@ -571,6 +607,7 @@ fun NeonEditionRoot(
                                 )
                             }
                         }
+                    }
                     }
                 }
             }

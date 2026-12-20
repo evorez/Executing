@@ -138,6 +138,7 @@ import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetEditSession
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetSessionOverlay
+import `in`.evorez.executing.ui.screens.focus.FocusControllerCallbacks
 import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.screens.habits.HabitDetailScreen
 import `in`.evorez.executing.ui.screens.habits.RoutinesScreen
@@ -473,9 +474,10 @@ fun ExecutingAppShell(
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
     val usesUnifiedShell = settings.appEdition == AppEdition.CLASSIC
     val showBottomBar = settings.onboardingCompleted &&
-        currentRoute in primaryTabRoutes &&
-        usesUnifiedShell
+        usesUnifiedShell &&
+        (currentRoute in primaryTabRoutes || (currentRoute == Routes.FOCUS && settings.focusShowInNavbar))
     val selectedTab = PrimaryTab.entries.firstOrNull { it.route == currentRoute } ?: PrimaryTab.HOME
+    val isFocusRoute = currentRoute == Routes.FOCUS
 
     LaunchedEffect(settings.appEdition, currentRoute) {
         if (!usesUnifiedShell &&
@@ -531,7 +533,10 @@ fun ExecutingAppShell(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+            if (event == Lifecycle.Event.ON_START) {
+                viewModel.refreshCurrentDate()
+                viewModel.recoverActiveFocusOnLaunch()
+            } else if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshCurrentDate()
             }
         }
@@ -570,6 +575,7 @@ fun ExecutingAppShell(
     val isNavVisibleState = rememberUpdatedState(isNavVisible)
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
     val selectedTabState = rememberUpdatedState(selectedTab)
+    val isFocusRouteState = rememberUpdatedState(isFocusRoute)
     val colorsState = rememberUpdatedState(colors)
     val resolvedState = rememberUpdatedState(resolved)
 
@@ -1020,8 +1026,35 @@ fun ExecutingAppShell(
                                     .background(liveColors.background)
                                     .nestedScroll(navScrollConnection)
                             ) {
+                                val sharedFocusCallbacks = remember(viewModel, liveAllBlocks, ctx) {
+                                    FocusControllerCallbacks(
+                                        plannerBlocks = liveAllBlocks,
+                                        onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
+                                            viewModel.startOrResumeFocus(m, p, sec, hId, tId, gId, lbl)
+                                        },
+                                        onPause = { viewModel.pauseFocus() },
+                                        onFinish = { completed, updateHabit, completeTask ->
+                                            viewModel.finishFocusSession(completed, updateHabit, completeTask)
+                                        },
+                                        onCancel = { viewModel.cancelFocusSession() },
+                                        onExtendFocus = { mins -> viewModel.extendActiveFocusMinutes(mins) },
+                                        onSkipBreak = { viewModel.skipActiveFocusBreak() },
+                                        onSelectProfile = { profile -> viewModel.selectFocusProfile(profile) },
+                                        onSaveProfile = { profile -> viewModel.saveFocusProfile(profile) },
+                                        onDeleteProfile = { id -> viewModel.deleteFocusProfile(id) },
+                                        onSaveSchedule = { rule -> viewModel.saveFocusSchedule(rule) },
+                                        onDeleteSchedule = { id -> viewModel.deleteFocusSchedule(id) },
+                                        onSetAmbientSound = { sound, vol -> viewModel.setFocusAmbientSound(sound, vol) },
+                                        onShowToast = { msg ->
+                                            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                }
+
                                 fun isTabSwitch(from: String?, to: String?): Boolean =
-                                    from != null && to != null && from in primaryTabRoutes && to in primaryTabRoutes
+                                    from != null && to != null &&
+                                        (from in primaryTabRoutes || from == Routes.FOCUS) &&
+                                        (to in primaryTabRoutes || to == Routes.FOCUS)
 
                                 fun isOnboardingFlow(from: String?, to: String?): Boolean =
                                     from == Routes.ONBOARDING || to == Routes.ONBOARDING
@@ -1178,7 +1211,9 @@ fun ExecutingAppShell(
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
                                                 onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
+                                                focusSessions = liveFocusSessions,
+                                                focusCallbacks = sharedFocusCallbacks
                                             )
 
                                             AppEdition.NEON -> NeonEditionRoot(
@@ -1219,7 +1254,8 @@ fun ExecutingAppShell(
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
                                                 onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
+                                                focusCallbacks = sharedFocusCallbacks
                                             )
 
                                             AppEdition.LUMINA -> LuminaEditionRoot(
@@ -1260,7 +1296,8 @@ fun ExecutingAppShell(
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
                                                 onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
+                                                focusCallbacks = sharedFocusCallbacks
                                             )
 
                                             AppEdition.MOCHI -> MochiEditionRoot(
@@ -1304,7 +1341,8 @@ fun ExecutingAppShell(
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
                                                 onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
+                                                focusCallbacks = sharedFocusCallbacks
                                             )
 
                                             AppEdition.AURA -> AuraEditionRoot(
@@ -1342,7 +1380,8 @@ fun ExecutingAppShell(
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
                                                 onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
+                                                focusCallbacks = sharedFocusCallbacks
                                             )
 
                                             AppEdition.CLASSIC -> HomeScreen(
@@ -1640,7 +1679,11 @@ fun ExecutingAppShell(
                                             onAddMilestone = { id, title -> viewModel.addMilestone(id, title) },
                                             onToggleMilestone = { viewModel.toggleMilestone(it) },
                                             onDeleteMilestone = { viewModel.deleteMilestone(it) },
-                                            onDeleteGoal = { viewModel.deleteGoal(it) }
+                                            onDeleteGoal = { viewModel.deleteGoal(it) },
+                                            onStartFocus = {
+                                                viewModel.prepareFocusForGoal(goalId)
+                                                navController.navigate(Routes.FOCUS)
+                                            }
                                         )
                                     }
                                 }
@@ -1693,7 +1736,9 @@ fun ExecutingAppShell(
                                             onPause = { viewModel.pauseFocus() },
                                             onFinish = { completed, updateHabit -> viewModel.finishFocusSession(completed, updateHabit) },
                                             onCancel = { viewModel.cancelFocusSession() },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
+                                            onUpdateSettings = { viewModel.updateSettings(it) },
+                                            showBackButton = !(liveSettings.appEdition == AppEdition.CLASSIC && liveSettings.focusShowInNavbar),
+                                            focusCallbacks = sharedFocusCallbacks
                                         )
                                     }
                                 }
@@ -1802,7 +1847,8 @@ fun ExecutingAppShell(
                                             onUpdateSettings = { viewModel.updateSettings(it) },
                                             onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
                                             onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
-                                            onOpenHomescreenWidgets = { navController.navigate(Routes.HOMESCREEN_WIDGETS) }
+                                            onOpenHomescreenWidgets = { navController.navigate(Routes.HOMESCREEN_WIDGETS) },
+                                            onOpenFocus = { navController.navigate(Routes.FOCUS) }
                                         )
                                     }
                                 }
@@ -2095,7 +2141,18 @@ fun ExecutingAppShell(
                         selectedTab = selectedTabState.value,
                         onSelectTab = { navigateToPrimaryTab(it) },
                         useExternalGlassSurface = true,
-                        onInteractionChanged = { interacting -> isNavInteracting = interacting }
+                        onInteractionChanged = { interacting -> isNavInteracting = interacting },
+                        showFocusTab = settingsState.value.focusShowInNavbar,
+                        isFocusSelected = isFocusRouteState.value,
+                        onSelectFocus = {
+                            isNavVisible = true
+                            scrollAccum.floatValue = 0f
+                            navController.navigate(Routes.FOCUS) {
+                                popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
                     )
                 }
             }

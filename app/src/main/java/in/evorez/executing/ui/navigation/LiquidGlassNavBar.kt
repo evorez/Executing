@@ -235,6 +235,31 @@ object ExecutingNavbarIcons {
             }
         }.build()
     }
+
+    val Focus: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "NavbarFocus",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2.0f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(12f, 4.0f)
+                arcTo(8.0f, 8.0f, 0f, true, false, 12f, 20.0f)
+                arcTo(8.0f, 8.0f, 0f, true, false, 12f, 4.0f)
+                moveTo(12f, 8.8f)
+                arcTo(3.2f, 3.2f, 0f, true, false, 12f, 15.2f)
+                arcTo(3.2f, 3.2f, 0f, true, false, 12f, 8.8f)
+            }
+        }.build()
+    }
 }
 
 /**
@@ -248,21 +273,43 @@ fun ExecutingBottomNavBar(
     onSelectTab: (PrimaryTab) -> Unit,
     modifier: Modifier = Modifier,
     useExternalGlassSurface: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = false,
+    isFocusSelected: Boolean = false,
+    onSelectFocus: () -> Unit = {}
 ) {
     val settings = ExecutingTheme.settings
     val colors = ExecutingTheme.colors
     val tabs = PrimaryTab.entries
-    val items = remember(tabs) {
-        tabs.map { tab ->
-            EditionNavItem(
-                label = tab.label,
-                selectedIcon = tab.unselectedIcon,
-                unselectedIcon = tab.unselectedIcon
+    val items = remember(tabs, showFocusTab) {
+        if (!showFocusTab) {
+            tabs.map { tab ->
+                EditionNavItem(
+                    label = tab.label,
+                    selectedIcon = tab.unselectedIcon,
+                    unselectedIcon = tab.unselectedIcon
+                )
+            }
+        } else {
+            listOf(
+                EditionNavItem(PrimaryTab.HOME.label, PrimaryTab.HOME.unselectedIcon, PrimaryTab.HOME.unselectedIcon),
+                EditionNavItem(PrimaryTab.TASKS.label, PrimaryTab.TASKS.unselectedIcon, PrimaryTab.TASKS.unselectedIcon),
+                EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
+                EditionNavItem(PrimaryTab.STATS.label, PrimaryTab.STATS.unselectedIcon, PrimaryTab.STATS.unselectedIcon)
             )
         }
     }
-    val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+    val selectedIndex = if (!showFocusTab) {
+        tabs.indexOf(selectedTab).coerceAtLeast(0)
+    } else if (isFocusSelected) {
+        2
+    } else {
+        when (selectedTab) {
+            PrimaryTab.HOME -> 0
+            PrimaryTab.TASKS -> 1
+            PrimaryTab.STATS -> 3
+        }
+    }
     val inactiveColor = if (colors.isDark) Color(0xFFB5BAC7) else Color(0xFF2D323C)
     val capsuleShape = RoundedCornerShape(ExecutingRadii.pill)
     val navHeight = EditionNavbarLayout.pillHeightDp(settings.showNavLabels).dp
@@ -271,7 +318,18 @@ fun ExecutingBottomNavBar(
         SharedLiquidGlassPillEngine(
             items = items,
             selectedIndex = selectedIndex,
-            onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+            onSelectIndex = { idx ->
+                if (!showFocusTab) {
+                    onSelectTab(tabs[idx])
+                } else {
+                    when (idx) {
+                        0 -> onSelectTab(PrimaryTab.HOME)
+                        1 -> onSelectTab(PrimaryTab.TASKS)
+                        2 -> onSelectFocus()
+                        3 -> onSelectTab(PrimaryTab.STATS)
+                    }
+                }
+            },
             accentColor = colors.accent,
             activeContentColor = colors.accent,
             inactiveContentColor = inactiveColor,

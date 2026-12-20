@@ -146,6 +146,9 @@ import `in`.evorez.executing.domain.model.HapticIntensity
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.screens.focus.FocusControllerCallbacks
+import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
@@ -236,7 +239,8 @@ fun MochiEditionRoot(
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
     onOpenRanksAndRewards: () -> Unit = {},
-    onOpenPremiumPlans: () -> Unit = {}
+    onOpenPremiumPlans: () -> Unit = {},
+    focusCallbacks: FocusControllerCallbacks? = null
 ) {
     val resolved = ExecutingTheme.resolved
     val isDark = resolved.isDark
@@ -362,7 +366,7 @@ fun MochiEditionRoot(
         }
     }
 
-    val showBottomNav = !showCreateHabit && !showFocusScreen
+    val showBottomNav = !showCreateHabit && (!showFocusScreen || settings.focusShowInNavbar)
 
     val activeWidgetSession = LocalUniversalWidgetSession.current
     BackHandler(enabled = activeWidgetSession?.isEditing != true && (showCreateHabit || showFocusScreen || widgetEditMode || currentTab != MochiTab.HABITS)) {
@@ -409,7 +413,15 @@ fun MochiEditionRoot(
                         currentTab = tab
                     },
                     useExternalGlassSurface = true,
-                    onInteractionChanged = onInteractionChanged
+                    onInteractionChanged = onInteractionChanged,
+                    showFocusTab = settings.focusShowInNavbar,
+                    isFocusSelected = showFocusScreen,
+                    onSelectFocus = {
+                        widgetEditMode = false
+                        showCreateHabit = false
+                        editingHabitId = null
+                        showFocusScreen = true
+                    }
                 )
             }
         ) { bottomClearance ->
@@ -480,47 +492,23 @@ fun MochiEditionRoot(
                                 }
                             )
                         } else if (showFocusScreen) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .executingTopSafePadding()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    MochiClayCard(
-                                        cornerRadius = 14.dp,
-                                        padding = PaddingValues(0.dp),
-                                        onClick = { showFocusScreen = false },
-                                        modifier = Modifier.size(38.dp)
-                                    ) {
-                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                                contentDescription = "Back",
-                                                tint = palette.inkPrimary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = "Focus",
-                                        style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = palette.inkPrimary
-                                    )
-                                }
-                                MochiFocusTab(
+                            CompositionLocalProvider(LocalExecutingBottomClearance provides bottomClearance) {
+                                FocusScreen(
                                     settings = settings,
-                                    activeHabits = activeHabits,
-                                    focusSessions = focusSessions,
-                                    onStartOrResumeFocus = onStartOrResumeFocus,
-                                    onPauseFocus = onPauseFocus,
-                                    onFinishFocus = onFinishFocus,
-                                    onCancelFocus = onCancelFocus
+                                    habits = activeHabits,
+                                    tasks = allTasks,
+                                    goals = goals,
+                                    sessions = focusSessions,
+                                    onBack = { showFocusScreen = false },
+                                    onStartOrResume = { m, p, sec, hId, _, _, lbl ->
+                                        onStartOrResumeFocus(m, p, sec, hId, lbl)
+                                    },
+                                    onPause = onPauseFocus,
+                                    onFinish = onFinishFocus,
+                                    onCancel = onCancelFocus,
+                                    onUpdateSettings = onUpdateSettings,
+                                    showBackButton = !settings.focusShowInNavbar,
+                                    focusCallbacks = focusCallbacks
                                 )
                             }
                         } else {
@@ -2498,252 +2486,6 @@ private fun MochiStatusTab(
                         height = 44.dp,
                         modifier = Modifier.weight(1f)
                     )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MochiFocusTab(
-    settings: AppSettings,
-    activeHabits: List<HabitEntity>,
-    focusSessions: List<FocusSessionEntity>,
-    onStartOrResumeFocus: (FocusModeType, FocusSessionPhase, Int, Long?, String) -> Unit,
-    onPauseFocus: () -> Unit,
-    onFinishFocus: (Boolean, Boolean) -> Unit,
-    onCancelFocus: () -> Unit
-) {
-    val palette = LocalMochiColors.current
-    val haptics = LocalExecutingHaptics.current
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var autoFinishSentForEpoch by remember(settings.activeFocusStartEpochMs) { mutableStateOf(false) }
-    LaunchedEffect(settings.activeFocusRunning, settings.activeFocusStartEpochMs) {
-        while (settings.activeFocusRunning) {
-            nowMs = System.currentTimeMillis()
-            val elapsed = FocusTimerEngine.computeElapsedMillis(
-                isRunning = true,
-                startEpochMs = settings.activeFocusStartEpochMs,
-                accumulatedMs = settings.activeFocusAccumulatedMs,
-                nowEpochMs = nowMs
-            )
-            if (FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, settings.activeFocusPlannedSeconds, elapsed)) {
-                if (!autoFinishSentForEpoch) {
-                    autoFinishSentForEpoch = true
-                    haptics.saveSuccess()
-                    onFinishFocus(true, true)
-                }
-                break
-            }
-            delay(250L)
-        }
-    }
-
-    var selectedPresetMin by rememberSaveable { mutableIntStateOf(settings.defaultPomodoroWorkMin.coerceIn(5, 120)) }
-    var linkedHabitId by rememberSaveable(settings.activeFocusLinkedHabitId) {
-        mutableStateOf(settings.activeFocusLinkedHabitId.takeIf { it > 0L })
-    }
-
-    val isRunning = settings.activeFocusRunning
-    val plannedSeconds = if (isRunning || settings.activeFocusAccumulatedMs > 0L) {
-        settings.activeFocusPlannedSeconds.coerceAtLeast(60)
-    } else {
-        selectedPresetMin * 60
-    }
-    val elapsedMs = FocusTimerEngine.computeElapsedMillis(
-        isRunning = isRunning,
-        startEpochMs = settings.activeFocusStartEpochMs,
-        accumulatedMs = settings.activeFocusAccumulatedMs,
-        nowEpochMs = nowMs
-    )
-    val remainingSec = FocusTimerEngine.computeRemainingSeconds(
-        mode = FocusModeType.POMODORO,
-        plannedSeconds = plannedSeconds,
-        elapsedMillis = elapsedMs
-    )
-    val progress = (1f - (remainingSec.toFloat() / plannedSeconds.toFloat())).coerceIn(0f, 1f)
-    val today = rememberCurrentLocalDate()
-    val todayIso = remember(today) { today.toString() }
-    val todayFocusMin = remember(focusSessions, today) {
-        ExecutionStatsCalculator.summarizeFocus(focusSessions, today, today).totalMinutes
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item(key = "mochi_focus_presets") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(15, 25, 45, 60).forEach { mins ->
-                    val sel = selectedPresetMin == mins && !isRunning && settings.activeFocusAccumulatedMs == 0L
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (sel) palette.purpleBottom else palette.clayElevated,
-                        border = BorderStroke(1.dp, if (sel) Color.White.copy(alpha = 0.25f) else palette.divider),
-                        shadowElevation = 0.dp,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clickable(enabled = !isRunning && settings.activeFocusAccumulatedMs == 0L) {
-                                haptics.segmentSwitch()
-                                selectedPresetMin = mins
-                            }
-                    ) {
-                        Text(
-                            text = "${mins}m",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (sel) Color.White else palette.inkPrimary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 10.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        item(key = "mochi_focus_ring") {
-            MochiClayCard(
-                cornerRadius = 28.dp,
-                padding = PaddingValues(24.dp)
-            ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.size(196.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val stroke = 16.dp.toPx()
-                            val inset = stroke / 2f + 4.dp.toPx()
-                            val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
-                            val tl = Offset(inset, inset)
-                            drawArc(
-                                color = palette.clayWell,
-                                startAngle = -90f,
-                                sweepAngle = 360f,
-                                useCenter = false,
-                                topLeft = tl,
-                                size = arcSize,
-                                style = Stroke(width = stroke, cap = StrokeCap.Round)
-                            )
-                            val sweep = 360f * (if (isRunning || settings.activeFocusAccumulatedMs > 0L) progress else 0f)
-                            drawArc(
-                                brush = Brush.sweepGradient(listOf(palette.purpleTop, palette.purpleBottom, palette.purpleTop)),
-                                startAngle = -90f,
-                                sweepAngle = sweep,
-                                useCenter = false,
-                                topLeft = tl,
-                                size = arcSize,
-                                style = Stroke(width = stroke, cap = StrokeCap.Round)
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = FocusTimerEngine.formatMmSs(remainingSec),
-                                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold),
-                                color = palette.inkPrimary
-                            )
-                            Text(
-                                text = if (isRunning) "Focusing now" else if (settings.activeFocusAccumulatedMs > 0L) "Paused" else "Ready",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.inkSecondary
-                            )
-                        }
-                    }
-
-                    MochiClayButton(
-                        text = if (isRunning) "Pause" else if (settings.activeFocusAccumulatedMs > 0L) "Resume" else "Start Focus",
-                        onClick = {
-                            if (isRunning) {
-                                onPauseFocus()
-                            } else {
-                                val linkedName = activeHabits.firstOrNull { it.id == linkedHabitId }?.name ?: "Focus"
-                                onStartOrResumeFocus(
-                                    FocusModeType.POMODORO,
-                                    FocusSessionPhase.WORK,
-                                    plannedSeconds,
-                                    linkedHabitId,
-                                    linkedName
-                                )
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (isRunning || settings.activeFocusAccumulatedMs > 0L) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            MochiClayButton(
-                                text = "Finish",
-                                secondary = true,
-                                height = 44.dp,
-                                modifier = Modifier.weight(1f),
-                                onClick = { onFinishFocus(true, true) }
-                            )
-                            MochiClayButton(
-                                text = "Reset",
-                                secondary = true,
-                                height = 44.dp,
-                                modifier = Modifier.weight(1f),
-                                onClick = onCancelFocus
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (activeHabits.isNotEmpty()) {
-            item(key = "mochi_focus_link") {
-                MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(16.dp)) {
-                    Text("Link Habit", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        activeHabits.take(6).forEach { h ->
-                            val sel = linkedHabitId == h.id
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = if (sel) palette.purpleBottom else palette.clayWell,
-                                shadowElevation = 0.dp,
-                                modifier = Modifier.clickable {
-                                    haptics.segmentSwitch()
-                                    linkedHabitId = if (sel) null else h.id
-                                }
-                            ) {
-                                Text(
-                                    text = h.name,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = if (sel) Color.White else palette.inkPrimary,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item(key = "mochi_focus_today") {
-            MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(16.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Focused Today", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                    Text("$todayFocusMin min", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = palette.purpleBottom)
                 }
             }
         }

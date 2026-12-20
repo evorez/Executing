@@ -140,6 +140,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
@@ -173,6 +174,9 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.platform.security.findFragmentActivity
 import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.screens.focus.FocusControllerCallbacks
+import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
@@ -269,7 +273,9 @@ fun VertexEditionRoot(
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
     onOpenRanksAndRewards: () -> Unit = {},
-    onOpenPremiumPlans: () -> Unit = {}
+    onOpenPremiumPlans: () -> Unit = {},
+    focusSessions: List<FocusSessionEntity> = emptyList(),
+    focusCallbacks: FocusControllerCallbacks? = null
 ) {
     val context = LocalContext.current
     val haptics = LocalExecutingHaptics.current
@@ -294,6 +300,7 @@ fun VertexEditionRoot(
     }
 
     var selectedTab by rememberSaveable { mutableStateOf(VertexTab.HOME) }
+    var showFocusTab by rememberSaveable { mutableStateOf(false) }
     var activeSubScreen by rememberSaveable { mutableStateOf(VertexSettingsSubScreen.NONE) }
     val vertexToday = rememberCurrentLocalDate()
     val vertexTodayIso = remember(vertexToday) { vertexToday.toString() }
@@ -391,8 +398,8 @@ fun VertexEditionRoot(
     )
 
     val activeWidgetSession = LocalUniversalWidgetSession.current
-    BackHandler(enabled = activeWidgetSession?.isEditing != true && activeSubScreen == VertexSettingsSubScreen.NONE && selectedTab != VertexTab.HOME) {
-        selectedTab = VertexTab.HOME
+    BackHandler(enabled = activeWidgetSession?.isEditing != true && activeSubScreen == VertexSettingsSubScreen.NONE && (showFocusTab || selectedTab != VertexTab.HOME)) {
+        if (showFocusTab) showFocusTab = false else selectedTab = VertexTab.HOME
     }
 
     BackHandler(enabled = activeSubScreen != VertexSettingsSubScreen.NONE) {
@@ -503,7 +510,7 @@ fun VertexEditionRoot(
         LocalAppSettings provides effectiveVertexSettings
     ) {
         val showNavBar = activeSubScreen == VertexSettingsSubScreen.NONE
-        val showFab = showNavBar &&
+        val showFab = showNavBar && !showFocusTab &&
             (selectedTab == VertexTab.HOME || selectedTab == VertexTab.CALENDAR)
 
         EditionFloatingPillShell(
@@ -511,7 +518,7 @@ fun VertexEditionRoot(
             litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
             litePillBorderColor = palette.cardBorder,
             glassTintColor = palette.navBg.copy(alpha = if (palette.isDark) 0.44f else 0.52f),
-            resetKey = selectedTab to activeSubScreen,
+            resetKey = Triple(selectedTab, activeSubScreen, showFocusTab),
             floatingActionContent = if (showFab) {
                 {
                     FloatingActionButton(
@@ -542,10 +549,17 @@ fun VertexEditionRoot(
                     selectedTab = selectedTab,
                     onSelectTab = { tab ->
                         haptics.tabSelect()
+                        showFocusTab = false
                         selectedTab = tab
                     },
                     hostedInExternalPill = true,
-                    onInteractionChanged = onInteractionChanged
+                    onInteractionChanged = onInteractionChanged,
+                    showFocusTab = settings.focusShowInNavbar,
+                    isFocusSelected = showFocusTab,
+                    onSelectFocus = {
+                        haptics.tabSelect()
+                        showFocusTab = true
+                    }
                 )
             }
         ) { bottomClearance ->
@@ -579,6 +593,27 @@ fun VertexEditionRoot(
                         onUpdateSettings = onUpdateSettings
                     )
                 } else {
+                    if (showFocusTab) {
+                        CompositionLocalProvider(LocalExecutingBottomClearance provides bottomClearance) {
+                            FocusScreen(
+                                settings = settings,
+                                habits = activeHabits,
+                                tasks = allTasks,
+                                goals = goals,
+                                sessions = focusSessions,
+                                onBack = { showFocusTab = false },
+                                onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
+                                    focusCallbacks?.onStartOrResume?.invoke(m, p, sec, hId, tId, gId, lbl) ?: onOpenFocus()
+                                },
+                                onPause = { focusCallbacks?.onPause?.invoke() },
+                                onFinish = { c, u -> focusCallbacks?.onFinish?.invoke(c, u, false) },
+                                onCancel = { focusCallbacks?.onCancel?.invoke() },
+                                onUpdateSettings = onUpdateSettings,
+                                showBackButton = false,
+                                focusCallbacks = focusCallbacks
+                            )
+                        }
+                    } else {
                     Column(modifier = Modifier.fillMaxSize()) {
                         if (selectedTab != VertexTab.SETTINGS && selectedTab != VertexTab.STATS) {
                             VertexTopBrandBar(
@@ -706,6 +741,7 @@ fun VertexEditionRoot(
                                 onOpenPremiumPlans = onOpenPremiumPlans
                             )
                         }
+                    }
                     }
                 }
             }

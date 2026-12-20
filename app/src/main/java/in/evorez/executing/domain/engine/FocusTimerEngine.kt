@@ -1,6 +1,22 @@
 package `in`.evorez.executing.domain.engine
 
+import `in`.evorez.executing.data.db.FocusSessionEntity
+import `in`.evorez.executing.data.db.HabitEntity
+import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.domain.model.FocusAmbientSound
+import `in`.evorez.executing.domain.model.FocusAnalyticsSnapshot
+import `in`.evorez.executing.domain.model.FocusBlockerMode
+import `in`.evorez.executing.domain.model.FocusInterruptionEvent
 import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.domain.model.FocusProfile
+import `in`.evorez.executing.domain.model.FocusScheduleRule
+import `in`.evorez.executing.domain.model.FocusSessionPhase
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 object FocusTimerEngine {
 
@@ -17,6 +33,31 @@ object FocusTimerEngine {
         if (!isRunning || startEpochMs <= 0L) return accumulatedMs.coerceAtLeast(0L)
         val delta = (nowEpochMs - startEpochMs).coerceAtLeast(0L)
         return (accumulatedMs + delta).coerceAtLeast(0L)
+    }
+
+    /**
+     * Monotonic-first elapsed computation resilient to manual wall-clock jumps while remaining
+     * recoverable across device reboots via the wall-clock fallback anchor.
+     */
+    fun computeResilientElapsedMillis(
+        isRunning: Boolean,
+        startEpochMs: Long,
+        startElapsedRealtimeMs: Long,
+        accumulatedMs: Long,
+        nowEpochMs: Long = System.currentTimeMillis(),
+        nowElapsedRealtimeMs: Long = nowEpochMs
+    ): Long {
+        if (!isRunning) return accumulatedMs.coerceAtLeast(0L)
+        val wallDelta = if (startEpochMs > 0L) (nowEpochMs - startEpochMs).coerceAtLeast(0L) else 0L
+        val monotonicValid = startElapsedRealtimeMs > 0L && nowElapsedRealtimeMs >= startElapsedRealtimeMs
+        if (monotonicValid) {
+            val monoDelta = (nowElapsedRealtimeMs - startElapsedRealtimeMs).coerceAtLeast(0L)
+            // If wall-clock jumped slightly forward/back without reboot, monotonic is authoritative;
+            // if monotonic is smaller than wallDelta by > 15s (rare sleep drift), still trust monotonic
+            // unless monotonic anchor was not from current boot.
+            return (accumulatedMs + monoDelta).coerceAtLeast(0L)
+        }
+        return (accumulatedMs + wallDelta).coerceAtLeast(0L)
     }
 
     fun computeRemainingSeconds(
@@ -40,6 +81,31 @@ object FocusTimerEngine {
         return (elapsedMillis / 1000L) >= plannedSeconds
     }
 
+    fun extendPlannedSeconds(currentPlannedSeconds: Int, addMinutes: Int = 5): Int {
+        val added = addMinutes * 60
+        return (currentPlannedSeconds.coerceAtLeast(0) + added).coerceIn(60, 8 * 3600)
+    }
+
+    fun nextPomodoroPhase(
+        completedPhase: FocusSessionPhase,
+        currentCycleIndex: Int,
+        cyclesBeforeLongBreak: Int
+    ): Pair<FocusSessionPhase, Int> {
+        val safeTotal = cyclesBeforeLongBreak.coerceIn(2, 8)
+        val safeCycle = currentCycleIndex.coerceIn(1, safeTotal)
+        return when (completedPhase) {
+            FocusSessionPhase.WORK -> {
+                if (safeCycle >= safeTotal) {
+                    FocusSessionPhase.LONG_BREAK to safeCycle
+                } else {
+                    FocusSessionPhase.SHORT_BREAK to safeCycle
+                }
+            }
+            FocusSessionPhase.SHORT_BREAK -> FocusSessionPhase.WORK to (safeCycle + 1).coerceAtMost(safeTotal)
+            FocusSessionPhase.LONG_BREAK -> FocusSessionPhase.WORK to 1
+        }
+    }
+
     fun formatMmSs(totalSeconds: Int): String {
         val safe = totalSeconds.coerceAtLeast(0)
         val hrs = safe / 3600
@@ -50,5 +116,416 @@ object FocusTimerEngine {
         } else {
             "%02d:%02d".format(mins, secs)
         }
+    }
+}
+
+object FocusEssentialApps {
+    /**
+     * System-critical & safety applications that must NEVER be blocked even in Strict Mode.
+     */
+    val ESSENTIAL_PACKAGES: Set<String> = setOf(
+        "in.evorez.executing",
+        "in.evorez.executing.debug",
+        "in.evorez.executing.qa",
+        "com.android.dialer",
+        "com.google.android.dialer",
+        "com.samsung.android.dialer",
+        "com.android.phone",
+        "com.android.server.telecom",
+        "com.android.emergency",
+        "com.android.settings",
+        "com.android.systemui",
+        "com.android.deskclock",
+        "com.google.android.deskclock",
+        "com.sec.android.app.clockpackage",
+        "com.android.contacts",
+        "com.google.android.contacts"
+    )
+
+    val SUGGESTED_DISTRACTION_KEYWORDS: List<String> = listOf(
+        "instagram",
+        "tiktok",
+        "musically",
+        "youtube",
+        "snapchat",
+        "facebook",
+        "twitter",
+        "reddit",
+        "netflix",
+        "twitch",
+        "discord",
+        "pinterest",
+        "threads",
+        "whatsapp",
+        "telegram",
+        "games",
+        "roblox",
+        "pubg",
+        "freefire"
+    )
+
+    val SHORT_FORM_VIDEO_PACKAGES: Set<String> = setOf(
+        "com.google.android.youtube",
+        "com.instagram.android",
+        "com.zhiliaoapp.musically",
+        "com.ss.android.ugc.trill",
+        "com.snapchat.android",
+        "com.facebook.katana"
+    )
+
+    fun isEssentialPackage(packageName: String): Boolean {
+        val clean = packageName.trim()
+        if (clean.isEmpty()) return true
+        return clean in ESSENTIAL_PACKAGES ||
+            clean.startsWith("com.android.launcher") ||
+            clean.startsWith("com.google.android.apps.nexuslauncher") ||
+            clean.contains("emergency") ||
+            clean.contains("telecom")
+    }
+
+    fun isSuggestedDistraction(packageName: String, label: String): Boolean {
+        if (isEssentialPackage(packageName)) return false
+        val hay = "${packageName.lowercase()} ${label.lowercase()}"
+        return SUGGESTED_DISTRACTION_KEYWORDS.any { it in hay }
+    }
+}
+
+object FocusProfilesCatalog {
+    val BUILT_IN_PROFILES: List<FocusProfile> = listOf(
+        FocusProfile(
+            id = "deep_work",
+            name = "Deep Work",
+            iconKey = "bolt",
+            mode = FocusModeType.POMODORO,
+            durationMinutes = 50,
+            shortBreakMinutes = 10,
+            longBreakMinutes = 20,
+            cyclesBeforeLongBreak = 3,
+            autoStartBreaks = true,
+            autoStartNextSession = false,
+            blockerMode = FocusBlockerMode.BALANCED,
+            ambientSound = FocusAmbientSound.BROWN_NOISE,
+            ambientVolume = 0.42f,
+            isBuiltIn = true
+        ),
+        FocusProfile(
+            id = "study",
+            name = "Study",
+            iconKey = "book",
+            mode = FocusModeType.POMODORO,
+            durationMinutes = 25,
+            shortBreakMinutes = 5,
+            longBreakMinutes = 15,
+            cyclesBeforeLongBreak = 4,
+            autoStartBreaks = true,
+            autoStartNextSession = false,
+            blockerMode = FocusBlockerMode.BALANCED,
+            ambientSound = FocusAmbientSound.LIBRARY_AIR,
+            ambientVolume = 0.40f,
+            isBuiltIn = true
+        ),
+        FocusProfile(
+            id = "reading",
+            name = "Reading",
+            iconKey = "menu_book",
+            mode = FocusModeType.COUNTDOWN,
+            durationMinutes = 30,
+            shortBreakMinutes = 5,
+            longBreakMinutes = 15,
+            cyclesBeforeLongBreak = 2,
+            autoStartBreaks = false,
+            autoStartNextSession = false,
+            blockerMode = FocusBlockerMode.GENTLE,
+            ambientSound = FocusAmbientSound.RAIN,
+            ambientVolume = 0.35f,
+            isBuiltIn = true
+        ),
+        FocusProfile(
+            id = "sleep_wind_down",
+            name = "Sleep Wind-Down",
+            iconKey = "nightlight",
+            mode = FocusModeType.COUNTDOWN,
+            durationMinutes = 20,
+            shortBreakMinutes = 5,
+            longBreakMinutes = 10,
+            cyclesBeforeLongBreak = 2,
+            autoStartBreaks = false,
+            autoStartNextSession = false,
+            blockerMode = FocusBlockerMode.STRICT,
+            ambientSound = FocusAmbientSound.FOREST_WIND,
+            ambientVolume = 0.30f,
+            isBuiltIn = true,
+            provisionalProTag = true
+        ),
+        FocusProfile(
+            id = "coding",
+            name = "Coding",
+            iconKey = "code",
+            mode = FocusModeType.STOPWATCH,
+            durationMinutes = 60,
+            shortBreakMinutes = 10,
+            longBreakMinutes = 20,
+            cyclesBeforeLongBreak = 4,
+            autoStartBreaks = false,
+            autoStartNextSession = false,
+            blockerMode = FocusBlockerMode.BALANCED,
+            ambientSound = FocusAmbientSound.LOFI_PULSE,
+            ambientVolume = 0.38f,
+            isBuiltIn = true,
+            provisionalProTag = true
+        ),
+        FocusProfile(
+            id = "exam_mode",
+            name = "Exam Mode",
+            iconKey = "verified",
+            mode = FocusModeType.COUNTDOWN,
+            durationMinutes = 90,
+            shortBreakMinutes = 10,
+            longBreakMinutes = 20,
+            cyclesBeforeLongBreak = 2,
+            autoStartBreaks = false,
+            autoStartNextSession = false,
+            blockerMode = FocusBlockerMode.STRICT,
+            shortFormGuardEnabled = true,
+            ambientSound = FocusAmbientSound.WHITE_NOISE,
+            ambientVolume = 0.35f,
+            isBuiltIn = true,
+            provisionalProTag = true
+        )
+    )
+
+    fun mergeWithDefaults(customOrEdited: List<FocusProfile>): List<FocusProfile> {
+        if (customOrEdited.isEmpty()) return BUILT_IN_PROFILES
+        val byId = customOrEdited.associateBy { it.id }
+        val mergedBuiltIns = BUILT_IN_PROFILES.map { def ->
+            val override = byId[def.id]
+            if (override != null) {
+                override.copy(
+                    isBuiltIn = true,
+                    blockedPackages = override.blockedPackages.filterNot(FocusEssentialApps::isEssentialPackage),
+                    intentionalOpeningPackages = override.intentionalOpeningPackages.filterNot(FocusEssentialApps::isEssentialPackage)
+                )
+            } else {
+                def
+            }
+        }
+        val builtInIds = BUILT_IN_PROFILES.map { it.id }.toSet()
+        val extras = customOrEdited.filter { it.id !in builtInIds }.map { p ->
+            p.copy(
+                isBuiltIn = false,
+                durationMinutes = p.durationMinutes.coerceIn(1, 360),
+                shortBreakMinutes = p.shortBreakMinutes.coerceIn(1, 60),
+                longBreakMinutes = p.longBreakMinutes.coerceIn(1, 90),
+                cyclesBeforeLongBreak = p.cyclesBeforeLongBreak.coerceIn(1, 8),
+                ambientVolume = p.ambientVolume.coerceIn(0f, 1f),
+                blockedPackages = p.blockedPackages.filterNot(FocusEssentialApps::isEssentialPackage),
+                intentionalOpeningPackages = p.intentionalOpeningPackages.filterNot(FocusEssentialApps::isEssentialPackage)
+            )
+        }
+        return mergedBuiltIns + extras
+    }
+}
+
+object FocusStoreCodec {
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    const val MAX_PROFILES = 24
+    const val MAX_SCHEDULES = 20
+    const val MAX_INTERRUPTIONS = 120
+
+    fun decodeProfiles(rawJson: String): List<FocusProfile> {
+        if (rawJson.isBlank()) return FocusProfilesCatalog.BUILT_IN_PROFILES
+        val parsed = runCatching { json.decodeFromString<List<FocusProfile>>(rawJson) }.getOrNull()
+        return FocusProfilesCatalog.mergeWithDefaults(parsed.orEmpty())
+    }
+
+    fun encodeProfiles(profiles: List<FocusProfile>): String {
+        val cleaned = FocusProfilesCatalog.mergeWithDefaults(profiles).take(MAX_PROFILES)
+        return json.encodeToString(cleaned)
+    }
+
+    fun decodeSchedules(rawJson: String): List<FocusScheduleRule> {
+        if (rawJson.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<FocusScheduleRule>>(rawJson) }
+            .getOrDefault(emptyList())
+            .filter { it.id.isNotBlank() && it.startMinutes in 0..1439 && it.endMinutes in 1..1440 }
+            .take(MAX_SCHEDULES)
+    }
+
+    fun encodeSchedules(rules: List<FocusScheduleRule>): String {
+        val cleaned = rules.filter { it.id.isNotBlank() }.take(MAX_SCHEDULES)
+        return if (cleaned.isEmpty()) "" else json.encodeToString(cleaned)
+    }
+
+    fun decodeInterruptions(rawJson: String): List<FocusInterruptionEvent> {
+        if (rawJson.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<FocusInterruptionEvent>>(rawJson) }
+            .getOrDefault(emptyList())
+            .sortedByDescending { it.timestampMillis }
+            .take(MAX_INTERRUPTIONS)
+    }
+
+    fun appendInterruption(rawJson: String, event: FocusInterruptionEvent): String {
+        val updated = (listOf(event) + decodeInterruptions(rawJson))
+            .sortedByDescending { it.timestampMillis }
+            .take(MAX_INTERRUPTIONS)
+        return json.encodeToString(updated)
+    }
+}
+
+object FocusScheduleEngine {
+    fun isRuleActiveAt(rule: FocusScheduleRule, dateTime: LocalDateTime): Boolean {
+        if (!rule.enabled) return false
+        val isoDay = dateTime.dayOfWeek.value // 1..7
+        if (isoDay !in rule.daysOfWeek) return false
+        val minuteOfDay = dateTime.hour * 60 + dateTime.minute
+        return if (rule.startMinutes < rule.endMinutes) {
+            minuteOfDay in rule.startMinutes until rule.endMinutes
+        } else {
+            // Overnight rule (e.g. 22:30 -> 07:00)
+            minuteOfDay >= rule.startMinutes || minuteOfDay < rule.endMinutes
+        }
+    }
+
+    fun activeRuleNow(
+        rules: List<FocusScheduleRule>,
+        now: LocalDateTime = LocalDateTime.now()
+    ): FocusScheduleRule? = rules.firstOrNull { isRuleActiveAt(it, now) }
+
+    fun nextScheduledRule(
+        rules: List<FocusScheduleRule>,
+        now: LocalDateTime = LocalDateTime.now()
+    ): Pair<FocusScheduleRule, Int>? {
+        val enabled = rules.filter { it.enabled }
+        if (enabled.isEmpty()) return null
+        val todayIso = now.dayOfWeek.value
+        val nowMin = now.hour * 60 + now.minute
+        var best: Pair<FocusScheduleRule, Int>? = null
+        for (rule in enabled) {
+            for (dayOffset in 0..6) {
+                val checkDay = ((todayIso - 1 + dayOffset) % 7) + 1
+                if (checkDay !in rule.daysOfWeek) continue
+                val deltaMinutes = dayOffset * 1440 + (rule.startMinutes - nowMin)
+                if (deltaMinutes >= 0 && (best == null || deltaMinutes < best.second)) {
+                    best = rule to deltaMinutes
+                }
+            }
+        }
+        return best
+    }
+
+    fun suggestFocusBlocksFromPlanner(
+        blocks: List<PlannerBlockEntity>,
+        habits: List<HabitEntity>,
+        today: LocalDate = LocalDate.now()
+    ): List<String> {
+        val todayIso = today.toString()
+        val fromBlocks = blocks
+            .filter { it.dateIso == todayIso }
+            .sortedBy { it.startMinutes }
+            .take(3)
+            .map { b -> "${TimeFormatter.formatMinutes(b.startMinutes)} · ${b.title}" }
+        val fromHabits = habits
+            .filter { !it.isArchived && it.startTimeMinutes != null && it.durationMinutes != null }
+            .sortedBy { it.startTimeMinutes }
+            .take(3)
+            .map { h -> "${TimeFormatter.formatMinutes(h.startTimeMinutes ?: 0)} · ${h.name}" }
+        return (fromBlocks + fromHabits).distinct().take(4)
+    }
+}
+
+object FocusAnalyticsEngine {
+    fun buildSnapshot(
+        sessions: List<FocusSessionEntity>,
+        interruptions: List<FocusInterruptionEvent>,
+        today: LocalDate = LocalDate.now(),
+        zoneId: ZoneId = ZoneId.systemDefault()
+    ): FocusAnalyticsSnapshot {
+        val workSessions = sessions.filter { it.phase == FocusSessionPhase.WORK && it.elapsedSeconds > 0 }
+        val weekStart = today.minusDays(6)
+        val monthStart = today.minusDays(29)
+
+        val todaySummary = ExecutionStatsCalculator.summarizeFocus(workSessions, today, today)
+        val weekSummary = ExecutionStatsCalculator.summarizeFocus(workSessions, weekStart, today)
+        val monthSummary = ExecutionStatsCalculator.summarizeFocus(workSessions, monthStart, today)
+
+        val totalSessions = workSessions.size
+        val completedSessions = workSessions.count { it.completed }
+        val completionRate = if (totalSessions == 0) 0 else ((completedSessions * 100f) / totalSessions).toInt().coerceIn(0, 100)
+        val avgMin = if (totalSessions == 0) 0 else (workSessions.sumOf { it.elapsedSeconds } / 60) / totalSessions
+        val longestMin = (workSessions.maxOfOrNull { it.elapsedSeconds } ?: 0) / 60
+
+        val hourCounts = IntArray(24)
+        workSessions.filter { it.completed && it.startedAtMillis > 0L }.forEach { s ->
+            val hour = Instant.ofEpochMilli(s.startedAtMillis).atZone(zoneId).hour
+            hourCounts[hour] += (s.elapsedSeconds / 60).coerceAtLeast(1)
+        }
+        val bestHour = hourCounts.indices.maxByOrNull { hourCounts[it] }?.takeIf { hourCounts[it] > 0 }
+        val bestWindowLabel = bestHour?.let { h ->
+            when (h) {
+                in 5..11 -> "Morning (${formatHour(h)})"
+                in 12..16 -> "Afternoon (${formatHour(h)})"
+                in 17..20 -> "Evening (${formatHour(h)})"
+                else -> "Night (${formatHour(h)})"
+            }
+        }
+
+        val completedDates = workSessions
+            .filter { it.completed }
+            .mapNotNull { runCatching { LocalDate.parse(it.dateIso) }.getOrNull() }
+            .toSet()
+        var streak = 0
+        var cursor = if (today in completedDates) today else today.minusDays(1)
+        while (cursor in completedDates) {
+            streak++
+            cursor = cursor.minusDays(1)
+        }
+
+        val weekCutoffMs = weekStart.atStartOfDay(zoneId).toInstant().toEpochMilli()
+        val weekInterruptions = interruptions.count { it.timestampMillis >= weekCutoffMs }
+
+        val daily7 = (0..6).map { offset ->
+            val d = weekStart.plusDays(offset.toLong())
+            val mins = ExecutionStatsCalculator.summarizeFocus(workSessions, d, d).totalMinutes
+            d.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } to mins
+        }
+
+        val topTargets = workSessions
+            .groupBy { it.label.trim().ifEmpty { "Deep Focus" } }
+            .mapValues { (_, list) -> list.sumOf { it.elapsedSeconds } / 60 }
+            .entries
+            .sortedByDescending { it.value }
+            .take(4)
+            .map { it.key to it.value }
+
+        return FocusAnalyticsSnapshot(
+            todayMinutes = todaySummary.totalMinutes,
+            weekMinutes = weekSummary.totalMinutes,
+            monthMinutes = monthSummary.totalMinutes,
+            totalSessions = totalSessions,
+            completedSessions = completedSessions,
+            completionRatePercent = completionRate,
+            averageSessionMinutes = avgMin,
+            longestSessionMinutes = longestMin,
+            bestFocusHour = bestHour,
+            bestFocusWindowLabel = bestWindowLabel,
+            focusStreakDays = streak,
+            interruptionCountWeek = weekInterruptions,
+            dailyMinutesLast7Days = daily7,
+            topLinkedTargets = topTargets
+        )
+    }
+
+    private fun formatHour(h: Int): String {
+        val amPm = if (h < 12) "AM" else "PM"
+        val h12 = when {
+            h == 0 -> 12
+            h > 12 -> h - 12
+            else -> h
+        }
+        return "$h12 $amPm"
     }
 }

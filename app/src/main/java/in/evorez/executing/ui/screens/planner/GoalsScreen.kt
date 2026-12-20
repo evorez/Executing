@@ -195,7 +195,8 @@ fun GoalDetailScreen(
     onAddMilestone: (Long, String) -> Unit,
     onToggleMilestone: (MilestoneEntity) -> Unit,
     onDeleteMilestone: (Long) -> Unit,
-    onDeleteGoal: (Long) -> Unit
+    onDeleteGoal: (Long) -> Unit,
+    onStartFocus: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     if (goalWithMilestones == null) {
@@ -218,6 +219,9 @@ fun GoalDetailScreen(
             subtitle = goal.horizon.name.lowercase().replace('_', ' '),
             onBack = onBack,
             actions = {
+                TextButton(onClick = onStartFocus) {
+                    Text("Focus", color = colors.accent)
+                }
                 IconButton(onClick = {
                     onDeleteGoal(goal.id)
                     onBack()

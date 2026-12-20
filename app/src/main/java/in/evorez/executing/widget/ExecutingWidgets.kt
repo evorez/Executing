@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
@@ -1740,10 +1741,13 @@ private fun GlanceFocusContent(
     val p = s.prefs
     val mode = runCatching { FocusModeType.valueOf(p.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
     val planned = p.activeFocusPlannedSeconds.takeIf { it > 0 } ?: (25 * 60)
-    val elapsedMs = FocusTimerEngine.computeElapsedMillis(
+    val elapsedMs = FocusTimerEngine.computeResilientElapsedMillis(
         isRunning = p.activeFocusRunning,
         startEpochMs = p.activeFocusStartEpochMs,
-        accumulatedMs = p.activeFocusAccumulatedMs
+        startElapsedRealtimeMs = p.activeFocusElapsedRealtimeMs,
+        accumulatedMs = p.activeFocusAccumulatedMs,
+        nowEpochMs = System.currentTimeMillis(),
+        nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
     )
     val displaySec = FocusTimerEngine.computeRemainingSeconds(mode, planned, elapsedMs)
     val formatted = FocusTimerEngine.formatMmSs(displaySec)

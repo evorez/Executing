@@ -51,12 +51,20 @@ object PasswordStrengthAdvisor {
 
     fun evaluate(passwordChars: CharArray): PasswordStrengthAssessment {
         val len = passwordChars.size
+        if (len == 0) {
+            return PasswordStrengthAssessment(
+                tier = PasswordStrengthTier.WEAK,
+                label = "Required",
+                meetsMinimum = false,
+                guidance = "Enter any non-empty password (or choose Unencrypted JSON export)."
+            )
+        }
         if (len < MIN_PASSWORD_LENGTH) {
             return PasswordStrengthAssessment(
                 tier = PasswordStrengthTier.WEAK,
-                label = "Too short",
+                label = PasswordStrengthTier.WEAK.label,
                 meetsMinimum = false,
-                guidance = "Use at least $MIN_PASSWORD_LENGTH characters ($RECOMMENDED_PASSWORD_LENGTH+ recommended)."
+                guidance = "Short password ($len chars). $RECOMMENDED_PASSWORD_LENGTH+ characters recommended, though any non-empty password is accepted."
             )
         }
         val hasLower = passwordChars.any { it.isLowerCase() }
@@ -184,8 +192,8 @@ object PortableEncryptedBackupEngine {
         iterations: Int = DEFAULT_PBKDF2_ITERATIONS,
         createdAtMillis: Long = System.currentTimeMillis()
     ): String {
-        require(passwordChars.size >= PasswordStrengthAdvisor.MIN_PASSWORD_LENGTH) {
-            "Backup password must be at least ${PasswordStrengthAdvisor.MIN_PASSWORD_LENGTH} characters."
+        require(passwordChars.isNotEmpty()) {
+            "Backup password cannot be empty."
         }
         require(iterations in MIN_PBKDF2_ITERATIONS..MAX_PBKDF2_ITERATIONS) {
             "Unsupported KDF iteration count: $iterations"

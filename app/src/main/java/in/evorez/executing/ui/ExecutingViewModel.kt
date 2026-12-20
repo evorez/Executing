@@ -3,6 +3,7 @@ package `in`.evorez.executing.ui
 import android.app.Application
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import `in`.evorez.executing.ExecutingApplication
@@ -45,6 +46,7 @@ import `in`.evorez.executing.domain.engine.EntitlementResolver
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.ExecutingClock
 import `in`.evorez.executing.domain.engine.ExecutionStreakSummary
+import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
@@ -63,7 +65,10 @@ import `in`.evorez.executing.domain.engine.SystemExecutingClock
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.domain.model.FocusProfile
+import `in`.evorez.executing.domain.model.FocusScheduleRule
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
@@ -76,6 +81,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import `in`.evorez.executing.platform.focus.FocusForegroundService
+import `in`.evorez.executing.platform.focus.FocusProtectionRuntime
+import `in`.evorez.executing.platform.focus.FocusTileService
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
@@ -337,6 +344,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch(Dispatchers.Default) {
             app.pendingRestoreRecovery.await()
             reconcileSkippedTaskKeysWithLiveTasks()
+            recoverActiveFocusOnLaunch()
             combine(
                 sharedAllHabitsFlow,
                 sharedAllLogsFlow,
@@ -2015,7 +2023,204 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         return true
     }
 
-    // --- Focus Mode ---
+    // --- Focus Mode (Authoritative Shared Engine) ---
+    private suspend fun recoverActiveFocusOnLaunch() {
+        val cur = prefs.getSnapshot()
+        if (!cur.activeFocusRunning) return
+        val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
+        val elapsedMs = FocusTimerEngine.computeResilientElapsedMillis(
+            isRunning = true,
+            startEpochMs = cur.activeFocusStartEpochMs,
+            startElapsedRealtimeMs = cur.activeFocusElapsedRealtimeMs,
+            accumulatedMs = cur.activeFocusAccumulatedMs,
+            nowEpochMs = clock.nowMillis(),
+            nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
+        )
+        if (FocusTimerEngine.isCountdownFinished(mode, cur.activeFocusPlannedSeconds, elapsedMs)) {
+            finishFocusSession(completed = true, updateLinkedHabit = true)
+        } else {
+            runCatching { FocusForegroundService.start(app) }
+            FocusTileService.requestRefresh(app)
+        }
+    }
+
+    fun selectFocusProfile(profile: FocusProfile) {
+        viewModelScope.launch {
+            val cur = prefs.getSnapshot()
+            if (cur.activeFocusRunning || cur.activeFocusAccumulatedMs > 0L) {
+                prefs.update {
+                    it.copy(
+                        activeFocusProfileId = profile.id,
+                        activeFocusBlockerMode = profile.blockerMode.name,
+                        activeFocusAmbientSound = profile.ambientSound.name,
+                        activeFocusAmbientVolume = profile.ambientVolume
+                    )
+                }
+            } else {
+                val plannedSec = if (profile.mode == FocusModeType.STOPWATCH) 0 else profile.durationMinutes * 60
+                prefs.update {
+                    it.copy(
+                        activeFocusProfileId = profile.id,
+                        activeFocusMode = profile.mode.name,
+                        activeFocusPhase = FocusSessionPhase.WORK.name,
+                        activeFocusPlannedSeconds = plannedSec,
+                        activeFocusCycleIndex = 1,
+                        activeFocusCyclesTotal = profile.cyclesBeforeLongBreak,
+                        activeFocusAutoStartBreak = profile.autoStartBreaks,
+                        activeFocusAutoStartNext = profile.autoStartNextSession,
+                        activeFocusBlockerMode = profile.blockerMode.name,
+                        activeFocusAmbientSound = profile.ambientSound.name,
+                        activeFocusAmbientVolume = profile.ambientVolume,
+                        defaultPomodoroWorkMin = profile.durationMinutes.coerceIn(5, 180),
+                        defaultShortBreakMin = profile.shortBreakMinutes.coerceIn(1, 60),
+                        defaultLongBreakMin = profile.longBreakMinutes.coerceIn(5, 90)
+                    )
+                }
+            }
+            FocusTileService.requestRefresh(app)
+        }
+    }
+
+    fun saveFocusProfile(profile: FocusProfile) {
+        viewModelScope.launch {
+            prefs.update { cur ->
+                val existing = FocusStoreCodec.decodeProfiles(cur.focusProfilesJson)
+                val updated = existing.filterNot { it.id == profile.id } + profile
+                cur.copy(focusProfilesJson = FocusStoreCodec.encodeProfiles(updated))
+            }
+        }
+    }
+
+    fun deleteFocusProfile(profileId: String) {
+        viewModelScope.launch {
+            prefs.update { cur ->
+                val existing = FocusStoreCodec.decodeProfiles(cur.focusProfilesJson)
+                val remaining = existing.filterNot { it.id == profileId && !it.isBuiltIn }
+                val nextActive = if (cur.activeFocusProfileId == profileId) "deep_work" else cur.activeFocusProfileId
+                cur.copy(
+                    focusProfilesJson = FocusStoreCodec.encodeProfiles(remaining),
+                    activeFocusProfileId = nextActive
+                )
+            }
+        }
+    }
+
+    fun saveFocusSchedule(rule: FocusScheduleRule) {
+        viewModelScope.launch {
+            prefs.update { cur ->
+                val existing = FocusStoreCodec.decodeSchedules(cur.focusSchedulesJson)
+                val updated = existing.filterNot { it.id == rule.id } + rule
+                cur.copy(focusSchedulesJson = FocusStoreCodec.encodeSchedules(updated))
+            }
+        }
+    }
+
+    fun deleteFocusSchedule(ruleId: String) {
+        viewModelScope.launch {
+            prefs.update { cur ->
+                val existing = FocusStoreCodec.decodeSchedules(cur.focusSchedulesJson)
+                val updated = existing.filterNot { it.id == ruleId }
+                cur.copy(focusSchedulesJson = FocusStoreCodec.encodeSchedules(updated))
+            }
+        }
+    }
+
+    fun setFocusAmbientSound(sound: FocusAmbientSound, volume: Float) {
+        viewModelScope.launch {
+            val safeVol = volume.coerceIn(0f, 1f)
+            prefs.update {
+                it.copy(
+                    activeFocusAmbientSound = sound.name,
+                    activeFocusAmbientVolume = safeVol
+                )
+            }
+        }
+    }
+
+    fun prepareFocusForTask(task: TaskEntity): Boolean {
+        val cur = loadedSettings.value ?: AppSettings()
+        if (cur.activeFocusRunning || cur.activeFocusAccumulatedMs > 0L) {
+            _messages.tryEmit("Active Focus session preserved")
+            return false
+        }
+        viewModelScope.launch {
+            prefs.update {
+                if (it.activeFocusRunning || it.activeFocusAccumulatedMs > 0L) it
+                else it.copy(
+                    activeFocusMode = FocusModeType.POMODORO.name,
+                    activeFocusPhase = FocusSessionPhase.WORK.name,
+                    activeFocusPlannedSeconds = it.defaultPomodoroWorkMin.coerceIn(5, 180) * 60,
+                    activeFocusLinkedHabitId = task.linkedHabitId ?: -1L,
+                    activeFocusLinkedTaskId = task.id,
+                    activeFocusLinkedGoalId = task.linkedGoalId ?: -1L,
+                    activeFocusLabel = task.title
+                )
+            }
+        }
+        return true
+    }
+
+    fun prepareFocusForGoal(goal: GoalEntity): Boolean {
+        val cur = loadedSettings.value ?: AppSettings()
+        if (cur.activeFocusRunning || cur.activeFocusAccumulatedMs > 0L) {
+            _messages.tryEmit("Active Focus session preserved")
+            return false
+        }
+        viewModelScope.launch {
+            prefs.update {
+                if (it.activeFocusRunning || it.activeFocusAccumulatedMs > 0L) it
+                else it.copy(
+                    activeFocusMode = FocusModeType.POMODORO.name,
+                    activeFocusPhase = FocusSessionPhase.WORK.name,
+                    activeFocusPlannedSeconds = it.defaultPomodoroWorkMin.coerceIn(5, 180) * 60,
+                    activeFocusLinkedHabitId = -1L,
+                    activeFocusLinkedTaskId = -1L,
+                    activeFocusLinkedGoalId = goal.id,
+                    activeFocusLabel = goal.title
+                )
+            }
+        }
+        return true
+    }
+
+    fun extendActiveFocusMinutes(minutes: Int = 5) {
+        viewModelScope.launch {
+            prefs.update { cur ->
+                val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
+                if (mode == FocusModeType.STOPWATCH) cur
+                else cur.copy(
+                    activeFocusPlannedSeconds = FocusTimerEngine.extendPlannedSeconds(cur.activeFocusPlannedSeconds, minutes)
+                )
+            }
+            _messages.tryEmit("Added +${minutes}m to Focus")
+        }
+    }
+
+    fun skipActiveFocusBreak() {
+        viewModelScope.launch {
+            val cur = prefs.getSnapshot()
+            val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }.getOrDefault(FocusSessionPhase.WORK)
+            if (phase == FocusSessionPhase.WORK) return@launch
+            val profile = FocusProtectionRuntime.activeProfileFor(cur)
+            val (_, nextCycle) = FocusTimerEngine.nextPomodoroPhase(phase, cur.activeFocusCycleIndex, cur.activeFocusCyclesTotal)
+            prefs.update {
+                it.copy(
+                    activeFocusRunning = false,
+                    activeFocusStartEpochMs = 0L,
+                    activeFocusElapsedRealtimeMs = 0L,
+                    activeFocusAccumulatedMs = 0L,
+                    activeFocusSessionAnchorMs = 0L,
+                    activeFocusPhase = FocusSessionPhase.WORK.name,
+                    activeFocusCycleIndex = nextCycle,
+                    activeFocusPlannedSeconds = profile.durationMinutes * 60
+                )
+            }
+            FocusForegroundService.stop(app)
+            FocusTileService.requestRefresh(app)
+            refreshWidgets(WidgetRefreshDomain.FOCUS)
+        }
+    }
+
     fun startOrResumeFocus(
         mode: FocusModeType,
         phase: FocusSessionPhase,
@@ -2026,7 +2231,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         label: String
     ) {
         viewModelScope.launch {
-            val now = System.currentTimeMillis()
+            val now = clock.nowMillis()
+            val nowMono = SystemClock.elapsedRealtime()
             prefs.update {
                 val anchor = if (it.activeFocusAccumulatedMs <= 0L || it.activeFocusSessionAnchorMs <= 0L) {
                     now
@@ -2038,6 +2244,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     activeFocusMode = mode.name,
                     activeFocusPhase = phase.name,
                     activeFocusStartEpochMs = now,
+                    activeFocusElapsedRealtimeMs = nowMono,
                     activeFocusSessionAnchorMs = anchor,
                     activeFocusPlannedSeconds = plannedSeconds,
                     activeFocusLinkedHabitId = linkedHabitId ?: -1L,
@@ -2047,6 +2254,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
             FocusForegroundService.start(app)
+            FocusTileService.requestRefresh(app)
             refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }
@@ -2055,34 +2263,46 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val cur = prefs.getSnapshot()
             if (!cur.activeFocusRunning) return@launch
-            val totalElapsed = FocusTimerEngine.computeElapsedMillis(
+            val totalElapsed = FocusTimerEngine.computeResilientElapsedMillis(
                 isRunning = true,
                 startEpochMs = cur.activeFocusStartEpochMs,
-                accumulatedMs = cur.activeFocusAccumulatedMs
+                startElapsedRealtimeMs = cur.activeFocusElapsedRealtimeMs,
+                accumulatedMs = cur.activeFocusAccumulatedMs,
+                nowEpochMs = clock.nowMillis(),
+                nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
             )
             prefs.update {
                 it.copy(
                     activeFocusRunning = false,
                     activeFocusStartEpochMs = 0L,
+                    activeFocusElapsedRealtimeMs = 0L,
                     activeFocusAccumulatedMs = totalElapsed
                 )
             }
             FocusForegroundService.stop(app)
+            FocusTileService.requestRefresh(app)
             refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }
 
-    fun finishFocusSession(completed: Boolean, updateLinkedHabit: Boolean) {
+    fun finishFocusSession(
+        completed: Boolean,
+        updateLinkedHabit: Boolean,
+        completeLinkedTask: Boolean = false
+    ) {
         viewModelScope.launch {
             focusFinishMutex.withLock {
                 val cur = prefs.getSnapshot()
                 if (!cur.activeFocusRunning && cur.activeFocusAccumulatedMs <= 0L && cur.activeFocusStartEpochMs <= 0L) {
                     return@withLock
                 }
-                val elapsedMs = FocusTimerEngine.computeElapsedMillis(
+                val elapsedMs = FocusTimerEngine.computeResilientElapsedMillis(
                     isRunning = cur.activeFocusRunning,
                     startEpochMs = cur.activeFocusStartEpochMs,
-                    accumulatedMs = cur.activeFocusAccumulatedMs
+                    startElapsedRealtimeMs = cur.activeFocusElapsedRealtimeMs,
+                    accumulatedMs = cur.activeFocusAccumulatedMs,
+                    nowEpochMs = clock.nowMillis(),
+                    nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
                 )
                 val elapsedSec = (elapsedMs / 1000L).toInt()
                 val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
@@ -2120,16 +2340,62 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     if (inserted && updateLinkedHabit && cur.activeFocusLinkedHabitId > 0 && phase == FocusSessionPhase.WORK) {
                         prefs.recordObservedDateIfHigher(todayIso)
                     }
+                    if (inserted && completeLinkedTask && cur.activeFocusLinkedTaskId > 0 && phase == FocusSessionPhase.WORK) {
+                        val linkedTask = repo.getTask(cur.activeFocusLinkedTaskId)
+                        if (linkedTask != null && !linkedTask.isCompleted) {
+                            repo.toggleTask(linkedTask)
+                        }
+                    }
                 }
 
-                prefs.update {
-                    it.copy(
-                        activeFocusRunning = false,
-                        activeFocusStartEpochMs = 0L,
-                        activeFocusAccumulatedMs = 0L,
-                        activeFocusSessionAnchorMs = 0L,
-                        lastCreditedFocusStartEpochMs = if (sessionStartEpoch > 0L) sessionStartEpoch else it.lastCreditedFocusStartEpochMs
+                // Pomodoro auto-advance staging / execution on natural completion
+                val profile = FocusProtectionRuntime.activeProfileFor(cur)
+                val (nextPhase, nextCycle) = if (mode == FocusModeType.POMODORO) {
+                    FocusTimerEngine.nextPomodoroPhase(phase, cur.activeFocusCycleIndex, cur.activeFocusCyclesTotal)
+                } else {
+                    FocusSessionPhase.WORK to 1
+                }
+                val shouldAutoStartNext = completed && mode == FocusModeType.POMODORO && (
+                    (phase == FocusSessionPhase.WORK && cur.activeFocusAutoStartBreak) ||
+                        (phase != FocusSessionPhase.WORK && cur.activeFocusAutoStartNext)
                     )
+
+                if (shouldAutoStartNext) {
+                    val nextNow = clock.nowMillis()
+                    val nextMono = SystemClock.elapsedRealtime()
+                    val nextPlanned = when (nextPhase) {
+                        FocusSessionPhase.WORK -> profile.durationMinutes * 60
+                        FocusSessionPhase.SHORT_BREAK -> profile.shortBreakMinutes * 60
+                        FocusSessionPhase.LONG_BREAK -> profile.longBreakMinutes * 60
+                    }
+                    prefs.update {
+                        it.copy(
+                            activeFocusRunning = true,
+                            activeFocusPhase = nextPhase.name,
+                            activeFocusCycleIndex = nextCycle,
+                            activeFocusPlannedSeconds = nextPlanned,
+                            activeFocusStartEpochMs = nextNow,
+                            activeFocusElapsedRealtimeMs = nextMono,
+                            activeFocusAccumulatedMs = 0L,
+                            activeFocusSessionAnchorMs = nextNow,
+                            lastCreditedFocusStartEpochMs = if (sessionStartEpoch > 0L) sessionStartEpoch else it.lastCreditedFocusStartEpochMs
+                        )
+                    }
+                    FocusForegroundService.start(app)
+                } else {
+                    prefs.update {
+                        it.copy(
+                            activeFocusRunning = false,
+                            activeFocusStartEpochMs = 0L,
+                            activeFocusElapsedRealtimeMs = 0L,
+                            activeFocusAccumulatedMs = 0L,
+                            activeFocusSessionAnchorMs = 0L,
+                            activeFocusPhase = if (completed && mode == FocusModeType.POMODORO) nextPhase.name else FocusSessionPhase.WORK.name,
+                            activeFocusCycleIndex = if (completed && mode == FocusModeType.POMODORO) nextCycle else 1,
+                            lastCreditedFocusStartEpochMs = if (sessionStartEpoch > 0L) sessionStartEpoch else it.lastCreditedFocusStartEpochMs
+                        )
+                    }
+                    FocusForegroundService.stop(app)
                 }
 
                 if (completed && cur.focusSoundEnabled) {
@@ -2139,7 +2405,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
 
-                FocusForegroundService.stop(app)
+                FocusTileService.requestRefresh(app)
                 val focusDomains = if (updateLinkedHabit && cur.activeFocusLinkedHabitId > 0L) {
                     setOf(WidgetRefreshDomain.FOCUS, WidgetRefreshDomain.HABITS)
                 } else {
@@ -2167,11 +2433,14 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 it.copy(
                     activeFocusRunning = false,
                     activeFocusStartEpochMs = 0L,
+                    activeFocusElapsedRealtimeMs = 0L,
                     activeFocusAccumulatedMs = 0L,
                     activeFocusSessionAnchorMs = 0L
                 )
             }
+            FocusProtectionRuntime.clearAllowances()
             FocusForegroundService.stop(app)
+            FocusTileService.requestRefresh(app)
             refreshWidgets(WidgetRefreshDomain.FOCUS)
         }
     }

@@ -163,6 +163,9 @@ import `in`.evorez.executing.domain.model.LuminaGlowStyle
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.screens.focus.FocusControllerCallbacks
+import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
@@ -244,7 +247,8 @@ fun LuminaEditionRoot(
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
     onOpenRanksAndRewards: () -> Unit = {},
-    onOpenPremiumPlans: () -> Unit = {}
+    onOpenPremiumPlans: () -> Unit = {},
+    focusCallbacks: FocusControllerCallbacks? = null
 ) {
     val resolved = ExecutingTheme.resolved
     val palette = remember(resolved.isDark, resolved.editionAccentId, resolved.accentIntensity) {
@@ -504,15 +508,27 @@ fun LuminaEditionRoot(
                                     onOpenHabitDetail = onOpenHabitDetail
                                 )
 
-                                LuminaTab.FOCUS -> LuminaFocusTab(
-                                    settings = settings,
-                                    activeHabits = activeHabits,
-                                    focusSessions = focusSessions,
-                                    onStartOrResumeFocus = onStartOrResumeFocus,
-                                    onPauseFocus = onPauseFocus,
-                                    onFinishFocus = onFinishFocus,
-                                    onCancelFocus = onCancelFocus
-                                )
+                                LuminaTab.FOCUS -> CompositionLocalProvider(
+                                    LocalExecutingBottomClearance provides bottomClearance
+                                ) {
+                                    FocusScreen(
+                                        settings = settings,
+                                        habits = activeHabits,
+                                        tasks = allTasks,
+                                        goals = goals,
+                                        sessions = focusSessions,
+                                        onBack = { currentTab = LuminaTab.TODAY },
+                                        onStartOrResume = { m, p, sec, hId, _, _, lbl ->
+                                            onStartOrResumeFocus(m, p, sec, hId, lbl)
+                                        },
+                                        onPause = onPauseFocus,
+                                        onFinish = onFinishFocus,
+                                        onCancel = onCancelFocus,
+                                        onUpdateSettings = onUpdateSettings,
+                                        showBackButton = false,
+                                        focusCallbacks = focusCallbacks
+                                    )
+                                }
 
                                 LuminaTab.PROFILE -> LuminaProfileTab(
                                     settings = settings,
@@ -3354,260 +3370,6 @@ private fun LuminaInsightsTab(
                             )
                         }
                     }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LuminaFocusTab(
-    settings: AppSettings,
-    activeHabits: List<HabitEntity>,
-    focusSessions: List<FocusSessionEntity>,
-    onStartOrResumeFocus: (FocusModeType, FocusSessionPhase, Int, Long?, String) -> Unit,
-    onPauseFocus: () -> Unit,
-    onFinishFocus: (Boolean, Boolean) -> Unit,
-    onCancelFocus: () -> Unit
-) {
-    val palette = LocalLuminaColors.current
-    val haptics = LocalExecutingHaptics.current
-    var selectedPresetMin by rememberSaveable { mutableIntStateOf(settings.defaultPomodoroWorkMin.coerceIn(5, 120)) }
-    var linkedHabitId by rememberSaveable(settings.activeFocusLinkedHabitId) {
-        mutableStateOf(settings.activeFocusLinkedHabitId.takeIf { it > 0L })
-    }
-    var tickMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var autoFinishSentForEpoch by remember(settings.activeFocusStartEpochMs) { mutableStateOf(false) }
-
-    LaunchedEffect(settings.activeFocusRunning, settings.activeFocusStartEpochMs) {
-        while (settings.activeFocusRunning) {
-            tickMs = System.currentTimeMillis()
-            val elapsed = FocusTimerEngine.computeElapsedMillis(
-                isRunning = true,
-                startEpochMs = settings.activeFocusStartEpochMs,
-                accumulatedMs = settings.activeFocusAccumulatedMs,
-                nowEpochMs = tickMs
-            )
-            if (FocusTimerEngine.isCountdownFinished(FocusModeType.POMODORO, settings.activeFocusPlannedSeconds, elapsed)) {
-                if (!autoFinishSentForEpoch) {
-                    autoFinishSentForEpoch = true
-                    haptics.saveSuccess()
-                    onFinishFocus(true, true)
-                }
-                break
-            }
-            delay(250L)
-        }
-    }
-
-    val isRunning = settings.activeFocusRunning
-    val plannedSeconds = if (isRunning || settings.activeFocusAccumulatedMs > 0L) {
-        settings.activeFocusPlannedSeconds.coerceAtLeast(60)
-    } else {
-        selectedPresetMin * 60
-    }
-    val elapsedMs = FocusTimerEngine.computeElapsedMillis(
-        isRunning = isRunning,
-        startEpochMs = settings.activeFocusStartEpochMs,
-        accumulatedMs = settings.activeFocusAccumulatedMs,
-        nowEpochMs = tickMs
-    )
-    val remainingSec = FocusTimerEngine.computeRemainingSeconds(
-        mode = FocusModeType.POMODORO,
-        plannedSeconds = plannedSeconds,
-        elapsedMillis = elapsedMs
-    )
-    val progress = ((plannedSeconds - remainingSec).toFloat() / plannedSeconds.toFloat()).coerceIn(0f, 1f)
-    val today = rememberCurrentLocalDate()
-    val todayIso = remember(today) { today.toString() }
-    val todayFocusMin = remember(focusSessions, today) {
-        ExecutionStatsCalculator.summarizeFocus(focusSessions, today, today).totalMinutes
-    }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .executingTopSafePadding(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = "Focus",
-                    style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp),
-                    color = palette.inkPrimary
-                )
-                Text(
-                    text = "Block distractions and build deep daily momentum.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkSecondary
-                )
-            }
-        }
-
-        // Preset Pills
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(15, 25, 45, 60).forEach { mins ->
-                    val sel = selectedPresetMin == mins && !isRunning && settings.activeFocusAccumulatedMs == 0L
-                    Surface(
-                        modifier = Modifier.weight(1f).clickable(enabled = !isRunning && settings.activeFocusAccumulatedMs == 0L) {
-                            haptics.segmentSwitch()
-                            selectedPresetMin = mins
-                        },
-                        shape = RoundedCornerShape(999.dp),
-                        color = if (sel) palette.violet else palette.cardBg,
-                        border = BorderStroke(1.dp, if (sel) palette.violet else palette.cardBorder)
-                    ) {
-                        Text(
-                            text = "${mins}m",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = if (sel) Color.White else palette.inkPrimary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(vertical = 9.dp)
-                        )
-                    }
-                }
-            }
-        }
-
-        // Central Focus Ring
-        item {
-            LuminaGlassCard(cornerRadius = 26.dp) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
-                ) {
-                    LuminaProgressRing(
-                        progress = if (isRunning || settings.activeFocusAccumulatedMs > 0L) progress else 0f,
-                        percentText = FocusTimerEngine.formatMmSs(remainingSec),
-                        subtitleText = if (isRunning) "Focusing now" else if (settings.activeFocusAccumulatedMs > 0L) "Paused" else "Ready",
-                        ringSize = 186.dp,
-                        strokeWidth = 14.dp
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Brush.horizontalGradient(listOf(palette.violet, palette.indigo)))
-                                .clickable {
-                                    haptics.buttonPress()
-                                    if (isRunning) {
-                                        onPauseFocus()
-                                    } else {
-                                        val linkedName = activeHabits.firstOrNull { it.id == linkedHabitId }?.name ?: "Focus"
-                                        onStartOrResumeFocus(
-                                            FocusModeType.POMODORO,
-                                            FocusSessionPhase.WORK,
-                                            plannedSeconds,
-                                            linkedHabitId,
-                                            linkedName
-                                        )
-                                    }
-                                }
-                                .padding(horizontal = 24.dp, vertical = 12.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(
-                                    imageVector = if (isRunning) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = if (isRunning) "Pause" else if (settings.activeFocusAccumulatedMs > 0L) "Resume" else "Start Focus",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = Color.White
-                                )
-                            }
-                        }
-
-                        if (isRunning || settings.activeFocusAccumulatedMs > 0L) {
-                            Surface(
-                                shape = RoundedCornerShape(999.dp),
-                                color = palette.emeraldSoft,
-                                border = BorderStroke(1.dp, palette.emerald.copy(alpha = 0.35f)),
-                                modifier = Modifier.clickable {
-                                    haptics.saveSuccess()
-                                    onFinishFocus(true, true)
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(Icons.Outlined.Check, contentDescription = null, tint = palette.emerald, modifier = Modifier.size(18.dp))
-                                    Text("Finish", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.emerald)
-                                }
-                            }
-
-                            LuminaCircleIconBtn(Icons.Outlined.Refresh) {
-                                haptics.buttonPress()
-                                onCancelFocus()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Optional Habit Link
-        if (activeHabits.isNotEmpty()) {
-            item {
-                LuminaGlassCard(cornerRadius = 20.dp) {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Link to a Habit", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            activeHabits.take(6).forEach { h ->
-                                val sel = linkedHabitId == h.id
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (sel) palette.violet else palette.cardSoft,
-                                    modifier = Modifier.clickable {
-                                        haptics.segmentSwitch()
-                                        linkedHabitId = if (sel) null else h.id
-                                    }
-                                ) {
-                                    Text(
-                                        text = h.name,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (sel) Color.White else palette.inkPrimary,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            LuminaGlassCard(cornerRadius = 18.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(palette.violetSoft), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Schedule, contentDescription = null, tint = palette.violet, modifier = Modifier.size(19.dp))
-                        }
-                        Column {
-                            Text("Focused Today", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("${focusSessions.size} lifetime sessions", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                        }
-                    }
-                    Text(
-                        text = "$todayFocusMin min",
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                        color = palette.violet
-                    )
                 }
             }
         }

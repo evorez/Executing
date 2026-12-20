@@ -1,0 +1,159 @@
+package `in`.evorez.executing.domain.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class FocusBlockerMode(
+    val label: String,
+    val description: String
+) {
+    GENTLE(
+        label = "Gentle",
+        description = "Mindful pause prompt with easy continue or return to Focus."
+    ),
+    BALANCED(
+        label = "Balanced",
+        description = "Blocks selected distracting apps during Focus with intentional-open option."
+    ),
+    STRICT(
+        label = "Strict",
+        description = "Locks out blocked apps during Focus. Requires deliberate hold-to-exit emergency flow."
+    )
+}
+
+@Serializable
+enum class FocusAmbientSound(
+    val label: String,
+    val subtitle: String,
+    val provisionalProTag: Boolean = false
+) {
+    NONE("Silent", "Pure quiet focus"),
+    RAIN("Rain", "Soft steady rainfall"),
+    WHITE_NOISE("White Noise", "Crisp broadband masking"),
+    BROWN_NOISE("Brown Noise", "Warm deep low-frequency hum"),
+    LOFI_PULSE("Lo-Fi Pulse", "Gentle warm ambient chord drift", provisionalProTag = true),
+    FOREST_WIND("Forest Wind", "Filtered breeze & soft rustle", provisionalProTag = true),
+    SOFT_FIRE("Fireplace", "Warm crackling ember texture", provisionalProTag = true),
+    LIBRARY_AIR("Library Air", "Subtle quiet study room tone")
+}
+
+enum class FocusCapabilityStatus(val label: String) {
+    ACTIVE("Active"),
+    REQUIRES_PERMISSION("Needs Permission"),
+    EXPERIMENTAL("Experimental"),
+    UNSUPPORTED("Unsupported"),
+    POLICY_BOUNDED("Offline Policy Boundary")
+}
+
+@Serializable
+data class FocusProfile(
+    val id: String,
+    val name: String,
+    val iconKey: String = "target",
+    val mode: FocusModeType = FocusModeType.POMODORO,
+    val durationMinutes: Int = 25,
+    val shortBreakMinutes: Int = 5,
+    val longBreakMinutes: Int = 15,
+    val cyclesBeforeLongBreak: Int = 4,
+    val autoStartBreaks: Boolean = true,
+    val autoStartNextSession: Boolean = false,
+    val blockerMode: FocusBlockerMode = FocusBlockerMode.BALANCED,
+    val blockedPackages: List<String> = emptyList(),
+    val intentionalOpeningPackages: List<String> = emptyList(),
+    val shortFormGuardEnabled: Boolean = false,
+    val ambientSound: FocusAmbientSound = FocusAmbientSound.NONE,
+    val ambientVolume: Float = 0.45f,
+    val isBuiltIn: Boolean = false,
+    val provisionalProTag: Boolean = false
+)
+
+@Serializable
+data class FocusScheduleRule(
+    val id: String,
+    val label: String,
+    val startMinutes: Int,
+    val endMinutes: Int,
+    val daysOfWeek: Set<Int> = setOf(1, 2, 3, 4, 5), // ISO 1=Mon .. 7=Sun
+    val profileId: String = "deep_work",
+    val autoActivate: Boolean = false,
+    val enabled: Boolean = true
+)
+
+@Serializable
+data class FocusInterruptionEvent(
+    val timestampMillis: Long,
+    val packageName: String = "",
+    val appLabel: String = "",
+    val actionTaken: String = "blocked", // blocked | intentional_open | short_form_guard | emergency_exit | paused
+    val note: String = ""
+)
+
+data class FocusInstalledAppInfo(
+    val packageName: String,
+    val appLabel: String,
+    val isSuggestedDistraction: Boolean = false,
+    val isEssentialExcluded: Boolean = false
+)
+
+data class FocusCapabilitySnapshot(
+    val hasUsageStatsPermission: Boolean = false,
+    val hasOverlayPermission: Boolean = false,
+    val isAccessibilityServiceEnabled: Boolean = false,
+    val hasNotificationPermission: Boolean = false,
+    val supportsQuickSettingsTile: Boolean = true,
+    val appBlockerStatus: FocusCapabilityStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
+    val intentionalOpeningStatus: FocusCapabilityStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
+    val shortFormFeedStatus: FocusCapabilityStatus = FocusCapabilityStatus.EXPERIMENTAL,
+    val websiteProtectionStatus: FocusCapabilityStatus = FocusCapabilityStatus.POLICY_BOUNDED
+)
+
+data class FocusAnalyticsSnapshot(
+    val todayMinutes: Int = 0,
+    val weekMinutes: Int = 0,
+    val monthMinutes: Int = 0,
+    val totalSessions: Int = 0,
+    val completedSessions: Int = 0,
+    val completionRatePercent: Int = 0,
+    val averageSessionMinutes: Int = 0,
+    val longestSessionMinutes: Int = 0,
+    val bestFocusHour: Int? = null,
+    val bestFocusWindowLabel: String? = null,
+    val focusStreakDays: Int = 0,
+    val interruptionCountWeek: Int = 0,
+    val dailyMinutesLast7Days: List<Pair<String, Int>> = emptyList(),
+    val topLinkedTargets: List<Pair<String, Int>> = emptyList()
+)
+
+data class FocusCompletionSummary(
+    val actualDurationSec: Int,
+    val plannedDurationSec: Int,
+    val mode: FocusModeType,
+    val phase: FocusSessionPhase,
+    val linkedLabel: String,
+    val hasLinkedHabit: Boolean,
+    val hasLinkedTask: Boolean = false,
+    val completedNaturally: Boolean,
+    val linkedHabitUpdated: Boolean,
+    val linkedTaskCompleted: Boolean = false,
+    val savedToHistory: Boolean,
+    val cycleIndex: Int = 1,
+    val cyclesTotal: Int = 4,
+    val nextPhaseSuggestion: FocusSessionPhase? = null
+)
+
+/**
+ * Provisional architecture separating Free and Premium Focus capabilities without
+ * activating paywalls, billing flows, ads, or local permanent unlocks.
+ */
+data class FocusTierBoundaryConfig(
+    val enforceBoundaries: Boolean = false,
+    val freeMaxCustomProfiles: Int = 3,
+    val freeAnalyticsLookbackDays: Int = 14,
+    val freeSounds: Set<FocusAmbientSound> = setOf(
+        FocusAmbientSound.NONE,
+        FocusAmbientSound.RAIN,
+        FocusAmbientSound.WHITE_NOISE,
+        FocusAmbientSound.BROWN_NOISE,
+        FocusAmbientSound.LIBRARY_AIR
+    )
+)

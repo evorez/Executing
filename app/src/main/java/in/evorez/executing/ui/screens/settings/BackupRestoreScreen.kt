@@ -1328,10 +1328,10 @@ private fun EncryptedBackupCreatePasswordDialog(
         }
     }
     val passwordsMatch = password.isNotEmpty() && password == confirmPassword
-    val canSubmit = assessment.meetsMinimum && passwordsMatch
+    val canSubmit = password.isNotEmpty() && passwordsMatch
 
     val tierColor = when (assessment.tier) {
-        PasswordStrengthTier.WEAK -> colors.danger
+        PasswordStrengthTier.WEAK -> colors.warning
         PasswordStrengthTier.FAIR -> colors.warning
         PasswordStrengthTier.STRONG -> colors.accent
         PasswordStrengthTier.VERY_STRONG -> colors.success
@@ -1397,7 +1397,11 @@ private fun EncryptedBackupCreatePasswordDialog(
                             trackColor = colors.surfaceMuted
                         )
                         Text(
-                            text = "${assessment.label}: ${assessment.guidance}",
+                            text = if (assessment.tier == PasswordStrengthTier.WEAK) {
+                                "Weak password warning (non-blocking): ${assessment.guidance}"
+                            } else {
+                                "${assessment.label}: ${assessment.guidance}"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = tierColor
                         )
