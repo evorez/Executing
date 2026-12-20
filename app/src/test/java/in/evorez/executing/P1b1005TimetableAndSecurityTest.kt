@@ -22,6 +22,7 @@ import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.security.SelectiveEncryptionMigrationCoordinator
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
+import `in`.evorez.executing.data.security.SelectiveMigrationOutcome
 import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
@@ -266,7 +267,7 @@ class P1b1005TimetableAndSecurityTest {
         val scoreBefore = ExecutionScoreCalculator.calculateForDate(fixedDate, habits, logs, tasks, emptyList(), emptyList(), ExecutionScoreWeights(), fixedDate)
         val statsBefore = ExecutionStatsCalculator.summarizeDay(habits, logs.associateBy { it.habitId }, fixedDate, fixedDate)
         val streakBefore = StreakCalculator.calculateExecutionStreak(habits, logs, tasks, emptySet(), fixedDate)
-        val rankBefore = DisciplineRankingEngine.evaluate(habits, logs, tasks, emptyList(), fixedDate, 1_000L)
+        val rankBefore = DisciplineRankingEngine.evaluate(habits, logs, tasks, emptyMap(), fixedDate, 1_000L)
         val top3Before = TopPriorityEngine.resolveForDate(fixedDate, habits, logs.associateBy { it.habitId }, tasks, emptySet(), fixedDate)
 
         // Add 20 Inbox items + Timetable batch with 5 classes
@@ -294,7 +295,7 @@ class P1b1005TimetableAndSecurityTest {
         val scoreAfter = ExecutionScoreCalculator.calculateForDate(fixedDate, habits, logs, tasks, emptyList(), emptyList(), ExecutionScoreWeights(), fixedDate)
         val statsAfter = ExecutionStatsCalculator.summarizeDay(habits, logs.associateBy { it.habitId }, fixedDate, fixedDate)
         val streakAfter = StreakCalculator.calculateExecutionStreak(habits, logs, tasks, emptySet(), fixedDate)
-        val rankAfter = DisciplineRankingEngine.evaluate(habits, logs, tasks, emptyList(), fixedDate, 1_000L)
+        val rankAfter = DisciplineRankingEngine.evaluate(habits, logs, tasks, emptyMap(), fixedDate, 1_000L)
         val top3After = TopPriorityEngine.resolveForDate(fixedDate, habits, logs.associateBy { it.habitId }, tasks, emptySet(), fixedDate)
 
         assertThat(scoreAfter).isEqualTo(scoreBefore)
@@ -332,7 +333,7 @@ class P1b1005TimetableAndSecurityTest {
         helper.close()
         context.deleteDatabase(dbName)
 
-        assertThat(tableNames).containsAllOf(
+        assertThat(tableNames).containsAtLeast(
             "inbox_items",
             "timetable_batches",
             "timetable_entries",
@@ -374,10 +375,11 @@ class P1b1005TimetableAndSecurityTest {
 
     @Test
     fun `SelectiveEncryptionMigrationCoordinator migrates and rolls back inbox and timetable records`() = runTest {
-        val protector = SelectiveFieldProtector(
-            engine = SelectiveCryptoEngine(softwareKeyProvider),
+        val coordinator = SelectiveEncryptionMigrationCoordinator(
+            keyProvider = softwareKeyProvider,
             encryptionEnabledProvider = { true }
         )
+        val journalFile = File(context.cacheDir, "test_selective_mig_${System.currentTimeMillis()}.json")
         db.inboxDao().insert(InboxItemEntity(content = "Confidential brain dump", note = "Extra"))
         val batchId = db.timetableDao().insertBatch(TimetableBatchEntity(name = "M.Tech Sem 1", startDateIso = "2026-12-01"))
         db.timetableDao().insertEntry(
@@ -392,15 +394,16 @@ class P1b1005TimetableAndSecurityTest {
             )
         )
 
-        SelectiveEncryptionMigrationCoordinator.migratePlaintextToEncryptedIfNeeded(db, protector)
+        val outcome = coordinator.migratePlaintextRecordsIfEnabled(db, journalFile)
+        assertThat(outcome).isInstanceOf(SelectiveMigrationOutcome.Completed::class.java)
         assertThat(db.inboxDao().getAllItems().single().content).startsWith("execenc:v1:")
         assertThat(db.timetableDao().getAllEntries().single().subject).startsWith("execenc:v1:")
-        assertThat(SelectiveEncryptionMigrationCoordinator.hasAnyEncryptedFields(db)).isTrue()
 
-        val rolledBack = SelectiveEncryptionMigrationCoordinator.rollbackToPlaintextIfReadable(db, protector)
+        val rolledBack = coordinator.rollbackToPlaintextIfReadable(db, journalFile)
         assertThat(rolledBack).isTrue()
         assertThat(db.inboxDao().getAllItems().single().content).isEqualTo("Confidential brain dump")
         assertThat(db.timetableDao().getAllEntries().single().subject).isEqualTo("Distributed Systems")
+        journalFile.delete()
     }
 
     @Test
