@@ -114,7 +114,7 @@ class P1b1004FocusAndBackupTest {
 
     @Test
     fun focusProfilesAndCodec_roundTripAndSafeDefaults() {
-        val defaults = FocusProfilesCatalog.builtInProfiles()
+        val defaults = FocusProfilesCatalog.BUILT_IN_PROFILES
         assertTrue(defaults.size >= 6)
         assertTrue(defaults.any { it.id == "deep_work" && it.isBuiltIn })
         assertTrue(defaults.any { it.id == "exam_mode" && it.blockerMode == FocusBlockerMode.STRICT })
@@ -125,7 +125,7 @@ class P1b1004FocusAndBackupTest {
             mode = FocusModeType.COUNTDOWN,
             durationMinutes = 40,
             blockerMode = FocusBlockerMode.BALANCED,
-            blockedPackages = setOf("com.instagram.android", "com.zhiliaoapp.musically"),
+            blockedPackages = listOf("com.instagram.android", "com.zhiliaoapp.musically"),
             ambientSound = FocusAmbientSound.RAIN,
             ambientVolume = 0.7f,
             isBuiltIn = false
@@ -144,50 +144,56 @@ class P1b1004FocusAndBackupTest {
 
     @Test
     fun focusEssentialSafetyApps_andProtectionModes_enforceInvariants() {
+        FocusProtectionRuntime.clearAllowances()
         val strictProfile = FocusProfile(
             id = "strict_test",
             name = "Strict",
             blockerMode = FocusBlockerMode.STRICT,
-            blockedPackages = setOf("com.instagram.android", "com.android.dialer", "in.evorez.executing")
+            blockedPackages = listOf("com.instagram.android", "com.android.dialer", "in.evorez.executing")
         )
-        val balancedProfile = strictProfile.copy(blockerMode = FocusBlockerMode.BALANCED)
-        val offProfile = strictProfile.copy(blockerMode = FocusBlockerMode.OFF)
+        val balancedProfile = strictProfile.copy(id = "balanced_test", blockerMode = FocusBlockerMode.BALANCED)
+        val idleProfile = strictProfile.copy(id = "idle_test", blockerMode = FocusBlockerMode.GENTLE, blockedPackages = emptyList())
 
-        assertTrue(FocusEssentialApps.isAlwaysAllowed("com.android.dialer", "in.evorez.executing"))
-        assertTrue(FocusEssentialApps.isAlwaysAllowed("com.google.android.dialer", "in.evorez.executing"))
-        assertTrue(FocusEssentialApps.isAlwaysAllowed("com.android.settings", "in.evorez.executing"))
+        assertTrue(FocusEssentialApps.isEssentialPackage("com.android.dialer"))
+        assertTrue(FocusEssentialApps.isEssentialPackage("com.google.android.dialer"))
+        assertTrue(FocusEssentialApps.isEssentialPackage("com.android.settings"))
+        assertTrue(FocusEssentialApps.isEssentialPackage("in.evorez.executing"))
 
-        val baseSettings = AppSettings(
+        val encodedProfiles = FocusStoreCodec.encodeProfiles(listOf(strictProfile, balancedProfile, idleProfile))
+        val strictSettings = AppSettings(
             activeFocusRunning = true,
             activeFocusPhase = FocusSessionPhase.WORK.name,
             activeFocusProfileId = "strict_test",
-            focusProfilesJson = FocusStoreCodec.encodeProfiles(listOf(strictProfile))
+            activeFocusBlockerMode = FocusBlockerMode.STRICT.name,
+            focusProfilesJson = encodedProfiles
+        )
+        val balancedSettings = strictSettings.copy(
+            activeFocusProfileId = "balanced_test",
+            activeFocusBlockerMode = FocusBlockerMode.BALANCED.name
+        )
+        val unblockedSettings = strictSettings.copy(
+            activeFocusProfileId = "idle_test",
+            activeFocusBlockerMode = FocusBlockerMode.GENTLE.name
         )
 
-        // Essential apps never blocked even in STRICT
-        assertFalse(
-            FocusProtectionRuntime.shouldBlockPackage(
-                pkg = "com.android.dialer",
-                selfPackage = "in.evorez.executing",
-                settings = baseSettings,
-                profile = strictProfile,
-                nowEpochMs = 10_000L
-            )
-        )
+        // Essential apps never blocked even in STRICT (and stripped by FocusStoreCodec.encodeProfiles)
+        assertFalse(FocusProtectionRuntime.shouldBlockPackage(strictSettings, "com.android.dialer", 10_000L))
+        assertFalse(FocusProtectionRuntime.shouldBlockPackage(strictSettings, "in.evorez.executing", 10_000L))
 
-        // Social app blocked in STRICT & BALANCED, allowed in OFF
-        assertTrue(FocusProtectionRuntime.shouldBlockPackage("com.instagram.android", "in.evorez.executing", baseSettings, strictProfile, 10_000L))
-        assertTrue(FocusProtectionRuntime.shouldBlockPackage("com.instagram.android", "in.evorez.executing", baseSettings, balancedProfile, 10_000L))
-        assertFalse(FocusProtectionRuntime.shouldBlockPackage("com.instagram.android", "in.evorez.executing", baseSettings, offProfile, 10_000L))
+        // Social app blocked in STRICT & BALANCED, not blocked when profile has empty blocklist
+        assertTrue(FocusProtectionRuntime.shouldBlockPackage(strictSettings, "com.instagram.android", 10_000L))
+        assertTrue(FocusProtectionRuntime.shouldBlockPackage(balancedSettings, "com.instagram.android", 10_000L))
+        assertFalse(FocusProtectionRuntime.shouldBlockPackage(unblockedSettings, "com.instagram.android", 10_000L))
 
         // Temporary allowance unlocks BALANCED but NOT STRICT
-        FocusProtectionRuntime.grantTemporaryAllowance("com.instagram.android", durationMinutes = 5, nowEpochMs = 10_000L)
-        assertFalse(FocusProtectionRuntime.shouldBlockPackage("com.instagram.android", "in.evorez.executing", baseSettings, balancedProfile, 12_000L))
-        assertTrue(FocusProtectionRuntime.shouldBlockPackage("com.instagram.android", "in.evorez.executing", baseSettings, strictProfile, 12_000L))
+        FocusProtectionRuntime.grantIntentionalAllowance("com.instagram.android", durationMinutes = 5, nowMs = 10_000L)
+        assertFalse(FocusProtectionRuntime.shouldBlockPackage(balancedSettings, "com.instagram.android", 12_000L))
+        assertTrue(FocusProtectionRuntime.shouldBlockPackage(strictSettings, "com.instagram.android", 12_000L))
 
         // Break phase never blocks apps
-        val breakSettings = baseSettings.copy(activeFocusPhase = FocusSessionPhase.SHORT_BREAK.name)
-        assertFalse(FocusProtectionRuntime.shouldBlockPackage("com.instagram.android", "in.evorez.executing", breakSettings, strictProfile, 12_000L))
+        val breakSettings = strictSettings.copy(activeFocusPhase = FocusSessionPhase.SHORT_BREAK.name)
+        assertFalse(FocusProtectionRuntime.shouldBlockPackage(breakSettings, "com.instagram.android", 12_000L))
+        FocusProtectionRuntime.clearAllowances()
     }
 
     @Test

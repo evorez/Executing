@@ -54,7 +54,8 @@ object FocusProtectionRuntime {
             .getOrDefault(FocusSessionPhase.WORK)
         if (phase != FocusSessionPhase.WORK) return false
         if (FocusEssentialApps.isEssentialPackage(packageName)) return false
-        if (isTemporarilyAllowed(packageName, nowMs)) return false
+        val mode = effectiveBlockerMode(settings)
+        if (mode != FocusBlockerMode.STRICT && isTemporarilyAllowed(packageName, nowMs)) return false
         val profile = activeProfileFor(settings)
         return packageName in profile.blockedPackages
     }
