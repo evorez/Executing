@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.inbox
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -49,9 +50,14 @@ class InboxTileService : TileService() {
             )
             runCatching { startActivityAndCollapse(pi) }
         } else {
-            @Suppress("DEPRECATION")
-            runCatching { startActivityAndCollapse(intent) }
+            launchLegacyActivityAndCollapse(intent)
         }
+    }
+
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
+    private fun launchLegacyActivityAndCollapse(intent: Intent) {
+        runCatching { startActivityAndCollapse(intent) }
     }
 
     private fun syncTile() {
