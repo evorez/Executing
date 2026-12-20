@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_unsigned_release:
-        description: "Confirm building unsigned R8 release APK (in.evorez.executing v1.0.0.2) for offline signing"
+        description: "Confirm building unsigned R8 release APK (in.evorez.executing v1.0.0.3) for offline signing"
         required: true
         default: "yes"
         type: string
@@ -83,7 +83,7 @@ jobs:
           STAGE_DIR="$RUNNER_TEMP/offline-release-bundle"
           rm -rf "$STAGE_DIR"
           mkdir -p "$STAGE_DIR"
-          OUT_APK="$STAGE_DIR/Executing-1.0.0.2-release-unsigned.apk"
+          OUT_APK="$STAGE_DIR/Executing-1.0.0.3-release-unsigned.apk"
           cp "$RAW_APK" "$OUT_APK"
 
           # Check zipalign; align only if needed before generating final SHA-256
@@ -110,7 +110,7 @@ jobs:
           "$BUILD_TOOLS_DIR/aapt2" dump xmltree "$OUT_APK" --file AndroidManifest.xml > "$RUNNER_TEMP/manifest_xmltree.txt"
 
           # Immutable SHA-256 checksum generated now; APK untouched hereafter
-          (cd "$STAGE_DIR" && sha256sum "Executing-1.0.0.2-release-unsigned.apk" > SHA256SUMS.txt)
+          (cd "$STAGE_DIR" && sha256sum "Executing-1.0.0.3-release-unsigned.apk" > SHA256SUMS.txt)
 
           STAGE_DIR="$STAGE_DIR" \
           OUT_APK="$OUT_APK" \
@@ -150,8 +150,8 @@ jobs:
               perms = [ln for ln in badging.splitlines() if ln.startswith("uses-permission:")]
 
               assert f"name={chr(39)}in.evorez.executing{chr(39)}" in pkg_line, f"Unexpected package: {pkg_line}"
-              assert f"versionCode={chr(39)}18{chr(39)}" in pkg_line, f"Unexpected versionCode: {pkg_line}"
-              assert f"versionName={chr(39)}1.0.0.2{chr(39)}" in pkg_line, f"Unexpected versionName: {pkg_line}"
+              assert f"versionCode={chr(39)}19{chr(39)}" in pkg_line, f"Unexpected versionCode: {pkg_line}"
+              assert f"versionName={chr(39)}1.0.0.3{chr(39)}" in pkg_line, f"Unexpected versionName: {pkg_line}"
               assert f"{chr(39)}26{chr(39)}" in sdk_line, f"Unexpected minSdk: {sdk_line}"
               for ln in badging.splitlines():
                   if ln.startswith("application-debuggable"):
@@ -193,7 +193,7 @@ jobs:
               apk_bytes = os.path.getsize(out_apk)
               sha_txt = open(os.path.join(stage_dir, "SHA256SUMS.txt"), encoding="utf-8").read().strip()
               apk_sha256 = sha_txt.split()[0]
-              diff_bytes = apk_bytes - 7156602
+              diff_bytes = apk_bytes - 8314130
 
               g_sha = e.get("GITHUB_SHA", "")
               g_run = e.get("GITHUB_RUN_ID", "")
@@ -204,7 +204,7 @@ jobs:
                   "EXECUTING BY EVOREZ — Official Release APK Metadata (Unsigned for Offline Signing)",
                   f"Commit SHA: {g_sha}",
                   f"GitHub Run ID: {g_run}",
-                  "Filename: Executing-1.0.0.2-release-unsigned.apk",
+                  "Filename: Executing-1.0.0.3-release-unsigned.apk",
                   f"Size Bytes: {apk_bytes}",
                   f"SHA-256: {apk_sha256}",
                   f"Package Badging: {pkg_line}",
@@ -225,9 +225,9 @@ jobs:
                   "Offline Signing Steps (Termux / Local Android SDK build-tools):",
                   "1. Verify checksum: sha256sum -c SHA256SUMS.txt",
                   "2. Sign with owner keystore:",
-                  "   apksigner sign --ks <your-release.jks> --ks-key-alias <alias> --out Executing-1.0.0.2-release-signed.apk Executing-1.0.0.2-release-unsigned.apk",
+                  "   apksigner sign --ks <your-release.jks> --ks-key-alias <alias> --out Executing-1.0.0.3-release-signed.apk Executing-1.0.0.3-release-unsigned.apk",
                   "3. Verify signature:",
-                  "   apksigner verify --verbose --print-certs Executing-1.0.0.2-release-signed.apk",
+                  "   apksigner verify --verbose --print-certs Executing-1.0.0.3-release-signed.apk",
               ]
               with open(os.path.join(stage_dir, "APK-METADATA.txt"), "w", encoding="utf-8") as fh:
                   fh.write("\n".join(meta_lines) + "\n")
@@ -268,7 +268,7 @@ jobs:
           mkdir -p "$DELIVERY_DIR"
 
           if [ "$IS_PRIVATE" = "true" ]; then
-            cp "$STAGE_DIR/Executing-1.0.0.2-release-unsigned.apk" "$DELIVERY_DIR/"
+            cp "$STAGE_DIR/Executing-1.0.0.3-release-unsigned.apk" "$DELIVERY_DIR/"
             cp "$STAGE_DIR/SHA256SUMS.txt" "$DELIVERY_DIR/"
             cp "$STAGE_DIR/APK-METADATA.txt" "$DELIVERY_DIR/"
             echo "allow_upload=true" >> "$GITHUB_OUTPUT"
@@ -298,15 +298,15 @@ jobs:
               exit 1
             }
 
-            if ! (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.2-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
-              "$AGE_BIN" -R "$RECIP_FILE" -o "$DELIVERY_DIR/Executing-1.0.0.2-release-unsigned.tar.age" 2> "$RUNNER_TEMP/age_err.txt"; then
+            if ! (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.3-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
+              "$AGE_BIN" -R "$RECIP_FILE" -o "$DELIVERY_DIR/Executing-1.0.0.3-release-unsigned.tar.age" 2> "$RUNNER_TEMP/age_err.txt"; then
               sed -E 's/age1[0-9a-z]+/[REDACTED_RECIPIENT]/g' "$RUNNER_TEMP/age_err.txt" > "$RUNNER_TEMP/delivery_error.txt"
               cat "$RUNNER_TEMP/delivery_error.txt"
               rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt"
               exit 1
             fi
             rm -f "$RECIP_FILE" "$RUNNER_TEMP/age_err.txt" "$RUNNER_TEMP/age.tar.gz"
-            test -s "$DELIVERY_DIR/Executing-1.0.0.2-release-unsigned.tar.age"
+            test -s "$DELIVERY_DIR/Executing-1.0.0.3-release-unsigned.tar.age"
             cp "$STAGE_DIR/SHA256SUMS.txt" "$DELIVERY_DIR/"
             cp "$STAGE_DIR/APK-METADATA.txt" "$DELIVERY_DIR/"
             echo "allow_upload=true" >> "$GITHUB_OUTPUT"
@@ -316,9 +316,9 @@ jobs:
             rm -rf "$GPG_HOME" && mkdir -p "$GPG_HOME" && chmod 700 "$GPG_HOME"
             printf '%s\n' "$OWNER_GPG_PUBLIC_KEY" | gpg --homedir "$GPG_HOME" --batch --import
             FPR=$(gpg --homedir "$GPG_HOME" --with-colons --list-keys | awk -F: '/^fpr:/ {print $10; exit}')
-            (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.2-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
+            (cd "$STAGE_DIR" && tar -cf - Executing-1.0.0.3-release-unsigned.apk SHA256SUMS.txt APK-METADATA.txt) | \
               gpg --homedir "$GPG_HOME" --batch --yes --trust-model always --encrypt --recipient "$FPR" \
-              -o "$DELIVERY_DIR/Executing-1.0.0.2-release-unsigned.tar.gpg"
+              -o "$DELIVERY_DIR/Executing-1.0.0.3-release-unsigned.tar.gpg"
             rm -rf "$GPG_HOME"
             cp "$STAGE_DIR/SHA256SUMS.txt" "$DELIVERY_DIR/"
             cp "$STAGE_DIR/APK-METADATA.txt" "$DELIVERY_DIR/"
@@ -335,7 +335,7 @@ jobs:
         if: steps.delivery_gate.outputs.allow_upload == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: executing-1.0.0.2-release-unsigned
+          name: executing-1.0.0.3-release-unsigned
           path: ${{ runner.temp }}/offline-release-upload/*
           retention-days: 7
           if-no-files-found: error
@@ -390,7 +390,7 @@ jobs:
               f"### Official Unsigned Release APK Validation (Run #{run_num})\n"
               f"- Delivery Gate Mode: `{mode}` (`allow_upload={allow_upload}`)\n"
               f"- Staged Upload Files: `{uploaded_files}`\n"
-              f"- APK Size: **{apk_bytes} bytes** (diff vs 7,156,602 B: `{prev_diff}` bytes)\n"
+              f"- APK Size: **{apk_bytes} bytes** (diff vs 1.0.0.2 [8,314,130 B]: `{prev_diff}` bytes)\n"
               f"- R8 Mapping (`mapping.txt`, excluded from artifact): **{mapping_bytes} bytes**\n"
               f"- Resource Shrinking Log (`resources.txt`): **{res_bytes} bytes**\n"
               f"- SHA-256:\n```\n{sha}\n```\n"
