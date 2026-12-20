@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -60,6 +61,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.FocusAmbientSound
@@ -91,8 +95,18 @@ fun FocusOnboardingSheet(
     onRequestTile: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val colors = ExecutingTheme.colors
     var refreshTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val caps = remember(refreshTick, settings.focusShortFormGuardEnabled) {
         FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled)
     }
@@ -134,9 +148,18 @@ fun FocusOnboardingSheet(
             PermissionOnboardingCard(
                 icon = Icons.Outlined.AccessibilityNew,
                 title = "Optional Accessibility Guard",
-                description = "Enables instant blocking & experimental short-form feed guard. Zero keystroke or message logging.",
+                description = if (caps.supportsAccessibility) {
+                    "Enables instant blocking & experimental short-form feed guard. Zero keystroke or message logging."
+                } else {
+                    "Accessibility protection is unavailable on this device configuration."
+                },
                 granted = caps.isAccessibilityServiceEnabled,
-                actionLabel = if (caps.isAccessibilityServiceEnabled) "Active" else "Configure",
+                actionLabel = when {
+                    !caps.supportsAccessibility -> "Unsupported"
+                    caps.isAccessibilityServiceEnabled -> "Active"
+                    else -> "Configure"
+                },
+                enabled = caps.supportsAccessibility,
                 onAction = {
                     FocusCapabilities.openAccessibilitySettings(context)
                     refreshTick++
@@ -164,9 +187,14 @@ fun FocusOnboardingSheet(
             PermissionOnboardingCard(
                 icon = Icons.Outlined.TouchApp,
                 title = "Quick Settings Tile",
-                description = "Add EXECUTING FOCUS to Android Quick Settings to start or pause from anywhere.",
+                description = if (caps.supportsQuickSettingsTile) {
+                    "Add EXECUTING FOCUS to Android Quick Settings to start or pause from anywhere."
+                } else {
+                    "Quick Settings Tile is not supported on this device."
+                },
                 granted = false,
-                actionLabel = "Add Tile",
+                actionLabel = if (caps.supportsQuickSettingsTile) "Add Tile" else "Unsupported",
+                enabled = caps.supportsQuickSettingsTile,
                 onAction = onRequestTile
             )
 
@@ -207,6 +235,7 @@ private fun PermissionOnboardingCard(
     description: String,
     granted: Boolean,
     actionLabel: String,
+    enabled: Boolean = true,
     onAction: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
@@ -223,9 +252,10 @@ private fun PermissionOnboardingCard(
             }
             OutlinedButton(
                 onClick = onAction,
+                enabled = enabled,
                 shape = RoundedCornerShape(ExecutingRadii.pill)
             ) {
-                Text(actionLabel, color = if (granted) colors.success else colors.accent)
+                Text(actionLabel, color = if (granted) colors.success else if (enabled) colors.accent else colors.textTertiary)
             }
         }
     }
@@ -235,6 +265,8 @@ private fun PermissionOnboardingCard(
 @Composable
 fun FocusProfileEditorSheet(
     initial: FocusProfile?,
+    isDefaultProfile: Boolean = false,
+    onSetDefaultProfile: ((String) -> Unit)? = null,
     onSave: (FocusProfile) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -252,8 +284,12 @@ fun FocusProfileEditorSheet(
     var shortFormGuard by remember { mutableStateOf(initial?.shortFormGuardEnabled ?: false) }
     var ambientSound by remember { mutableStateOf(initial?.ambientSound ?: FocusAmbientSound.NONE) }
     var ambientVolume by remember { mutableFloatStateOf(initial?.ambientVolume ?: 0.45f) }
+    var markAsDefault by remember(isDefaultProfile) { mutableStateOf(isDefaultProfile) }
     val selectedPackages = remember {
         mutableStateListOf<String>().apply { addAll(initial?.blockedPackages.orEmpty()) }
+    }
+    val intentionalPackages = remember {
+        mutableStateListOf<String>().apply { addAll(initial?.intentionalOpeningPackages.orEmpty()) }
     }
     var appSearch by remember { mutableStateOf("") }
     var installedApps by remember { mutableStateOf<List<FocusInstalledAppInfo>>(emptyList()) }
@@ -309,8 +345,11 @@ fun FocusProfileEditorSheet(
             }
 
             if (mode == FocusModeType.POMODORO) {
-                Text("Short Break: ${shortBreakMin}m · Long Break: ${longBreakMin}m · Cycles: $cycles", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text("Short Break: ${shortBreakMin}m", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Slider(value = shortBreakMin.toFloat(), onValueChange = { shortBreakMin = it.roundToInt().coerceIn(1, 30) }, valueRange = 1f..30f)
+                Text("Long Break: ${longBreakMin}m", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Slider(value = longBreakMin.toFloat(), onValueChange = { longBreakMin = it.roundToInt().coerceIn(5, 60) }, valueRange = 5f..60f)
+                Text("Cycles Before Long Break: $cycles", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Slider(value = cycles.toFloat(), onValueChange = { cycles = it.roundToInt().coerceIn(2, 6) }, valueRange = 2f..6f)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Auto-start breaks", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
@@ -319,6 +358,16 @@ fun FocusProfileEditorSheet(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text("Auto-start next work block", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                     Switch(checked = autoNext, onCheckedChange = { autoNext = it })
+                }
+            }
+
+            if (onSetDefaultProfile != null) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Default Profile (Tile & Quick Start)", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                        Text("Used when starting Focus from the Android Quick Settings Tile.", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    }
+                    Switch(checked = markAsDefault, onCheckedChange = { markAsDefault = it })
                 }
             }
 
@@ -352,8 +401,20 @@ fun FocusProfileEditorSheet(
                     )
                 }
             }
+            if (ambientSound != FocusAmbientSound.NONE) {
+                Text("Ambient Volume: ${(ambientVolume * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Slider(
+                    value = ambientVolume,
+                    onValueChange = { ambientVolume = it.coerceIn(0f, 1f) },
+                    valueRange = 0f..1f
+                )
+            }
 
-            Text("Blocked Apps (${selectedPackages.size} selected · Essential phone/emergency apps excluded)", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            Text(
+                text = "Blocked Apps (${selectedPackages.size}) & Intentional Opening (${intentionalPackages.size})",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.textSecondary
+            )
             OutlinedTextField(
                 value = appSearch,
                 onValueChange = { appSearch = it },
@@ -370,11 +431,17 @@ fun FocusProfileEditorSheet(
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
                 items(filteredApps, key = { it.packageName }) { app ->
                     val checked = app.packageName in selectedPackages
+                    val isIntentional = app.packageName in intentionalPackages
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                if (checked) selectedPackages.remove(app.packageName) else selectedPackages.add(app.packageName)
+                                if (checked) {
+                                    selectedPackages.remove(app.packageName)
+                                    intentionalPackages.remove(app.packageName)
+                                } else {
+                                    selectedPackages.add(app.packageName)
+                                }
                             }
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -386,6 +453,7 @@ fun FocusProfileEditorSheet(
                                     if (!checked) selectedPackages.add(app.packageName)
                                 } else {
                                     selectedPackages.remove(app.packageName)
+                                    intentionalPackages.remove(app.packageName)
                                 }
                             }
                         )
@@ -395,6 +463,16 @@ fun FocusProfileEditorSheet(
                                 Text("Suggested distraction", style = MaterialTheme.typography.labelSmall, color = colors.accent)
                             }
                         }
+                        if (checked && blockerMode == FocusBlockerMode.BALANCED) {
+                            ExecutingPillChip(
+                                label = if (isIntentional) "Mindful" else "Block",
+                                selected = isIntentional,
+                                onClick = {
+                                    if (isIntentional) intentionalPackages.remove(app.packageName)
+                                    else intentionalPackages.add(app.packageName)
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -402,9 +480,10 @@ fun FocusProfileEditorSheet(
             Button(
                 onClick = {
                     val finalName = name.trim().ifEmpty { "Custom Focus" }
+                    val finalId = initial?.id ?: "custom_${UUID.randomUUID().toString().take(8)}"
                     onSave(
                         FocusProfile(
-                            id = initial?.id ?: "custom_${UUID.randomUUID().toString().take(8)}",
+                            id = finalId,
                             name = finalName,
                             iconKey = initial?.iconKey ?: "target",
                             mode = mode,
@@ -416,12 +495,16 @@ fun FocusProfileEditorSheet(
                             autoStartNextSession = autoNext,
                             blockerMode = blockerMode,
                             blockedPackages = selectedPackages.distinct(),
+                            intentionalOpeningPackages = intentionalPackages.distinct().filter { it in selectedPackages },
                             shortFormGuardEnabled = shortFormGuard,
                             ambientSound = ambientSound,
                             ambientVolume = ambientVolume,
                             isBuiltIn = initial?.isBuiltIn == true
                         )
                     )
+                    if (markAsDefault) {
+                        onSetDefaultProfile?.invoke(finalId)
+                    }
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
@@ -445,13 +528,27 @@ fun FocusScheduleEditorSheet(
     val colors = ExecutingTheme.colors
     var label by remember { mutableStateOf(initial?.label ?: "Deep Work Block") }
     var startHour by remember { mutableIntStateOf((initial?.startMinutes ?: 9 * 60) / 60) }
-    var durationHours by remember { mutableIntStateOf((((initial?.endMinutes ?: 11 * 60) - (initial?.startMinutes ?: 9 * 60)) / 60).coerceIn(1, 6)) }
+    var startQuarter by remember { mutableIntStateOf(((initial?.startMinutes ?: 0) % 60) / 15) }
+    val initialDurationMin = if (initial != null) {
+        if (initial.endMinutes > initial.startMinutes) {
+            initial.endMinutes - initial.startMinutes
+        } else {
+            (1440 - initial.startMinutes) + initial.endMinutes
+        }
+    } else {
+        120
+    }
+    var durationHours by remember { mutableIntStateOf((initialDurationMin / 60).coerceIn(1, 10)) }
     var profileId by remember { mutableStateOf(initial?.profileId ?: profiles.firstOrNull()?.id ?: "deep_work") }
     var autoActivate by remember { mutableStateOf(initial?.autoActivate ?: false) }
     val selectedDays = remember {
         mutableStateListOf<Int>().apply { addAll(initial?.daysOfWeek ?: setOf(1, 2, 3, 4, 5)) }
     }
     val dayLabels = listOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
+    val previewStartMin = (startHour * 60 + startQuarter * 15).coerceIn(0, 1439)
+    val rawEndMin = previewStartMin + durationHours * 60
+    val previewEndMin = if (rawEndMin == 1440) 1440 else rawEndMin % 1440
+    val isOvernight = rawEndMin > 1440
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
         Column(
@@ -475,12 +572,22 @@ fun FocusScheduleEditorSheet(
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = "Start: ${formatTime12Hour(startHour * 60)} · Length: ${durationHours}h",
+                text = "Start: ${formatTime12Hour(previewStartMin)} -> End: ${formatTime12Hour(previewEndMin % 1440)}" +
+                    if (isOvernight) " (Overnight) · ${durationHours}h" else " · ${durationHours}h",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.textPrimary
             )
             Slider(value = startHour.toFloat(), onValueChange = { startHour = it.roundToInt().coerceIn(0, 23) }, valueRange = 0f..23f)
-            Slider(value = durationHours.toFloat(), onValueChange = { durationHours = it.roundToInt().coerceIn(1, 6) }, valueRange = 1f..6f)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0 to ":00", 1 to ":15", 2 to ":30", 3 to ":45").forEach { (q, lbl) ->
+                    ExecutingPillChip(
+                        label = lbl,
+                        selected = startQuarter == q,
+                        onClick = { startQuarter = q }
+                    )
+                }
+            }
+            Slider(value = durationHours.toFloat(), onValueChange = { durationHours = it.roundToInt().coerceIn(1, 10) }, valueRange = 1f..10f)
 
             Text("Repeat Days", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -520,8 +627,8 @@ fun FocusScheduleEditorSheet(
 
             Button(
                 onClick = {
-                    val startMin = startHour * 60
-                    val endMin = ((startHour + durationHours) * 60).coerceAtMost(1440)
+                    val startMin = previewStartMin
+                    val endMin = previewEndMin.coerceIn(1, 1440)
                     onSave(
                         FocusScheduleRule(
                             id = initial?.id ?: "sched_${UUID.randomUUID().toString().take(8)}",
@@ -651,8 +758,19 @@ fun FocusProtectionConsoleSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val colors = ExecutingTheme.colors
-    val caps = remember(settings.focusShortFormGuardEnabled) {
+    var refreshTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val caps = remember(refreshTick, settings.focusShortFormGuardEnabled) {
         FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled)
     }
 

@@ -843,10 +843,14 @@ fun LuminaBottomNavBar(
     currentTab: LuminaTab,
     onSelectTab: (LuminaTab) -> Unit,
     useExternalGlassSurface: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = true
 ) {
     val palette = LocalLuminaColors.current
-    val tabs = LuminaTab.entries
+    val tabs = remember(showFocusTab) {
+        if (showFocusTab) LuminaTab.entries.toList()
+        else LuminaTab.entries.filter { it != LuminaTab.FOCUS }
+    }
     val items = remember(tabs) {
         tabs.map { EditionNavItem(it.label, it.icon, it.icon) }
     }

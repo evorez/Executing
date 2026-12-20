@@ -124,33 +124,29 @@ object FocusAmbientAudioEngine {
 
     private fun requestAudioFocus(context: Context) {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                        .build()
-                )
-                .setOnAudioFocusChangeListener { change ->
-                    when (change) {
-                        AudioManager.AUDIOFOCUS_LOSS -> stop(context)
-                        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> runCatching { audioTrack?.setVolume(currentVolume * 0.25f) }
-                        AudioManager.AUDIOFOCUS_GAIN -> runCatching { audioTrack?.setVolume(currentVolume) }
-                    }
+        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setOnAudioFocusChangeListener { change ->
+                when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS -> stop(context)
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> runCatching { audioTrack?.setVolume(currentVolume * 0.25f) }
+                    AudioManager.AUDIOFOCUS_GAIN -> runCatching { audioTrack?.setVolume(currentVolume) }
                 }
-                .build()
-            audioFocusRequest = req
-            am.requestAudioFocus(req)
-        }
+            }
+            .build()
+        audioFocusRequest = req
+        am.requestAudioFocus(req)
     }
 
     private fun abandonAudioFocus(context: Context) {
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
-            audioFocusRequest = null
-        }
+        audioFocusRequest?.let { am.abandonAudioFocusRequest(it) }
+        audioFocusRequest = null
     }
 
     internal fun generateSeamlessLoop(sound: FocusAmbientSound): ShortArray {

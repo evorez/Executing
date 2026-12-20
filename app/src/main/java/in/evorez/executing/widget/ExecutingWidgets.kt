@@ -527,57 +527,35 @@ class FocusControlWidgetAction : ActionCallback {
             val prefs = PreferencesRepository(context)
             if (!requireUnlockedForWidgetMutation(context, prefs, "focus")) return@withLock
             val cur = prefs.getSnapshot()
-            val now = System.currentTimeMillis()
             val isTogglePause = op == "PAUSE" || (op == "TOGGLE" && cur.activeFocusRunning)
             if (isTogglePause) {
-                if (cur.activeFocusRunning) {
-                    val elapsed = FocusTimerEngine.computeElapsedMillis(
-                        isRunning = true,
-                        startEpochMs = cur.activeFocusStartEpochMs,
-                        accumulatedMs = cur.activeFocusAccumulatedMs
-                    )
-                    prefs.update {
-                        it.copy(
-                            activeFocusRunning = false,
-                            activeFocusStartEpochMs = 0L,
-                            activeFocusAccumulatedMs = elapsed
-                        )
-                    }
-                    runCatching { FocusForegroundService.stop(context) }
-                }
+                `in`.evorez.executing.platform.focus.FocusSessionCoordinator.pause(context)
             } else if (op == "RESET") {
-                prefs.update {
-                    it.copy(
-                        activeFocusRunning = false,
-                        activeFocusStartEpochMs = 0L,
-                        activeFocusAccumulatedMs = 0L,
-                        activeFocusSessionAnchorMs = 0L
-                    )
-                }
-                runCatching { FocusForegroundService.stop(context) }
+                `in`.evorez.executing.platform.focus.FocusSessionCoordinator.finalizeSession(
+                    context = context,
+                    completed = false,
+                    updateLinkedHabit = true,
+                    completeLinkedTask = false,
+                    emitCompletionAlert = false,
+                    cancelScheduledAutoContinue = true
+                )
             } else {
                 val planned = cur.activeFocusPlannedSeconds.takeIf { it > 0 } ?: (25 * 60)
                 val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }
                     .getOrDefault(FocusModeType.POMODORO)
                 val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }
                     .getOrDefault(FocusSessionPhase.WORK)
-                prefs.update {
-                    val anchor = if (it.activeFocusAccumulatedMs <= 0L || it.activeFocusSessionAnchorMs <= 0L) {
-                        now
-                    } else {
-                        it.activeFocusSessionAnchorMs
-                    }
-                    it.copy(
-                        activeFocusRunning = true,
-                        activeFocusMode = mode.name,
-                        activeFocusPhase = phase.name,
-                        activeFocusStartEpochMs = now,
-                        activeFocusSessionAnchorMs = anchor,
-                        activeFocusPlannedSeconds = planned,
-                        activeFocusLabel = it.activeFocusLabel.ifBlank { "Deep Focus" }
-                    )
-                }
-                runCatching { FocusForegroundService.start(context) }
+                `in`.evorez.executing.platform.focus.FocusSessionCoordinator.startOrResume(
+                    context = context,
+                    mode = mode,
+                    phase = phase,
+                    plannedSeconds = planned,
+                    linkedHabitId = cur.activeFocusLinkedHabitId.takeIf { it > 0L },
+                    linkedTaskId = cur.activeFocusLinkedTaskId.takeIf { it > 0L },
+                    linkedGoalId = cur.activeFocusLinkedGoalId.takeIf { it > 0L },
+                    linkedBlockId = cur.activeFocusLinkedBlockId.takeIf { it > 0L },
+                    label = cur.activeFocusLabel.ifBlank { "Deep Focus" }
+                )
             }
             WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.FOCUS))
         }

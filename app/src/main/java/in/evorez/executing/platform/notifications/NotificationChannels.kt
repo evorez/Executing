@@ -21,6 +21,7 @@ object NotificationChannels {
     const val PLANNER_CHANNEL_ID = "executing_planner_v2"
     const val ALARM_CHANNEL_ID = "executing_alarms_v2"
     const val FOCUS_CHANNEL_ID = "executing_focus"
+    const val FOCUS_ALERT_CHANNEL_ID = "executing_focus_alerts_v2"
     const val REVIEWS_CHANNEL_ID = "executing_reviews_v2"
 
     private val LEGACY_CHANNEL_IDS = listOf(
@@ -75,7 +76,16 @@ object NotificationChannels {
                 "Focus Timer",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Active focus timer progress and completion alerts"
+                description = "Active focus timer progress"
+            },
+            NotificationChannel(
+                FOCUS_ALERT_CHANNEL_ID,
+                "Focus Completion & Scheduled Focus",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Completion alerts and scheduled focus start prompts"
+                setSound(reminderSound, reminderAudioAttrs)
+                enableVibration(true)
             },
             NotificationChannel(
                 REVIEWS_CHANNEL_ID,

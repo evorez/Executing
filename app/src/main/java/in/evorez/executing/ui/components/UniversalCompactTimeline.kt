@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -868,6 +869,16 @@ fun LazyListScope.universalCompactTimelineItems(
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        if (!task.isCompleted && !taskSkipped && phase4Actions != null) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Timer,
+                                                contentDescription = "Focus on ${task.title}",
+                                                tint = style.accent,
+                                                modifier = Modifier
+                                                    .size(16.dp)
+                                                    .clickable { phase4Actions.launchFocusForTask(task) }
+                                            )
+                                        }
                                         Icon(
                                             imageVector = Icons.Outlined.ChevronRight,
                                             contentDescription = null,

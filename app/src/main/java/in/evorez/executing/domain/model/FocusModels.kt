@@ -124,6 +124,21 @@ data class FocusAnalyticsSnapshot(
     val topLinkedTargets: List<Pair<String, Int>> = emptyList()
 )
 
+enum class FocusHeatmapRange(val label: String, val weeks: Int) {
+    WEEKS_12("12W", 12),
+    WEEKS_26("26W", 26),
+    ANNUAL("1Y", 52)
+}
+
+data class FocusHeatmapCell(
+    val dateIso: String,
+    val minutes: Int,
+    val sessionCount: Int,
+    val completedCount: Int,
+    val intensity: Float,
+    val isFuture: Boolean
+)
+
 data class FocusCompletionSummary(
     val actualDurationSec: Int,
     val plannedDurationSec: Int,

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -1162,6 +1163,22 @@ fun CalendarScreen(
                                                 color = if (t.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
                                                 modifier = Modifier.weight(1f)
                                             )
+                                            if (!t.isCompleted && !isSkipped && phase4Actions != null) {
+                                                IconButton(
+                                                    onClick = {
+                                                        haptics.buttonPress()
+                                                        phase4Actions.launchFocusForTask(t)
+                                                    },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Timer,
+                                                        contentDescription = "Focus on ${t.title}",
+                                                        tint = colors.accent,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
                                             if (isSkipped && phase4Actions != null) {
                                                 Text(
                                                     text = "Restore",
@@ -1260,11 +1277,33 @@ fun CalendarScreen(
                                 ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 2.dp))
                                 Text("Scheduled Times", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 selBlocks.forEach { b ->
-                                    Text(
-                                        text = "▣ ${formatTimeRange12Hour(b.startMinutes, b.endMinutes)} · ${b.title}",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.textPrimary
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "▣ ${formatTimeRange12Hour(b.startMinutes, b.endMinutes)} · ${b.title}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                            color = if (b.isCompleted) colors.textTertiary else colors.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (!b.isCompleted && phase4Actions != null) {
+                                            IconButton(
+                                                onClick = {
+                                                    haptics.buttonPress()
+                                                    phase4Actions.launchFocusForPlannerBlock(b)
+                                                },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Timer,
+                                                    contentDescription = "Focus on ${b.title}",
+                                                    tint = colors.accent,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             if (selFocus.isNotEmpty()) {

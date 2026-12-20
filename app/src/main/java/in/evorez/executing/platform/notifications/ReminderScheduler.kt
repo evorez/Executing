@@ -25,11 +25,15 @@ import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
+import `in`.evorez.executing.domain.engine.FocusScheduleEngine
+import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.focus.FocusProtectionRuntime
+import `in`.evorez.executing.platform.focus.FocusSessionCoordinator
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
 import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
 import `in`.evorez.executing.platform.security.AppLockManager
@@ -66,12 +70,21 @@ object ReminderScheduler {
     const val EXTRA_BODY = "extra_body"
     const val EXTRA_TIME_LABEL = "extra_time_label"
     const val EXTRA_DATE_ISO = "extra_date_iso"
+    const val EXTRA_FOCUS_SESSION_ID = "extra_focus_session_id"
+    const val EXTRA_FOCUS_RULE_ID = "extra_focus_rule_id"
+    const val EXTRA_FOCUS_PROFILE_ID = "extra_focus_profile_id"
+    const val EXTRA_FOCUS_TRIGGER_MIN = "extra_focus_trigger_min"
 
     const val TYPE_HABIT = "habit"
     const val TYPE_ALARM = "alarm"
     const val TYPE_DEBRIEF = "debrief"
     const val TYPE_MORNING = "morning"
     const val TYPE_WEEKLY = "weekly"
+    const val TYPE_FOCUS_DEADLINE = "focus_deadline"
+    const val TYPE_FOCUS_SCHEDULE = "focus_schedule"
+
+    const val FOCUS_DEADLINE_ALARM_CODE = 800_001
+    const val FOCUS_SCHEDULE_ALARM_CODE = 800_002
 
     private data class PlannedAlarm(
         val code: Int,
@@ -332,6 +345,8 @@ object ReminderScheduler {
 
             saveScheduledSignatures(context, nextSignatures)
 
+            rescheduleFocusSchedulesLocked(context, prefs, hasNotifPerm)
+
             runCatching {
                 val syncRequest = PeriodicWorkRequestBuilder<ReminderSyncWorker>(12, TimeUnit.HOURS).build()
                 WorkManager.getInstance(context).enqueueUniquePeriodicWork(
@@ -339,6 +354,103 @@ object ReminderScheduler {
                     ExistingPeriodicWorkPolicy.KEEP,
                     syncRequest
                 )
+            }
+        }
+    }
+
+    fun scheduleFocusDeadlineAlarm(
+        context: Context,
+        triggerAtMillis: Long,
+        sessionId: String
+    ) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(EXTRA_TYPE, TYPE_FOCUS_DEADLINE)
+            putExtra(EXTRA_FOCUS_SESSION_ID, sessionId)
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            FOCUS_DEADLINE_ALARM_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val safeTrigger = triggerAtMillis.coerceAtLeast(System.currentTimeMillis() + 500L)
+        runCatching {
+            if (NotificationChannels.canScheduleExactAlarms(context)) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pi)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, safeTrigger, pi)
+            }
+        }
+    }
+
+    fun cancelFocusDeadlineAlarm(context: Context) {
+        cancelAlarmCode(context, FOCUS_DEADLINE_ALARM_CODE)
+    }
+
+    suspend fun rescheduleFocusSchedules(context: Context) {
+        scheduleMutex.withLock {
+            runCatching { NotificationChannels.ensureCreated(context) }
+            val prefs = PreferencesRepository(context).getSnapshot()
+            val hasNotifPerm = NotificationChannels.hasNotificationPermission(context)
+            rescheduleFocusSchedulesLocked(context, prefs, hasNotifPerm)
+        }
+    }
+
+    private fun rescheduleFocusSchedulesLocked(
+        context: Context,
+        prefs: AppSettings,
+        hasNotifPerm: Boolean
+    ) {
+        val rules = FocusStoreCodec.decodeSchedules(prefs.focusSchedulesJson)
+        val next = if (hasNotifPerm) {
+            FocusScheduleEngine.nextScheduledOccurrence(
+                rules = rules,
+                skippedKeys = prefs.focusSkippedScheduleKeys,
+                now = java.time.ZonedDateTime.now()
+            )
+        } else {
+            null
+        }
+        if (next == null) {
+            cancelAlarmCode(context, FOCUS_SCHEDULE_ALARM_CODE)
+            return
+        }
+        val (rule, triggerAt, _) = next
+        val triggerMs = triggerAt.withSecond(0).withNano(0).toInstant().toEpochMilli()
+        val triggerMin = triggerMs / 60_000L
+        val profiles = FocusStoreCodec.decodeProfiles(prefs.focusProfilesJson)
+        val profile = profiles.firstOrNull { it.id == rule.profileId }
+        val startFormatted = formatTime12Hour(rule.startMinutes)
+        val endFormatted = formatTime12Hour(rule.endMinutes % 1440)
+        val body = buildString {
+            append(profile?.name ?: "Focus")
+            append(" · ")
+            append(startFormatted)
+            append("–")
+            append(endFormatted)
+        }
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(context, ReminderReceiver::class.java).apply {
+            putExtra(EXTRA_TYPE, TYPE_FOCUS_SCHEDULE)
+            putExtra(EXTRA_FOCUS_RULE_ID, rule.id)
+            putExtra(EXTRA_FOCUS_PROFILE_ID, rule.profileId)
+            putExtra(EXTRA_FOCUS_TRIGGER_MIN, triggerMin)
+            putExtra(EXTRA_TITLE, rule.label.ifBlank { "Scheduled Focus" })
+            putExtra(EXTRA_BODY, body)
+            putExtra(EXTRA_DATE_ISO, triggerAt.toLocalDate().toString())
+        }
+        val pi = PendingIntent.getBroadcast(
+            context,
+            FOCUS_SCHEDULE_ALARM_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching {
+            if (NotificationChannels.canScheduleExactAlarms(context)) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi)
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi)
             }
         }
     }
@@ -551,10 +663,111 @@ class ReminderReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val settings = PreferencesRepository(context).getSnapshot()
+                val prefsRepo = PreferencesRepository(context)
+                val settings = prefsRepo.getSnapshot()
+                val type = intent.getStringExtra(ReminderScheduler.EXTRA_TYPE) ?: return@launch
+
+                if (type == ReminderScheduler.TYPE_FOCUS_DEADLINE) {
+                    val expectedSessionId = intent.getStringExtra(ReminderScheduler.EXTRA_FOCUS_SESSION_ID)
+                    FocusSessionCoordinator.finalizeSession(
+                        context = context,
+                        completed = true,
+                        updateLinkedHabit = true,
+                        completeLinkedTask = false,
+                        emitCompletionAlert = true,
+                        expectedSessionId = expectedSessionId
+                    )
+                    return@launch
+                }
+
+                if (type == ReminderScheduler.TYPE_FOCUS_SCHEDULE) {
+                    val ruleId = intent.getStringExtra(ReminderScheduler.EXTRA_FOCUS_RULE_ID).orEmpty()
+                    val profileId = intent.getStringExtra(ReminderScheduler.EXTRA_FOCUS_PROFILE_ID).orEmpty()
+                    val triggerMin = intent.getLongExtra(ReminderScheduler.EXTRA_FOCUS_TRIGGER_MIN, -1L)
+                    val dateIso = intent.getStringExtra(ReminderScheduler.EXTRA_DATE_ISO) ?: LocalDate.now().toString()
+                    val rawTitle = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE) ?: "Scheduled Focus"
+                    val rawBody = intent.getStringExtra(ReminderScheduler.EXTRA_BODY) ?: "Tap Start to begin Focus."
+
+                    val rules = FocusStoreCodec.decodeSchedules(settings.focusSchedulesJson)
+                    val rule = rules.firstOrNull { it.id == ruleId && it.enabled }
+                    val targetDate = runCatching { LocalDate.parse(dateIso) }.getOrDefault(LocalDate.now())
+                    val promptKey = if (triggerMin > 0L) FocusScheduleEngine.promptKey(ruleId, triggerMin) else ""
+                    val alreadyPrompted = promptKey.isNotBlank() && promptKey in settings.focusLastPromptedScheduleKeys
+                    val isSkipped = rule == null || FocusScheduleEngine.isRuleSkippedOn(rule, targetDate, settings.focusSkippedScheduleKeys)
+
+                    if (!isSkipped &&
+                        !alreadyPrompted &&
+                        NotificationChannels.hasNotificationPermission(context) &&
+                        !ReminderScheduler.isInsideQuietHours(settings)
+                    ) {
+                        if (promptKey.isNotBlank()) {
+                            prefsRepo.update { cur ->
+                                val nextKeys = (cur.focusLastPromptedScheduleKeys + promptKey).toList().takeLast(120).toSet()
+                                cur.copy(focusLastPromptedScheduleKeys = nextKeys)
+                            }
+                        }
+                        NotificationChannels.ensureCreated(context)
+                        val hideDetails = settings.hideNotificationContent || settings.appLockEnabled
+                        val notifId = 820_000 + (ruleId.hashCode() and 0x0FFF)
+                        val openFocusPi = PendingIntent.getActivity(
+                            context,
+                            notifId,
+                            Intent(context, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                putExtra("navigate_to", "focus")
+                            },
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        val builder = NotificationCompat.Builder(context, NotificationChannels.FOCUS_ALERT_CHANNEL_ID)
+                            .setSmallIcon(R.drawable.ic_stat_executing)
+                            .setContentTitle(if (hideDetails) "Scheduled Focus" else rawTitle)
+                            .setContentText(if (hideDetails) "Time for your scheduled Focus block." else rawBody)
+                            .setContentIntent(openFocusPi)
+                            .setAutoCancel(true)
+                            .setPriority(NotificationCompat.PRIORITY_HIGH)
+                            .setVisibility(if (hideDetails) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC)
+
+                        if (!settings.appLockEnabled) {
+                            val startIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+                                action = NotificationActionReceiver.ACTION_START_SCHEDULED_FOCUS
+                                putExtra(ReminderScheduler.EXTRA_FOCUS_RULE_ID, ruleId)
+                                putExtra(ReminderScheduler.EXTRA_FOCUS_PROFILE_ID, profileId)
+                                putExtra(NotificationActionReceiver.EXTRA_NOTIF_ID, notifId)
+                            }
+                            val startPi = PendingIntent.getBroadcast(
+                                context,
+                                notifId + 10_000,
+                                startIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                            builder.addAction(0, "Start Focus", startPi)
+                        }
+                        val skipIntent = Intent(context, NotificationActionReceiver::class.java).apply {
+                            action = NotificationActionReceiver.ACTION_SKIP_SCHEDULED_FOCUS
+                            putExtra(ReminderScheduler.EXTRA_FOCUS_RULE_ID, ruleId)
+                            putExtra(ReminderScheduler.EXTRA_DATE_ISO, dateIso)
+                            putExtra(NotificationActionReceiver.EXTRA_NOTIF_ID, notifId)
+                        }
+                        val skipPi = PendingIntent.getBroadcast(
+                            context,
+                            notifId + 20_000,
+                            skipIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                        builder.addAction(0, "Skip Today", skipPi)
+
+                        val hasPostPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        if (hasPostPerm) {
+                            runCatching { NotificationManagerCompat.from(context).notify(notifId, builder.build()) }
+                        }
+                    }
+                    ReminderScheduler.rescheduleFocusSchedules(context)
+                    return@launch
+                }
+
                 if (!settings.notificationsEnabled) return@launch
 
-                val type = intent.getStringExtra(ReminderScheduler.EXTRA_TYPE) ?: return@launch
                 val entityId = intent.getLongExtra(ReminderScheduler.EXTRA_ENTITY_ID, -1L)
                 val rawTitle = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE) ?: "EXECUTING"
                 val rawBody = intent.getStringExtra(ReminderScheduler.EXTRA_BODY) ?: "Time to execute."
@@ -720,7 +933,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderScheduler.rescheduleAll(context)
                 }
             } finally {
-                pendingResult.finish()
+                pendingResult?.finish()
             }
         }
     }
@@ -730,6 +943,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_COMPLETE_HABIT = "in.evorez.executing.ACTION_COMPLETE_HABIT"
         const val ACTION_SNOOZE = "in.evorez.executing.ACTION_SNOOZE"
+        const val ACTION_START_SCHEDULED_FOCUS = "in.evorez.executing.ACTION_START_SCHEDULED_FOCUS"
+        const val ACTION_SKIP_SCHEDULED_FOCUS = "in.evorez.executing.ACTION_SKIP_SCHEDULED_FOCUS"
         const val EXTRA_HABIT_ID = "extra_habit_id"
         const val EXTRA_NOTIF_ID = "extra_notif_id"
     }
@@ -813,9 +1028,68 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             delayMinutes = 15
                         )
                     }
+                    ACTION_START_SCHEDULED_FOCUS -> {
+                        if (notifId != -1) {
+                            NotificationManagerCompat.from(context).cancel(notifId)
+                        }
+                        val prefs = PreferencesRepository(context)
+                        val snapshot = prefs.getSnapshot()
+                        if (snapshot.appLockEnabled && !AppLockManager.isUnlocked.value) {
+                            val unlockIntent = Intent(context, MainActivity::class.java).apply {
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                putExtra("navigate_to", "focus")
+                                putExtra(MainActivity.EXTRA_LOCK_PROMPT_REASON, "Unlock EXECUTING to start your scheduled Focus block.")
+                            }
+                            runCatching { context.startActivity(unlockIntent) }
+                            return@launch
+                        }
+                        if (!snapshot.activeFocusRunning && snapshot.activeFocusAccumulatedMs <= 0L) {
+                            val profileId = intent.getStringExtra(ReminderScheduler.EXTRA_FOCUS_PROFILE_ID).orEmpty()
+                            val ruleId = intent.getStringExtra(ReminderScheduler.EXTRA_FOCUS_RULE_ID).orEmpty()
+                            val profiles = FocusStoreCodec.decodeProfiles(snapshot.focusProfilesJson)
+                            val rules = FocusStoreCodec.decodeSchedules(snapshot.focusSchedulesJson)
+                            val rule = rules.firstOrNull { it.id == ruleId }
+                            val profile = profiles.firstOrNull { it.id == profileId }
+                                ?: FocusProtectionRuntime.activeProfileFor(snapshot)
+                            val startResult = FocusSessionCoordinator.startOrResume(
+                                context = context,
+                                mode = profile.mode,
+                                phase = `in`.evorez.executing.domain.model.FocusSessionPhase.WORK,
+                                plannedSeconds = if (profile.mode == `in`.evorez.executing.domain.model.FocusModeType.STOPWATCH) 0 else profile.durationMinutes * 60,
+                                label = rule?.label?.ifBlank { profile.name } ?: profile.name,
+                                profile = profile
+                            )
+                            if (!startResult.foregroundStarted) {
+                                FocusSessionCoordinator.pause(context)
+                                val openIntent = Intent(context, MainActivity::class.java).apply {
+                                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                                    putExtra("navigate_to", "focus")
+                                }
+                                runCatching { context.startActivity(openIntent) }
+                            }
+                        }
+                    }
+                    ACTION_SKIP_SCHEDULED_FOCUS -> {
+                        if (notifId != -1) {
+                            NotificationManagerCompat.from(context).cancel(notifId)
+                        }
+                        val ruleId = intent.getStringExtra(ReminderScheduler.EXTRA_FOCUS_RULE_ID).orEmpty()
+                        val dateIso = intent.getStringExtra(ReminderScheduler.EXTRA_DATE_ISO) ?: LocalDate.now().toString()
+                        val date = runCatching { LocalDate.parse(dateIso) }.getOrDefault(LocalDate.now())
+                        if (ruleId.isNotBlank()) {
+                            val prefs = PreferencesRepository(context)
+                            val skipKey = FocusScheduleEngine.skipKey(ruleId, date)
+                            prefs.update { cur ->
+                                cur.copy(
+                                    focusSkippedScheduleKeys = (cur.focusSkippedScheduleKeys + skipKey).toList().takeLast(200).toSet()
+                                )
+                            }
+                            ReminderScheduler.rescheduleFocusSchedules(context)
+                        }
+                    }
                 }
             } finally {
-                pendingResult.finish()
+                pendingResult?.finish()
             }
         }
     }
@@ -827,7 +1101,10 @@ class BootTimezoneReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
+                // Recover timer state / deadline alarms safely without silently enabling Accessibility/sensitive guards
+                FocusSessionCoordinator.recoverOnStart(context)
                 ReminderScheduler.rescheduleAll(context, force = true)
+                ReminderScheduler.rescheduleFocusSchedules(context)
                 WidgetRefresher.refreshAll(context)
                 WidgetRefreshScheduler.scheduleNextMidnightRefresh(context, forceReplace = true)
             } finally {

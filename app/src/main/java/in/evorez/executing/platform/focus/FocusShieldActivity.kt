@@ -122,20 +122,15 @@ class FocusShieldActivity : ComponentActivity() {
                             actionTaken = "emergency_exit",
                             note = "Strict mode emergency exit"
                         )
-                        prefsRepo.update { s ->
-                            val elapsed = FocusTimerEngine.computeElapsedMillis(
-                                isRunning = s.activeFocusRunning,
-                                startEpochMs = s.activeFocusStartEpochMs,
-                                accumulatedMs = s.activeFocusAccumulatedMs
-                            )
-                            s.copy(
-                                activeFocusRunning = false,
-                                activeFocusStartEpochMs = 0L,
-                                activeFocusAccumulatedMs = elapsed,
-                                focusInterruptionsJson = FocusStoreCodec.appendInterruption(s.focusInterruptionsJson, ev)
-                            )
-                        }
-                        FocusForegroundService.stop(this@FocusShieldActivity)
+                        FocusSessionCoordinator.finalizeSession(
+                            context = this@FocusShieldActivity,
+                            completed = false,
+                            updateLinkedHabit = true,
+                            completeLinkedTask = false,
+                            emitCompletionAlert = false,
+                            cancelScheduledAutoContinue = true,
+                            appendInterruption = ev
+                        )
                         finish()
                     }
                 )
@@ -289,7 +284,14 @@ private fun FocusShieldContent(
                 Text("Return to Focus", fontWeight = FontWeight.SemiBold)
             }
 
-            if (blockerMode != FocusBlockerMode.STRICT) {
+            val activeProfile = FocusProtectionRuntime.activeProfileFor(settings)
+            val allowsIntentionalOpen = when (blockerMode) {
+                FocusBlockerMode.STRICT -> false
+                FocusBlockerMode.GENTLE -> true
+                FocusBlockerMode.BALANCED -> activeProfile.intentionalOpeningPackages.isEmpty() ||
+                    blockedPackage in activeProfile.intentionalOpeningPackages
+            }
+            if (allowsIntentionalOpen) {
                 if (!showIntentionalPrompt) {
                     OutlinedButton(
                         onClick = { showIntentionalPrompt = true },

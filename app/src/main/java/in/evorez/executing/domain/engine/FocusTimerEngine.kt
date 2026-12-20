@@ -6,6 +6,8 @@ import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusAnalyticsSnapshot
 import `in`.evorez.executing.domain.model.FocusBlockerMode
+import `in`.evorez.executing.domain.model.FocusHeatmapCell
+import `in`.evorez.executing.domain.model.FocusHeatmapRange
 import `in`.evorez.executing.domain.model.FocusInterruptionEvent
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
@@ -13,10 +15,13 @@ import `in`.evorez.executing.domain.model.FocusScheduleRule
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.temporal.TemporalAdjusters
 
 object FocusTimerEngine {
 
@@ -70,6 +75,23 @@ object FocusTimerEngine {
         }
         val elapsedSec = (elapsedMillis / 1000L).toInt()
         return (plannedSeconds - elapsedSec).coerceAtLeast(0)
+    }
+
+    /**
+     * Caps countdown/Pomodoro persisted elapsed time at [plannedSeconds] so background completion
+     * triggered slightly after deadline (e.g., Doze/alarm jitter) never credits phantom minutes.
+     */
+    fun computeCappedElapsedSeconds(
+        mode: FocusModeType,
+        plannedSeconds: Int,
+        elapsedMillis: Long
+    ): Int {
+        val rawSec = (elapsedMillis / 1000L).toInt().coerceAtLeast(0)
+        return if (mode == FocusModeType.STOPWATCH || plannedSeconds <= 0) {
+            rawSec
+        } else {
+            rawSec.coerceAtMost(plannedSeconds)
+        }
     }
 
     fun isCountdownFinished(
@@ -291,8 +313,47 @@ object FocusProfilesCatalog {
             ambientVolume = 0.35f,
             isBuiltIn = true,
             provisionalProTag = true
+        ),
+        FocusProfile(
+            id = "gym",
+            name = "Gym",
+            iconKey = "fitness_center",
+            mode = FocusModeType.STOPWATCH,
+            durationMinutes = 45,
+            shortBreakMinutes = 5,
+            longBreakMinutes = 10,
+            cyclesBeforeLongBreak = 2,
+            autoStartBreaks = false,
+            autoStartNextSession = false,
+            blockerMode = FocusBlockerMode.GENTLE,
+            ambientSound = FocusAmbientSound.NONE,
+            ambientVolume = 0.30f,
+            isBuiltIn = true
+        ),
+        FocusProfile(
+            id = "creative_work",
+            name = "Creative Work",
+            iconKey = "palette",
+            mode = FocusModeType.COUNTDOWN,
+            durationMinutes = 60,
+            shortBreakMinutes = 10,
+            longBreakMinutes = 20,
+            cyclesBeforeLongBreak = 3,
+            autoStartBreaks = true,
+            autoStartNextSession = false,
+            blockerMode = FocusBlockerMode.BALANCED,
+            ambientSound = FocusAmbientSound.FOREST_WIND,
+            ambientVolume = 0.40f,
+            isBuiltIn = true
         )
     )
+
+    fun resolveProfile(profiles: List<FocusProfile>, preferredId: String): FocusProfile {
+        val clean = preferredId.trim()
+        return profiles.firstOrNull { it.id == clean }
+            ?: profiles.firstOrNull { it.id == "deep_work" }
+            ?: BUILT_IN_PROFILES.first()
+    }
 
     fun mergeWithDefaults(customOrEdited: List<FocusProfile>): List<FocusProfile> {
         if (customOrEdited.isEmpty()) return BUILT_IN_PROFILES
@@ -377,44 +438,95 @@ object FocusStoreCodec {
 }
 
 object FocusScheduleEngine {
-    fun isRuleActiveAt(rule: FocusScheduleRule, dateTime: LocalDateTime): Boolean {
-        if (!rule.enabled) return false
-        val isoDay = dateTime.dayOfWeek.value // 1..7
-        if (isoDay !in rule.daysOfWeek) return false
+    fun skipKey(ruleId: String, date: LocalDate): String = "${ruleId.trim()}|$date"
+
+    fun promptKey(ruleId: String, triggerEpochMinute: Long): String = "${ruleId.trim()}|$triggerEpochMinute"
+
+    fun isRuleSkippedOn(
+        rule: FocusScheduleRule,
+        date: LocalDate,
+        skippedKeys: Set<String>
+    ): Boolean = skipKey(rule.id, date) in skippedKeys
+
+    fun isRuleActiveAt(
+        rule: FocusScheduleRule,
+        dateTime: LocalDateTime,
+        skippedKeys: Set<String> = emptySet()
+    ): Boolean {
+        if (!rule.enabled || rule.daysOfWeek.isEmpty()) return false
         val minuteOfDay = dateTime.hour * 60 + dateTime.minute
         return if (rule.startMinutes < rule.endMinutes) {
-            minuteOfDay in rule.startMinutes until rule.endMinutes
+            val isoDay = dateTime.dayOfWeek.value
+            isoDay in rule.daysOfWeek &&
+                !isRuleSkippedOn(rule, dateTime.toLocalDate(), skippedKeys) &&
+                minuteOfDay in rule.startMinutes until rule.endMinutes
         } else {
-            // Overnight rule (e.g. 22:30 -> 07:00)
-            minuteOfDay >= rule.startMinutes || minuteOfDay < rule.endMinutes
+            // Overnight rule (e.g. 22:30 -> 07:00): segment [start..1440) belongs to today,
+            // segment [0..end) belongs to yesterday's scheduled start.
+            if (minuteOfDay >= rule.startMinutes) {
+                val isoDay = dateTime.dayOfWeek.value
+                isoDay in rule.daysOfWeek && !isRuleSkippedOn(rule, dateTime.toLocalDate(), skippedKeys)
+            } else if (minuteOfDay < rule.endMinutes) {
+                val yesterday = dateTime.toLocalDate().minusDays(1)
+                val yesterdayIso = yesterday.dayOfWeek.value
+                yesterdayIso in rule.daysOfWeek && !isRuleSkippedOn(rule, yesterday, skippedKeys)
+            } else {
+                false
+            }
         }
     }
 
     fun activeRuleNow(
         rules: List<FocusScheduleRule>,
-        now: LocalDateTime = LocalDateTime.now()
-    ): FocusScheduleRule? = rules.firstOrNull { isRuleActiveAt(it, now) }
+        now: LocalDateTime = LocalDateTime.now(),
+        skippedKeys: Set<String> = emptySet()
+    ): FocusScheduleRule? = rules
+        .filter { isRuleActiveAt(it, now, skippedKeys) }
+        .maxWithOrNull(
+            compareBy<FocusScheduleRule>(
+                { it.blockerMode.ordinal },
+                { it.startMinutes },
+                { it.id }
+            )
+        )
 
-    fun nextScheduledRule(
+    fun nextScheduledOccurrence(
         rules: List<FocusScheduleRule>,
-        now: LocalDateTime = LocalDateTime.now()
-    ): Pair<FocusScheduleRule, Int>? {
-        val enabled = rules.filter { it.enabled }
+        skippedKeys: Set<String> = emptySet(),
+        now: ZonedDateTime = ZonedDateTime.now()
+    ): Triple<FocusScheduleRule, ZonedDateTime, Int>? {
+        val enabled = rules.filter { it.enabled && it.daysOfWeek.isNotEmpty() }
         if (enabled.isEmpty()) return null
-        val todayIso = now.dayOfWeek.value
-        val nowMin = now.hour * 60 + now.minute
-        var best: Pair<FocusScheduleRule, Int>? = null
+        val today = now.toLocalDate()
+        var best: Triple<FocusScheduleRule, ZonedDateTime, Int>? = null
         for (rule in enabled) {
-            for (dayOffset in 0..6) {
-                val checkDay = ((todayIso - 1 + dayOffset) % 7) + 1
-                if (checkDay !in rule.daysOfWeek) continue
-                val deltaMinutes = dayOffset * 1440 + (rule.startMinutes - nowMin)
-                if (deltaMinutes >= 0 && (best == null || deltaMinutes < best.second)) {
-                    best = rule to deltaMinutes
+            for (dayOffset in 0..7) {
+                val date = today.plusDays(dayOffset.toLong())
+                if (date.dayOfWeek.value !in rule.daysOfWeek) continue
+                if (isRuleSkippedOn(rule, date, skippedKeys)) continue
+                val startTime = date.atStartOfDay(now.zone)
+                    .plusMinutes(rule.startMinutes.toLong())
+                val diffMillis = java.time.Duration.between(now, startTime).toMillis()
+                if (diffMillis < -59_000L) continue
+                val deltaMinutes = (diffMillis.coerceAtLeast(0L) / 60_000L).toInt()
+                if (best == null || startTime.isBefore(best.second)) {
+                    best = Triple(rule, startTime, deltaMinutes)
                 }
+                break
             }
         }
         return best
+    }
+
+    fun nextScheduledRule(
+        rules: List<FocusScheduleRule>,
+        now: LocalDateTime = LocalDateTime.now(),
+        skippedKeys: Set<String> = emptySet()
+    ): Pair<FocusScheduleRule, Int>? {
+        val zonedNow = now.atZone(ZoneId.systemDefault())
+        return nextScheduledOccurrence(rules, skippedKeys, zonedNow)?.let { (rule, _, mins) ->
+            rule to mins
+        }
     }
 
     fun suggestFocusBlocksFromPlanner(
@@ -517,6 +629,46 @@ object FocusAnalyticsEngine {
             dailyMinutesLast7Days = daily7,
             topLinkedTargets = topTargets
         )
+    }
+
+    fun buildHeatmapCells(
+        sessions: List<FocusSessionEntity>,
+        today: LocalDate = LocalDate.now(),
+        range: FocusHeatmapRange = FocusHeatmapRange.WEEKS_12,
+        firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+        dailyGoalMinutes: Int = 60
+    ): List<FocusHeatmapCell> {
+        val weeks = range.weeks.coerceAtLeast(1)
+        val currentWeekStart = today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
+        val gridStart = currentWeekStart.minusWeeks((weeks - 1).toLong())
+        val workSessions = sessions.filter { it.phase == FocusSessionPhase.WORK && it.elapsedSeconds > 0 }
+        val groupedByDate = workSessions.groupBy { it.dateIso }
+        val goalFloor = dailyGoalMinutes.coerceAtLeast(15)
+        val observedMaxMinutes = groupedByDate.values
+            .maxOfOrNull { list -> list.sumOf { it.elapsedSeconds } / 60 }
+            ?: 0
+        val scaleReference = maxOf(goalFloor, observedMaxMinutes).coerceAtLeast(1)
+
+        val totalCells = weeks * 7
+        return (0 until totalCells).map { idx ->
+            val date = gridStart.plusDays(idx.toLong())
+            val dateIso = date.toString()
+            val isFuture = date.isAfter(today)
+            val daySessions = if (isFuture) emptyList() else groupedByDate[dateIso].orEmpty()
+            val minutes = daySessions.sumOf { it.elapsedSeconds } / 60
+            val intensity = when {
+                isFuture || minutes <= 0 -> 0f
+                else -> (minutes.toFloat() / scaleReference.toFloat()).coerceIn(0.18f, 1f)
+            }
+            FocusHeatmapCell(
+                dateIso = dateIso,
+                minutes = minutes,
+                sessionCount = daySessions.size,
+                completedCount = daySessions.count { it.completed },
+                intensity = intensity,
+                isFuture = isFuture
+            )
+        }
     }
 
     private fun formatHour(h: Int): String {

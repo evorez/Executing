@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Close
@@ -895,6 +896,24 @@ fun TaskEditorSheet(
                     border = BorderStroke(1.dp, colors.border)
                 ) {
                     Text("Cancel", color = colors.textSecondary)
+                }
+                if (initial != null && phase4Actions != null) {
+                    OutlinedButton(
+                        onClick = {
+                            onDismiss()
+                            phase4Actions.launchFocusForHabit(initial, 0.0)
+                        },
+                        modifier = Modifier.height(50.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.55f))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Timer,
+                            contentDescription = "Start Focus",
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
                 Button(
                     onClick = { submitCurrentDraft() },

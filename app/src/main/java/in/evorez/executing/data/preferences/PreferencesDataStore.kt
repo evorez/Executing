@@ -213,6 +213,14 @@ data class AppSettings(
     val focusIntentionalAllowMinutes: Int = 10,
     val focusDailyGoalMinutes: Int = 60,
     val focusCustomPresetsCsv: String = "15,25,45,60,90",
+    // P1-B10.0.4B: Authoritative session identity, planner block link, default tile profile, recovery buffer & schedule states
+    val activeFocusSessionId: String = "",
+    val activeFocusLinkedBlockId: Long = -1L,
+    val focusDefaultProfileId: String = "deep_work",
+    val focusPendingSessionJson: String = "",
+    val focusSkippedScheduleKeys: Set<String> = emptySet(),
+    val focusLastPromptedScheduleKeys: Set<String> = emptySet(),
+    val focusAutoCompletePlannerBlock: Boolean = false,
     // P1-B9.2: Persistent lightweight Skip keys ("taskId|dateIso") for standalone TaskEntity rows without schema migration
     val skippedTaskKeys: Set<String> = emptySet(),
     // Google Drive Manual Export / Sync
@@ -424,6 +432,13 @@ class PreferencesRepository(private val context: Context) {
         val FOCUS_INTENTIONAL_ALLOW_MIN = intPreferencesKey("focus_intentional_allow_min")
         val FOCUS_DAILY_GOAL_MIN = intPreferencesKey("focus_daily_goal_min")
         val FOCUS_CUSTOM_PRESETS_CSV = stringPreferencesKey("focus_custom_presets_csv")
+        val AF_SESSION_ID = stringPreferencesKey("af_session_id")
+        val AF_BLOCK_ID = longPreferencesKey("af_block_id")
+        val FOCUS_DEFAULT_PROFILE_ID = stringPreferencesKey("focus_default_profile_id")
+        val FOCUS_PENDING_SESSION_JSON = stringPreferencesKey("focus_pending_session_json")
+        val FOCUS_SKIPPED_SCHEDULE_KEYS = stringPreferencesKey("focus_skipped_schedule_keys")
+        val FOCUS_PROMPTED_SCHEDULE_KEYS = stringPreferencesKey("focus_prompted_schedule_keys")
+        val FOCUS_AUTO_COMPLETE_PLANNER_BLOCK = booleanPreferencesKey("focus_auto_complete_planner_block")
         val SKIPPED_TASK_KEYS = stringPreferencesKey("skipped_task_keys")
         val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
         val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
@@ -617,6 +632,13 @@ class PreferencesRepository(private val context: Context) {
             focusIntentionalAllowMinutes = (p[Keys.FOCUS_INTENTIONAL_ALLOW_MIN] ?: 10).coerceIn(2, 30),
             focusDailyGoalMinutes = (p[Keys.FOCUS_DAILY_GOAL_MIN] ?: 60).coerceIn(10, 480),
             focusCustomPresetsCsv = p[Keys.FOCUS_CUSTOM_PRESETS_CSV]?.takeIf { it.isNotBlank() } ?: "15,25,45,60,90",
+            activeFocusSessionId = p[Keys.AF_SESSION_ID] ?: "",
+            activeFocusLinkedBlockId = p[Keys.AF_BLOCK_ID] ?: -1L,
+            focusDefaultProfileId = p[Keys.FOCUS_DEFAULT_PROFILE_ID]?.takeIf { it.isNotBlank() } ?: "deep_work",
+            focusPendingSessionJson = p[Keys.FOCUS_PENDING_SESSION_JSON] ?: "",
+            focusSkippedScheduleKeys = parseStringSet(p[Keys.FOCUS_SKIPPED_SCHEDULE_KEYS]),
+            focusLastPromptedScheduleKeys = parseStringSet(p[Keys.FOCUS_PROMPTED_SCHEDULE_KEYS]),
+            focusAutoCompletePlannerBlock = p[Keys.FOCUS_AUTO_COMPLETE_PLANNER_BLOCK] ?: false,
             skippedTaskKeys = SkippedTaskKeyStore.sanitize(parseStringSet(p[Keys.SKIPPED_TASK_KEYS])),
             cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
@@ -825,6 +847,13 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.FOCUS_INTENTIONAL_ALLOW_MIN] = s.focusIntentionalAllowMinutes.coerceIn(2, 30)
         p[Keys.FOCUS_DAILY_GOAL_MIN] = s.focusDailyGoalMinutes.coerceIn(10, 480)
         p[Keys.FOCUS_CUSTOM_PRESETS_CSV] = s.focusCustomPresetsCsv
+        p[Keys.AF_SESSION_ID] = s.activeFocusSessionId
+        p[Keys.AF_BLOCK_ID] = s.activeFocusLinkedBlockId
+        p[Keys.FOCUS_DEFAULT_PROFILE_ID] = s.focusDefaultProfileId.ifBlank { "deep_work" }
+        p[Keys.FOCUS_PENDING_SESSION_JSON] = s.focusPendingSessionJson
+        p[Keys.FOCUS_SKIPPED_SCHEDULE_KEYS] = s.focusSkippedScheduleKeys.sorted().take(200).joinToString(",")
+        p[Keys.FOCUS_PROMPTED_SCHEDULE_KEYS] = s.focusLastPromptedScheduleKeys.sorted().take(200).joinToString(",")
+        p[Keys.FOCUS_AUTO_COMPLETE_PLANNER_BLOCK] = s.focusAutoCompletePlannerBlock
         p[Keys.SKIPPED_TASK_KEYS] = SkippedTaskKeyStore.sanitize(s.skippedTaskKeys).sorted().joinToString(",")
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri

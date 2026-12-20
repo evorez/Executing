@@ -358,7 +358,12 @@ fun LuminaEditionRoot(
         }
     }
 
-    val showBottomNav = !showCreateHabit
+    val showBottomNav = !showCreateHabit && (currentTab != LuminaTab.FOCUS || settings.focusShowInNavbar)
+    LaunchedEffect(settings.focusShowInNavbar, currentTab) {
+        if (!settings.focusShowInNavbar && currentTab == LuminaTab.FOCUS) {
+            // Keep Focus reachable via action buttons; when user toggles navbar off while on Today/etc., bar hides Focus cleanly
+        }
+    }
 
     val activeWidgetSession = LocalUniversalWidgetSession.current
     BackHandler(enabled = activeWidgetSession?.isEditing != true && !showCreateHabit && currentTab != LuminaTab.TODAY) {
@@ -389,7 +394,8 @@ fun LuminaEditionRoot(
                     currentTab = currentTab,
                     onSelectTab = { currentTab = it },
                     useExternalGlassSurface = true,
-                    onInteractionChanged = onInteractionChanged
+                    onInteractionChanged = onInteractionChanged,
+                    showFocusTab = settings.focusShowInNavbar
                 )
             }
         ) { bottomClearance ->
@@ -525,7 +531,7 @@ fun LuminaEditionRoot(
                                         onFinish = onFinishFocus,
                                         onCancel = onCancelFocus,
                                         onUpdateSettings = onUpdateSettings,
-                                        showBackButton = false,
+                                        showBackButton = !settings.focusShowInNavbar,
                                         focusCallbacks = focusCallbacks
                                     )
                                 }

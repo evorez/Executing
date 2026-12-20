@@ -91,55 +91,29 @@ class FocusForegroundService : Service() {
     }
 
     private fun handlePauseAction() {
-        val prefs = PreferencesRepository(applicationContext)
         serviceScope.launch {
-            val cur = prefs.getSnapshot()
-            if (cur.activeFocusRunning) {
-                val elapsed = FocusTimerEngine.computeResilientElapsedMillis(
-                    isRunning = true,
-                    startEpochMs = cur.activeFocusStartEpochMs,
-                    startElapsedRealtimeMs = cur.activeFocusElapsedRealtimeMs,
-                    accumulatedMs = cur.activeFocusAccumulatedMs,
-                    nowEpochMs = System.currentTimeMillis(),
-                    nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
-                )
-                prefs.update {
-                    it.copy(
-                        activeFocusRunning = false,
-                        activeFocusStartEpochMs = 0L,
-                        activeFocusElapsedRealtimeMs = 0L,
-                        activeFocusAccumulatedMs = elapsed
-                    )
-                }
-            }
+            FocusSessionCoordinator.pause(applicationContext)
             stopTickerAndSelf()
         }
     }
 
     private fun handleAddFiveMinutes() {
-        val prefs = PreferencesRepository(applicationContext)
         serviceScope.launch {
-            prefs.update { cur ->
-                val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
-                if (mode == FocusModeType.STOPWATCH) cur
-                else cur.copy(activeFocusPlannedSeconds = FocusTimerEngine.extendPlannedSeconds(cur.activeFocusPlannedSeconds, 5))
-            }
+            FocusSessionCoordinator.extendMinutes(applicationContext, 5)
             lastNotificationSignature = null
         }
     }
 
     private fun handleEndAction() {
-        val prefs = PreferencesRepository(applicationContext)
         serviceScope.launch {
-            prefs.update { cur ->
-                cur.copy(
-                    activeFocusRunning = false,
-                    activeFocusStartEpochMs = 0L,
-                    activeFocusElapsedRealtimeMs = 0L,
-                    activeFocusAccumulatedMs = 0L,
-                    activeFocusSessionAnchorMs = 0L
-                )
-            }
+            FocusSessionCoordinator.finalizeSession(
+                context = applicationContext,
+                completed = false,
+                updateLinkedHabit = true,
+                completeLinkedTask = false,
+                emitCompletionAlert = false,
+                cancelScheduledAutoContinue = true
+            )
             stopTickerAndSelf()
         }
     }
@@ -179,6 +153,33 @@ class FocusForegroundService : Service() {
                 if (!s.activeFocusRunning) {
                     stopTickerAndSelf()
                     break
+                }
+
+                val mode = runCatching { FocusModeType.valueOf(s.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
+                val elapsedNowMs = FocusTimerEngine.computeResilientElapsedMillis(
+                    isRunning = true,
+                    startEpochMs = s.activeFocusStartEpochMs,
+                    startElapsedRealtimeMs = s.activeFocusElapsedRealtimeMs,
+                    accumulatedMs = s.activeFocusAccumulatedMs,
+                    nowEpochMs = System.currentTimeMillis(),
+                    nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
+                )
+                if (FocusTimerEngine.isCountdownFinished(mode, s.activeFocusPlannedSeconds, elapsedNowMs)) {
+                    val result = FocusSessionCoordinator.finalizeSession(
+                        context = applicationContext,
+                        completed = true,
+                        updateLinkedHabit = true,
+                        completeLinkedTask = false,
+                        emitCompletionAlert = true,
+                        expectedSessionId = s.activeFocusSessionId
+                    )
+                    if (!result.autoStartedNext) {
+                        stopTickerAndSelf()
+                        break
+                    }
+                    lastNotificationSignature = null
+                    delay(1_000L)
+                    continue
                 }
 
                 updateNotificationIfNeeded(s)
@@ -362,9 +363,12 @@ class FocusForegroundService : Service() {
         const val ACTION_ADD_5M = "in.evorez.executing.FOCUS_ADD_5M"
         const val ACTION_END = "in.evorez.executing.FOCUS_END"
 
-        fun start(context: Context) {
+        fun start(context: Context): Boolean {
             val intent = Intent(context, FocusForegroundService::class.java).apply { action = ACTION_START }
-            ContextCompat.startForegroundService(context, intent)
+            return runCatching {
+                ContextCompat.startForegroundService(context, intent)
+                true
+            }.getOrDefault(false)
         }
 
         fun stop(context: Context) {

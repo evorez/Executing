@@ -59,6 +59,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
@@ -889,6 +890,22 @@ fun TasksScreen(
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        if (!task.isCompleted && !isSkipped && classicPhase4 != null) {
+                                            IconButton(
+                                                onClick = {
+                                                    haptics.buttonPress()
+                                                    classicPhase4.launchFocusForTask(task)
+                                                },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Timer,
+                                                    contentDescription = "Focus on ${task.title}",
+                                                    tint = colors.accent,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
                                         if (isSkipped && canCompleteSel && classicPhase4 != null) {
                                             Surface(
                                                 shape = RoundedCornerShape(999.dp),

@@ -782,13 +782,17 @@ class ExecutingRepository(
                 session.phase == FocusSessionPhase.WORK &&
                 HabitScheduleEngine.checkCompletionEligibility(session.dateIso, clock.today(), highestObservedDate).allowed
             ) {
-                val mins = (session.elapsedSeconds / 60).coerceAtLeast(1)
+                val mins = if (session.completed) {
+                    (session.elapsedSeconds / 60).coerceAtLeast(1)
+                } else {
+                    (session.elapsedSeconds / 60).coerceAtLeast(0)
+                }
                 val habit = habitDao.getHabit(hid)
                 if (habit != null) {
                     val existing = habitLogDao.getLog(hid, session.dateIso)
                     val parsedDate = runCatching { LocalDate.parse(session.dateIso) }.getOrNull()
                     when (habit.type) {
-                        HabitType.DURATION -> {
+                        HabitType.DURATION -> if (mins > 0) {
                             val total = (existing?.recordedValue ?: 0.0) + mins.toDouble()
                             val nextState = HabitScheduleEngine.evaluateLogState(habit, total)
                             habitLogDao.upsert(
@@ -821,7 +825,7 @@ class ExecutingRepository(
                                 }
                             }
                         }
-                        HabitType.BOOLEAN -> {
+                        HabitType.BOOLEAN -> if (session.completed) {
                             habitLogDao.upsert(
                                 HabitLogEntity(
                                     id = existing?.id ?: 0,
@@ -1017,6 +1021,9 @@ class ExecutingRepository(
             guardedBlock.id
         }
     }
+    suspend fun getPlannerBlock(id: Long): PlannerBlockEntity? =
+        plannerDao.getBlock(id)?.let(fieldProtector::unprotectPlannerBlock)
+
     suspend fun deletePlannerBlock(id: Long) = plannerDao.delete(id)
 
     suspend fun togglePlannerBlockGuarded(

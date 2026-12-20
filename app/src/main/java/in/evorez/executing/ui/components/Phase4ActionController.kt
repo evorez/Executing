@@ -2,9 +2,11 @@ package `in`.evorez.executing.ui.components
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
@@ -22,6 +24,10 @@ data class Phase4Actions(
     val incrementHabitQuickly: (HabitEntity, String, Double) -> Unit = { _, _, _ -> },
     val incrementTrackerQuickly: (Long, String, Double) -> Unit = { _, _, _ -> },
     val launchFocusForHabit: (HabitEntity, Double) -> Unit = { _, _ -> },
+    val launchFocusForTask: (TaskEntity) -> Unit = {},
+    val launchFocusForPlannerBlock: (PlannerBlockEntity) -> Unit = {},
+    val launchFocusForRoutine: (RoutineWithHabits) -> Unit = {},
+    val launchFocusForGoal: (GoalEntity) -> Unit = {},
     val openCreateHabitFromTemplate: (String) -> Unit = {},
     val openDayClosing: () -> Unit = {},
     val dismissSmartNextAction: (String) -> Unit = {},

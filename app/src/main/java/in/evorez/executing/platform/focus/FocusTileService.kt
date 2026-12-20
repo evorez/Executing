@@ -10,131 +10,102 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import `in`.evorez.executing.MainActivity
 import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.domain.engine.FocusProfilesCatalog
+import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.model.FocusModeType
-import `in`.evorez.executing.domain.model.FocusSessionPhase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Android Quick Settings Tile ("EXECUTING FOCUS") allowing instant one-tap Focus start/pause
- * from anywhere on the device.
+ * Android Quick Settings Tile ("EXECUTING FOCUS") allowing instant one-tap Focus start/pause/resume
+ * from anywhere on the device with debounced rapid-tap safety, lockscreen unlock-and-run,
+ * default-profile resolution, and compliant FGS fallback handling.
  */
 class FocusTileService : TileService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val clickInFlight = AtomicBoolean(false)
+
+    override fun onTileAdded() {
+        super.onTileAdded()
+        syncTileState()
+    }
 
     override fun onStartListening() {
         super.onStartListening()
-        syncTileState()
+        scope.launch {
+            FocusSessionCoordinator.recoverOnStart(applicationContext)
+            syncTileStateNow()
+        }
     }
 
     override fun onClick() {
         super.onClick()
+        if (!clickInFlight.compareAndSet(false, true)) return
         val action: () -> Unit = {
             scope.launch {
-                val prefs = PreferencesRepository(applicationContext)
-                val cur = prefs.getSnapshot()
-                if (cur.activeFocusRunning) {
-                    val elapsed = FocusTimerEngine.computeResilientElapsedMillis(
-                        isRunning = true,
-                        startEpochMs = cur.activeFocusStartEpochMs,
-                        startElapsedRealtimeMs = cur.activeFocusElapsedRealtimeMs,
-                        accumulatedMs = cur.activeFocusAccumulatedMs,
-                        nowEpochMs = System.currentTimeMillis(),
-                        nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
-                    )
-                    prefs.update {
-                        it.copy(
-                            activeFocusRunning = false,
-                            activeFocusStartEpochMs = 0L,
-                            activeFocusElapsedRealtimeMs = 0L,
-                            activeFocusAccumulatedMs = elapsed
-                        )
-                    }
-                    FocusForegroundService.stop(applicationContext)
-                } else {
-                    val profile = FocusProtectionRuntime.activeProfileFor(cur)
-                    val nowEpoch = System.currentTimeMillis()
-                    val nowMono = SystemClock.elapsedRealtime()
-                    val plannedSec = if (cur.activeFocusAccumulatedMs > 0L && cur.activeFocusPlannedSeconds > 0) {
-                        cur.activeFocusPlannedSeconds
-                    } else if (profile.mode == FocusModeType.STOPWATCH) {
-                        0
-                    } else {
-                        profile.durationMinutes * 60
-                    }
-                    prefs.update {
-                        val anchor = if (it.activeFocusAccumulatedMs <= 0L || it.activeFocusSessionAnchorMs <= 0L) {
-                            nowEpoch
-                        } else {
-                            it.activeFocusSessionAnchorMs
-                        }
-                        it.copy(
-                            activeFocusRunning = true,
-                            activeFocusMode = if (it.activeFocusAccumulatedMs > 0L) it.activeFocusMode else profile.mode.name,
-                            activeFocusPhase = if (it.activeFocusAccumulatedMs > 0L) it.activeFocusPhase else FocusSessionPhase.WORK.name,
-                            activeFocusStartEpochMs = nowEpoch,
-                            activeFocusElapsedRealtimeMs = nowMono,
-                            activeFocusSessionAnchorMs = anchor,
-                            activeFocusPlannedSeconds = plannedSec,
-                            activeFocusProfileId = profile.id,
-                            activeFocusBlockerMode = profile.blockerMode.name,
-                            activeFocusAmbientSound = profile.ambientSound.name,
-                            activeFocusAmbientVolume = profile.ambientVolume,
-                            activeFocusLabel = it.activeFocusLabel.ifBlank { profile.name }
-                        )
-                    }
-                    FocusForegroundService.start(applicationContext)
+                try {
+                    FocusSessionCoordinator.toggleFromTile(applicationContext)
+                    syncTileStateNow()
+                } finally {
+                    clickInFlight.set(false)
                 }
-                syncTileState()
             }
         }
         if (isLocked) {
-            unlockAndRun(action)
+            runCatching { unlockAndRun(action) }.onFailure { clickInFlight.set(false) }
         } else {
             action()
         }
     }
 
     private fun syncTileState() {
+        scope.launch { syncTileStateNow() }
+    }
+
+    private suspend fun syncTileStateNow() {
         val tile = qsTile ?: return
-        scope.launch {
-            val prefs = PreferencesRepository(applicationContext)
-            val s = prefs.getSnapshot()
-            val profile = FocusProtectionRuntime.activeProfileFor(s)
-            tile.label = "EXECUTING FOCUS"
-            if (s.activeFocusRunning) {
-                val mode = runCatching { FocusModeType.valueOf(s.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
-                val elapsed = FocusTimerEngine.computeResilientElapsedMillis(
-                    isRunning = true,
-                    startEpochMs = s.activeFocusStartEpochMs,
-                    startElapsedRealtimeMs = s.activeFocusElapsedRealtimeMs,
-                    accumulatedMs = s.activeFocusAccumulatedMs,
-                    nowEpochMs = System.currentTimeMillis(),
-                    nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
-                )
-                val sec = FocusTimerEngine.computeRemainingSeconds(mode, s.activeFocusPlannedSeconds, elapsed)
-                val timeStr = FocusTimerEngine.formatMmSs(sec)
-                tile.state = Tile.STATE_ACTIVE
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = "${profile.name} · $timeStr"
-                }
-            } else {
-                tile.state = Tile.STATE_INACTIVE
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    tile.subtitle = if (s.activeFocusAccumulatedMs > 0L) {
-                        "Paused · Tap to resume"
-                    } else {
-                        "${profile.name} · ${profile.durationMinutes}m"
-                    }
+        val prefs = PreferencesRepository(applicationContext)
+        val s = prefs.getSnapshot()
+        val profiles = FocusStoreCodec.decodeProfiles(s.focusProfilesJson)
+        val displayProfile = if (s.activeFocusRunning || s.activeFocusAccumulatedMs > 0L) {
+            FocusProtectionRuntime.activeProfileFor(s)
+        } else {
+            FocusProfilesCatalog.resolveProfile(profiles, s.focusDefaultProfileId)
+        }
+        tile.label = "EXECUTING FOCUS"
+        if (s.activeFocusRunning) {
+            val mode = runCatching { FocusModeType.valueOf(s.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
+            val elapsed = FocusTimerEngine.computeResilientElapsedMillis(
+                isRunning = true,
+                startEpochMs = s.activeFocusStartEpochMs,
+                startElapsedRealtimeMs = s.activeFocusElapsedRealtimeMs,
+                accumulatedMs = s.activeFocusAccumulatedMs,
+                nowEpochMs = System.currentTimeMillis(),
+                nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
+            )
+            val sec = FocusTimerEngine.computeRemainingSeconds(mode, s.activeFocusPlannedSeconds, elapsed)
+            val timeStr = FocusTimerEngine.formatMmSs(sec)
+            tile.state = Tile.STATE_ACTIVE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = "${displayProfile.name} · $timeStr"
+            }
+        } else {
+            tile.state = Tile.STATE_INACTIVE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = if (s.activeFocusAccumulatedMs > 0L) {
+                    "Paused · Tap to resume"
+                } else {
+                    "${displayProfile.name} · ${displayProfile.durationMinutes}m"
                 }
             }
-            runCatching { tile.updateTile() }
         }
+        runCatching { tile.updateTile() }
     }
 
     override fun onDestroy() {
@@ -144,10 +115,8 @@ class FocusTileService : TileService() {
 
     companion object {
         fun requestRefresh(context: Context) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                runCatching {
-                    requestListeningState(context.applicationContext, ComponentName(context, FocusTileService::class.java))
-                }
+            runCatching {
+                requestListeningState(context.applicationContext, ComponentName(context, FocusTileService::class.java))
             }
         }
 

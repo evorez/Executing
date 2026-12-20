@@ -17,6 +17,7 @@ import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusBlockerMode
+import `in`.evorez.executing.domain.model.FocusHeatmapRange
 import `in`.evorez.executing.domain.model.FocusInterruptionEvent
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
@@ -26,6 +27,7 @@ import `in`.evorez.executing.platform.focus.FocusProtectionRuntime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -34,6 +36,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 
 class P1b1004FocusAndBackupTest {
 
@@ -308,5 +311,117 @@ class P1b1004FocusAndBackupTest {
         // BackupManager clears boot-relative monotonic anchor on restore
         val backupMgr = File(root, "app/src/main/java/in/evorez/executing/data/backup/BackupManager.kt").readText()
         assertTrue(backupMgr.contains("activeFocusElapsedRealtimeMs = 0L"))
+    }
+
+    @Test
+    fun p1b1004b_focusCoordinatorCappingProfilesSchedulesHeatmapAndBackupRegressions() {
+        val root = resolveRepoRoot()
+
+        // Part 1 & 2: Countdown/Pomodoro elapsed capping & single authoritative coordinator wiring
+        assertEquals(1500, FocusTimerEngine.computeCappedElapsedSeconds(FocusModeType.POMODORO, 1500, 1_950_000L))
+        assertEquals(1500, FocusTimerEngine.computeCappedElapsedSeconds(FocusModeType.COUNTDOWN, 1500, 1_620_000L))
+        assertEquals(1950, FocusTimerEngine.computeCappedElapsedSeconds(FocusModeType.STOPWATCH, 0, 1_950_000L))
+
+        listOf(
+            "app/src/main/java/in/evorez/executing/platform/focus/FocusForegroundService.kt",
+            "app/src/main/java/in/evorez/executing/platform/focus/FocusShieldActivity.kt",
+            "app/src/main/java/in/evorez/executing/platform/focus/FocusTileService.kt",
+            "app/src/main/java/in/evorez/executing/widget/ExecutingWidgets.kt",
+            "app/src/main/java/in/evorez/executing/ui/ExecutingViewModel.kt",
+            "app/src/main/java/in/evorez/executing/platform/notifications/ReminderScheduler.kt"
+        ).forEach { rel ->
+            val src = File(root, rel).readText()
+            assertTrue("$rel must delegate lifecycle to FocusSessionCoordinator", src.contains("FocusSessionCoordinator"))
+        }
+
+        // Part 4: Overnight schedule, skip-today, timezone occurrence & overlap priority
+        val overnight = FocusScheduleRule(
+            id = "sleep_guard",
+            label = "Night Wind-Down",
+            daysOfWeek = setOf(DayOfWeek.FRIDAY.value),
+            startMinutes = 22 * 60,
+            endMinutes = 7 * 60,
+            profileId = "sleep_wind_down",
+            enabled = true
+        )
+        assertNotNull(FocusScheduleEngine.activeRuleNow(listOf(overnight), LocalDateTime.of(2026, 12, 11, 23, 15)))
+        assertNotNull(FocusScheduleEngine.activeRuleNow(listOf(overnight), LocalDateTime.of(2026, 12, 12, 6, 30)))
+        val skipFriday = setOf(FocusScheduleEngine.skipKey("sleep_guard", LocalDate.of(2026, 12, 11)))
+        assertNull(FocusScheduleEngine.activeRuleNow(listOf(overnight), LocalDateTime.of(2026, 12, 12, 6, 30), skipFriday))
+        val nextOccurrence = FocusScheduleEngine.nextScheduledOccurrence(
+            rules = listOf(overnight),
+            skippedKeys = skipFriday,
+            now = ZonedDateTime.of(2026, 12, 11, 20, 0, 0, 0, ZoneId.of("UTC"))
+        )
+        assertNotNull("Skipped Friday should advance to next week's Friday", nextOccurrence)
+        assertEquals(LocalDate.of(2026, 12, 18), nextOccurrence?.second?.toLocalDate())
+
+        // Part 5: 8 distinct built-in profiles + resolveProfile fallback
+        val builtIns = FocusProfilesCatalog.BUILT_IN_PROFILES
+        assertEquals(8, builtIns.size)
+        assertEquals(8, builtIns.map { it.id }.toSet().size)
+        assertTrue(builtIns.any { it.id == "gym" })
+        assertTrue(builtIns.any { it.id == "creative_work" })
+        assertEquals("deep_work", FocusProfilesCatalog.resolveProfile(builtIns, "missing_id").id)
+
+        // Part 6: Phase4Actions task/planner/routine integration without violating task long-press rules
+        val p4Src = File(root, "app/src/main/java/in/evorez/executing/ui/components/Phase4ActionController.kt").readText()
+        assertTrue(p4Src.contains("launchFocusForTask"))
+        assertTrue(p4Src.contains("launchFocusForPlannerBlock"))
+        assertTrue(p4Src.contains("launchFocusForRoutine"))
+
+        // Part 7: Focus Calendar Heatmap across 12W / 26W / 1Y
+        val today = LocalDate.of(2026, 12, 11)
+        val heatmapSessions = listOf(
+            FocusSessionEntity(
+                id = 10,
+                dateIso = today.toString(),
+                mode = FocusModeType.POMODORO,
+                phase = FocusSessionPhase.WORK,
+                plannedSeconds = 1800,
+                elapsedSeconds = 1800,
+                startedAtMillis = 1000L,
+                endedAtMillis = 1_801_000L,
+                completed = true,
+                label = "Focus Heatmap"
+            )
+        )
+        FocusHeatmapRange.entries.forEach { range ->
+            val cells = FocusAnalyticsEngine.buildHeatmapCells(heatmapSessions, today, range, DayOfWeek.MONDAY, 60)
+            assertEquals(range.weeks * 7, cells.size)
+            val todayCell = cells.first { it.dateIso == today.toString() }
+            assertEquals(30, todayCell.minutes)
+            assertFalse(todayCell.isFuture)
+            assertTrue(todayCell.intensity > 0f)
+            assertTrue(cells.filter { it.isFuture }.all { it.minutes == 0 && it.intensity == 0f })
+        }
+
+        // Part 8: Lumina navbar focusShowInNavbar + ON_RESUME refresh
+        val luminaNav = File(root, "app/src/main/java/in/evorez/executing/ui/screens/lumina/LuminaVisuals.kt").readText()
+        assertTrue(luminaNav.contains("showFocusTab"))
+        val focusOnboarding = File(root, "app/src/main/java/in/evorez/executing/ui/screens/focus/FocusSheetsAndDialogs.kt").readText()
+        assertTrue(focusOnboarding.contains("Lifecycle.Event.ON_RESUME"))
+
+        // Part 9: Backup password edge cases (1-char, numeric, lower/upper-only, spaces, Unicode) + simplified labels
+        val sample = """{"meta":{"schemaVersion":2},"habits":[{"name":"Focus"}]}"""
+        for (pwd in listOf("a", "007", "lowercaseonly", "UPPERCASEONLY", "pass with spaces", "фокус🔑2026")) {
+            val enc = PortableEncryptedBackupEngine.encrypt(sample, pwd)
+            val dec = PortableEncryptedBackupEngine.decrypt(enc, pwd.toCharArray())
+            assertTrue("Expected decrypt success for password variant", dec.isSuccess)
+            assertEquals(sample, dec.getOrThrow().plaintextJson)
+            assertTrue(PortableEncryptedBackupEngine.decrypt(enc, "${pwd}!".toCharArray()).isFailure)
+        }
+        val backupUi = File(root, "app/src/main/java/in/evorez/executing/ui/screens/settings/BackupRestoreScreen.kt").readText()
+        assertFalse(backupUi.contains("Export Unencrypted JSON (Legacy)"))
+        assertTrue(backupUi.contains("Unencrypted Backup"))
+
+        // Part 10: Removed all 5 new lint triggers
+        val audioSrc = File(root, "app/src/main/java/in/evorez/executing/platform/focus/FocusAmbientAudioEngine.kt").readText()
+        assertFalse(audioSrc.contains("VERSION_CODES.O"))
+        val capsSrc = File(root, "app/src/main/java/in/evorez/executing/platform/focus/FocusCapabilities.kt").readText()
+        assertFalse(capsSrc.contains("VERSION_CODES.N"))
+        assertTrue(capsSrc.contains("VERSION_CODES.Q"))
+        val tileSrc = File(root, "app/src/main/java/in/evorez/executing/platform/focus/FocusTileService.kt").readText()
+        assertFalse(tileSrc.contains("VERSION_CODES.N"))
     }
 }

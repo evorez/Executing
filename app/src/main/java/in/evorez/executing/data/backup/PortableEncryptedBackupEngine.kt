@@ -56,7 +56,7 @@ object PasswordStrengthAdvisor {
                 tier = PasswordStrengthTier.WEAK,
                 label = "Required",
                 meetsMinimum = false,
-                guidance = "Enter any non-empty password (or choose Unencrypted JSON export)."
+                guidance = "Enter any non-empty password (or choose Unencrypted Backup)."
             )
         }
         if (len < MIN_PASSWORD_LENGTH) {

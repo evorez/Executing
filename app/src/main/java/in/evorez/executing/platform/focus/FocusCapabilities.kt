@@ -84,7 +84,7 @@ object FocusCapabilities {
             hasOverlayPermission = overlay,
             isAccessibilityServiceEnabled = a11y,
             hasNotificationPermission = notif,
-            supportsQuickSettingsTile = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N,
+            supportsQuickSettingsTile = true,
             appBlockerStatus = blockerStatus,
             intentionalOpeningStatus = intentionalStatus,
             shortFormFeedStatus = shortFormStatus,
@@ -149,9 +149,12 @@ object FocusCapabilities {
         var latestTime = 0L
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
-            val isResumed = event.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED ||
+            val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                event.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED
+            } else {
                 @Suppress("DEPRECATION")
-                (event.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND)
+                event.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND
+            }
             if (isResumed && event.timeStamp >= latestTime && !event.packageName.isNullOrBlank()) {
                 latestTime = event.timeStamp
                 latestPkg = event.packageName

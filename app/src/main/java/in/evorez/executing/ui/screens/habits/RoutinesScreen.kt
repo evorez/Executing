@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Repeat
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -151,6 +152,12 @@ fun RoutinesScreen(
                                 )
                             }
                             Row {
+                                IconButton(
+                                    onClick = { phase4Actions?.launchFocusForRoutine?.invoke(rwh) },
+                                    enabled = rwh.habits.isNotEmpty() && phase4Actions != null
+                                ) {
+                                    Icon(Icons.Outlined.Timer, contentDescription = "Focus Routine", tint = colors.accent)
+                                }
                                 IconButton(onClick = { runningRoutine = rwh }, enabled = rwh.habits.isNotEmpty()) {
                                     Icon(Icons.Outlined.PlayArrow, contentDescription = "Run Routine", tint = colors.accent)
                                 }
@@ -265,6 +272,11 @@ fun RoutinesScreen(
             routine = rwh,
             logsToday = logsTodayByHabit,
             onToggleHabit = onToggleHabit,
+            onFocusStep = { h ->
+                runningRoutine = null
+                val curVal = logsTodayByHabit[h.id]?.recordedValue ?: 0.0
+                phase4Actions?.launchFocusForHabit?.invoke(h, curVal)
+            },
             onDismiss = { runningRoutine = null }
         )
     }
@@ -367,6 +379,7 @@ private fun SequentialRoutineRunnerSheet(
     routine: RoutineWithHabits,
     logsToday: Map<Long, HabitLogEntity>,
     onToggleHabit: (HabitEntity) -> Unit,
+    onFocusStep: (HabitEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
@@ -410,6 +423,13 @@ private fun SequentialRoutineRunnerSheet(
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
                         Text(if (isDone) "Next" else "Complete & Next")
+                    }
+                    OutlinedButton(
+                        onClick = { onFocusStep(current) },
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                    ) {
+                        Icon(Icons.Outlined.Timer, contentDescription = "Focus Step", tint = colors.accent, modifier = Modifier.size(18.dp))
                     }
                     OutlinedButton(
                         onClick = { if (stepIndex < habits.lastIndex) stepIndex++ else onDismiss() },

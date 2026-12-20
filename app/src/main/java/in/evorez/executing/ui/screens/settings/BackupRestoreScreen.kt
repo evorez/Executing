@@ -877,7 +877,7 @@ fun BackupRestoreScreen(
                         enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Export Unencrypted JSON (Legacy)", color = colors.textSecondary) }
+                    ) { Text("Unencrypted Backup", color = colors.textSecondary) }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = {
@@ -901,7 +901,7 @@ fun BackupRestoreScreen(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Supports encrypted .execbak backups and legacy v1/v2 .json backups. Files are authenticated and previewed before replacing any local data.",
+                        text = "Supports encrypted .execbak backups and .json backups. Files are authenticated and previewed before replacing any local data.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -1076,7 +1076,7 @@ fun BackupRestoreScreen(
                             enabled = !isWorking,
                             modifier = Modifier.fillMaxWidth().height(44.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
-                        ) { Text("Export Unencrypted JSON to Drive", color = colors.textSecondary) }
+                        ) { Text("Unencrypted Backup to Drive", color = colors.textSecondary) }
                     }
                 }
             }
@@ -1153,9 +1153,9 @@ fun BackupRestoreScreen(
     if (pendingPlaintextWarningTarget != null) {
         val target = pendingPlaintextWarningTarget!!
         ExecutingConfirmDialog(
-            title = "Export Unencrypted JSON?",
-            message = "Unencrypted JSON backups store your journal entries, personal notes, goals, and activity logs in readable plaintext. Anyone with access to the exported file or cloud folder can read your personal data.\n\nUse an encrypted .execbak backup whenever possible.",
-            confirmLabel = "Export Unencrypted",
+            title = "Create Unencrypted Backup?",
+            message = "Unencrypted backups store your journal entries, personal notes, goals, and activity logs in readable plaintext. Anyone with access to the exported file or cloud folder can read your personal data.\n\nUse an encrypted .execbak backup whenever possible.",
+            confirmLabel = "Create Unencrypted Backup",
             isDestructive = true,
             onConfirm = {
                 pendingPlaintextWarningTarget = null
@@ -1228,7 +1228,7 @@ fun BackupRestoreScreen(
         val formatLabel = if (p.isEncryptedPortable) {
             "Encrypted Portable Backup (AES-256-GCM · ${p.kdfIterations ?: 210_000} PBKDF2 rounds)"
         } else {
-            "Legacy Unencrypted JSON Backup (v${p.schemaVersion})"
+            "Unencrypted Backup (v${p.schemaVersion})"
         }
         val warningSection = if (p.warnings.isNotEmpty()) {
             "\n\nCompatibility notices:\n" + p.warnings.joinToString("\n") { "• $it" }

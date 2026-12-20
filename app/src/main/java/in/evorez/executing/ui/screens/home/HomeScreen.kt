@@ -1126,6 +1126,22 @@ fun HomeScreen(
                                                     overflow = TextOverflow.Ellipsis,
                                                     modifier = Modifier.weight(1f)
                                                 )
+                                                if (!isDone && !isSkipped && phase4Actions != null) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            haptics.buttonPress()
+                                                            phase4Actions.launchFocusForTask(taskEntity)
+                                                        },
+                                                        modifier = Modifier.size(30.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Outlined.Timer,
+                                                            contentDescription = "Focus on ${taskEntity.title}",
+                                                            tint = colors.accent,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                    }
+                                                }
                                                 Box(
                                                     modifier = Modifier
                                                         .size(28.dp)

@@ -895,6 +895,30 @@ fun ExecutingAppShell(
                                     launchSingleTop = true
                                 }
                             },
+                            launchFocusForTask = { task ->
+                                viewModel.prepareFocusForTask(task)
+                                navController.navigate(Routes.FOCUS) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            launchFocusForPlannerBlock = { block ->
+                                viewModel.prepareFocusForPlannerBlock(block)
+                                navController.navigate(Routes.FOCUS) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            launchFocusForRoutine = { routine ->
+                                viewModel.prepareFocusForRoutine(routine)
+                                navController.navigate(Routes.FOCUS) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            launchFocusForGoal = { goal ->
+                                viewModel.prepareFocusForGoal(goal)
+                                navController.navigate(Routes.FOCUS) {
+                                    launchSingleTop = true
+                                }
+                            },
                             openDayClosing = {
                                 showDayClosingSheet = true
                             },
@@ -1040,10 +1064,12 @@ fun ExecutingAppShell(
                                         onExtendFocus = { mins -> viewModel.extendActiveFocusMinutes(mins) },
                                         onSkipBreak = { viewModel.skipActiveFocusBreak() },
                                         onSelectProfile = { profile -> viewModel.selectFocusProfile(profile) },
+                                        onSetDefaultProfile = { id -> viewModel.setDefaultFocusProfile(id) },
                                         onSaveProfile = { profile -> viewModel.saveFocusProfile(profile) },
                                         onDeleteProfile = { id -> viewModel.deleteFocusProfile(id) },
                                         onSaveSchedule = { rule -> viewModel.saveFocusSchedule(rule) },
                                         onDeleteSchedule = { id -> viewModel.deleteFocusSchedule(id) },
+                                        onSkipScheduleToday = { id -> viewModel.skipFocusScheduleToday(id) },
                                         onSetAmbientSound = { sound, vol -> viewModel.setFocusAmbientSound(sound, vol) },
                                         onShowToast = { msg ->
                                             android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()

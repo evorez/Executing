@@ -2,8 +2,11 @@ package `in`.evorez.executing.ui.screens.focus
 
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeOff
@@ -48,6 +52,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,11 +64,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import `in`.evorez.executing.data.db.FocusSessionEntity
@@ -81,6 +92,8 @@ import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusBlockerMode
 import `in`.evorez.executing.domain.model.FocusCompletionSummary
+import `in`.evorez.executing.domain.model.FocusHeatmapCell
+import `in`.evorez.executing.domain.model.FocusHeatmapRange
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
 import `in`.evorez.executing.domain.model.FocusScheduleRule
@@ -98,7 +111,10 @@ import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.delay
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 
 @androidx.compose.runtime.Immutable
 data class FocusControllerCallbacks(
@@ -110,10 +126,12 @@ data class FocusControllerCallbacks(
     val onExtendFocus: (Int) -> Unit,
     val onSkipBreak: () -> Unit,
     val onSelectProfile: (FocusProfile) -> Unit,
+    val onSetDefaultProfile: (String) -> Unit = {},
     val onSaveProfile: (FocusProfile) -> Unit,
     val onDeleteProfile: (String) -> Unit,
     val onSaveSchedule: (FocusScheduleRule) -> Unit,
     val onDeleteSchedule: (String) -> Unit,
+    val onSkipScheduleToday: (String) -> Unit = {},
     val onSetAmbientSound: (FocusAmbientSound, Float) -> Unit,
     val onShowToast: (String) -> Unit = {}
 )
@@ -219,10 +237,19 @@ fun FocusScreen(
     val effExtend = focusCallbacks?.onExtendFocus ?: onExtendFocus
     val effSkipBreak = focusCallbacks?.onSkipBreak ?: onSkipBreak
     val effSelectProfile = focusCallbacks?.onSelectProfile ?: onSelectProfile
+    val effSetDefaultProfile = focusCallbacks?.onSetDefaultProfile ?: { id ->
+        onUpdateSettings { it.copy(focusDefaultProfileId = id) }
+    }
     val effSaveProfile = focusCallbacks?.onSaveProfile ?: onSaveProfile
     val effDeleteProfile = focusCallbacks?.onDeleteProfile ?: onDeleteProfile
     val effSaveSchedule = focusCallbacks?.onSaveSchedule ?: onSaveSchedule
     val effDeleteSchedule = focusCallbacks?.onDeleteSchedule ?: onDeleteSchedule
+    val effSkipScheduleToday = focusCallbacks?.onSkipScheduleToday ?: { ruleId ->
+        val key = FocusScheduleEngine.skipKey(ruleId, LocalDate.now())
+        onUpdateSettings { s ->
+            s.copy(focusSkippedScheduleKeys = (s.focusSkippedScheduleKeys + key).toList().takeLast(200).toSet())
+        }
+    }
     val effSetAmbient = focusCallbacks?.onSetAmbientSound ?: onSetAmbientSound
     val effPlannerBlocks = focusCallbacks?.plannerBlocks ?: plannerBlocks
     val effToast = focusCallbacks?.onShowToast ?: onShowToast
@@ -270,13 +297,15 @@ fun FocusScreen(
         settings.activeFocusLinkedHabitId,
         settings.activeFocusLinkedTaskId,
         settings.activeFocusLinkedGoalId,
+        settings.activeFocusLinkedBlockId,
         settings.defaultPomodoroWorkMin
     ) {
         val hasSessionOrLink = settings.activeFocusRunning ||
             settings.activeFocusAccumulatedMs > 0L ||
             settings.activeFocusLinkedHabitId > 0L ||
             settings.activeFocusLinkedTaskId > 0L ||
-            settings.activeFocusLinkedGoalId > 0L
+            settings.activeFocusLinkedGoalId > 0L ||
+            settings.activeFocusLinkedBlockId > 0L
         val prefilledMin = (settings.activeFocusPlannedSeconds / 60).coerceIn(1, 180)
         val initialMin = if (hasSessionOrLink && settings.activeFocusPlannedSeconds > 0) {
             prefilledMin
@@ -318,8 +347,8 @@ fun FocusScreen(
     }
 
     val finishAndSummarize: (Boolean, Long) -> Unit = { naturallyCompleted, elapsedMillis ->
-        val elapsedSec = (elapsedMillis / 1000L).toInt()
-        val saved = elapsedSec >= 10 || naturallyCompleted
+        val elapsedSec = FocusTimerEngine.computeCappedElapsedSeconds(selectedMode, settings.activeFocusPlannedSeconds, elapsedMillis)
+        val saved = elapsedSec >= `in`.evorez.executing.platform.focus.FocusSessionCoordinator.MIN_PERSIST_ELAPSED_SECONDS || naturallyCompleted
         val habitUpdated = saved && updateLinkedHabitOnComplete && linkedHabitId != null && selectedPhase == FocusSessionPhase.WORK
         val taskUpdated = saved && completeLinkedTaskOnComplete && linkedTaskId != null && selectedPhase == FocusSessionPhase.WORK
         val (nextPhase, _) = if (selectedMode == FocusModeType.POMODORO) {
@@ -351,6 +380,19 @@ fun FocusScreen(
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
+    var capabilityRefreshTick by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                capabilityRefreshTick++
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val capabilities = remember(capabilityRefreshTick, settings.focusShortFormGuardEnabled) {
+        FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled)
+    }
     var nowEpochMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var nowMonoMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var autoFinishDispatchedForEpoch by remember(settings.activeFocusSessionAnchorMs, settings.activeFocusStartEpochMs) {
@@ -404,8 +446,11 @@ fun FocusScreen(
     val analytics = remember(sessions, interruptions, today) {
         FocusAnalyticsEngine.buildSnapshot(sessions, interruptions, today)
     }
-    val activeScheduleNow = remember(schedules, nowEpochMs) {
-        FocusScheduleEngine.activeRuleNow(schedules, LocalDateTime.now())
+    val activeScheduleNow = remember(schedules, settings.focusSkippedScheduleKeys, nowEpochMs) {
+        FocusScheduleEngine.activeRuleNow(schedules, LocalDateTime.now(), settings.focusSkippedScheduleKeys)
+    }
+    val nextScheduledOccurrence = remember(schedules, settings.focusSkippedScheduleKeys, nowEpochMs) {
+        FocusScheduleEngine.nextScheduledOccurrence(schedules, settings.focusSkippedScheduleKeys, ZonedDateTime.now())
     }
     val ambientSound = remember(settings.activeFocusAmbientSound) {
         runCatching { FocusAmbientSound.valueOf(settings.activeFocusAmbientSound) }.getOrDefault(FocusAmbientSound.NONE)
@@ -520,6 +565,36 @@ fun FocusScreen(
                                             Text("Optional app blocking, live chronometer & one-tap Quick Settings tile.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                         }
                                         Text("Configure", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (settings.focusOnboardingCompleted &&
+                            ((activeProfile.blockedPackages.isNotEmpty() &&
+                                !capabilities.hasUsageStatsPermission &&
+                                !capabilities.isAccessibilityServiceEnabled) ||
+                                !capabilities.hasNotificationPermission)
+                        ) {
+                            item(key = "focus_permission_warning") {
+                                val missingText = when {
+                                    activeProfile.blockedPackages.isNotEmpty() &&
+                                        !capabilities.hasUsageStatsPermission &&
+                                        !capabilities.isAccessibilityServiceEnabled ->
+                                        "App Blocker permission revoked — grant Usage Access or Accessibility Guard to enforce ${activeProfile.name}."
+                                    else -> "Focus notifications are disabled — timer completion alerts won't appear in background."
+                                }
+                                ExecutingCard(onClick = { showOnboardingSheet = true }) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text("Protection Attention Needed", style = MaterialTheme.typography.titleSmall, color = colors.warning)
+                                            Text(missingText, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                        }
+                                        Text("Fix", style = MaterialTheme.typography.labelLarge, color = colors.accent)
                                     }
                                 }
                             }
@@ -917,6 +992,18 @@ fun FocusScreen(
                                             Switch(checked = completeLinkedTaskOnComplete, onCheckedChange = { completeLinkedTaskOnComplete = it })
                                         }
                                     }
+                                    if (settings.activeFocusLinkedBlockId > 0L) {
+                                        ExecutingHairlineDivider()
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Mark scheduled block done on completion", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                            Switch(
+                                                checked = settings.focusAutoCompletePlannerBlock,
+                                                onCheckedChange = { checked ->
+                                                    onUpdateSettings { it.copy(focusAutoCompletePlannerBlock = checked) }
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -979,6 +1066,15 @@ fun FocusScreen(
                                     }
                                 }
                             }
+                        }
+
+                        item(key = "analytics_calendar_heatmap") {
+                            FocusCalendarHeatmapCard(
+                                sessions = sessions,
+                                today = today,
+                                firstDayOfWeek = settings.resolvedFirstDayOfWeek(),
+                                dailyGoalMinutes = settings.focusDailyGoalMinutes
+                            )
                         }
 
                         item(key = "analytics_7day_bars") {
@@ -1091,6 +1187,11 @@ fun FocusScreen(
                                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text(prof.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = if (isSelected) colors.accent else colors.textPrimary)
+                                            if (prof.id == settings.focusDefaultProfileId) {
+                                                Surface(shape = RoundedCornerShape(999.dp), color = colors.surfaceMuted) {
+                                                    Text("DEFAULT", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                                }
+                                            }
                                             if (prof.provisionalProTag) {
                                                 Surface(shape = RoundedCornerShape(999.dp), color = colors.accentSoft) {
                                                     Text("PLUS", style = MaterialTheme.typography.labelSmall, color = colors.accent, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
@@ -1130,6 +1231,41 @@ fun FocusScreen(
                             }
                         }
 
+                        if (nextScheduledOccurrence != null) {
+                            item(key = "next_scheduled_focus") {
+                                val (nextRule, triggerAt, deltaMins) = nextScheduledOccurrence
+                                val nextProf = profiles.firstOrNull { it.id == nextRule.profileId } ?: activeProfile
+                                val deltaLabel = when {
+                                    deltaMins < 60 -> "in ${deltaMins.coerceAtLeast(1)}m"
+                                    deltaMins < 1440 -> "in ${deltaMins / 60}h ${deltaMins % 60}m"
+                                    else -> triggerAt.toLocalDate().toString()
+                                }
+                                ExecutingCard(accentBorder = true) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text("Next Scheduled · $deltaLabel", style = MaterialTheme.typography.labelMedium, color = colors.accent)
+                                            Text("${nextRule.label} · ${nextProf.name}", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+                                            Text(
+                                                "${formatTime12Hour(nextRule.startMinutes)} – ${formatTime12Hour(nextRule.endMinutes % 1440)}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { effSkipScheduleToday(nextRule.id) },
+                                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                                        ) {
+                                            Text("Skip Today")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         if (schedules.isEmpty()) {
                             item(key = "schedules_empty") {
                                 ExecutingCard {
@@ -1148,12 +1284,15 @@ fun FocusScreen(
                         } else {
                             items(schedules, key = { it.id }) { rule ->
                                 val linkedProf = profiles.firstOrNull { it.id == rule.profileId }?.name ?: "Deep Work"
+                                val skippedToday = FocusScheduleEngine.isRuleSkippedOn(rule, today, settings.focusSkippedScheduleKeys)
+                                val overnightSuffix = if (rule.endMinutes <= rule.startMinutes) " (overnight)" else ""
+                                val skippedSuffix = if (skippedToday) " · Skipped today" else ""
                                 ExecutingCard {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(rule.label, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                             Text(
-                                                "${formatTime12Hour(rule.startMinutes)} – ${formatTime12Hour(rule.endMinutes)} · $linkedProf",
+                                                "${formatTime12Hour(rule.startMinutes)} – ${formatTime12Hour(rule.endMinutes % 1440)}$overnightSuffix · $linkedProf$skippedSuffix",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = colors.textSecondary
                                             )
@@ -1231,6 +1370,8 @@ fun FocusScreen(
     if (showCreateProfile || profToEdit != null) {
         FocusProfileEditorSheet(
             initial = profToEdit,
+            isDefaultProfile = profToEdit?.id == settings.focusDefaultProfileId,
+            onSetDefaultProfile = effSetDefaultProfile,
             onSave = effSaveProfile,
             onDismiss = {
                 showCreateProfile = false
@@ -1274,6 +1415,202 @@ fun FocusScreen(
             },
             onDismiss = { completionSummary = null }
         )
+    }
+}
+
+@Composable
+private fun FocusCalendarHeatmapCard(
+    sessions: List<FocusSessionEntity>,
+    today: LocalDate,
+    firstDayOfWeek: DayOfWeek,
+    dailyGoalMinutes: Int
+) {
+    val colors = ExecutingTheme.colors
+    var selectedRange by rememberSaveable { mutableStateOf(FocusHeatmapRange.WEEKS_12) }
+    var selectedDateIso by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val cells = remember(sessions, today, selectedRange, firstDayOfWeek, dailyGoalMinutes) {
+        FocusAnalyticsEngine.buildHeatmapCells(
+            sessions = sessions,
+            today = today,
+            range = selectedRange,
+            firstDayOfWeek = firstDayOfWeek,
+            dailyGoalMinutes = dailyGoalMinutes
+        )
+    }
+    val weeksCount = selectedRange.weeks.coerceAtLeast(1)
+    val density = LocalDensity.current
+    val cellSize = 14.dp
+    val cellGap = 4.dp
+    val cellSizePx = with(density) { cellSize.toPx() }
+    val cellGapPx = with(density) { cellGap.toPx() }
+    val stepPx = cellSizePx + cellGapPx
+    val canvasWidthDp = ((cellSize + cellGap) * weeksCount)
+    val canvasHeightDp = ((cellSize + cellGap) * 7)
+    val scrollState = rememberScrollState()
+
+    val selectedCell = cells.firstOrNull { it.dateIso == selectedDateIso }
+    val selectedDaySessions = remember(sessions, selectedDateIso) {
+        val iso = selectedDateIso ?: return@remember emptyList()
+        sessions.filter { it.dateIso == iso && it.phase == FocusSessionPhase.WORK && it.elapsedSeconds > 0 }
+    }
+
+    ExecutingCard {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "Focus Calendar Heatmap",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = "Tap any day to inspect logged Focus sessions",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textSecondary
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FocusHeatmapRange.entries.forEach { r ->
+                        ExecutingPillChip(
+                            label = r.label,
+                            selected = selectedRange == r,
+                            onClick = { selectedRange = r }
+                        )
+                    }
+                }
+            }
+
+            if (sessions.none { it.phase == FocusSessionPhase.WORK && it.elapsedSeconds > 0 }) {
+                Text(
+                    text = "No focus sessions logged yet. Complete your first block to light up your consistency grid.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(cellGap)) {
+                    (0..6).forEach { row ->
+                        val day = firstDayOfWeek.plus(row.toLong())
+                        Box(
+                            modifier = Modifier.height(cellSize),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(
+                                text = day.name.take(1),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textTertiary
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(scrollState)
+                ) {
+                    Canvas(
+                        modifier = Modifier
+                            .width(canvasWidthDp)
+                            .height(canvasHeightDp)
+                            .pointerInput(cells, weeksCount) {
+                                detectTapGestures { offset ->
+                                    val col = (offset.x / stepPx).toInt().coerceIn(0, weeksCount - 1)
+                                    val row = (offset.y / stepPx).toInt().coerceIn(0, 6)
+                                    val idx = col * 7 + row
+                                    val tapped = cells.getOrNull(idx)
+                                    if (tapped != null && !tapped.isFuture) {
+                                        selectedDateIso = if (selectedDateIso == tapped.dateIso) null else tapped.dateIso
+                                    }
+                                }
+                            }
+                    ) {
+                        val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                        cells.forEachIndexed { idx, cell ->
+                            val col = idx / 7
+                            val row = idx % 7
+                            val x = col * stepPx
+                            val y = row * stepPx
+                            val fill = when {
+                                cell.isFuture -> colors.surfaceMuted.copy(alpha = 0.25f)
+                                cell.intensity <= 0f -> colors.surfaceMuted
+                                cell.intensity < 0.35f -> colors.accent.copy(alpha = 0.30f)
+                                cell.intensity < 0.65f -> colors.accent.copy(alpha = 0.58f)
+                                cell.intensity < 0.90f -> colors.accent.copy(alpha = 0.82f)
+                                else -> colors.accent
+                            }
+                            drawRoundRect(
+                                color = fill,
+                                topLeft = Offset(x, y),
+                                size = Size(cellSizePx, cellSizePx),
+                                cornerRadius = corner
+                            )
+                            if (cell.dateIso == selectedDateIso) {
+                                drawRoundRect(
+                                    color = colors.textPrimary,
+                                    topLeft = Offset(x, y),
+                                    size = Size(cellSizePx, cellSizePx),
+                                    cornerRadius = corner,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx())
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Less", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Spacer(Modifier.width(6.dp))
+                listOf(0f, 0.30f, 0.58f, 0.82f, 1f).forEach { alpha ->
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 2.dp)
+                            .size(10.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (alpha == 0f) colors.surfaceMuted else colors.accent.copy(alpha = alpha))
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Text("More", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            }
+
+            if (selectedCell != null) {
+                ExecutingHairlineDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "${selectedCell.dateIso} · ${selectedCell.minutes}m focused (${selectedCell.completedCount}/${selectedCell.sessionCount} completed)",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.accent
+                    )
+                    if (selectedDaySessions.isEmpty()) {
+                        Text("No logged sessions on this date.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    } else {
+                        selectedDaySessions.take(5).forEach { s ->
+                            val status = if (s.completed) "Completed" else "Saved early"
+                            Text(
+                                text = "• ${s.label.ifBlank { "Deep Focus" }} — ${(s.elapsedSeconds / 60).coerceAtLeast(1)}m ($status)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
