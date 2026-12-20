@@ -17,6 +17,7 @@ import `in`.evorez.executing.domain.model.LuminaGlowStyle
 import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
+import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import `in`.evorez.executing.widget.LauncherTrackerOption
 import `in`.evorez.executing.widget.LauncherWidgetConfig
@@ -165,10 +166,24 @@ class P1b1003aBehaviorAndInvariantsTest {
         assertThat(UniversalWidgetKind.entries).hasSize(30)
         assertThat(UniversalWidgetKind.entries).contains(UniversalWidgetKind.DISCIPLINE_HEATMAP)
         assertThat(LauncherWidgetMetadata.allSpecs()).hasSize(30)
-        assertThat(PlatformRefreshPolicy.widgetKindsForDataChange(habitsChanged = true))
-            .contains(UniversalWidgetKind.DISCIPLINE_HEATMAP)
-        assertThat(PlatformRefreshPolicy.widgetKindsForDataChange(tasksChanged = true))
-            .contains(UniversalWidgetKind.DISCIPLINE_HEATMAP)
+        assertThat(
+            PlatformRefreshPolicy.kindDependsOnDomain(
+                UniversalWidgetKind.DISCIPLINE_HEATMAP,
+                WidgetRefreshDomain.HABITS
+            )
+        ).isTrue()
+        assertThat(
+            PlatformRefreshPolicy.kindDependsOnDomain(
+                UniversalWidgetKind.DISCIPLINE_HEATMAP,
+                WidgetRefreshDomain.TASKS
+            )
+        ).isTrue()
+        assertThat(
+            PlatformRefreshPolicy.kindDependsOnDomain(
+                UniversalWidgetKind.DISCIPLINE_HEATMAP,
+                WidgetRefreshDomain.TRACKERS
+            )
+        ).isTrue()
 
         val palette = LauncherWidgetVisualRenderer.resolvePalette(
             edition = AppEdition.LUMINA,
