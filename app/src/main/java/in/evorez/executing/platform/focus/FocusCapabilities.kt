@@ -66,9 +66,11 @@ object FocusCapabilities {
         val supportsA11y = runCatching {
             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).resolveActivity(context.packageManager) != null
         }.getOrDefault(true)
-        val supportsTile = runCatching {
-            context.getSystemService(StatusBarManager::class.java) != null
-        }.getOrDefault(false)
+        val supportsTile = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching { context.getSystemService(StatusBarManager::class.java) != null }.getOrDefault(false)
+        } else {
+            true
+        }
 
         val blockerStatus = when {
             a11y || usage -> FocusCapabilityStatus.ACTIVE
