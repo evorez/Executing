@@ -909,6 +909,12 @@ private fun NeonHomeTab(
             }
         }
 
+        if (phase4Actions != null) {
+            item(key = "neon_smart_productivity_strip") {
+                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
+            }
+        }
+
         // 3) Compact 7-Day Cyber Strip
         item(key = "neon_week_strip") {
             NeonGlassCard(cornerRadius = 16.dp) {

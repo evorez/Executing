@@ -19,6 +19,7 @@ import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.InboxItemEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.MilestoneEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
@@ -28,10 +29,14 @@ import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.repository.HabitMutationOutcome
+import `in`.evorez.executing.data.repository.InboxConversionUndoSnapshot
 import `in`.evorez.executing.data.repository.SmartPasteBatchOutcome
 import `in`.evorez.executing.data.repository.SmartPasteBulkSettings
 import `in`.evorez.executing.data.repository.SmartPasteImportEntry
@@ -49,6 +54,7 @@ import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.OnboardingEngine
@@ -62,6 +68,7 @@ import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
 import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
 import `in`.evorez.executing.domain.engine.SystemExecutingClock
+import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
@@ -72,8 +79,12 @@ import `in`.evorez.executing.domain.model.FocusScheduleRule
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.InboxItemKind
+import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
+import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.domain.model.TimetableSourceType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -122,6 +133,9 @@ data class PendingUndoAction(
     val previousTask: TaskEntity? = null,
     val previousBlock: PlannerBlockEntity? = null,
     val smartPasteSnapshots: List<HabitEntity>? = null,
+    val inboxConversionSnapshot: InboxConversionUndoSnapshot? = null,
+    val restoredInboxItems: List<InboxItemEntity>? = null,
+    val timetableImportBatchId: Long? = null,
     val skipKeyDeltaAdd: String? = null,
     val skipKeyDeltaRemove: String? = null
 )
@@ -195,6 +209,21 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val reviews: StateFlow<List<ReviewRecordEntity>> = repo.observeAllReviews()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val inboxItems: StateFlow<List<InboxItemEntity>> = repo.observeInboxItems()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val inboxCount: StateFlow<Int> = repo.observeInboxCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    val timetableBatches: StateFlow<List<TimetableBatchEntity>> = repo.observeTimetableBatches()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val timetableEntries: StateFlow<List<TimetableEntryEntity>> = repo.observeTimetableEntries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val timetableOverrides: StateFlow<List<TimetableOccurrenceOverrideEntity>> = repo.observeTimetableOverrides()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val executionStreak: StateFlow<ExecutionStreakSummary> = combine(
@@ -967,14 +996,25 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         )
                     }
                 }
+                action.inboxConversionSnapshot?.let { snapshot ->
+                    repo.undoInboxConversion(snapshot)
+                }
+                action.restoredInboxItems?.takeIf { it.isNotEmpty() }?.let { deleted ->
+                    repo.restoreInboxItems(deleted)
+                }
+                action.timetableImportBatchId?.let { batchId ->
+                    repo.deleteTimetableBatch(batchId)
+                }
                 if (skippedBecauseModified) {
                     _messages.tryEmit("Undo skipped: newer edit already saved")
                 }
                 val domains = buildSet {
-                    if (action.habitOutcome != null || action.smartPasteSnapshots != null) add(WidgetRefreshDomain.HABITS)
+                    if (action.habitOutcome != null || action.smartPasteSnapshots != null || action.inboxConversionSnapshot != null || action.restoredInboxItems != null) {
+                        add(WidgetRefreshDomain.HABITS)
+                    }
                     if (action.trackerOutcome != null) add(WidgetRefreshDomain.TRACKERS)
                     if (action.previousTask != null || action.skipKeyDeltaAdd != null || action.skipKeyDeltaRemove != null) add(WidgetRefreshDomain.TASKS)
-                    if (action.previousBlock != null) add(WidgetRefreshDomain.PLANNER)
+                    if (action.previousBlock != null || action.timetableImportBatchId != null) add(WidgetRefreshDomain.PLANNER)
                 }
                 val reminderHabitIds = buildSet {
                     action.habitId?.takeIf { it > 0L }?.let { add(it) }
@@ -2692,6 +2732,410 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             }
             refreshPlatformFull(forceAlarms = true)
             _messages.tryEmit("All local data cleared")
+        }
+    }
+
+    // --- Brain Dump Inbox & Evening Review ---
+
+    fun addToInbox(
+        rawText: String,
+        kind: InboxItemKind? = null,
+        note: String = "",
+        sourceType: InboxSourceType = InboxSourceType.QUICK_CAPTURE,
+        sourceLabel: String = "",
+        splitMultiline: Boolean = false
+    ) {
+        val currentSettings = settings.value
+        val existing = inboxItems.value
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                if (splitMultiline) {
+                    val lines = InboxEngine.splitMultilineCapture(rawText)
+                    if (lines.isEmpty()) {
+                        _messages.tryEmit("Type a thought or task before saving")
+                        return@withLock
+                    }
+                    val entities = lines.map { line ->
+                        InboxEngine.createItem(
+                            rawText = line,
+                            note = note,
+                            sourceType = sourceType,
+                            sourceLabel = sourceLabel,
+                            explicitKind = kind,
+                            existingItems = existing
+                        )
+                    }
+                    val ids = repo.addInboxItemsBatch(entities)
+                    if (ids.isNotEmpty()) {
+                        _messages.tryEmit("Saved ${ids.size} items to Inbox")
+                        enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
+                    }
+                } else {
+                    val entity = InboxEngine.createItem(
+                        rawText = rawText,
+                        note = note,
+                        sourceType = sourceType,
+                        sourceLabel = sourceLabel,
+                        explicitKind = kind,
+                        existingItems = existing
+                    )
+                    if (entity.content.isBlank()) {
+                        _messages.tryEmit("Type a thought or task before saving")
+                        return@withLock
+                    }
+                    val duplicate = InboxEngine.findDuplicate(entity.content, existing)
+                    val id = repo.saveInboxItem(entity)
+                    if (id > 0L) {
+                        _messages.tryEmit(
+                            if (duplicate != null) "Saved to Inbox (similar item already captured)"
+                            else "Saved to Inbox"
+                        )
+                        enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
+                    }
+                }
+            }
+            if (currentSettings.eveningInboxReviewEnabled) {
+                ReminderScheduler.rescheduleAll(app, force = false)
+            }
+        }
+    }
+
+    fun updateInboxItem(item: InboxItemEntity) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.saveInboxItem(item)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
+            }
+        }
+    }
+
+    fun toggleInboxPin(itemId: Long) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.toggleInboxPin(itemId)
+            }
+        }
+    }
+
+    fun deleteInboxItem(item: InboxItemEntity) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val deleted = repo.deleteInboxItem(item.id)
+                if (deleted != null) {
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Removed from Inbox",
+                            dateIso = clock.today().toString(),
+                            restoredInboxItems = listOf(deleted)
+                        )
+                    )
+                    enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
+                }
+            }
+        }
+    }
+
+    fun deleteInboxItems(itemIds: List<Long>) {
+        if (itemIds.isEmpty()) return
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val deleted = repo.deleteInboxItems(itemIds)
+                if (deleted.isNotEmpty()) {
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Deleted ${deleted.size} Inbox item${if (deleted.size == 1) "" else "s"}",
+                            dateIso = clock.today().toString(),
+                            restoredInboxItems = deleted
+                        )
+                    )
+                    enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
+                }
+            }
+        }
+    }
+
+    fun bulkSetInboxKind(itemIds: List<Long>, kind: InboxItemKind) {
+        if (itemIds.isEmpty()) return
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val previous = repo.bulkSetInboxKind(itemIds, kind)
+                if (previous.isNotEmpty()) {
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Moved ${previous.size} to ${kind.name.lowercase().replace('_', ' ')}",
+                            dateIso = clock.today().toString(),
+                            inboxConversionSnapshot = InboxConversionUndoSnapshot(updatedPreviousInboxItems = previous)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun convertInboxItemsToTasks(
+        items: List<InboxItemEntity>,
+        targetDateIso: String,
+        category: String = "Planning",
+        isTopThree: Boolean = false
+    ) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val snapshot = repo.convertInboxItemsToTasks(
+                    items = items,
+                    targetDateIso = targetDateIso,
+                    category = category,
+                    isTopThree = isTopThree,
+                    removeInboxSource = true
+                )
+                if (snapshot.createdHabitIds.isNotEmpty()) {
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Scheduled ${snapshot.createdHabitIds.size} task${if (snapshot.createdHabitIds.size == 1) "" else "s"}",
+                            dateIso = targetDateIso,
+                            inboxConversionSnapshot = snapshot
+                        )
+                    )
+                    enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
+                }
+            }
+        }
+    }
+
+    fun convertInboxItemToHabit(
+        item: InboxItemEntity,
+        scheduleType: ScheduleType = ScheduleType.DAILY,
+        scheduleDaysMask: Int = 0b1111111,
+        category: String = "Discipline"
+    ) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val snapshot = repo.convertInboxItemToHabit(
+                    item = item,
+                    scheduleType = scheduleType,
+                    scheduleDaysMask = scheduleDaysMask,
+                    category = category,
+                    removeInboxSource = true
+                )
+                if (snapshot.createdHabitIds.isNotEmpty()) {
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Added habit: ${item.content.take(28)}",
+                            dateIso = clock.today().toString(),
+                            inboxConversionSnapshot = snapshot
+                        )
+                    )
+                    enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
+                }
+            }
+        }
+    }
+
+    fun convertInboxItemsToJournal(items: List<InboxItemEntity>, dateIso: String = clock.today().toString()) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val snapshot = repo.convertInboxItemsToJournal(
+                    items = items,
+                    dateIso = dateIso,
+                    removeInboxSource = true
+                )
+                if (snapshot.createdJournalId != null) {
+                    _undoEvents.tryEmit(
+                        PendingUndoAction(
+                            id = undoSeq.incrementAndGet(),
+                            label = "Saved to Journal",
+                            dateIso = dateIso,
+                            inboxConversionSnapshot = snapshot
+                        )
+                    )
+                    enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
+                }
+            }
+        }
+    }
+
+    fun updateEveningInboxReviewSettings(
+        enabled: Boolean,
+        hour: Int,
+        minute: Int,
+        quietStartMinutes: Int,
+        quietEndMinutes: Int
+    ) {
+        viewModelScope.launch {
+            prefs.update {
+                it.copy(
+                    eveningInboxReviewEnabled = enabled,
+                    eveningInboxReviewHour = hour.coerceIn(0, 23),
+                    eveningInboxReviewMinute = minute.coerceIn(0, 59),
+                    quietHoursStartMinutes = quietStartMinutes.coerceIn(0, 1439),
+                    quietHoursEndMinutes = quietEndMinutes.coerceIn(0, 1439)
+                )
+            }
+            ReminderScheduler.rescheduleAll(app, force = true)
+            _messages.tryEmit(if (enabled) "Evening Inbox Review updated" else "Evening Inbox Review paused")
+        }
+    }
+
+    fun dismissEveningInboxReviewForToday() {
+        val todayIso = clock.today().toString()
+        viewModelScope.launch {
+            prefs.update { it.copy(lastDismissedEveningInboxDateIso = todayIso) }
+        }
+    }
+
+    // --- Student Timetable (Isolated from Habit Stats / Scores / Ranks) ---
+
+    fun importTimetableBatch(
+        batchName: String,
+        sourceType: TimetableSourceType,
+        entries: List<TimetableEntryEntity>,
+        effectiveFromDateIso: String = clock.today().toString(),
+        effectiveUntilDateIso: String? = null
+    ) {
+        if (entries.isEmpty()) {
+            _messages.tryEmit("Select at least one class before saving")
+            return
+        }
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val now = System.currentTimeMillis()
+                val batch = TimetableBatchEntity(
+                    name = batchName.trim().ifBlank { "Semester Timetable" },
+                    sourceType = sourceType,
+                    effectiveFromDateIso = effectiveFromDateIso,
+                    effectiveUntilDateIso = effectiveUntilDateIso,
+                    createdAtMillis = now,
+                    updatedAtMillis = now
+                )
+                val normalizedEntries = entries.map {
+                    it.copy(
+                        effectiveFromDateIso = it.effectiveFromDateIso.ifBlank { effectiveFromDateIso },
+                        effectiveUntilDateIso = it.effectiveUntilDateIso ?: effectiveUntilDateIso,
+                        createdAtMillis = now,
+                        updatedAtMillis = now
+                    )
+                }
+                val outcome = repo.importTimetableBatch(batch, normalizedEntries)
+                _undoEvents.tryEmit(
+                    PendingUndoAction(
+                        id = undoSeq.incrementAndGet(),
+                        label = "Imported ${outcome.entryIds.size} timetable classes",
+                        dateIso = effectiveFromDateIso,
+                        timetableImportBatchId = outcome.batchId
+                    )
+                )
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                _messages.tryEmit("Saved ${outcome.entryIds.size} classes to Schedule")
+            }
+        }
+    }
+
+    fun setTimetableBatchPaused(batchId: Long, paused: Boolean) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.setTimetableBatchPaused(batchId, paused)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+            }
+        }
+    }
+
+    fun setTimetableBatchArchived(batchId: Long, archived: Boolean) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.setTimetableBatchArchived(batchId, archived)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+            }
+        }
+    }
+
+    fun deleteTimetableBatch(batchId: Long) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.deleteTimetableBatch(batchId)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                _messages.tryEmit("Timetable batch removed")
+            }
+        }
+    }
+
+    fun setTimetableEntryPaused(entryId: Long, paused: Boolean) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.setTimetableEntryPaused(entryId, paused)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+            }
+        }
+    }
+
+    fun skipTimetableOccurrenceForDate(entryId: Long, dateIso: String) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.skipTimetableOccurrenceForDate(entryId, dateIso)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+            }
+        }
+    }
+
+    fun unskipTimetableOccurrenceForDate(entryId: Long, dateIso: String) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.unskipTimetableOccurrenceForDate(entryId, dateIso)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+            }
+        }
+    }
+
+    fun editTimetableSingleOccurrence(
+        entryId: Long,
+        dateIso: String,
+        subject: String,
+        room: String,
+        instructor: String,
+        startMinutes: Int,
+        endMinutes: Int
+    ) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.editTimetableSingleOccurrence(entryId, dateIso, subject, room, instructor, startMinutes, endMinutes)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                _messages.tryEmit("Updated class for $dateIso")
+            }
+        }
+    }
+
+    fun editTimetableFutureOccurrences(
+        entryId: Long,
+        fromDateIso: String,
+        subject: String,
+        room: String,
+        instructor: String,
+        startMinutes: Int,
+        endMinutes: Int,
+        reminderEnabled: Boolean,
+        reminderOffsetMinutes: Int
+    ) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                repo.editTimetableFutureOccurrences(
+                    entryId = entryId,
+                    fromDateIso = fromDateIso,
+                    subject = subject,
+                    room = room,
+                    instructor = instructor,
+                    startMinutes = startMinutes,
+                    endMinutes = endMinutes,
+                    reminderEnabled = reminderEnabled,
+                    reminderOffsetMinutes = reminderOffsetMinutes
+                )
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                _messages.tryEmit("Updated future classes")
+            }
         }
     }
 }

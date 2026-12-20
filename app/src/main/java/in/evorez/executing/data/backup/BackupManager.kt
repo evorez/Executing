@@ -9,6 +9,7 @@ import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.InboxItemEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.MilestoneEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
@@ -18,6 +19,9 @@ import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.RoutineHabitCrossRef
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
@@ -77,6 +81,10 @@ data class BackupDataBody(
     val customTemplates: List<CustomTemplateEntity> = emptyList(),
     val reviewRecords: List<ReviewRecordEntity> = emptyList(),
     val rewards: List<RewardRecordEntity> = emptyList(),
+    val inboxItems: List<InboxItemEntity> = emptyList(),
+    val timetableBatches: List<TimetableBatchEntity> = emptyList(),
+    val timetableEntries: List<TimetableEntryEntity> = emptyList(),
+    val timetableOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList(),
     val settings: AppSettings = AppSettings()
 )
 
@@ -105,6 +113,9 @@ data class BackupPreview(
     val journalCount: Int,
     val focusSessionCount: Int,
     val routineCount: Int,
+    val inboxCount: Int = 0,
+    val timetableBatchCount: Int = 0,
+    val timetableEntryCount: Int = 0,
     val isLegacyV1Migration: Boolean = false,
     val warnings: List<String> = emptyList(),
     val isEncryptedPortable: Boolean = false,
@@ -225,6 +236,10 @@ object BackupManager {
             customTemplates = db.customTemplateDao().getAllTemplates(),
             reviewRecords = db.reviewRecordDao().getAllReviews(),
             rewards = db.rewardDao().getAllRewards(),
+            inboxItems = db.inboxDao().getAllItems(),
+            timetableBatches = db.timetableDao().getAllBatches(),
+            timetableEntries = db.timetableDao().getAllEntries(),
+            timetableOverrides = db.timetableDao().getAllOverrides(),
             settings = prefs.getSnapshot().copy(
                 profilePhotoPath = "",
                 cloudSyncUri = ""
@@ -448,12 +463,24 @@ object BackupManager {
         if (hasDuplicateNonZeroIds(d.focusSessions.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate focus session IDs). Existing data was left untouched.")
         }
+        if (hasDuplicateNonZeroIds(d.inboxItems.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate inbox item IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.timetableBatches.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate timetable batch IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.timetableEntries.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate timetable entry IDs). Existing data was left untouched.")
+        }
         if (d.habitLogs.any { !isValidIsoDate(it.dateIso) } ||
             d.trackerLogs.any { !isValidIsoDate(it.dateIso) } ||
             d.tasks.any { !isValidIsoDate(it.dateIso) } ||
             d.plannerBlocks.any { !isValidIsoDate(it.dateIso) } ||
             d.journalEntries.any { !isValidIsoDate(it.dateIso) } ||
             d.focusSessions.any { !isValidIsoDate(it.dateIso) } ||
+            d.timetableBatches.any { !isValidIsoDate(it.startDateIso) || (!it.endDateIso.isNullOrBlank() && !isValidIsoDate(it.endDateIso)) } ||
+            d.timetableEntries.any { !isValidIsoDate(it.effectiveFromDateIso) || (!it.effectiveUntilDateIso.isNullOrBlank() && !isValidIsoDate(it.effectiveUntilDateIso)) } ||
+            d.timetableOverrides.any { !isValidIsoDate(it.dateIso) } ||
             d.habits.any { !isValidIsoDate(it.startDateIso) || (!it.endDateIso.isNullOrBlank() && !isValidIsoDate(it.endDateIso)) }
         ) {
             return BackupValidationResult.Invalid("Backup data is corrupted (invalid or missing date). Existing data was left untouched.")
@@ -494,6 +521,9 @@ object BackupManager {
                 journalCount = d.journalEntries.size,
                 focusSessionCount = d.focusSessions.size,
                 routineCount = d.routines.size,
+                inboxCount = d.inboxItems.size,
+                timetableBatchCount = d.timetableBatches.size,
+                timetableEntryCount = d.timetableEntries.size,
                 isLegacyV1Migration = isLegacyV1,
                 warnings = warnings
             )
@@ -609,6 +639,10 @@ object BackupManager {
                 customTemplates = db.customTemplateDao().getAllTemplates(),
                 reviewRecords = db.reviewRecordDao().getAllReviews(),
                 rewards = existingRewards,
+                inboxItems = db.inboxDao().getAllItems(),
+                timetableBatches = db.timetableDao().getAllBatches(),
+                timetableEntries = db.timetableDao().getAllEntries(),
+                timetableOverrides = db.timetableDao().getAllOverrides(),
                 settings = existingSettings
             )
             val validRestoredFeaturedId = body.settings.featuredBadgeRankId.trim().takeIf { fid ->
@@ -829,6 +863,14 @@ object BackupManager {
                 if (body.customTemplates.isNotEmpty()) db.customTemplateDao().insertAll(body.customTemplates)
                 if (body.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(body.reviewRecords)
                 if (sanitizedRewards.isNotEmpty()) db.rewardDao().upsertAll(sanitizedRewards)
+                if (body.inboxItems.isNotEmpty()) db.inboxDao().insertAll(body.inboxItems)
+                body.timetableBatches.forEach { db.timetableDao().insertBatch(it) }
+                val validBatchIds = db.timetableDao().getAllBatches().map { it.id }.toSet()
+                val validTtEntries = body.timetableEntries.filter { it.batchId in validBatchIds }
+                if (validTtEntries.isNotEmpty()) db.timetableDao().insertAllEntries(validTtEntries)
+                val validEntryIds = db.timetableDao().getAllEntries().map { it.id }.toSet()
+                val validTtOverrides = body.timetableOverrides.filter { it.entryId in validEntryIds }
+                validTtOverrides.forEach { db.timetableDao().upsertOverride(it) }
             }
             val finalSanitizedSettings = sanitizedSettings.copy(
                 skippedTaskKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.sanitize(
@@ -936,6 +978,10 @@ object BackupManager {
             if (snapshot.customTemplates.isNotEmpty()) db.customTemplateDao().insertAll(snapshot.customTemplates)
             if (snapshot.reviewRecords.isNotEmpty()) db.reviewRecordDao().insertAll(snapshot.reviewRecords)
             if (snapshot.rewards.isNotEmpty()) db.rewardDao().upsertAll(snapshot.rewards)
+            if (snapshot.inboxItems.isNotEmpty()) db.inboxDao().insertAll(snapshot.inboxItems)
+            snapshot.timetableBatches.forEach { db.timetableDao().insertBatch(it) }
+            if (snapshot.timetableEntries.isNotEmpty()) db.timetableDao().insertAllEntries(snapshot.timetableEntries)
+            snapshot.timetableOverrides.forEach { db.timetableDao().upsertOverride(it) }
         }
     }
 
@@ -970,6 +1016,7 @@ object BackupManager {
         var nextTaskId = (body.tasks.maxOfOrNull { it.id } ?: 0L) + 1L
         var nextBlockId = (body.plannerBlocks.maxOfOrNull { it.id } ?: 0L) + 1L
         var nextJournalId = (body.journalEntries.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextInboxId = (body.inboxItems.maxOfOrNull { it.id } ?: 0L) + 1L
 
         val goals = if (body.goals.any { it.id == 0L }) {
             body.goals.map { if (it.id == 0L) it.copy(id = nextGoalId++) else it }
@@ -986,13 +1033,17 @@ object BackupManager {
         val journals = if (body.journalEntries.any { it.id == 0L }) {
             body.journalEntries.map { if (it.id == 0L) it.copy(id = nextJournalId++) else it }
         } else body.journalEntries
+        val inboxItems = if (body.inboxItems.any { it.id == 0L }) {
+            body.inboxItems.map { if (it.id == 0L) it.copy(id = nextInboxId++) else it }
+        } else body.inboxItems
 
         return body.copy(
             goals = goals,
             habits = habits,
             tasks = tasks,
             plannerBlocks = blocks,
-            journalEntries = journals
+            journalEntries = journals,
+            inboxItems = inboxItems
         )
     }
 
@@ -1121,6 +1172,9 @@ object BackupManager {
             File(context.cacheDir, "exports").takeIf { it.exists() }?.deleteRecursively()
         }
         runCatching {
+            File(context.cacheDir, "timetable_tmp").takeIf { it.exists() }?.deleteRecursively()
+        }
+        runCatching {
             context.cacheDir.listFiles()?.filter { it.isFile && it.name.endsWith(".tmp") }
                 ?.forEach { it.delete() }
         }
@@ -1195,11 +1249,15 @@ object BackupManager {
         val taskIds = d.tasks.map { it.id }.filter { it > 0L }.toSet()
         val blockIds = d.plannerBlocks.map { it.id }.filter { it > 0L }.toSet()
         val trackerIds = d.personalTrackers.map { it.id }.filter { it > 0L }.toSet()
+        val batchIds = d.timetableBatches.map { it.id }.filter { it > 0L }.toSet()
+        val ttEntryIds = d.timetableEntries.map { it.id }.filter { it > 0L }.toSet()
 
         val orphanMilestones = d.milestones.count { it.goalId !in goalIds }
         val orphanHabitLogs = d.habitLogs.count { it.habitId !in habitIds }
         val orphanCrossRefs = d.routineCrossRefs.count { it.routineId !in routineIds || it.habitId !in habitIds }
         val orphanTrackerLogs = if (trackerIds.isNotEmpty()) d.trackerLogs.count { it.trackerId !in trackerIds } else 0
+        val orphanTimetableEntries = d.timetableEntries.count { it.batchId !in batchIds }
+        val orphanTimetableOverrides = d.timetableOverrides.count { it.entryId !in ttEntryIds }
         val orphanTrackerLinks = if (trackerIds.isNotEmpty()) {
             d.habits.count { it.linkedTrackerId != null && it.linkedTrackerId !in trackerIds }
         } else {
@@ -1216,9 +1274,10 @@ object BackupManager {
             d.focusSessions.count { it.linkedTaskId != null && it.linkedTaskId !in taskIds } +
             d.focusSessions.count { it.linkedBlockId != null && it.linkedBlockId !in blockIds }
 
-        val droppedChildRecords = orphanMilestones + orphanHabitLogs + orphanCrossRefs + orphanTrackerLogs
+        val droppedChildRecords = orphanMilestones + orphanHabitLogs + orphanCrossRefs + orphanTrackerLogs +
+            orphanTimetableEntries + orphanTimetableOverrides
         if (droppedChildRecords > 0) {
-            warnings += "$droppedChildRecords orphan record(s) (missing parent habit, goal, routine, or tracker) will be skipped."
+            warnings += "$droppedChildRecords orphan record(s) (missing parent habit, goal, routine, tracker, or timetable) will be skipped."
         }
         val clearedLinks = orphanTrackerLinks + orphanGoalLinks + orphanHabitRefs + orphanTaskBlockRefs
         if (clearedLinks > 0) {

@@ -1077,6 +1077,12 @@ private fun LuminaTodayTab(
             }
         }
 
+        if (phase4Actions != null) {
+            item(key = "lumina_smart_productivity_strip") {
+                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
+            }
+        }
+
         item(key = "lumina_home_middle_widgets") {
             LuminaWidgetSlot(
                 ctx = widgetCtx,

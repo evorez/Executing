@@ -26,7 +26,11 @@ import kotlinx.coroutines.launch
         FocusSessionEntity::class,
         CustomTemplateEntity::class,
         ReviewRecordEntity::class,
-        RewardRecordEntity::class
+        RewardRecordEntity::class,
+        InboxItemEntity::class,
+        TimetableBatchEntity::class,
+        TimetableEntryEntity::class,
+        TimetableOccurrenceOverrideEntity::class
     ],
     version = ExecutingDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -45,10 +49,12 @@ abstract class ExecutingDatabase : RoomDatabase() {
     abstract fun customTemplateDao(): CustomTemplateDao
     abstract fun reviewRecordDao(): ReviewRecordDao
     abstract fun rewardDao(): RewardDao
+    abstract fun inboxDao(): InboxDao
+    abstract fun timetableDao(): TimetableDao
 
     companion object {
         const val DATABASE_NAME = "executing.db"
-        const val CURRENT_VERSION = 4
+        const val CURRENT_VERSION = 5
 
         @Volatile
         private var INSTANCE: ExecutingDatabase? = null

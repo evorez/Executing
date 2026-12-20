@@ -6,10 +6,14 @@ import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.InboxItemEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.platform.security.DecryptResult
 import `in`.evorez.executing.platform.security.SelectiveCryptoContext
@@ -99,9 +103,14 @@ class SelectiveEncryptionMigrationCoordinator(
         val tasks = db.taskDao().getAllTasks()
         val goals = db.goalDao().getAllGoals()
         val blocks = db.plannerBlockDao().getAllBlocks()
+        val inboxItems = db.inboxDao().getAllItems()
+        val timetableBatches = db.timetableDao().getAllBatches()
+        val timetableEntries = db.timetableDao().getAllEntries()
+        val timetableOverrides = db.timetableDao().getAllOverrides()
 
         val hasAnyEncrypted = detectAnyEncryptedRecords(
-            journals, reviews, habitLogs, trackerLogs, habits, tasks, goals, blocks
+            journals, reviews, habitLogs, trackerLogs, habits, tasks, goals, blocks,
+            inboxItems, timetableBatches, timetableEntries, timetableOverrides
         )
 
         // If encrypted records already exist, NEVER regenerate a missing key over them.
@@ -142,6 +151,10 @@ class SelectiveEncryptionMigrationCoordinator(
         val updatedTasks = ArrayList<TaskEntity>()
         val updatedGoals = ArrayList<GoalEntity>()
         val updatedBlocks = ArrayList<PlannerBlockEntity>()
+        val updatedInbox = ArrayList<InboxItemEntity>()
+        val updatedTtBatches = ArrayList<TimetableBatchEntity>()
+        val updatedTtEntries = ArrayList<TimetableEntryEntity>()
+        val updatedTtOverrides = ArrayList<TimetableOccurrenceOverrideEntity>()
 
         try {
             journals.forEach { entry ->
@@ -260,6 +273,73 @@ class SelectiveEncryptionMigrationCoordinator(
                     migratedCount++
                 }
             }
+
+            inboxItems.forEach { item ->
+                val keyTag = SelectiveFieldProtector.inboxKey(item)
+                val result = encryptAndVerifyFields(
+                    listOf(
+                        item.content to SelectiveFieldProtector.CTX_INBOX_CONTENT.copy(recordKey = keyTag),
+                        item.note to SelectiveFieldProtector.CTX_INBOX_NOTE.copy(recordKey = keyTag)
+                    ),
+                    hasExistingEncryptedData = hasAnyEncrypted
+                )
+                if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
+                if (result.encryptedCount > 0) {
+                    updatedInbox += item.copy(content = result.values[0], note = result.values[1])
+                    migratedCount++
+                }
+            }
+
+            timetableBatches.forEach { batch ->
+                val keyTag = SelectiveFieldProtector.timetableBatchKey(batch)
+                val res = encryptAndVerifyOne(batch.name, SelectiveFieldProtector.CTX_TT_BATCH_NAME.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedTtBatches += batch.copy(name = res.value)
+                    migratedCount++
+                }
+            }
+
+            timetableEntries.forEach { entry ->
+                val keyTag = SelectiveFieldProtector.timetableEntryKey(entry)
+                val result = encryptAndVerifyFields(
+                    listOf(
+                        entry.subject to SelectiveFieldProtector.CTX_TT_ENTRY_SUBJECT.copy(recordKey = keyTag),
+                        entry.room to SelectiveFieldProtector.CTX_TT_ENTRY_ROOM.copy(recordKey = keyTag),
+                        entry.instructor to SelectiveFieldProtector.CTX_TT_ENTRY_INSTRUCTOR.copy(recordKey = keyTag),
+                        entry.notes to SelectiveFieldProtector.CTX_TT_ENTRY_NOTES.copy(recordKey = keyTag)
+                    ),
+                    hasExistingEncryptedData = hasAnyEncrypted
+                )
+                if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
+                if (result.encryptedCount > 0) {
+                    updatedTtEntries += entry.copy(
+                        subject = result.values[0],
+                        room = result.values[1],
+                        instructor = result.values[2],
+                        notes = result.values[3]
+                    )
+                    migratedCount++
+                }
+            }
+
+            timetableOverrides.forEach { ov ->
+                val keyTag = SelectiveFieldProtector.timetableOverrideKey(ov)
+                val subj = ov.overrideSubject?.let { encryptAndVerifyOne(it, SelectiveFieldProtector.CTX_TT_OV_SUBJECT.copy(recordKey = keyTag), hasAnyEncrypted) }
+                val room = ov.overrideRoom?.let { encryptAndVerifyOne(it, SelectiveFieldProtector.CTX_TT_OV_ROOM.copy(recordKey = keyTag), hasAnyEncrypted) }
+                val inst = ov.overrideInstructor?.let { encryptAndVerifyOne(it, SelectiveFieldProtector.CTX_TT_OV_INSTRUCTOR.copy(recordKey = keyTag), hasAnyEncrypted) }
+                if (subj?.wasAlreadyEncrypted == true || room?.wasAlreadyEncrypted == true || inst?.wasAlreadyEncrypted == true) {
+                    skippedAlreadyEncrypted++
+                }
+                if (subj?.didEncrypt == true || room?.didEncrypt == true || inst?.didEncrypt == true) {
+                    updatedTtOverrides += ov.copy(
+                        overrideSubject = subj?.value ?: ov.overrideSubject,
+                        overrideRoom = room?.value ?: ov.overrideRoom,
+                        overrideInstructor = inst?.value ?: ov.overrideInstructor
+                    )
+                    migratedCount++
+                }
+            }
         } catch (t: Throwable) {
             writeJournalAtomically(
                 journalFile,
@@ -299,6 +379,10 @@ class SelectiveEncryptionMigrationCoordinator(
             updatedTasks.forEach { db.taskDao().update(it) }
             updatedGoals.forEach { db.goalDao().updateGoal(it) }
             updatedBlocks.forEach { db.plannerBlockDao().update(it) }
+            updatedInbox.forEach { db.inboxDao().update(it) }
+            updatedTtBatches.forEach { db.timetableDao().updateBatch(it) }
+            updatedTtEntries.forEach { db.timetableDao().updateEntry(it) }
+            updatedTtOverrides.forEach { db.timetableDao().updateOverride(it) }
         }
 
         journalFile.delete()
@@ -324,6 +408,10 @@ class SelectiveEncryptionMigrationCoordinator(
         val tasks = db.taskDao().getAllTasks()
         val goals = db.goalDao().getAllGoals()
         val blocks = db.plannerBlockDao().getAllBlocks()
+        val inboxItems = db.inboxDao().getAllItems()
+        val timetableBatches = db.timetableDao().getAllBatches()
+        val timetableEntries = db.timetableDao().getAllEntries()
+        val timetableOverrides = db.timetableDao().getAllOverrides()
 
         val decJournals = ArrayList<JournalEntryEntity>()
         for (entry in journals) {
@@ -385,6 +473,40 @@ class SelectiveEncryptionMigrationCoordinator(
             val n = decryptOrAbort(b.notes, SelectiveFieldProtector.CTX_BLOCK_NOTES.copy(recordKey = keyTag)) ?: return@withLock false
             if (n != b.notes) decBlocks += b.copy(notes = n)
         }
+        val decInbox = ArrayList<InboxItemEntity>()
+        for (item in inboxItems) {
+            val keyTag = SelectiveFieldProtector.inboxKey(item)
+            val c = decryptOrAbort(item.content, SelectiveFieldProtector.CTX_INBOX_CONTENT.copy(recordKey = keyTag)) ?: return@withLock false
+            val n = decryptOrAbort(item.note, SelectiveFieldProtector.CTX_INBOX_NOTE.copy(recordKey = keyTag)) ?: return@withLock false
+            if (c != item.content || n != item.note) decInbox += item.copy(content = c, note = n)
+        }
+        val decBatches = ArrayList<TimetableBatchEntity>()
+        for (batch in timetableBatches) {
+            val keyTag = SelectiveFieldProtector.timetableBatchKey(batch)
+            val name = decryptOrAbort(batch.name, SelectiveFieldProtector.CTX_TT_BATCH_NAME.copy(recordKey = keyTag)) ?: return@withLock false
+            if (name != batch.name) decBatches += batch.copy(name = name)
+        }
+        val decEntries = ArrayList<TimetableEntryEntity>()
+        for (entry in timetableEntries) {
+            val keyTag = SelectiveFieldProtector.timetableEntryKey(entry)
+            val s = decryptOrAbort(entry.subject, SelectiveFieldProtector.CTX_TT_ENTRY_SUBJECT.copy(recordKey = keyTag)) ?: return@withLock false
+            val r = decryptOrAbort(entry.room, SelectiveFieldProtector.CTX_TT_ENTRY_ROOM.copy(recordKey = keyTag)) ?: return@withLock false
+            val i = decryptOrAbort(entry.instructor, SelectiveFieldProtector.CTX_TT_ENTRY_INSTRUCTOR.copy(recordKey = keyTag)) ?: return@withLock false
+            val n = decryptOrAbort(entry.notes, SelectiveFieldProtector.CTX_TT_ENTRY_NOTES.copy(recordKey = keyTag)) ?: return@withLock false
+            if (s != entry.subject || r != entry.room || i != entry.instructor || n != entry.notes) {
+                decEntries += entry.copy(subject = s, room = r, instructor = i, notes = n)
+            }
+        }
+        val decOverrides = ArrayList<TimetableOccurrenceOverrideEntity>()
+        for (ov in timetableOverrides) {
+            val keyTag = SelectiveFieldProtector.timetableOverrideKey(ov)
+            val s = ov.overrideSubject?.let { decryptOrAbort(it, SelectiveFieldProtector.CTX_TT_OV_SUBJECT.copy(recordKey = keyTag)) ?: return@withLock false }
+            val r = ov.overrideRoom?.let { decryptOrAbort(it, SelectiveFieldProtector.CTX_TT_OV_ROOM.copy(recordKey = keyTag)) ?: return@withLock false }
+            val i = ov.overrideInstructor?.let { decryptOrAbort(it, SelectiveFieldProtector.CTX_TT_OV_INSTRUCTOR.copy(recordKey = keyTag)) ?: return@withLock false }
+            if (s != ov.overrideSubject || r != ov.overrideRoom || i != ov.overrideInstructor) {
+                decOverrides += ov.copy(overrideSubject = s, overrideRoom = r, overrideInstructor = i)
+            }
+        }
 
         db.withTransaction {
             decJournals.forEach { db.journalDao().upsert(it) }
@@ -395,6 +517,10 @@ class SelectiveEncryptionMigrationCoordinator(
             decTasks.forEach { db.taskDao().update(it) }
             decGoals.forEach { db.goalDao().updateGoal(it) }
             decBlocks.forEach { db.plannerBlockDao().update(it) }
+            decInbox.forEach { db.inboxDao().update(it) }
+            decBatches.forEach { db.timetableDao().updateBatch(it) }
+            decEntries.forEach { db.timetableDao().updateEntry(it) }
+            decOverrides.forEach { db.timetableDao().updateOverride(it) }
         }
         runCatching { journalFile.delete() }
         true
@@ -468,7 +594,11 @@ class SelectiveEncryptionMigrationCoordinator(
         habits: List<HabitEntity>,
         tasks: List<TaskEntity>,
         goals: List<GoalEntity>,
-        blocks: List<PlannerBlockEntity>
+        blocks: List<PlannerBlockEntity>,
+        inboxItems: List<InboxItemEntity> = emptyList(),
+        timetableBatches: List<TimetableBatchEntity> = emptyList(),
+        timetableEntries: List<TimetableEntryEntity> = emptyList(),
+        timetableOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList()
     ): Boolean {
         return journals.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.title) ||
@@ -492,6 +622,20 @@ class SelectiveEncryptionMigrationCoordinator(
                 SelectiveCryptoEngine.isEncryptedPayload(it.description)
         } || blocks.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.notes)
+        } || inboxItems.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.content) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.note)
+        } || timetableBatches.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.name)
+        } || timetableEntries.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.subject) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.room) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.instructor) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.notes)
+        } || timetableOverrides.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.overrideSubject) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.overrideRoom) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.overrideInstructor)
         }
     }
 

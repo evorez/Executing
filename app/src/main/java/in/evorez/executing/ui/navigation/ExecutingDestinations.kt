@@ -26,6 +26,9 @@ object Routes {
 
     const val CALENDAR = "calendar"
     const val FOCUS = "focus"
+    const val INBOX = "inbox"
+    const val INBOX_REVIEW = "inbox_review"
+    const val TIMETABLE_IMPORT = "timetable_import"
     const val JOURNAL = "journal"
     const val DAILY_DEBRIEF = "daily_debrief"
     const val TRACKERS = "trackers"
@@ -67,6 +70,11 @@ object DeepLinkValidator {
         "tasks",
         "focus",
         "add_task",
+        "quick_capture",
+        "inbox",
+        "inbox_review",
+        "smart_paste",
+        "timetable_import",
         "journal",
         "daily_debrief",
         "goals",

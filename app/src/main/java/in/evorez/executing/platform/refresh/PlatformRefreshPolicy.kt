@@ -46,6 +46,7 @@ object PlatformRefreshPolicy {
     const val PROVIDER_DAILY_PROGRESS = "in.evorez.executing.widget.DailyProgressWidgetReceiver"
     const val PROVIDER_TOP_PRIORITIES = "in.evorez.executing.widget.TopPrioritiesWidgetReceiver"
     const val PROVIDER_QUICK_FOCUS = "in.evorez.executing.widget.QuickFocusWidgetReceiver"
+    const val PROVIDER_QUICK_INBOX = "in.evorez.executing.widget.QuickInboxWidgetReceiver"
 
     val ALL_GALLERY_PROVIDERS = setOf(
         "in.evorez.executing.widget.AuraGalleryWidgetReceiver",
@@ -60,7 +61,8 @@ object PlatformRefreshPolicy {
         PROVIDER_HABIT_CHECKLIST,
         PROVIDER_DAILY_PROGRESS,
         PROVIDER_TOP_PRIORITIES,
-        PROVIDER_QUICK_FOCUS
+        PROVIDER_QUICK_FOCUS,
+        PROVIDER_QUICK_INBOX
     ) + ALL_GALLERY_PROVIDERS
 
     fun classifySettingsChange(previous: AppSettings, updated: AppSettings): PlatformRefreshRequest {
@@ -77,6 +79,9 @@ object PlatformRefreshPolicy {
                 previous.weeklyReviewReminderEnabled != updated.weeklyReviewReminderEnabled ||
                 previous.weeklyReviewDayOfWeek != updated.weeklyReviewDayOfWeek ||
                 previous.weeklyReviewTimeMinutes != updated.weeklyReviewTimeMinutes ||
+                previous.eveningInboxReviewEnabled != updated.eveningInboxReviewEnabled ||
+                previous.eveningInboxReviewHour != updated.eveningInboxReviewHour ||
+                previous.eveningInboxReviewMinute != updated.eveningInboxReviewMinute ||
                 previous.quietHoursEnabled != updated.quietHoursEnabled ||
                 previous.quietHoursStartMinutes != updated.quietHoursStartMinutes ||
                 previous.quietHoursEndMinutes != updated.quietHoursEndMinutes ||
@@ -149,6 +154,7 @@ object PlatformRefreshPolicy {
                     targets += PROVIDER_HABIT_CHECKLIST
                     targets += PROVIDER_DAILY_PROGRESS
                     targets += PROVIDER_TOP_PRIORITIES
+                    targets += PROVIDER_QUICK_INBOX
                 }
                 WidgetRefreshDomain.TASKS -> {
                     targets += PROVIDER_DAILY_PROGRESS

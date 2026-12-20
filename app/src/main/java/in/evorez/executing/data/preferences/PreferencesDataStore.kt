@@ -238,6 +238,12 @@ data class AppSettings(
     val focusUnverifiedShortFormPackages: Set<String> = emptySet(),
     // P1-B9.2: Persistent lightweight Skip keys ("taskId|dateIso") for standalone TaskEntity rows without schema migration
     val skippedTaskKeys: Set<String> = emptySet(),
+    // P1-B10.0.5: Brain Dump Inbox, Evening Review (strictly opt-in), Quick Capture & Share to Executing
+    val eveningInboxReviewEnabled: Boolean = false,
+    val eveningInboxReviewTimeMinutes: Int = 20 * 60,
+    val lastEveningReviewPromptDateIso: String = "",
+    val shareDefaultDestination: String = "ASK",
+    val quickCaptureDefaultDestination: String = "INBOX",
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
     val cloudSyncUri: String = "",
@@ -469,6 +475,11 @@ class PreferencesRepository(private val context: Context) {
         val FOCUS_OPEN_COOLDOWN_SEC = intPreferencesKey("focus_open_cooldown_sec")
         val FOCUS_UNVERIFIED_SHORT_FORM_PKGS = stringPreferencesKey("focus_unverified_short_form_pkgs")
         val SKIPPED_TASK_KEYS = stringPreferencesKey("skipped_task_keys")
+        val EVENING_INBOX_REVIEW_ENABLED = booleanPreferencesKey("evening_inbox_review_enabled")
+        val EVENING_INBOX_REVIEW_TIME_MIN = intPreferencesKey("evening_inbox_review_time_min")
+        val LAST_EVENING_REVIEW_PROMPT_DATE = stringPreferencesKey("last_evening_review_prompt_date")
+        val SHARE_DEFAULT_DESTINATION = stringPreferencesKey("share_default_destination")
+        val QUICK_CAPTURE_DEFAULT_DESTINATION = stringPreferencesKey("quick_capture_default_destination")
         val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
         val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
         val LAST_CLOUD_SYNC_MS = longPreferencesKey("last_cloud_sync_ms")
@@ -683,6 +694,11 @@ class PreferencesRepository(private val context: Context) {
             focusOpenCooldownSeconds = (p[Keys.FOCUS_OPEN_COOLDOWN_SEC] ?: 0).coerceIn(0, 3600),
             focusUnverifiedShortFormPackages = parseStringSet(p[Keys.FOCUS_UNVERIFIED_SHORT_FORM_PKGS]),
             skippedTaskKeys = SkippedTaskKeyStore.sanitize(parseStringSet(p[Keys.SKIPPED_TASK_KEYS])),
+            eveningInboxReviewEnabled = p[Keys.EVENING_INBOX_REVIEW_ENABLED] ?: false,
+            eveningInboxReviewTimeMinutes = (p[Keys.EVENING_INBOX_REVIEW_TIME_MIN] ?: (20 * 60)).coerceIn(0, 1439),
+            lastEveningReviewPromptDateIso = p[Keys.LAST_EVENING_REVIEW_PROMPT_DATE] ?: "",
+            shareDefaultDestination = p[Keys.SHARE_DEFAULT_DESTINATION]?.takeIf { it.isNotBlank() } ?: "ASK",
+            quickCaptureDefaultDestination = p[Keys.QUICK_CAPTURE_DEFAULT_DESTINATION]?.takeIf { it.isNotBlank() } ?: "INBOX",
             cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
             lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L,
@@ -912,6 +928,11 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.FOCUS_OPEN_COOLDOWN_SEC] = s.focusOpenCooldownSeconds.coerceIn(0, 3600)
         p[Keys.FOCUS_UNVERIFIED_SHORT_FORM_PKGS] = s.focusUnverifiedShortFormPackages.sorted().take(40).joinToString(",")
         p[Keys.SKIPPED_TASK_KEYS] = SkippedTaskKeyStore.sanitize(s.skippedTaskKeys).sorted().joinToString(",")
+        p[Keys.EVENING_INBOX_REVIEW_ENABLED] = s.eveningInboxReviewEnabled
+        p[Keys.EVENING_INBOX_REVIEW_TIME_MIN] = s.eveningInboxReviewTimeMinutes.coerceIn(0, 1439)
+        p[Keys.LAST_EVENING_REVIEW_PROMPT_DATE] = s.lastEveningReviewPromptDateIso
+        p[Keys.SHARE_DEFAULT_DESTINATION] = s.shareDefaultDestination.ifBlank { "ASK" }
+        p[Keys.QUICK_CAPTURE_DEFAULT_DESTINATION] = s.quickCaptureDefaultDestination.ifBlank { "INBOX" }
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
         p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis

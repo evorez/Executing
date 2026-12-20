@@ -28,6 +28,8 @@ import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.InboxEngine
+import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.ReminderMode
@@ -80,6 +82,8 @@ object ReminderScheduler {
     const val TYPE_DEBRIEF = "debrief"
     const val TYPE_MORNING = "morning"
     const val TYPE_WEEKLY = "weekly"
+    const val TYPE_EVENING_INBOX = "evening_inbox"
+    const val TYPE_TIMETABLE_CLASS = "timetable_class"
     const val TYPE_FOCUS_DEADLINE = "focus_deadline"
     const val TYPE_FOCUS_SCHEDULE = "focus_schedule"
 
@@ -323,6 +327,60 @@ object ReminderScheduler {
                 val dateIso = target.toLocalDate().toString()
                 plannedByCode[300_003] = PlannedAlarm(300_003, "WEEKLY|$triggerMs|$title|$body|$dateIso") {
                     scheduleNotificationAt(context, 300_003, triggerMs, TYPE_WEEKLY, -1L, title, body, dateIso)
+                }
+            }
+
+            if (hasNotifPerm && prefs.eveningInboxReviewEnabled) {
+                val inboxCount = runCatching { db.inboxDao().getAllItems().size }.getOrDefault(0)
+                if (inboxCount > 0) {
+                    val safeHour = prefs.eveningInboxReviewHour.coerceIn(0, 23)
+                    val safeMin = prefs.eveningInboxReviewMinute.coerceIn(0, 59)
+                    var target = LocalDateTime.of(today, LocalTime.of(safeHour, safeMin))
+                    if (!target.isAfter(now)) target = target.plusDays(1)
+                    val triggerMs = target.withSecond(0).withNano(0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    val title = "Evening Inbox Review"
+                    val body = "$inboxCount unscheduled thought${if (inboxCount == 1) "" else "s"} waiting in Brain Dump."
+                    val dateIso = target.toLocalDate().toString()
+                    plannedByCode[300_004] = PlannedAlarm(300_004, "EVENING_INBOX|$triggerMs|$inboxCount|$dateIso") {
+                        scheduleNotificationAt(context, 300_004, triggerMs, TYPE_EVENING_INBOX, -1L, title, body, dateIso)
+                    }
+                }
+            }
+
+            if (hasNotifPerm && prefs.plannerRemindersEnabled) {
+                runCatching {
+                    val batches = db.timetableDao().getAllBatches().map(fieldProtector::unprotectTimetableBatch)
+                    val entries = db.timetableDao().getAllEntries().map(fieldProtector::unprotectTimetableEntry)
+                    val overrides = db.timetableDao().getAllOverrides().map(fieldProtector::unprotectTimetableOverride)
+                    val entryById = entries.associateBy { it.id }
+
+                    for (entry in entries) {
+                        if (!entry.reminderEnabled || entry.isPaused) continue
+                        var plannedClass: PlannedAlarm? = null
+                        for (offset in 0L..14L) {
+                            val candidateDate = today.plusDays(offset)
+                            val occs = TimetableScheduleResolver.resolveForDate(candidateDate, batches, listOf(entry), overrides)
+                            val occ = occs.firstOrNull() ?: continue
+                            val remindMin = (occ.startMinutes - entry.reminderOffsetMinutes.coerceIn(0, 120)).coerceIn(0, 1439)
+                            val candidateDt = LocalDateTime.of(candidateDate, LocalTime.of(remindMin / 60, remindMin % 60))
+                            if (!candidateDt.isAfter(now)) continue
+                            val triggerMs = candidateDt.withSecond(0).withNano(0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            val code = (600_000 + (entry.id % 90_000L)).toInt()
+                            val startFormatted = formatTime12Hour(occ.startMinutes)
+                            val body = buildString {
+                                append(startFormatted)
+                                if (occ.room.isNotBlank()) append(" · ${occ.room}")
+                            }
+                            val dateIso = candidateDate.toString()
+                            plannedClass = PlannedAlarm(code, "TT|$triggerMs|${occ.subject}|$body|$dateIso") {
+                                scheduleNotificationAt(context, code, triggerMs, TYPE_TIMETABLE_CLASS, entry.id, occ.subject, body, dateIso)
+                            }
+                            break
+                        }
+                        if (plannedClass != null && entryById.containsKey(entry.id)) {
+                            plannedByCode[plannedClass.code] = plannedClass
+                        }
+                    }
                 }
             }
 
@@ -610,7 +668,7 @@ object ReminderScheduler {
         val storedCodes = prefs.getStringSet(KEY_ACTIVE_CODES, emptySet())
             ?.mapNotNull { it.toIntOrNull() }
             .orEmpty()
-        (storedCodes + listOf(300_001, 300_002, 300_003)).distinct().forEach { code ->
+        (storedCodes + listOf(300_001, 300_002, 300_003, 300_004)).distinct().forEach { code ->
             cancelAlarmCode(context, code)
         }
     }
@@ -827,15 +885,44 @@ class ReminderReceiver : BroadcastReceiver() {
                     }
                 }
 
+                if (type == ReminderScheduler.TYPE_EVENING_INBOX) {
+                    val db = ExecutingDatabase.getInstance(context)
+                    val inboxSize = runCatching { db.inboxDao().getAllItems().size }.getOrDefault(0)
+                    if (!settings.eveningInboxReviewEnabled || inboxSize <= 0 ||
+                        settings.lastDismissedEveningInboxDateIso == LocalDate.now().toString()
+                    ) {
+                        ReminderScheduler.rescheduleAll(context)
+                        return@launch
+                    }
+                }
+
+                if (type == ReminderScheduler.TYPE_TIMETABLE_CLASS && entityId > 0L) {
+                    val db = ExecutingDatabase.getInstance(context)
+                    val batches = db.timetableDao().getAllBatches().map(fieldProtector::unprotectTimetableBatch)
+                    val entries = db.timetableDao().getAllEntries().map(fieldProtector::unprotectTimetableEntry)
+                    val overrides = db.timetableDao().getAllOverrides().map(fieldProtector::unprotectTimetableOverride)
+                    val targetDate = runCatching { LocalDate.parse(dateIso) }.getOrDefault(LocalDate.now())
+                    val activeOcc = TimetableScheduleResolver.resolveForDate(targetDate, batches, entries, overrides)
+                        .firstOrNull { it.entryId == entityId }
+                    if (activeOcc == null) {
+                        ReminderScheduler.rescheduleAll(context)
+                        return@launch
+                    }
+                }
+
                 runCatching { NotificationChannels.ensureCreated(context) }
                 val channelId = when (type) {
                     ReminderScheduler.TYPE_HABIT -> NotificationChannels.HABITS_CHANNEL_ID
-                    ReminderScheduler.TYPE_MORNING -> NotificationChannels.PLANNER_CHANNEL_ID
+                    ReminderScheduler.TYPE_MORNING, ReminderScheduler.TYPE_TIMETABLE_CLASS -> NotificationChannels.PLANNER_CHANNEL_ID
                     else -> NotificationChannels.REVIEWS_CHANNEL_ID
                 }
 
                 val openAppIntent = Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    when (type) {
+                        ReminderScheduler.TYPE_EVENING_INBOX -> putExtra("navigate_to", "inbox_review")
+                        ReminderScheduler.TYPE_TIMETABLE_CLASS -> putExtra("navigate_to", "calendar")
+                    }
                 }
                 val openPi = PendingIntent.getActivity(
                     context,

@@ -4,10 +4,14 @@ import `in`.evorez.executing.data.backup.BackupDataBody
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.InboxItemEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.platform.security.DecryptResult
 import `in`.evorez.executing.platform.security.SelectiveCryptoContext
@@ -49,6 +53,16 @@ class SelectiveFieldProtector(
         val CTX_GOAL_NOTES = SelectiveCryptoContext("goals", "notes")
         val CTX_GOAL_DESC = SelectiveCryptoContext("goals", "description")
         val CTX_BLOCK_NOTES = SelectiveCryptoContext("planner_blocks", "notes")
+        val CTX_INBOX_CONTENT = SelectiveCryptoContext("inbox_items", "content")
+        val CTX_INBOX_NOTE = SelectiveCryptoContext("inbox_items", "note")
+        val CTX_TT_BATCH_NAME = SelectiveCryptoContext("timetable_batches", "name")
+        val CTX_TT_ENTRY_SUBJECT = SelectiveCryptoContext("timetable_entries", "subject")
+        val CTX_TT_ENTRY_ROOM = SelectiveCryptoContext("timetable_entries", "room")
+        val CTX_TT_ENTRY_INSTRUCTOR = SelectiveCryptoContext("timetable_entries", "instructor")
+        val CTX_TT_ENTRY_NOTES = SelectiveCryptoContext("timetable_entries", "notes")
+        val CTX_TT_OV_SUBJECT = SelectiveCryptoContext("timetable_occurrence_overrides", "overrideSubject")
+        val CTX_TT_OV_ROOM = SelectiveCryptoContext("timetable_occurrence_overrides", "overrideRoom")
+        val CTX_TT_OV_INSTRUCTOR = SelectiveCryptoContext("timetable_occurrence_overrides", "overrideInstructor")
 
         fun journalKey(entry: JournalEntryEntity): String = "id=${entry.id}|c=${entry.createdAtMillis}"
         fun reviewKey(record: ReviewRecordEntity): String = "${record.reviewType}:${record.periodKey}"
@@ -58,6 +72,10 @@ class SelectiveFieldProtector(
         fun taskKey(task: TaskEntity): String = "id=${task.id}|c=${task.createdAtMillis}"
         fun goalKey(goal: GoalEntity): String = "id=${goal.id}|c=${goal.createdAtMillis}"
         fun blockKey(block: PlannerBlockEntity): String = "id=${block.id}|c=${block.createdAtMillis}"
+        fun inboxKey(item: InboxItemEntity): String = "id=${item.id}|c=${item.createdAtMillis}"
+        fun timetableBatchKey(batch: TimetableBatchEntity): String = "id=${batch.id}|c=${batch.createdAtMillis}"
+        fun timetableEntryKey(entry: TimetableEntryEntity): String = "id=${entry.id}|c=${entry.createdAtMillis}"
+        fun timetableOverrideKey(ov: TimetableOccurrenceOverrideEntity): String = "e=${ov.entryId}:d=${ov.dateIso}"
     }
 
     val isEncryptionEnabled: Boolean
@@ -401,6 +419,132 @@ class SelectiveFieldProtector(
         )
     }
 
+    fun protectInboxItem(
+        item: InboxItemEntity,
+        existingRaw: InboxItemEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): InboxItemEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("inbox_items", item.id)) {
+            return item.copy(content = existingRaw.content, note = existingRaw.note)
+        }
+        val key = inboxKey(item)
+        return item.copy(
+            content = protectString(item.content, CTX_INBOX_CONTENT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.content),
+            note = protectString(item.note, CTX_INBOX_NOTE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.note)
+        )
+    }
+
+    fun unprotectInboxItem(item: InboxItemEntity): InboxItemEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(item.content) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.note)
+        if (!hasAny) return item
+        clearUnreadable("inbox_items", item.id)
+        val key = inboxKey(item)
+        return item.copy(
+            content = unprotectString(item.content, CTX_INBOX_CONTENT.copy(recordKey = key), "inbox_items", item.id),
+            note = unprotectString(item.note, CTX_INBOX_NOTE.copy(recordKey = key), "inbox_items", item.id)
+        )
+    }
+
+    fun protectTimetableBatch(
+        batch: TimetableBatchEntity,
+        existingRaw: TimetableBatchEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): TimetableBatchEntity {
+        if (!isEncryptionEnabled) return batch
+        if (existingRaw != null && isRecordMarkedUnreadable("timetable_batches", batch.id)) {
+            return batch.copy(name = existingRaw.name)
+        }
+        val key = timetableBatchKey(batch)
+        return batch.copy(
+            name = protectString(batch.name, CTX_TT_BATCH_NAME.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.name)
+        )
+    }
+
+    fun unprotectTimetableBatch(batch: TimetableBatchEntity): TimetableBatchEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(batch.name)) return batch
+        clearUnreadable("timetable_batches", batch.id)
+        val key = timetableBatchKey(batch)
+        return batch.copy(
+            name = unprotectString(batch.name, CTX_TT_BATCH_NAME.copy(recordKey = key), "timetable_batches", batch.id)
+        )
+    }
+
+    fun protectTimetableEntry(
+        entry: TimetableEntryEntity,
+        existingRaw: TimetableEntryEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): TimetableEntryEntity {
+        if (!isEncryptionEnabled) return entry
+        if (existingRaw != null && isRecordMarkedUnreadable("timetable_entries", entry.id)) {
+            return entry.copy(
+                subject = existingRaw.subject,
+                room = existingRaw.room,
+                instructor = existingRaw.instructor,
+                notes = existingRaw.notes
+            )
+        }
+        val key = timetableEntryKey(entry)
+        return entry.copy(
+            subject = protectString(entry.subject, CTX_TT_ENTRY_SUBJECT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.subject),
+            room = protectString(entry.room, CTX_TT_ENTRY_ROOM.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.room),
+            instructor = protectString(entry.instructor, CTX_TT_ENTRY_INSTRUCTOR.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.instructor),
+            notes = protectString(entry.notes, CTX_TT_ENTRY_NOTES.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.notes)
+        )
+    }
+
+    fun unprotectTimetableEntry(entry: TimetableEntryEntity): TimetableEntryEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(entry.subject) ||
+            SelectiveCryptoEngine.isEncryptedPayload(entry.room) ||
+            SelectiveCryptoEngine.isEncryptedPayload(entry.instructor) ||
+            SelectiveCryptoEngine.isEncryptedPayload(entry.notes)
+        if (!hasAny) return entry
+        clearUnreadable("timetable_entries", entry.id)
+        val key = timetableEntryKey(entry)
+        return entry.copy(
+            subject = unprotectString(entry.subject, CTX_TT_ENTRY_SUBJECT.copy(recordKey = key), "timetable_entries", entry.id),
+            room = unprotectString(entry.room, CTX_TT_ENTRY_ROOM.copy(recordKey = key), "timetable_entries", entry.id),
+            instructor = unprotectString(entry.instructor, CTX_TT_ENTRY_INSTRUCTOR.copy(recordKey = key), "timetable_entries", entry.id),
+            notes = unprotectString(entry.notes, CTX_TT_ENTRY_NOTES.copy(recordKey = key), "timetable_entries", entry.id)
+        )
+    }
+
+    fun protectTimetableOverride(
+        ov: TimetableOccurrenceOverrideEntity,
+        existingRaw: TimetableOccurrenceOverrideEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): TimetableOccurrenceOverrideEntity {
+        if (!isEncryptionEnabled) return ov
+        if (existingRaw != null && isRecordMarkedUnreadable("timetable_occurrence_overrides", ov.id)) {
+            return ov.copy(
+                overrideSubject = existingRaw.overrideSubject,
+                overrideRoom = existingRaw.overrideRoom,
+                overrideInstructor = existingRaw.overrideInstructor
+            )
+        }
+        val key = timetableOverrideKey(ov)
+        return ov.copy(
+            overrideSubject = protectNullableString(ov.overrideSubject, CTX_TT_OV_SUBJECT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.overrideSubject),
+            overrideRoom = protectNullableString(ov.overrideRoom, CTX_TT_OV_ROOM.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.overrideRoom),
+            overrideInstructor = protectNullableString(ov.overrideInstructor, CTX_TT_OV_INSTRUCTOR.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.overrideInstructor)
+        )
+    }
+
+    fun unprotectTimetableOverride(ov: TimetableOccurrenceOverrideEntity): TimetableOccurrenceOverrideEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(ov.overrideSubject) ||
+            SelectiveCryptoEngine.isEncryptedPayload(ov.overrideRoom) ||
+            SelectiveCryptoEngine.isEncryptedPayload(ov.overrideInstructor)
+        if (!hasAny) return ov
+        clearUnreadable("timetable_occurrence_overrides", ov.id)
+        val key = timetableOverrideKey(ov)
+        return ov.copy(
+            overrideSubject = unprotectNullableString(ov.overrideSubject, CTX_TT_OV_SUBJECT.copy(recordKey = key), "timetable_occurrence_overrides", ov.id),
+            overrideRoom = unprotectNullableString(ov.overrideRoom, CTX_TT_OV_ROOM.copy(recordKey = key), "timetable_occurrence_overrides", ov.id),
+            overrideInstructor = unprotectNullableString(ov.overrideInstructor, CTX_TT_OV_INSTRUCTOR.copy(recordKey = key), "timetable_occurrence_overrides", ov.id)
+        )
+    }
+
     // --- Portable Backup Export / Destination Re-Encryption ---
 
     /**
@@ -454,6 +598,36 @@ class SelectiveFieldProtector(
                     reflectionText = strictUnprotectString(r.reflectionText, CTX_REVIEW_REFLECTION.copy(recordKey = key)),
                     nextPrioritiesText = strictUnprotectString(r.nextPrioritiesText, CTX_REVIEW_PRIORITIES.copy(recordKey = key))
                 )
+            },
+            inboxItems = body.inboxItems.map { item ->
+                val key = inboxKey(item)
+                item.copy(
+                    content = strictUnprotectString(item.content, CTX_INBOX_CONTENT.copy(recordKey = key)),
+                    note = strictUnprotectString(item.note, CTX_INBOX_NOTE.copy(recordKey = key))
+                )
+            },
+            timetableBatches = body.timetableBatches.map { batch ->
+                val key = timetableBatchKey(batch)
+                batch.copy(
+                    name = strictUnprotectString(batch.name, CTX_TT_BATCH_NAME.copy(recordKey = key))
+                )
+            },
+            timetableEntries = body.timetableEntries.map { entry ->
+                val key = timetableEntryKey(entry)
+                entry.copy(
+                    subject = strictUnprotectString(entry.subject, CTX_TT_ENTRY_SUBJECT.copy(recordKey = key)),
+                    room = strictUnprotectString(entry.room, CTX_TT_ENTRY_ROOM.copy(recordKey = key)),
+                    instructor = strictUnprotectString(entry.instructor, CTX_TT_ENTRY_INSTRUCTOR.copy(recordKey = key)),
+                    notes = strictUnprotectString(entry.notes, CTX_TT_ENTRY_NOTES.copy(recordKey = key))
+                )
+            },
+            timetableOverrides = body.timetableOverrides.map { ov ->
+                val key = timetableOverrideKey(ov)
+                ov.copy(
+                    overrideSubject = strictUnprotectNullableString(ov.overrideSubject, CTX_TT_OV_SUBJECT.copy(recordKey = key)),
+                    overrideRoom = strictUnprotectNullableString(ov.overrideRoom, CTX_TT_OV_ROOM.copy(recordKey = key)),
+                    overrideInstructor = strictUnprotectNullableString(ov.overrideInstructor, CTX_TT_OV_INSTRUCTOR.copy(recordKey = key))
+                )
             }
         )
     }
@@ -475,7 +649,11 @@ class SelectiveFieldProtector(
             plannerBlocks = body.plannerBlocks.map { protectPlannerBlock(it, hasExistingEncryptedData = hasExistingEncryptedData) },
             journalEntries = body.journalEntries.map { protectJournalEntry(it, hasExistingEncryptedData = hasExistingEncryptedData) },
             trackerLogs = body.trackerLogs.map { protectTrackerLog(it, hasExistingEncryptedData = hasExistingEncryptedData) },
-            reviewRecords = body.reviewRecords.map { protectReviewRecord(it, hasExistingEncryptedData = hasExistingEncryptedData) }
+            reviewRecords = body.reviewRecords.map { protectReviewRecord(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            inboxItems = body.inboxItems.map { protectInboxItem(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            timetableBatches = body.timetableBatches.map { protectTimetableBatch(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            timetableEntries = body.timetableEntries.map { protectTimetableEntry(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            timetableOverrides = body.timetableOverrides.map { protectTimetableOverride(it, hasExistingEncryptedData = hasExistingEncryptedData) }
         )
     }
 }

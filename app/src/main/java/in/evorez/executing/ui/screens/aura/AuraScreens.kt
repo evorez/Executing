@@ -1001,6 +1001,12 @@ private fun AuraHomeTab(
             }
         }
 
+        if (phase4Actions != null) {
+            item(key = "aura_smart_productivity_strip") {
+                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
+            }
+        }
+
         item(key = "aura_home_middle_widgets") {
             AuraWidgetSlot(
                 ctx = widgetCtx,

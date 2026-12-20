@@ -97,6 +97,7 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.withResetAppearance
 import `in`.evorez.executing.domain.engine.DayClosingEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.SmartNextKind
 import `in`.evorez.executing.domain.model.AccentPalette
@@ -106,6 +107,7 @@ import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.domain.model.FontChoice
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalFontStyle
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -130,6 +132,7 @@ import `in`.evorez.executing.ui.components.LocalExecutingSafeInsets
 import `in`.evorez.executing.ui.components.LocalSharedTransitionScope
 import `in`.evorez.executing.ui.components.SafeAreaInsets
 import `in`.evorez.executing.ui.components.TaskEditorSheet
+import `in`.evorez.executing.ui.components.inbox.QuickCaptureSheet
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteSheet
 import `in`.evorez.executing.ui.components.executingTextFieldColors
@@ -143,6 +146,7 @@ import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.screens.habits.HabitDetailScreen
 import `in`.evorez.executing.ui.screens.habits.RoutinesScreen
 import `in`.evorez.executing.ui.screens.home.HomeScreen
+import `in`.evorez.executing.ui.screens.inbox.InboxScreen
 import `in`.evorez.executing.ui.screens.journal.DailyDebriefScreen
 import `in`.evorez.executing.ui.screens.journal.JournalScreen
 import `in`.evorez.executing.ui.screens.onboarding.OnboardingScreen
@@ -154,6 +158,7 @@ import `in`.evorez.executing.ui.screens.rewards.RanksAndRewardsScreen
 import `in`.evorez.executing.ui.screens.rewards.StreakDetailsScreen
 import `in`.evorez.executing.ui.screens.tasks.TasksScreen
 import `in`.evorez.executing.ui.screens.templates.TemplatesScreen
+import `in`.evorez.executing.ui.screens.timetable.TimetableImportScreen
 import `in`.evorez.executing.ui.screens.settings.AboutScreen
 import `in`.evorez.executing.ui.screens.settings.AppearanceStudioScreen
 import `in`.evorez.executing.ui.screens.settings.BackupRestoreScreen
@@ -272,6 +277,11 @@ fun ExecutingAppShell(
     val focusSessions by viewModel.focusSessions.collectAsStateWithLifecycle()
     val customTemplates by viewModel.customTemplates.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
+    val inboxItems by viewModel.inboxItems.collectAsStateWithLifecycle()
+    val inboxCount by viewModel.inboxCount.collectAsStateWithLifecycle()
+    val timetableBatches by viewModel.timetableBatches.collectAsStateWithLifecycle()
+    val timetableEntries by viewModel.timetableEntries.collectAsStateWithLifecycle()
+    val timetableOverrides by viewModel.timetableOverrides.collectAsStateWithLifecycle()
     val executionStreak by viewModel.executionStreak.collectAsStateWithLifecycle()
     val rankingState by viewModel.rankingState.collectAsStateWithLifecycle()
     val rewardsSnapshot by viewModel.rewardsSnapshot.collectAsStateWithLifecycle()
@@ -308,6 +318,7 @@ fun ExecutingAppShell(
     val parentComposition = rememberCompositionContext()
 
     var showQuickHabitSheet by remember { mutableStateOf(false) }
+    var showQuickCaptureSheet by rememberSaveable { mutableStateOf(false) }
     var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
     var quickTrackerRequest by remember { mutableStateOf<Pair<PersonalTrackerEntity, String>?>(null) }
     var showDayClosingSheet by remember { mutableStateOf(false) }
@@ -387,6 +398,11 @@ fun ExecutingAppShell(
                 }
                 "focus" -> navigateWidgetScreen(Routes.FOCUS)
                 "add_task" -> showQuickHabitSheet = true
+                "quick_capture" -> showQuickCaptureSheet = true
+                "inbox" -> navigateWidgetScreen(Routes.INBOX)
+                "inbox_review" -> navigateWidgetScreen(Routes.INBOX_REVIEW)
+                "smart_paste" -> smartPasteRequest = currentDate.toString()
+                "timetable_import" -> navigateWidgetScreen(Routes.TIMETABLE_IMPORT)
                 "journal" -> navigateWidgetScreen(Routes.JOURNAL)
                 "daily_debrief" -> navigateWidgetScreen(Routes.DAILY_DEBRIEF)
                 "goals" -> navigateWidgetScreen(Routes.GOALS)
@@ -562,6 +578,11 @@ fun ExecutingAppShell(
     val focusSessionsState = rememberUpdatedState(focusSessions)
     val customTemplatesState = rememberUpdatedState(customTemplates)
     val reviewsState = rememberUpdatedState(reviews)
+    val inboxItemsState = rememberUpdatedState(inboxItems)
+    val inboxCountState = rememberUpdatedState(inboxCount)
+    val timetableBatchesState = rememberUpdatedState(timetableBatches)
+    val timetableEntriesState = rememberUpdatedState(timetableEntries)
+    val timetableOverridesState = rememberUpdatedState(timetableOverrides)
     val executionStreakState = rememberUpdatedState(executionStreak)
     val rankingStateHolder = rememberUpdatedState(rankingState)
     val rewardsSnapshotState = rememberUpdatedState(rewardsSnapshot)
@@ -652,6 +673,11 @@ fun ExecutingAppShell(
                     val liveFocusSessions = focusSessionsState.value
                     val liveCustomTemplates = customTemplatesState.value
                     val liveReviews = reviewsState.value
+                    val liveInboxItems = inboxItemsState.value
+                    val liveInboxCount = inboxCountState.value
+                    val liveTimetableBatches = timetableBatchesState.value
+                    val liveTimetableEntries = timetableEntriesState.value
+                    val liveTimetableOverrides = timetableOverridesState.value
                     val liveExecutionStreak = executionStreakState.value
                     val liveRankingState = rankingStateHolder.value
                     val liveRewardsSnapshot = rewardsSnapshotState.value
@@ -867,6 +893,26 @@ fun ExecutingAppShell(
                         )
                     }
 
+                    val shouldPromptEveningInbox = remember(
+                        liveInboxCount,
+                        liveSettings.eveningInboxReviewEnabled,
+                        liveSettings.eveningInboxReviewHour,
+                        liveSettings.eveningInboxReviewMinute,
+                        liveSettings.lastDismissedEveningInboxDateIso,
+                        liveSettings.quietHoursEnabled,
+                        liveSettings.quietHoursStartMinutes,
+                        liveSettings.quietHoursEndMinutes,
+                        celebrationTodayIso
+                    ) {
+                        val nowTime = java.time.LocalTime.now()
+                        InboxEngine.shouldPromptEveningReview(
+                            inboxCount = liveInboxCount,
+                            settings = liveSettings,
+                            nowMinutesOfDay = nowTime.hour * 60 + nowTime.minute,
+                            todayIso = celebrationTodayIso
+                        )
+                    }
+
                     val phase4Actions = remember(
                         viewModel,
                         navController,
@@ -874,7 +920,9 @@ fun ExecutingAppShell(
                         liveFeaturedBadgeRank,
                         liveSettings.skippedTaskKeys,
                         liveRankingState.highestEarnedRank,
-                        liveIsMaxAuraActive
+                        liveIsMaxAuraActive,
+                        liveInboxCount,
+                        shouldPromptEveningInbox
                     ) {
                         Phase4Actions(
                             openQuickLogForHabit = { habit, dateIso ->
@@ -993,6 +1041,29 @@ fun ExecutingAppShell(
                             openSmartPaste = { dateIso ->
                                 smartPasteRequest = dateIso ?: currentDateState.value.toString()
                             },
+                            openQuickCapture = {
+                                showQuickCaptureSheet = true
+                            },
+                            openInbox = {
+                                navController.navigate(Routes.INBOX) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            openEveningInboxReview = {
+                                navController.navigate(Routes.INBOX_REVIEW) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            openTimetableImport = {
+                                navController.navigate(Routes.TIMETABLE_IMPORT) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            dismissEveningInboxReviewToday = {
+                                viewModel.dismissEveningInboxReviewForToday()
+                            },
+                            inboxCount = liveInboxCount,
+                            shouldPromptEveningInboxReview = shouldPromptEveningInbox,
                             saveHabitGuarded = { habit ->
                                 viewModel.saveHabitGuarded(habit)
                             },
@@ -1742,7 +1813,94 @@ fun ExecutingAppShell(
                                             settings = liveSettings,
                                             onUpdateSettings = { viewModel.updateSettings(it) },
                                             initialDateIso = deepLinkCalendarDateIso,
-                                            onConsumeInitialDate = { deepLinkCalendarDateIso = null }
+                                            onConsumeInitialDate = { deepLinkCalendarDateIso = null },
+                                            timetableBatches = liveTimetableBatches,
+                                            timetableEntries = liveTimetableEntries,
+                                            timetableOverrides = liveTimetableOverrides,
+                                            onOpenTimetableImport = { navController.navigate(Routes.TIMETABLE_IMPORT) },
+                                            onSkipTimetableDate = { id, d -> viewModel.skipTimetableOccurrenceForDate(id, d) },
+                                            onUnskipTimetableDate = { id, d -> viewModel.unskipTimetableOccurrenceForDate(id, d) },
+                                            onEditTimetableSingle = { id, d, s, r, i, st, en ->
+                                                viewModel.editTimetableSingleOccurrence(id, d, s, r, i, st, en)
+                                            },
+                                            onEditTimetableFuture = { id, d, s, r, i, st, en, rem, off ->
+                                                viewModel.editTimetableFutureOccurrences(id, d, s, r, i, st, en, rem, off)
+                                            },
+                                            onSetTimetableBatchPaused = { id, p -> viewModel.setTimetableBatchPaused(id, p) },
+                                            onSetTimetableBatchArchived = { id, a -> viewModel.setTimetableBatchArchived(id, a) },
+                                            onDeleteTimetableBatch = { id -> viewModel.deleteTimetableBatch(id) }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.INBOX) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        InboxScreen(
+                                            items = liveInboxItems,
+                                            todayIso = celebrationTodayIso,
+                                            isEveningReviewMode = false,
+                                            onBack = { navController.popBackStack() },
+                                            onOpenQuickCapture = { showQuickCaptureSheet = true },
+                                            onOpenSmartImport = { smartPasteRequest = celebrationTodayIso },
+                                            onUpdateItem = { viewModel.updateInboxItem(it) },
+                                            onTogglePin = { viewModel.toggleInboxPin(it) },
+                                            onDeleteItem = { viewModel.deleteInboxItem(it) },
+                                            onBulkDelete = { viewModel.deleteInboxItems(it) },
+                                            onBulkSetKind = { ids, k -> viewModel.bulkSetInboxKind(ids, k) },
+                                            onConvertToTasks = { list, d, top3 ->
+                                                viewModel.convertInboxItemsToTasks(list, d, isTopThree = top3)
+                                            },
+                                            onConvertToHabit = { item, sched ->
+                                                viewModel.convertInboxItemToHabit(item, sched)
+                                            },
+                                            onConvertToJournal = { list, d ->
+                                                viewModel.convertInboxItemsToJournal(list, d)
+                                            }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.INBOX_REVIEW) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        InboxScreen(
+                                            items = liveInboxItems,
+                                            todayIso = celebrationTodayIso,
+                                            isEveningReviewMode = true,
+                                            onBack = { navController.popBackStack() },
+                                            onOpenQuickCapture = { showQuickCaptureSheet = true },
+                                            onOpenSmartImport = { smartPasteRequest = celebrationTodayIso },
+                                            onUpdateItem = { viewModel.updateInboxItem(it) },
+                                            onTogglePin = { viewModel.toggleInboxPin(it) },
+                                            onDeleteItem = { viewModel.deleteInboxItem(it) },
+                                            onBulkDelete = { viewModel.deleteInboxItems(it) },
+                                            onBulkSetKind = { ids, k -> viewModel.bulkSetInboxKind(ids, k) },
+                                            onConvertToTasks = { list, d, top3 ->
+                                                viewModel.convertInboxItemsToTasks(list, d, isTopThree = top3)
+                                            },
+                                            onConvertToHabit = { item, sched ->
+                                                viewModel.convertInboxItemToHabit(item, sched)
+                                            },
+                                            onConvertToJournal = { list, d ->
+                                                viewModel.convertInboxItemsToJournal(list, d)
+                                            },
+                                            onDismissEveningReview = {
+                                                viewModel.dismissEveningInboxReviewForToday()
+                                                navController.popBackStack()
+                                            }
+                                        )
+                                    }
+                                }
+
+                                composable(Routes.TIMETABLE_IMPORT) { entry ->
+                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
+                                        TimetableImportScreen(
+                                            existingEntries = liveTimetableEntries,
+                                            existingBlocks = liveAllBlocks,
+                                            todayIso = celebrationTodayIso,
+                                            onBack = { navController.popBackStack() },
+                                            onImportBatch = { name, src, entries, fromIso, untilIso ->
+                                                viewModel.importTimetableBatch(name, src, entries, fromIso, untilIso)
+                                            }
                                         )
                                     }
                                 }
@@ -2565,6 +2723,38 @@ fun ExecutingAppShell(
         )
     }
 
+    if (showQuickCaptureSheet) {
+        QuickCaptureSheet(
+            todayIso = currentDate.toString(),
+            onDismiss = { showQuickCaptureSheet = false },
+            onSaveToInbox = { rawText, kind, note, splitMultiline ->
+                viewModel.addToInbox(
+                    rawText = rawText,
+                    kind = kind,
+                    note = note,
+                    sourceType = InboxSourceType.QUICK_CAPTURE,
+                    splitMultiline = splitMultiline
+                )
+            },
+            onSaveAndScheduleNow = { rawText, note, targetDateIso ->
+                val title = rawText.lines().firstOrNull().orEmpty().trim().ifBlank { rawText.trim() }
+                val tail = rawText.lines().drop(1).joinToString("\n").trim()
+                val fullNotes = listOf(tail, note).filter { it.isNotBlank() }.joinToString("\n")
+                viewModel.saveHabit(
+                    HabitEntity(
+                        name = title.take(240),
+                        description = fullNotes,
+                        category = "Planning",
+                        type = HabitType.BOOLEAN,
+                        scheduleType = ScheduleType.ONCE,
+                        startDateIso = targetDateIso,
+                        notes = fullNotes
+                    )
+                )
+            }
+        )
+    }
+
     smartPasteRequest?.let { initialDateIso ->
         SmartPasteSheet(
             activeHabits = activeHabits,
@@ -2574,6 +2764,15 @@ fun ExecutingAppShell(
             initialDraft = smartPasteDraft,
             onDraftChanged = viewModel::updateSmartPasteDraft,
             onDismiss = { smartPasteRequest = null },
+            onSaveToInbox = { titles, onDone ->
+                val text = titles.joinToString("\n")
+                viewModel.addToInbox(
+                    rawText = text,
+                    sourceType = InboxSourceType.MULTILINE_PASTE,
+                    splitMultiline = true
+                )
+                onDone(true, null)
+            },
             onSubmit = { titles, bulkSettings, saveAsTemplate, importAsTasks, templateName, templateDescription, onDone ->
                 viewModel.submitSmartPaste(
                     titles = titles,

@@ -78,13 +78,19 @@ import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.ResolvedTimetableOccurrence
+import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
 import `in`.evorez.executing.domain.engine.TopPriorityEngine
+import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.ExecutionScoreBreakdown
@@ -478,7 +484,18 @@ fun CalendarScreen(
     settings: AppSettings = AppSettings(),
     onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null,
     initialDateIso: String? = null,
-    onConsumeInitialDate: () -> Unit = {}
+    onConsumeInitialDate: () -> Unit = {},
+    timetableBatches: List<TimetableBatchEntity> = emptyList(),
+    timetableEntries: List<TimetableEntryEntity> = emptyList(),
+    timetableOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList(),
+    onOpenTimetableImport: (() -> Unit)? = null,
+    onSkipTimetableDate: (Long, String) -> Unit = { _, _ -> },
+    onUnskipTimetableDate: (Long, String) -> Unit = { _, _ -> },
+    onEditTimetableSingle: (Long, String, String, String, String, Int, Int) -> Unit = { _, _, _, _, _, _, _ -> },
+    onEditTimetableFuture: (Long, String, String, String, String, Int, Int, Boolean, Int) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
+    onSetTimetableBatchPaused: (Long, Boolean) -> Unit = { _, _ -> },
+    onSetTimetableBatchArchived: (Long, Boolean) -> Unit = { _, _ -> },
+    onDeleteTimetableBatch: (Long) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -526,6 +543,18 @@ fun CalendarScreen(
     var showFutureActionsSheet by remember { mutableStateOf(false) }
     var showTaskEditor by remember { mutableStateOf(false) }
     var taskEditorDefaultStartMin by remember { mutableStateOf<Int?>(null) }
+    var editingTimetableOccurrence by remember { mutableStateOf<ResolvedTimetableOccurrence?>(null) }
+    var showManageTimetablesDialog by remember { mutableStateOf(false) }
+
+    val dayTimetableOccurrences = remember(selectedDate, timetableBatches, timetableEntries, timetableOverrides) {
+        TimetableScheduleResolver.resolveForDate(
+            date = selectedDate,
+            batches = timetableBatches,
+            entries = timetableEntries,
+            overrides = timetableOverrides,
+            includeSkipped = true
+        )
+    }
 
     var preparedData by remember { mutableStateOf<CalendarPreparedData?>(null) }
 
@@ -1325,6 +1354,118 @@ fun CalendarScreen(
                 }
             }
 
+            // 3b. Student Timetable (Isolated from Habit Stats / Execution Score / Ranks / Top 3)
+            if (timetableBatches.isNotEmpty() || onOpenTimetableImport != null) {
+                item(key = "day_timetable") {
+                    ExecutingCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "CLASS TIMETABLE (${dayTimetableOccurrences.count { !it.isSkipped }})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (timetableBatches.isNotEmpty()) {
+                                        Text(
+                                            text = "Manage",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colors.textSecondary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { showManageTimetablesDialog = true }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    if (onOpenTimetableImport != null) {
+                                        Text(
+                                            text = "+ Import",
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = colors.accent,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { onOpenTimetableImport() }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (dayTimetableOccurrences.isEmpty()) {
+                                Text(
+                                    text = if (timetableBatches.isEmpty()) {
+                                        "Import a class timetable without affecting habit scores or streaks."
+                                    } else {
+                                        "No classes scheduled on this day."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            } else {
+                                dayTimetableOccurrences.forEach { occ ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(colors.surfaceRecessed)
+                                            .clickable { editingTimetableOccurrence = occ }
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = if (occ.isSkipped) "${occ.subject} · Skipped" else occ.subject,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = FontWeight.Medium,
+                                                    textDecoration = if (occ.isSkipped) TextDecoration.LineThrough else null
+                                                ),
+                                                color = if (occ.isSkipped) colors.textTertiary else colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val meta = buildString {
+                                                append(formatTimeRange12Hour(occ.startMinutes, occ.endMinutes))
+                                                if (occ.room.isNotBlank()) append(" · ${occ.room}")
+                                                if (occ.instructor.isNotBlank()) append(" · ${occ.instructor}")
+                                            }
+                                            Text(
+                                                text = meta,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                        if (occ.isSkipped) {
+                                            Text(
+                                                text = "Restore",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = colors.accent,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onUnskipTimetableDate(occ.entryId, selIso) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "Skip",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textTertiary,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onSkipTimetableDate(occ.entryId, selIso) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             // 4. Personal Trackers (collapsible)
             item(key = "day_trackers") {
                 val enabledTrackers = selectedDay?.enabledTrackers.orEmpty()
@@ -1701,6 +1842,193 @@ fun CalendarScreen(
             }
         )
     }
+
+    editingTimetableOccurrence?.let { occ ->
+        TimetableOccurrenceEditDialog(
+            occurrence = occ,
+            onDismiss = { editingTimetableOccurrence = null },
+            onSkipDate = {
+                onSkipTimetableDate(occ.entryId, occ.dateIso)
+                editingTimetableOccurrence = null
+            },
+            onSaveSingle = { subj, rm, inst, st, en ->
+                onEditTimetableSingle(occ.entryId, occ.dateIso, subj, rm, inst, st, en)
+                editingTimetableOccurrence = null
+            },
+            onSaveFuture = { subj, rm, inst, st, en ->
+                onEditTimetableFuture(occ.entryId, occ.dateIso, subj, rm, inst, st, en, true, 10)
+                editingTimetableOccurrence = null
+            }
+        )
+    }
+
+    if (showManageTimetablesDialog) {
+        AlertDialog(
+            onDismissRequest = { showManageTimetablesDialog = false },
+            containerColor = colors.surface,
+            title = { Text("Manage Timetables", color = colors.textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (timetableBatches.isEmpty()) {
+                        Text("No imported timetables.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    } else {
+                        timetableBatches.forEach { batch ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.surfaceRecessed)
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = batch.name,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = buildString {
+                                        append("From ${batch.effectiveFromDateIso}")
+                                        if (batch.effectiveUntilDateIso != null) append(" to ${batch.effectiveUntilDateIso}")
+                                        if (batch.isPaused) append(" · Paused")
+                                        if (batch.isArchived) append(" · Archived")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { onSetTimetableBatchPaused(batch.id, !batch.isPaused) }) {
+                                        Text(if (batch.isPaused) "Resume" else "Pause", color = colors.accent)
+                                    }
+                                    TextButton(onClick = { onSetTimetableBatchArchived(batch.id, !batch.isArchived) }) {
+                                        Text(if (batch.isArchived) "Unarchive" else "Archive", color = colors.textSecondary)
+                                    }
+                                    TextButton(onClick = { onDeleteTimetableBatch(batch.id) }) {
+                                        Text("Delete", color = colors.danger)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showManageTimetablesDialog = false }) {
+                    Text("Done", color = colors.accent)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun TimetableOccurrenceEditDialog(
+    occurrence: ResolvedTimetableOccurrence,
+    onDismiss: () -> Unit,
+    onSkipDate: () -> Unit,
+    onSaveSingle: (subject: String, room: String, instructor: String, startMin: Int, endMin: Int) -> Unit,
+    onSaveFuture: (subject: String, room: String, instructor: String, startMin: Int, endMin: Int) -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    var subject by remember(occurrence) { mutableStateOf(occurrence.subject) }
+    var room by remember(occurrence) { mutableStateOf(occurrence.room) }
+    var instructor by remember(occurrence) { mutableStateOf(occurrence.instructor) }
+    var startMin by remember(occurrence) { mutableStateOf(occurrence.startMinutes) }
+    var endMin by remember(occurrence) { mutableStateOf(occurrence.endMinutes) }
+    var applyFuture by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = { Text("Edit Class (${occurrence.dateIso})", color = colors.textPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = subject,
+                    onValueChange = { subject = it.take(120) },
+                    label = { Text("Subject") },
+                    singleLine = true,
+                    colors = executingTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = room,
+                        onValueChange = { room = it.take(40) },
+                        label = { Text("Room") },
+                        singleLine = true,
+                        colors = executingTextFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = instructor,
+                        onValueChange = { instructor = it.take(60) },
+                        label = { Text("Instructor") },
+                        singleLine = true,
+                        colors = executingTextFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { startMin = (startMin - 15).coerceAtLeast(0) }) {
+                        Text("-15m (${formatTime12Hour(startMin)})", color = colors.accent)
+                    }
+                    TextButton(onClick = { endMin = (endMin + 15).coerceAtMost(1440) }) {
+                        Text("+15m (${formatTime12Hour(endMin)})", color = colors.accent)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (!applyFuture) colors.accentSoft else colors.surfaceElevated,
+                        border = BorderStroke(1.dp, if (!applyFuture) colors.accent else colors.border),
+                        modifier = Modifier.clickable { applyFuture = false }
+                    ) {
+                        Text(
+                            text = "This Date Only",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (applyFuture) colors.accentSoft else colors.surfaceElevated,
+                        border = BorderStroke(1.dp, if (applyFuture) colors.accent else colors.border),
+                        modifier = Modifier.clickable { applyFuture = true }
+                    ) {
+                        Text(
+                            text = "This & Future",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val cleanSubj = subject.trim().ifBlank { occurrence.subject }
+                    if (applyFuture) onSaveFuture(cleanSubj, room, instructor, startMin, endMin)
+                    else onSaveSingle(cleanSubj, room, instructor, startMin, endMin)
+                },
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onSkipDate) {
+                    Text("Skip Date", color = colors.danger)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel", color = colors.textSecondary)
+                }
+            }
+        }
+    )
 }
 
 @Composable

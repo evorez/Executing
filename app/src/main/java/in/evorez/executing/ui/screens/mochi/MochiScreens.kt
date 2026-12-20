@@ -1130,6 +1130,12 @@ private fun MochiHabitsTab(
             }
         }
 
+        if (phase4Actions != null) {
+            item(key = "mochi_smart_productivity_strip") {
+                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
+            }
+        }
+
         // 3. Habit Rows OR Floating Clay Empty State (matches 1576.png bottom-right)
         if (scheduledHabits.isEmpty()) {
             item(key = "mochi_empty_state") {

@@ -13,12 +13,15 @@ import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.GoalHorizon
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.InboxItemKind
+import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.domain.model.TimetableInputSource
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -395,3 +398,103 @@ data class RewardRecordEntity(
     val verificationProofId: String? = null,
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
+
+@Serializable
+@Entity(
+    tableName = "inbox_items",
+    indices = [Index("isPinned"), Index("itemKind"), Index("createdAtMillis")]
+)
+data class InboxItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val content: String,
+    val note: String = "",
+    val sourceType: InboxSourceType = InboxSourceType.MANUAL,
+    val sourceLabel: String = "",
+    val itemKind: InboxItemKind = InboxItemKind.THOUGHT,
+    val isPinned: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "timetable_batches",
+    indices = [Index("isArchived"), Index("isPaused"), Index("createdAtMillis")]
+)
+data class TimetableBatchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val semesterLabel: String = "",
+    val sourceType: TimetableInputSource = TimetableInputSource.MANUAL,
+    val startDateIso: String,
+    val endDateIso: String? = null,
+    val isPaused: Boolean = false,
+    val isArchived: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "timetable_entries",
+    foreignKeys = [
+        ForeignKey(
+            entity = TimetableBatchEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["batchId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("batchId"), Index("dayOfWeek"), Index("startMinutes"), Index("isArchived")]
+)
+data class TimetableEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val batchId: Long,
+    val subject: String,
+    val room: String = "",
+    val instructor: String = "",
+    val notes: String = "",
+    val dayOfWeek: Int, // 1 = Monday .. 7 = Sunday
+    val startMinutes: Int, // 0..1439
+    val endMinutes: Int, // 1..1440
+    val category: String = "Class",
+    val effectiveFromDateIso: String,
+    val effectiveUntilDateIso: String? = null,
+    val reminderEnabled: Boolean = false,
+    val reminderOffsetMinutes: Int = 10,
+    val isPaused: Boolean = false,
+    val isArchived: Boolean = false,
+    val confidenceScore: Float = 1.0f,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "timetable_occurrence_overrides",
+    foreignKeys = [
+        ForeignKey(
+            entity = TimetableEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["entryId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["entryId", "dateIso"], unique = true),
+        Index(value = ["dateIso"])
+    ]
+)
+data class TimetableOccurrenceOverrideEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val entryId: Long,
+    val dateIso: String,
+    val isSkipped: Boolean = false,
+    val overrideSubject: String? = null,
+    val overrideRoom: String? = null,
+    val overrideInstructor: String? = null,
+    val overrideStartMinutes: Int? = null,
+    val overrideEndMinutes: Int? = null,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+

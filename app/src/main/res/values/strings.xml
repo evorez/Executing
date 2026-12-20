@@ -13,6 +13,17 @@
     <string name="widget_top_priorities_desc">Your top three priorities and next scheduled block.</string>
     <string name="widget_quick_focus_name">Executing · Quick Focus</string>
     <string name="widget_quick_focus_desc">Launch a distraction-free focus session immediately.</string>
+    <string name="widget_quick_inbox_name">Executing · Quick Capture</string>
+    <string name="widget_quick_inbox_desc">Capture a thought or task into Brain Dump Inbox with one tap.</string>
+    <string name="inbox_tile_label">QUICK CAPTURE</string>
+    <string name="shortcut_quick_capture_short">Quick Capture</string>
+    <string name="shortcut_quick_capture_long">Quick Capture to Inbox</string>
+    <string name="shortcut_inbox_short">Inbox</string>
+    <string name="shortcut_inbox_long">Open Brain Dump Inbox</string>
+    <string name="shortcut_timetable_short">Timetable</string>
+    <string name="shortcut_timetable_long">Import Student Timetable</string>
+    <string name="shortcut_focus_short">Focus</string>
+    <string name="shortcut_focus_long">Start Focus Session</string>
 
     <string name="widget_gallery_aura_name">Executing · Aura Widget</string>
     <string name="widget_gallery_aura_desc">Frosted Aura theme widget — choose any widget from the gallery.</string>

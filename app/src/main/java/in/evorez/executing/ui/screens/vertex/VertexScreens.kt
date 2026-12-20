@@ -1081,6 +1081,12 @@ private fun VertexHomeTab(
             }
         }
 
+        if (phase4Actions != null) {
+            item(key = "vertex_smart_productivity_strip") {
+                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
+            }
+        }
+
         item(key = "vertex_home_middle_widgets") {
             VertexWidgetSlot(
                 ctx = widgetCtx,

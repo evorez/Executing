@@ -1,0 +1,201 @@
+package `in`.evorez.executing.domain.engine
+
+import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
+import java.time.LocalDate
+
+data class ResolvedTimetableOccurrence(
+    val entryId: Long,
+    val batchId: Long,
+    val batchName: String,
+    val dateIso: String,
+    val subject: String,
+    val room: String,
+    val instructor: String,
+    val notes: String,
+    val startMinutes: Int,
+    val endMinutes: Int,
+    val reminderEnabled: Boolean,
+    val reminderOffsetMinutes: Int,
+    val isBatchPaused: Boolean,
+    val isEntryPaused: Boolean,
+    val isOverriddenForDate: Boolean,
+    val isSkippedForDate: Boolean
+) {
+    val isActiveForDate: Boolean get() = !isBatchPaused && !isEntryPaused && !isSkippedForDate
+}
+
+data class TimetableSlotConflict(
+    val candidateSubject: String,
+    val dayOfWeek: Int,
+    val startMinutes: Int,
+    val endMinutes: Int,
+    val conflictingTitle: String,
+    val conflictSource: String,
+    val overlapMinutes: Int,
+    val isExactDuplicate: Boolean
+)
+
+/**
+ * Pure, deterministic resolver for semester recurring timetable classes.
+ * Timetable entries never mutate or pollute Habit logs, Execution Score, Streaks, or Top 3 Priorities.
+ */
+object TimetableScheduleResolver {
+
+    fun occurrencesForDate(
+        date: LocalDate,
+        batches: List<TimetableBatchEntity>,
+        entries: List<TimetableEntryEntity>,
+        overrides: List<TimetableOccurrenceOverrideEntity>,
+        includePaused: Boolean = false,
+        includeSkipped: Boolean = false
+    ): List<ResolvedTimetableOccurrence> {
+        val dateIso = date.toString()
+        val dayOfWeek = date.dayOfWeek.value // 1=Mon .. 7=Sun
+        val batchById = batches.associateBy { it.id }
+        val overrideByEntryDate = overrides.associateBy { it.entryId to it.dateIso }
+
+        return entries.asSequence()
+            .filter { entry ->
+                if (entry.isArchived) return@filter false
+                if (entry.dayOfWeek != dayOfWeek) return@filter false
+                val batch = batchById[entry.batchId] ?: return@filter false
+                if (batch.isArchived) return@filter false
+                if (!includePaused && (batch.isPaused || entry.isPaused)) return@filter false
+
+                val effectiveStart = maxDateIso(batch.startDateIso, entry.effectiveFromDateIso)
+                if (effectiveStart != null && dateIso < effectiveStart) return@filter false
+
+                val effectiveEnd = minDateIso(batch.endDateIso, entry.effectiveUntilDateIso)
+                if (effectiveEnd != null && dateIso > effectiveEnd) return@filter false
+                true
+            }
+            .mapNotNull { entry ->
+                val batch = batchById[entry.batchId] ?: return@mapNotNull null
+                val ov = overrideByEntryDate[entry.id to dateIso]
+                val skipped = ov?.isSkipped == true
+                if (!includeSkipped && skipped) return@mapNotNull null
+
+                val startMin = (ov?.overrideStartMinutes ?: entry.startMinutes).coerceIn(0, 1438)
+                val endMin = (ov?.overrideEndMinutes ?: entry.endMinutes).coerceIn(startMin + 5, 1440)
+                ResolvedTimetableOccurrence(
+                    entryId = entry.id,
+                    batchId = batch.id,
+                    batchName = batch.name,
+                    dateIso = dateIso,
+                    subject = ov?.overrideSubject?.takeIf { it.isNotBlank() } ?: entry.subject,
+                    room = ov?.overrideRoom ?: entry.room,
+                    instructor = ov?.overrideInstructor ?: entry.instructor,
+                    notes = entry.notes,
+                    startMinutes = startMin,
+                    endMinutes = endMin,
+                    reminderEnabled = entry.reminderEnabled,
+                    reminderOffsetMinutes = entry.reminderOffsetMinutes,
+                    isBatchPaused = batch.isPaused,
+                    isEntryPaused = entry.isPaused,
+                    isOverriddenForDate = ov != null && !ov.isSkipped,
+                    isSkippedForDate = skipped
+                )
+            }
+            .sortedWith(compareBy<ResolvedTimetableOccurrence> { it.startMinutes }.thenBy { it.endMinutes }.thenBy { it.entryId })
+            .toList()
+    }
+
+    fun detectConflicts(
+        candidates: List<TimetableEntryEntity>,
+        existingEntries: List<TimetableEntryEntity>,
+        existingBatches: List<TimetableBatchEntity>,
+        existingBlocks: List<PlannerBlockEntity> = emptyList(),
+        today: LocalDate = LocalDate.now()
+    ): List<TimetableSlotConflict> {
+        val activeBatchIds = existingBatches.filter { !it.isArchived && !it.isPaused }.map { it.id }.toSet()
+        val activeExisting = existingEntries.filter { !it.isArchived && !it.isPaused && it.batchId in activeBatchIds }
+        val conflicts = mutableListOf<TimetableSlotConflict>()
+
+        // 1. Internal conflicts among candidates themselves
+        for (i in candidates.indices) {
+            val a = candidates[i]
+            for (j in i + 1 until candidates.size) {
+                val b = candidates[j]
+                if (a.dayOfWeek != b.dayOfWeek) continue
+                val overlap = minOf(a.endMinutes, b.endMinutes) - maxOf(a.startMinutes, b.startMinutes)
+                if (overlap > 0) {
+                    val exactDup = a.startMinutes == b.startMinutes &&
+                        a.endMinutes == b.endMinutes &&
+                        a.subject.trim().equals(b.subject.trim(), ignoreCase = true)
+                    conflicts += TimetableSlotConflict(
+                        candidateSubject = a.subject,
+                        dayOfWeek = a.dayOfWeek,
+                        startMinutes = a.startMinutes,
+                        endMinutes = a.endMinutes,
+                        conflictingTitle = b.subject,
+                        conflictSource = "Inside this import",
+                        overlapMinutes = overlap,
+                        isExactDuplicate = exactDup
+                    )
+                }
+            }
+        }
+
+        // 2. Conflicts against already imported active timetable entries
+        for (c in candidates) {
+            for (ex in activeExisting) {
+                if (c.dayOfWeek != ex.dayOfWeek) continue
+                val overlap = minOf(c.endMinutes, ex.endMinutes) - maxOf(c.startMinutes, ex.startMinutes)
+                if (overlap > 0) {
+                    val exactDup = c.startMinutes == ex.startMinutes &&
+                        c.endMinutes == ex.endMinutes &&
+                        c.subject.trim().equals(ex.subject.trim(), ignoreCase = true)
+                    conflicts += TimetableSlotConflict(
+                        candidateSubject = c.subject,
+                        dayOfWeek = c.dayOfWeek,
+                        startMinutes = c.startMinutes,
+                        endMinutes = c.endMinutes,
+                        conflictingTitle = ex.subject,
+                        conflictSource = "Existing timetable",
+                        overlapMinutes = overlap,
+                        isExactDuplicate = exactDup
+                    )
+                }
+            }
+
+            // 3. Conflicts against upcoming 7 days of personal planner blocks
+            for (offset in 0L..6L) {
+                val d = today.plusDays(offset)
+                if (d.dayOfWeek.value != c.dayOfWeek) continue
+                val dIso = d.toString()
+                for (blk in existingBlocks) {
+                    if (blk.dateIso != dIso && (blk.recurrenceMask and (1 shl (c.dayOfWeek - 1))) == 0) continue
+                    val overlap = minOf(c.endMinutes, blk.endMinutes) - maxOf(c.startMinutes, blk.startMinutes)
+                    if (overlap > 0) {
+                        conflicts += TimetableSlotConflict(
+                            candidateSubject = c.subject,
+                            dayOfWeek = c.dayOfWeek,
+                            startMinutes = c.startMinutes,
+                            endMinutes = c.endMinutes,
+                            conflictingTitle = blk.title,
+                            conflictSource = "Personal planner (${dIso})",
+                            overlapMinutes = overlap,
+                            isExactDuplicate = false
+                        )
+                    }
+                }
+            }
+        }
+        return conflicts
+    }
+
+    private fun maxDateIso(a: String?, b: String?): String? {
+        if (a.isNullOrBlank()) return b?.takeIf { it.isNotBlank() }
+        if (b.isNullOrBlank()) return a
+        return if (a >= b) a else b
+    }
+
+    private fun minDateIso(a: String?, b: String?): String? {
+        if (a.isNullOrBlank()) return b?.takeIf { it.isNotBlank() }
+        if (b.isNullOrBlank()) return a
+        return if (a <= b) a else b
+    }
+}

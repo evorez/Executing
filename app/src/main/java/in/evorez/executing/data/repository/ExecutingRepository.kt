@@ -8,6 +8,7 @@ import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.InboxItemEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.MilestoneEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
@@ -17,6 +18,9 @@ import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.data.templates.StarterTemplate
@@ -28,6 +32,7 @@ import `in`.evorez.executing.domain.engine.EntitlementResolver
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.ExecutingClock
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
@@ -44,6 +49,8 @@ import `in`.evorez.executing.domain.engine.SystemExecutingClock
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.InboxItemKind
+import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
@@ -119,6 +126,19 @@ data class SmartPasteUndoOutcome(
     val protectedCount: Int
 )
 
+data class InboxConversionUndoSnapshot(
+    val restoredInboxItems: List<InboxItemEntity> = emptyList(),
+    val createdHabitIds: List<Long> = emptyList(),
+    val createdJournalId: Long? = null,
+    val previousJournalSnapshot: JournalEntryEntity? = null,
+    val updatedPreviousInboxItems: List<InboxItemEntity> = emptyList()
+)
+
+data class TimetableImportOutcome(
+    val batchId: Long,
+    val entryIds: List<Long>
+)
+
 class ExecutingRepository(
     private val db: ExecutingDatabase,
     private val clock: ExecutingClock = SystemExecutingClock,
@@ -137,6 +157,8 @@ class ExecutingRepository(
     private val templateDao = db.customTemplateDao()
     private val reviewDao = db.reviewRecordDao()
     private val rewardDao = db.rewardDao()
+    private val inboxDao = db.inboxDao()
+    private val timetableDao = db.timetableDao()
     private val rewardTransactionMutex = Mutex()
 
     // --- Habits ---
@@ -2129,6 +2151,469 @@ class ExecutingRepository(
                     rewardDao.upsert(rejectedRecord)
                     onClaimConsumed(rewardId)
                     RewardClaimResult.Rejected(rewardId, verificationOutcome.reason)
+                }
+            }
+        }
+    }
+
+    // --- Brain Dump Inbox ---
+
+    fun observeInboxItems(): Flow<List<InboxItemEntity>> = inboxDao.observeAllItems()
+        .map { list -> list.map(fieldProtector::unprotectInboxItem) }
+        .flowOn(Dispatchers.Default)
+
+    fun observeInboxCount(): Flow<Int> = inboxDao.observeCount()
+
+    suspend fun getAllInboxItems(): List<InboxItemEntity> =
+        inboxDao.getAllItems().map(fieldProtector::unprotectInboxItem)
+
+    private suspend fun insertInboxProtected(item: InboxItemEntity): Long {
+        if (!fieldProtector.isEncryptionEnabled) {
+            return inboxDao.insert(item)
+        }
+        return db.withTransaction {
+            val newId = inboxDao.insert(item.copy(content = "", note = ""))
+            inboxDao.update(fieldProtector.protectInboxItem(item.copy(id = newId)))
+            newId
+        }
+    }
+
+    suspend fun saveInboxItem(item: InboxItemEntity): Long {
+        val cleanContent = InboxEngine.sanitizeText(item.content, InboxEngine.MAX_ITEM_CHARS)
+        if (cleanContent.isBlank()) return -1L
+        val cleanNote = InboxEngine.sanitizeText(item.note, InboxEngine.MAX_NOTE_CHARS)
+        val cleanSourceLabel = InboxEngine.sanitizeText(item.sourceLabel, 80)
+        val now = System.currentTimeMillis()
+        val normalized = item.copy(
+            content = cleanContent,
+            note = cleanNote,
+            sourceLabel = cleanSourceLabel,
+            updatedAtMillis = now
+        )
+        return if (normalized.id == 0L) {
+            insertInboxProtected(normalized.copy(createdAtMillis = item.createdAtMillis.takeIf { it > 0L } ?: now))
+        } else {
+            val existingRaw = inboxDao.getItem(normalized.id)
+            inboxDao.update(fieldProtector.protectInboxItem(normalized, existingRaw = existingRaw))
+            normalized.id
+        }
+    }
+
+    suspend fun addInboxItemsBatch(items: List<InboxItemEntity>): List<Long> {
+        if (items.isEmpty()) return emptyList()
+        return db.withTransaction {
+            items.mapNotNull { raw ->
+                val clean = InboxEngine.sanitizeText(raw.content, InboxEngine.MAX_ITEM_CHARS)
+                if (clean.isBlank()) null
+                else insertInboxProtected(raw.copy(id = 0L, content = clean))
+            }
+        }
+    }
+
+    suspend fun toggleInboxPin(itemId: Long) {
+        val raw = inboxDao.getItem(itemId) ?: return
+        inboxDao.update(raw.copy(isPinned = !raw.isPinned, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteInboxItem(itemId: Long): InboxItemEntity? {
+        val existing = inboxDao.getItem(itemId)?.let(fieldProtector::unprotectInboxItem) ?: return null
+        inboxDao.deleteById(itemId)
+        return existing
+    }
+
+    suspend fun deleteInboxItems(itemIds: List<Long>): List<InboxItemEntity> {
+        if (itemIds.isEmpty()) return emptyList()
+        return db.withTransaction {
+            val snapshots = itemIds.distinct().mapNotNull { id ->
+                inboxDao.getItem(id)?.let(fieldProtector::unprotectInboxItem)
+            }
+            if (snapshots.isNotEmpty()) {
+                inboxDao.deleteByIds(snapshots.map { it.id })
+            }
+            snapshots
+        }
+    }
+
+    suspend fun restoreInboxItems(items: List<InboxItemEntity>) {
+        if (items.isEmpty()) return
+        db.withTransaction {
+            items.forEach { item ->
+                if (fieldProtector.isEncryptionEnabled) {
+                    val insertedId = inboxDao.insert(item.copy(content = "", note = ""))
+                    inboxDao.update(fieldProtector.protectInboxItem(item.copy(id = insertedId)))
+                } else {
+                    inboxDao.insert(item)
+                }
+            }
+        }
+    }
+
+    suspend fun bulkSetInboxKind(itemIds: List<Long>, kind: InboxItemKind): List<InboxItemEntity> {
+        if (itemIds.isEmpty()) return emptyList()
+        return db.withTransaction {
+            val previous = mutableListOf<InboxItemEntity>()
+            val now = System.currentTimeMillis()
+            itemIds.distinct().forEach { id ->
+                val raw = inboxDao.getItem(id) ?: return@forEach
+                val unprotected = fieldProtector.unprotectInboxItem(raw)
+                previous += unprotected
+                inboxDao.update(
+                    fieldProtector.protectInboxItem(
+                        unprotected.copy(itemKind = kind, updatedAtMillis = now),
+                        existingRaw = raw
+                    )
+                )
+            }
+            previous
+        }
+    }
+
+    suspend fun convertInboxItemsToTasks(
+        items: List<InboxItemEntity>,
+        targetDateIso: String,
+        category: String = "Planning",
+        isTopThree: Boolean = false,
+        removeInboxSource: Boolean = true
+    ): InboxConversionUndoSnapshot {
+        if (items.isEmpty()) return InboxConversionUndoSnapshot()
+        return db.withTransaction {
+            val baseOrder = habitDao.getActiveHabits().size
+            val createdIds = mutableListOf<Long>()
+            val removedSnapshots = mutableListOf<InboxItemEntity>()
+            items.forEachIndexed { idx, item ->
+                val title = InboxEngine.sanitizeText(item.content.lines().firstOrNull().orEmpty(), 240)
+                    .ifBlank { InboxEngine.sanitizeText(item.content, 240) }
+                if (title.isBlank()) return@forEachIndexed
+                val extraNotes = buildString {
+                    val tail = item.content.lines().drop(1).joinToString("\n").trim()
+                    if (tail.isNotEmpty()) append(tail)
+                    if (item.note.isNotBlank()) {
+                        if (isNotEmpty()) append("\n")
+                        append(item.note.trim())
+                    }
+                }
+                val newHabitId = insertHabitProtected(
+                    HabitEntity(
+                        name = title,
+                        description = extraNotes,
+                        category = category.ifBlank { "Planning" },
+                        iconKey = "check",
+                        colorKey = "ACCENT",
+                        type = HabitType.BOOLEAN,
+                        scheduleType = ScheduleType.ONCE,
+                        startDateIso = targetDateIso,
+                        isTopThree = isTopThree,
+                        notes = extraNotes,
+                        sortOrder = baseOrder + idx
+                    )
+                )
+                createdIds += newHabitId
+                if (removeInboxSource && item.id > 0L) {
+                    val live = inboxDao.getItem(item.id)?.let(fieldProtector::unprotectInboxItem)
+                    if (live != null) {
+                        removedSnapshots += live
+                        inboxDao.deleteById(live.id)
+                    }
+                }
+            }
+            InboxConversionUndoSnapshot(
+                restoredInboxItems = removedSnapshots,
+                createdHabitIds = createdIds
+            )
+        }
+    }
+
+    suspend fun convertInboxItemToHabit(
+        item: InboxItemEntity,
+        scheduleType: ScheduleType = ScheduleType.DAILY,
+        scheduleDaysMask: Int = 0b1111111,
+        category: String = "Discipline",
+        removeInboxSource: Boolean = true
+    ): InboxConversionUndoSnapshot {
+        val title = InboxEngine.sanitizeText(item.content.lines().firstOrNull().orEmpty(), 200)
+            .ifBlank { InboxEngine.sanitizeText(item.content, 200) }
+        if (title.isBlank()) return InboxConversionUndoSnapshot()
+        return db.withTransaction {
+            val baseOrder = habitDao.getActiveHabits().size
+            val todayIso = clock.today().toString()
+            val extraNotes = buildString {
+                val tail = item.content.lines().drop(1).joinToString("\n").trim()
+                if (tail.isNotEmpty()) append(tail)
+                if (item.note.isNotBlank()) {
+                    if (isNotEmpty()) append("\n")
+                    append(item.note.trim())
+                }
+            }
+            // Habits converted from Inbox NEVER invent artificial completions
+            val createdId = insertHabitProtected(
+                HabitEntity(
+                    name = title,
+                    description = extraNotes,
+                    category = category.ifBlank { "Discipline" },
+                    iconKey = "check",
+                    colorKey = "ACCENT",
+                    type = HabitType.BOOLEAN,
+                    scheduleType = scheduleType,
+                    scheduleDaysMask = scheduleDaysMask,
+                    startDateIso = todayIso,
+                    notes = extraNotes,
+                    sortOrder = baseOrder
+                )
+            )
+            val removed = if (removeInboxSource && item.id > 0L) {
+                inboxDao.getItem(item.id)?.let(fieldProtector::unprotectInboxItem)?.also {
+                    inboxDao.deleteById(it.id)
+                }
+            } else null
+            InboxConversionUndoSnapshot(
+                restoredInboxItems = listOfNotNull(removed),
+                createdHabitIds = listOf(createdId)
+            )
+        }
+    }
+
+    suspend fun convertInboxItemsToJournal(
+        items: List<InboxItemEntity>,
+        dateIso: String = clock.today().toString(),
+        removeInboxSource: Boolean = true
+    ): InboxConversionUndoSnapshot {
+        if (items.isEmpty()) return InboxConversionUndoSnapshot()
+        return db.withTransaction {
+            val now = System.currentTimeMillis()
+            val combinedText = items.joinToString("\n\n") { item ->
+                buildString {
+                    append(item.content.trim())
+                    if (item.note.isNotBlank()) append("\n${item.note.trim()}")
+                }
+            }.trim()
+            if (combinedText.isBlank()) return@withTransaction InboxConversionUndoSnapshot()
+
+            // Create a dedicated new journal entry for the day so existing journal entries are NEVER silently overwritten
+            val firstLine = items.first().content.lines().firstOrNull().orEmpty().trim()
+            val title = if (items.size == 1 && firstLine.length <= 64) firstLine else "Captured Thoughts"
+            val entryId = insertJournalProtected(
+                JournalEntryEntity(
+                    dateIso = dateIso,
+                    title = title,
+                    content = combinedText,
+                    style = JournalStyle.PERSONAL_THOUGHTS,
+                    tagsCsv = "inbox",
+                    isDailyDebrief = false,
+                    createdAtMillis = now,
+                    updatedAtMillis = now
+                )
+            )
+            val removed = if (removeInboxSource) {
+                items.mapNotNull { item ->
+                    if (item.id > 0L) {
+                        inboxDao.getItem(item.id)?.let(fieldProtector::unprotectInboxItem)?.also {
+                            inboxDao.deleteById(it.id)
+                        }
+                    } else null
+                }
+            } else emptyList()
+            InboxConversionUndoSnapshot(
+                restoredInboxItems = removed,
+                createdJournalId = entryId
+            )
+        }
+    }
+
+    suspend fun undoInboxConversion(snapshot: InboxConversionUndoSnapshot) {
+        db.withTransaction {
+            snapshot.createdHabitIds.forEach { habitId ->
+                habitDao.deleteById(habitId)
+            }
+            snapshot.createdJournalId?.let { jId ->
+                journalDao.delete(jId)
+            }
+            snapshot.previousJournalSnapshot?.let { prevJ ->
+                journalDao.upsert(fieldProtector.protectJournalEntry(prevJ))
+            }
+            snapshot.updatedPreviousInboxItems.forEach { prevItem ->
+                val raw = inboxDao.getItem(prevItem.id)
+                inboxDao.update(fieldProtector.protectInboxItem(prevItem, existingRaw = raw))
+            }
+            snapshot.restoredInboxItems.forEach { item ->
+                if (fieldProtector.isEncryptionEnabled) {
+                    val insertedId = inboxDao.insert(item.copy(content = "", note = ""))
+                    inboxDao.update(fieldProtector.protectInboxItem(item.copy(id = insertedId)))
+                } else {
+                    inboxDao.insert(item)
+                }
+            }
+        }
+    }
+
+    // --- Student Timetable (Isolated from Habit Stats / Scores / Ranks) ---
+
+    fun observeTimetableBatches(): Flow<List<TimetableBatchEntity>> = timetableDao.observeBatches()
+        .map { list -> list.map(fieldProtector::unprotectTimetableBatch) }
+        .flowOn(Dispatchers.Default)
+
+    fun observeTimetableEntries(): Flow<List<TimetableEntryEntity>> = timetableDao.observeAllEntries()
+        .map { list -> list.map(fieldProtector::unprotectTimetableEntry) }
+        .flowOn(Dispatchers.Default)
+
+    fun observeTimetableOverrides(): Flow<List<TimetableOccurrenceOverrideEntity>> = timetableDao.observeAllOverrides()
+        .map { list -> list.map(fieldProtector::unprotectTimetableOverride) }
+        .flowOn(Dispatchers.Default)
+
+    suspend fun importTimetableBatch(
+        batch: TimetableBatchEntity,
+        entries: List<TimetableEntryEntity>
+    ): TimetableImportOutcome {
+        return db.withTransaction {
+            val batchId = if (fieldProtector.isEncryptionEnabled) {
+                val id = timetableDao.insertBatch(batch.copy(id = 0L, name = ""))
+                timetableDao.updateBatch(fieldProtector.protectTimetableBatch(batch.copy(id = id)))
+                id
+            } else {
+                timetableDao.insertBatch(batch.copy(id = 0L))
+            }
+            val entryIds = entries.mapNotNull { entry ->
+                if (entry.subject.isBlank() || entry.endMinutes <= entry.startMinutes) return@mapNotNull null
+                val scoped = entry.copy(id = 0L, batchId = batchId)
+                if (fieldProtector.isEncryptionEnabled) {
+                    val eid = timetableDao.insertEntry(scoped.copy(subject = "", room = "", instructor = "", notes = ""))
+                    timetableDao.updateEntry(fieldProtector.protectTimetableEntry(scoped.copy(id = eid)))
+                    eid
+                } else {
+                    timetableDao.insertEntry(scoped)
+                }
+            }
+            TimetableImportOutcome(batchId = batchId, entryIds = entryIds)
+        }
+    }
+
+    suspend fun setTimetableBatchPaused(batchId: Long, paused: Boolean) {
+        val existing = timetableDao.getBatch(batchId) ?: return
+        timetableDao.updateBatch(existing.copy(isPaused = paused, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun setTimetableBatchArchived(batchId: Long, archived: Boolean) {
+        val existing = timetableDao.getBatch(batchId) ?: return
+        timetableDao.updateBatch(existing.copy(isArchived = archived, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteTimetableBatch(batchId: Long) {
+        timetableDao.deleteBatch(batchId)
+    }
+
+    suspend fun setTimetableEntryPaused(entryId: Long, paused: Boolean) {
+        val existing = timetableDao.getEntry(entryId) ?: return
+        timetableDao.updateEntry(existing.copy(isPaused = paused, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun skipTimetableOccurrenceForDate(entryId: Long, dateIso: String) {
+        val existing = timetableDao.getOverride(entryId, dateIso)
+        val now = System.currentTimeMillis()
+        val ov = (existing?.let(fieldProtector::unprotectTimetableOverride)
+            ?: TimetableOccurrenceOverrideEntity(entryId = entryId, dateIso = dateIso))
+            .copy(isSkipped = true, updatedAtMillis = now)
+        timetableDao.upsertOverride(fieldProtector.protectTimetableOverride(ov, existingRaw = existing))
+    }
+
+    suspend fun unskipTimetableOccurrenceForDate(entryId: Long, dateIso: String) {
+        val existing = timetableDao.getOverride(entryId, dateIso) ?: return
+        val unp = fieldProtector.unprotectTimetableOverride(existing)
+        if (unp.overrideSubject == null && unp.overrideRoom == null && unp.overrideInstructor == null &&
+            unp.overrideStartMinutes == null && unp.overrideEndMinutes == null
+        ) {
+            timetableDao.deleteOverride(entryId, dateIso)
+        } else {
+            timetableDao.upsertOverride(
+                fieldProtector.protectTimetableOverride(
+                    unp.copy(isSkipped = false, updatedAtMillis = System.currentTimeMillis()),
+                    existingRaw = existing
+                )
+            )
+        }
+    }
+
+    suspend fun editTimetableSingleOccurrence(
+        entryId: Long,
+        dateIso: String,
+        subject: String,
+        room: String,
+        instructor: String,
+        startMinutes: Int,
+        endMinutes: Int
+    ) {
+        val safeStart = startMinutes.coerceIn(0, 1438)
+        val safeEnd = endMinutes.coerceIn(safeStart + 5, 1440)
+        val existing = timetableDao.getOverride(entryId, dateIso)
+        val ov = TimetableOccurrenceOverrideEntity(
+            id = existing?.id ?: 0L,
+            entryId = entryId,
+            dateIso = dateIso,
+            isSkipped = false,
+            overrideSubject = subject.trim(),
+            overrideRoom = room.trim(),
+            overrideInstructor = instructor.trim(),
+            overrideStartMinutes = safeStart,
+            overrideEndMinutes = safeEnd,
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        timetableDao.upsertOverride(fieldProtector.protectTimetableOverride(ov, existingRaw = existing))
+    }
+
+    suspend fun editTimetableFutureOccurrences(
+        entryId: Long,
+        fromDateIso: String,
+        subject: String,
+        room: String,
+        instructor: String,
+        startMinutes: Int,
+        endMinutes: Int,
+        reminderEnabled: Boolean,
+        reminderOffsetMinutes: Int
+    ) {
+        val raw = timetableDao.getEntry(entryId) ?: return
+        val existing = fieldProtector.unprotectTimetableEntry(raw)
+        val safeStart = startMinutes.coerceIn(0, 1438)
+        val safeEnd = endMinutes.coerceIn(safeStart + 5, 1440)
+        val now = System.currentTimeMillis()
+
+        db.withTransaction {
+            if (fromDateIso <= existing.effectiveFromDateIso) {
+                val updated = existing.copy(
+                    subject = subject.trim(),
+                    room = room.trim(),
+                    instructor = instructor.trim(),
+                    startMinutes = safeStart,
+                    endMinutes = safeEnd,
+                    reminderEnabled = reminderEnabled,
+                    reminderOffsetMinutes = reminderOffsetMinutes.coerceIn(0, 120),
+                    updatedAtMillis = now
+                )
+                timetableDao.updateEntry(fieldProtector.protectTimetableEntry(updated, existingRaw = raw))
+            } else {
+                val yesterdayIso = runCatching { LocalDate.parse(fromDateIso).minusDays(1).toString() }.getOrDefault(existing.effectiveFromDateIso)
+                timetableDao.updateEntry(
+                    raw.copy(
+                        effectiveUntilDateIso = yesterdayIso,
+                        updatedAtMillis = now
+                    )
+                )
+                val replacement = existing.copy(
+                    id = 0L,
+                    subject = subject.trim(),
+                    room = room.trim(),
+                    instructor = instructor.trim(),
+                    startMinutes = safeStart,
+                    endMinutes = safeEnd,
+                    effectiveFromDateIso = fromDateIso,
+                    reminderEnabled = reminderEnabled,
+                    reminderOffsetMinutes = reminderOffsetMinutes.coerceIn(0, 120),
+                    createdAtMillis = now,
+                    updatedAtMillis = now
+                )
+                if (fieldProtector.isEncryptionEnabled) {
+                    val newId = timetableDao.insertEntry(replacement.copy(subject = "", room = "", instructor = "", notes = ""))
+                    timetableDao.updateEntry(fieldProtector.protectTimetableEntry(replacement.copy(id = newId)))
+                } else {
+                    timetableDao.insertEntry(replacement)
                 }
             }
         }

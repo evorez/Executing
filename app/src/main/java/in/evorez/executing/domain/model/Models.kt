@@ -362,3 +362,47 @@ object MoodEmojis {
         else -> "Very low"
     }
 }
+
+@Serializable
+enum class InboxSourceType(val label: String) {
+    MANUAL("Typed"),
+    SHARE("Shared"),
+    QUICK_TILE("Quick Tile"),
+    WIDGET("Widget"),
+    SMART_PASTE("Smart Paste"),
+    SHORTCUT("Shortcut")
+}
+
+@Serializable
+enum class InboxItemKind(val label: String) {
+    THOUGHT("Thought"),
+    TASK_DRAFT("Task Draft"),
+    READ_LATER("Read Later"),
+    LINK("Link")
+}
+
+@Serializable
+enum class QuickCaptureDestination(val label: String) {
+    INBOX("Inbox"),
+    TASK("Task"),
+    JOURNAL("Journal"),
+    READ_LATER("Read Later")
+}
+
+@Serializable
+enum class ShareDefaultDestination(val label: String) {
+    ASK("Always Ask"),
+    INBOX("Save to Inbox"),
+    TASK("Create Task"),
+    JOURNAL("Save to Journal"),
+    READ_LATER("Read Later")
+}
+
+@Serializable
+enum class TimetableInputSource(val label: String) {
+    IMAGE_GALLERY("Photo / Screenshot"),
+    IMAGE_CAMERA("Camera"),
+    TEXT_PASTE("Pasted Schedule"),
+    MANUAL("Manual Grid")
+}
+

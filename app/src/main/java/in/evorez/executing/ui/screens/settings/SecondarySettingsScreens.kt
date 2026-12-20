@@ -184,6 +184,28 @@ fun NotificationsSettingsScreen(
                     SettingsSwitchRow("Weekly Review (${fmtTime(settings.weeklyReviewTimeMinutes)})", settings.weeklyReviewReminderEnabled) { v ->
                         onUpdateSettings { it.copy(weeklyReviewReminderEnabled = v) }
                     }
+                    ExecutingHairlineDivider()
+                    val eveningMin = settings.eveningInboxReviewHour * 60 + settings.eveningInboxReviewMinute
+                    SettingsSwitchRow("Evening Inbox Review (${fmtTime(eveningMin)})", settings.eveningInboxReviewEnabled) { v ->
+                        onUpdateSettings { it.copy(eveningInboxReviewEnabled = v) }
+                    }
+                    if (settings.eveningInboxReviewEnabled) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                val nextMin = (eveningMin + 30) % 1440
+                                onUpdateSettings {
+                                    it.copy(
+                                        eveningInboxReviewHour = nextMin / 60,
+                                        eveningInboxReviewMinute = nextMin % 60
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                        ) {
+                            Text("Inbox Review Time: ${fmtTime(eveningMin)}", color = colors.textPrimary)
+                        }
+                    }
                 }
             }
 

@@ -246,5 +246,99 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `inbox_items` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `content` TEXT NOT NULL,
+                    `note` TEXT NOT NULL,
+                    `sourceType` TEXT NOT NULL,
+                    `sourceLabel` TEXT NOT NULL,
+                    `itemKind` TEXT NOT NULL,
+                    `isPinned` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_inbox_items_isPinned` ON `inbox_items` (`isPinned`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_inbox_items_itemKind` ON `inbox_items` (`itemKind`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_inbox_items_createdAtMillis` ON `inbox_items` (`createdAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `timetable_batches` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `semesterLabel` TEXT NOT NULL,
+                    `sourceType` TEXT NOT NULL,
+                    `startDateIso` TEXT NOT NULL,
+                    `endDateIso` TEXT,
+                    `isPaused` INTEGER NOT NULL,
+                    `isArchived` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_timetable_batches_isArchived` ON `timetable_batches` (`isArchived`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_timetable_batches_isPaused` ON `timetable_batches` (`isPaused`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_timetable_batches_createdAtMillis` ON `timetable_batches` (`createdAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `timetable_entries` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `batchId` INTEGER NOT NULL,
+                    `subject` TEXT NOT NULL,
+                    `room` TEXT NOT NULL,
+                    `instructor` TEXT NOT NULL,
+                    `notes` TEXT NOT NULL,
+                    `dayOfWeek` INTEGER NOT NULL,
+                    `startMinutes` INTEGER NOT NULL,
+                    `endMinutes` INTEGER NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `effectiveFromDateIso` TEXT NOT NULL,
+                    `effectiveUntilDateIso` TEXT,
+                    `reminderEnabled` INTEGER NOT NULL,
+                    `reminderOffsetMinutes` INTEGER NOT NULL,
+                    `isPaused` INTEGER NOT NULL,
+                    `isArchived` INTEGER NOT NULL,
+                    `confidenceScore` REAL NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    FOREIGN KEY(`batchId`) REFERENCES `timetable_batches`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_timetable_entries_batchId` ON `timetable_entries` (`batchId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_timetable_entries_dayOfWeek` ON `timetable_entries` (`dayOfWeek`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_timetable_entries_startMinutes` ON `timetable_entries` (`startMinutes`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_timetable_entries_isArchived` ON `timetable_entries` (`isArchived`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `timetable_occurrence_overrides` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `entryId` INTEGER NOT NULL,
+                    `dateIso` TEXT NOT NULL,
+                    `isSkipped` INTEGER NOT NULL,
+                    `overrideSubject` TEXT,
+                    `overrideRoom` TEXT,
+                    `overrideInstructor` TEXT,
+                    `overrideStartMinutes` INTEGER,
+                    `overrideEndMinutes` INTEGER,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    FOREIGN KEY(`entryId`) REFERENCES `timetable_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_timetable_occurrence_overrides_entryId_dateIso` ON `timetable_occurrence_overrides` (`entryId`, `dateIso`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_timetable_occurrence_overrides_dateIso` ON `timetable_occurrence_overrides` (`dateIso`)")
+        }
+    }
+
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }

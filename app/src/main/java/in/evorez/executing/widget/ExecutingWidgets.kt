@@ -114,6 +114,7 @@ object WidgetRefresher {
         DailyProgressWidgetReceiver::class.java,
         TopPrioritiesWidgetReceiver::class.java,
         QuickFocusWidgetReceiver::class.java,
+        QuickInboxWidgetReceiver::class.java,
         AuraGalleryWidgetReceiver::class.java,
         MochiGalleryWidgetReceiver::class.java,
         VertexGalleryWidgetReceiver::class.java,
@@ -127,6 +128,7 @@ object WidgetRefresher {
         DailyProgressWidgetReceiver::class.java.name -> DailyProgressWidget()
         TopPrioritiesWidgetReceiver::class.java.name -> TopPrioritiesWidget()
         QuickFocusWidgetReceiver::class.java.name -> QuickFocusWidget()
+        QuickInboxWidgetReceiver::class.java.name -> QuickInboxWidget()
         AuraGalleryWidgetReceiver::class.java.name -> AuraGalleryWidget()
         MochiGalleryWidgetReceiver::class.java.name -> MochiGalleryWidget()
         VertexGalleryWidgetReceiver::class.java.name -> VertexGalleryWidget()
@@ -2931,3 +2933,93 @@ class QuickFocusWidget : ThemedGalleryGlanceWidget(
 )
 
 class QuickFocusWidgetReceiver : BaseGalleryWidgetReceiver(QuickFocusWidget())
+
+class QuickInboxWidget : GlanceAppWidget() {
+
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        setOf(
+            DpSize(110.dp, 56.dp),
+            DpSize(220.dp, 56.dp),
+            DpSize(220.dp, 110.dp)
+        )
+    )
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val prefs = PreferencesRepository(context).getSnapshot()
+        val config = LauncherWidgetConfig.defaultFor(
+            kind = UniversalWidgetKind.CLASSIC_QUICK_ACTIONS,
+            themeKey = LauncherWidgetBindingStore.THEME_FOLLOW_APP
+        )
+        val edition = prefs.appEdition
+        val isDark = LauncherWidgetVisualRenderer.resolveDarkMode(context, config, prefs)
+        val palette = LauncherWidgetVisualRenderer.resolvePalette(edition, isDark, config, prefs)
+        val hideDetails = prefs.hideNotificationContent || prefs.appLockEnabled
+        val items = runCatching {
+            ExecutingDatabase.getInstance(context).inboxDao().getAllItems()
+                .map(SelectiveFieldProtector()::unprotectInboxItem)
+        }.getOrDefault(emptyList())
+        val count = items.size
+        val latest = items.firstOrNull { it.isPinned } ?: items.firstOrNull()
+
+        provideContent {
+            val captureIntent = deepLinkIntent(context, "quick_capture")
+            val inboxIntent = deepLinkIntent(context, "inbox")
+            val isWide = LocalSize.current.width >= 190.dp
+            Column(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .background(ColorProvider(palette.surfaceColor))
+                    .cornerRadius(palette.innerRadiusDp.dp)
+                    .padding(11.dp)
+                    .clickable(actionStartActivity(captureIntent)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (hideDetails) "Inbox" else "Inbox ($count)",
+                        style = TextStyle(
+                            color = ColorProvider(palette.textPrimary),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = GlanceModifier.defaultWeight(),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "+ Capture",
+                        style = TextStyle(
+                            color = ColorProvider(palette.accentColor),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
+                }
+                if (isWide) {
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    val previewText = when {
+                        hideDetails -> "Privacy active · Tap to capture"
+                        latest != null -> latest.content
+                        else -> "Tap to dump a thought or task"
+                    }
+                    Text(
+                        text = previewText,
+                        style = TextStyle(
+                            color = ColorProvider(palette.textSecondary),
+                            fontSize = 11.sp
+                        ),
+                        maxLines = 1,
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .clickable(actionStartActivity(inboxIntent))
+                    )
+                }
+            }
+        }
+    }
+}
+
+class QuickInboxWidgetReceiver : BaseGalleryWidgetReceiver(QuickInboxWidget())

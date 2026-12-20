@@ -545,3 +545,152 @@ interface RewardDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(rewards: List<RewardRecordEntity>)
 }
+
+@Dao
+interface InboxDao {
+    @Query("SELECT * FROM inbox_items ORDER BY isPinned DESC, createdAtMillis DESC, id DESC")
+    fun observeAllItems(): Flow<List<InboxItemEntity>>
+
+    @Query("SELECT COUNT(*) FROM inbox_items")
+    fun observeCount(): Flow<Int>
+
+    @Query("SELECT * FROM inbox_items ORDER BY isPinned DESC, createdAtMillis DESC, id DESC")
+    suspend fun getAllItems(): List<InboxItemEntity>
+
+    @Query("SELECT * FROM inbox_items WHERE id = :id LIMIT 1")
+    suspend fun getItem(id: Long): InboxItemEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(item: InboxItemEntity): Long
+
+    @Transaction
+    suspend fun insert(item: InboxItemEntity): Long {
+        if (item.id > 0L && getItem(item.id) != null) {
+            update(item)
+            return item.id
+        }
+        val inserted = insertIgnore(item)
+        if (inserted != -1L) return inserted
+        update(item)
+        return item.id
+    }
+
+    @Transaction
+    suspend fun insertAll(items: List<InboxItemEntity>): List<Long> = items.map { insert(it) }
+
+    @Update
+    suspend fun update(item: InboxItemEntity)
+
+    @Query("DELETE FROM inbox_items WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM inbox_items WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+}
+
+@Dao
+interface TimetableDao {
+    @Query("SELECT * FROM timetable_batches ORDER BY isArchived ASC, createdAtMillis DESC, id DESC")
+    fun observeBatches(): Flow<List<TimetableBatchEntity>>
+
+    @Query("SELECT * FROM timetable_batches ORDER BY createdAtMillis DESC, id DESC")
+    suspend fun getAllBatches(): List<TimetableBatchEntity>
+
+    @Query("SELECT * FROM timetable_batches WHERE id = :id LIMIT 1")
+    suspend fun getBatch(id: Long): TimetableBatchEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBatchIgnore(batch: TimetableBatchEntity): Long
+
+    @Transaction
+    suspend fun insertBatch(batch: TimetableBatchEntity): Long {
+        if (batch.id > 0L && getBatch(batch.id) != null) {
+            updateBatch(batch)
+            return batch.id
+        }
+        val inserted = insertBatchIgnore(batch)
+        if (inserted != -1L) return inserted
+        updateBatch(batch)
+        return batch.id
+    }
+
+    @Update
+    suspend fun updateBatch(batch: TimetableBatchEntity)
+
+    @Query("DELETE FROM timetable_batches WHERE id = :batchId")
+    suspend fun deleteBatch(batchId: Long)
+
+    @Query("SELECT * FROM timetable_entries ORDER BY dayOfWeek ASC, startMinutes ASC, id ASC")
+    fun observeAllEntries(): Flow<List<TimetableEntryEntity>>
+
+    @Query("SELECT * FROM timetable_entries WHERE batchId = :batchId ORDER BY dayOfWeek ASC, startMinutes ASC, id ASC")
+    suspend fun getEntriesForBatch(batchId: Long): List<TimetableEntryEntity>
+
+    @Query("SELECT * FROM timetable_entries ORDER BY dayOfWeek ASC, startMinutes ASC, id ASC")
+    suspend fun getAllEntries(): List<TimetableEntryEntity>
+
+    @Query("SELECT * FROM timetable_entries WHERE id = :id LIMIT 1")
+    suspend fun getEntry(id: Long): TimetableEntryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEntryIgnore(entry: TimetableEntryEntity): Long
+
+    @Transaction
+    suspend fun insertEntry(entry: TimetableEntryEntity): Long {
+        if (entry.id > 0L && getEntry(entry.id) != null) {
+            updateEntry(entry)
+            return entry.id
+        }
+        val inserted = insertEntryIgnore(entry)
+        if (inserted != -1L) return inserted
+        updateEntry(entry)
+        return entry.id
+    }
+
+    @Transaction
+    suspend fun insertAllEntries(entries: List<TimetableEntryEntity>): List<Long> =
+        entries.map { insertEntry(it) }
+
+    @Update
+    suspend fun updateEntry(entry: TimetableEntryEntity)
+
+    @Query("DELETE FROM timetable_entries WHERE id = :entryId")
+    suspend fun deleteEntry(entryId: Long)
+
+    @Query("SELECT * FROM timetable_occurrence_overrides ORDER BY dateIso ASC, id ASC")
+    fun observeAllOverrides(): Flow<List<TimetableOccurrenceOverrideEntity>>
+
+    @Query("SELECT * FROM timetable_occurrence_overrides ORDER BY dateIso ASC, id ASC")
+    suspend fun getAllOverrides(): List<TimetableOccurrenceOverrideEntity>
+
+    @Query("SELECT * FROM timetable_occurrence_overrides WHERE entryId = :entryId AND dateIso = :dateIso LIMIT 1")
+    suspend fun getOverride(entryId: Long, dateIso: String): TimetableOccurrenceOverrideEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertOverrideIgnore(ov: TimetableOccurrenceOverrideEntity): Long
+
+    @Update
+    suspend fun updateOverride(ov: TimetableOccurrenceOverrideEntity)
+
+    @Transaction
+    suspend fun upsertOverride(ov: TimetableOccurrenceOverrideEntity): Long {
+        val existing = getOverride(ov.entryId, ov.dateIso)
+        return if (existing != null) {
+            updateOverride(ov.copy(id = existing.id))
+            existing.id
+        } else {
+            val inserted = insertOverrideIgnore(ov)
+            if (inserted != -1L) inserted else {
+                val fallback = getOverride(ov.entryId, ov.dateIso)
+                if (fallback != null) {
+                    updateOverride(ov.copy(id = fallback.id))
+                    fallback.id
+                } else -1L
+            }
+        }
+    }
+
+    @Query("DELETE FROM timetable_occurrence_overrides WHERE entryId = :entryId AND dateIso = :dateIso")
+    suspend fun deleteOverride(entryId: Long, dateIso: String)
+}
+

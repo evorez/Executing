@@ -112,6 +112,7 @@ import java.time.LocalDate
 
 enum class SmartPasteImportAction(val label: String) {
     ADD_AS_TASKS("Add as Tasks"),
+    SAVE_TO_INBOX("Save to Brain Dump Inbox"),
     SAVE_AS_TEMPLATE("Save as Reusable Template"),
     SAVE_TEMPLATE_AND_ADD("Save Template & Add Tasks")
 }
@@ -162,6 +163,7 @@ fun SmartPasteSheet(
     initialDraft: SmartPasteDraft? = null,
     onDraftChanged: (SmartPasteDraft?) -> Unit = {},
     onDismiss: () -> Unit,
+    onSaveToInbox: ((titles: List<String>, onDone: (Boolean, String?) -> Unit) -> Unit)? = null,
     onSubmit: (
         titles: List<String>,
         bulkSettings: SmartPasteBulkSettings,
@@ -408,8 +410,11 @@ fun SmartPasteSheet(
         habitsTop + standaloneTasksTop
     }
     val remainingTopThreeSlots = (3 - existingTopThreeOnDate).coerceAtLeast(0)
-    val needsTasks = importAction != SmartPasteImportAction.SAVE_AS_TEMPLATE
-    val needsTemplate = importAction != SmartPasteImportAction.ADD_AS_TASKS
+    val needsTasks = importAction == SmartPasteImportAction.ADD_AS_TASKS ||
+        importAction == SmartPasteImportAction.SAVE_TEMPLATE_AND_ADD
+    val needsTemplate = importAction == SmartPasteImportAction.SAVE_AS_TEMPLATE ||
+        importAction == SmartPasteImportAction.SAVE_TEMPLATE_AND_ADD
+    val isInboxAction = importAction == SmartPasteImportAction.SAVE_TO_INBOX
     val exceedsTaskLimit = needsTasks && remainingSlots != null && selectedCount > remainingSlots
     val exceedsTopThreeLimit = needsTasks && bulkIsTopThree && selectedCount > remainingTopThreeSlots
     val canSubmit = !isSubmitting &&
@@ -1467,7 +1472,9 @@ fun SmartPasteSheet(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    SmartPasteImportAction.entries.forEach { action ->
+                                    SmartPasteImportAction.entries.filter {
+                                        it != SmartPasteImportAction.SAVE_TO_INBOX || onSaveToInbox != null
+                                    }.forEach { action ->
                                         SmartPasteChip(
                                             label = action.label,
                                             selected = importAction == action,
@@ -1543,6 +1550,8 @@ fun SmartPasteSheet(
                 val ctaLabel = when (importAction) {
                     SmartPasteImportAction.ADD_AS_TASKS ->
                         if (selectedCount == 1) "Add 1 Task" else "Add $selectedCount Tasks"
+                    SmartPasteImportAction.SAVE_TO_INBOX ->
+                        if (selectedCount == 1) "Save 1 to Inbox" else "Save $selectedCount to Inbox"
                     SmartPasteImportAction.SAVE_AS_TEMPLATE ->
                         if (selectedCount == 1) "Save Template (1 Task)" else "Save Template ($selectedCount Tasks)"
                     SmartPasteImportAction.SAVE_TEMPLATE_AND_ADD ->
@@ -1554,6 +1563,21 @@ fun SmartPasteSheet(
                         haptics.buttonPress()
                         isSubmitting = true
                         errorBanner = null
+                        if (isInboxAction && onSaveToInbox != null) {
+                            onSaveToInbox(selectedVisibleItems.map { it.title }) { ok, err ->
+                                isSubmitting = false
+                                if (ok) {
+                                    clearedOrSubmitted = true
+                                    previewJob?.cancel()
+                                    parseGeneration.incrementAndGet()
+                                    onDraftChanged(null)
+                                    onDismiss()
+                                } else {
+                                    errorBanner = err ?: "Unable to save to Inbox"
+                                }
+                            }
+                            return@Button
+                        }
                         val bulk = SmartPasteBulkSettings(
                             category = bulkCategory,
                             scheduleType = bulkSchedule,

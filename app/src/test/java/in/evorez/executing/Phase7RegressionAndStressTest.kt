@@ -312,9 +312,9 @@ class Phase7RegressionAndStressTest {
     }
 
     @Test
-    fun `room migrations list covers v1 through v4 cleanly`() {
+    fun `room migrations list covers v1 through v5 cleanly`() {
         val versions = DatabaseMigrations.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertThat(versions).containsExactly(1 to 2, 2 to 3, 3 to 4).inOrder()
+        assertThat(versions).containsExactly(1 to 2, 2 to 3, 3 to 4, 4 to 5).inOrder()
     }
 
     @Test

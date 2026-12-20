@@ -924,6 +924,12 @@ fun HomeScreen(
                 }
             }
 
+            if (phase4Actions != null) {
+                item(key = "smart_productivity_strip") {
+                    `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
+                }
+            }
+
             if (topPriorityItems.isNotEmpty()) {
                 item(key = "top_3_section") {
                     ExecutingCard {
