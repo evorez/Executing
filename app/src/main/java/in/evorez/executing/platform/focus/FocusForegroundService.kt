@@ -20,8 +20,11 @@ import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.model.FocusAmbientSound
+import `in`.evorez.executing.domain.model.FocusInterventionKind
 import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.domain.model.FocusProtectionReadiness
 import `in`.evorez.executing.domain.model.FocusSessionPhase
+import java.time.LocalDateTime
 import `in`.evorez.executing.platform.notifications.NotificationChannels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -184,27 +187,46 @@ class FocusForegroundService : Service() {
 
                 updateNotificationIfNeeded(s)
 
-                // UsageStats fallback app blocker polling when Accessibility Guard is off
+                // UsageStats reminder-only fallback when Accessibility Guard is off:
+                // Never poll while screen is off, and never bypass Android background activity launch restrictions.
                 val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val interactive = pm?.isInteractive ?: true
                 if (interactive &&
+                    s.focusProtectionEnabled &&
                     !FocusCapabilities.isAccessibilityServiceEnabled(applicationContext) &&
                     FocusCapabilities.hasUsageStatsPermission(applicationContext)
                 ) {
                     val profile = FocusProtectionRuntime.activeProfileFor(s)
-                    if (profile.blockedPackages.isNotEmpty()) {
+                    val limits = FocusStoreCodec.decodeAppLimits(s.focusAppLimitsJson)
+                    if (profile.blockedPackages.isNotEmpty() || limits.any { it.enabled && !it.paused }) {
+                        val todayLog = FocusCapabilities.syncTodayUsageToPreferences(applicationContext, prefsRepo)
                         val fgPkg = FocusCapabilities.queryCurrentForegroundPackage(applicationContext)
-                        if (fgPkg != null && FocusProtectionRuntime.shouldBlockPackage(s, fgPkg)) {
-                            val label = FocusCapabilities.resolveAppLabel(applicationContext, fgPkg)
-                            val ev = FocusProtectionRuntime.buildInterruptionEvent(fgPkg, label, "blocked")
-                            prefsRepo.update { cur ->
-                                cur.copy(focusInterruptionsJson = FocusStoreCodec.appendInterruption(cur.focusInterruptionsJson, ev))
+                        if (fgPkg != null) {
+                            val decision = FocusProtectionRuntime.evaluatePackageIntervention(
+                                settings = s,
+                                packageName = fgPkg,
+                                nowMs = System.currentTimeMillis(),
+                                nowDateTime = LocalDateTime.now(),
+                                todayUsageLog = todayLog
+                            )
+                            if (decision.kind != FocusInterventionKind.ALLOW) {
+                                val label = FocusCapabilities.resolveAppLabel(applicationContext, fgPkg)
+                                val ev = FocusProtectionRuntime.buildInterruptionEvent(fgPkg, label, "reminder_sent", decision.reasonCode)
+                                prefsRepo.update { cur ->
+                                    cur.copy(focusInterruptionsJson = FocusStoreCodec.appendInterruption(cur.focusInterruptionsJson, ev))
+                                }
+                                // Compliant user-visible notification intervention (does not attempt background startActivity)
+                                FocusProtectionRuntime.dispatchIntervention(
+                                    context = applicationContext,
+                                    settings = s,
+                                    decision = decision,
+                                    allowShieldActivityLaunch = false
+                                )
                             }
-                            FocusProtectionRuntime.launchShieldIfNeeded(applicationContext, fgPkg, reason = "blocked")
                         }
                     }
                 }
-                delay(2_500L)
+                delay(3_000L)
             }
         }
     }
@@ -238,6 +260,7 @@ class FocusForegroundService : Service() {
         val genericTitle = "$phaseTitle · ${mode.name.lowercase().replaceFirstChar { it.uppercase() }}"
         val title = if (hideContent) genericTitle else s.activeFocusLabel.ifBlank { genericTitle }
         val profile = FocusProtectionRuntime.activeProfileFor(s)
+        val caps = FocusCapabilities.snapshot(applicationContext, s.focusShortFormGuardEnabled, s)
         val content = if (hideContent) {
             "Timer running"
         } else {
@@ -246,8 +269,15 @@ class FocusForegroundService : Service() {
                 if (mode == FocusModeType.POMODORO) {
                     append(" · Cycle ${s.activeFocusCycleIndex}/${s.activeFocusCyclesTotal}")
                 }
-                if (profile.blockedPackages.isNotEmpty()) {
-                    append(" · Guard active")
+                if (profile.blockedPackages.isNotEmpty() || FocusStoreCodec.decodeAppLimits(s.focusAppLimitsJson).any { it.enabled && !it.paused }) {
+                    when (caps.protectionReadiness) {
+                        FocusProtectionReadiness.ACTIVE_PROTECTION -> append(" · Guard active")
+                        FocusProtectionReadiness.REMINDER_ONLY -> append(" · Reminder mode")
+                        FocusProtectionReadiness.INTERRUPTED -> append(" · Guard interrupted")
+                        FocusProtectionReadiness.PERMISSION_REQUIRED -> append(" · Setup needed")
+                        FocusProtectionReadiness.UNSUPPORTED,
+                        FocusProtectionReadiness.DISABLED -> Unit
+                    }
                 }
             }
         }

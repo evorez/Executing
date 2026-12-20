@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.HourglassBottom
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -66,8 +67,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Full-screen Focus Distraction Shield supporting Gentle, Balanced (Intentional Opening),
- * and Strict (hold-to-unlock emergency exit) protection modes.
+ * Full-screen Focus & Intentional Opening intervention shield supporting:
+ * - Minimal Intentional Opening prompts (5m / 10m / custom duration + optional breathing delay)
+ * - Per-app daily time & opening limits + cooldowns
+ * - Short-Form Guard pauses (without interfering with ordinary messaging/videos)
+ * - Strict Mode lock with deliberate hold-to-unlock Emergency Exit
  */
 class FocusShieldActivity : ComponentActivity() {
 
@@ -80,6 +84,13 @@ class FocusShieldActivity : ComponentActivity() {
 
         val blockedPackage = intent?.getStringExtra(EXTRA_BLOCKED_PACKAGE).orEmpty()
         val reason = intent?.getStringExtra(EXTRA_REASON) ?: "blocked"
+        val openCount = intent?.getIntExtra(EXTRA_OPEN_COUNT, 0) ?: 0
+        val maxOpens = intent?.getIntExtra(EXTRA_MAX_OPENS, 0) ?: 0
+        val remainingMinutes = intent?.getIntExtra(EXTRA_REMAINING_MINUTES, -1) ?: -1
+        val cooldownSeconds = intent?.getIntExtra(EXTRA_COOLDOWN_SECONDS, 0) ?: 0
+        val allowIntentionalExtra = intent?.getBooleanExtra(EXTRA_ALLOW_INTENTIONAL, true) ?: true
+        val delaySecondsExtra = intent?.getIntExtra(EXTRA_DELAY_SECONDS, -1) ?: -1
+        val allowMinutesExtra = intent?.getIntExtra(EXTRA_ALLOW_MINUTES, -1) ?: -1
         val appLabel = FocusCapabilities.resolveAppLabel(this, blockedPackage)
 
         setContent {
@@ -90,6 +101,13 @@ class FocusShieldActivity : ComponentActivity() {
                     blockedPackage = blockedPackage,
                     appLabel = appLabel,
                     reason = reason,
+                    openCountToday = openCount,
+                    maxOpensToday = maxOpens,
+                    remainingMinutes = remainingMinutes,
+                    cooldownSeconds = cooldownSeconds,
+                    allowIntentionalExtra = allowIntentionalExtra,
+                    delaySecondsOverride = delaySecondsExtra,
+                    allowMinutesOverride = allowMinutesExtra,
                     onReturnToFocus = {
                         val openApp = Intent(this@FocusShieldActivity, MainActivity::class.java).apply {
                             putExtra("navigate_to", "focus")
@@ -98,17 +116,18 @@ class FocusShieldActivity : ComponentActivity() {
                         startActivity(openApp)
                         finish()
                     },
-                    onIntentionalAllow = { intentionalReason ->
+                    onIntentionalAllow = { durationMinutes, intentionalReason ->
                         val targetKey = if (reason == "short_form_guard") "$blockedPackage#shortform" else blockedPackage
                         FocusProtectionRuntime.grantIntentionalAllowance(
                             packageName = targetKey,
-                            durationMinutes = settings.focusIntentionalAllowMinutes
+                            durationMinutes = durationMinutes,
+                            reason = intentionalReason
                         )
                         val ev = FocusProtectionRuntime.buildInterruptionEvent(
                             packageName = blockedPackage,
                             appLabel = appLabel,
                             actionTaken = "intentional_open",
-                            note = intentionalReason
+                            note = "$durationMinutes min · $intentionalReason"
                         )
                         prefsRepo.update { s ->
                             s.copy(focusInterruptionsJson = FocusStoreCodec.appendInterruption(s.focusInterruptionsJson, ev))
@@ -141,6 +160,13 @@ class FocusShieldActivity : ComponentActivity() {
     companion object {
         const val EXTRA_BLOCKED_PACKAGE = "extra_blocked_package"
         const val EXTRA_REASON = "extra_reason"
+        const val EXTRA_OPEN_COUNT = "extra_open_count"
+        const val EXTRA_MAX_OPENS = "extra_max_opens"
+        const val EXTRA_REMAINING_MINUTES = "extra_remaining_minutes"
+        const val EXTRA_COOLDOWN_SECONDS = "extra_cooldown_seconds"
+        const val EXTRA_ALLOW_INTENTIONAL = "extra_allow_intentional"
+        const val EXTRA_DELAY_SECONDS = "extra_delay_seconds"
+        const val EXTRA_ALLOW_MINUTES = "extra_allow_minutes"
     }
 }
 
@@ -151,8 +177,15 @@ private fun FocusShieldContent(
     blockedPackage: String,
     appLabel: String,
     reason: String,
+    openCountToday: Int,
+    maxOpensToday: Int,
+    remainingMinutes: Int,
+    cooldownSeconds: Int,
+    allowIntentionalExtra: Boolean,
+    delaySecondsOverride: Int,
+    allowMinutesOverride: Int,
     onReturnToFocus: () -> Unit,
-    onIntentionalAllow: suspend (String) -> Unit,
+    onIntentionalAllow: suspend (Int, String) -> Unit,
     onEmergencyExit: suspend () -> Unit
 ) {
     val colors = ExecutingTheme.colors
@@ -177,18 +210,22 @@ private fun FocusShieldContent(
     val remainingSec = FocusTimerEngine.computeRemainingSeconds(mode, settings.activeFocusPlannedSeconds, elapsedMs)
     val formattedTime = FocusTimerEngine.formatMmSs(remainingSec)
 
+    val effectiveDelay = (if (delaySecondsOverride >= 0) delaySecondsOverride else settings.focusIntentionalDelaySeconds)
+        .coerceIn(0, 30)
+    val defaultCustomAllow = (if (allowMinutesOverride > 0) allowMinutesOverride else settings.focusIntentionalAllowMinutes)
+        .coerceIn(1, 60)
+
     var showIntentionalPrompt by remember { mutableStateOf(false) }
-    var countdownLeft by remember(settings.focusIntentionalDelaySeconds) {
-        mutableIntStateOf(settings.focusIntentionalDelaySeconds.coerceIn(3, 15))
-    }
+    var countdownLeft by remember(effectiveDelay) { mutableIntStateOf(effectiveDelay) }
     var selectedReason by remember { mutableStateOf("Quick check") }
+    var customDurationMin by remember(defaultCustomAllow) { mutableIntStateOf(defaultCustomAllow) }
 
     var emergencyHoldProgress by remember { mutableFloatStateOf(0f) }
     var isHoldingEmergency by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showIntentionalPrompt) {
+    LaunchedEffect(showIntentionalPrompt, effectiveDelay) {
         if (!showIntentionalPrompt) return@LaunchedEffect
-        countdownLeft = settings.focusIntentionalDelaySeconds.coerceIn(3, 15)
+        countdownLeft = effectiveDelay
         while (countdownLeft > 0) {
             delay(1000L)
             countdownLeft--
@@ -216,6 +253,15 @@ private fun FocusShieldContent(
         onReturnToFocus()
     }
 
+    val activeProfile = FocusProtectionRuntime.activeProfileFor(settings)
+    val isHardLimitReason = reason in setOf("daily_limit", "daily_openings", "cooldown")
+    val allowsIntentionalOpen = allowIntentionalExtra && !isHardLimitReason && when (blockerMode) {
+        FocusBlockerMode.STRICT -> false
+        FocusBlockerMode.GENTLE -> true
+        FocusBlockerMode.BALANCED -> activeProfile.intentionalOpeningPackages.isEmpty() ||
+            blockedPackage in activeProfile.intentionalOpeningPackages
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -240,13 +286,23 @@ private fun FocusShieldContent(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (blockerMode == FocusBlockerMode.STRICT) Icons.Outlined.Lock else Icons.Outlined.Shield,
+                        imageVector = when {
+                            isHardLimitReason -> Icons.Outlined.HourglassBottom
+                            blockerMode == FocusBlockerMode.STRICT -> Icons.Outlined.Lock
+                            else -> Icons.Outlined.Shield
+                        },
                         contentDescription = null,
                         tint = colors.accent,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "${blockerMode.label.uppercase()} FOCUS GUARD · $formattedTime",
+                        text = when {
+                            reason == "daily_limit" -> "DAILY LIMIT REACHED"
+                            reason == "daily_openings" -> "OPENING LIMIT REACHED"
+                            reason == "cooldown" -> "COOLDOWN · ${cooldownSeconds}s"
+                            settings.activeFocusRunning -> "${blockerMode.label.uppercase()} FOCUS GUARD · $formattedTime"
+                            else -> "INTENTIONAL PAUSE"
+                        },
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                         color = colors.accent
                     )
@@ -254,21 +310,59 @@ private fun FocusShieldContent(
             }
 
             Text(
-                text = if (reason == "short_form_guard") {
-                    "Short-Form Feed Paused"
-                } else {
-                    "$appLabel is Paused"
+                text = when (reason) {
+                    "short_form_guard" -> "Short-Form Feed Paused"
+                    "daily_limit" -> "$appLabel Limit Reached"
+                    "daily_openings" -> "$appLabel Opens Used"
+                    "cooldown" -> "Pause Before $appLabel"
+                    else -> if (allowsIntentionalOpen) "Open $appLabel?" else "$appLabel is Paused"
                 },
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary,
                 textAlign = TextAlign.Center
             )
 
+            // Usage & Remaining Summary Chips
+            val statsLines = buildList {
+                if (maxOpensToday > 0) {
+                    add("$openCountToday / $maxOpensToday opens today")
+                } else if (openCountToday > 0) {
+                    add("$openCountToday opens today")
+                }
+                if (remainingMinutes >= 0) {
+                    add("$remainingMinutes minutes remaining")
+                }
+            }
+            if (statsLines.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(ExecutingRadii.md),
+                    color = colors.surfaceElevated,
+                    border = BorderStroke(1.dp, colors.borderSubtle)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        statsLines.forEach { line ->
+                            Text(
+                                text = line,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary
+                            )
+                        }
+                    }
+                }
+            }
+
             Text(
-                text = if (settings.activeFocusLabel.isNotBlank()) {
-                    "You're currently locked into \"${settings.activeFocusLabel}\". Protect your momentum."
-                } else {
-                    "Stay with your Focus session. This pause protects your attention."
+                text = when {
+                    reason == "cooldown" -> "Take a brief breath. $appLabel opens again in ${cooldownSeconds}s."
+                    reason == "daily_limit" -> "You've used your planned allowance for $appLabel today."
+                    reason == "daily_openings" -> "You've reached your daily opening goal for $appLabel."
+                    settings.activeFocusLabel.isNotBlank() ->
+                        "You're currently locked into \"${settings.activeFocusLabel}\". Protect your momentum."
+                    else -> "Take a deliberate moment before deciding."
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary,
@@ -284,13 +378,6 @@ private fun FocusShieldContent(
                 Text("Return to Focus", fontWeight = FontWeight.SemiBold)
             }
 
-            val activeProfile = FocusProtectionRuntime.activeProfileFor(settings)
-            val allowsIntentionalOpen = when (blockerMode) {
-                FocusBlockerMode.STRICT -> false
-                FocusBlockerMode.GENTLE -> true
-                FocusBlockerMode.BALANCED -> activeProfile.intentionalOpeningPackages.isEmpty() ||
-                    blockedPackage in activeProfile.intentionalOpeningPackages
-            }
             if (allowsIntentionalOpen) {
                 if (!showIntentionalPrompt) {
                     OutlinedButton(
@@ -299,10 +386,10 @@ private fun FocusShieldContent(
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
                         Text(
-                            text = if (blockerMode == FocusBlockerMode.GENTLE) {
-                                "Continue Intentionally (${settings.focusIntentionalAllowMinutes}m)"
+                            text = if (effectiveDelay > 0) {
+                                "Continue Intentionally (${effectiveDelay}s pause)"
                             } else {
-                                "Open Intentionally (${settings.focusIntentionalDelaySeconds}s pause)"
+                                "Continue Intentionally"
                             }
                         )
                     }
@@ -318,7 +405,11 @@ private fun FocusShieldContent(
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = "Why do you need $appLabel right now?",
+                                text = if (countdownLeft > 0) {
+                                    "Take a breath… ${countdownLeft}s"
+                                } else {
+                                    "Choose intentional duration for $appLabel"
+                                },
                                 style = MaterialTheme.typography.titleSmall,
                                 color = colors.textPrimary
                             )
@@ -343,22 +434,64 @@ private fun FocusShieldContent(
                                     }
                                 }
                             }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { scope.launch { onIntentionalAllow(5, selectedReason) } },
+                                    enabled = countdownLeft <= 0,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                                ) {
+                                    Text("5 min")
+                                }
+                                OutlinedButton(
+                                    onClick = { scope.launch { onIntentionalAllow(10, selectedReason) } },
+                                    enabled = countdownLeft <= 0,
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                                ) {
+                                    Text("10 min")
+                                }
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(2, 3, 15, 20, defaultCustomAllow).distinct().sorted().forEach { mins ->
+                                    val sel = customDurationMin == mins
+                                    Surface(
+                                        onClick = { customDurationMin = mins },
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (sel) colors.accent.copy(alpha = 0.14f) else colors.surfaceMuted,
+                                        border = BorderStroke(1.dp, if (sel) colors.accent else colors.borderSubtle)
+                                    ) {
+                                        Text(
+                                            text = "${mins}m",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (sel) colors.accent else colors.textSecondary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                        )
+                                    }
+                                }
+                            }
                             Button(
-                                onClick = { scope.launch { onIntentionalAllow(selectedReason) } },
+                                onClick = { scope.launch { onIntentionalAllow(customDurationMin, selectedReason) } },
                                 enabled = countdownLeft <= 0,
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
                                 Text(
                                     if (countdownLeft > 0) "Pause & breathe… ${countdownLeft}s"
-                                    else "Allow for ${settings.focusIntentionalAllowMinutes}m"
+                                    else "Continue for $customDurationMin min"
                                 )
                             }
                         }
                     }
                 }
-            } else {
-                // Strict Mode: accessible deliberate hold-to-exit emergency path
+            } else if (blockerMode == FocusBlockerMode.STRICT && settings.activeFocusRunning) {
+                // Strict Mode: respects restriction against ordinary temporary allowances; deliberate hold-to-exit emergency path preserved
                 Surface(
                     shape = RoundedCornerShape(ExecutingRadii.lg),
                     color = colors.surfaceElevated,
@@ -392,7 +525,7 @@ private fun FocusShieldContent(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(46.dp)
+                                .height(48.dp)
                                 .background(colors.danger.copy(alpha = 0.10f), RoundedCornerShape(ExecutingRadii.pill))
                                 .pointerInput(Unit) {
                                     detectTapGestures(

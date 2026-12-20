@@ -14,6 +14,7 @@ import `in`.evorez.executing.domain.engine.FocusProfilesCatalog
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.domain.model.FocusProtectionReadiness
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -79,6 +80,9 @@ class FocusTileService : TileService() {
             FocusProfilesCatalog.resolveProfile(profiles, s.focusDefaultProfileId)
         }
         tile.label = "EXECUTING FOCUS"
+        val caps = FocusCapabilities.snapshot(applicationContext, s.focusShortFormGuardEnabled, s)
+        val hasProtectionConfigured = displayProfile.blockedPackages.isNotEmpty() ||
+            FocusStoreCodec.decodeAppLimits(s.focusAppLimitsJson).any { it.enabled && !it.paused }
         if (s.activeFocusRunning) {
             val mode = runCatching { FocusModeType.valueOf(s.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
             val elapsed = FocusTimerEngine.computeResilientElapsedMillis(
@@ -93,15 +97,30 @@ class FocusTileService : TileService() {
             val timeStr = FocusTimerEngine.formatMmSs(sec)
             tile.state = Tile.STATE_ACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = "${displayProfile.name} · $timeStr"
+                val guardSuffix = if (hasProtectionConfigured) {
+                    when (caps.protectionReadiness) {
+                        FocusProtectionReadiness.ACTIVE_PROTECTION -> " · Guard"
+                        FocusProtectionReadiness.REMINDER_ONLY -> " · Reminder"
+                        FocusProtectionReadiness.INTERRUPTED,
+                        FocusProtectionReadiness.PERMISSION_REQUIRED -> " · Setup needed"
+                        FocusProtectionReadiness.UNSUPPORTED,
+                        FocusProtectionReadiness.DISABLED -> ""
+                    }
+                } else {
+                    ""
+                }
+                tile.subtitle = "${displayProfile.name} · $timeStr$guardSuffix"
             }
         } else {
             tile.state = Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = if (s.activeFocusAccumulatedMs > 0L) {
-                    "Paused · Tap to resume"
-                } else {
-                    "${displayProfile.name} · ${displayProfile.durationMinutes}m"
+                tile.subtitle = when {
+                    s.activeFocusAccumulatedMs > 0L -> "Paused · Tap to resume"
+                    hasProtectionConfigured && caps.protectionReadiness in setOf(
+                        FocusProtectionReadiness.PERMISSION_REQUIRED,
+                        FocusProtectionReadiness.INTERRUPTED
+                    ) -> "Setup needed · ${displayProfile.name}"
+                    else -> "${displayProfile.name} · ${displayProfile.durationMinutes}m"
                 }
             }
         }

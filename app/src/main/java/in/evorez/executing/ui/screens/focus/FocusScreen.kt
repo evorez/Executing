@@ -87,6 +87,7 @@ import `in`.evorez.executing.domain.engine.FocusAnalyticsEngine
 import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.engine.FocusUsageEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.FocusAmbientSound
@@ -96,9 +97,11 @@ import `in`.evorez.executing.domain.model.FocusHeatmapCell
 import `in`.evorez.executing.domain.model.FocusHeatmapRange
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
+import `in`.evorez.executing.domain.model.FocusProtectionReadiness
 import `in`.evorez.executing.domain.model.FocusScheduleRule
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.platform.focus.FocusCapabilities
+import `in`.evorez.executing.platform.focus.FocusUsageSyncWorker
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -390,8 +393,25 @@ fun FocusScreen(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val capabilities = remember(capabilityRefreshTick, settings.focusShortFormGuardEnabled) {
-        FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled)
+    val capabilities = remember(
+        capabilityRefreshTick,
+        settings.focusShortFormGuardEnabled,
+        settings.focusProtectionEnabled,
+        settings.focusAccessibilityGuardEnabled,
+        settings.focusProfilesJson,
+        settings.focusAppLimitsJson
+    ) {
+        FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled, settings)
+    }
+
+    LaunchedEffect(capabilityRefreshTick, activeSection, capabilities.hasUsageStatsPermission, settings.focusAppLimitsJson, settings.focusProtectionEnabled) {
+        val limits = FocusStoreCodec.decodeAppLimits(settings.focusAppLimitsJson)
+        val hasLimits = settings.focusProtectionEnabled && limits.any { it.enabled && !it.paused }
+        FocusUsageSyncWorker.syncSchedule(context, hasLimits && capabilities.hasUsageStatsPermission)
+        if (capabilities.hasUsageStatsPermission && (activeSection == FocusSectionTab.ANALYTICS || hasLimits)) {
+            val prefs = `in`.evorez.executing.data.preferences.PreferencesRepository(context)
+            FocusCapabilities.syncTodayUsageToPreferences(context, prefs)
+        }
     }
     var nowEpochMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var nowMonoMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
@@ -445,6 +465,29 @@ fun FocusScreen(
     val today = rememberCurrentLocalDate()
     val analytics = remember(sessions, interruptions, today) {
         FocusAnalyticsEngine.buildSnapshot(sessions, interruptions, today)
+    }
+    val appLimits = remember(settings.focusAppLimitsJson) {
+        FocusStoreCodec.decodeAppLimits(settings.focusAppLimitsJson)
+    }
+    val usageHistory = remember(settings.focusDailyUsageHistoryJson) {
+        FocusStoreCodec.decodeUsageHistory(settings.focusDailyUsageHistoryJson)
+    }
+    val screenTimeInsights = remember(
+        capabilities.hasUsageStatsPermission,
+        usageHistory,
+        appLimits,
+        sessions,
+        interruptions,
+        today
+    ) {
+        FocusUsageEngine.buildScreenTimeInsights(
+            hasUsageAccess = capabilities.hasUsageStatsPermission,
+            usageHistory = usageHistory,
+            limits = appLimits,
+            sessions = sessions,
+            interruptions = interruptions,
+            today = today
+        )
     }
     val activeScheduleNow = remember(schedules, settings.focusSkippedScheduleKeys, nowEpochMs) {
         FocusScheduleEngine.activeRuleNow(schedules, LocalDateTime.now(), settings.focusSkippedScheduleKeys)
@@ -571,18 +614,31 @@ fun FocusScreen(
                         }
 
                         if (settings.focusOnboardingCompleted &&
-                            ((activeProfile.blockedPackages.isNotEmpty() &&
-                                !capabilities.hasUsageStatsPermission &&
-                                !capabilities.isAccessibilityServiceEnabled) ||
+                            (capabilities.protectionReadiness in setOf(
+                                FocusProtectionReadiness.INTERRUPTED,
+                                FocusProtectionReadiness.UNSUPPORTED,
+                                FocusProtectionReadiness.REMINDER_ONLY
+                            ) ||
+                                (capabilities.protectionReadiness == FocusProtectionReadiness.PERMISSION_REQUIRED &&
+                                    (activeProfile.blockedPackages.isNotEmpty() || appLimits.any { it.enabled && !it.paused })) ||
                                 !capabilities.hasNotificationPermission)
                         ) {
                             item(key = "focus_permission_warning") {
-                                val missingText = when {
-                                    activeProfile.blockedPackages.isNotEmpty() &&
-                                        !capabilities.hasUsageStatsPermission &&
-                                        !capabilities.isAccessibilityServiceEnabled ->
-                                        "App Blocker permission revoked — grant Usage Access or Accessibility Guard to enforce ${activeProfile.name}."
-                                    else -> "Focus notifications are disabled — timer completion alerts won't appear in background."
+                                val (titleText, bodyText, actionText) = when {
+                                    capabilities.protectionReadiness == FocusProtectionReadiness.INTERRUPTED ->
+                                        Triple("Protection Interrupted", capabilities.protectionReadinessReason, "Fix")
+                                    capabilities.protectionReadiness == FocusProtectionReadiness.UNSUPPORTED ->
+                                        Triple("Unsupported Protection", capabilities.protectionReadinessReason, "Details")
+                                    capabilities.protectionReadiness == FocusProtectionReadiness.REMINDER_ONLY ->
+                                        Triple("Reminder-Only Mode", capabilities.protectionReadinessReason, "Upgrade")
+                                    capabilities.protectionReadiness == FocusProtectionReadiness.PERMISSION_REQUIRED &&
+                                        (activeProfile.blockedPackages.isNotEmpty() || appLimits.any { it.enabled && !it.paused }) ->
+                                        Triple("Permission Required", capabilities.protectionReadinessReason, "Fix")
+                                    else -> Triple(
+                                        "Notifications Disabled",
+                                        "Focus timer completion alerts won't appear in background until notifications are allowed.",
+                                        "Fix"
+                                    )
                                 }
                                 ExecutingCard(onClick = { showOnboardingSheet = true }) {
                                     Row(
@@ -591,10 +647,10 @@ fun FocusScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("Protection Attention Needed", style = MaterialTheme.typography.titleSmall, color = colors.warning)
-                                            Text(missingText, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                            Text(titleText, style = MaterialTheme.typography.titleSmall, color = if (capabilities.protectionReadiness == FocusProtectionReadiness.REMINDER_ONLY) colors.accent else colors.warning)
+                                            Text(bodyText, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                         }
-                                        Text("Fix", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                        Text(actionText, style = MaterialTheme.typography.labelLarge, color = colors.accent)
                                     }
                                 }
                             }
@@ -897,11 +953,26 @@ fun FocusScreen(
                                                 Icon(
                                                     imageVector = Icons.Outlined.Shield,
                                                     contentDescription = null,
-                                                    tint = colors.accent,
+                                                    tint = when (capabilities.protectionReadiness) {
+                                                        FocusProtectionReadiness.ACTIVE_PROTECTION -> colors.success
+                                                        FocusProtectionReadiness.REMINDER_ONLY -> colors.accent
+                                                        FocusProtectionReadiness.INTERRUPTED,
+                                                        FocusProtectionReadiness.UNSUPPORTED -> colors.danger
+                                                        FocusProtectionReadiness.PERMISSION_REQUIRED -> colors.warning
+                                                        FocusProtectionReadiness.DISABLED -> colors.textTertiary
+                                                    },
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                                 Text(
-                                                    text = "${blockerMode.label} (${activeProfile.blockedPackages.size})",
+                                                    text = when (capabilities.protectionReadiness) {
+                                                        FocusProtectionReadiness.ACTIVE_PROTECTION ->
+                                                            "${blockerMode.label} (${activeProfile.blockedPackages.size})"
+                                                        FocusProtectionReadiness.REMINDER_ONLY -> "Reminder-Only"
+                                                        FocusProtectionReadiness.DISABLED -> "Protection Off"
+                                                        FocusProtectionReadiness.INTERRUPTED -> "Interrupted"
+                                                        FocusProtectionReadiness.UNSUPPORTED -> "Unsupported"
+                                                        FocusProtectionReadiness.PERMISSION_REQUIRED -> "Setup Needed"
+                                                    },
                                                     style = MaterialTheme.typography.labelMedium,
                                                     color = colors.textPrimary,
                                                     maxLines = 1,
@@ -1066,6 +1137,22 @@ fun FocusScreen(
                                     }
                                 }
                             }
+                        }
+
+                        item(key = "analytics_screen_time") {
+                            FocusScreenTimeSection(
+                                insights = screenTimeInsights,
+                                onGrantUsageAccess = { FocusCapabilities.openUsageAccessSettings(context) },
+                                onClearLocalStats = {
+                                    onUpdateSettings {
+                                        it.copy(
+                                            focusDailyUsageHistoryJson = "",
+                                            focusInterruptionsJson = ""
+                                        )
+                                    }
+                                    effToast("Local distraction statistics cleared")
+                                }
+                            )
                         }
 
                         item(key = "analytics_calendar_heatmap") {
@@ -1356,12 +1443,16 @@ fun FocusScreen(
     }
 
     if (showProtectionSheet) {
-        FocusProtectionConsoleSheet(
+        FocusProtectionSettingsSheet(
             settings = settings,
             activeProfile = activeProfile,
-            onToggleShortFormOptIn = { on -> onUpdateSettings { it.copy(focusShortFormGuardEnabled = on) } },
-            onOpenOnboarding = { showOnboardingSheet = true },
-            onEditActiveProfile = { editingProfile = activeProfile },
+            capabilities = capabilities,
+            onUpdateSettings = onUpdateSettings,
+            onSaveProfile = effSaveProfile,
+            onOpenBlockedApps = { editingProfile = activeProfile },
+            onOpenSchedules = { activeSection = FocusSectionTab.SCHEDULES },
+            onOpenPermissions = { showOnboardingSheet = true },
+            onTriggerEmergencyExit = { effCancel() },
             onDismiss = { showProtectionSheet = false }
         )
     }

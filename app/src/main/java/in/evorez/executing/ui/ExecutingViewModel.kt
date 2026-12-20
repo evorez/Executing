@@ -80,10 +80,12 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import `in`.evorez.executing.platform.focus.FocusCapabilities
 import `in`.evorez.executing.platform.focus.FocusForegroundService
 import `in`.evorez.executing.platform.focus.FocusProtectionRuntime
 import `in`.evorez.executing.platform.focus.FocusSessionCoordinator
 import `in`.evorez.executing.platform.focus.FocusTileService
+import `in`.evorez.executing.platform.focus.FocusUsageSyncWorker
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
@@ -2027,6 +2029,31 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun ensureFocusRecoveryOnStart() {
         viewModelScope.launch {
             FocusSessionCoordinator.recoverOnStart(app)
+            val snap = prefs.getSnapshot()
+            val limits = FocusStoreCodec.decodeAppLimits(snap.focusAppLimitsJson)
+            val hasLimits = snap.focusProtectionEnabled && limits.any { it.enabled && !it.paused }
+            val hasUsage = FocusCapabilities.hasUsageStatsPermission(app)
+            FocusUsageSyncWorker.syncSchedule(app, hasLimits && hasUsage)
+        }
+    }
+
+    fun syncFocusUsageSnapshot() {
+        viewModelScope.launch {
+            if (FocusCapabilities.hasUsageStatsPermission(app)) {
+                FocusCapabilities.syncTodayUsageToPreferences(app, prefs)
+            }
+        }
+    }
+
+    fun clearFocusDistractionStats() {
+        viewModelScope.launch {
+            prefs.update {
+                it.copy(
+                    focusDailyUsageHistoryJson = "",
+                    focusInterruptionsJson = ""
+                )
+            }
+            _messages.tryEmit("Local distraction statistics cleared")
         }
     }
 

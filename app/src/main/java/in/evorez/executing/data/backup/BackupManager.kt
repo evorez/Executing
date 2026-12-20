@@ -654,6 +654,7 @@ object BackupManager {
                 activeFocusLinkedBlockId = -1L,
                 focusPendingSessionJson = "",
                 focusLastPromptedScheduleKeys = emptySet(),
+                focusUnverifiedShortFormPackages = emptySet(),
                 cloudSyncEnabled = false,
                 cloudSyncUri = "",
                 lastCloudSyncAtMillis = 0L,

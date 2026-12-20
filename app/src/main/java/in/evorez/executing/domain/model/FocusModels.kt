@@ -45,6 +45,141 @@ enum class FocusCapabilityStatus(val label: String) {
     POLICY_BOUNDED("Offline Policy Boundary")
 }
 
+enum class FocusProtectionReadiness(val label: String) {
+    ACTIVE_PROTECTION("Active Protection"),
+    REMINDER_ONLY("Reminder-Only Mode"),
+    PERMISSION_REQUIRED("Permission Required"),
+    UNSUPPORTED("Unsupported Protection"),
+    INTERRUPTED("Interrupted Protection"),
+    DISABLED("Disabled Protection")
+}
+
+@Serializable
+enum class FocusDistractionCategory(val label: String) {
+    SOCIAL("Social"),
+    VIDEO("Video"),
+    GAMES("Games"),
+    NEWS("News & Feeds"),
+    SHOPPING("Shopping"),
+    OTHER("Other")
+}
+
+@Serializable
+enum class FocusLimitScope(val label: String) {
+    ALWAYS("All Day"),
+    DURING_FOCUS("During Focus Only"),
+    DURING_SCHEDULES("During Schedules Only")
+}
+
+@Serializable
+data class FocusAppLimitRule(
+    val packageName: String,
+    val appLabel: String = "",
+    val category: FocusDistractionCategory = FocusDistractionCategory.OTHER,
+    val weekdayLimitMinutes: Int = 30,
+    val weekendLimitMinutes: Int = 45,
+    val maxDailyOpenings: Int = 0,
+    val openingCooldownMinutes: Int = 0,
+    val warningThresholdPercent: Int = 80,
+    val scope: FocusLimitScope = FocusLimitScope.ALWAYS,
+    val scheduleRuleIds: Set<String> = emptySet(),
+    val paused: Boolean = false,
+    val enabled: Boolean = true
+) {
+    fun limitMinutesFor(dayOfWeek: java.time.DayOfWeek): Int =
+        if (dayOfWeek == java.time.DayOfWeek.SATURDAY || dayOfWeek == java.time.DayOfWeek.SUNDAY) {
+            weekendLimitMinutes.coerceAtLeast(1)
+        } else {
+            weekdayLimitMinutes.coerceAtLeast(1)
+        }
+}
+
+@Serializable
+data class FocusAppRestrictionConfig(
+    val packageName: String,
+    val allowIntentionalOpening: Boolean = true,
+    val customDelaySeconds: Int? = null,
+    val customAllowMinutes: Int? = null,
+    val cooldownMinutes: Int = 0,
+    val shortFormOnly: Boolean = false,
+    val category: FocusDistractionCategory = FocusDistractionCategory.OTHER
+)
+
+@Serializable
+data class FocusAppUsageEntry(
+    val packageName: String,
+    val appLabel: String = "",
+    val usedMillis: Long = 0L,
+    val openCount: Int = 0,
+    val lastOpenedEpochMs: Long = 0L,
+    val lastEventTimestampMs: Long = 0L,
+    val category: FocusDistractionCategory = FocusDistractionCategory.OTHER
+)
+
+@Serializable
+data class FocusDailyUsageLog(
+    val dateIso: String,
+    val entries: List<FocusAppUsageEntry> = emptyList(),
+    val warnedPackages: Set<String> = emptySet()
+)
+
+data class FocusAppScreenTimeItem(
+    val packageName: String,
+    val appLabel: String,
+    val usedMinutes: Int,
+    val openCount: Int,
+    val limitMinutes: Int?,
+    val maxDailyOpenings: Int?,
+    val remainingMinutes: Int?,
+    val progressFraction: Float,
+    val category: FocusDistractionCategory,
+    val isOverLimit: Boolean,
+    val isPaused: Boolean = false
+)
+
+data class FocusScreenTimeInsights(
+    val hasUsageAccess: Boolean = false,
+    val todayScreenTimeMinutes: Int = 0,
+    val yesterdayMinutes: Int? = null,
+    val weeklyAverageMinutes: Int? = null,
+    val weeklyDeltaPercent: Int? = null,
+    val todayFocusMinutes: Int = 0,
+    val totalInterventionsToday: Int = 0,
+    val totalInterventionsWeek: Int = 0,
+    val mostUsedApps: List<FocusAppScreenTimeItem> = emptyList(),
+    val categoryBreakdown: List<Pair<FocusDistractionCategory, Int>> = emptyList()
+)
+
+data class FocusTemporaryAllowance(
+    val targetKey: String,
+    val grantedAtMs: Long,
+    val expiresAtMs: Long,
+    val durationMinutes: Int,
+    val reason: String = ""
+)
+
+enum class FocusInterventionKind {
+    ALLOW,
+    BLOCK_FOCUS,
+    LIMIT_TIME_REACHED,
+    LIMIT_OPENINGS_REACHED,
+    COOLDOWN_ACTIVE,
+    SHORT_FORM_GUARD
+}
+
+data class FocusInterventionDecision(
+    val kind: FocusInterventionKind,
+    val packageName: String,
+    val reasonCode: String = "",
+    val remainingMinutes: Int? = null,
+    val openCountToday: Int = 0,
+    val maxOpeningsToday: Int? = null,
+    val cooldownRemainingSeconds: Int = 0,
+    val allowIntentionalOpen: Boolean = true,
+    val suggestedDelaySeconds: Int = 5,
+    val suggestedAllowMinutes: Int = 10
+)
+
 @Serializable
 data class FocusProfile(
     val id: String,
@@ -60,6 +195,7 @@ data class FocusProfile(
     val blockerMode: FocusBlockerMode = FocusBlockerMode.BALANCED,
     val blockedPackages: List<String> = emptyList(),
     val intentionalOpeningPackages: List<String> = emptyList(),
+    val allowedPackages: List<String> = emptyList(),
     val shortFormGuardEnabled: Boolean = false,
     val ambientSound: FocusAmbientSound = FocusAmbientSound.NONE,
     val ambientVolume: Float = 0.45f,
@@ -84,7 +220,7 @@ data class FocusInterruptionEvent(
     val timestampMillis: Long,
     val packageName: String = "",
     val appLabel: String = "",
-    val actionTaken: String = "blocked", // blocked | intentional_open | short_form_guard | emergency_exit | paused
+    val actionTaken: String = "blocked", // blocked | intentional_open | short_form_guard | emergency_exit | paused | limit_reached | limit_warning | reminder_sent
     val note: String = ""
 )
 
@@ -92,7 +228,9 @@ data class FocusInstalledAppInfo(
     val packageName: String,
     val appLabel: String,
     val isSuggestedDistraction: Boolean = false,
-    val isEssentialExcluded: Boolean = false
+    val isEssentialExcluded: Boolean = false,
+    val category: FocusDistractionCategory = FocusDistractionCategory.OTHER,
+    val isBrowser: Boolean = false
 )
 
 data class FocusCapabilitySnapshot(
@@ -101,11 +239,15 @@ data class FocusCapabilitySnapshot(
     val isAccessibilityServiceEnabled: Boolean = false,
     val hasNotificationPermission: Boolean = false,
     val supportsAccessibility: Boolean = true,
+    val supportsUsageStats: Boolean = true,
     val supportsQuickSettingsTile: Boolean = true,
     val appBlockerStatus: FocusCapabilityStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
     val intentionalOpeningStatus: FocusCapabilityStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
     val shortFormFeedStatus: FocusCapabilityStatus = FocusCapabilityStatus.EXPERIMENTAL,
-    val websiteProtectionStatus: FocusCapabilityStatus = FocusCapabilityStatus.POLICY_BOUNDED
+    val websiteProtectionStatus: FocusCapabilityStatus = FocusCapabilityStatus.POLICY_BOUNDED,
+    val protectionReadiness: FocusProtectionReadiness = FocusProtectionReadiness.PERMISSION_REQUIRED,
+    val protectionReadinessReason: String = "",
+    val canDisplayCompliantReminderNotification: Boolean = false
 )
 
 data class FocusAnalyticsSnapshot(

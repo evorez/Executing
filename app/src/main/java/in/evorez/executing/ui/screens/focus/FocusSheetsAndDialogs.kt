@@ -107,8 +107,8 @@ fun FocusOnboardingSheet(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val caps = remember(refreshTick, settings.focusShortFormGuardEnabled) {
-        FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled)
+    val caps = remember(refreshTick, settings.focusShortFormGuardEnabled, settings.focusProtectionEnabled, settings.focusAccessibilityGuardEnabled) {
+        FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled, settings)
     }
 
     ModalBottomSheet(
@@ -122,11 +122,19 @@ fun FocusOnboardingSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Focus & Digital Wellbeing Setup",
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = colors.textPrimary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Focus & Wellbeing Setup",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary,
+                    modifier = Modifier.weight(1f)
+                )
+                FocusProtectionReadinessBadge(readiness = caps.protectionReadiness)
+            }
             Text(
                 text = "Every permission is optional. Executing works offline and never reads passwords, messages, or personal journals.",
                 style = MaterialTheme.typography.bodySmall,
@@ -135,8 +143,8 @@ fun FocusOnboardingSheet(
 
             PermissionOnboardingCard(
                 icon = Icons.Outlined.Apps,
-                title = "Usage Access (App Blocker)",
-                description = "Detects when a blocked app opens during Focus so Executing can gently pause it.",
+                title = "Usage Access (Insights & Reminders)",
+                description = "Reads local app usage for daily limits and reminder-only prompts. Usage Access alone does not suspend apps natively.",
                 granted = caps.hasUsageStatsPermission,
                 actionLabel = if (caps.hasUsageStatsPermission) "Granted" else "Open Usage Access",
                 onAction = {
@@ -457,11 +465,15 @@ fun FocusProfileEditorSheet(
                                 }
                             }
                         )
+                        FocusAppIconBox(app.packageName, sizeDp = 30.dp)
+                        Spacer(modifier = Modifier.size(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(app.appLabel, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                            if (app.isSuggestedDistraction) {
-                                Text("Suggested distraction", style = MaterialTheme.typography.labelSmall, color = colors.accent)
-                            }
+                            Text(
+                                text = if (app.isSuggestedDistraction) "${app.category.label} · Suggested" else app.category.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (app.isSuggestedDistraction) colors.accent else colors.textSecondary
+                            )
                         }
                         if (checked && blockerMode == FocusBlockerMode.BALANCED) {
                             ExecutingPillChip(
@@ -496,6 +508,7 @@ fun FocusProfileEditorSheet(
                             blockerMode = blockerMode,
                             blockedPackages = selectedPackages.distinct(),
                             intentionalOpeningPackages = intentionalPackages.distinct().filter { it in selectedPackages },
+                            allowedPackages = initial?.allowedPackages.orEmpty(),
                             shortFormGuardEnabled = shortFormGuard,
                             ambientSound = ambientSound,
                             ambientVolume = ambientVolume,
@@ -770,8 +783,8 @@ fun FocusProtectionConsoleSheet(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val caps = remember(refreshTick, settings.focusShortFormGuardEnabled) {
-        FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled)
+    val caps = remember(refreshTick, settings.focusShortFormGuardEnabled, settings.focusProtectionEnabled, settings.focusAccessibilityGuardEnabled) {
+        FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled, settings)
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
@@ -782,7 +795,10 @@ fun FocusProtectionConsoleSheet(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Modular Distraction Protection", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Modular Distraction Protection", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary, modifier = Modifier.weight(1f))
+                FocusProtectionReadinessBadge(readiness = caps.protectionReadiness)
+            }
 
             CapabilityRowCard(
                 title = "App Blocker (${activeProfile.blockedPackages.size} apps in ${activeProfile.name})",

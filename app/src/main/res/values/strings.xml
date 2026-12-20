@@ -28,5 +28,5 @@
     <string name="widget_gallery_classic_desc">Clean Classic theme widget — choose any widget from the gallery.</string>
 
     <string name="focus_tile_label">EXECUTING FOCUS</string>
-    <string name="focus_accessibility_service_desc">Optional distraction protection during active Focus sessions. Detects blocked apps and optional short-form video feeds without reading messages, passwords, or keystrokes.</string>
+    <string name="focus_accessibility_service_desc">Optional distraction protection for Focus sessions and user-set daily app limits. Detects foreground app packages and optional short-form feed view IDs locally; never reads messages, passwords, typed text, or browsing content.</string>
 </resources>

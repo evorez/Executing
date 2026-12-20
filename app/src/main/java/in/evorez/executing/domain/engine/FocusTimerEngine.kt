@@ -5,7 +5,10 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusAnalyticsSnapshot
+import `in`.evorez.executing.domain.model.FocusAppLimitRule
+import `in`.evorez.executing.domain.model.FocusAppRestrictionConfig
 import `in`.evorez.executing.domain.model.FocusBlockerMode
+import `in`.evorez.executing.domain.model.FocusDailyUsageLog
 import `in`.evorez.executing.domain.model.FocusHeatmapCell
 import `in`.evorez.executing.domain.model.FocusHeatmapRange
 import `in`.evorez.executing.domain.model.FocusInterruptionEvent
@@ -143,7 +146,12 @@ object FocusTimerEngine {
 
 object FocusEssentialApps {
     /**
-     * System-critical & safety applications that must NEVER be blocked even in Strict Mode.
+     * System-critical & safety applications that must NEVER be blocked even in Strict Mode:
+     * - Executing itself (debug/qa/release)
+     * - Emergency calling & phone dialer/telecom
+     * - Android Settings, permission controller, accessibility & device recovery
+     * - Package installer / uninstaller
+     * - Essential lockscreen, keyguard & biometric authentication
      */
     val ESSENTIAL_PACKAGES: Set<String> = setOf(
         "in.evorez.executing",
@@ -155,13 +163,24 @@ object FocusEssentialApps {
         "com.android.phone",
         "com.android.server.telecom",
         "com.android.emergency",
+        "com.google.android.apps.safetyhub",
         "com.android.settings",
         "com.android.systemui",
+        "com.android.permissioncontroller",
+        "com.google.android.permissioncontroller",
+        "com.android.packageinstaller",
+        "com.google.android.packageinstaller",
+        "com.samsung.android.packageinstaller",
+        "com.android.keyguard",
+        "com.android.credentialmanager",
+        "com.google.android.gms",
+        "com.samsung.android.biometrics.app.setting",
         "com.android.deskclock",
         "com.google.android.deskclock",
         "com.sec.android.app.clockpackage",
         "com.android.contacts",
-        "com.google.android.contacts"
+        "com.google.android.contacts",
+        "com.android.vending"
     )
 
     val SUGGESTED_DISTRACTION_KEYWORDS: List<String> = listOf(
@@ -195,15 +214,38 @@ object FocusEssentialApps {
         "com.facebook.katana"
     )
 
+    val BROWSER_PACKAGES: Set<String> = setOf(
+        "com.android.chrome",
+        "com.chrome.beta",
+        "com.chrome.dev",
+        "org.mozilla.firefox",
+        "org.mozilla.focus",
+        "com.brave.browser",
+        "com.opera.browser",
+        "com.microsoft.emmx",
+        "com.sec.android.app.sbrowser",
+        "com.duckduckgo.mobile.android"
+    )
+
     fun isEssentialPackage(packageName: String): Boolean {
-        val clean = packageName.trim()
+        val clean = packageName.trim().lowercase()
         if (clean.isEmpty()) return true
         return clean in ESSENTIAL_PACKAGES ||
             clean.startsWith("com.android.launcher") ||
             clean.startsWith("com.google.android.apps.nexuslauncher") ||
+            clean.startsWith("com.sec.android.app.launcher") ||
+            clean.startsWith("com.miui.home") ||
             clean.contains("emergency") ||
-            clean.contains("telecom")
+            clean.contains("telecom") ||
+            clean.contains("permissioncontroller") ||
+            clean.contains("packageinstaller") ||
+            clean.contains("accessibility") ||
+            clean.contains("biometric") ||
+            clean.contains("keyguard")
     }
+
+    fun isBrowserPackage(packageName: String): Boolean =
+        packageName.trim().lowercase() in BROWSER_PACKAGES
 
     fun isSuggestedDistraction(packageName: String, label: String): Boolean {
         if (isEssentialPackage(packageName)) return false
@@ -396,6 +438,9 @@ object FocusStoreCodec {
     const val MAX_PROFILES = 24
     const val MAX_SCHEDULES = 20
     const val MAX_INTERRUPTIONS = 120
+    const val MAX_APP_LIMITS = 80
+    const val MAX_APP_RESTRICTIONS = 120
+    const val MAX_USAGE_HISTORY_DAYS = 14
 
     fun decodeProfiles(rawJson: String): List<FocusProfile> {
         if (rawJson.isBlank()) return FocusProfilesCatalog.BUILT_IN_PROFILES
@@ -434,6 +479,79 @@ object FocusStoreCodec {
             .sortedByDescending { it.timestampMillis }
             .take(MAX_INTERRUPTIONS)
         return json.encodeToString(updated)
+    }
+
+    fun decodeAppLimits(rawJson: String): List<FocusAppLimitRule> {
+        if (rawJson.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<FocusAppLimitRule>>(rawJson) }
+            .getOrDefault(emptyList())
+            .filter { it.packageName.isNotBlank() && !FocusEssentialApps.isEssentialPackage(it.packageName) }
+            .distinctBy { it.packageName }
+            .take(MAX_APP_LIMITS)
+    }
+
+    fun encodeAppLimits(rules: List<FocusAppLimitRule>): String {
+        val cleaned = rules
+            .filter { it.packageName.isNotBlank() && !FocusEssentialApps.isEssentialPackage(it.packageName) }
+            .distinctBy { it.packageName }
+            .map {
+                it.copy(
+                    weekdayLimitMinutes = it.weekdayLimitMinutes.coerceIn(1, 1440),
+                    weekendLimitMinutes = it.weekendLimitMinutes.coerceIn(1, 1440),
+                    maxDailyOpenings = it.maxDailyOpenings.coerceIn(0, 500),
+                    openingCooldownMinutes = it.openingCooldownMinutes.coerceIn(0, 240),
+                    warningThresholdPercent = it.warningThresholdPercent.coerceIn(0, 99)
+                )
+            }
+            .take(MAX_APP_LIMITS)
+        return if (cleaned.isEmpty()) "" else json.encodeToString(cleaned)
+    }
+
+    fun decodeAppRestrictions(rawJson: String): List<FocusAppRestrictionConfig> {
+        if (rawJson.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<FocusAppRestrictionConfig>>(rawJson) }
+            .getOrDefault(emptyList())
+            .filter { it.packageName.isNotBlank() && !FocusEssentialApps.isEssentialPackage(it.packageName) }
+            .distinctBy { it.packageName }
+            .take(MAX_APP_RESTRICTIONS)
+    }
+
+    fun encodeAppRestrictions(configs: List<FocusAppRestrictionConfig>): String {
+        val cleaned = configs
+            .filter { it.packageName.isNotBlank() && !FocusEssentialApps.isEssentialPackage(it.packageName) }
+            .distinctBy { it.packageName }
+            .map {
+                it.copy(
+                    customDelaySeconds = it.customDelaySeconds?.coerceIn(3, 30),
+                    customAllowMinutes = it.customAllowMinutes?.coerceIn(1, 60),
+                    cooldownMinutes = it.cooldownMinutes.coerceIn(0, 240)
+                )
+            }
+            .take(MAX_APP_RESTRICTIONS)
+        return if (cleaned.isEmpty()) "" else json.encodeToString(cleaned)
+    }
+
+    fun decodeUsageHistory(rawJson: String): List<FocusDailyUsageLog> {
+        if (rawJson.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<FocusDailyUsageLog>>(rawJson) }
+            .getOrDefault(emptyList())
+            .filter { runCatching { LocalDate.parse(it.dateIso) }.isSuccess }
+            .sortedByDescending { it.dateIso }
+            .take(MAX_USAGE_HISTORY_DAYS)
+    }
+
+    fun encodeUsageHistory(logs: List<FocusDailyUsageLog>): String {
+        val cleaned = logs
+            .filter { runCatching { LocalDate.parse(it.dateIso) }.isSuccess }
+            .distinctBy { it.dateIso }
+            .sortedByDescending { it.dateIso }
+            .take(MAX_USAGE_HISTORY_DAYS)
+        return if (cleaned.isEmpty()) "" else json.encodeToString(cleaned)
+    }
+
+    fun upsertDailyUsageLog(rawJson: String, log: FocusDailyUsageLog): String {
+        val existing = decodeUsageHistory(rawJson).filterNot { it.dateIso == log.dateIso }
+        return encodeUsageHistory(listOf(log) + existing)
     }
 }
 

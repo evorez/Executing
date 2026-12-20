@@ -1105,6 +1105,15 @@ class BootTimezoneReceiver : BroadcastReceiver() {
                 FocusSessionCoordinator.recoverOnStart(context)
                 ReminderScheduler.rescheduleAll(context, force = true)
                 ReminderScheduler.rescheduleFocusSchedules(context)
+                val prefs = PreferencesRepository(context)
+                val snap = prefs.getSnapshot()
+                val hasActiveLimits = snap.focusProtectionEnabled &&
+                    `in`.evorez.executing.domain.engine.FocusStoreCodec.decodeAppLimits(snap.focusAppLimitsJson)
+                        .any { it.enabled && !it.paused }
+                `in`.evorez.executing.platform.focus.FocusUsageSyncWorker.syncSchedule(
+                    context,
+                    hasActiveLimits && `in`.evorez.executing.platform.focus.FocusCapabilities.hasUsageStatsPermission(context)
+                )
                 WidgetRefresher.refreshAll(context)
                 WidgetRefreshScheduler.scheduleNextMidnightRefresh(context, forceReplace = true)
             } finally {
