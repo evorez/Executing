@@ -49,13 +49,13 @@ class P1b1003aBehaviorAndInvariantsTest {
     fun luminaGlowDefaults_andResetAppearance_preserveNonAppearanceSettings() {
         val customized = AppSettings(
             appEdition = AppEdition.LUMINA,
-            luminaGlowStyle = LuminaGlowStyle.AURORA,
+            luminaGlowStyle = LuminaGlowStyle.ACCENT,
             luminaGlowIntensity = 0.85f,
             waterCupSizeMl = 350,
             userName = "TestUser"
         )
         val reset = customized.withResetAppearance()
-        assertThat(reset.luminaGlowStyle).isEqualTo(LuminaGlowStyle.SUNRISE)
+        assertThat(reset.luminaGlowStyle).isEqualTo(LuminaGlowStyle.WHITE)
         assertThat(reset.luminaGlowIntensity).isWithin(0.01f).of(0.55f)
         assertThat(reset.waterCupSizeMl).isEqualTo(350)
         assertThat(reset.userName).isEqualTo("TestUser")

@@ -734,7 +734,7 @@ object LauncherWidgetMetadata {
             kind = UniversalWidgetKind.DISCIPLINE_HEATMAP,
             displayTitle = "Discipline Heatmap",
             shortSummary = "28-day execution intensity grid & daily consistency pulse",
-            categories = setOf(LauncherGalleryCategory.RECOMMENDED, LauncherGalleryCategory.INSIGHTS),
+            categories = setOf(LauncherGalleryCategory.RECOMMENDED, LauncherGalleryCategory.PROGRESS),
             defaultSize = LauncherWidgetSizeTier.WIDE_4X1,
             supportedSizes = listOf(
                 LauncherWidgetSizeTier.SQUARE_2X2,

@@ -1245,13 +1245,14 @@ private fun PreviewGoalsWidget(
         }
         ComposeLinearBar(sample.goalProgressPct / 100f, palette)
         if (sizeTier != LauncherWidgetSizeTier.WIDE_4X1 && showSecondary) {
-        Text(
-            text = if (hideSensitive) "Milestone locked for privacy" else "Next: ${sample.goalNextMilestone}",
-            fontSize = 10.sp,
-            color = palette.textSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+            Text(
+                text = if (hideSensitive) "Milestone locked for privacy" else "Next: ${sample.goalNextMilestone}",
+                fontSize = 10.sp,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -1320,7 +1321,6 @@ private fun PreviewDisciplineHeatmapWidget(
             }
         }
     }
-}
 }
 
 @Composable
