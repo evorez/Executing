@@ -57,7 +57,7 @@ class FocusProtectionInstrumentedTest {
         )
 
         var currentEdition by mutableStateOf(AppEdition.CLASSIC)
-        var currentAppearance by mutableStateOf(BaseAppearance.LIGHT)
+        var currentAppearance by mutableStateOf(BaseAppearance.WHITE)
 
         composeRule.setContent {
             ExecutingTheme(settings = AppSettings(appEdition = currentEdition, baseAppearance = currentAppearance)) {
@@ -79,7 +79,7 @@ class FocusProtectionInstrumentedTest {
         AppEdition.entries.forEach { edition ->
             composeRule.runOnUiThread {
                 currentEdition = edition
-                currentAppearance = if (edition == AppEdition.NEON) BaseAppearance.AMOLED else BaseAppearance.LIGHT
+                currentAppearance = if (edition == AppEdition.NEON) BaseAppearance.AMOLED else BaseAppearance.WHITE
             }
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Protection Settings").assertIsDisplayed()
@@ -126,9 +126,10 @@ class FocusProtectionInstrumentedTest {
                         limitMinutes = 30,
                         maxDailyOpenings = 10,
                         remainingMinutes = 8,
-                        progressFraction = 0.73f,
-                        category = FocusDistractionCategory.SOCIAL
-                    )
+                                progressFraction = 0.73f,
+                                category = FocusDistractionCategory.SOCIAL,
+                                isOverLimit = false
+                            )
                 )
             )
         }
