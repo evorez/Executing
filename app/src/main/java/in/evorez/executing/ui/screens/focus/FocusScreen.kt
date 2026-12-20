@@ -1175,9 +1175,7 @@ fun FocusScreen(
                             }
                         }
 
-                        val suggestions = remember(effPlannerBlocks, habits, today) {
-                            FocusScheduleEngine.suggestFocusBlocksFromPlanner(effPlannerBlocks, habits, today)
-                        }
+                        val suggestions = FocusScheduleEngine.suggestFocusBlocksFromPlanner(effPlannerBlocks, habits, today)
                         if (suggestions.isNotEmpty()) {
                             item(key = "planner_suggestions") {
                                 ExecutingCard {
