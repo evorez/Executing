@@ -1309,7 +1309,7 @@ fun EditionPreviewCard(
     onClick: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
-    val style = EditionShowcaseTokens.styleFor(edition, isDark)
+    val style = EditionShowcaseTokens.resolve(edition, isDark)
     val previewData = remember(edition, isDark) {
         EditionPreviewCatalog.sampleData(edition = edition, isDark = isDark)
     }
@@ -1479,7 +1479,7 @@ fun EditionPreviewCarousel(
     }
     val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { editions.size })
     val activeEdition = editions[pagerState.currentPage.coerceIn(0, editions.lastIndex)]
-    val activeAccent = EditionShowcaseTokens.styleFor(
+    val activeAccent = EditionShowcaseTokens.resolve(
         edition = activeEdition,
         isDark = EditionPreviewCatalog.defaultDarkFor(activeEdition)
     ).accent
@@ -1500,17 +1500,17 @@ fun EditionPreviewCarousel(
                 val edition = editions[page]
                 val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
                     .let { abs(it).coerceIn(0f, 1f) }
-                val cardScale = if (policy.reducedMotion || policy.liteMode) {
+                val cardScale = if (policy.isReduced || policy.liteModeApplied) {
                     1f
                 } else {
                     1f - pageOffset * 0.055f
                 }
-                val cardAlpha = if (policy.reducedMotion) 1f else (1f - pageOffset * 0.24f)
+                val cardAlpha = if (policy.isReduced) 1f else (1f - pageOffset * 0.24f)
 
                 EditionPreviewCard(
                     edition = edition,
                     isCurrentEdition = edition == currentEdition,
-                    forceLightweight = policy.liteMode,
+                    forceLightweight = policy.liteModeApplied,
                     onClick = {
                         haptics.buttonPress()
                         onOpenFullScreen(edition)
@@ -1559,7 +1559,7 @@ fun EditionPreviewCarousel(
                 ) {
                     editions.forEachIndexed { idx, ed ->
                         val selected = idx == pagerState.currentPage
-                        val dotAccent = EditionShowcaseTokens.styleFor(
+                        val dotAccent = EditionShowcaseTokens.resolve(
                             edition = ed,
                             isDark = EditionPreviewCatalog.defaultDarkFor(ed)
                         ).accent
@@ -1633,7 +1633,7 @@ fun EditionCompactThumbnail(
     val previewData = remember(edition, isDark) {
         EditionPreviewCatalog.sampleData(edition = edition, isDark = isDark)
     }
-    val style = EditionShowcaseTokens.styleFor(edition = edition, isDark = isDark)
+    val style = EditionShowcaseTokens.resolve(edition = edition, isDark = isDark)
 
     Box(
         modifier = modifier
@@ -1686,7 +1686,7 @@ fun FullScreenEditionPreview(
     var toggledHabitIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
 
     val previewIsDark = darkOverrides[activeEdition] ?: EditionPreviewCatalog.defaultDarkFor(activeEdition)
-    val style = EditionShowcaseTokens.styleFor(activeEdition, previewIsDark)
+    val style = EditionShowcaseTokens.resolve(activeEdition, previewIsDark)
     val topBarBg = if (previewIsDark) Color(0xFF0A0D14) else Color(0xFFF6F7FB)
     val topBarText = if (previewIsDark) Color(0xFFF8FAFC) else Color(0xFF0F172A)
     val topBarMuted = if (previewIsDark) Color(0xFF94A3B8) else Color(0xFF475569)
@@ -1701,7 +1701,10 @@ fun FullScreenEditionPreview(
     ) {
         // Dynamically adapt status & navigation bar icon contrast inside the preview dialog,
         // automatically restoring the underlying screen's bar appearance on dismiss.
-        ExecutingSystemBarsEffect(darkBackground = previewIsDark)
+        ExecutingSystemBarsEffect(
+            lightStatusBars = !previewIsDark,
+            lightNavigationBars = !previewIsDark
+        )
         val safeInsets = rememberSafeAreaInsets()
 
         Column(
@@ -1834,7 +1837,7 @@ fun FullScreenEditionPreview(
                     ) {
                         editions.forEachIndexed { idx, ed ->
                             val selected = idx == pagerState.currentPage
-                            val edAccent = EditionShowcaseTokens.styleFor(
+                            val edAccent = EditionShowcaseTokens.resolve(
                                 ed,
                                 darkOverrides[ed] ?: EditionPreviewCatalog.defaultDarkFor(ed)
                             ).accent

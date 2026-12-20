@@ -339,7 +339,10 @@ fun OnboardingScreen(
         currentPage == 3 -> isDarkPreview
         else -> colors.isDark
     }
-    ExecutingSystemBarsEffect(darkBackground = effectiveDarkBar)
+    ExecutingSystemBarsEffect(
+        lightStatusBars = !effectiveDarkBar,
+        lightNavigationBars = !effectiveDarkBar
+    )
 
     Box(
         modifier = Modifier

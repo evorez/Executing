@@ -2254,6 +2254,7 @@ private fun NeonPlanTab(
     onOpenTemplates: () -> Unit
 ) {
     val palette = LocalNeonColors.current
+    val settings = ExecutingTheme.settings
     val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
     val planListState = rememberLazyListState()

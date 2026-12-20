@@ -110,8 +110,8 @@ fun PremiumPlansScreen(
     // Ensure status bar icons stay crisp light against the dark obsidian Premium header
     // even when the rest of the app is in Light mode, and restore on exit.
     ExecutingSystemBarsEffect(
-        darkStatusBar = true,
-        darkNavBar = selectedPlan.isLifetime || colors.isDark
+        lightStatusBars = false,
+        lightNavigationBars = !(selectedPlan.isLifetime || colors.isDark)
     )
 
     Scaffold(
