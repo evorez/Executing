@@ -38,7 +38,7 @@ class FocusProtectionInstrumentedTest {
 
     @Test
     fun protectionSettingsSheet_rendersMinimalistHierarchyAcrossAllSixEditions() {
-        val profile = FocusProfilesCatalog.builtInProfiles().first()
+        val profile = FocusProfilesCatalog.BUILT_IN_PROFILES.first()
         val sampleCaps = FocusCapabilitySnapshot(
             hasUsageStatsPermission = false,
             hasOverlayPermission = false,

@@ -519,6 +519,7 @@ class P1b1004cFocusProtectionTest {
         val endRes = FocusSessionCoordinator.finalizeSession(
             context = app,
             completed = false,
+            updateLinkedHabit = true,
             emitCompletionAlert = false,
             cancelScheduledAutoContinue = true
         )
@@ -565,7 +566,7 @@ class P1b1004cFocusProtectionTest {
         )
 
         // Individual feature toggles respected
-        val profile = FocusProfilesCatalog.builtInProfiles().first().copy(shortFormGuardEnabled = true)
+        val profile = FocusProfilesCatalog.BUILT_IN_PROFILES.first().copy(shortFormGuardEnabled = true)
         val ytOnlyOff = AppSettings(
             focusProtectionEnabled = true,
             focusShortFormGuardEnabled = true,
