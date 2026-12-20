@@ -245,7 +245,7 @@ class P1b1005SmartProductivityTest {
 
     @Test
     fun `convertInboxItemsToJournal creates a separate journal entry without overwriting existing ones`() = runTest {
-        repo.saveJournalEntryImmediate(
+        repo.saveJournalEntry(
             JournalEntryEntity(
                 dateIso = "2026-12-11",
                 title = "Existing Entry",

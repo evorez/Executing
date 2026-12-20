@@ -57,7 +57,7 @@ fun SmartProductivityActionStrip(
                     actions.openEveningInboxReview()
                 },
                 onDismissToday = {
-                    haptics.selectionTick()
+                    haptics.tabSelect()
                     actions.dismissEveningInboxReviewToday()
                 }
             )

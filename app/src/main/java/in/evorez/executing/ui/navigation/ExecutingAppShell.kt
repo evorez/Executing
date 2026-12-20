@@ -901,7 +901,7 @@ fun ExecutingAppShell(
                         liveSettings.quietHoursEnabled,
                         liveSettings.quietHoursStartMinutes,
                         liveSettings.quietHoursEndMinutes,
-                        liveFocusRunning,
+                        liveSettings.activeFocusRunning,
                         celebrationTodayIso
                     ) {
                         val nowTime = java.time.LocalTime.now()
@@ -912,7 +912,7 @@ fun ExecutingAppShell(
                             nowMinutes = nowTime.hour * 60 + nowTime.minute,
                             todayIso = celebrationTodayIso,
                             lastPromptedDateIso = liveSettings.lastEveningReviewPromptDateIso,
-                            isFocusRunning = liveFocusRunning,
+                            isFocusRunning = liveSettings.activeFocusRunning,
                             quietHoursEnabled = liveSettings.quietHoursEnabled,
                             quietStartMinutes = liveSettings.quietHoursStartMinutes,
                             quietEndMinutes = liveSettings.quietHoursEndMinutes

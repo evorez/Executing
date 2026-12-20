@@ -3029,7 +3029,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         timetableImportBatchId = outcome.batchId
                     )
                 )
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
                 _messages.tryEmit("Saved ${outcome.entryIds.size} classes to Schedule")
             }
         }
@@ -3039,7 +3039,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             mutationMutex.withLock {
                 repo.setTimetableBatchPaused(batchId, paused)
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
             }
         }
     }
@@ -3048,7 +3048,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             mutationMutex.withLock {
                 repo.setTimetableBatchArchived(batchId, archived)
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
             }
         }
     }
@@ -3057,7 +3057,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             mutationMutex.withLock {
                 repo.deleteTimetableBatch(batchId)
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
                 _messages.tryEmit("Timetable batch removed")
             }
         }
@@ -3067,7 +3067,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             mutationMutex.withLock {
                 repo.setTimetableEntryPaused(entryId, paused)
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
             }
         }
     }
@@ -3076,7 +3076,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             mutationMutex.withLock {
                 repo.skipTimetableOccurrenceForDate(entryId, dateIso)
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
             }
         }
     }
@@ -3085,7 +3085,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             mutationMutex.withLock {
                 repo.unskipTimetableOccurrenceForDate(entryId, dateIso)
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
             }
         }
     }
@@ -3102,7 +3102,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             mutationMutex.withLock {
                 repo.editTimetableSingleOccurrence(entryId, dateIso, subject, room, instructor, startMinutes, endMinutes)
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
                 _messages.tryEmit("Updated class for $dateIso")
             }
         }
@@ -3132,7 +3132,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     reminderEnabled = reminderEnabled,
                     reminderOffsetMinutes = reminderOffsetMinutes
                 )
-                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), forceAlarms = true))
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
                 _messages.tryEmit("Updated future classes")
             }
         }

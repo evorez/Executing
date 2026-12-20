@@ -157,7 +157,7 @@ fun QuickCaptureSheet(
                         modifier = Modifier
                             .semantics { contentDescription = "Capture type $label" }
                             .clickable(role = Role.RadioButton) {
-                                haptics.selectionTick()
+                                haptics.tabSelect()
                                 selectedKind = kindOpt
                             }
                     ) {
@@ -188,7 +188,7 @@ fun QuickCaptureSheet(
                     Switch(
                         checked = splitMultiline,
                         onCheckedChange = {
-                            haptics.selectionTick()
+                            haptics.tabSelect()
                             splitMultiline = it
                         }
                     )

@@ -269,7 +269,7 @@ fun InboxScreen(
                             color = if (active) colors.accentSoft else colors.surfaceElevated,
                             border = BorderStroke(ExecutingBorders.standard, if (active) colors.accent else colors.border),
                             modifier = Modifier.clickable(role = Role.Tab) {
-                                haptics.selectionTick()
+                                haptics.tabSelect()
                                 filter = f
                             }
                         ) {
@@ -398,11 +398,11 @@ fun InboxScreen(
                         item = item,
                         isSelected = isChecked,
                         onToggleSelect = {
-                            haptics.selectionTick()
+                            haptics.tabSelect()
                             selectedIds = if (isChecked) selectedIds - item.id else selectedIds + item.id
                         },
                         onTogglePin = {
-                            haptics.selectionTick()
+                            haptics.tabSelect()
                             onTogglePin(item.id)
                         },
                         onEdit = { editingItem = item },

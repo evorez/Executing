@@ -417,7 +417,7 @@ class ShareReceiverActivity : FragmentActivity() {
                                                     ShareDestination.JOURNAL -> {
                                                         val now = System.currentTimeMillis()
                                                         val firstLine = clean.lines().firstOrNull().orEmpty().trim()
-                                                        repo.saveJournalEntryImmediate(
+                                                        repo.saveJournalEntry(
                                                             JournalEntryEntity(
                                                                 dateIso = todayIso,
                                                                 title = if (firstLine.length <= 64) firstLine else "Shared Note",

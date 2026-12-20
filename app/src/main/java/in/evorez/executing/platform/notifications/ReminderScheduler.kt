@@ -899,6 +899,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 if (type == ReminderScheduler.TYPE_TIMETABLE_CLASS && entityId > 0L) {
                     val db = ExecutingDatabase.getInstance(context)
+                    val fieldProtector = SelectiveFieldProtector()
                     val batches = db.timetableDao().getAllBatches().map(fieldProtector::unprotectTimetableBatch)
                     val entries = db.timetableDao().getAllEntries().map(fieldProtector::unprotectTimetableEntry)
                     val overrides = db.timetableDao().getAllOverrides().map(fieldProtector::unprotectTimetableOverride)
