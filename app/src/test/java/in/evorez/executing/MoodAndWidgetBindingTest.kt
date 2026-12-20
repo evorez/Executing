@@ -26,9 +26,9 @@ class MoodAndWidgetBindingTest {
         assertEquals("🙁", MoodEmojis.emojiFor(2))
         assertEquals("😐", MoodEmojis.emojiFor(3))
         assertEquals("🙂", MoodEmojis.emojiFor(4))
-        assertEquals("😄", MoodEmojis.emojiFor(5))
+        assertEquals("😁", MoodEmojis.emojiFor(5))
         assertEquals("😞", MoodEmojis.emojiFor(-2))
-        assertEquals("😄", MoodEmojis.emojiFor(99))
+        assertEquals("😁", MoodEmojis.emojiFor(99))
         assertEquals(5, MoodEmojis.entries.size)
         MoodEmojis.entries.forEach { (_, emoji) ->
             assertTrue(emoji.isNotBlank())
