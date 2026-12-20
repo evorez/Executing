@@ -86,6 +86,19 @@ import `in`.evorez.executing.domain.model.FocusProfile
 import `in`.evorez.executing.domain.model.FocusScheduleRule
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.platform.focus.FocusCapabilities
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingPillChip
+import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.components.SectionHeader
+import `in`.evorez.executing.ui.components.executingTopSafePadding
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingSpacing
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
 
 @androidx.compose.runtime.Immutable
 data class FocusControllerCallbacks(
@@ -104,19 +117,6 @@ data class FocusControllerCallbacks(
     val onSetAmbientSound: (FocusAmbientSound, Float) -> Unit,
     val onShowToast: (String) -> Unit = {}
 )
-import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
-import `in`.evorez.executing.ui.components.ExecutingCard
-import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
-import `in`.evorez.executing.ui.components.ExecutingPillChip
-import `in`.evorez.executing.ui.components.ExecutingTopBar
-import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
-import `in`.evorez.executing.ui.components.SectionHeader
-import `in`.evorez.executing.ui.components.executingTopSafePadding
-import `in`.evorez.executing.ui.theme.ExecutingRadii
-import `in`.evorez.executing.ui.theme.ExecutingSpacing
-import `in`.evorez.executing.ui.theme.ExecutingTheme
-import kotlinx.coroutines.delay
-import java.time.LocalDateTime
 
 private enum class FocusSectionTab(val label: String) {
     TIMER("Focus"),
