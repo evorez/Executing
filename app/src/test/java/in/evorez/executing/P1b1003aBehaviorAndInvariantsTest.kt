@@ -248,11 +248,11 @@ class P1b1003aBehaviorAndInvariantsTest {
         val widgets = File(root, "app/src/main/java/in/evorez/executing/widget/ExecutingWidgets.kt").readText()
         assertThat(widgets).contains("s.prefs.appLockEnabled")
 
-        // 6. All 10 launcher widget provider XMLs have previewImage & v31 previewLayout
+        // 6. All 11 launcher widget provider XMLs have previewImage & v31 previewLayout
         val xmlDir = File(root, "app/src/main/res/xml")
         val xmlV31Dir = File(root, "app/src/main/res/xml-v31")
         val providerXmls = xmlDir.listFiles { _, name -> name.startsWith("widget_") && name.endsWith(".xml") }.orEmpty()
-        assertThat(providerXmls).hasLength(10)
+        assertThat(providerXmls).hasLength(11)
         providerXmls.forEach { file ->
             assertThat(file.readText()).contains("android:previewImage=\"@drawable/widget_preview_")
             val v31File = File(xmlV31Dir, file.name)

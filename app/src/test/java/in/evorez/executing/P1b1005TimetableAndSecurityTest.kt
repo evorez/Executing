@@ -9,6 +9,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import `in`.evorez.executing.data.backup.BackupManager
+import `in`.evorez.executing.data.backup.PortableEncryptedBackupEngine
 import `in`.evorez.executing.data.db.DatabaseMigrations
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.HabitEntity
@@ -414,7 +415,12 @@ class P1b1005TimetableAndSecurityTest {
             entries = listOf(TimetableEntryEntity(batchId = 0L, subject = "Networks", dayOfWeek = 2, startMinutes = 600, endMinutes = 660, effectiveFromDateIso = "2026-12-01"))
         )
 
-        val encryptedBackup = BackupManager.createEncryptedBackup(db, prefs, "pass123".toCharArray(), iterations = 10_000)
+        val encryptedBackup = BackupManager.createEncryptedBackup(
+            db,
+            prefs,
+            "pass123".toCharArray(),
+            iterations = PortableEncryptedBackupEngine.MIN_PBKDF2_ITERATIONS
+        )
         val validEnc = BackupManager.validateAndDecryptEncryptedBackup(encryptedBackup, "pass123".toCharArray())
         assertThat(validEnc.isSuccess).isTrue()
         assertThat(validEnc.getOrThrow().preview.inboxCount).isEqualTo(1)
