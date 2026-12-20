@@ -214,7 +214,7 @@ class P1b1004bFocusCoordinatorBehavioralTest {
 
         val log = db.habitLogDao().getLog(habitId, todayIso)
         assertNotNull(log)
-        assertEquals(HabitDayState.PARTIAL, log!!.state)
+        assertEquals(HabitDayState.PARTIALLY_COMPLETED, log!!.state)
         assertEquals(2.5, log.recordedValue, 0.2)
     }
 
@@ -450,7 +450,7 @@ class P1b1004bFocusCoordinatorBehavioralTest {
 
         val durationLog = db.habitLogDao().getLog(durationHabitId, todayIso)!!
         assertEquals(30.0, durationLog.recordedValue, 0.01)
-        assertEquals(HabitDayState.PARTIAL, durationLog.state)
+        assertEquals(HabitDayState.PARTIALLY_COMPLETED, durationLog.state)
 
         // Interrupted BOOLEAN habit does NOT falsely mark complete
         val interruptedBool = FocusSessionEntity(
