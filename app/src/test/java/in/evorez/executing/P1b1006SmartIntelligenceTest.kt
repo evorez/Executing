@@ -333,18 +333,20 @@ class P1b1006SmartIntelligenceTest {
             importRoutine = true,
             targetDateIso = fixedDate.toString()
         )
-        assertThat(firstImport).isEqualTo(2)
+        assertThat(firstImport).isEqualTo(3)
+        assertThat(db.routineDao().getAllRoutines()).hasSize(1)
 
-        // Re-importing same names must not create duplicates
+        // Re-importing same names and routine must not create duplicates
         val secondImport = repo.importTemplateSelection(
             template = devPack,
             selectedHabitNames = selected,
             selectedBlockTitles = emptySet(),
-            importRoutine = false,
+            importRoutine = true,
             targetDateIso = fixedDate.toString()
         )
         assertThat(secondImport).isEqualTo(0)
         assertThat(db.habitDao().getActiveHabits()).hasSize(2)
+        assertThat(db.routineDao().getAllRoutines()).hasSize(1)
     }
 
     @Test
