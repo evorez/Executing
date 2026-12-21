@@ -135,7 +135,7 @@ fun buildAuraPalette(
         val soft = if (accentOverride != null) lerp(Color.White, accentOverride, 0.14f) else Color(0xFFECE8FC)
         AuraPalette(
             isDark = false,
-            bgTop = Color(0xFFF6F5FC),
+            bgTop = Color(0xFFFCFCFE),
             bgBottom = Color(0xFFECEAF8),
             wavePrimary = Color(0xFFDFDAF8),
             waveSecondary = Color(0xFFEBE7FC),

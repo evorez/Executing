@@ -578,7 +578,7 @@ object MarkdownExportEngine {
 
     private fun sanitizeSlug(raw: String): String =
         raw.lowercase(Locale.getDefault())
-            .replace(Regex("[^\\p{L}\\p{N}]+"), "-")
+            .replace(Regex("[^\\p{L}\\p{M}\\p{N}]+"), "-")
             .trim('-')
             .take(40)
             .ifBlank { "note" }
