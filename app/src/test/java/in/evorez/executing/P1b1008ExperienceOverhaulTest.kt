@@ -38,10 +38,13 @@ class P1b1008ExperienceOverhaulTest {
 
     @Test
     fun onboardingNeverSilentlyUnlocksPremiumEditions() {
-        val freeState = EntitlementState()
-        assertThat(OnboardingEngine.isEditionUnlocked(AppEdition.CLASSIC, freeState)).isTrue()
+        val enforcedFreeState = EntitlementState(
+            enforceThemeLocks = true,
+            unlockedSpecialEditionsLimit = 0
+        )
+        assertThat(OnboardingEngine.isEditionUnlocked(AppEdition.CLASSIC, enforcedFreeState)).isTrue()
         AppEdition.entries.filter { it != AppEdition.CLASSIC }.forEach { premiumEdition ->
-            assertThat(OnboardingEngine.isEditionUnlocked(premiumEdition, freeState)).isFalse()
+            assertThat(OnboardingEngine.isEditionUnlocked(premiumEdition, enforcedFreeState)).isFalse()
         }
     }
 

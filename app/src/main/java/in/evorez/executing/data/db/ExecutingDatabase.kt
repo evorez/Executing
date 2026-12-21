@@ -6,9 +6,6 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 
 @Database(
     entities = [
@@ -84,78 +81,102 @@ abstract class ExecutingDatabase : RoomDatabase() {
                 .addCallback(object : Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
-                        CoroutineScope(Dispatchers.IO).launch {
-                            seedBuiltInTrackers(getInstance(context).personalTrackerDao())
-                        }
+                        seedBuiltInTrackersSync(db)
                     }
                 })
                 .build()
         }
 
-        suspend fun seedBuiltInTrackers(dao: PersonalTrackerDao) {
-            val defaults = listOf(
-                PersonalTrackerEntity(
-                    key = "mood",
-                    name = "Mood",
-                    unit = "/ 5",
-                    dailyTarget = 4.0,
-                    minScale = 1.0,
-                    maxScale = 5.0,
-                    step = 1.0,
-                    isBuiltIn = true,
-                    isEnabled = true,
-                    sortOrder = 0
-                ),
-                PersonalTrackerEntity(
-                    key = "sleep",
-                    name = "Sleep Duration",
-                    unit = "hrs",
-                    dailyTarget = 7.5,
-                    minScale = 0.0,
-                    maxScale = 14.0,
-                    step = 0.5,
-                    isBuiltIn = true,
-                    isEnabled = true,
-                    sortOrder = 1
-                ),
-                PersonalTrackerEntity(
-                    key = "water",
-                    name = "Water Intake",
-                    unit = "L",
-                    dailyTarget = 2.5,
-                    minScale = 0.0,
-                    maxScale = 6.0,
-                    step = 0.25,
-                    isBuiltIn = true,
-                    isEnabled = true,
-                    sortOrder = 2
-                ),
-                PersonalTrackerEntity(
-                    key = "energy",
-                    name = "Energy Level",
-                    unit = "/ 5",
-                    dailyTarget = 4.0,
-                    minScale = 1.0,
-                    maxScale = 5.0,
-                    step = 1.0,
-                    isBuiltIn = true,
-                    isEnabled = true,
-                    sortOrder = 3
-                ),
-                PersonalTrackerEntity(
-                    key = "screen_time",
-                    name = "Screen Time",
-                    unit = "hrs",
-                    dailyTarget = 3.0,
-                    minScale = 0.0,
-                    maxScale = 16.0,
-                    step = 0.5,
-                    isBuiltIn = true,
-                    isEnabled = false,
-                    sortOrder = 4
+        private fun seedBuiltInTrackersSync(db: SupportSQLiteDatabase) {
+            val sql = """
+                INSERT OR IGNORE INTO personal_trackers
+                (key, name, unit, dailyTarget, minScale, maxScale, step, isBuiltIn, isEnabled, sortOrder)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """.trimIndent()
+            builtInTrackerDefaults().forEach { t ->
+                db.execSQL(
+                    sql,
+                    arrayOf<Any?>(
+                        t.key,
+                        t.name,
+                        t.unit,
+                        t.dailyTarget,
+                        t.minScale,
+                        t.maxScale,
+                        t.step,
+                        if (t.isBuiltIn) 1 else 0,
+                        if (t.isEnabled) 1 else 0,
+                        t.sortOrder
+                    )
                 )
+            }
+        }
+
+        private fun builtInTrackerDefaults(): List<PersonalTrackerEntity> = listOf(
+            PersonalTrackerEntity(
+                key = "mood",
+                name = "Mood",
+                unit = "/ 5",
+                dailyTarget = 4.0,
+                minScale = 1.0,
+                maxScale = 5.0,
+                step = 1.0,
+                isBuiltIn = true,
+                isEnabled = true,
+                sortOrder = 0
+            ),
+            PersonalTrackerEntity(
+                key = "sleep",
+                name = "Sleep Duration",
+                unit = "hrs",
+                dailyTarget = 7.5,
+                minScale = 0.0,
+                maxScale = 14.0,
+                step = 0.5,
+                isBuiltIn = true,
+                isEnabled = true,
+                sortOrder = 1
+            ),
+            PersonalTrackerEntity(
+                key = "water",
+                name = "Water Intake",
+                unit = "L",
+                dailyTarget = 2.5,
+                minScale = 0.0,
+                maxScale = 6.0,
+                step = 0.25,
+                isBuiltIn = true,
+                isEnabled = true,
+                sortOrder = 2
+            ),
+            PersonalTrackerEntity(
+                key = "energy",
+                name = "Energy Level",
+                unit = "/ 5",
+                dailyTarget = 4.0,
+                minScale = 1.0,
+                maxScale = 5.0,
+                step = 1.0,
+                isBuiltIn = true,
+                isEnabled = true,
+                sortOrder = 3
+            ),
+            PersonalTrackerEntity(
+                key = "screen_time",
+                name = "Screen Time",
+                unit = "hrs",
+                dailyTarget = 3.0,
+                minScale = 0.0,
+                maxScale = 16.0,
+                step = 0.5,
+                isBuiltIn = true,
+                isEnabled = false,
+                sortOrder = 4
             )
-            defaults.forEach { dao.insertTrackerIgnore(it) }
+        )
+
+        suspend fun seedBuiltInTrackers(dao: PersonalTrackerDao) {
+            builtInTrackerDefaults().forEach { dao.insertTrackerIgnore(it) }
         }
     }
 }

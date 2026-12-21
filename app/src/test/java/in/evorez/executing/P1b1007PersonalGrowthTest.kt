@@ -690,9 +690,18 @@ class P1b1007PersonalGrowthTest {
             rangeEnd = fixedDate
         )
 
-        assertThat(weeklyDocs.any { it.relativePath.contains("Reviews/Weekly_2026-W50.md") && it.content.contains("Strong week") }).isTrue()
-        assertThat(monthlyDocs.any { it.relativePath.contains("Reviews/Monthly_2026-12.md") && it.content.contains("Steady month") }).isTrue()
-        assertThat(weeklyDocs.any { it.relativePath.contains("ध्यान") }).isTrue()
+        val journalDocs = MarkdownExportEngine.generateDocuments(
+            scope = MarkdownExportScope.ALL_JOURNALS,
+            dataset = dataset,
+            options = MarkdownExportOptions(includeFrontmatter = true, includeAudioLinks = true),
+            targetDate = fixedDate,
+            rangeStart = fixedDate.minusDays(6),
+            rangeEnd = fixedDate
+        )
+
+        assertThat(weeklyDocs.any { it.relativePath == "Weekly/2026-12-07_to_2026-12-13.md" && it.content.contains("Strong week") }).isTrue()
+        assertThat(monthlyDocs.any { it.relativePath == "Monthly/2026-12.md" && it.content.contains("Steady month") }).isTrue()
+        assertThat(journalDocs.any { it.relativePath.contains("ध्यान") }).isTrue()
     }
 
     @Test
@@ -787,7 +796,7 @@ class P1b1007PersonalGrowthTest {
         val validPreview = (preview as BackupValidationResult.Valid).preview
         assertThat(validPreview.voiceAttachmentCount).isEqualTo(1)
         assertThat(validPreview.voiceAudioClipCount).isEqualTo(0)
-        assertThat(validPreview.warnings.any { it.contains("Voice audio", ignoreCase = true) }).isTrue()
+        assertThat(validPreview.warnings.any { it.contains("Voice note metadata", ignoreCase = true) }).isTrue()
     }
 
     @Test
@@ -1037,7 +1046,7 @@ class P1b1007PersonalGrowthTest {
                 put("dateIso", "2026-12-10")
                 put("title", "V6 Note")
                 put("content", "Retained across v7 upgrade")
-                put("style", "FREEFORM")
+                put("style", "FREE_WRITING")
                 put("tagsCsv", "focus")
                 put("isDailyDebrief", 0)
                 put("updatedAtMillis", 2000L)

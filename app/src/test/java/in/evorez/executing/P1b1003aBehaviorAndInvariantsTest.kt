@@ -213,13 +213,18 @@ class P1b1003aBehaviorAndInvariantsTest {
             "app/src/main/java/in/evorez/executing/ui/screens/neon/NeonCreateHabitScreen.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/lumina/LuminaCreateHabitScreen.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiCreateHabitScreen.kt",
-            "app/src/main/java/in/evorez/executing/ui/screens/aura/AuraScreens.kt",
-            "app/src/main/java/in/evorez/executing/ui/navigation/ExecutingAppShell.kt"
+            "app/src/main/java/in/evorez/executing/ui/screens/aura/AuraScreens.kt"
         )
         creatorPaths.forEach { rel ->
             val src = File(root, rel).readText()
             assertThat(src).contains("ScheduleType.ONCE")
         }
+        val appShellSrc = listOf(
+            "app/src/main/java/in/evorez/executing/ui/navigation/ExecutingAppShell.kt",
+            "app/src/main/java/in/evorez/executing/ui/navigation/ExecutingAppShellRoutes.kt",
+            "app/src/main/java/in/evorez/executing/ui/navigation/ExecutingAppShellOverlays.kt"
+        ).joinToString("\n") { File(root, it).readText() }
+        assertThat(appShellSrc).contains("ScheduleType.ONCE")
 
         // 2. Long-press dialog removes Details option & keeps Edit/Delete
         val longPress = File(root, "app/src/main/java/in/evorez/executing/ui/components/TaskLongPressOptionsDialog.kt").readText()
