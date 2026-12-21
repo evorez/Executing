@@ -44,6 +44,7 @@ import `in`.evorez.executing.domain.engine.RiskTier
 import `in`.evorez.executing.domain.engine.VsPastYouEngine
 import `in`.evorez.executing.domain.engine.VsPastYouPeriod
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
@@ -173,7 +174,17 @@ class P1b1006SmartIntelligenceTest {
             allHabits = listOf(establishedHabit),
             allLogs = logs,
             focusSessions = listOf(
-                FocusSessionEntity(id = 1L, dateIso = fixedDate.toString(), phase = FocusSessionPhase.WORK, elapsedSeconds = 1800, completed = true)
+                FocusSessionEntity(
+                    id = 1L,
+                    dateIso = fixedDate.toString(),
+                    mode = FocusModeType.COUNTDOWN,
+                    phase = FocusSessionPhase.WORK,
+                    plannedSeconds = 1800,
+                    elapsedSeconds = 1800,
+                    startedAtMillis = 1_000L,
+                    endedAtMillis = 1_801_000L,
+                    completed = true
+                )
             ),
             today = fixedDate
         )

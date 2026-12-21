@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.TrendingDown
+import androidx.compose.material.icons.automirrored.outlined.TrendingFlat
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.TrendingDown
-import androidx.compose.material.icons.outlined.TrendingFlat
-import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -171,9 +171,9 @@ fun VsPastYouInsightCard(
                         MetricDeltaDirection.FLAT, MetricDeltaDirection.NO_BASELINE -> colors.textSecondary
                     }
                     val deltaIcon = when (metric.direction) {
-                        MetricDeltaDirection.UP -> Icons.Outlined.TrendingUp
-                        MetricDeltaDirection.DOWN -> Icons.Outlined.TrendingDown
-                        MetricDeltaDirection.FLAT, MetricDeltaDirection.NO_BASELINE -> Icons.Outlined.TrendingFlat
+                        MetricDeltaDirection.UP -> Icons.AutoMirrored.Outlined.TrendingUp
+                        MetricDeltaDirection.DOWN -> Icons.AutoMirrored.Outlined.TrendingDown
+                        MetricDeltaDirection.FLAT, MetricDeltaDirection.NO_BASELINE -> Icons.AutoMirrored.Outlined.TrendingFlat
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),

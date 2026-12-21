@@ -83,8 +83,8 @@ class P1b1006PlatformAndUiInstrumentedTest {
                         habits = listOf(habit),
                         logs = logs,
                         dismissedKeys = emptySet(),
-                        onDismissHabit = {},
-                        onOpenHabit = {}
+                        onOpenHabitDetail = {},
+                        onDismissRisk = {}
                     )
                 }
             }
