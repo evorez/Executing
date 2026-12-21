@@ -10,6 +10,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import com.google.common.truth.Truth.assertThat
 import `in`.evorez.executing.data.backup.BackupManager
+import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.DatabaseMigrations
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -48,6 +49,7 @@ import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.MarkdownExportScope
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.display.LauncherIconManager
+import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
 import `in`.evorez.executing.platform.display.LauncherIconVariant
 import `in`.evorez.executing.platform.journal.VoiceJournalStorage
 import `in`.evorez.executing.platform.security.SelectiveMasterKeyProvider
@@ -338,7 +340,7 @@ class P1b1007PersonalGrowthTest {
         assertThat(journalDoc!!.content).contains("---")
         assertThat(journalDoc.content).contains("[[Attachments/")
         assertThat(journalDoc.content).contains("#focus")
-        assertThat(docs.none { it.content.contains(SelectiveFieldProtector.PREFIX_V1) }).isTrue()
+        assertThat(docs.none { it.content.contains(SelectiveCryptoEngine.ENVELOPE_PREFIX_V1) }).isTrue()
     }
 
     @Test
@@ -672,7 +674,7 @@ class P1b1007PersonalGrowthTest {
         )
 
         val weeklyDocs = MarkdownExportEngine.generateDocuments(
-            scope = MarkdownExportScope.THIS_WEEK,
+            scope = MarkdownExportScope.WEEKLY_REVIEW,
             dataset = dataset,
             options = MarkdownExportOptions(includeFrontmatter = true, includeAudioLinks = true),
             targetDate = fixedDate,
@@ -680,7 +682,7 @@ class P1b1007PersonalGrowthTest {
             rangeEnd = fixedDate
         )
         val monthlyDocs = MarkdownExportEngine.generateDocuments(
-            scope = MarkdownExportScope.THIS_MONTH,
+            scope = MarkdownExportScope.MONTHLY_REVIEW,
             dataset = dataset,
             options = MarkdownExportOptions(includeFrontmatter = true, includeAudioLinks = true),
             targetDate = fixedDate,
@@ -781,8 +783,8 @@ class P1b1007PersonalGrowthTest {
         // Metadata-only backup produces preview warning when attachments exist without audio blobs
         val metaOnlyJson = BackupManager.createBackupJson(db, prefs, includeVoiceAudio = false, context = context)
         val preview = BackupManager.validateAndPreview(metaOnlyJson)
-        assertThat(preview).isInstanceOf(BackupManager.BackupValidationResult.Valid::class.java)
-        val validPreview = (preview as BackupManager.BackupValidationResult.Valid).preview
+        assertThat(preview).isInstanceOf(BackupValidationResult.Valid::class.java)
+        val validPreview = (preview as BackupValidationResult.Valid).preview
         assertThat(validPreview.voiceAttachmentCount).isEqualTo(1)
         assertThat(validPreview.voiceAudioClipCount).isEqualTo(0)
         assertThat(validPreview.warnings.any { it.contains("Voice audio", ignoreCase = true) }).isTrue()
