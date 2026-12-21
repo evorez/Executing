@@ -680,44 +680,11 @@ object BackupManager {
                     .map { it.rewardId }
             val mergedConsumedClaims = (existingConsumedClaims + backupConsumedClaims).toSortedSet()
 
-            val sanitizedRewards = body.rewards.map { record ->
-                when {
-                    record.rewardType == RewardType.TEMPORARY_PREMIUM &&
-                        record.rewardId in existingConsumedClaims &&
-                        record.status in setOf(
-                            RewardLifecycleStatus.LOCKED,
-                            RewardLifecycleStatus.EARNED,
-                            RewardLifecycleStatus.CLAIMABLE
-                        ) -> {
-                        val existingMatch = existingRewards.firstOrNull { it.rewardId == record.rewardId }
-                        record.copy(
-                            status = existingMatch?.status?.takeIf {
-                                it in setOf(
-                                    RewardLifecycleStatus.PENDING_VERIFICATION,
-                                    RewardLifecycleStatus.ACTIVE,
-                                    RewardLifecycleStatus.EXPIRED
-                                )
-                            } ?: RewardLifecycleStatus.EXPIRED,
-                            claimedAtMillis = existingMatch?.claimedAtMillis ?: System.currentTimeMillis(),
-                            verificationStatus = existingMatch?.verificationStatus ?: RewardVerificationStatus.PENDING_SERVER_VERIFICATION
-                        )
-                    }
-
-                    record.rewardType == RewardType.TEMPORARY_PREMIUM &&
-                        record.status == RewardLifecycleStatus.ACTIVE &&
-                        (record.verificationStatus != RewardVerificationStatus.TRUSTED_VERIFIED || record.verificationProofId.isNullOrBlank()) -> {
-                        record.copy(
-                            status = RewardLifecycleStatus.PENDING_VERIFICATION,
-                            activatedAtMillis = null,
-                            expiresAtMillis = null,
-                            verificationStatus = RewardVerificationStatus.UNVERIFIED,
-                            verificationProofId = null
-                        )
-                    }
-
-                    else -> record
-                }
-            }
+            val sanitizedRewards = sanitizeRestoredRewards(
+                bodyRewards = body.rewards,
+                existingRewards = existingRewards,
+                existingConsumedClaims = existingConsumedClaims
+            )
 
             val preRestoreSnapshot = BackupDataBody(
                 goals = db.goalDao().getAllGoals(),
@@ -745,66 +712,11 @@ object BackupManager {
                 rewardLedgerEntries = db.rewardLedgerDao().getAllEntries(),
                 settings = existingSettings
             )
-            val validRestoredFeaturedId = body.settings.featuredBadgeRankId.trim().takeIf { fid ->
-                fid.isNotEmpty() && (
-                    fid in body.settings.rankUnlockRecords.keys ||
-                        sanitizedRewards.any { r ->
-                            r.milestoneId == fid &&
-                                r.rewardType == RewardType.BADGE &&
-                                r.status == RewardLifecycleStatus.COMPLETED
-                        }
-                    )
-            } ?: ""
-            val hasRestoredMaxAura = sanitizedRewards.any { r ->
-                r.rewardId == RewardRegistry.REWARD_365D_MAX_AURA_COSMETIC &&
-                    r.status == RewardLifecycleStatus.COMPLETED
-            } || "rank_8_the_executor" in body.settings.rankUnlockRecords.keys
-            val existingHighestDate = existingSettings.streakHighestObservedDateIso.trim()
-                .takeIf { it.isNotEmpty() }
-                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-            val importedHighestDate = body.settings.streakHighestObservedDateIso.trim()
-                .takeIf { it.isNotEmpty() }
-                ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-                ?.takeIf { !it.isBefore(MIN_PLAUSIBLE_WATERMARK_DATE) }
-            val safeHighestObservedDateIso = listOfNotNull(existingHighestDate, importedHighestDate)
-                .maxOrNull()
-                ?.toString()
-                ?: ""
-            val sanitizedSettings = body.settings.copy(
-                appLockEnabled = existingSettings.appLockEnabled,
-                profilePhotoPath = "",
-                streakHighestObservedDateIso = safeHighestObservedDateIso,
-                streakRescueEnabled = false,
-                consumedRewardClaims = mergedConsumedClaims,
-                celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
-                featuredBadgeRankId = validRestoredFeaturedId,
-                maxAuraEnabled = if (hasRestoredMaxAura) body.settings.maxAuraEnabled else true,
-                activeFocusRunning = false,
-                activeFocusSessionId = "",
-                activeFocusStartEpochMs = 0L,
-                activeFocusElapsedRealtimeMs = 0L,
-                activeFocusAccumulatedMs = 0L,
-                activeFocusSessionAnchorMs = 0L,
-                activeFocusLinkedBlockId = -1L,
-                focusPendingSessionJson = "",
-                focusLastPromptedScheduleKeys = emptySet(),
-                focusUnverifiedShortFormPackages = emptySet(),
-                dismissedRiskHabitKeys = emptySet(),
-                lastForegroundVisitEpochMs = 0L,
-                welcomeBackPromptedInactivityKey = "",
-                guidedRoutineStateJson = "",
-                missedQuietRemindersJson = "",
-                dailyQuoteRefreshOffset = 0,
-                dailyQuoteRefreshDateIso = "",
-                favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.normalizeFavoriteIds(body.settings.favoriteQuoteIds),
-                cloudSyncEnabled = false,
-                cloudSyncUri = "",
-                markdownExportUri = "",
-                markdownExportEnabled = false,
-                markdownAutoExportEnabled = false,
-                streakFreezeTokens = body.settings.streakFreezeTokens.coerceIn(0, body.settings.streakFreezeMaxTokens.coerceIn(1, 10)),
-                lastCloudSyncAtMillis = 0L,
-                lastLocalBackupAtMillis = existingSettings.lastLocalBackupAtMillis
+            val sanitizedSettings = sanitizeRestoredSettings(
+                body = body,
+                existingSettings = existingSettings,
+                sanitizedRewards = sanitizedRewards,
+                mergedConsumedClaims = mergedConsumedClaims
             )
 
             if (journalFile != null) {
@@ -1057,6 +969,118 @@ object BackupManager {
             valid.preview
         }
         }
+    }
+
+    private fun sanitizeRestoredRewards(
+        bodyRewards: List<RewardRecordEntity>,
+        existingRewards: List<RewardRecordEntity>,
+        existingConsumedClaims: Set<String>
+    ): List<RewardRecordEntity> = bodyRewards.map { record ->
+        when {
+            record.rewardType == RewardType.TEMPORARY_PREMIUM &&
+                record.rewardId in existingConsumedClaims &&
+                record.status in setOf(
+                    RewardLifecycleStatus.LOCKED,
+                    RewardLifecycleStatus.EARNED,
+                    RewardLifecycleStatus.CLAIMABLE
+                ) -> {
+                val existingMatch = existingRewards.firstOrNull { it.rewardId == record.rewardId }
+                record.copy(
+                    status = existingMatch?.status?.takeIf {
+                        it in setOf(
+                            RewardLifecycleStatus.PENDING_VERIFICATION,
+                            RewardLifecycleStatus.ACTIVE,
+                            RewardLifecycleStatus.EXPIRED
+                        )
+                    } ?: RewardLifecycleStatus.EXPIRED,
+                    claimedAtMillis = existingMatch?.claimedAtMillis ?: System.currentTimeMillis(),
+                    verificationStatus = existingMatch?.verificationStatus ?: RewardVerificationStatus.PENDING_SERVER_VERIFICATION
+                )
+            }
+
+            record.rewardType == RewardType.TEMPORARY_PREMIUM &&
+                record.status == RewardLifecycleStatus.ACTIVE &&
+                (record.verificationStatus != RewardVerificationStatus.TRUSTED_VERIFIED || record.verificationProofId.isNullOrBlank()) -> {
+                record.copy(
+                    status = RewardLifecycleStatus.PENDING_VERIFICATION,
+                    activatedAtMillis = null,
+                    expiresAtMillis = null,
+                    verificationStatus = RewardVerificationStatus.UNVERIFIED,
+                    verificationProofId = null
+                )
+            }
+
+            else -> record
+        }
+    }
+
+    private fun sanitizeRestoredSettings(
+        body: BackupDataBody,
+        existingSettings: AppSettings,
+        sanitizedRewards: List<RewardRecordEntity>,
+        mergedConsumedClaims: Set<String>
+    ): AppSettings {
+        val validRestoredFeaturedId = body.settings.featuredBadgeRankId.trim().takeIf { fid ->
+            fid.isNotEmpty() && (
+                fid in body.settings.rankUnlockRecords.keys ||
+                    sanitizedRewards.any { r ->
+                        r.milestoneId == fid &&
+                            r.rewardType == RewardType.BADGE &&
+                            r.status == RewardLifecycleStatus.COMPLETED
+                    }
+                )
+        } ?: ""
+        val hasRestoredMaxAura = sanitizedRewards.any { r ->
+            r.rewardId == RewardRegistry.REWARD_365D_MAX_AURA_COSMETIC &&
+                r.status == RewardLifecycleStatus.COMPLETED
+        } || "rank_8_the_executor" in body.settings.rankUnlockRecords.keys
+        val existingHighestDate = existingSettings.streakHighestObservedDateIso.trim()
+            .takeIf { it.isNotEmpty() }
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        val importedHighestDate = body.settings.streakHighestObservedDateIso.trim()
+            .takeIf { it.isNotEmpty() }
+            ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            ?.takeIf { !it.isBefore(MIN_PLAUSIBLE_WATERMARK_DATE) }
+        val safeHighestObservedDateIso = listOfNotNull(existingHighestDate, importedHighestDate)
+            .maxOrNull()
+            ?.toString()
+            ?: ""
+        return body.settings.copy(
+            appLockEnabled = existingSettings.appLockEnabled,
+            profilePhotoPath = "",
+            streakHighestObservedDateIso = safeHighestObservedDateIso,
+            streakRescueEnabled = false,
+            consumedRewardClaims = mergedConsumedClaims,
+            celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
+            featuredBadgeRankId = validRestoredFeaturedId,
+            maxAuraEnabled = if (hasRestoredMaxAura) body.settings.maxAuraEnabled else true,
+            activeFocusRunning = false,
+            activeFocusSessionId = "",
+            activeFocusStartEpochMs = 0L,
+            activeFocusElapsedRealtimeMs = 0L,
+            activeFocusAccumulatedMs = 0L,
+            activeFocusSessionAnchorMs = 0L,
+            activeFocusLinkedBlockId = -1L,
+            focusPendingSessionJson = "",
+            focusLastPromptedScheduleKeys = emptySet(),
+            focusUnverifiedShortFormPackages = emptySet(),
+            dismissedRiskHabitKeys = emptySet(),
+            lastForegroundVisitEpochMs = 0L,
+            welcomeBackPromptedInactivityKey = "",
+            guidedRoutineStateJson = "",
+            missedQuietRemindersJson = "",
+            dailyQuoteRefreshOffset = 0,
+            dailyQuoteRefreshDateIso = "",
+            favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.normalizeFavoriteIds(body.settings.favoriteQuoteIds),
+            cloudSyncEnabled = false,
+            cloudSyncUri = "",
+            markdownExportUri = "",
+            markdownExportEnabled = false,
+            markdownAutoExportEnabled = false,
+            streakFreezeTokens = body.settings.streakFreezeTokens.coerceIn(0, body.settings.streakFreezeMaxTokens.coerceIn(1, 10)),
+            lastCloudSyncAtMillis = 0L,
+            lastLocalBackupAtMillis = existingSettings.lastLocalBackupAtMillis
+        )
     }
 
     /**

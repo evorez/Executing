@@ -194,8 +194,8 @@ fun OnboardingScreen(
             runCatching { ViewModelProvider(activity)[ExecutingViewModel::class.java] }.getOrNull()
         }
     }
-    val liveSettings = viewModel?.settings?.collectAsState()?.value
-    val entitlementState = viewModel?.entitlementState?.collectAsState()?.value ?: EntitlementState()
+    val liveSettings = if (viewModel != null) viewModel.settings.collectAsState().value else null
+    val entitlementState = if (viewModel != null) viewModel.entitlementState.collectAsState().value else EntitlementState()
 
     val haptics = LocalExecutingHaptics.current
     val scope = rememberCoroutineScope()
@@ -243,7 +243,7 @@ fun OnboardingScreen(
     var selectedPersonaId by rememberSaveable { mutableStateOf("recommended") }
     var initializedRecommendationsKey by rememberSaveable { mutableStateOf<String?>(null) }
     var isSubmitting by rememberSaveable { mutableStateOf(false) }
-    val onboardingError = viewModel?.onboardingError?.collectAsState()?.value
+    val onboardingError = if (viewModel != null) viewModel.onboardingError.collectAsState().value else null
     LaunchedEffect(onboardingError) {
         if (onboardingError != null) {
             isSubmitting = false
@@ -532,7 +532,7 @@ fun OnboardingScreen(
                                 haptics.segmentSwitch()
                                 selectedPersonaId = personaId
                                 val nextDrafts = when (personaId) {
-                                    "recommended" -> OnboardingEngine.recommendationsForPriorities(selectedPriorityIds)
+                                    "recommended" -> OnboardingV2Catalog.starterDraftsForSelectedPersonas(selectedGoalIds)
                                     "custom" -> emptyList()
                                     else -> OnboardingEngine.starterDraftsForPersonaPack(personaId)
                                 }

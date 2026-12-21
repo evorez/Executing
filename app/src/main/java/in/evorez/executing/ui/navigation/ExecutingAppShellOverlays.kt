@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,10 +40,13 @@ import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.DailyQuoteEngine
 import `in`.evorez.executing.domain.engine.DayClosingEngine
+import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStreakSummary
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.SmartNextKind
 import `in`.evorez.executing.domain.engine.VsPastYouEngine
 import `in`.evorez.executing.domain.engine.VsPastYouPeriod
 import `in`.evorez.executing.domain.engine.WelcomeBackAction
@@ -55,6 +59,7 @@ import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.ui.ExecutingViewModel
 import `in`.evorez.executing.ui.components.DayClosingSheet
 import `in`.evorez.executing.ui.components.ExecutionFlexCardSheet
+import `in`.evorez.executing.ui.components.Phase4Actions
 import `in`.evorez.executing.ui.components.QuickLogBottomSheet
 import `in`.evorez.executing.ui.components.QuickLogTarget
 import `in`.evorez.executing.ui.components.TaskEditorSheet
@@ -505,3 +510,147 @@ internal fun ExecutingAppShellOverlays(
         )
     }
 }
+
+internal fun buildShellPhase4Actions(
+    viewModel: ExecutingViewModel,
+    navController: NavHostController,
+    settingsState: State<AppSettings>,
+    currentDateState: State<LocalDate>,
+    liveInboxCount: Int,
+    shouldPromptEveningInbox: Boolean,
+    skippedTaskKeys: Set<String>,
+    featuredBadgeRank: DisciplineRank?,
+    highestEarnedRank: DisciplineRank?,
+    isMaxAuraActive: Boolean,
+    onOpenQuickNumeric: (HabitEntity, String) -> Unit,
+    onOpenQuickTracker: (PersonalTrackerEntity, String) -> Unit,
+    onOpenDayClosing: () -> Unit,
+    onOpenSmartPaste: (String) -> Unit,
+    onOpenQuickCapture: () -> Unit,
+    onOpenFlexCard: (FlexCardCategory) -> Unit
+): Phase4Actions = Phase4Actions(
+    openQuickLogForHabit = { habit, dateIso -> onOpenQuickNumeric(habit, dateIso) },
+    openQuickLogForTracker = { tracker, dateIso -> onOpenQuickTracker(tracker, dateIso) },
+    incrementHabitQuickly = { habit, dateIso, delta ->
+        viewModel.incrementHabitQuickly(habit, dateIso, delta)
+    },
+    incrementTrackerQuickly = { trackerId, dateIso, delta ->
+        viewModel.incrementTrackerQuickly(trackerId, dateIso, delta)
+    },
+    launchFocusForHabit = { habit, currentRecorded ->
+        viewModel.prepareFocusForHabit(habit, currentRecorded)
+        navController.navigate(Routes.FOCUS) { launchSingleTop = true }
+    },
+    launchFocusForTask = { task ->
+        viewModel.prepareFocusForTask(task)
+        navController.navigate(Routes.FOCUS) { launchSingleTop = true }
+    },
+    launchFocusForPlannerBlock = { block ->
+        viewModel.prepareFocusForPlannerBlock(block)
+        navController.navigate(Routes.FOCUS) { launchSingleTop = true }
+    },
+    launchFocusForRoutine = { routine ->
+        viewModel.prepareFocusForRoutine(routine)
+        navController.navigate(Routes.FOCUS) { launchSingleTop = true }
+    },
+    launchFocusForGoal = { goal ->
+        viewModel.prepareFocusForGoal(goal)
+        navController.navigate(Routes.FOCUS) { launchSingleTop = true }
+    },
+    openDayClosing = onOpenDayClosing,
+    dismissSmartNextAction = { key -> viewModel.dismissSmartNextAction(key) },
+    executeSmartNextAction = { rec ->
+        when (rec.kind) {
+            SmartNextKind.FOCUS_SESSION -> {
+                navController.navigate(Routes.FOCUS) { launchSingleTop = true }
+            }
+            SmartNextKind.HABIT -> {
+                val h = rec.habit ?: return@Phase4Actions
+                when (h.type) {
+                    HabitType.DURATION -> {
+                        viewModel.prepareFocusForHabit(h, rec.currentValue)
+                        navController.navigate(Routes.FOCUS) { launchSingleTop = true }
+                    }
+                    HabitType.NUMERICAL -> {
+                        val step = LinkedTrackerEngine.quickStepForHabit(
+                            h,
+                            rec.linkedTracker,
+                            settingsState.value.waterCupSizeMl
+                        )
+                        viewModel.incrementHabitQuickly(h, currentDateState.value.toString(), step)
+                    }
+                    HabitType.BOOLEAN, HabitType.AVOIDANCE -> {
+                        viewModel.toggleHabit(h, currentDateState.value.toString())
+                    }
+                }
+            }
+            SmartNextKind.TASK -> rec.task?.let { viewModel.toggleTask(it) }
+            SmartNextKind.PLANNER_BLOCK -> rec.block?.let { viewModel.togglePlannerBlock(it) }
+            SmartNextKind.DAY_CLOSING -> onOpenDayClosing()
+        }
+    },
+    openSmartNextDetails = { rec ->
+        when (rec.kind) {
+            SmartNextKind.FOCUS_SESSION -> {
+                navController.navigate(Routes.FOCUS) { launchSingleTop = true }
+            }
+            SmartNextKind.HABIT -> rec.habit?.let { h ->
+                if (h.type == HabitType.NUMERICAL) {
+                    onOpenQuickNumeric(h, currentDateState.value.toString())
+                } else {
+                    navController.navigate(Routes.habitDetail(h.id))
+                }
+            }
+            SmartNextKind.TASK -> navController.navigate(Routes.CALENDAR)
+            SmartNextKind.PLANNER_BLOCK -> navController.navigate(Routes.CALENDAR)
+            SmartNextKind.DAY_CLOSING -> onOpenDayClosing()
+        }
+    },
+    linkHabitToTracker = { habitId, trackerId, strategy, refDateIso ->
+        viewModel.linkHabitToTracker(habitId, trackerId, strategy, refDateIso)
+    },
+    unlinkHabitFromTracker = { habitId -> viewModel.unlinkHabitFromTracker(habitId) },
+    openStreakDetails = {
+        navController.navigate(Routes.STREAK_DETAILS) { launchSingleTop = true }
+    },
+    openSmartPaste = { dateIso ->
+        onOpenSmartPaste(dateIso ?: currentDateState.value.toString())
+    },
+    openQuickCapture = onOpenQuickCapture,
+    openInbox = {
+        navController.navigate(Routes.INBOX) { launchSingleTop = true }
+    },
+    openEveningInboxReview = {
+        navController.navigate(Routes.INBOX_REVIEW) { launchSingleTop = true }
+    },
+    openTimetableImport = {
+        navController.navigate(Routes.TIMETABLE_IMPORT) { launchSingleTop = true }
+    },
+    dismissEveningInboxReviewToday = { viewModel.dismissEveningInboxReviewForToday() },
+    dismissAtRiskHabit = { key -> viewModel.dismissAtRiskHabit(key) },
+    openHabitDetailById = { hid ->
+        navController.navigate(Routes.habitDetail(hid)) { launchSingleTop = true }
+    },
+    toggleFavoriteQuote = { qid -> viewModel.toggleFavoriteQuote(qid) },
+    refreshDailyQuote = { viewModel.refreshDailyQuote() },
+    hideDailyQuotes = { viewModel.hideDailyQuotes() },
+    openFlexCard = onOpenFlexCard,
+    inboxCount = liveInboxCount,
+    shouldPromptEveningInboxReview = shouldPromptEveningInbox,
+    saveHabitGuarded = { habit -> viewModel.saveHabitGuarded(habit) },
+    saveTaskGuarded = { task -> viewModel.saveTaskGuarded(task) },
+    savePlannerBlockGuarded = { block -> viewModel.savePlannerBlockGuarded(block) },
+    linkHabitToTrackerGuarded = { habitId, trackerId, strategy, refDateIso ->
+        viewModel.linkHabitToTrackerGuarded(habitId, trackerId, strategy, refDateIso)
+    },
+    swipeCompleteHabit = { habit, dateIso -> viewModel.swipeCompleteHabit(habit, dateIso) },
+    swipeSkipHabit = { habit, dateIso -> viewModel.swipeSkipHabit(habit, dateIso) },
+    unskipHabit = { habit, dateIso -> viewModel.unskipHabit(habit, dateIso) },
+    swipeCompleteTask = { task -> viewModel.swipeCompleteTask(task) },
+    swipeSkipTask = { task -> viewModel.swipeSkipTask(task) },
+    unskipTask = { task -> viewModel.unskipTask(task) },
+    skippedTaskKeys = skippedTaskKeys,
+    featuredBadgeRank = featuredBadgeRank,
+    highestEarnedRank = highestEarnedRank,
+    isMaxAuraActive = isMaxAuraActive
+)

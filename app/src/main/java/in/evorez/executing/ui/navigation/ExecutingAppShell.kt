@@ -1027,200 +1027,23 @@ fun ExecutingAppShell(
                         liveInboxCount,
                         shouldPromptEveningInbox
                     ) {
-                        Phase4Actions(
-                            openQuickLogForHabit = { habit, dateIso ->
-                                quickNumericRequest = habit to dateIso
-                            },
-                            openQuickLogForTracker = { tracker, dateIso ->
-                                quickTrackerRequest = tracker to dateIso
-                            },
-                            incrementHabitQuickly = { habit, dateIso, delta ->
-                                viewModel.incrementHabitQuickly(habit, dateIso, delta)
-                            },
-                            incrementTrackerQuickly = { trackerId, dateIso, delta ->
-                                viewModel.incrementTrackerQuickly(trackerId, dateIso, delta)
-                            },
-                            launchFocusForHabit = { habit, currentRecorded ->
-                                viewModel.prepareFocusForHabit(habit, currentRecorded)
-                                navController.navigate(Routes.FOCUS) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            launchFocusForTask = { task ->
-                                viewModel.prepareFocusForTask(task)
-                                navController.navigate(Routes.FOCUS) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            launchFocusForPlannerBlock = { block ->
-                                viewModel.prepareFocusForPlannerBlock(block)
-                                navController.navigate(Routes.FOCUS) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            launchFocusForRoutine = { routine ->
-                                viewModel.prepareFocusForRoutine(routine)
-                                navController.navigate(Routes.FOCUS) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            launchFocusForGoal = { goal ->
-                                viewModel.prepareFocusForGoal(goal)
-                                navController.navigate(Routes.FOCUS) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            openDayClosing = {
-                                showDayClosingSheet = true
-                            },
-                            dismissSmartNextAction = { key ->
-                                viewModel.dismissSmartNextAction(key)
-                            },
-                            executeSmartNextAction = { rec ->
-                                when (rec.kind) {
-                                    SmartNextKind.FOCUS_SESSION -> {
-                                        // Open existing Focus experience directly without overwriting or duplicating the active/paused session
-                                        navController.navigate(Routes.FOCUS) {
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                    SmartNextKind.HABIT -> {
-                                        val h = rec.habit ?: return@Phase4Actions
-                                        when (h.type) {
-                                            HabitType.DURATION -> {
-                                                viewModel.prepareFocusForHabit(h, rec.currentValue)
-                                                navController.navigate(Routes.FOCUS) {
-                                                    launchSingleTop = true
-                                                }
-                                            }
-                                            HabitType.NUMERICAL -> {
-                                                val step = LinkedTrackerEngine.quickStepForHabit(
-                                                    h,
-                                                    rec.linkedTracker,
-                                                    settingsState.value.waterCupSizeMl
-                                                )
-                                                viewModel.incrementHabitQuickly(h, currentDateState.value.toString(), step)
-                                            }
-                                            HabitType.BOOLEAN, HabitType.AVOIDANCE -> {
-                                                viewModel.toggleHabit(h, currentDateState.value.toString())
-                                            }
-                                        }
-                                    }
-                                    SmartNextKind.TASK -> rec.task?.let { viewModel.toggleTask(it) }
-                                    SmartNextKind.PLANNER_BLOCK -> rec.block?.let { viewModel.togglePlannerBlock(it) }
-                                    SmartNextKind.DAY_CLOSING -> showDayClosingSheet = true
-                                }
-                            },
-                            openSmartNextDetails = { rec ->
-                                when (rec.kind) {
-                                    SmartNextKind.FOCUS_SESSION -> {
-                                        navController.navigate(Routes.FOCUS) {
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                    SmartNextKind.HABIT -> rec.habit?.let { h ->
-                                        if (h.type == HabitType.NUMERICAL) {
-                                            quickNumericRequest = h to currentDateState.value.toString()
-                                        } else {
-                                            navController.navigate(Routes.habitDetail(h.id))
-                                        }
-                                    }
-                                    SmartNextKind.TASK -> navController.navigate(Routes.CALENDAR)
-                                    SmartNextKind.PLANNER_BLOCK -> navController.navigate(Routes.CALENDAR)
-                                    SmartNextKind.DAY_CLOSING -> showDayClosingSheet = true
-                                }
-                            },
-                            linkHabitToTracker = { habitId, trackerId, strategy, refDateIso ->
-                                viewModel.linkHabitToTracker(habitId, trackerId, strategy, refDateIso)
-                            },
-                            unlinkHabitFromTracker = { habitId ->
-                                viewModel.unlinkHabitFromTracker(habitId)
-                            },
-                            openStreakDetails = {
-                                navController.navigate(Routes.STREAK_DETAILS) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            openSmartPaste = { dateIso ->
-                                smartPasteRequest = dateIso ?: currentDateState.value.toString()
-                            },
-                            openQuickCapture = {
-                                showQuickCaptureSheet = true
-                            },
-                            openInbox = {
-                                navController.navigate(Routes.INBOX) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            openEveningInboxReview = {
-                                navController.navigate(Routes.INBOX_REVIEW) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            openTimetableImport = {
-                                navController.navigate(Routes.TIMETABLE_IMPORT) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            dismissEveningInboxReviewToday = {
-                                viewModel.dismissEveningInboxReviewForToday()
-                            },
-                            dismissAtRiskHabit = { key ->
-                                viewModel.dismissAtRiskHabit(key)
-                            },
-                            openHabitDetailById = { hid ->
-                                navController.navigate(Routes.habitDetail(hid)) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            toggleFavoriteQuote = { qid ->
-                                viewModel.toggleFavoriteQuote(qid)
-                            },
-                            refreshDailyQuote = {
-                                viewModel.refreshDailyQuote()
-                            },
-                            hideDailyQuotes = {
-                                viewModel.hideDailyQuotes()
-                            },
-                            openFlexCard = { cat ->
-                                flexCardCategory = cat
-                            },
-                            inboxCount = liveInboxCount,
-                            shouldPromptEveningInboxReview = shouldPromptEveningInbox,
-                            saveHabitGuarded = { habit ->
-                                viewModel.saveHabitGuarded(habit)
-                            },
-                            saveTaskGuarded = { task ->
-                                viewModel.saveTaskGuarded(task)
-                            },
-                            savePlannerBlockGuarded = { block ->
-                                viewModel.savePlannerBlockGuarded(block)
-                            },
-                            linkHabitToTrackerGuarded = { habitId, trackerId, strategy, refDateIso ->
-                                viewModel.linkHabitToTrackerGuarded(habitId, trackerId, strategy, refDateIso)
-                            },
-                            swipeCompleteHabit = { habit, dateIso ->
-                                viewModel.swipeCompleteHabit(habit, dateIso)
-                            },
-                            swipeSkipHabit = { habit, dateIso ->
-                                viewModel.swipeSkipHabit(habit, dateIso)
-                            },
-                            unskipHabit = { habit, dateIso ->
-                                viewModel.unskipHabit(habit, dateIso)
-                            },
-                            swipeCompleteTask = { task ->
-                                viewModel.swipeCompleteTask(task)
-                            },
-                            swipeSkipTask = { task ->
-                                viewModel.swipeSkipTask(task)
-                            },
-                            unskipTask = { task ->
-                                viewModel.unskipTask(task)
-                            },
+                        buildShellPhase4Actions(
+                            viewModel = viewModel,
+                            navController = navController,
+                            settingsState = settingsState,
+                            currentDateState = currentDateState,
+                            liveInboxCount = liveInboxCount,
+                            shouldPromptEveningInbox = shouldPromptEveningInbox,
                             skippedTaskKeys = liveSettings.skippedTaskKeys,
                             featuredBadgeRank = liveFeaturedBadgeRank,
                             highestEarnedRank = liveRankingState.highestEarnedRank,
-                            isMaxAuraActive = liveIsMaxAuraActive
+                            isMaxAuraActive = liveIsMaxAuraActive,
+                            onOpenQuickNumeric = { h, d -> quickNumericRequest = h to d },
+                            onOpenQuickTracker = { t, d -> quickTrackerRequest = t to d },
+                            onOpenDayClosing = { showDayClosingSheet = true },
+                            onOpenSmartPaste = { d -> smartPasteRequest = d },
+                            onOpenQuickCapture = { showQuickCaptureSheet = true },
+                            onOpenFlexCard = { cat -> flexCardCategory = cat }
                         )
                     }
 

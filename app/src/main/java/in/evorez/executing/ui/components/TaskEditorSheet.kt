@@ -107,6 +107,115 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
 
+private data class TaskEditorSeed(
+    val name: String,
+    val scheduleType: ScheduleType,
+    val startDateIso: String,
+    val frequencyTarget: Int,
+    val hourlyIntervalHours: Int,
+    val startTimeMinutes: Int?,
+    val reminderTimeMinutes: Int?,
+    val durationMinutes: Int,
+    val reminderMode: ReminderMode,
+    val isTopThree: Boolean,
+    val category: String,
+    val iconKey: String,
+    val emoji: String,
+    val colorKey: String,
+    val customColorHex: String?,
+    val reminderSoundUri: String,
+    val reminderVibrationEnabled: Boolean,
+    val streakProtectionEnabled: Boolean,
+    val commitmentEnabled: Boolean,
+    val commitmentText: String,
+    val commitmentDeadlineDays: Int,
+    val type: HabitType,
+    val targetStr: String,
+    val unit: String,
+    val description: String,
+    val linkedGoalId: Long?,
+    val linkedTrackerId: Long?,
+    val persistedHabitId: Long?
+)
+
+private fun buildTaskEditorSeed(
+    initial: HabitEntity?,
+    defaultDateIso: String,
+    defaultScheduleType: ScheduleType,
+    defaultStartMinutes: Int?,
+    defaultTopThree: Boolean
+): TaskEditorSeed {
+    if (initial == null) {
+        return TaskEditorSeed(
+            name = "",
+            scheduleType = defaultScheduleType,
+            startDateIso = defaultDateIso,
+            frequencyTarget = 3,
+            hourlyIntervalHours = 2,
+            startTimeMinutes = defaultStartMinutes,
+            reminderTimeMinutes = null,
+            durationMinutes = 30,
+            reminderMode = ReminderMode.NONE,
+            isTopThree = defaultTopThree,
+            category = "Discipline",
+            iconKey = "",
+            emoji = "",
+            colorKey = "",
+            customColorHex = null,
+            reminderSoundUri = "",
+            reminderVibrationEnabled = true,
+            streakProtectionEnabled = true,
+            commitmentEnabled = false,
+            commitmentText = "",
+            commitmentDeadlineDays = 2,
+            type = HabitType.BOOLEAN,
+            targetStr = "1",
+            unit = "",
+            description = "",
+            linkedGoalId = null,
+            linkedTrackerId = null,
+            persistedHabitId = null
+        )
+    }
+    val mode = when {
+        initial.reminderMode != ReminderMode.NONE -> initial.reminderMode
+        initial.reminderEnabled -> ReminderMode.NOTIFICATION
+        else -> ReminderMode.NONE
+    }
+    val tVal = initial.targetValue
+    val tStr = if (tVal % 1.0 == 0.0) tVal.toInt().toString() else tVal.toString()
+    return TaskEditorSeed(
+        name = initial.name,
+        scheduleType = initial.scheduleType,
+        startDateIso = initial.startDateIso,
+        frequencyTarget = initial.frequencyTarget.coerceIn(1, 7),
+        hourlyIntervalHours = initial.intervalDays.coerceIn(1, 12),
+        startTimeMinutes = initial.startTimeMinutes ?: defaultStartMinutes,
+        reminderTimeMinutes = initial.reminderTimeMinutes,
+        durationMinutes = initial.durationMinutes.coerceIn(15, 720),
+        reminderMode = mode,
+        isTopThree = initial.isTopThree,
+        category = initial.category,
+        iconKey = initial.iconKey,
+        emoji = initial.emoji,
+        colorKey = initial.colorKey,
+        customColorHex = initial.customColorHex,
+        reminderSoundUri = initial.reminderSoundUri,
+        reminderVibrationEnabled = initial.reminderVibrationEnabled,
+        streakProtectionEnabled = initial.streakProtectionEnabled,
+        commitmentEnabled = initial.commitmentEnabled,
+        commitmentText = initial.commitmentText,
+        commitmentDeadlineDays = initial.commitmentDeadlineDays.coerceIn(1, 7),
+        type = initial.type,
+        targetStr = tStr,
+        unit = initial.unit,
+        description = initial.description,
+        linkedGoalId = initial.linkedGoalId,
+        linkedTrackerId = initial.linkedTrackerId,
+        persistedHabitId = initial.id.takeIf { it > 0L }
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TaskEditorSheet(
@@ -129,68 +238,61 @@ fun TaskEditorSheet(
     val saveScope = rememberCoroutineScope()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
-    var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
-    var scheduleType by rememberSaveable(initial?.id, defaultScheduleType) {
-        mutableStateOf(initial?.scheduleType ?: defaultScheduleType)
-    }
-    var startDateIso by rememberSaveable(initial?.id, defaultDateIso) {
-        mutableStateOf(initial?.startDateIso ?: defaultDateIso)
-    }
-    var frequencyTarget by rememberSaveable(initial?.id) {
-        mutableIntStateOf((initial?.frequencyTarget ?: 3).coerceIn(1, 7))
-    }
-    var hourlyIntervalHours by rememberSaveable(initial?.id) {
-        mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12))
-    }
-    var startTimeMinutes by rememberSaveable(initial?.id, defaultStartMinutes) {
-        mutableStateOf(initial?.startTimeMinutes ?: defaultStartMinutes)
-    }
-    var reminderTimeMinutes by rememberSaveable(initial?.id) {
-        mutableStateOf(initial?.reminderTimeMinutes)
-    }
-    var reminderTimeModified by rememberSaveable(initial?.id) { mutableStateOf(false) }
-    var durationMinutes by rememberSaveable(initial?.id) {
-        mutableIntStateOf((initial?.durationMinutes ?: 30).coerceIn(15, 720))
-    }
-    var reminderMode by rememberSaveable(initial?.id) {
-        mutableStateOf(
-            when {
-                initial == null -> ReminderMode.NONE
-                initial.reminderMode != ReminderMode.NONE -> initial.reminderMode
-                initial.reminderEnabled -> ReminderMode.NOTIFICATION
-                else -> ReminderMode.NONE
-            }
-        )
-    }
-    var isTopThree by rememberSaveable(initial?.id, defaultTopThree) {
-        mutableStateOf(initial?.isTopThree ?: defaultTopThree)
+    val initId = initial?.id
+    val seed = remember(initId, defaultDateIso, defaultScheduleType, defaultStartMinutes, defaultTopThree) {
+        buildTaskEditorSeed(initial, defaultDateIso, defaultScheduleType, defaultStartMinutes, defaultTopThree)
     }
 
-    var showMore by rememberSaveable(initial?.id) { mutableStateOf(false) }
-    var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: "Discipline") }
-    var iconKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.iconKey.orEmpty()) }
-    var emoji by rememberSaveable(initial?.id) { mutableStateOf(initial?.emoji.orEmpty()) }
-    var colorKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.colorKey.orEmpty()) }
-    var customColorHex by rememberSaveable(initial?.id) { mutableStateOf(initial?.customColorHex) }
-    var reminderSoundUri by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
-    var reminderVibrationEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
-    var streakProtectionEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.streakProtectionEnabled ?: true) }
-    var commitmentEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.commitmentEnabled ?: false) }
-    var commitmentText by rememberSaveable(initial?.id) { mutableStateOf(initial?.commitmentText.orEmpty()) }
-    var commitmentDeadlineDays by rememberSaveable(initial?.id) { mutableStateOf((initial?.commitmentDeadlineDays ?: 2).coerceIn(1, 7)) }
-    var type by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
-    var targetStr by rememberSaveable(initial?.id) {
-        mutableStateOf(
-            initial?.targetValue?.let { v ->
-                if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
-            } ?: "1"
-        )
+    var name by rememberSaveable(initId) { mutableStateOf(seed.name) }
+    var scheduleType by rememberSaveable(initId, defaultScheduleType) {
+        mutableStateOf(seed.scheduleType)
     }
-    var unit by rememberSaveable(initial?.id) { mutableStateOf(initial?.unit.orEmpty()) }
-    var description by rememberSaveable(initial?.id) { mutableStateOf(initial?.description.orEmpty()) }
-    var linkedGoalId by rememberSaveable(initial?.id) { mutableStateOf(initial?.linkedGoalId) }
-    var linkedTrackerId by rememberSaveable(initial?.id) { mutableStateOf(initial?.linkedTrackerId) }
+    var startDateIso by rememberSaveable(initId, defaultDateIso) {
+        mutableStateOf(seed.startDateIso)
+    }
+    var frequencyTarget by rememberSaveable(initId) {
+        mutableIntStateOf(seed.frequencyTarget)
+    }
+    var hourlyIntervalHours by rememberSaveable(initId) {
+        mutableIntStateOf(seed.hourlyIntervalHours)
+    }
+    var startTimeMinutes by rememberSaveable(initId, defaultStartMinutes) {
+        mutableStateOf(seed.startTimeMinutes)
+    }
+    var reminderTimeMinutes by rememberSaveable(initId) {
+        mutableStateOf(seed.reminderTimeMinutes)
+    }
+    var reminderTimeModified by rememberSaveable(initId) { mutableStateOf(false) }
+    var durationMinutes by rememberSaveable(initId) {
+        mutableIntStateOf(seed.durationMinutes)
+    }
+    var reminderMode by rememberSaveable(initId) {
+        mutableStateOf(seed.reminderMode)
+    }
+    var isTopThree by rememberSaveable(initId, defaultTopThree) {
+        mutableStateOf(seed.isTopThree)
+    }
+
+    var showMore by rememberSaveable(initId) { mutableStateOf(false) }
+    var category by rememberSaveable(initId) { mutableStateOf(seed.category) }
+    var iconKey by rememberSaveable(initId) { mutableStateOf(seed.iconKey) }
+    var emoji by rememberSaveable(initId) { mutableStateOf(seed.emoji) }
+    var colorKey by rememberSaveable(initId) { mutableStateOf(seed.colorKey) }
+    var customColorHex by rememberSaveable(initId) { mutableStateOf(seed.customColorHex) }
+    var reminderSoundUri by rememberSaveable(initId) { mutableStateOf(seed.reminderSoundUri) }
+    var reminderVibrationEnabled by rememberSaveable(initId) { mutableStateOf(seed.reminderVibrationEnabled) }
+    var streakProtectionEnabled by rememberSaveable(initId) { mutableStateOf(seed.streakProtectionEnabled) }
+    var commitmentEnabled by rememberSaveable(initId) { mutableStateOf(seed.commitmentEnabled) }
+    var commitmentText by rememberSaveable(initId) { mutableStateOf(seed.commitmentText) }
+    var commitmentDeadlineDays by rememberSaveable(initId) { mutableStateOf(seed.commitmentDeadlineDays) }
+    var type by rememberSaveable(initId) { mutableStateOf(seed.type) }
+    var targetStr by rememberSaveable(initId) {
+        mutableStateOf(seed.targetStr)
+    }
+    var unit by rememberSaveable(initId) { mutableStateOf(seed.unit) }
+    var description by rememberSaveable(initId) { mutableStateOf(seed.description) }
+    var linkedGoalId by rememberSaveable(initId) { mutableStateOf(seed.linkedGoalId) }
+    var linkedTrackerId by rememberSaveable(initId) { mutableStateOf(seed.linkedTrackerId) }
     var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
     val phase4Actions = LocalPhase4Actions.current
 
@@ -199,7 +301,7 @@ fun TaskEditorSheet(
     var showDiscardDialog by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var saveErrorMessage by remember { mutableStateOf<String?>(null) }
-    var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
+    var persistedHabitId by rememberSaveable(initId) { mutableStateOf(seed.persistedHabitId) }
     val titleFocusRequester = remember { FocusRequester() }
 
     LaunchedEffect(initial == null) {
