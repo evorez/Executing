@@ -3,11 +3,7 @@ package `in`.evorez.executing.platform.timetable
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.Matrix
-import android.graphics.Paint
 import android.net.Uri
 import androidx.core.content.FileProvider
 import java.io.File
@@ -118,62 +114,6 @@ object TimetableImageProcessor {
             return rotated
         }
         return Bitmap.createBitmap(rotated, x, y, w, h)
-    }
-
-    /**
-     * Prepares a timetable bitmap for on-device LSTM OCR:
-     * - Upscales small cropped regions so glyph heights reach Tesseract's optimal ~30px+ range (bounded by [maxEdgePx]).
-     * - Converts to grayscale with gentle contrast normalization to separate printed text from cell borders.
-     */
-    fun prepareForOcr(
-        source: Bitmap,
-        targetMinEdgePx: Int = 1200,
-        maxEdgePx: Int = MAX_EDGE_PX
-    ): Bitmap {
-        if (source.isRecycled || source.width <= 0 || source.height <= 0) {
-            return source
-        }
-        val safeMax = max(source.width, source.height).coerceAtLeast(1)
-        val scaled = if (safeMax < targetMinEdgePx) {
-            val scale = (targetMinEdgePx.toFloat() / safeMax.toFloat()).coerceAtMost(maxEdgePx.toFloat() / safeMax.toFloat())
-            val dstW = (source.width * scale).roundToInt().coerceIn(1, maxEdgePx)
-            val dstH = (source.height * scale).roundToInt().coerceIn(1, maxEdgePx)
-            Bitmap.createScaledBitmap(source, dstW, dstH, true)
-        } else if (safeMax > maxEdgePx) {
-            val scale = maxEdgePx.toFloat() / safeMax.toFloat()
-            val dstW = (source.width * scale).roundToInt().coerceIn(1, maxEdgePx)
-            val dstH = (source.height * scale).roundToInt().coerceIn(1, maxEdgePx)
-            Bitmap.createScaledBitmap(source, dstW, dstH, true)
-        } else {
-            source
-        }
-
-        return runCatching {
-            val out = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(out)
-            val grayMatrix = ColorMatrix().apply { setSaturation(0f) }
-            val contrast = 1.25f
-            val translate = (-0.5f * contrast + 0.5f) * 255f
-            val contrastMatrix = ColorMatrix(
-                floatArrayOf(
-                    contrast, 0f, 0f, 0f, translate,
-                    0f, contrast, 0f, 0f, translate,
-                    0f, 0f, contrast, 0f, translate,
-                    0f, 0f, 0f, 1f, 0f
-                )
-            )
-            grayMatrix.postConcat(contrastMatrix)
-            val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply {
-                colorFilter = ColorMatrixColorFilter(grayMatrix)
-            }
-            canvas.drawBitmap(scaled, 0f, 0f, paint)
-            if (scaled !== source) {
-                scaled.recycle()
-            }
-            out
-        }.getOrElse {
-            scaled
-        }
     }
 
     internal fun computeInSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {

@@ -2,6 +2,7 @@ package `in`.evorez.executing
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -14,22 +15,17 @@ import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.db.DatabaseMigrations
 import `in`.evorez.executing.data.db.ExecutingDatabase
-import `in`.evorez.executing.data.db.InboxItemEntity
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.InboxFilter
-import `in`.evorez.executing.domain.engine.TimetableParsingEngine
 import `in`.evorez.executing.domain.model.InboxItemKind
 import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
 import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
-import `in`.evorez.executing.platform.timetable.OcrLanguageMode
+import `in`.evorez.executing.platform.timetable.DecodedImageOutcome
 import `in`.evorez.executing.platform.timetable.OcrRecognitionResult
-import `in`.evorez.executing.platform.timetable.RecognizedLineCandidate
-import `in`.evorez.executing.platform.timetable.TesseractTimetableOcrProvider
-import `in`.evorez.executing.platform.timetable.TimetableCropSpec
+import `in`.evorez.executing.platform.timetable.OfflineOcrFallbackProvider
 import `in`.evorez.executing.platform.timetable.TimetableImageProcessor
-import `in`.evorez.executing.platform.timetable.buildOcrBlocksFromLines
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
@@ -39,11 +35,17 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 
+/**
+ * Post-OCR restoration & regression verification tests (P1-B10.0.5C).
+ * Confirms Tesseract OCR dependencies/assets are completely removed while all
+ * smart productivity, lint, migration, backup, and cleanup fixes remain intact.
+ */
 @RunWith(RobolectricTestRunner::class)
-class P1b1005aOcrAndAuditTest {
+class P1b1005cAuditAndRegressionTest {
 
     private lateinit var context: Context
     private lateinit var db: ExecutingDatabase
@@ -68,90 +70,48 @@ class P1b1005aOcrAndAuditTest {
         db.close()
     }
 
-    // --- 1. Offline OCR Provider, Assets & Spatial Box Bridge (distinct from text-only parser tests) ---
-
     @Test
-    fun `bundled tessdata_fast English and Hindi models exist and match expected SHA-256 integrity`() {
+    fun `pre-OCR architecture has zero Tesseract dependency, JitPack repo, or traineddata assets`() {
         val root = resolveRepoRoot()
-        val eng = File(root, "app/src/main/assets/tessdata/eng.traineddata")
-        val hin = File(root, "app/src/main/assets/tessdata/hin.traineddata")
-        assertThat(eng.exists()).isTrue()
-        assertThat(eng.length()).isEqualTo(4_113_088L)
-        assertThat(hin.exists()).isTrue()
-        assertThat(hin.length()).isEqualTo(1_122_751L)
-
-        fun sha256(file: File): String =
-            MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
-
-        assertThat(sha256(eng)).isEqualTo(TesseractTimetableOcrProvider.EXPECTED_MODEL_SHA256["eng"])
-        assertThat(sha256(hin)).isEqualTo(TesseractTimetableOcrProvider.EXPECTED_MODEL_SHA256["hin"])
-
-        val importScreen = File(root, "app/src/main/java/in/evorez/executing/ui/screens/timetable/TimetableImportScreen.kt").readText()
-        assertThat(importScreen).contains("TesseractTimetableOcrProvider")
-        assertThat(importScreen).doesNotContain("OfflineOcrFallbackProvider")
+        assertThat(File(root, "app/src/main/assets/tessdata").exists()).isFalse()
+        assertThat(File(root, "app/build.gradle.kts").readText()).doesNotContain("tesseract4android")
+        assertThat(File(root, "gradle/libs.versions.toml").readText()).doesNotContain("tesseract4android")
+        assertThat(File(root, "settings.gradle.kts").readText()).doesNotContain("jitpack.io")
+        assertThat(File(root, "app/proguard-rules.pro").readText()).doesNotContain("com.googlecode.tesseract")
+        assertThat(
+            File(root, "app/src/main/java/in/evorez/executing/ui/screens/timetable/TimetableImportScreen.kt").readText()
+        ).contains("OfflineOcrFallbackProvider")
     }
 
     @Test
-    fun `TesseractTimetableOcrProvider degrades honestly without JNI native libs and never fabricates classes`() = runTest {
-        val provider = TesseractTimetableOcrProvider(context)
+    fun `OfflineOcrFallbackProvider degrades honestly without fabricating timetable classes`() = runTest {
+        assertThat(OfflineOcrFallbackProvider.isAvailable).isFalse()
         val bmp = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
-        val result = provider.recognize(bmp, OcrLanguageMode.ENGLISH_AND_HINDI)
-
-        // On Robolectric JVM without Android bionic libtesseract.so, must report Unavailable honestly
-        if (!provider.isAvailable) {
-            assertThat(result).isInstanceOf(OcrRecognitionResult.Unavailable::class.java)
-            val unavail = result as OcrRecognitionResult.Unavailable
-            assertThat(unavail.reasonCode).isAnyOf(
-                TesseractTimetableOcrProvider.CODE_NATIVE_UNAVAILABLE,
-                TesseractTimetableOcrProvider.CODE_MODEL_MISSING,
-                TesseractTimetableOcrProvider.CODE_INIT_FAILED
+        val result = OfflineOcrFallbackProvider.recognize(bmp)
+        assertThat(result).isEqualTo(
+            OcrRecognitionResult.Unavailable(
+                reasonCode = OfflineOcrFallbackProvider.CODE_NOT_BUNDLED,
+                message = "Offline image OCR is not bundled in this APK to stay 100% tracker-free and compact. View your cropped timetable above while pasting schedule text or adding classes in Review."
             )
+        )
+    }
+
+    @Test
+    fun `camera temporary image file decodes bounded bitmap and cleans up cleanly`() {
+        val tmpFile = File.createTempFile("timetable_ref_", ".png", context.cacheDir)
+        val src = Bitmap.createBitmap(320, 200, Bitmap.Config.ARGB_8888)
+        ByteArrayOutputStream().use { bos ->
+            src.compress(Bitmap.CompressFormat.PNG, 100, bos)
+            tmpFile.writeBytes(bos.toByteArray())
         }
+        assertThat(tmpFile.exists()).isTrue()
+
+        val outcome = TimetableImageProcessor.decodeBoundedBitmap(context, Uri.fromFile(tmpFile))
+        assertThat(outcome).isInstanceOf(DecodedImageOutcome.Success::class.java)
+
+        TimetableImageProcessor.deleteTempFile(tmpFile)
+        assertThat(tmpFile.exists()).isFalse()
     }
-
-    @Test
-    fun `buildOcrBlocksFromLines filters invalid boxes and feeds spatial timetable parser`() {
-        // Simulates ResultIterator RIL_TEXTLINE outputs (pixel Rect + confidence 0..100)
-        val simulatedIteratorLines = listOf(
-            RecognizedLineCandidate("   \u0000 ", 10, 10, 50, 30, 88f),
-            RecognizedLineCandidate("Degenerate", 100, 100, 100, 120, 90f),
-            RecognizedLineCandidate("Monday", 180, 20, 310, 52, 95f),
-            RecognizedLineCandidate("सोमवार", 350, 20, 480, 52, 84f),
-            RecognizedLineCandidate("09:00 - 10:00", 20, 80, 150, 112, 92f),
-            RecognizedLineCandidate("Algorithms\nRoom 204", 180, 80, 320, 124, 91f),
-            RecognizedLineCandidate("गणित Lab 3", 350, 80, 490, 124, 79f)
-        )
-
-        val blocks = buildOcrBlocksFromLines(simulatedIteratorLines)
-        assertThat(blocks).hasSize(5)
-        assertThat(blocks.first().confidence).isWithin(0.01f).of(0.95f)
-        assertThat(blocks.any { it.text == "Algorithms Room 204" }).isTrue()
-
-        val parsed = TimetableParsingEngine.parseSpatialBlocks(blocks)
-        assertThat(parsed.slots).hasSize(2)
-        assertThat(parsed.slots.any { it.subject.contains("Algorithms") && it.dayOfWeek == 1 }).isTrue()
-    }
-
-    @Test
-    fun `prepareForOcr upscales small crops and caps oversized images within MAX_EDGE_PX`() {
-        val smallCrop = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888)
-        val rotatedCrop = TimetableImageProcessor.applyCropAndRotation(
-            smallCrop,
-            TimetableCropSpec(0f, 0f, 1f, 1f, rotationDegrees = 90)
-        )
-        assertThat(rotatedCrop.width).isEqualTo(180)
-        assertThat(rotatedCrop.height).isEqualTo(320)
-
-        val preparedSmall = TimetableImageProcessor.prepareForOcr(rotatedCrop, targetMinEdgePx = 1200)
-        assertThat(maxOf(preparedSmall.width, preparedSmall.height)).isEqualTo(1200)
-        assertThat(preparedSmall.config).isEqualTo(Bitmap.Config.ARGB_8888)
-
-        val largeSource = Bitmap.createBitmap(2600, 1400, Bitmap.Config.ARGB_8888)
-        val preparedLarge = TimetableImageProcessor.prepareForOcr(largeSource)
-        assertThat(maxOf(preparedLarge.width, preparedLarge.height)).isAtMost(TimetableImageProcessor.MAX_EDGE_PX)
-    }
-
-    // --- 2. Read Later, Quick Inbox Widget Refresh & Lint/Privacy Invariants ---
 
     @Test
     fun `Read Later classification and Links filtering separate cleanly`() {
@@ -243,7 +203,7 @@ class P1b1005aOcrAndAuditTest {
     }
 
     @Test
-    fun `manifest and QuickInbox widget XML preserve offline privacy and zero lint regressions`() {
+    fun `manifest, ShareReceiver, ViewModel, and QuickInbox widget XML preserve offline privacy and post-OCR fixes`() {
         val root = resolveRepoRoot()
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
         assertThat(manifest).doesNotContain("android.permission.INTERNET")
@@ -260,5 +220,12 @@ class P1b1005aOcrAndAuditTest {
         val legacyVectorPreview = File(root, "app/src/main/res/drawable/widget_preview_quick_inbox.xml")
         assertThat(pngPreview.exists()).isTrue()
         assertThat(legacyVectorPreview.exists()).isFalse()
+
+        val shareActivity = File(root, "app/src/main/java/in/evorez/executing/ShareReceiverActivity.kt").readText()
+        assertThat(shareActivity).contains("settings.shareDefaultDestination == \"READ_LATER\"")
+        assertThat(shareActivity).contains("InboxTileService.requestRefresh")
+
+        val viewModel = File(root, "app/src/main/java/in/evorez/executing/ui/ExecutingViewModel.kt").readText()
+        assertThat(viewModel).contains("InboxTileService.requestRefresh(app)")
     }
 }

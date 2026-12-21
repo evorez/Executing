@@ -39,6 +39,3 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class in.evorez.executing.**$$serializer { *; }
-
-# Offline Tesseract4Android JNI bridge (Tesseract OCR / Leptonica / PageIterator / ResultIterator)
--keep class com.googlecode.tesseract.android.** { *; }

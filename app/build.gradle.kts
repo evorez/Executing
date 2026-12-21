@@ -187,7 +187,6 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.tesseract4android)
 
     testImplementation(libs.junit)
     testImplementation(libs.androidx.test.core)

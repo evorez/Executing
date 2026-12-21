@@ -78,9 +78,8 @@ import `in`.evorez.executing.domain.model.TimetableInputSource
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.platform.timetable.DecodedImageOutcome
-import `in`.evorez.executing.platform.timetable.OcrLanguageMode
 import `in`.evorez.executing.platform.timetable.OcrRecognitionResult
-import `in`.evorez.executing.platform.timetable.TesseractTimetableOcrProvider
+import `in`.evorez.executing.platform.timetable.OfflineOcrFallbackProvider
 import `in`.evorez.executing.platform.timetable.TimetableCropSpec
 import `in`.evorez.executing.platform.timetable.TimetableImageProcessor
 import `in`.evorez.executing.platform.timetable.TimetableOcrProvider
@@ -93,9 +92,7 @@ import `in`.evorez.executing.ui.components.formatFriendlyDate
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -124,7 +121,7 @@ fun TimetableImportScreen(
     existingBlocks: List<PlannerBlockEntity>,
     todayIso: String,
     existingBatches: List<TimetableBatchEntity> = emptyList(),
-    ocrProvider: TimetableOcrProvider? = null,
+    ocrProvider: TimetableOcrProvider = OfflineOcrFallbackProvider,
     onBack: () -> Unit,
     onImportBatch: (
         batchName: String,
@@ -137,9 +134,6 @@ fun TimetableImportScreen(
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
     val context = LocalContext.current
-    val resolvedOcrProvider = remember(context, ocrProvider) {
-        ocrProvider ?: TesseractTimetableOcrProvider(context.applicationContext)
-    }
     val scope = rememberCoroutineScope()
     val bottomClearance = LocalExecutingBottomClearance.current
 
@@ -155,9 +149,6 @@ fun TimetableImportScreen(
     var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var cropSpec by remember { mutableStateOf(TimetableCropSpec()) }
     var pendingCameraFile by remember { mutableStateOf<File?>(null) }
-    var ocrLanguageMode by remember { mutableStateOf(OcrLanguageMode.ENGLISH) }
-    var isScanningOcr by remember { mutableStateOf(false) }
-    var activeOcrJob by remember { mutableStateOf<Job?>(null) }
     var ocrBanner by remember { mutableStateOf<String?>(null) }
     var errorBanner by remember { mutableStateOf<String?>(null) }
 
@@ -170,7 +161,6 @@ fun TimetableImportScreen(
 
     DisposableEffect(Unit) {
         onDispose {
-            activeOcrJob?.cancel()
             TimetableImageProcessor.clearTempCache(context)
         }
     }
@@ -178,49 +168,6 @@ fun TimetableImportScreen(
     val croppedPreviewBitmap = remember(sourceBitmap, cropSpec) {
         sourceBitmap?.let { bmp ->
             runCatching { TimetableImageProcessor.applyCropAndRotation(bmp, cropSpec) }.getOrNull()
-        }
-    }
-
-    fun runOcrScan(targetBitmap: Bitmap, mode: OcrLanguageMode) {
-        activeOcrJob?.cancel()
-        isScanningOcr = true
-        errorBanner = null
-        activeOcrJob = scope.launch {
-            try {
-                val ocr = withContext(Dispatchers.Default) {
-                    resolvedOcrProvider.recognize(targetBitmap, mode)
-                }
-                when (ocr) {
-                    is OcrRecognitionResult.Success -> {
-                        val spatialParsed = TimetableParsingEngine.parseSpatialBlocks(ocr.blocks)
-                        val parsed = if (spatialParsed.slots.isEmpty() && ocr.rawText.isNotBlank()) {
-                            TimetableParsingEngine.parseTimetableText(ocr.rawText)
-                        } else {
-                            spatialParsed
-                        }
-                        candidates = parsed.slots.map { slot ->
-                            TimetableReviewCandidate(
-                                key = "ocr_${nextCandidateId++}",
-                                slot = slot
-                            )
-                        }
-                        excludedSlots = parsed.excludedSlots
-                        if (ocr.rawText.isNotBlank()) rawText = ocr.rawText
-                        ocrBanner = if (parsed.slots.isNotEmpty()) {
-                            "Offline OCR (${mode.displayLabel}) recognized ${ocr.blocks.size} lines and extracted ${parsed.slots.size} classes. Review & edit before saving."
-                        } else {
-                            "Offline OCR (${mode.displayLabel}) read ${ocr.blocks.size} text lines, but no schedule slots matched automatically. Edit the text below or tap Review Classes to add manually."
-                        }
-                    }
-                    is OcrRecognitionResult.Unavailable -> {
-                        ocrBanner = ocr.message
-                    }
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } finally {
-                isScanningOcr = false
-            }
         }
     }
 
@@ -243,7 +190,26 @@ fun TimetableImportScreen(
                 is DecodedImageOutcome.Success -> {
                     sourceBitmap = outcome.bitmap
                     cropSpec = TimetableCropSpec()
-                    runOcrScan(outcome.bitmap, ocrLanguageMode)
+                    val ocr = withContext(Dispatchers.Default) {
+                        ocrProvider.recognize(outcome.bitmap)
+                    }
+                    when (ocr) {
+                        is OcrRecognitionResult.Success -> {
+                            val parsed = TimetableParsingEngine.parseSpatialBlocks(ocr.blocks)
+                            candidates = parsed.slots.map { slot ->
+                                TimetableReviewCandidate(
+                                    key = "ocr_${nextCandidateId++}",
+                                    slot = slot
+                                )
+                            }
+                            excludedSlots = parsed.excludedSlots
+                            if (ocr.rawText.isNotBlank()) rawText = ocr.rawText
+                            ocrBanner = "Extracted ${parsed.slots.size} classes from image."
+                        }
+                        is OcrRecognitionResult.Unavailable -> {
+                            ocrBanner = ocr.message
+                        }
+                    }
                 }
             }
         }
@@ -483,54 +449,6 @@ fun TimetableImportScreen(
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                             )
                                         }
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    OcrLanguageMode.entries.forEach { mode ->
-                                        val selected = ocrLanguageMode == mode
-                                        Surface(
-                                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                                            color = if (selected) colors.accentSoft else colors.surfaceElevated,
-                                            border = BorderStroke(
-                                                ExecutingBorders.standard,
-                                                if (selected) colors.accent else colors.border
-                                            ),
-                                            modifier = Modifier.clickable(role = Role.RadioButton) {
-                                                ocrLanguageMode = mode
-                                            }
-                                        ) {
-                                            Text(
-                                                text = mode.displayLabel,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                                ),
-                                                color = if (selected) colors.textPrimary else colors.textSecondary,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.weight(1f))
-                                    Button(
-                                        onClick = {
-                                            haptics.buttonPress()
-                                            runOcrScan(croppedPreviewBitmap, ocrLanguageMode)
-                                        },
-                                        enabled = !isScanningOcr,
-                                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = colors.accent,
-                                            contentColor = colors.onAccent
-                                        )
-                                    ) {
-                                        Text(
-                                            text = if (isScanningOcr) "Scanning..." else "Scan Cropped",
-                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
-                                        )
                                     }
                                 }
                             }
