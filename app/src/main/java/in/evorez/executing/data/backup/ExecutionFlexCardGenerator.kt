@@ -414,7 +414,7 @@ object ExecutionFlexCardGenerator {
         val emblemReserve = if (data.showRankAndXp && data.rank != DisciplineRank.UNRANKED && !isCompact) 180f else 0f
         drawHeroBlock(canvas, data, pal, padX, rightX - emblemReserve, y, centered = false, isCompact = isCompact, serifHero = false)
         if (emblemReserve > 0f) {
-            DisciplineEmblemCanvasRenderer.drawEmblem(canvas, rightX - 88f, y + 120f, 76f, data.rank, true)
+            DisciplineEmblemCanvasRenderer.drawEmblem(canvas, data.rank, rightX - 88f, y + 120f, 76f, true)
         }
         y += if (isCompact) 215f else 285f
 
@@ -496,7 +496,7 @@ object ExecutionFlexCardGenerator {
             y += barH + barGap
         }
         if (data.showRankAndXp && data.rank != DisciplineRank.UNRANKED && !isCompact) {
-            DisciplineEmblemCanvasRenderer.drawEmblem(canvas, rightX - 78f, cardRect.top + 250f, 68f, data.rank, true)
+            DisciplineEmblemCanvasRenderer.drawEmblem(canvas, data.rank, rightX - 78f, cardRect.top + 250f, 68f, true)
         }
         y = drawOptionalExtras(canvas, data, pal, padX, cw, y + 8f, cardRect.bottom - 90f, centered = false)
         drawFooterRow(canvas, data, pal, padX, rightX, cardRect.bottom - 48f, mono = true)
@@ -671,7 +671,7 @@ object ExecutionFlexCardGenerator {
         val mochiEmblemReserve = if (data.showRankAndXp && data.rank != DisciplineRank.UNRANKED && !isCompact) 172f else 0f
         drawHeroBlock(canvas, data, pal, padX + 34f, rightX - 34f - mochiEmblemReserve, y + 60f, centered = false, isCompact = isCompact)
         if (mochiEmblemReserve > 0f) {
-            DisciplineEmblemCanvasRenderer.drawEmblem(canvas, rightX - 96f, y + heroTileH * 0.5f, 70f, data.rank, true)
+            DisciplineEmblemCanvasRenderer.drawEmblem(canvas, data.rank, rightX - 96f, y + heroTileH * 0.5f, 70f, true)
         }
         y += heroTileH + 26f
 
@@ -773,7 +773,7 @@ object ExecutionFlexCardGenerator {
             bold = true
         )
 
-        val editionText = data.edition.displayName.uppercase(Locale.US)
+        val editionText = data.edition.label.uppercase(Locale.US)
         val chipTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = pal.accent
             textSize = 21f

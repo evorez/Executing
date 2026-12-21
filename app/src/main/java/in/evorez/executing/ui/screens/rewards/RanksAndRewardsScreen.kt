@@ -215,6 +215,7 @@ fun RanksAndRewardsScreen(
         }
     }
 
+    val phase4Actions = `in`.evorez.executing.ui.components.LocalPhase4Actions.current
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -256,7 +257,7 @@ fun RanksAndRewardsScreen(
                             shareModalRankId = currentRank.id
                         } else {
                             haptics.buttonPress()
-                            `in`.evorez.executing.ui.components.LocalPhase4Actions.current?.openFlexCard?.invoke(
+                            phase4Actions?.openFlexCard?.invoke(
                                 `in`.evorez.executing.data.backup.FlexCardCategory.STREAK_MILESTONE
                             )
                         }

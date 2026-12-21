@@ -162,6 +162,7 @@ import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.formatTime12Hour
+import androidx.compose.material.icons.outlined.WbSunny
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
@@ -1070,12 +1071,12 @@ private fun VertexHomeTab(
             }
         }
 
-        if (phase4Actions != null && ExecutingTheme.settings.atRiskPredictorAlertsEnabled) {
+        if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
             item(key = "vertex_at_risk_banner") {
                 `in`.evorez.executing.ui.components.AtRiskHomeBanner(
                     habits = activeHabits,
-                    logs = allLogs,
-                    dismissedKeys = ExecutingTheme.settings.dismissedRiskHabitKeys,
+                    logs = widgetCtx.data.allLogs,
+                    dismissedKeys = settings.dismissedRiskHabitKeys,
                     onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
                     onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
                 )

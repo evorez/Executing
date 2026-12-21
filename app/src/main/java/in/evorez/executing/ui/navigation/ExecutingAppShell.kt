@@ -26,6 +26,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -117,6 +119,7 @@ import `in`.evorez.executing.domain.model.JournalFontStyle
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.ExecutingViewModel
+import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.ui.components.CompletionCelebrationOverlay
@@ -2782,10 +2785,12 @@ fun ExecutingAppShell(
     }
 
     flexCardCategory?.let { initialFlexCategory ->
+        val isDarkNow = ExecutingTheme.colors.isDark
         val flexData = remember(
             initialFlexCategory,
             settings.appEdition,
             settings.baseAppearance,
+            isDarkNow,
             allHabits,
             allLogs,
             focusSessions,
@@ -2836,7 +2841,6 @@ fun ExecutingAppShell(
             val primaryDelta = vsPast.metrics.firstOrNull()?.deltaLabel ?: "0%"
             val totalXpEstimate = (executionStreak.totalQualifyingDays * 100) + (focusSummary.totalMinutes * 2)
             val levelEstimate = (totalXpEstimate / 500) + 1
-            val isDarkNow = ExecutingTheme.colors.isDark
             val themeMode = when (settings.baseAppearance) {
                 BaseAppearance.WHITE -> FlexThemeMode.LIGHT
                 BaseAppearance.AMOLED -> FlexThemeMode.AMOLED

@@ -658,3 +658,10 @@ object GuidedRoutineEngine {
         return tick(reanchored, elapsedRealtimeMs, wallClockMs).state
     }
 }
+
+fun formatDurationClock(totalSeconds: Int): String {
+    val safe = totalSeconds.coerceAtLeast(0)
+    val mins = safe / 60
+    val secs = safe % 60
+    return "%02d:%02d".format(mins, secs)
+}

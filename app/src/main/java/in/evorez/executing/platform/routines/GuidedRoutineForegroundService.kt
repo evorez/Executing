@@ -188,7 +188,11 @@ class GuidedRoutineForegroundService : Service() {
         val deltaMin = deltaSeconds / 60.0
         if (deltaMin <= 0.0) return
         val safeDate = dateIso.ifBlank { LocalDate.now().toString() }
-        repo.incrementHabitProgress(habit, safeDate, deltaMin)
+        repo.incrementHabitValueGuarded(
+            habitId = habit.id,
+            dateIso = safeDate,
+            delta = deltaMin
+        )
     }
 
     private fun handlePauseResume() {

@@ -178,7 +178,7 @@ fun ExecutionFlexCardSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.backgroundElevated
+        containerColor = colors.surfaceElevated
     ) {
         Column(
             modifier = Modifier
@@ -281,7 +281,7 @@ fun ExecutionFlexCardSheet(
             ) {
                 AppEdition.entries.forEach { ed ->
                     ExecutingPillChip(
-                        label = ed.displayName,
+                        label = ed.label,
                         selected = edition == ed,
                         onClick = {
                             haptics.buttonPress()

@@ -898,12 +898,12 @@ private fun NeonHomeTab(
             }
         }
 
-        if (phase4Actions != null && ExecutingTheme.settings.atRiskPredictorAlertsEnabled) {
+        if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
             item(key = "neon_at_risk_banner") {
                 `in`.evorez.executing.ui.components.AtRiskHomeBanner(
                     habits = activeHabits,
                     logs = allLogs,
-                    dismissedKeys = ExecutingTheme.settings.dismissedRiskHabitKeys,
+                    dismissedKeys = settings.dismissedRiskHabitKeys,
                     onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
                     onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
                 )

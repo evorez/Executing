@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.domain.engine.DailyQuoteCatalog
 import `in`.evorez.executing.domain.engine.DailyQuoteEngine
+import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.theme.ExecutingBorders
@@ -253,7 +254,7 @@ fun SavedQuotesSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = colors.backgroundElevated
+        containerColor = colors.surfaceElevated
     ) {
         Column(
             modifier = Modifier

@@ -1555,9 +1555,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         val safeDate = state.dateIso.ifBlank { clock.today().toString() }
                         val existingLog = db.habitLogDao().getLog(habit.id, safeDate)
                         if (existingLog?.state != HabitDayState.COMPLETED) {
-                            repo.toggleHabitCompletion(
+                            repo.toggleHabitCompletionGuarded(
                                 habit = habit,
                                 dateIso = safeDate,
+                                highestObservedDate = currentHighestObservedDate(),
                                 waterCupSizeMl = curSettings.waterCupSizeMl
                             )
                             enqueuePlatformRefresh(
@@ -1587,10 +1588,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     val habit = allHabits.value.firstOrNull { it.id == outcome.partialDurationCreditHabitId }
                         ?: db.habitDao().getHabit(outcome.partialDurationCreditHabitId)
                     if (habit != null && habit.type == HabitType.DURATION) {
-                        repo.incrementHabitProgress(
-                            habit = habit,
+                        repo.incrementHabitValueGuarded(
+                            habitId = habit.id,
                             dateIso = state.dateIso.ifBlank { clock.today().toString() },
-                            delta = outcome.partialDurationDeltaSeconds / 60.0
+                            delta = outcome.partialDurationDeltaSeconds / 60.0,
+                            highestObservedDate = currentHighestObservedDate(),
+                            waterCupSizeMl = curSettings.waterCupSizeMl
                         )
                     }
                 }
@@ -1628,10 +1631,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         val habit = allHabits.value.firstOrNull { it.id == outcome.partialDurationCreditHabitId }
                             ?: db.habitDao().getHabit(outcome.partialDurationCreditHabitId)
                         if (habit != null && habit.type == HabitType.DURATION) {
-                            repo.incrementHabitProgress(
-                                habit = habit,
+                            repo.incrementHabitValueGuarded(
+                                habitId = habit.id,
                                 dateIso = state.dateIso.ifBlank { clock.today().toString() },
-                                delta = outcome.partialDurationDeltaSeconds / 60.0
+                                delta = outcome.partialDurationDeltaSeconds / 60.0,
+                                highestObservedDate = currentHighestObservedDate(),
+                                waterCupSizeMl = curSettings.waterCupSizeMl
                             )
                         }
                     }
@@ -2438,6 +2443,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     }
                 }
             }
+            val snap = prefs.getSnapshot()
             val limits = FocusStoreCodec.decodeAppLimits(snap.focusAppLimitsJson)
             val hasLimits = snap.focusProtectionEnabled && limits.any { it.enabled && !it.paused }
             val hasUsage = FocusCapabilities.hasUsageStatsPermission(app)

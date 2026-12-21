@@ -155,6 +155,18 @@ object HabitCustomizationCatalog {
         return resolveSemanticCategoryColor(iconKey, category, isDark, themeAccent, habitName)
     }
 
+    fun resolveHabitColor(
+        colorKey: String,
+        customColorHex: Long?,
+        isDark: Boolean
+    ): Color? {
+        if (customColorHex != null) {
+            return adjustForContrast(Color(customColorHex.toInt()), isDark)
+        }
+        val swatch = COLOR_SWATCHES.firstOrNull { it.key.equals(colorKey, ignoreCase = true) }
+        return swatch?.let { adjustForContrast(Color(it.argb.toInt()), isDark) }
+    }
+
     fun resolveHabitColor(habit: HabitEntity, isDark: Boolean, themeAccent: Color): Color {
         return resolveHabitColor(
             colorKey = habit.colorKey,
