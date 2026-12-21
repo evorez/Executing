@@ -185,6 +185,10 @@ fun NeonCreateHabitScreen(
     var iconKey by remember(initial) {
         mutableStateOf(initial?.iconKey?.takeIf { it.isNotBlank() } ?: "laptop")
     }
+    var emoji by remember(initial) { mutableStateOf(initial?.emoji.orEmpty()) }
+    var customColorHex by remember(initial) { mutableStateOf(initial?.customColorHex) }
+    var reminderSoundUri by remember(initial) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
+    var reminderVibrationEnabled by remember(initial) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
     var iconManuallyPicked by remember(initial) { mutableStateOf(initial != null) }
     var showAllIcons by remember { mutableStateOf(false) }
     var scheduleChoice by remember(initial) {
@@ -362,21 +366,30 @@ fun NeonCreateHabitScreen(
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         val badgeShape = CyberChamferShape(cutDp = 8.dp)
+                        val resolvedPreviewSwatch = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                            colorKey = selectedColorKey,
+                            customColorHex = customColorHex,
+                            isDark = palette.isDark
+                        ) ?: activeSwatch
                         Box(
                             modifier = Modifier
                                 .size(50.dp)
                                 .clip(badgeShape)
-                                .background(activeSwatch.copy(alpha = 0.16f))
-                                .border(1.4.dp, activeSwatch, badgeShape),
+                                .background(resolvedPreviewSwatch.copy(alpha = 0.16f))
+                                .border(1.4.dp, resolvedPreviewSwatch, badgeShape),
                             contentAlignment = Alignment.Center
                         ) {
                             val previewIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title, selectedCategory, "")
-                            Image(
-                                painter = painterResource(id = fluentHabitIconRes(previewIconKey, selectedCategory, title)),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(32.dp)
-                            )
+                            if (emoji.isNotBlank()) {
+                                Text(text = emoji, fontSize = 24.sp)
+                            } else {
+                                Image(
+                                    painter = painterResource(id = fluentHabitIconRes(previewIconKey, selectedCategory, title)),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
                         }
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
@@ -425,6 +438,28 @@ fun NeonCreateHabitScreen(
                     }
                 }
             }
+        }
+
+        // Appearance row (Emoji, Icon, Accent Color)
+        item {
+            val appSettings = `in`.evorez.executing.ui.theme.LocalAppSettings.current
+            `in`.evorez.executing.ui.components.HabitAppearanceRow(
+                habitName = title.ifBlank { "Habit" },
+                category = selectedCategory,
+                iconKey = iconKey,
+                emoji = emoji,
+                colorKey = selectedColorKey,
+                customColorHex = customColorHex,
+                recentEmojis = appSettings.recentHabitEmojis,
+                recentColorHexes = appSettings.recentHabitColorHexes,
+                onApply = { newIcon, newEmoji, newColorKey, newCustomHex ->
+                    iconKey = newIcon
+                    emoji = newEmoji
+                    selectedColorKey = newColorKey
+                    customColorHex = newCustomHex
+                    iconManuallyPicked = true
+                }
+            )
         }
 
         // Habit Name row
@@ -731,6 +766,16 @@ fun NeonCreateHabitScreen(
                         )
                     )
                 }
+            }
+            if (reminderEnabled) {
+                `in`.evorez.executing.ui.components.HabitSoundPickerRow(
+                    soundUriToken = reminderSoundUri,
+                    vibrationEnabled = reminderVibrationEnabled,
+                    isAlarmMode = reminderMode == ReminderMode.ALARM,
+                    onSoundChanged = { reminderSoundUri = it },
+                    onVibrationChanged = { reminderVibrationEnabled = it },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
             }
         }
 
@@ -1107,7 +1152,9 @@ fun NeonCreateHabitScreen(
                             name = trimmed,
                             category = selectedCategory,
                             iconKey = resolvedIconKey,
+                            emoji = emoji.trim(),
                             colorKey = selectedColorKey,
+                            customColorHex = customColorHex,
                             type = mappedType,
                             targetValue = resolvedTarget,
                             unit = resolvedUnit,
@@ -1120,6 +1167,8 @@ fun NeonCreateHabitScreen(
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            reminderSoundUri = reminderSoundUri,
+                            reminderVibrationEnabled = reminderVibrationEnabled,
                             isTopThree = isTopThree,
                             linkedTrackerId = resolvedTrackerId
                         )

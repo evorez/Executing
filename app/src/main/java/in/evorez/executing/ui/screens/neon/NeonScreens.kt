@@ -898,6 +898,18 @@ private fun NeonHomeTab(
             }
         }
 
+        if (phase4Actions != null && ExecutingTheme.settings.atRiskPredictorAlertsEnabled) {
+            item(key = "neon_at_risk_banner") {
+                `in`.evorez.executing.ui.components.AtRiskHomeBanner(
+                    habits = activeHabits,
+                    logs = allLogs,
+                    dismissedKeys = ExecutingTheme.settings.dismissedRiskHabitKeys,
+                    onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
+                    onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
+                )
+            }
+        }
+
         if (smartNextRecommendation != null && phase4Actions != null) {
             item(key = "neon_smart_next_action") {
                 SmartNextActionCard(
@@ -1443,6 +1455,12 @@ private fun NeonHomeTab(
                 showHeaderWhenEmpty = true
             )
         }
+
+        item(key = "neon_daily_quote") {
+            `in`.evorez.executing.ui.components.DailyQuoteFooter(
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
 }
 
@@ -1604,20 +1622,29 @@ private fun NeonMissionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val customLead = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                colorKey = habit.colorKey,
+                customColorHex = habit.customColorHex,
+                isDark = palette.isDark
+            ) ?: leadColor
             Box(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CyberChamferShape(cutDp = 6.dp))
-                    .background(leadColor.copy(alpha = 0.14f))
-                    .border(1.dp, leadColor.copy(alpha = 0.45f), CyberChamferShape(cutDp = 6.dp)),
+                    .background(customLead.copy(alpha = 0.14f))
+                    .border(1.dp, customLead.copy(alpha = 0.45f), CyberChamferShape(cutDp = 6.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(22.dp)
-                )
+                if (habit.emoji.isNotBlank()) {
+                    Text(text = habit.emoji, fontSize = 18.sp)
+                } else {
+                    Image(
+                        painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -2097,20 +2124,29 @@ private fun NeonHabitsTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        val customLead = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                            colorKey = habit.colorKey,
+                            customColorHex = habit.customColorHex,
+                            isDark = palette.isDark
+                        ) ?: leadColor
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CyberChamferShape(cutDp = 7.dp))
-                                .background(leadColor.copy(alpha = 0.14f))
-                                .border(1.dp, leadColor.copy(alpha = 0.5f), CyberChamferShape(cutDp = 7.dp)),
+                                .background(customLead.copy(alpha = 0.14f))
+                                .border(1.dp, customLead.copy(alpha = 0.5f), CyberChamferShape(cutDp = 7.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Image(
-                                painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(26.dp)
-                            )
+                            if (habit.emoji.isNotBlank()) {
+                                Text(text = habit.emoji, fontSize = 20.sp)
+                            } else {
+                                Image(
+                                    painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
                         }
 
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -3461,6 +3497,30 @@ private fun NeonStatusTab(
                     }
                 }
             }
+        }
+
+        item(key = "neon_vs_past_you") {
+            `in`.evorez.executing.ui.components.VsPastYouInsightCard(
+                allHabits = allHabits,
+                allLogs = allLogs,
+                focusSessions = focusSessions,
+                routines = emptyList(),
+                tasks = allTasks,
+                journalEntries = journalEntries,
+                trackerLogs = trackerLogs,
+                weights = settings.scoreWeights,
+                firstDayOfWeek = settings.resolvedFirstDayOfWeek()
+            )
+        }
+        item(key = "neon_at_risk_habits") {
+            val phase4 = LocalPhase4Actions.current
+            `in`.evorez.executing.ui.components.AtRiskHabitsInsightCard(
+                habits = activeHabits,
+                logs = allLogs,
+                dismissedKeys = settings.dismissedRiskHabitKeys,
+                onOpenHabitDetail = { hid -> phase4?.openHabitDetailById?.invoke(hid) },
+                onDismissRisk = { key -> phase4?.dismissAtRiskHabit?.invoke(key) }
+            )
         }
 
         // Secondary stats & deep links collapsed under MORE INSIGHTS

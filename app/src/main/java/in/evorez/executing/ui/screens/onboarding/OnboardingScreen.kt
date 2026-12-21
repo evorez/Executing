@@ -161,7 +161,10 @@ data class OnboardingHabitPreset(
     val durationMinutes: Int = 20,
     val iconKey: String = "bolt",
     val colorKey: String = "ACCENT",
-    val isQuitHabit: Boolean = false
+    val isQuitHabit: Boolean = false,
+    val scheduleType: `in`.evorez.executing.domain.model.ScheduleType = `in`.evorez.executing.domain.model.ScheduleType.DAILY,
+    val scheduleDaysMask: Int = 0b1111111,
+    val frequencyTarget: Int = 1
 )
 
 private val ObsidianBg = Color(0xFF07070A)
@@ -215,6 +218,7 @@ fun OnboardingScreen(
         }
     }
     var selectedHabitIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var selectedPersonaId by rememberSaveable { mutableStateOf("recommended") }
     var initializedRecommendationsKey by rememberSaveable { mutableStateOf<String?>(null) }
     var isSubmitting by rememberSaveable { mutableStateOf(false) }
     val onboardingError = viewModel?.onboardingError?.collectAsState()?.value
@@ -236,7 +240,7 @@ fun OnboardingScreen(
 
     val priorityKey = remember(selectedPriorityIds) { selectedPriorityIds.joinToString(",") }
     LaunchedEffect(priorityKey) {
-        if (initializedRecommendationsKey != priorityKey || draftHabits.isEmpty()) {
+        if (selectedPersonaId == "recommended" && (initializedRecommendationsKey != priorityKey || draftHabits.isEmpty())) {
             val generated = OnboardingEngine.recommendationsForPriorities(selectedPriorityIds)
             val customKeep = draftHabits.filter { it.isCustom }
             draftHabits.clear()
@@ -484,11 +488,25 @@ fun OnboardingScreen(
                             selectedEdition = selectedEdition,
                             selectedBase = selectedBase,
                             editionStyle = page4Style,
+                            selectedPersonaId = selectedPersonaId,
                             draftHabits = draftHabits,
                             selectedHabitIds = selectedHabitIds,
                             isSubmitting = isSubmitting,
                             onboardingError = onboardingError,
                             onDismissError = { viewModel?.clearOnboardingError() },
+                            onSelectPersona = { personaId ->
+                                haptics.segmentSwitch()
+                                selectedPersonaId = personaId
+                                val nextDrafts = when (personaId) {
+                                    "recommended" -> OnboardingEngine.recommendationsForPriorities(selectedPriorityIds)
+                                    "custom" -> emptyList()
+                                    else -> OnboardingEngine.starterDraftsForPersonaPack(personaId)
+                                }
+                                draftHabits.clear()
+                                draftHabits.addAll(nextDrafts)
+                                selectedHabitIds = nextDrafts.map { it.id }
+                                savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                            },
                             onToggleHabit = { habitId ->
                                 haptics.buttonPress()
                                 selectedHabitIds = if (habitId in selectedHabitIds) {
@@ -509,6 +527,18 @@ fun OnboardingScreen(
                                 val idx = draftHabits.indexOfFirst { it.id == habitId }
                                 if (idx >= 0) {
                                     draftHabits[idx] = OnboardingEngine.adjustDraftTarget(draftHabits[idx], delta)
+                                    savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                                }
+                            },
+                            onChangeSchedule = { habitId, schedType, mask, freq ->
+                                haptics.segmentSwitch()
+                                val idx = draftHabits.indexOfFirst { it.id == habitId }
+                                if (idx >= 0) {
+                                    draftHabits[idx] = draftHabits[idx].copy(
+                                        scheduleType = schedType,
+                                        scheduleDaysMask = mask,
+                                        frequencyTarget = freq
+                                    )
                                     savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
                                 }
                             },
@@ -556,7 +586,10 @@ fun OnboardingScreen(
                                                 durationMinutes = draft.durationMinutes,
                                                 iconKey = draft.iconKey,
                                                 colorKey = draft.colorKey,
-                                                isQuitHabit = draft.type == HabitType.AVOIDANCE
+                                                isQuitHabit = draft.type == HabitType.AVOIDANCE,
+                                                scheduleType = draft.scheduleType,
+                                                scheduleDaysMask = draft.scheduleDaysMask,
+                                                frequencyTarget = draft.frequencyTarget
                                             )
                                         }
                                     onComplete(selectedBase, selectedAccent, "", chosenPresets, false)
@@ -1741,14 +1774,17 @@ private fun OnboardingPage4FirstMission(
     selectedEdition: AppEdition,
     selectedBase: BaseAppearance,
     editionStyle: OnboardingEditionSurfaceStyle,
+    selectedPersonaId: String,
     draftHabits: List<OnboardingStarterDraft>,
     selectedHabitIds: List<String>,
     isSubmitting: Boolean,
     onboardingError: String?,
     onDismissError: () -> Unit,
+    onSelectPersona: (String) -> Unit,
     onToggleHabit: (String) -> Unit,
     onRenameHabit: (String, String) -> Unit,
     onAdjustTarget: (String, Int) -> Unit,
+    onChangeSchedule: (String, `in`.evorez.executing.domain.model.ScheduleType, Int, Int) -> Unit,
     onAddCustomHabit: (String) -> Unit,
     onStartEmpty: () -> Unit,
     onStartExecuting: () -> Unit
@@ -1848,6 +1884,40 @@ private fun OnboardingPage4FirstMission(
                             text = "${milestone.subtitle} · Unlocks after ${milestone.targetDays} qualifying days",
                             style = MaterialTheme.typography.bodySmall,
                             color = editionStyle.inkSecondary
+                        )
+                    }
+                }
+            }
+
+            // Persona Starter Pack selector (no extra questionnaire)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val personaChoices = listOf(
+                    "recommended" to "Recommended",
+                    "student" to "Student",
+                    "developer" to "Developer",
+                    "fitness" to "Fitness",
+                    "creator" to "Creator",
+                    "minimalist" to "Minimalist",
+                    "custom" to "Build Your Own"
+                )
+                personaChoices.forEach { (pid, label) ->
+                    val active = selectedPersonaId == pid
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (active) editionStyle.accent else editionStyle.cardAltBg,
+                        border = BorderStroke(1.dp, if (active) editionStyle.accent else editionStyle.border),
+                        modifier = Modifier.clickable { onSelectPersona(pid) }
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (active) editionStyle.onAccent else editionStyle.inkPrimary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
                     }
                 }
@@ -1967,10 +2037,15 @@ private fun OnboardingPage4FirstMission(
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                             color = editionStyle.inkPrimary
                                         )
+                                        val schedSuffix = when {
+                                            draft.scheduleType == `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS && draft.scheduleDaysMask == 0b0011111 -> "weekdays"
+                                            draft.scheduleType == `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY -> "${draft.frequencyTarget}x/wk"
+                                            else -> "daily"
+                                        }
                                         val targetLabel = when (draft.type) {
-                                            HabitType.DURATION -> "${draft.durationMinutes} min daily"
-                                            HabitType.NUMERICAL -> "${draft.targetValue.toInt()} ${draft.unit} daily".trim()
-                                            else -> "${draft.category} · Daily"
+                                            HabitType.DURATION -> "${draft.durationMinutes} min · $schedSuffix"
+                                            HabitType.NUMERICAL -> "${draft.targetValue.toInt()} ${draft.unit} · $schedSuffix".trim()
+                                            else -> "${draft.category} · $schedSuffix"
                                         }
                                         Text(
                                             text = targetLabel,
@@ -2038,6 +2113,48 @@ private fun OnboardingPage4FirstMission(
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(Icons.Outlined.Add, contentDescription = "Increase target", tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (isSelected && !isEditing) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(start = 48.dp, end = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    listOf(
+                                        Triple("Daily", `in`.evorez.executing.domain.model.ScheduleType.DAILY, 0b1111111 to 1),
+                                        Triple("Weekdays", `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS, 0b0011111 to 1),
+                                        Triple("5x/wk", `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY, 0b1111111 to 5),
+                                        Triple("3x/wk", `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY, 0b1111111 to 3)
+                                    ).forEach { (label, st, maskFreq) ->
+                                        val isSchedActive = draft.scheduleType == st &&
+                                            (st != `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY || draft.frequencyTarget == maskFreq.second) &&
+                                            (st != `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS || draft.scheduleDaysMask == maskFreq.first)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(14.dp))
+                                                .background(if (isSchedActive) editionStyle.accentSoft else editionStyle.cardAltBg)
+                                                .border(
+                                                    1.dp,
+                                                    if (isSchedActive) editionStyle.accent else editionStyle.border,
+                                                    RoundedCornerShape(14.dp)
+                                                )
+                                                .clickable {
+                                                    onChangeSchedule(draft.id, st, maskFreq.first, maskFreq.second)
+                                                }
+                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = if (isSchedActive) editionStyle.accent else editionStyle.inkSecondary
+                                            )
                                         }
                                     }
                                 }

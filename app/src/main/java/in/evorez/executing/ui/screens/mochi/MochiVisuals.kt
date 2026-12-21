@@ -767,6 +767,9 @@ fun MochiClayIcon3D(
     size: Dp = 44.dp,
     selected: Boolean = false,
     habitName: String = "",
+    emoji: String = "",
+    colorKey: String = "",
+    customColorHex: Long? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalMochiColors.current
@@ -789,7 +792,14 @@ fun MochiClayIcon3D(
         else -> "check"
     }
 
-    val tileTint = when (kind) {
+    val customTint = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+        colorKey = colorKey,
+        customColorHex = customColorHex,
+        isDark = palette.isDark
+    )
+    val tileTint = if (customTint != null) {
+        customTint.copy(alpha = if (palette.isDark) 0.24f else 0.16f)
+    } else when (kind) {
         "calendar" -> if (palette.isDark) Color(0xFF2E254D) else Color(0xFFEEE8FF)
         "target" -> if (palette.isDark) Color(0xFF2E254D) else Color(0xFFEEE8FF)
         "done_green" -> if (palette.isDark) Color(0xFF1F382B) else Color(0xFFE7F7ED)
@@ -863,12 +873,19 @@ fun MochiClayIcon3D(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(size * 0.68f)
-        )
+        if (emoji.isNotBlank()) {
+            androidx.compose.material3.Text(
+                text = emoji,
+                fontSize = (size.value * 0.50f).sp
+            )
+        } else {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(size * 0.68f)
+            )
+        }
     }
 }
 

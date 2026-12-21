@@ -244,12 +244,23 @@ fun TaskIconTile(
     modifier: Modifier = Modifier,
     isCompleted: Boolean = false,
     size: Dp = 36.dp,
-    habitName: String = ""
+    habitName: String = "",
+    emoji: String = "",
+    colorKey: String = "ACCENT",
+    customColorHex: Long? = null
 ) {
     val colors = ExecutingTheme.colors
     val iconRes = remember(iconKey, category, habitName) { fluentHabitIconRes(iconKey, category, habitName) }
-    val semanticTint = remember(iconKey, category, habitName, colors.isDark, colors.accent) {
-        resolveSemanticCategoryColor(iconKey, category, colors.isDark, colors.accent, habitName)
+    val semanticTint = remember(colorKey, customColorHex, iconKey, category, habitName, colors.isDark, colors.accent) {
+        HabitCustomizationCatalog.resolveHabitColor(
+            colorKey = colorKey,
+            customColorHex = customColorHex,
+            iconKey = iconKey,
+            category = category,
+            isDark = colors.isDark,
+            themeAccent = colors.accent,
+            habitName = habitName
+        )
     }
     val shape = RoundedCornerShape(11.dp)
     Box(
@@ -263,12 +274,19 @@ fun TaskIconTile(
             .padding(1.dp),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size((size.value * 0.66f).dp)
-        )
+        if (emoji.isNotBlank()) {
+            Text(
+                text = emoji,
+                fontSize = (size.value * 0.52f).sp
+            )
+        } else {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size((size.value * 0.66f).dp)
+            )
+        }
     }
 }
 

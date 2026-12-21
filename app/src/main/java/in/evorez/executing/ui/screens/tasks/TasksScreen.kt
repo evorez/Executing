@@ -2332,6 +2332,9 @@ private fun TasksScreenHabitRowInner(
         TaskIconTile(
             iconKey = habit.iconKey,
             category = habit.category,
+            emoji = habit.emoji,
+            colorKey = habit.colorKey,
+            customColorHex = habit.customColorHex,
             isCompleted = done,
             size = 34.dp,
             habitName = habit.name

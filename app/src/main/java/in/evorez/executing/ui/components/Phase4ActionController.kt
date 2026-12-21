@@ -57,7 +57,13 @@ data class Phase4Actions(
     val skippedTaskKeys: Set<String> = emptySet(),
     val featuredBadgeRank: DisciplineRank? = null,
     val highestEarnedRank: DisciplineRank = DisciplineRank.UNRANKED,
-    val isMaxAuraActive: Boolean = false
+    val isMaxAuraActive: Boolean = false,
+    val dismissAtRiskHabit: (String) -> Unit = {},
+    val openHabitDetailById: (Long) -> Unit = {},
+    val toggleFavoriteQuote: (String) -> Unit = {},
+    val refreshDailyQuote: () -> Unit = {},
+    val hideDailyQuotes: () -> Unit = {},
+    val openFlexCard: (`in`.evorez.executing.data.backup.FlexCardCategory) -> Unit = {}
 )
 
 val LocalPhase4Actions = staticCompositionLocalOf<Phase4Actions?> { null }

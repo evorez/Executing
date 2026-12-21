@@ -153,6 +153,11 @@ fun MochiCreateHabitScreen(
 
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
     var iconKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.iconKey ?: "book") }
+    var emoji by rememberSaveable(initial?.id) { mutableStateOf(initial?.emoji.orEmpty()) }
+    var colorKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.colorKey.orEmpty()) }
+    var customColorHex by rememberSaveable(initial?.id) { mutableStateOf(initial?.customColorHex) }
+    var reminderSoundUri by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
+    var reminderVibrationEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
     var iconManuallyPicked by rememberSaveable(initial?.id) { mutableStateOf(initial != null) }
     var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: "Reading") }
     var habitType by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
@@ -383,21 +388,44 @@ fun MochiCreateHabitScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MochiIconChoices.forEach { (key, catLabel) ->
-                    val isSelected = iconKey == key
+                    val isSelected = iconKey == key && emoji.isBlank()
                     MochiClayIcon3D(
                         iconKey = key,
                         category = catLabel,
                         size = 48.dp,
                         selected = isSelected,
+                        colorKey = colorKey,
+                        customColorHex = customColorHex,
                         modifier = Modifier.clickable {
                             haptics.segmentSwitch()
                             iconKey = key
+                            emoji = ""
                             iconManuallyPicked = true
                             category = catLabel
                         }
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            val appSettings = `in`.evorez.executing.ui.theme.LocalAppSettings.current
+            `in`.evorez.executing.ui.components.HabitAppearanceRow(
+                habitName = name.ifBlank { "Habit" },
+                category = category,
+                iconKey = iconKey,
+                emoji = emoji,
+                colorKey = colorKey,
+                customColorHex = customColorHex,
+                recentEmojis = appSettings.recentHabitEmojis,
+                recentColorHexes = appSettings.recentHabitColorHexes,
+                onApply = { newIcon, newEmoji, newColorKey, newCustomHex ->
+                    iconKey = newIcon
+                    emoji = newEmoji
+                    colorKey = newColorKey
+                    customColorHex = newCustomHex
+                    iconManuallyPicked = true
+                }
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -754,6 +782,13 @@ fun MochiCreateHabitScreen(
                     ) {
                         Text("Clear Time", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
                     }
+                    `in`.evorez.executing.ui.components.HabitSoundPickerRow(
+                        soundUriToken = reminderSoundUri,
+                        vibrationEnabled = reminderVibrationEnabled,
+                        isAlarmMode = reminderAlarm,
+                        onSoundChanged = { reminderSoundUri = it },
+                        onVibrationChanged = { reminderVibrationEnabled = it }
+                    )
                 }
             }
 
@@ -953,9 +988,14 @@ fun MochiCreateHabitScreen(
                         startDateIso = selectedDateIso,
                         reminderEnabled = reminderEnabled,
                         reminderMode = resolvedMode,
+                        reminderSoundUri = reminderSoundUri,
+                        reminderVibrationEnabled = reminderVibrationEnabled,
                         startTimeMinutes = if (reminderEnabled) (initial?.startTimeMinutes ?: reminderMinutes) else null,
                         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                         isTopThree = isTopThree,
+                        emoji = emoji.trim(),
+                        colorKey = colorKey,
+                        customColorHex = customColorHex,
                         iconKey = if (iconManuallyPicked) {
                             iconKey
                         } else {

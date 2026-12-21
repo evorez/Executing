@@ -64,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -90,6 +91,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import `in`.evorez.executing.widget.HomescreenWidgetsSettingsScreen
+import `in`.evorez.executing.data.backup.ExecutionFlexCardData
+import `in`.evorez.executing.data.backup.FlexCardCategory
+import `in`.evorez.executing.data.backup.FlexThemeMode
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
@@ -101,6 +105,7 @@ import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.SmartNextKind
 import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.engine.WelcomeBackAction
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.CardDensity
@@ -268,6 +273,7 @@ fun ExecutingAppShell(
     val allHabits by viewModel.allHabits.collectAsStateWithLifecycle()
     val allLogs by viewModel.allLogs.collectAsStateWithLifecycle()
     val routines by viewModel.routines.collectAsStateWithLifecycle()
+    val routineCrossRefs by viewModel.routineCrossRefs.collectAsStateWithLifecycle()
     val goals by viewModel.goals.collectAsStateWithLifecycle()
     val allTasks by viewModel.allTasks.collectAsStateWithLifecycle()
     val allBlocks by viewModel.allBlocks.collectAsStateWithLifecycle()
@@ -322,8 +328,11 @@ fun ExecutingAppShell(
     var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
     var quickTrackerRequest by remember { mutableStateOf<Pair<PersonalTrackerEntity, String>?>(null) }
     var showDayClosingSheet by remember { mutableStateOf(false) }
+    var flexCardCategory by remember { mutableStateOf<FlexCardCategory?>(null) }
     var smartPasteRequest by rememberSaveable { mutableStateOf<String?>(null) }
     val smartPasteDraft by viewModel.smartPasteDraft.collectAsStateWithLifecycle()
+    val welcomeBackSuggestion by viewModel.welcomeBackSuggestion.collectAsStateWithLifecycle()
+    val isAppUnlocked by `in`.evorez.executing.platform.security.AppLockManager.isUnlocked.collectAsStateWithLifecycle()
     var deepLinkStatsTab by remember { mutableStateOf<Int?>(null) }
     var deepLinkStatsSection by remember { mutableStateOf<String?>(null) }
     var deepLinkCalendarDateIso by remember { mutableStateOf<String?>(null) }
@@ -546,6 +555,12 @@ fun ExecutingAppShell(
         navigateToPrimaryTab(PrimaryTab.HOME)
     }
 
+    LaunchedEffect(isAppUnlocked, settings.onboardingCompleted) {
+        if (isAppUnlocked && settings.onboardingCompleted) {
+            viewModel.onGenuineForegroundVisit(isUnlocked = true)
+        }
+    }
+
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -554,6 +569,9 @@ fun ExecutingAppShell(
                 viewModel.ensureFocusRecoveryOnStart()
             } else if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshCurrentDate()
+                if (`in`.evorez.executing.platform.security.AppLockManager.isUnlocked.value) {
+                    viewModel.onGenuineForegroundVisit(isUnlocked = true)
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -569,6 +587,7 @@ fun ExecutingAppShell(
     val allHabitsState = rememberUpdatedState(allHabits)
     val allLogsState = rememberUpdatedState(allLogs)
     val routinesState = rememberUpdatedState(routines)
+    val routineCrossRefsState = rememberUpdatedState(routineCrossRefs)
     val goalsState = rememberUpdatedState(goals)
     val allTasksState = rememberUpdatedState(allTasks)
     val allBlocksState = rememberUpdatedState(allBlocks)
@@ -664,6 +683,7 @@ fun ExecutingAppShell(
                     val liveAllHabits = allHabitsState.value
                     val liveAllLogs = allLogsState.value
                     val liveRoutines = routinesState.value
+                    val liveRoutineCrossRefs = routineCrossRefsState.value
                     val liveGoals = goalsState.value
                     val liveAllTasks = allTasksState.value
                     val liveAllBlocks = allBlocksState.value
@@ -1067,6 +1087,26 @@ fun ExecutingAppShell(
                             },
                             dismissEveningInboxReviewToday = {
                                 viewModel.dismissEveningInboxReviewForToday()
+                            },
+                            dismissAtRiskHabit = { key ->
+                                viewModel.dismissAtRiskHabit(key)
+                            },
+                            openHabitDetailById = { hid ->
+                                navController.navigate(Routes.habitDetail(hid)) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            toggleFavoriteQuote = { qid ->
+                                viewModel.toggleFavoriteQuote(qid)
+                            },
+                            refreshDailyQuote = {
+                                viewModel.refreshDailyQuote()
+                            },
+                            hideDailyQuotes = {
+                                viewModel.hideDailyQuotes()
+                            },
+                            openFlexCard = { cat ->
+                                flexCardCategory = cat
                             },
                             inboxCount = liveInboxCount,
                             shouldPromptEveningInboxReview = shouldPromptEveningInbox,
@@ -1741,12 +1781,23 @@ fun ExecutingAppShell(
                                     ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
                                         RoutinesScreen(
                                             routines = liveRoutines,
+                                            routineCrossRefs = liveRoutineCrossRefs,
                                             activeHabits = liveActiveHabits,
                                             allLogs = liveAllLogs,
                                             onBack = { navController.popBackStack() },
                                             onSaveRoutine = { r, ids -> viewModel.saveRoutine(r, ids) },
+                                            onSaveRoutineWithSteps = { r, steps -> viewModel.saveRoutineWithSteps(r, steps) },
                                             onDeleteRoutine = { viewModel.deleteRoutine(it) },
-                                            onToggleHabit = { viewModel.toggleHabit(it) }
+                                            onToggleHabit = { viewModel.toggleHabit(it) },
+                                            onStartGuidedRoutine = { viewModel.startGuidedRoutine(it) },
+                                            onPauseGuidedRoutine = { viewModel.pauseGuidedRoutine() },
+                                            onResumeGuidedRoutine = { viewModel.resumeGuidedRoutine() },
+                                            onCompleteGuidedStep = { viewModel.completeGuidedRoutineStep() },
+                                            onSkipGuidedStep = { viewModel.skipGuidedRoutineStep() },
+                                            onPreviousGuidedStep = { viewModel.previousGuidedRoutineStep() },
+                                            onAddGuidedExtraTime = { viewModel.addGuidedRoutineExtraTime(it) },
+                                            onTickGuidedRoutine = { viewModel.tickGuidedRoutine() },
+                                            onStopGuidedRoutine = { viewModel.stopGuidedRoutine() }
                                         )
                                     }
                                 }
@@ -2726,6 +2777,221 @@ fun ExecutingAppShell(
                 }
                 viewModel.markDayClosingCompleted(summary.dateIso)
                 showDayClosingSheet = false
+            }
+        )
+    }
+
+    flexCardCategory?.let { initialFlexCategory ->
+        val flexData = remember(
+            initialFlexCategory,
+            settings.appEdition,
+            settings.baseAppearance,
+            allHabits,
+            allLogs,
+            focusSessions,
+            routines,
+            allTasks,
+            journalEntries,
+            trackerLogs,
+            executionStreak,
+            rankingState,
+            currentDate
+        ) {
+            val today = currentDate
+            val weekSummary = `in`.evorez.executing.domain.engine.ExecutionStatsCalculator.summarizeRange(
+                habits = allHabits,
+                logs = allLogs,
+                startDate = today.minusDays(6),
+                endDate = today,
+                today = today
+            )
+            val monthSummary = `in`.evorez.executing.domain.engine.ExecutionStatsCalculator.summarizeRange(
+                habits = allHabits,
+                logs = allLogs,
+                startDate = today.minusDays(29),
+                endDate = today,
+                today = today
+            )
+            val todayLogs = allLogs.filter { it.dateIso == today.toString() }.associateBy { it.habitId }
+            val daySummary = `in`.evorez.executing.domain.engine.ExecutionStatsCalculator.summarizeDay(
+                habits = allHabits,
+                logsForDate = todayLogs,
+                date = today,
+                today = today
+            )
+            val focusSummary = `in`.evorez.executing.domain.engine.ExecutionStatsCalculator.summarizeFocus(focusSessions)
+            val vsPast = `in`.evorez.executing.domain.engine.VsPastYouEngine.compare(
+                period = `in`.evorez.executing.domain.engine.VsPastYouPeriod.WEEK_OVER_WEEK,
+                allHabits = allHabits,
+                allLogs = allLogs,
+                focusSessions = focusSessions,
+                routines = routines,
+                tasks = allTasks,
+                journalEntries = journalEntries,
+                trackerLogs = trackerLogs,
+                weights = settings.scoreWeights,
+                firstDayOfWeek = settings.resolvedFirstDayOfWeek(),
+                today = today
+            )
+            val primaryDelta = vsPast.metrics.firstOrNull()?.deltaLabel ?: "0%"
+            val totalXpEstimate = (executionStreak.totalQualifyingDays * 100) + (focusSummary.totalMinutes * 2)
+            val levelEstimate = (totalXpEstimate / 500) + 1
+            val isDarkNow = ExecutingTheme.colors.isDark
+            val themeMode = when (settings.baseAppearance) {
+                BaseAppearance.WHITE -> FlexThemeMode.LIGHT
+                BaseAppearance.AMOLED -> FlexThemeMode.AMOLED
+                BaseAppearance.SYSTEM -> if (isDarkNow) FlexThemeMode.DARK else FlexThemeMode.LIGHT
+            }
+            val todayQuote = `in`.evorez.executing.domain.engine.DailyQuoteEngine.quoteForDate(
+                date = today,
+                refreshOffset = settings.dailyQuoteRefreshOffset,
+                refreshDateIso = settings.dailyQuoteRefreshDateIso
+            )
+            ExecutionFlexCardData(
+                category = initialFlexCategory,
+                edition = settings.appEdition,
+                themeMode = themeMode,
+                showHabitNames = false,
+                displayName = settings.userName,
+                quoteText = todayQuote.text,
+                currentStreakDays = executionStreak.currentExecutionStreak,
+                bestStreakDays = executionStreak.longestExecutionStreak,
+                weeklyRatePercent = weekSummary.ratePercent ?: 0,
+                monthlyRatePercent = monthSummary.ratePercent ?: 0,
+                vsPastYouDeltaLabel = primaryDelta,
+                vsPastYouPeriodLabel = vsPast.period.label,
+                totalFocusMinutes = focusSummary.totalMinutes,
+                todayCompletedCount = daySummary.completedCount,
+                todayScheduledCount = daySummary.scheduledCount,
+                rank = rankingState.highestEarnedRank,
+                totalXp = totalXpEstimate,
+                level = levelEstimate,
+                optionalHabitLabels = activeHabits.take(3).map { it.name },
+                dateIso = today.toString()
+            )
+        }
+        `in`.evorez.executing.ui.components.ExecutionFlexCardSheet(
+            baseData = flexData,
+            initialCategory = initialFlexCategory,
+            onDismiss = { flexCardCategory = null }
+        )
+    }
+
+    welcomeBackSuggestion?.let { suggestion ->
+        var showFreshStartChecklist by remember(suggestion.inactivityKey) { mutableStateOf(false) }
+        var approvedSkipIds by remember(suggestion.inactivityKey) { mutableStateOf(emptySet<Long>()) }
+        val candidates = suggestion.simplifyCandidates
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { viewModel.resolveWelcomeBack(WelcomeBackAction.MAYBE_LATER) },
+            containerColor = colors.surfaceElevated,
+            shape = RoundedCornerShape(ExecutingRadii.lg),
+            title = {
+                Text(
+                    if (showFreshStartChecklist) "Approve Fresh Start Plan" else suggestion.headline,
+                    color = colors.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!showFreshStartChecklist) {
+                        Text(suggestion.message, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        if (suggestion.priorityHabitNames.isNotEmpty()) {
+                            Text(
+                                text = "Suggested focus today: ${suggestion.priorityHabitNames.joinToString(", ")}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accent
+                            )
+                        }
+                    } else {
+                        Text(
+                            "Select any habits you explicitly want to skip for today only. Unselected habits stay active, and all history, streaks, goals, rewards & schedules remain intact.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        candidates.forEach { cand ->
+                            val checked = cand.habitId in approvedSkipIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(ExecutingRadii.sm))
+                                    .clickable {
+                                        approvedSkipIds = if (checked) {
+                                            approvedSkipIds - cand.habitId
+                                        } else {
+                                            approvedSkipIds + cand.habitId
+                                        }
+                                    }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                androidx.compose.material3.Checkbox(
+                                    checked = checked,
+                                    onCheckedChange = { isChecked ->
+                                        approvedSkipIds = if (isChecked) {
+                                            approvedSkipIds + cand.habitId
+                                        } else {
+                                            approvedSkipIds - cand.habitId
+                                        }
+                                    }
+                                )
+                                Text(
+                                    text = cand.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textPrimary
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (!showFreshStartChecklist && candidates.isNotEmpty()) {
+                    androidx.compose.material3.Button(
+                        onClick = { showFreshStartChecklist = true },
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = colors.onAccent
+                        )
+                    ) {
+                        Text("Customize Fresh Start")
+                    }
+                } else {
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            viewModel.resolveWelcomeBack(
+                                action = WelcomeBackAction.FRESH_START,
+                                approvedSkipHabitIds = approvedSkipIds
+                            )
+                        },
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                            containerColor = colors.accent,
+                            contentColor = colors.onAccent
+                        )
+                    ) {
+                        Text(
+                            if (approvedSkipIds.isEmpty()) "Fresh Start (Keep All)"
+                            else "Confirm (${approvedSkipIds.size} Skipped)"
+                        )
+                    }
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (showFreshStartChecklist) {
+                        androidx.compose.material3.TextButton(
+                            onClick = { showFreshStartChecklist = false }
+                        ) { Text("Back", color = colors.textSecondary) }
+                    } else {
+                        androidx.compose.material3.TextButton(
+                            onClick = { viewModel.resolveWelcomeBack(WelcomeBackAction.MAYBE_LATER) }
+                        ) { Text("Maybe Later", color = colors.textSecondary) }
+                    }
+                    androidx.compose.material3.TextButton(
+                        onClick = { viewModel.resolveWelcomeBack(WelcomeBackAction.CONTINUE) }
+                    ) { Text("Continue", color = colors.textPrimary) }
+                }
             }
         )
     }

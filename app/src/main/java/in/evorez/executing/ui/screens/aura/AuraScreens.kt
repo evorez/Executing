@@ -849,19 +849,28 @@ private fun AuraSearchPanel(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
+                                val customAccent = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                                    colorKey = habit.colorKey,
+                                    customColorHex = habit.customColorHex,
+                                    isDark = palette.isDark
+                                )
                                 Box(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(RoundedCornerShape(11.dp))
-                                        .background(palette.accentSoft),
+                                        .background(customAccent?.copy(alpha = if (palette.isDark) 0.24f else 0.16f) ?: palette.accentSoft),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = auraIconForHabit(habit),
-                                        contentDescription = null,
-                                        tint = palette.accent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    if (habit.emoji.isNotBlank()) {
+                                        Text(text = habit.emoji, fontSize = 18.sp)
+                                    } else {
+                                        Icon(
+                                            imageVector = auraIconForHabit(habit),
+                                            contentDescription = null,
+                                            tint = customAccent ?: palette.accent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 }
                                 Column {
                                     Text(
@@ -990,6 +999,18 @@ private fun AuraHomeTab(
             }
         }
 
+        if (phase4Actions != null && ExecutingTheme.settings.atRiskPredictorAlertsEnabled) {
+            item(key = "aura_at_risk_banner") {
+                `in`.evorez.executing.ui.components.AtRiskHomeBanner(
+                    habits = activeHabits,
+                    logs = allLogs,
+                    dismissedKeys = ExecutingTheme.settings.dismissedRiskHabitKeys,
+                    onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
+                    onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
+                )
+            }
+        }
+
         if (smartNextRecommendation != null && phase4Actions != null) {
             item(key = "aura_smart_next_action") {
                 SmartNextActionCard(
@@ -1024,6 +1045,12 @@ private fun AuraHomeTab(
                 sectionTitle = "Aura Widgets",
                 lazyListState = listState,
                 showHeaderWhenEmpty = true
+            )
+        }
+
+        item(key = "aura_daily_quote") {
+            `in`.evorez.executing.ui.components.DailyQuoteFooter(
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
     }
@@ -1546,19 +1573,28 @@ private fun AuraHabitMatrixCard(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    val customAccent = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                        colorKey = habit.colorKey,
+                        customColorHex = habit.customColorHex,
+                        isDark = palette.isDark
+                    )
                     Box(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(palette.accentSoft),
+                            .background(customAccent?.copy(alpha = if (palette.isDark) 0.24f else 0.16f) ?: palette.accentSoft),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = auraIconForHabit(habit),
-                            contentDescription = null,
-                            tint = palette.accent,
-                            modifier = Modifier.size(19.dp)
-                        )
+                        if (habit.emoji.isNotBlank()) {
+                            Text(text = habit.emoji, fontSize = 19.sp)
+                        } else {
+                            Icon(
+                                imageVector = auraIconForHabit(habit),
+                                contentDescription = null,
+                                tint = customAccent ?: palette.accent,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
                     }
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -2158,12 +2194,16 @@ private fun AuraPlannerTab(
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Icon(
-                                            imageVector = auraHabitIcon(item.iconKey),
-                                            contentDescription = null,
-                                            tint = if (item.isCompleted) Color.White else iconTint,
-                                            modifier = Modifier.size(20.dp)
-                                        )
+                                        if (item.habit?.emoji?.isNotBlank() == true) {
+                                            Text(text = item.habit.emoji, fontSize = 19.sp)
+                                        } else {
+                                            Icon(
+                                                imageVector = auraHabitIcon(item.iconKey),
+                                                contentDescription = null,
+                                                tint = if (item.isCompleted) Color.White else iconTint,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                     }
                                 }
 
@@ -3222,6 +3262,30 @@ private fun AuraInsightsTab(
                     }
                 }
             }
+        }
+
+        item(key = "aura_vs_past_you") {
+            `in`.evorez.executing.ui.components.VsPastYouInsightCard(
+                allHabits = allHabits,
+                allLogs = allLogs,
+                focusSessions = focusSessions,
+                routines = emptyList(),
+                tasks = allTasks,
+                journalEntries = journalEntries,
+                trackerLogs = trackerLogs,
+                weights = settings.scoreWeights,
+                firstDayOfWeek = settings.resolvedFirstDayOfWeek()
+            )
+        }
+        item(key = "aura_at_risk_habits") {
+            val phase4 = LocalPhase4Actions.current
+            `in`.evorez.executing.ui.components.AtRiskHabitsInsightCard(
+                habits = activeHabits,
+                logs = allLogs,
+                dismissedKeys = settings.dismissedRiskHabitKeys,
+                onOpenHabitDetail = onOpenHabitDetail,
+                onDismissRisk = { key -> phase4?.dismissAtRiskHabit?.invoke(key) }
+            )
         }
 
         // Secondary Insights collapsed under More Insights

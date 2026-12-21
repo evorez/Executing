@@ -1070,6 +1070,18 @@ private fun VertexHomeTab(
             }
         }
 
+        if (phase4Actions != null && ExecutingTheme.settings.atRiskPredictorAlertsEnabled) {
+            item(key = "vertex_at_risk_banner") {
+                `in`.evorez.executing.ui.components.AtRiskHomeBanner(
+                    habits = activeHabits,
+                    logs = allLogs,
+                    dismissedKeys = ExecutingTheme.settings.dismissedRiskHabitKeys,
+                    onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
+                    onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
+                )
+            }
+        }
+
         if (smartNextRecommendation != null && phase4Actions != null) {
             item(key = "vertex_smart_next_action") {
                 SmartNextActionCard(
@@ -1485,6 +1497,12 @@ private fun VertexHomeTab(
                 showHeaderWhenEmpty = true
             )
         }
+
+        item(key = "vertex_daily_quote") {
+            `in`.evorez.executing.ui.components.DailyQuoteFooter(
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
 }
 
@@ -1583,7 +1601,10 @@ private fun VertexHabitRow(
                 iconKey = habit.iconKey,
                 category = habit.category,
                 size = 40.dp,
-                habitName = habit.name
+                habitName = habit.name,
+                emoji = habit.emoji,
+                colorKey = habit.colorKey,
+                customColorHex = habit.customColorHex
             )
 
             Column(
@@ -2854,7 +2875,15 @@ private fun VertexStatsTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        VertexCategoryTile(iconKey = habit.iconKey, category = habit.category, size = 40.dp, habitName = habit.name)
+                        VertexCategoryTile(
+                            iconKey = habit.iconKey,
+                            category = habit.category,
+                            size = 40.dp,
+                            habitName = habit.name,
+                            emoji = habit.emoji,
+                            colorKey = habit.colorKey,
+                            customColorHex = habit.customColorHex
+                        )
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -2895,6 +2924,29 @@ private fun VertexStatsTab(
                         }
                     }
                 }
+            }
+
+            item(key = "vertex_vs_past_you") {
+                val curSettings = ExecutingTheme.settings
+                `in`.evorez.executing.ui.components.VsPastYouInsightCard(
+                    allHabits = allHabits,
+                    allLogs = allLogs,
+                    focusSessions = emptyList(),
+                    routines = emptyList(),
+                    weights = curSettings.scoreWeights,
+                    firstDayOfWeek = curSettings.resolvedFirstDayOfWeek()
+                )
+            }
+            item(key = "vertex_at_risk_habits") {
+                val curSettings = ExecutingTheme.settings
+                val phase4 = LocalPhase4Actions.current
+                `in`.evorez.executing.ui.components.AtRiskHabitsInsightCard(
+                    habits = activeHabits,
+                    logs = allLogs,
+                    dismissedKeys = curSettings.dismissedRiskHabitKeys,
+                    onOpenHabitDetail = onOpenHabitDetail,
+                    onDismissRisk = { key -> phase4?.dismissAtRiskHabit?.invoke(key) }
+                )
             }
 
             item(key = "vertex_more_insights_toggle") {
@@ -4234,6 +4286,17 @@ private fun VertexNotificationsScreen(
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
 
                     VertexSwitchRow(
+                        icon = Icons.Outlined.WbSunny,
+                        tint = Color(0xFFF59E0B),
+                        title = "Morning Summary",
+                        subtitle = formatTime12Hour(settings.morningSummaryTimeMinutes.coerceIn(0, 1439)),
+                        checked = settings.morningSummaryEnabled,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(morningSummaryEnabled = v) } }
+                    )
+
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
+
+                    VertexSwitchRow(
                         icon = Icons.Outlined.Nightlight,
                         tint = Color(0xFF84CC16),
                         title = "Quiet Hours",
@@ -4241,6 +4304,58 @@ private fun VertexNotificationsScreen(
                         checked = settings.quietHoursEnabled,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(quietHoursEnabled = v) } }
                     )
+
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
+
+                    VertexSwitchRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        tint = palette.accent,
+                        title = "Daily Quotes",
+                        subtitle = "Show daily execution prompt on Home",
+                        checked = settings.showDailyQuotes,
+                        onCheckedChange = { v -> onUpdateSettings { it.copy(showDailyQuotes = v) } }
+                    )
+
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 16.dp))
+
+                    var showVertexSavedQuotes by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showVertexSavedQuotes = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Saved Quotes",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = palette.inkPrimary
+                            )
+                            Text(
+                                text = "${`in`.evorez.executing.domain.engine.DailyQuoteCatalog.resolveFavoriteQuotes(settings.favoriteQuoteIds).size} saved",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = palette.inkSecondary
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = palette.inkMuted
+                        )
+                    }
+                    if (showVertexSavedQuotes) {
+                        `in`.evorez.executing.ui.components.SavedQuotesSheet(
+                            favoriteQuoteIds = settings.favoriteQuoteIds,
+                            onRemoveFavorite = { quoteId ->
+                                onUpdateSettings { cur ->
+                                    cur.copy(favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.removeFavoriteIds(cur.favoriteQuoteIds, quoteId))
+                                }
+                            },
+                            onDismiss = { showVertexSavedQuotes = false }
+                        )
+                    }
                 }
             }
         }

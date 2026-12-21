@@ -177,6 +177,27 @@ fun NotificationsSettingsScreen(
                         onUpdateSettings { it.copy(morningPlanningReminderEnabled = v) }
                     }
                     ExecutingHairlineDivider()
+                    val summaryMin = settings.morningSummaryTimeMinutes.coerceIn(0, 1439)
+                    SettingsSwitchRow("Morning Summary (${fmtTime(summaryMin)})", settings.morningSummaryEnabled) { v ->
+                        onUpdateSettings { it.copy(morningSummaryEnabled = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow("At-Risk Habit Alerts", settings.atRiskPredictorAlertsEnabled) { v ->
+                        onUpdateSettings { it.copy(atRiskPredictorAlertsEnabled = v) }
+                    }
+                    if (settings.morningSummaryEnabled) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                val nextMin = (summaryMin + 30) % 1440
+                                onUpdateSettings { it.copy(morningSummaryTimeMinutes = nextMin) }
+                            },
+                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                        ) {
+                            Text("Morning Summary Time: ${fmtTime(summaryMin)}", color = colors.textPrimary)
+                        }
+                    }
+                    ExecutingHairlineDivider()
                     SettingsSwitchRow("Daily Debrief (${fmtTime(settings.dailyDebriefTimeMinutes)})", settings.dailyDebriefReminderEnabled) { v ->
                         onUpdateSettings { it.copy(dailyDebriefReminderEnabled = v) }
                     }
@@ -229,6 +250,27 @@ fun NotificationsSettingsScreen(
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
                                 Text("End: ${fmtTime(settings.quietHoursEndMinutes)}", color = colors.textPrimary)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val dayLabels = listOf("M", "T", "W", "T", "F", "S", "S")
+                            dayLabels.forEachIndexed { idx, lbl ->
+                                val bit = 1 shl idx
+                                val active = (settings.quietHoursWeekdaysMask and bit) != 0
+                                `in`.evorez.executing.ui.components.ExecutingPillChip(
+                                    label = lbl,
+                                    selected = active,
+                                    onClick = {
+                                        onUpdateSettings { cur ->
+                                            val toggled = if (active) cur.quietHoursWeekdaysMask and bit.inv() else cur.quietHoursWeekdaysMask or bit
+                                            cur.copy(quietHoursWeekdaysMask = if (toggled == 0) bit else toggled)
+                                        }
+                                    }
+                                )
                             }
                         }
                     }

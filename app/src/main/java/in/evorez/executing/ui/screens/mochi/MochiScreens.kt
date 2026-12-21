@@ -1119,6 +1119,18 @@ private fun MochiHabitsTab(
             }
         }
 
+        if (phase4Actions != null && ExecutingTheme.settings.atRiskPredictorAlertsEnabled) {
+            item(key = "mochi_at_risk_banner") {
+                `in`.evorez.executing.ui.components.AtRiskHomeBanner(
+                    habits = activeHabits,
+                    logs = allLogs,
+                    dismissedKeys = ExecutingTheme.settings.dismissedRiskHabitKeys,
+                    onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
+                    onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
+                )
+            }
+        }
+
         if (smartNextRecommendation != null && phase4Actions != null) {
             item(key = "mochi_smart_next_action") {
                 SmartNextActionCard(
@@ -1414,6 +1426,11 @@ private fun MochiHabitsTab(
             }
         }
         }
+        item(key = "mochi_daily_quote") {
+            `in`.evorez.executing.ui.components.DailyQuoteFooter(
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
     }
 }
@@ -1501,7 +1518,10 @@ private fun MochiHabitRowCard(
                     iconKey = habit.iconKey,
                     category = habit.category,
                     size = 44.dp,
-                    habitName = habit.name
+                    habitName = habit.name,
+                    emoji = habit.emoji,
+                    colorKey = habit.colorKey,
+                    customColorHex = habit.customColorHex
                 )
 
                 Column(
@@ -2407,7 +2427,15 @@ private fun MochiStatusTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    MochiClayIcon3D(iconKey = habit.iconKey, category = habit.category, size = 38.dp)
+                    MochiClayIcon3D(
+                        iconKey = habit.iconKey,
+                        category = habit.category,
+                        size = 38.dp,
+                        habitName = habit.name,
+                        emoji = habit.emoji,
+                        colorKey = habit.colorKey,
+                        customColorHex = habit.customColorHex
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(habit.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         Text(
@@ -2441,6 +2469,29 @@ private fun MochiStatusTab(
                     }
                 }
             }
+        }
+
+        item(key = "mochi_vs_past_you") {
+            val curSettings = ExecutingTheme.settings
+            `in`.evorez.executing.ui.components.VsPastYouInsightCard(
+                allHabits = allHabits,
+                allLogs = allLogs,
+                focusSessions = focusSessions,
+                routines = emptyList(),
+                weights = curSettings.scoreWeights,
+                firstDayOfWeek = curSettings.resolvedFirstDayOfWeek()
+            )
+        }
+        item(key = "mochi_at_risk_habits") {
+            val curSettings = ExecutingTheme.settings
+            val phase4 = LocalPhase4Actions.current
+            `in`.evorez.executing.ui.components.AtRiskHabitsInsightCard(
+                habits = activeHabits,
+                logs = allLogs,
+                dismissedKeys = curSettings.dismissedRiskHabitKeys,
+                onOpenHabitDetail = onOpenHabitDetail,
+                onDismissRisk = { key -> phase4?.dismissAtRiskHabit?.invoke(key) }
+            )
         }
 
         item(key = "mochi_more_insights_toggle") {

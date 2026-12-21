@@ -35,7 +35,10 @@ data class OnboardingStarterDraft(
     val iconKey: String = "bolt",
     val colorKey: String = "ACCENT",
     val priorityId: String = "",
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val scheduleType: `in`.evorez.executing.domain.model.ScheduleType = `in`.evorez.executing.domain.model.ScheduleType.DAILY,
+    val scheduleDaysMask: Int = 0b1111111,
+    val frequencyTarget: Int = 1
 )
 
 data class OnboardingEditionSpec(
@@ -462,8 +465,34 @@ object OnboardingEngine {
                 d.iconKey,
                 d.colorKey,
                 d.priorityId,
-                d.isCustom.toString()
+                d.isCustom.toString(),
+                d.scheduleType.name,
+                d.scheduleDaysMask.toString(),
+                d.frequencyTarget.toString()
             ).joinToString("|")
+        }
+    }
+
+    fun starterDraftsForPersonaPack(packId: String): List<OnboardingStarterDraft> {
+        if (packId == "custom") return emptyList()
+        val pack = `in`.evorez.executing.data.templates.BuiltInTemplates.PERSONA_PACKS
+            .firstOrNull { it.id == packId } ?: return emptyList()
+        return pack.habits.mapIndexed { idx, item ->
+            OnboardingStarterDraft(
+                id = "pack_${pack.id}_$idx",
+                name = item.name,
+                category = item.category,
+                type = item.type,
+                targetValue = item.targetValue,
+                unit = item.unit,
+                durationMinutes = item.durationMinutes,
+                iconKey = item.iconKey,
+                colorKey = "ACCENT",
+                priorityId = pack.id,
+                scheduleType = item.scheduleType,
+                scheduleDaysMask = item.scheduleDaysMask,
+                frequencyTarget = item.frequencyTarget
+            )
         }
     }
 
@@ -473,6 +502,9 @@ object OnboardingEngine {
             val parts = line.split("|")
             if (parts.size < 11) return@mapNotNull null
             val type = runCatching { HabitType.valueOf(parts[3]) }.getOrDefault(HabitType.BOOLEAN)
+            val schedType = parts.getOrNull(11)?.let {
+                runCatching { `in`.evorez.executing.domain.model.ScheduleType.valueOf(it) }.getOrNull()
+            } ?: `in`.evorez.executing.domain.model.ScheduleType.DAILY
             OnboardingStarterDraft(
                 id = parts[0],
                 name = parts[1],
@@ -484,7 +516,10 @@ object OnboardingEngine {
                 iconKey = parts[7],
                 colorKey = parts[8],
                 priorityId = parts[9],
-                isCustom = parts[10].toBooleanStrictOrNull() ?: false
+                isCustom = parts[10].toBooleanStrictOrNull() ?: false,
+                scheduleType = schedType,
+                scheduleDaysMask = parts.getOrNull(12)?.toIntOrNull() ?: 0b1111111,
+                frequencyTarget = parts.getOrNull(13)?.toIntOrNull() ?: 1
             )
         }.toList()
     }

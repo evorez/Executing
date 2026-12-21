@@ -946,6 +946,36 @@ fun StatsScreen(
                 }
             }
 
+            // Vs Past You & At-Risk Predictor (P1-B10.0.6)
+            item(key = "vs_past_you_card") {
+                `in`.evorez.executing.ui.components.VsPastYouInsightCard(
+                    allHabits = allHabits,
+                    allLogs = allLogs,
+                    focusSessions = focusSessions,
+                    routines = routines,
+                    tasks = allTasks,
+                    journalEntries = journalEntries,
+                    trackerLogs = trackerLogs,
+                    weights = settings.scoreWeights,
+                    firstDayOfWeek = firstDayOfWeek
+                )
+            }
+            item(key = "at_risk_habits_card") {
+                val phase4 = LocalPhase4Actions.current
+                `in`.evorez.executing.ui.components.AtRiskHabitsInsightCard(
+                    habits = activeHabits,
+                    logs = allLogs,
+                    dismissedKeys = settings.dismissedRiskHabitKeys,
+                    onOpenHabitDetail = onOpenHabitDetail,
+                    onDismissRisk = { key ->
+                        if (phase4 != null) phase4.dismissAtRiskHabit(key)
+                        else onUpdateSettings?.invoke { cur ->
+                            cur.copy(dismissedRiskHabitKeys = (cur.dismissedRiskHabitKeys + key).toList().takeLast(200).toSet())
+                        }
+                    }
+                )
+            }
+
             // Task Consistency List (concise breakdown)
             if (activeHabits.isNotEmpty()) {
                 item(key = "task_consistency") {
@@ -966,6 +996,9 @@ fun StatsScreen(
                                         TaskIconTile(
                                             iconKey = task.iconKey,
                                             category = task.category,
+                                            emoji = task.emoji,
+                                            colorKey = task.colorKey,
+                                            customColorHex = task.customColorHex,
                                             size = 26.dp,
                                             habitName = task.name
                                         )

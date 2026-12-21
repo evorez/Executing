@@ -171,6 +171,11 @@ class AlarmRingingService : Service() {
                     val snapshot = runCatching {
                         PreferencesRepository(applicationContext).getSnapshot()
                     }.getOrNull()
+                    val habitConfig = if (payload.habitId > 0L) {
+                        runCatching {
+                            ExecutingDatabase.getInstance(applicationContext).habitDao().getHabit(payload.habitId)
+                        }.getOrNull()
+                    } else null
                     val hideContent = (snapshot?.hideNotificationContent == true) ||
                         (snapshot?.appLockEnabled == true)
                     val allowQuickComplete = snapshot?.appLockEnabled != true
@@ -181,7 +186,10 @@ class AlarmRingingService : Service() {
                         allowQuickComplete = allowQuickComplete
                     )
                     startForeground(ALARM_NOTIF_ID, notif)
-                    startAudioAndVibration()
+                    startAudioAndVibration(
+                        soundToken = habitConfig?.reminderSoundUri.orEmpty(),
+                        vibrationEnabled = habitConfig?.reminderVibrationEnabled ?: true
+                    )
                     autoStopJob?.cancel()
                     autoStopJob = launch {
                         delay(MAX_RING_MS)
@@ -296,35 +304,46 @@ class AlarmRingingService : Service() {
         return builder.build()
     }
 
-    private fun startAudioAndVibration() {
+    private fun startAudioAndVibration(
+        soundToken: String = "",
+        vibrationEnabled: Boolean = true
+    ) {
         stopAudioAndVibration()
-        runCatching {
-            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            if (alarmUri != null) {
-                mediaPlayer = MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_ALARM)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .build()
-                    )
-                    setDataSource(applicationContext, alarmUri)
-                    isLooping = true
-                    prepare()
-                    start()
+        if (soundToken != HabitSoundCatalog.TOKEN_SILENT) {
+            runCatching {
+                val customUri = if (soundToken.isNotBlank() && !soundToken.startsWith("bundled:")) {
+                    HabitSoundCatalog.resolvePlayableUriOrFallback(applicationContext, soundToken)
+                } else null
+                val alarmUri = customUri
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                if (alarmUri != null) {
+                    mediaPlayer = MediaPlayer().apply {
+                        setAudioAttributes(
+                            AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .build()
+                        )
+                        setDataSource(applicationContext, alarmUri)
+                        isLooping = true
+                        prepare()
+                        start()
+                    }
                 }
             }
         }
-        runCatching {
-            vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        if (vibrationEnabled) {
+            runCatching {
+                vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+                } else {
+                    @Suppress("DEPRECATION")
+                    getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                }
+                vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0L, 450L, 350L), 0))
             }
-            vibrator?.vibrate(VibrationEffect.createWaveform(longArrayOf(0L, 450L, 350L), 0))
         }
     }
 

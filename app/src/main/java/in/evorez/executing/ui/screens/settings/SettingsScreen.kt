@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -369,6 +370,64 @@ fun SettingsScreen(
                             haptics.updateConfig(true, HapticIntensity.STANDARD)
                             haptics.buttonPress()
                         }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Welcome Back Check-in",
+                        checked = settings.welcomeBackEnabled
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(welcomeBackEnabled = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow(
+                        title = "Daily Motivational Quotes",
+                        checked = settings.showDailyQuotes
+                    ) { v ->
+                        haptics.buttonPress()
+                        onUpdateSettings { it.copy(showDailyQuotes = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    var showSavedQuotesSheet by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                showSavedQuotesSheet = true
+                            }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Saved Quotes",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "${`in`.evorez.executing.domain.engine.DailyQuoteCatalog.resolveFavoriteQuotes(settings.favoriteQuoteIds).size} saved",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = colors.textTertiary
+                        )
+                    }
+                    if (showSavedQuotesSheet) {
+                        `in`.evorez.executing.ui.components.SavedQuotesSheet(
+                            favoriteQuoteIds = settings.favoriteQuoteIds,
+                            onRemoveFavorite = { quoteId ->
+                                onUpdateSettings { cur ->
+                                    cur.copy(favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.removeFavoriteIds(cur.favoriteQuoteIds, quoteId))
+                                }
+                            },
+                            onDismiss = { showSavedQuotesSheet = false }
+                        )
                     }
                     ExecutingHairlineDivider()
                     Row(

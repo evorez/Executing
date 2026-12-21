@@ -187,6 +187,10 @@ fun LuminaCreateHabitScreen(
     var iconKey by remember(initial) {
         mutableStateOf(initial?.iconKey?.takeIf { it.isNotBlank() } ?: "laptop")
     }
+    var emoji by remember(initial) { mutableStateOf(initial?.emoji.orEmpty()) }
+    var customColorHex by remember(initial) { mutableStateOf(initial?.customColorHex) }
+    var reminderSoundUri by remember(initial) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
+    var reminderVibrationEnabled by remember(initial) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
     var iconManuallyPicked by remember(initial) { mutableStateOf(initial != null) }
     var showAllIcons by remember { mutableStateOf(false) }
 
@@ -418,20 +422,29 @@ fun LuminaCreateHabitScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val previewAccentBg = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                        colorKey = colorKey,
+                        customColorHex = customColorHex,
+                        isDark = palette.isDark
+                    )?.copy(alpha = if (palette.isDark) 0.24f else 0.16f) ?: visual.badgeBg
                     Box(
                         modifier = Modifier
                             .size(58.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(visual.badgeBg),
+                            .background(previewAccentBg),
                         contentAlignment = Alignment.Center
                     ) {
                         val previewIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title, category, "")
-                        Image(
-                            painter = painterResource(id = fluentHabitIconRes(previewIconKey, category, title)),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(38.dp)
-                        )
+                        if (emoji.isNotBlank()) {
+                            Text(text = emoji, fontSize = 26.sp)
+                        } else {
+                            Image(
+                                painter = painterResource(id = fluentHabitIconRes(previewIconKey, category, title)),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(38.dp)
+                            )
+                        }
                     }
 
                     Column(
@@ -520,6 +533,28 @@ fun LuminaCreateHabitScreen(
                     }
                 }
             }
+        }
+
+        // Appearance Row (Emoji, Icon, Accent Color)
+        item {
+            val appSettings = `in`.evorez.executing.ui.theme.LocalAppSettings.current
+            `in`.evorez.executing.ui.components.HabitAppearanceRow(
+                habitName = title.ifBlank { "Habit" },
+                category = category,
+                iconKey = iconKey,
+                emoji = emoji,
+                colorKey = colorKey,
+                customColorHex = customColorHex,
+                recentEmojis = appSettings.recentHabitEmojis,
+                recentColorHexes = appSettings.recentHabitColorHexes,
+                onApply = { newIcon, newEmoji, newColorKey, newCustomHex ->
+                    iconKey = newIcon
+                    emoji = newEmoji
+                    colorKey = newColorKey
+                    customColorHex = newCustomHex
+                    iconManuallyPicked = true
+                }
+            )
         }
 
         // Habit Name Row
@@ -989,6 +1024,16 @@ fun LuminaCreateHabitScreen(
                     )
                 }
             }
+            if (reminderEnabled) {
+                `in`.evorez.executing.ui.components.HabitSoundPickerRow(
+                    soundUriToken = reminderSoundUri,
+                    vibrationEnabled = reminderVibrationEnabled,
+                    isAlarmMode = reminderMode == ReminderMode.ALARM,
+                    onSoundChanged = { reminderSoundUri = it },
+                    onVibrationChanged = { reminderVibrationEnabled = it },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
         }
 
         // Goal Type + Target Value Card
@@ -1442,7 +1487,9 @@ fun LuminaCreateHabitScreen(
                             description = notes.trim().ifEmpty { base.description },
                             category = category,
                             iconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title.trim(), category, ""),
+                            emoji = emoji.trim(),
                             colorKey = colorKey,
+                            customColorHex = customColorHex,
                             type = resolvedType,
                             targetValue = when (resolvedType) {
                                 HabitType.DURATION, HabitType.NUMERICAL -> targetValue.toDouble()
@@ -1459,6 +1506,8 @@ fun LuminaCreateHabitScreen(
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            reminderSoundUri = reminderSoundUri,
+                            reminderVibrationEnabled = reminderVibrationEnabled,
                             isTopThree = isTopThree,
                             notes = notes.trim(),
                             linkedTrackerId = resolvedTrackerId

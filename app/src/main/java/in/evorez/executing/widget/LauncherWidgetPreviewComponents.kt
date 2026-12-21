@@ -284,7 +284,8 @@ fun LauncherWidgetComposePreview(
                         centered = centered
                     )
 
-                    UniversalWidgetKind.DISCIPLINE_HEATMAP -> PreviewDisciplineHeatmapWidget(
+                    UniversalWidgetKind.DISCIPLINE_HEATMAP,
+                    UniversalWidgetKind.VS_PAST_YOU -> PreviewDisciplineHeatmapWidget(
                         palette = palette,
                         sample = sample,
                         showSecondary = showSecondary

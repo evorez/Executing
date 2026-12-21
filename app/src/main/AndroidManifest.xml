@@ -105,6 +105,15 @@
                 android:value="User-initiated distraction-free focus countdown and stopwatch timer" />
         </service>
 
+        <service
+            android:name=".platform.routines.GuidedRoutineForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated guided routine step timer with lockscreen pause, skip, and stop controls" />
+        </service>
+
         <activity
             android:name=".platform.focus.FocusShieldActivity"
             android:excludeFromRecents="true"

@@ -340,5 +340,29 @@ object DatabaseMigrations {
         }
     }
 
-    val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE habits ADD COLUMN emoji TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE habits ADD COLUMN customColorHex INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE habits ADD COLUMN reminderSoundUri TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE habits ADD COLUMN reminderVibrationEnabled INTEGER NOT NULL DEFAULT 1")
+
+            db.execSQL("ALTER TABLE routines ADD COLUMN guidedModeEnabled INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE routines ADD COLUMN autoNextStep INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE routines ADD COLUMN transitionCountdownSeconds INTEGER NOT NULL DEFAULT 3")
+            db.execSQL("ALTER TABLE routines ADD COLUMN stepSoundEnabled INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE routines ADD COLUMN stepHapticsEnabled INTEGER NOT NULL DEFAULT 1")
+
+            db.execSQL("ALTER TABLE routine_habit_cross_ref ADD COLUMN stepDurationSeconds INTEGER DEFAULT NULL")
+            db.execSQL("ALTER TABLE routine_habit_cross_ref ADD COLUMN isTimedStep INTEGER NOT NULL DEFAULT 0")
+        }
+    }
+
+    val ALL_MIGRATIONS: Array<Migration> = arrayOf(
+        MIGRATION_1_2,
+        MIGRATION_2_3,
+        MIGRATION_3_4,
+        MIGRATION_4_5,
+        MIGRATION_5_6
+    )
 }

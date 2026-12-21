@@ -192,10 +192,13 @@ fun TaskLongPressOptionsDialog(
                             .border(1.dp, menuTheme.optionBorder, RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (edition == AppEdition.VERTEX) {
+                        if (edition == AppEdition.VERTEX || habit.emoji.isNotBlank()) {
                             TaskIconTile(
                                 iconKey = habit.iconKey,
                                 category = habit.category,
+                                emoji = habit.emoji,
+                                colorKey = habit.colorKey,
+                                customColorHex = habit.customColorHex,
                                 isCompleted = false,
                                 size = 32.dp,
                                 habitName = habit.name

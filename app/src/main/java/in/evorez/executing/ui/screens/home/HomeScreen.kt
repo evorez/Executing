@@ -913,6 +913,18 @@ fun HomeScreen(
                 }
             }
 
+            if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
+                item(key = "home_at_risk_banner") {
+                    `in`.evorez.executing.ui.components.AtRiskHomeBanner(
+                        habits = activeHabits,
+                        logs = allLogs,
+                        dismissedKeys = settings.dismissedRiskHabitKeys,
+                        onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
+                        onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
+                    )
+                }
+            }
+
             if (smartNextRecommendation != null && phase4Actions != null) {
                 item(key = "smart_next_action_card") {
                     SmartNextActionCard(
@@ -1018,6 +1030,9 @@ fun HomeScreen(
                                                 TaskIconTile(
                                                     iconKey = task.iconKey,
                                                     category = task.category,
+                                                    emoji = task.emoji,
+                                                    colorKey = task.colorKey,
+                                                    customColorHex = task.customColorHex,
                                                     isCompleted = isDone,
                                                     size = 30.dp,
                                                     habitName = task.name
@@ -1417,6 +1432,9 @@ fun HomeScreen(
                                                         TaskIconTile(
                                                             iconKey = task.iconKey,
                                                             category = task.category,
+                                                            emoji = task.emoji,
+                                                            colorKey = task.colorKey,
+                                                            customColorHex = task.customColorHex,
                                                             isCompleted = false,
                                                             size = 30.dp,
                                                             habitName = task.name
@@ -1538,6 +1556,9 @@ fun HomeScreen(
                                                             TaskIconTile(
                                                                 iconKey = task.iconKey,
                                                                 category = task.category,
+                                                                emoji = task.emoji,
+                                                                colorKey = task.colorKey,
+                                                                customColorHex = task.customColorHex,
                                                                 isCompleted = true,
                                                                 size = 28.dp,
                                                                 habitName = task.name
@@ -1633,6 +1654,9 @@ fun HomeScreen(
                                                             TaskIconTile(
                                                                 iconKey = task.iconKey,
                                                                 category = task.category,
+                                                                emoji = task.emoji,
+                                                                colorKey = task.colorKey,
+                                                                customColorHex = task.customColorHex,
                                                                 isCompleted = false,
                                                                 size = 28.dp,
                                                                 habitName = task.name
@@ -1710,6 +1734,12 @@ fun HomeScreen(
                         haptics.buttonPress()
                         onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
                     }
+                )
+            }
+
+            item(key = "classic_daily_quote") {
+                `in`.evorez.executing.ui.components.DailyQuoteFooter(
+                    modifier = Modifier.padding(top = 4.dp)
                 )
             }
         }

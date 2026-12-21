@@ -1004,7 +1004,8 @@ fun UniversalWidgetBoardSection(
                                                             UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
                                                             UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY,
                                                             UniversalWidgetKind.STREAK_REWARDS_BADGE,
-                                                            UniversalWidgetKind.DISCIPLINE_HEATMAP -> onOpenInsights()
+                                                            UniversalWidgetKind.DISCIPLINE_HEATMAP,
+                                                            UniversalWidgetKind.VS_PAST_YOU -> onOpenInsights()
                                                             UniversalWidgetKind.AURA_TOP_PRIORITIES,
                                                             UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
                                                             UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE,
@@ -1647,7 +1648,8 @@ internal fun UniversalWidgetContent(
         UniversalWidgetKind.GOALS_PROGRESS,
         UniversalWidgetKind.JOURNAL_REFLECTION,
         UniversalWidgetKind.STREAK_REWARDS_BADGE,
-        UniversalWidgetKind.DISCIPLINE_HEATMAP -> UniversalWidgetClassicGoalsContent(
+        UniversalWidgetKind.DISCIPLINE_HEATMAP,
+        UniversalWidgetKind.VS_PAST_YOU -> UniversalWidgetClassicGoalsContent(
             widget = widget,
             tokens = tokens,
             data = data,
@@ -1905,7 +1907,11 @@ private fun UniversalWidgetAuraContent(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(
-                                            text = if (skipped) "${habit.name} · Skipped" else habit.name,
+                                            text = buildString {
+                                                if (habit.emoji.isNotBlank()) append("${habit.emoji} ")
+                                                append(habit.name)
+                                                if (skipped) append(" · Skipped")
+                                            },
                                             style = MaterialTheme.typography.bodySmall.copy(
                                                 fontWeight = FontWeight.SemiBold,
                                                 textDecoration = if (done || skipped) TextDecoration.LineThrough else null
@@ -2281,17 +2287,26 @@ private fun UniversalWidgetAuraTimelineContent(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
+                                        val habitAccent = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                                            habit = habit,
+                                            isDark = ExecutingTheme.resolved.isDark,
+                                            themeAccent = tokens.accent
+                                        )
                                         if (dateEditable) {
                                             Box(
                                                 modifier = Modifier
                                                     .size(17.dp)
                                                     .clip(CircleShape)
-                                                    .border(1.4.dp, tokens.inkMuted.copy(alpha = 0.65f), CircleShape)
+                                                    .border(1.5.dp, habitAccent.copy(alpha = 0.78f), CircleShape)
                                                     .clickable { onToggleHabitToday(habit) }
                                             )
                                         }
                                         Text(
-                                            text = if (habitSkipped) "${habit.name} · Skipped" else habit.name,
+                                            text = buildString {
+                                                if (habit.emoji.isNotBlank()) append("${habit.emoji} ")
+                                                append(habit.name)
+                                                if (habitSkipped) append(" · Skipped")
+                                            },
                                             style = MaterialTheme.typography.bodySmall.copy(
                                                 fontWeight = FontWeight.Medium,
                                                 textDecoration = if (habitSkipped) TextDecoration.LineThrough else null
@@ -2344,8 +2359,9 @@ private fun UniversalWidgetAuraTimelineContent(
                                 }
                                 if (completedExpanded) {
                                     doneList.take(2).forEach { habit ->
+                                        val prefix = if (habit.emoji.isNotBlank()) "${habit.emoji} " else ""
                                         Text(
-                                            text = "✓ ${habit.name}",
+                                            text = "✓ $prefix${habit.name}",
                                             style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.LineThrough),
                                             color = tokens.inkMuted,
                                             maxLines = 1,
@@ -3136,6 +3152,48 @@ private fun UniversalWidgetClassicGoalsContent(
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.inkSecondary
                     )
+                }
+            }
+        }
+
+        UniversalWidgetKind.VS_PAST_YOU -> {
+            val comparison = remember(metrics.today, data.allHabits, data.allLogs, data.focusSessions) {
+                `in`.evorez.executing.domain.engine.VsPastYouEngine.compare(
+                    period = `in`.evorez.executing.domain.engine.VsPastYouPeriod.ROLLING_7_DAYS,
+                    allHabits = data.allHabits,
+                    allLogs = data.allLogs,
+                    focusSessions = data.focusSessions,
+                    firstDayOfWeek = data.settings.resolvedFirstDayOfWeek(),
+                    today = metrics.today
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "VS PAST YOU · 7D",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = tokens.accent
+                )
+                if (!comparison.hasSufficientData) {
+                    Text(
+                        text = comparison.insufficientMessage.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.inkSecondary
+                    )
+                } else {
+                    comparison.metrics.take(3).forEach { m ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(m.label, style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                            Text(
+                                text = "${m.currentFormatted} (${m.deltaLabel})",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = tokens.inkPrimary
+                            )
+                        }
+                    }
                 }
             }
         }

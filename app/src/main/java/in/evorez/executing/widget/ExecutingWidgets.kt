@@ -1012,7 +1012,8 @@ private fun UniversalGlanceWidgetContent(
         UniversalWidgetKind.LUMINA_ENERGY_CURVE -> "insights/week"
 
         UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY,
-        UniversalWidgetKind.DISCIPLINE_HEATMAP -> "insights/month"
+        UniversalWidgetKind.DISCIPLINE_HEATMAP,
+        UniversalWidgetKind.VS_PAST_YOU -> "insights/month"
 
         UniversalWidgetKind.AURA_FOCUS_DISCIPLINE,
         UniversalWidgetKind.MOCHI_QUICK_FOCUS -> "focus"
@@ -1192,7 +1193,8 @@ private fun UniversalGlanceWidgetContent(
                 context = context
             )
 
-            UniversalWidgetKind.DISCIPLINE_HEATMAP -> GlanceDisciplineHeatmapContent(
+            UniversalWidgetKind.DISCIPLINE_HEATMAP,
+            UniversalWidgetKind.VS_PAST_YOU -> GlanceDisciplineHeatmapContent(
                 palette = palette,
                 s = s,
                 showSecondary = showSecondary,

@@ -114,7 +114,11 @@ data class HabitEntity(
     val linkedTrackerId: Long? = null,
     val sortOrder: Int = 0,
     val isArchived: Boolean = false,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val emoji: String = "",
+    val customColorHex: Long? = null,
+    val reminderSoundUri: String = "",
+    val reminderVibrationEnabled: Boolean = true
 )
 
 @Serializable
@@ -153,7 +157,12 @@ data class RoutineEntity(
     val preferredTimeMinutes: Int? = null,
     val sequentialExecution: Boolean = true,
     val sortOrder: Int = 0,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val guidedModeEnabled: Boolean = false,
+    val autoNextStep: Boolean = true,
+    val transitionCountdownSeconds: Int = 3,
+    val stepSoundEnabled: Boolean = true,
+    val stepHapticsEnabled: Boolean = true
 )
 
 @Serializable
@@ -179,7 +188,9 @@ data class RoutineEntity(
 data class RoutineHabitCrossRef(
     val routineId: Long,
     val habitId: Long,
-    val orderIndex: Int = 0
+    val orderIndex: Int = 0,
+    val stepDurationSeconds: Int? = null,
+    val isTimedStep: Boolean = false
 )
 
 data class RoutineWithHabits(

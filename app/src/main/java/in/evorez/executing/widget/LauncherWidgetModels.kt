@@ -743,6 +743,19 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.EXPANDED_4X4
             ),
             isRecommended = true
+        ),
+        UniversalWidgetKind.VS_PAST_YOU to LauncherWidgetSpec(
+            kind = UniversalWidgetKind.VS_PAST_YOU,
+            displayTitle = "Vs Past You",
+            shortSummary = "7-day personal trajectory against your prior 7 days",
+            categories = setOf(LauncherGalleryCategory.PROGRESS),
+            defaultSize = LauncherWidgetSizeTier.WIDE_4X1,
+            supportedSizes = listOf(
+                LauncherWidgetSizeTier.SQUARE_2X2,
+                LauncherWidgetSizeTier.WIDE_4X1,
+                LauncherWidgetSizeTier.STANDARD_4X2
+            ),
+            isRecommended = false
         )
     )
 

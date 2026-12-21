@@ -770,12 +770,23 @@ fun VertexCategoryTile(
     iconKey: String,
     category: String,
     size: Dp = 40.dp,
-    habitName: String = ""
+    habitName: String = "",
+    emoji: String = "",
+    colorKey: String = "",
+    customColorHex: Long? = null
 ) {
     val palette = LocalVertexColors.current
     val style = remember(iconKey, category, habitName, palette.isDark) {
         vertexCategoryStyle(iconKey, category, palette.isDark, habitName)
     }
+    val customTint = remember(colorKey, customColorHex, palette.isDark) {
+        `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+            colorKey = colorKey,
+            customColorHex = customColorHex,
+            isDark = palette.isDark
+        )
+    }
+    val tileBg = customTint?.copy(alpha = if (palette.isDark) 0.24f else 0.16f) ?: style.bgColor
     val iconRes = remember(iconKey, category, habitName) {
         fluentHabitIconRes(iconKey, category, habitName)
     }
@@ -783,15 +794,22 @@ fun VertexCategoryTile(
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(12.dp))
-            .background(style.bgColor),
+            .background(tileBg),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size((size.value * 0.66f).dp)
-        )
+        if (emoji.isNotBlank()) {
+            androidx.compose.material3.Text(
+                text = emoji,
+                fontSize = (size.value * 0.50f).sp
+            )
+        } else {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size((size.value * 0.66f).dp)
+            )
+        }
     }
 }
 

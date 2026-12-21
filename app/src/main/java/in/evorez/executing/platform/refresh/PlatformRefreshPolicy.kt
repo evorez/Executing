@@ -84,6 +84,10 @@ object PlatformRefreshPolicy {
                 previous.quietHoursEnabled != updated.quietHoursEnabled ||
                 previous.quietHoursStartMinutes != updated.quietHoursStartMinutes ||
                 previous.quietHoursEndMinutes != updated.quietHoursEndMinutes ||
+                previous.quietHoursWeekdaysMask != updated.quietHoursWeekdaysMask ||
+                previous.morningSummaryEnabled != updated.morningSummaryEnabled ||
+                previous.morningSummaryTimeMinutes != updated.morningSummaryTimeMinutes ||
+                previous.atRiskPredictorAlertsEnabled != updated.atRiskPredictorAlertsEnabled ||
                 previous.hideNotificationContent != updated.hideNotificationContent
 
         val focusWidgetChanged =
@@ -221,7 +225,8 @@ object PlatformRefreshPolicy {
         UniversalWidgetKind.AURA_STAT_TRIO,
         UniversalWidgetKind.NEON_TELEMETRY_STACK,
         UniversalWidgetKind.LUMINA_ENERGY_CURVE,
-        UniversalWidgetKind.DISCIPLINE_HEATMAP
+        UniversalWidgetKind.DISCIPLINE_HEATMAP,
+        UniversalWidgetKind.VS_PAST_YOU
     )
 
     private val TASK_WIDGET_KINDS = setOf(
@@ -234,7 +239,8 @@ object PlatformRefreshPolicy {
         UniversalWidgetKind.NEON_TELEMETRY_STACK,
         UniversalWidgetKind.CLASSIC_QUICK_ACTIONS,
         UniversalWidgetKind.STREAK_REWARDS_BADGE,
-        UniversalWidgetKind.DISCIPLINE_HEATMAP
+        UniversalWidgetKind.DISCIPLINE_HEATMAP,
+        UniversalWidgetKind.VS_PAST_YOU
     )
 
     private val PLANNER_WIDGET_KINDS = setOf(

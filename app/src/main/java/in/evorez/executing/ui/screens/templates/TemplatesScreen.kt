@@ -3,6 +3,7 @@ package `in`.evorez.executing.ui.screens.templates
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,9 +63,11 @@ import `in`.evorez.executing.data.templates.BuiltInTemplates
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.templates.TemplateHabitItem
 import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
+import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
@@ -342,8 +345,8 @@ fun TemplatesScreen(
             template = tpl,
             existingHabitNames = activeHabits.map { it.name.trim().lowercase() }.toSet(),
             onDismiss = { previewTemplate = null },
-            onImport = { selHabits, selBlocks, includeRoutine ->
-                onImportTemplate(tpl, selHabits, selBlocks, includeRoutine)
+            onImport = { editedTpl, selHabits, selBlocks, includeRoutine ->
+                onImportTemplate(editedTpl, selHabits, selBlocks, includeRoutine)
                 previewTemplate = null
             }
         )
@@ -601,11 +604,14 @@ private fun TemplatePreviewSheet(
     template: StarterTemplate,
     existingHabitNames: Set<String>,
     onDismiss: () -> Unit,
-    onImport: (Set<String>, Set<String>, Boolean) -> Unit
+    onImport: (StarterTemplate, Set<String>, Set<String>, Boolean) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val selectedHabits = remember(template) {
-        mutableStateListOf<String>().apply { addAll(template.habits.map { it.name }) }
+    val editableHabits = remember(template) {
+        mutableStateListOf<TemplateHabitItem>().apply { addAll(template.habits) }
+    }
+    val selectedIndices = remember(template) {
+        mutableStateListOf<Int>().apply { addAll(template.habits.indices) }
     }
     val selectedBlocks = remember(template) {
         mutableStateListOf<String>().apply { addAll(template.timeBlocks.map { it.title }) }
@@ -628,24 +634,154 @@ private fun TemplatePreviewSheet(
             Text(template.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
 
             ExecutingHairlineDivider()
-            Text("TASKS (DUPLICATES SKIPPED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-            template.habits.forEach { item ->
-                val checked = item.name in selectedHabits
+            Text("TASKS · EDIT NAME, TARGET & SCHEDULE (DUPLICATES SKIPPED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            editableHabits.forEachIndexed { idx, item ->
+                val checked = idx in selectedIndices
                 val alreadyExists = item.name.trim().lowercase() in existingHabitNames
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { if (checked) selectedHabits.remove(item.name) else selectedHabits.add(item.name) },
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.surface.copy(alpha = 0.45f))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Checkbox(checked = checked, onCheckedChange = { if (checked) selectedHabits.remove(item.name) else selectedHabits.add(item.name) })
-                    Column {
-                        Text(item.name, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                        Text(
-                            text = if (alreadyExists) "Already in your workspace (will link, not duplicate)" else item.description,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (alreadyExists) colors.warning else colors.textSecondary
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { if (checked) selectedIndices.remove(idx) else selectedIndices.add(idx) }
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = item.name,
+                                onValueChange = { editableHabits[idx] = item.copy(name = it) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(ExecutingRadii.sm),
+                                colors = executingTextFieldColors(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                text = if (alreadyExists) "Already in your workspace (will link, not duplicate)" else item.description,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (alreadyExists) colors.warning else colors.textSecondary
+                            )
+                        }
+                    }
+
+                    if (item.type == HabitType.DURATION || item.type == HabitType.NUMERICAL) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Target", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                val step = if (item.type == HabitType.DURATION) 5.0 else 1.0
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextVal = (item.targetValue - step).coerceAtLeast(1.0)
+                                        editableHabits[idx] = item.copy(
+                                            targetValue = nextVal,
+                                            durationMinutes = if (item.type == HabitType.DURATION) nextVal.toInt() else item.durationMinutes
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                ) { Text("-") }
+                                val unitTxt = item.unit.ifBlank { if (item.type == HabitType.DURATION) "min" else "" }
+                                Text(
+                                    text = "${item.targetValue.toInt()} $unitTxt".trim(),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textPrimary
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextVal = (item.targetValue + step).coerceAtMost(999.0)
+                                        editableHabits[idx] = item.copy(
+                                            targetValue = nextVal,
+                                            durationMinutes = if (item.type == HabitType.DURATION) nextVal.toInt() else item.durationMinutes
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                ) { Text("+") }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val isDaily = item.scheduleType == ScheduleType.DAILY
+                        val isWeekdays = item.scheduleType == ScheduleType.SELECTED_WEEKDAYS && item.scheduleDaysMask == 0b0011111
+                        val is5x = item.scheduleType == ScheduleType.WEEKLY_FREQUENCY && item.frequencyTarget == 5
+                        val is3x = item.scheduleType == ScheduleType.WEEKLY_FREQUENCY && item.frequencyTarget == 3
+                        val isOnce = item.scheduleType == ScheduleType.ONCE
+                        ExecutingPillChip(
+                            label = "Daily",
+                            selected = isDaily,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.DAILY,
+                                    scheduleDaysMask = 0b1111111,
+                                    frequencyTarget = 1
+                                )
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "Weekdays",
+                            selected = isWeekdays,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.SELECTED_WEEKDAYS,
+                                    scheduleDaysMask = 0b0011111,
+                                    frequencyTarget = 1
+                                )
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "5x/wk",
+                            selected = is5x,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.WEEKLY_FREQUENCY,
+                                    scheduleDaysMask = 0b1111111,
+                                    frequencyTarget = 5
+                                )
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "3x/wk",
+                            selected = is3x,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.WEEKLY_FREQUENCY,
+                                    scheduleDaysMask = 0b1111111,
+                                    frequencyTarget = 3
+                                )
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "Once",
+                            selected = isOnce,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.ONCE,
+                                    scheduleDaysMask = 0b1111111,
+                                    frequencyTarget = 1
+                                )
+                            }
                         )
                     }
                 }
@@ -677,8 +813,22 @@ private fun TemplatePreviewSheet(
             }
 
             Button(
-                onClick = { onImport(selectedHabits.toSet(), selectedBlocks.toSet(), importRoutine) },
-                enabled = selectedHabits.isNotEmpty() || selectedBlocks.isNotEmpty(),
+                onClick = {
+                    val cleanHabits = editableHabits.mapNotNull { h ->
+                        val trimmed = h.name.trim()
+                        if (trimmed.isEmpty()) null else h.copy(name = trimmed)
+                    }
+                    val chosenNames = selectedIndices
+                        .mapNotNull { editableHabits.getOrNull(it)?.name?.trim()?.takeIf { n -> n.isNotEmpty() } }
+                        .toSet()
+                    onImport(
+                        template.copy(habits = cleanHabits),
+                        chosenNames,
+                        selectedBlocks.toSet(),
+                        importRoutine
+                    )
+                },
+                enabled = selectedIndices.isNotEmpty() || selectedBlocks.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)

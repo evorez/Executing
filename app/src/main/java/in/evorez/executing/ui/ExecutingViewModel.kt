@@ -27,6 +27,7 @@ import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
 import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
+import `in`.evorez.executing.data.db.RoutineHabitCrossRef
 import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TimetableBatchEntity
@@ -41,6 +42,7 @@ import `in`.evorez.executing.data.repository.SmartPasteBatchOutcome
 import `in`.evorez.executing.data.repository.SmartPasteBulkSettings
 import `in`.evorez.executing.data.repository.SmartPasteImportEntry
 import `in`.evorez.executing.data.repository.TrackerMutationOutcome
+import `in`.evorez.executing.domain.engine.ComebackEngine
 import `in`.evorez.executing.domain.engine.DisabledStreakRescuePolicy
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
@@ -53,6 +55,9 @@ import `in`.evorez.executing.domain.engine.ExecutionStreakSummary
 import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.engine.GuidedRoutineEngine
+import `in`.evorez.executing.domain.engine.GuidedRoutinePhase
+import `in`.evorez.executing.domain.engine.GuidedRoutineSessionState
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
@@ -63,6 +68,8 @@ import `in`.evorez.executing.domain.engine.ProductionEntitlementAuthority
 import `in`.evorez.executing.domain.engine.ProductionRewardVerificationProvider
 import `in`.evorez.executing.domain.engine.RewardClaimResult
 import `in`.evorez.executing.domain.engine.RewardsEngine
+import `in`.evorez.executing.domain.engine.WelcomeBackAction
+import `in`.evorez.executing.domain.engine.WelcomeBackSuggestion
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
@@ -98,6 +105,7 @@ import `in`.evorez.executing.platform.focus.FocusSessionCoordinator
 import `in`.evorez.executing.platform.focus.FocusTileService
 import `in`.evorez.executing.platform.focus.FocusUsageSyncWorker
 import `in`.evorez.executing.platform.inbox.InboxTileService
+import `in`.evorez.executing.platform.routines.GuidedRoutineForegroundService
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
@@ -185,6 +193,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val routines: StateFlow<List<RoutineWithHabits>> = repo.observeRoutines()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val routineCrossRefs: StateFlow<List<RoutineHabitCrossRef>> = repo.observeRoutineCrossRefs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     val goals: StateFlow<List<GoalWithMilestones>> = repo.observeActiveGoals()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -256,8 +267,75 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     private val _smartPasteDraft = MutableStateFlow<SmartPasteDraft?>(null)
     val smartPasteDraft: StateFlow<SmartPasteDraft?> = _smartPasteDraft.asStateFlow()
 
+    private val _welcomeBackSuggestion = MutableStateFlow<WelcomeBackSuggestion?>(null)
+    val welcomeBackSuggestion: StateFlow<WelcomeBackSuggestion?> = _welcomeBackSuggestion.asStateFlow()
+
     fun updateSmartPasteDraft(draft: SmartPasteDraft?) {
         _smartPasteDraft.value = draft
+    }
+
+    fun onGenuineForegroundVisit(isUnlocked: Boolean) {
+        if (!isUnlocked) return
+        viewModelScope.launch {
+            val snap = prefs.getSnapshot()
+            if (!snap.onboardingCompleted) return@launch
+            val nowMs = System.currentTimeMillis()
+            val suggestion = ComebackEngine.evaluateWelcomeBack(
+                lastForegroundVisitEpochMs = snap.lastForegroundVisitEpochMs,
+                nowEpochMs = nowMs,
+                activeHabits = activeHabits.value,
+                allLogs = allLogs.value,
+                welcomeBackEnabled = snap.welcomeBackEnabled,
+                promptedInactivityKey = snap.welcomeBackPromptedInactivityKey
+            )
+            if (suggestion != null && _welcomeBackSuggestion.value == null) {
+                _welcomeBackSuggestion.value = suggestion
+            }
+            prefs.update { it.copy(lastForegroundVisitEpochMs = nowMs) }
+        }
+    }
+
+    fun resolveWelcomeBack(
+        action: WelcomeBackAction,
+        approvedSkipHabitIds: Set<Long> = emptySet()
+    ) {
+        val current = _welcomeBackSuggestion.value ?: return
+        _welcomeBackSuggestion.value = null
+        viewModelScope.launch {
+            prefs.update { cur ->
+                cur.copy(welcomeBackPromptedInactivityKey = current.inactivityKey)
+            }
+            if (action == WelcomeBackAction.FRESH_START) {
+                val allowedIds = current.simplifyCandidateHabitIds.toSet()
+                val explicitToSkip = approvedSkipHabitIds.intersect(allowedIds)
+                if (explicitToSkip.isNotEmpty()) {
+                    val todayIso = clock.today().toString()
+                    val highest = currentHighestObservedDate()
+                    val cupMl = settings.value.waterCupSizeMl
+                    mutationMutex.withLock {
+                        explicitToSkip.forEach { hid ->
+                            repo.setHabitExplicitStateGuarded(
+                                habitId = hid,
+                                dateIso = todayIso,
+                                state = HabitDayState.INTENTIONALLY_SKIPPED,
+                                value = 0.0,
+                                highestObservedDate = highest,
+                                waterCupSizeMl = cupMl
+                            )
+                        }
+                    }
+                    enqueuePlatformRefresh(
+                        PlatformRefreshRequest(
+                            widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                            reminderHabitIds = explicitToSkip
+                        )
+                    )
+                    _messages.tryEmit("Approved Fresh Start: ${explicitToSkip.size} habit(s) paused for today only — all history preserved")
+                } else {
+                    _messages.tryEmit("Fresh Start active — all schedules, streaks & history preserved")
+                }
+            }
+        }
     }
 
     val rewardRecords: StateFlow<List<RewardRecordEntity>> = repo.observeRewardRecords()
@@ -727,6 +805,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         targetValue = preset.targetValue,
                         unit = preset.unit,
                         durationMinutes = preset.durationMinutes,
+                        scheduleType = preset.scheduleType,
+                        scheduleDaysMask = preset.scheduleDaysMask,
+                        frequencyTarget = preset.frequencyTarget.coerceIn(1, 7),
                         startDateIso = todayIso,
                         sortOrder = existingHabits.size + idx
                     )
@@ -1224,14 +1305,29 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     currentKey = habit.iconKey
                 )
                 val prevSettings = prefs.getSnapshot()
-                if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
-                    prefs.update {
-                        if (it.notificationsEnabled && it.habitRemindersEnabled && it.plannerRemindersEnabled) it
-                        else it.copy(
-                            notificationsEnabled = true,
-                            habitRemindersEnabled = true,
-                            plannerRemindersEnabled = true
-                        )
+                if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE ||
+                    habit.emoji.isNotBlank() || habit.customColorHex != null
+                ) {
+                    prefs.update { cur ->
+                        var next = cur
+                        if ((habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) &&
+                            !(cur.notificationsEnabled && cur.habitRemindersEnabled && cur.plannerRemindersEnabled)
+                        ) {
+                            next = next.copy(
+                                notificationsEnabled = true,
+                                habitRemindersEnabled = true,
+                                plannerRemindersEnabled = true
+                            )
+                        }
+                        if (habit.emoji.isNotBlank()) {
+                            val updatedEmojis = (listOf(habit.emoji) + next.recentHabitEmojis.filterNot { it == habit.emoji }).take(12)
+                            next = next.copy(recentHabitEmojis = updatedEmojis)
+                        }
+                        if (habit.customColorHex != null) {
+                            val updatedColors = (listOf(habit.customColorHex) + next.recentHabitColorHexes.filterNot { it == habit.customColorHex }).take(8)
+                            next = next.copy(recentHabitColorHexes = updatedColors)
+                        }
+                        next
                     }
                 }
                 val id = withContext(Dispatchers.IO) {
@@ -1350,7 +1446,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    // --- Routines ---
+    // --- Routines & Guided Routine Mode ---
     fun saveRoutine(routine: RoutineEntity, habitIds: List<Long>) {
         viewModelScope.launch {
             repo.saveRoutine(routine, habitIds)
@@ -1358,8 +1454,252 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun saveRoutineWithSteps(routine: RoutineEntity, steps: List<RoutineHabitCrossRef>) {
+        viewModelScope.launch {
+            repo.saveRoutineWithSteps(routine, steps)
+            _messages.tryEmit("Routine saved")
+        }
+    }
+
+    fun startGuidedRoutine(routineWithHabits: RoutineWithHabits) {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val cur = prefs.getSnapshot()
+                if (GuidedRoutineEngine.shouldYieldToActiveFocus(cur.activeFocusRunning)) {
+                    FocusSessionCoordinator.pause(app)
+                }
+                val latestRoutine = db.routineDao().getRoutine(routineWithHabits.routine.id) ?: return@withLock
+                val latestCrossRefs = db.routineDao().getAllCrossRefs()
+                val todayIso = clock.today().toString()
+                val todayCompletedIds = db.habitLogDao().getLogsForDate(todayIso)
+                    .filter { it.state == HabitDayState.COMPLETED }
+                    .map { it.habitId }
+                    .toSet()
+                val started = GuidedRoutineEngine.start(
+                    sessionId = "gr_${System.currentTimeMillis()}",
+                    routineWithHabits = routineWithHabits.copy(routine = latestRoutine),
+                    crossRefs = latestCrossRefs,
+                    dateIso = todayIso,
+                    alreadyCompletedHabitIdsToday = todayCompletedIds,
+                    elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                    wallClockMs = System.currentTimeMillis()
+                )
+                prefs.update { it.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(started)) }
+                GuidedRoutineForegroundService.sync(app, started, prefs.getSnapshot())
+            }
+        }
+    }
+
+    fun pauseGuidedRoutine() {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val nowRt = SystemClock.elapsedRealtime()
+                val nowWall = System.currentTimeMillis()
+                prefs.update { cur ->
+                    val state = GuidedRoutineEngine.decodeState(cur.guidedRoutineStateJson) ?: return@update cur
+                    val updated = GuidedRoutineEngine.pause(state, nowRt, nowWall)
+                    cur.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(updated))
+                }
+                val updatedSnap = prefs.getSnapshot()
+                GuidedRoutineForegroundService.sync(app, GuidedRoutineEngine.decodeState(updatedSnap.guidedRoutineStateJson), updatedSnap)
+            }
+        }
+    }
+
+    fun resumeGuidedRoutine() {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val curSnap = prefs.getSnapshot()
+                if (GuidedRoutineEngine.shouldYieldToActiveFocus(curSnap.activeFocusRunning)) {
+                    FocusSessionCoordinator.pause(app)
+                }
+                val nowRt = SystemClock.elapsedRealtime()
+                val nowWall = System.currentTimeMillis()
+                prefs.update { cur ->
+                    val state = GuidedRoutineEngine.decodeState(cur.guidedRoutineStateJson) ?: return@update cur
+                    val updated = GuidedRoutineEngine.resume(state, nowRt, nowWall)
+                    cur.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(updated))
+                }
+                val updatedSnap = prefs.getSnapshot()
+                GuidedRoutineForegroundService.sync(app, GuidedRoutineEngine.decodeState(updatedSnap.guidedRoutineStateJson), updatedSnap)
+            }
+        }
+    }
+
+    fun addGuidedRoutineExtraTime(seconds: Int = 60) {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                prefs.update { cur ->
+                    val state = GuidedRoutineEngine.decodeState(cur.guidedRoutineStateJson) ?: return@update cur
+                    val updated = GuidedRoutineEngine.addExtraSeconds(state, seconds)
+                    cur.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(updated))
+                }
+            }
+        }
+    }
+
+    fun completeGuidedRoutineStep() {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val nowRt = SystemClock.elapsedRealtime()
+                val nowWall = System.currentTimeMillis()
+                val curSettings = prefs.getSnapshot()
+                val state = GuidedRoutineEngine.decodeState(curSettings.guidedRoutineStateJson) ?: return@withLock
+                val currentStep = state.currentStep ?: return@withLock
+                val (nextState, newlyCredited) = GuidedRoutineEngine.completeCurrentStep(state, nowRt, nowWall)
+
+                if (newlyCredited) {
+                    val habit = allHabits.value.firstOrNull { it.id == currentStep.habitId }
+                        ?: db.habitDao().getHabit(currentStep.habitId)
+                    if (habit != null) {
+                        val safeDate = state.dateIso.ifBlank { clock.today().toString() }
+                        val existingLog = db.habitLogDao().getLog(habit.id, safeDate)
+                        if (existingLog?.state != HabitDayState.COMPLETED) {
+                            repo.toggleHabitCompletion(
+                                habit = habit,
+                                dateIso = safeDate,
+                                waterCupSizeMl = curSettings.waterCupSizeMl
+                            )
+                            enqueuePlatformRefresh(
+                                PlatformRefreshRequest(
+                                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
+                                    reminderHabitIds = setOf(habit.id)
+                                )
+                            )
+                        }
+                    }
+                }
+                prefs.update { it.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(nextState)) }
+                GuidedRoutineForegroundService.sync(app, nextState, prefs.getSnapshot())
+            }
+        }
+    }
+
+    fun skipGuidedRoutineStep() {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val nowRt = SystemClock.elapsedRealtime()
+                val nowWall = System.currentTimeMillis()
+                val curSettings = prefs.getSnapshot()
+                val state = GuidedRoutineEngine.decodeState(curSettings.guidedRoutineStateJson) ?: return@withLock
+                val outcome = GuidedRoutineEngine.skipCurrentStep(state, nowRt, nowWall)
+                if (outcome.partialDurationCreditHabitId != null && outcome.partialDurationDeltaSeconds > 0) {
+                    val habit = allHabits.value.firstOrNull { it.id == outcome.partialDurationCreditHabitId }
+                        ?: db.habitDao().getHabit(outcome.partialDurationCreditHabitId)
+                    if (habit != null && habit.type == HabitType.DURATION) {
+                        repo.incrementHabitProgress(
+                            habit = habit,
+                            dateIso = state.dateIso.ifBlank { clock.today().toString() },
+                            delta = outcome.partialDurationDeltaSeconds / 60.0
+                        )
+                    }
+                }
+                prefs.update { it.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(outcome.state)) }
+                GuidedRoutineForegroundService.sync(app, outcome.state, prefs.getSnapshot())
+            }
+        }
+    }
+
+    fun previousGuidedRoutineStep() {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val nowRt = SystemClock.elapsedRealtime()
+                val nowWall = System.currentTimeMillis()
+                prefs.update { cur ->
+                    val state = GuidedRoutineEngine.decodeState(cur.guidedRoutineStateJson) ?: return@update cur
+                    val updated = GuidedRoutineEngine.previousStep(state, nowRt, nowWall)
+                    cur.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(updated))
+                }
+                val updatedSnap = prefs.getSnapshot()
+                GuidedRoutineForegroundService.sync(app, GuidedRoutineEngine.decodeState(updatedSnap.guidedRoutineStateJson), updatedSnap)
+            }
+        }
+    }
+
+    fun tickGuidedRoutine() {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val curSettings = prefs.getSnapshot()
+                val state = GuidedRoutineEngine.decodeState(curSettings.guidedRoutineStateJson) ?: return@withLock
+                if (state.phase != GuidedRoutinePhase.RUNNING_STEP && state.phase != GuidedRoutinePhase.TRANSITION_COUNTDOWN) return@withLock
+                val outcome = GuidedRoutineEngine.tick(state, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+                if (outcome.state != state) {
+                    if (outcome.partialDurationCreditHabitId != null && outcome.partialDurationDeltaSeconds > 0) {
+                        val habit = allHabits.value.firstOrNull { it.id == outcome.partialDurationCreditHabitId }
+                            ?: db.habitDao().getHabit(outcome.partialDurationCreditHabitId)
+                        if (habit != null && habit.type == HabitType.DURATION) {
+                            repo.incrementHabitProgress(
+                                habit = habit,
+                                dateIso = state.dateIso.ifBlank { clock.today().toString() },
+                                delta = outcome.partialDurationDeltaSeconds / 60.0
+                            )
+                        }
+                    }
+                    prefs.update { it.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(outcome.state)) }
+                    GuidedRoutineForegroundService.sync(app, outcome.state, prefs.getSnapshot())
+                }
+            }
+        }
+    }
+
+    fun stopGuidedRoutine() {
+        viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                prefs.update { it.copy(guidedRoutineStateJson = "") }
+                GuidedRoutineForegroundService.stop(app)
+            }
+        }
+    }
+
+    fun dismissAtRiskHabit(dismissKey: String) {
+        if (dismissKey.isBlank()) return
+        viewModelScope.launch {
+            prefs.update { cur ->
+                val updated = (cur.dismissedRiskHabitKeys + dismissKey).toList().takeLast(200).toSet()
+                cur.copy(dismissedRiskHabitKeys = updated)
+            }
+        }
+    }
+
+    fun toggleFavoriteQuote(quoteId: String) {
+        val numericId = quoteId.toIntOrNull() ?: return
+        viewModelScope.launch {
+            prefs.update { cur ->
+                cur.copy(favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.toggleFavoriteIds(cur.favoriteQuoteIds, numericId))
+            }
+        }
+    }
+
+    fun refreshDailyQuote() {
+        viewModelScope.launch {
+            val todayIso = clock.today().toString()
+            prefs.update { cur ->
+                val baseOffset = if (cur.dailyQuoteRefreshDateIso == todayIso) cur.dailyQuoteRefreshOffset else 0
+                cur.copy(
+                    dailyQuoteRefreshDateIso = todayIso,
+                    dailyQuoteRefreshOffset = baseOffset + 1
+                )
+            }
+        }
+    }
+
+    fun hideDailyQuotes() {
+        viewModelScope.launch {
+            prefs.update { it.copy(showDailyQuotes = false) }
+            _messages.tryEmit("Daily quotes hidden (re-enable in Settings)")
+        }
+    }
+
     fun deleteRoutine(routineId: Long) {
         viewModelScope.launch {
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val snap = prefs.getSnapshot()
+                val active = GuidedRoutineEngine.decodeState(snap.guidedRoutineStateJson)
+                if (active != null && active.routineId == routineId) {
+                    prefs.update { it.copy(guidedRoutineStateJson = "") }
+                    GuidedRoutineForegroundService.stop(app)
+                }
+            }
             repo.deleteRoutine(routineId)
             _messages.tryEmit("Routine deleted")
         }
@@ -2076,7 +2416,28 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun ensureFocusRecoveryOnStart() {
         viewModelScope.launch {
             FocusSessionCoordinator.recoverOnStart(app)
-            val snap = prefs.getSnapshot()
+            GuidedRoutineEngine.sessionMutex.withLock {
+                val snap = prefs.getSnapshot()
+                if (snap.guidedRoutineStateJson.isNotBlank()) {
+                    val decoded = GuidedRoutineEngine.decodeState(snap.guidedRoutineStateJson)
+                    val todayIso = clock.today().toString()
+                    val isValidRoutine = decoded != null &&
+                        decoded.dateIso == todayIso &&
+                        db.routineDao().getRoutine(decoded.routineId) != null
+                    if (decoded != null && isValidRoutine) {
+                        val recovered = GuidedRoutineEngine.recoverOnProcessOrReboot(
+                            state = decoded,
+                            elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                            wallClockMs = System.currentTimeMillis()
+                        )
+                        prefs.update { it.copy(guidedRoutineStateJson = GuidedRoutineEngine.encodeState(recovered)) }
+                        GuidedRoutineForegroundService.sync(app, recovered, prefs.getSnapshot())
+                    } else {
+                        prefs.update { it.copy(guidedRoutineStateJson = "") }
+                        GuidedRoutineForegroundService.stop(app)
+                    }
+                }
+            }
             val limits = FocusStoreCodec.decodeAppLimits(snap.focusAppLimitsJson)
             val hasLimits = snap.focusProtectionEnabled && limits.any { it.enabled && !it.paused }
             val hasUsage = FocusCapabilities.hasUsageStatsPermission(app)

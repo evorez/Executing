@@ -192,6 +192,14 @@ interface RoutineDao {
             RoutineHabitCrossRef(routineId = routineId, habitId = hid, orderIndex = idx)
         })
     }
+
+    @Transaction
+    suspend fun replaceRoutineSteps(routineId: Long, steps: List<RoutineHabitCrossRef>) {
+        clearRoutineHabits(routineId)
+        insertCrossRefs(steps.distinctBy { it.habitId }.mapIndexed { idx, ref ->
+            ref.copy(routineId = routineId, orderIndex = idx)
+        })
+    }
 }
 
 @Dao

@@ -993,6 +993,15 @@ fun CalendarScreen(
                                                     .padding(horizontal = 12.dp, vertical = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
+                                                `in`.evorez.executing.ui.components.TaskIconTile(
+                                                    iconKey = h.iconKey,
+                                                    category = h.category,
+                                                    emoji = h.emoji,
+                                                    colorKey = h.colorKey,
+                                                    customColorHex = h.customColorHex,
+                                                    size = 28.dp
+                                                )
+                                                Spacer(Modifier.width(10.dp))
                                                 Column(modifier = Modifier.weight(1f)) {
                                                     Text(
                                                         text = h.name,

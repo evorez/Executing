@@ -185,6 +185,11 @@ fun VertexTaskCreatorSheet(
     var selectedColorKey by remember(initial) {
         mutableStateOf(initial?.colorKey ?: VertexSwatches.first().key)
     }
+    var customIconKey by remember(initial) { mutableStateOf(initial?.iconKey.orEmpty()) }
+    var emoji by remember(initial) { mutableStateOf(initial?.emoji.orEmpty()) }
+    var customColorHex by remember(initial) { mutableStateOf(initial?.customColorHex) }
+    var reminderSoundUri by remember(initial) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
+    var reminderVibrationEnabled by remember(initial) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
     var linkedTrackerId by remember(initial) { mutableStateOf(initial?.linkedTrackerId) }
     var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
     val phase4Actions = LocalPhase4Actions.current
@@ -363,10 +368,13 @@ fun VertexTaskCreatorSheet(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         VertexCategoryTile(
-                            iconKey = selectedCategory.iconKey,
+                            iconKey = customIconKey.ifBlank { selectedCategory.iconKey },
                             category = selectedCategory.name,
                             size = 42.dp,
-                            habitName = title
+                            habitName = title,
+                            emoji = emoji,
+                            colorKey = selectedColorKey,
+                            customColorHex = customColorHex
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -412,6 +420,24 @@ fun VertexTaskCreatorSheet(
             }
 
             // Habit / Task Name
+            val appSettings = `in`.evorez.executing.ui.theme.LocalAppSettings.current
+            `in`.evorez.executing.ui.components.HabitAppearanceRow(
+                habitName = title.ifBlank { "Habit" },
+                category = selectedCategory.name,
+                iconKey = customIconKey.ifBlank { selectedCategory.iconKey },
+                emoji = emoji,
+                colorKey = selectedColorKey,
+                customColorHex = customColorHex,
+                recentEmojis = appSettings.recentHabitEmojis,
+                recentColorHexes = appSettings.recentHabitColorHexes,
+                onApply = { newIcon, newEmoji, newColorKey, newCustomHex ->
+                    customIconKey = newIcon
+                    emoji = newEmoji
+                    selectedColorKey = newColorKey
+                    customColorHex = newCustomHex
+                }
+            )
+
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Habit or Task Name",
@@ -653,6 +679,15 @@ fun VertexTaskCreatorSheet(
                         )
                     )
                 }
+            }
+            if (reminderEnabled) {
+                `in`.evorez.executing.ui.components.HabitSoundPickerRow(
+                    soundUriToken = reminderSoundUri,
+                    vibrationEnabled = reminderVibrationEnabled,
+                    isAlarmMode = reminderMode == ReminderMode.ALARM,
+                    onSoundChanged = { reminderSoundUri = it },
+                    onVibrationChanged = { reminderVibrationEnabled = it }
+                )
             }
 
             // Goal Target
@@ -1003,10 +1038,10 @@ fun VertexTaskCreatorSheet(
                             HabitType.NUMERICAL -> initial?.unit.orEmpty()
                             HabitType.BOOLEAN, HabitType.AVOIDANCE -> ""
                         }
-                        val resolvedIconKey = if (initial != null && !categoryModified && initial.iconKey.isNotBlank()) {
-                            initial.iconKey
-                        } else {
-                            `in`.evorez.executing.ui.components.inferHabitIconKey(
+                        val resolvedIconKey = when {
+                            customIconKey.isNotBlank() -> customIconKey
+                            initial != null && !categoryModified && initial.iconKey.isNotBlank() -> initial.iconKey
+                            else -> `in`.evorez.executing.ui.components.inferHabitIconKey(
                                 name = trimmed,
                                 category = resolvedCategory,
                                 currentKey = selectedCategory.iconKey
@@ -1054,7 +1089,9 @@ fun VertexTaskCreatorSheet(
                             name = trimmed,
                             category = resolvedCategory,
                             iconKey = resolvedIconKey,
+                            emoji = emoji.trim(),
                             colorKey = selectedColorKey,
+                            customColorHex = customColorHex,
                             type = mappedType,
                             targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),
                             unit = finalUnit,
@@ -1067,6 +1104,8 @@ fun VertexTaskCreatorSheet(
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            reminderSoundUri = reminderSoundUri,
+                            reminderVibrationEnabled = reminderVibrationEnabled,
                             isTopThree = isTopThree,
                             linkedTrackerId = resolvedTrackerId
                         )

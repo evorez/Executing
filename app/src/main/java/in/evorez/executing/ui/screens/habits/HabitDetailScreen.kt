@@ -130,6 +130,9 @@ fun HabitDetailScreen(
                 TaskIconTile(
                     iconKey = habit.iconKey,
                     category = habit.category,
+                    emoji = habit.emoji,
+                    colorKey = habit.colorKey,
+                    customColorHex = habit.customColorHex,
                     isCompleted = todayState == HabitDayState.COMPLETED,
                     size = 34.dp,
                     habitName = habit.name

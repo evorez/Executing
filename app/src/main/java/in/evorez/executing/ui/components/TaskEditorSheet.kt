@@ -169,6 +169,12 @@ fun TaskEditorSheet(
 
     var showMore by rememberSaveable(initial?.id) { mutableStateOf(false) }
     var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: "Discipline") }
+    var iconKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.iconKey.orEmpty()) }
+    var emoji by rememberSaveable(initial?.id) { mutableStateOf(initial?.emoji.orEmpty()) }
+    var colorKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.colorKey.orEmpty()) }
+    var customColorHex by rememberSaveable(initial?.id) { mutableStateOf(initial?.customColorHex) }
+    var reminderSoundUri by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
+    var reminderVibrationEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
     var type by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
     var targetStr by rememberSaveable(initial?.id) {
         mutableStateOf(
@@ -203,6 +209,10 @@ fun TaskEditorSheet(
         name,
         description,
         category,
+        iconKey,
+        emoji,
+        colorKey,
+        customColorHex,
         scheduleType,
         startDateIso,
         startTimeMinutes,
@@ -214,6 +224,10 @@ fun TaskEditorSheet(
         if (initial == null) {
             name.isNotBlank() ||
                 description.isNotBlank() ||
+                iconKey.isNotBlank() ||
+                emoji.isNotBlank() ||
+                colorKey.isNotBlank() ||
+                customColorHex != null ||
                 startTimeMinutes != defaultStartMinutes ||
                 isTopThree != defaultTopThree ||
                 reminderMode != ReminderMode.NONE
@@ -221,6 +235,12 @@ fun TaskEditorSheet(
             name.trim() != initial.name ||
                 description.trim() != initial.description ||
                 category != initial.category ||
+                iconKey != initial.iconKey ||
+                emoji != initial.emoji ||
+                colorKey != initial.colorKey ||
+                customColorHex != initial.customColorHex ||
+                reminderSoundUri != initial.reminderSoundUri ||
+                reminderVibrationEnabled != initial.reminderVibrationEnabled ||
                 scheduleType != initial.scheduleType ||
                 startDateIso != initial.startDateIso ||
                 startTimeMinutes != initial.startTimeMinutes ||
@@ -276,10 +296,10 @@ fun TaskEditorSheet(
             onEnsureRemindersEnabled?.invoke()
         }
         val base = initial ?: HabitEntity(name = name.trim(), startDateIso = startDateIso)
-        val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
+        val resolvedIconKey = inferHabitIconKey(
             name = name.trim(),
             category = category,
-            currentKey = initial?.iconKey ?: ""
+            currentKey = iconKey
         )
         val resolvedTrackerId = if (resolvedType == HabitType.NUMERICAL || resolvedType == HabitType.DURATION) linkedTrackerId else null
         val candidateHabit = base.copy(
@@ -287,6 +307,9 @@ fun TaskEditorSheet(
             description = description.trim(),
             category = category,
             iconKey = resolvedIconKey,
+            emoji = emoji.trim(),
+            colorKey = colorKey,
+            customColorHex = customColorHex,
             type = resolvedType,
             targetValue = target,
             unit = if (resolvedType == HabitType.BOOLEAN) "" else unit.trim(),
@@ -300,6 +323,8 @@ fun TaskEditorSheet(
             reminderEnabled = reminderMode != ReminderMode.NONE && effectiveReminderTime != null,
             reminderTimeMinutes = effectiveReminderTime,
             reminderMode = reminderMode,
+            reminderSoundUri = reminderSoundUri,
+            reminderVibrationEnabled = reminderVibrationEnabled,
             isTopThree = isTopThree,
             linkedGoalId = linkedGoalId,
             linkedTrackerId = resolvedTrackerId
@@ -417,6 +442,24 @@ fun TaskEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(titleFocusRequester)
+                )
+
+                val appSettings = `in`.evorez.executing.ui.theme.LocalAppSettings.current
+                HabitAppearanceRow(
+                    habitName = name.ifBlank { "Habit" },
+                    category = category,
+                    iconKey = iconKey,
+                    emoji = emoji,
+                    colorKey = colorKey,
+                    customColorHex = customColorHex,
+                    recentEmojis = appSettings.recentHabitEmojis,
+                    recentColorHexes = appSettings.recentHabitColorHexes,
+                    onApply = { newIcon, newEmoji, newColorKey, newCustomHex ->
+                        iconKey = newIcon
+                        emoji = newEmoji
+                        colorKey = newColorKey
+                        customColorHex = newCustomHex
+                    }
                 )
 
                 // Quick Schedule Row: Today · Tomorrow · Calendar · Time
@@ -758,6 +801,16 @@ fun TaskEditorSheet(
                                     }
                                 }
                             }
+                        }
+
+                        if (reminderMode != ReminderMode.NONE) {
+                            HabitSoundPickerRow(
+                                soundUriToken = reminderSoundUri,
+                                vibrationEnabled = reminderVibrationEnabled,
+                                isAlarmMode = reminderMode == ReminderMode.ALARM,
+                                onSoundChanged = { reminderSoundUri = it },
+                                onVibrationChanged = { reminderVibrationEnabled = it }
+                            )
                         }
 
                         Text("GOAL TYPE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)

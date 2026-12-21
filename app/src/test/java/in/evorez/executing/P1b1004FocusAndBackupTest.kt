@@ -271,9 +271,9 @@ class P1b1004FocusAndBackupTest {
     fun focusNavigationAndPlatformInvariants_preservedAcrossAllSixEditions() {
         val root = resolveRepoRoot()
 
-        // Room DB upgraded to v5 with all migrations intact
-        assertEquals(5, ExecutingDatabase.CURRENT_VERSION)
-        assertEquals(4, DatabaseMigrations.ALL_MIGRATIONS.size)
+        // Room DB upgraded to v6 with all migrations intact
+        assertEquals(6, ExecutingDatabase.CURRENT_VERSION)
+        assertEquals(5, DatabaseMigrations.ALL_MIGRATIONS.size)
 
         // All 6 editions wire Focus in their bottom navbars & delegate to unified FocusScreen
         listOf(

@@ -499,6 +499,18 @@ enum class UniversalWidgetKind(
             UniversalWidgetSize.LARGE,
             UniversalWidgetSize.EXPANDED
         )
+    ),
+    VS_PAST_YOU(
+        title = "Vs Past You",
+        description = "7-day consistency, rate & focus trajectory against prior 7 days",
+        origin = WidgetOriginTheme.CLASSIC,
+        category = WidgetCategory.ANALYTICS,
+        defaultSize = UniversalWidgetSize.WIDE,
+        supportedSizes = listOf(
+            UniversalWidgetSize.MEDIUM,
+            UniversalWidgetSize.WIDE,
+            UniversalWidgetSize.LARGE
+        )
     )
 }
 

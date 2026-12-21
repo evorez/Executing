@@ -244,6 +244,24 @@ data class AppSettings(
     val lastEveningReviewPromptDateIso: String = "",
     val shareDefaultDestination: String = "ASK",
     val quickCaptureDefaultDestination: String = "INBOX",
+    // P1-B10.0.6: Habit Customization, Guided Routines, Personal Intelligence, Quiet Hours, Welcome Back & Quotes
+    val recentHabitEmojis: List<String> = emptyList(),
+    val recentHabitColorHexes: List<Long> = emptyList(),
+    val atRiskPredictorAlertsEnabled: Boolean = false,
+    val dismissedRiskHabitKeys: Set<String> = emptySet(),
+    val welcomeBackEnabled: Boolean = true,
+    val quietHoursWeekdaysMask: Int = 0b1111111,
+    val morningSummaryEnabled: Boolean = false,
+    val morningSummaryTimeMinutes: Int = 7 * 60 + 30,
+    val showDailyQuotes: Boolean = true,
+    val favoriteQuoteIds: Set<Int> = emptySet(),
+    // P1-B10.0.6 transient runtime state (excluded from backups on restore)
+    val lastForegroundVisitEpochMs: Long = 0L,
+    val welcomeBackPromptedInactivityKey: String = "",
+    val guidedRoutineStateJson: String = "",
+    val missedQuietRemindersJson: String = "",
+    val dailyQuoteRefreshOffset: Int = 0,
+    val dailyQuoteRefreshDateIso: String = "",
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
     val cloudSyncUri: String = "",
@@ -480,6 +498,22 @@ class PreferencesRepository(private val context: Context) {
         val LAST_EVENING_REVIEW_PROMPT_DATE = stringPreferencesKey("last_evening_review_prompt_date")
         val SHARE_DEFAULT_DESTINATION = stringPreferencesKey("share_default_destination")
         val QUICK_CAPTURE_DEFAULT_DESTINATION = stringPreferencesKey("quick_capture_default_destination")
+        val RECENT_HABIT_EMOJIS = stringPreferencesKey("recent_habit_emojis")
+        val RECENT_HABIT_COLOR_HEXES = stringPreferencesKey("recent_habit_color_hexes")
+        val AT_RISK_ALERTS_ENABLED = booleanPreferencesKey("at_risk_alerts_enabled")
+        val DISMISSED_RISK_HABIT_KEYS = stringPreferencesKey("dismissed_risk_habit_keys")
+        val WELCOME_BACK_ENABLED = booleanPreferencesKey("welcome_back_enabled")
+        val QUIET_WEEKDAYS_MASK = intPreferencesKey("quiet_weekdays_mask")
+        val MORNING_SUMMARY_ENABLED = booleanPreferencesKey("morning_summary_enabled")
+        val MORNING_SUMMARY_TIME_MIN = intPreferencesKey("morning_summary_time_min")
+        val SHOW_DAILY_QUOTES = booleanPreferencesKey("show_daily_quotes")
+        val FAVORITE_QUOTE_IDS = stringPreferencesKey("favorite_quote_ids")
+        val LAST_FOREGROUND_VISIT_MS = longPreferencesKey("last_foreground_visit_ms")
+        val WELCOME_BACK_PROMPTED_KEY = stringPreferencesKey("welcome_back_prompted_key")
+        val GUIDED_ROUTINE_STATE_JSON = stringPreferencesKey("guided_routine_state_json")
+        val MISSED_QUIET_REMINDERS_JSON = stringPreferencesKey("missed_quiet_reminders_json")
+        val DAILY_QUOTE_REFRESH_OFFSET = intPreferencesKey("daily_quote_refresh_offset")
+        val DAILY_QUOTE_REFRESH_DATE = stringPreferencesKey("daily_quote_refresh_date")
         val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
         val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
         val LAST_CLOUD_SYNC_MS = longPreferencesKey("last_cloud_sync_ms")
@@ -699,6 +733,22 @@ class PreferencesRepository(private val context: Context) {
             lastEveningReviewPromptDateIso = p[Keys.LAST_EVENING_REVIEW_PROMPT_DATE] ?: "",
             shareDefaultDestination = p[Keys.SHARE_DEFAULT_DESTINATION]?.takeIf { it.isNotBlank() } ?: "ASK",
             quickCaptureDefaultDestination = p[Keys.QUICK_CAPTURE_DEFAULT_DESTINATION]?.takeIf { it.isNotBlank() } ?: "INBOX",
+            recentHabitEmojis = parseRecentStrings(p[Keys.RECENT_HABIT_EMOJIS], 12),
+            recentHabitColorHexes = parseRecentLongs(p[Keys.RECENT_HABIT_COLOR_HEXES], 8),
+            atRiskPredictorAlertsEnabled = p[Keys.AT_RISK_ALERTS_ENABLED] ?: false,
+            dismissedRiskHabitKeys = parseStringSet(p[Keys.DISMISSED_RISK_HABIT_KEYS]),
+            welcomeBackEnabled = p[Keys.WELCOME_BACK_ENABLED] ?: true,
+            quietHoursWeekdaysMask = (p[Keys.QUIET_WEEKDAYS_MASK] ?: 0b1111111).let { if (it in 1..0b1111111) it else 0b1111111 },
+            morningSummaryEnabled = p[Keys.MORNING_SUMMARY_ENABLED] ?: false,
+            morningSummaryTimeMinutes = (p[Keys.MORNING_SUMMARY_TIME_MIN] ?: (7 * 60 + 30)).coerceIn(0, 1439),
+            showDailyQuotes = p[Keys.SHOW_DAILY_QUOTES] ?: true,
+            favoriteQuoteIds = parseIntSet(p[Keys.FAVORITE_QUOTE_IDS]),
+            lastForegroundVisitEpochMs = (p[Keys.LAST_FOREGROUND_VISIT_MS] ?: 0L).coerceAtLeast(0L),
+            welcomeBackPromptedInactivityKey = p[Keys.WELCOME_BACK_PROMPTED_KEY] ?: "",
+            guidedRoutineStateJson = p[Keys.GUIDED_ROUTINE_STATE_JSON] ?: "",
+            missedQuietRemindersJson = p[Keys.MISSED_QUIET_REMINDERS_JSON] ?: "",
+            dailyQuoteRefreshOffset = (p[Keys.DAILY_QUOTE_REFRESH_OFFSET] ?: 0).coerceAtLeast(0),
+            dailyQuoteRefreshDateIso = p[Keys.DAILY_QUOTE_REFRESH_DATE] ?: "",
             cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
             lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L,
@@ -933,6 +983,22 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.LAST_EVENING_REVIEW_PROMPT_DATE] = s.lastEveningReviewPromptDateIso
         p[Keys.SHARE_DEFAULT_DESTINATION] = s.shareDefaultDestination.ifBlank { "ASK" }
         p[Keys.QUICK_CAPTURE_DEFAULT_DESTINATION] = s.quickCaptureDefaultDestination.ifBlank { "INBOX" }
+        p[Keys.RECENT_HABIT_EMOJIS] = s.recentHabitEmojis.filter { it.isNotBlank() }.distinct().take(12).joinToString("\u001F")
+        p[Keys.RECENT_HABIT_COLOR_HEXES] = s.recentHabitColorHexes.distinct().take(8).joinToString(",")
+        p[Keys.AT_RISK_ALERTS_ENABLED] = s.atRiskPredictorAlertsEnabled
+        p[Keys.DISMISSED_RISK_HABIT_KEYS] = s.dismissedRiskHabitKeys.sorted().take(200).joinToString(",")
+        p[Keys.WELCOME_BACK_ENABLED] = s.welcomeBackEnabled
+        p[Keys.QUIET_WEEKDAYS_MASK] = s.quietHoursWeekdaysMask.let { if (it in 1..0b1111111) it else 0b1111111 }
+        p[Keys.MORNING_SUMMARY_ENABLED] = s.morningSummaryEnabled
+        p[Keys.MORNING_SUMMARY_TIME_MIN] = s.morningSummaryTimeMinutes.coerceIn(0, 1439)
+        p[Keys.SHOW_DAILY_QUOTES] = s.showDailyQuotes
+        p[Keys.FAVORITE_QUOTE_IDS] = s.favoriteQuoteIds.sorted().joinToString(",")
+        p[Keys.LAST_FOREGROUND_VISIT_MS] = s.lastForegroundVisitEpochMs.coerceAtLeast(0L)
+        p[Keys.WELCOME_BACK_PROMPTED_KEY] = s.welcomeBackPromptedInactivityKey
+        p[Keys.GUIDED_ROUTINE_STATE_JSON] = s.guidedRoutineStateJson
+        p[Keys.MISSED_QUIET_REMINDERS_JSON] = s.missedQuietRemindersJson
+        p[Keys.DAILY_QUOTE_REFRESH_OFFSET] = s.dailyQuoteRefreshOffset.coerceAtLeast(0)
+        p[Keys.DAILY_QUOTE_REFRESH_DATE] = s.dailyQuoteRefreshDateIso
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
         p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis
@@ -1001,6 +1067,35 @@ class PreferencesRepository(private val context: Context) {
             .asSequence()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
+            .toCollection(linkedSetOf())
+    }
+
+    private fun parseRecentStrings(raw: String?, max: Int): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split("\u001F")
+            .asSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(max)
+            .toList()
+    }
+
+    private fun parseRecentLongs(raw: String?, max: Int): List<Long> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(",")
+            .asSequence()
+            .mapNotNull { it.trim().toLongOrNull() }
+            .distinct()
+            .take(max)
+            .toList()
+    }
+
+    private fun parseIntSet(raw: String?): Set<Int> {
+        if (raw.isNullOrBlank()) return emptySet()
+        return raw.split(",")
+            .asSequence()
+            .mapNotNull { it.trim().toIntOrNull() }
             .toCollection(linkedSetOf())
     }
 

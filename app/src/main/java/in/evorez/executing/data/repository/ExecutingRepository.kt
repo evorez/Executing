@@ -16,6 +16,7 @@ import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
 import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
+import `in`.evorez.executing.data.db.RoutineHabitCrossRef
 import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TimetableBatchEntity
@@ -870,6 +871,7 @@ class ExecutingRepository(
 
     // --- Routines ---
     fun observeRoutines(): Flow<List<RoutineWithHabits>> = routineDao.observeRoutinesWithHabits()
+    fun observeRoutineCrossRefs(): Flow<List<RoutineHabitCrossRef>> = routineDao.observeCrossRefs()
 
     suspend fun saveRoutine(routine: RoutineEntity, habitIds: List<Long>): Long {
         return db.withTransaction {
@@ -878,6 +880,17 @@ class ExecutingRepository(
                 routine.id
             }
             routineDao.replaceRoutineHabits(id, habitIds)
+            id
+        }
+    }
+
+    suspend fun saveRoutineWithSteps(routine: RoutineEntity, steps: List<RoutineHabitCrossRef>): Long {
+        return db.withTransaction {
+            val id = if (routine.id == 0L) routineDao.insertRoutine(routine) else {
+                routineDao.updateRoutine(routine)
+                routine.id
+            }
+            routineDao.replaceRoutineSteps(id, steps)
             id
         }
     }
@@ -1890,6 +1903,7 @@ class ExecutingRepository(
                                 unit = item.unit,
                                 scheduleType = item.scheduleType,
                                 scheduleDaysMask = item.scheduleDaysMask,
+                                frequencyTarget = item.frequencyTarget.coerceIn(1, 7),
                                 startDateIso = targetDateIso,
                                 startTimeMinutes = item.startTimeMinutes,
                                 durationMinutes = item.durationMinutes.coerceIn(5, 720),

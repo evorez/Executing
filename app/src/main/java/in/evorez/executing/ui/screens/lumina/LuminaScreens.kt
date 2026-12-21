@@ -1066,6 +1066,18 @@ private fun LuminaTodayTab(
             }
         }
 
+        if (phase4Actions != null && ExecutingTheme.settings.atRiskPredictorAlertsEnabled) {
+            item(key = "lumina_at_risk_banner") {
+                `in`.evorez.executing.ui.components.AtRiskHomeBanner(
+                    habits = activeHabits,
+                    logs = allLogs,
+                    dismissedKeys = ExecutingTheme.settings.dismissedRiskHabitKeys,
+                    onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
+                    onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
+                )
+            }
+        }
+
         if (smartNextRecommendation != null && phase4Actions != null) {
             item(key = "lumina_smart_next_action") {
                 SmartNextActionCard(
@@ -1493,6 +1505,12 @@ private fun LuminaTodayTab(
                 showHeaderWhenEmpty = true
             )
         }
+
+        item(key = "lumina_daily_quote") {
+            `in`.evorez.executing.ui.components.DailyQuoteFooter(
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        }
     }
 }
 
@@ -1535,12 +1553,16 @@ private fun LuminaCompactHabitRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Image(
-                painter = painterResource(id = iconRes),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(20.dp)
-            )
+            if (habit.emoji.isNotBlank()) {
+                Text(text = habit.emoji, fontSize = 15.sp)
+            } else {
+                Image(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             Text(
                 text = if (isSkipped) "${habit.name} · Skipped" else habit.name,
                 style = MaterialTheme.typography.bodySmall.copy(
@@ -1654,19 +1676,28 @@ private fun LuminaTodayHabitRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            val resolvedBadgeBg = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                colorKey = habit.colorKey,
+                customColorHex = habit.customColorHex,
+                isDark = palette.isDark
+            )?.copy(alpha = if (palette.isDark) 0.24f else 0.16f) ?: visual.badgeBg
             Box(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(visual.badgeBg),
+                    .background(resolvedBadgeBg),
                 contentAlignment = Alignment.Center
             ) {
-                Image(
-                    painter = painterResource(id = iconRes),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(26.dp)
-                )
+                if (habit.emoji.isNotBlank()) {
+                    Text(text = habit.emoji, fontSize = 20.sp)
+                } else {
+                    Image(
+                        painter = painterResource(id = iconRes),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -3116,6 +3147,30 @@ private fun LuminaInsightsTab(
             }
         }
 
+        item(key = "lumina_vs_past_you") {
+            `in`.evorez.executing.ui.components.VsPastYouInsightCard(
+                allHabits = allHabits,
+                allLogs = allLogs,
+                focusSessions = focusSessions,
+                routines = emptyList(),
+                tasks = allTasks,
+                journalEntries = journalEntries,
+                trackerLogs = trackerLogs,
+                weights = settings.scoreWeights,
+                firstDayOfWeek = settings.resolvedFirstDayOfWeek()
+            )
+        }
+        item(key = "lumina_at_risk_habits") {
+            val phase4 = LocalPhase4Actions.current
+            `in`.evorez.executing.ui.components.AtRiskHabitsInsightCard(
+                habits = activeHabits,
+                logs = allLogs,
+                dismissedKeys = settings.dismissedRiskHabitKeys,
+                onOpenHabitDetail = onOpenHabitDetail,
+                onDismissRisk = { key -> phase4?.dismissAtRiskHabit?.invoke(key) }
+            )
+        }
+
         // Secondary Insights collapsed under More Insights
         item(key = "lumina_more_insights_toggle") {
             LuminaGlassCard(
@@ -3181,12 +3236,24 @@ private fun LuminaInsightsTab(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Image(
-                                            painter = painterResource(id = catIconRes),
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                        if (sampleHabit.emoji.isNotBlank()) {
+                                            Box(
+                                                modifier = Modifier.size(16.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = sampleHabit.emoji,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                        } else {
+                                            Image(
+                                                painter = painterResource(id = catIconRes),
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                         Text(
                                             text = cat.take(10),
                                             style = MaterialTheme.typography.labelSmall,

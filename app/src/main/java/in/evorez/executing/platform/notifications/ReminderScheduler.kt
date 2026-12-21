@@ -29,6 +29,8 @@ import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.InboxEngine
+import `in`.evorez.executing.domain.engine.MissedQuietReminder
+import `in`.evorez.executing.domain.engine.QuietHoursAndSummaryEngine
 import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitDayState
@@ -81,6 +83,8 @@ object ReminderScheduler {
     const val TYPE_ALARM = "alarm"
     const val TYPE_DEBRIEF = "debrief"
     const val TYPE_MORNING = "morning"
+    const val TYPE_MORNING_SUMMARY = "morning_summary"
+    const val TYPE_AT_RISK_ALERT = "at_risk_alert"
     const val TYPE_WEEKLY = "weekly"
     const val TYPE_EVENING_INBOX = "evening_inbox"
     const val TYPE_TIMETABLE_CLASS = "timetable_class"
@@ -236,6 +240,15 @@ object ReminderScheduler {
                 if (habitId <= 0L) continue
                 val code = (100_000 + habitId).toInt()
                 val habit = runCatching { db.habitDao().getHabit(habitId) }.getOrNull()
+                if (habit != null && !habit.isArchived && habit.reminderEnabled) {
+                    runCatching {
+                        HabitSoundCatalog.resolveChannelIdForHabit(
+                            context = context,
+                            token = habit.reminderSoundUri,
+                            vibrate = habit.reminderVibrationEnabled
+                        )
+                    }
+                }
                 val logsMap = if (habit != null && !habit.isArchived) {
                     runCatching { db.habitLogDao().getLogsForHabitFromDate(habitId, todayIso) }
                         .getOrDefault(emptyList())
@@ -278,8 +291,10 @@ object ReminderScheduler {
             val plannedByCode = LinkedHashMap<Int, PlannedAlarm>()
 
             runCatching {
+                val reminderHabits = db.habitDao().getHabitsWithReminders()
+                HabitSoundCatalog.syncHabitChannels(context, reminderHabits)
                 val logsFromTodayByHabit = db.habitLogDao().getLogsFromDate(today.toString()).groupBy { it.habitId }
-                db.habitDao().getHabitsWithReminders().forEach { habit ->
+                reminderHabits.forEach { habit ->
                     val habitLogs = logsFromTodayByHabit[habit.id].orEmpty().associateBy { it.dateIso }
                     val planned = computeHabitNextAlarm(context, habit, habitLogs, prefs, hasNotifPerm, now, today)
                     if (planned != null) {
@@ -311,6 +326,27 @@ object ReminderScheduler {
                 val dateIso = target.toLocalDate().toString()
                 plannedByCode[300_002] = PlannedAlarm(300_002, "MORNING|$triggerMs|$title|$body|$dateIso") {
                     scheduleNotificationAt(context, 300_002, triggerMs, TYPE_MORNING, -1L, title, body, dateIso)
+                }
+            }
+
+            if (hasNotifPerm && prefs.morningSummaryEnabled) {
+                val safeMin = prefs.morningSummaryTimeMinutes.coerceIn(0, 1439)
+                var target = LocalDateTime.of(today, LocalTime.of(safeMin / 60, safeMin % 60))
+                if (!target.isAfter(now)) target = target.plusDays(1)
+                val triggerMs = target.withSecond(0).withNano(0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val dateIso = target.toLocalDate().toString()
+                plannedByCode[300_005] = PlannedAlarm(300_005, "MORNING_SUMMARY|$triggerMs|$dateIso") {
+                    scheduleNotificationAt(context, 300_005, triggerMs, TYPE_MORNING_SUMMARY, -1L, "Morning Summary", "", dateIso)
+                }
+            }
+
+            if (hasNotifPerm && prefs.atRiskPredictorAlertsEnabled) {
+                var target = LocalDateTime.of(today, LocalTime.of(17, 30))
+                if (!target.isAfter(now)) target = target.plusDays(1)
+                val triggerMs = target.withSecond(0).withNano(0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                val dateIso = target.toLocalDate().toString()
+                plannedByCode[300_006] = PlannedAlarm(300_006, "AT_RISK|$triggerMs|$dateIso") {
+                    scheduleNotificationAt(context, 300_006, triggerMs, TYPE_AT_RISK_ALERT, -1L, "Habit Check-In", "", dateIso)
                 }
             }
 
@@ -669,7 +705,7 @@ object ReminderScheduler {
         val storedCodes = prefs.getStringSet(KEY_ACTIVE_CODES, emptySet())
             ?.mapNotNull { it.toIntOrNull() }
             .orEmpty()
-        (storedCodes + listOf(300_001, 300_002, 300_003, 300_004)).distinct().forEach { code ->
+        (storedCodes + listOf(300_001, 300_002, 300_003, 300_004, 300_005, 300_006)).distinct().forEach { code ->
             cancelAlarmCode(context, code)
         }
     }
@@ -695,15 +731,13 @@ object ReminderScheduler {
             .apply()
     }
 
-    fun isInsideQuietHours(settings: AppSettings, nowMinutes: Int = LocalTime.now().let { it.hour * 60 + it.minute }): Boolean {
-        if (!settings.quietHoursEnabled) return false
-        val start = settings.quietHoursStartMinutes
-        val end = settings.quietHoursEndMinutes
-        return if (start <= end) {
-            nowMinutes in start until end
-        } else {
-            nowMinutes >= start || nowMinutes < end
-        }
+    fun isInsideQuietHours(settings: AppSettings, now: LocalDateTime = LocalDateTime.now()): Boolean {
+        return QuietHoursAndSummaryEngine.isInsideQuietHours(settings, now)
+    }
+
+    fun isInsideQuietHours(settings: AppSettings, nowMinutes: Int): Boolean {
+        val base = LocalDate.now().atTime(nowMinutes.coerceIn(0, 1439) / 60, nowMinutes.coerceIn(0, 1439) % 60)
+        return QuietHoursAndSummaryEngine.isInsideQuietHours(settings, base)
     }
 }
 
@@ -869,20 +903,118 @@ class ReminderReceiver : BroadcastReceiver() {
                 }
 
                 if (!NotificationChannels.hasNotificationPermission(context)) return@launch
-                if (ReminderScheduler.isInsideQuietHours(settings)) return@launch
+
+                var habitSoundToken = ""
+                var habitVibrationEnabled = true
+                var resolvedTitle = rawTitle
+                var resolvedBody = rawBody
 
                 if (type == ReminderScheduler.TYPE_HABIT && entityId > 0) {
                     val db = ExecutingDatabase.getInstance(context)
-                    val habit = db.habitDao().getHabit(entityId) ?: run {
+                    val habitRaw = db.habitDao().getHabit(entityId) ?: run {
                         ReminderScheduler.rescheduleHabitReminder(context, entityId)
                         return@launch
                     }
+                    val habit = SelectiveFieldProtector().unprotectHabit(habitRaw)
                     val today = LocalDate.now()
                     val log = db.habitLogDao().getLog(entityId, today.toString())
                     val state = HabitScheduleEngine.resolveDayState(habit, today, log, today)
-                    if (state == HabitDayState.COMPLETED || state == HabitDayState.NOT_SCHEDULED || state == HabitDayState.INTENTIONALLY_SKIPPED) {
+                    if (habit.isArchived || state == HabitDayState.COMPLETED || state == HabitDayState.NOT_SCHEDULED || state == HabitDayState.INTENTIONALLY_SKIPPED) {
                         ReminderScheduler.rescheduleHabitReminder(context, entityId)
                         return@launch
+                    }
+                    habitSoundToken = habit.reminderSoundUri
+                    habitVibrationEnabled = habit.reminderVibrationEnabled
+                }
+
+                if (ReminderScheduler.isInsideQuietHours(settings)) {
+                    if (type != ReminderScheduler.TYPE_MORNING_SUMMARY) {
+                        val quietKey = "${type}_${entityId}_${dateIso}"
+                        prefsRepo.update { cur ->
+                            cur.copy(
+                                missedQuietRemindersJson = QuietHoursAndSummaryEngine.appendMissedQuietReminder(
+                                    existingRaw = cur.missedQuietRemindersJson,
+                                    entry = MissedQuietReminder(
+                                        key = quietKey,
+                                        title = rawTitle,
+                                        dateIso = dateIso,
+                                        timeLabel = timeLabel
+                                    )
+                                )
+                            )
+                        }
+                    }
+                    if (type == ReminderScheduler.TYPE_HABIT && entityId > 0) {
+                        ReminderScheduler.rescheduleHabitReminder(context, entityId)
+                    } else {
+                        ReminderScheduler.rescheduleAll(context)
+                    }
+                    return@launch
+                }
+
+                if (type == ReminderScheduler.TYPE_MORNING_SUMMARY) {
+                    val today = LocalDate.now()
+                    val todayIso = today.toString()
+                    val syncPrefs = context.getSharedPreferences("executing_scheduled_alarms", Context.MODE_PRIVATE)
+                    if (!settings.morningSummaryEnabled || syncPrefs.getString("last_morning_summary_iso", "") == todayIso) {
+                        ReminderScheduler.rescheduleAll(context)
+                        return@launch
+                    }
+                    val db = ExecutingDatabase.getInstance(context)
+                    val fp = SelectiveFieldProtector()
+                    val habits = db.habitDao().getActiveHabits().map(fp::unprotectHabit)
+                    val logsToday = db.habitLogDao().getLogsForDate(todayIso)
+                    val tasks = db.taskDao().getAllTasks().map(fp::unprotectTask)
+                    val hideDetails = settings.hideNotificationContent || settings.appLockEnabled
+                    val summary = QuietHoursAndSummaryEngine.buildMorningSummary(
+                        today = today,
+                        activeHabits = habits,
+                        logsToday = logsToday,
+                        tasks = tasks,
+                        missedQuietRaw = settings.missedQuietRemindersJson,
+                        hideSensitiveContent = hideDetails
+                    )
+                    if (summary == null) {
+                        ReminderScheduler.rescheduleAll(context)
+                        return@launch
+                    }
+                    syncPrefs.edit().putString("last_morning_summary_iso", todayIso).apply()
+                    prefsRepo.update { it.copy(missedQuietRemindersJson = "") }
+                    resolvedTitle = summary.title
+                    resolvedBody = summary.body
+                }
+
+                if (type == ReminderScheduler.TYPE_AT_RISK_ALERT) {
+                    val today = LocalDate.now()
+                    val todayIso = today.toString()
+                    val syncPrefs = context.getSharedPreferences("executing_scheduled_alarms", Context.MODE_PRIVATE)
+                    if (!settings.atRiskPredictorAlertsEnabled || syncPrefs.getString("last_at_risk_alert_iso", "") == todayIso) {
+                        ReminderScheduler.rescheduleAll(context)
+                        return@launch
+                    }
+                    val db = ExecutingDatabase.getInstance(context)
+                    val fp = SelectiveFieldProtector()
+                    val habits = db.habitDao().getActiveHabits().map(fp::unprotectHabit)
+                    val allLogs = db.habitLogDao().getLogsFromDate(today.minusDays(30).toString())
+                    val nowMin = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+                    val atRisk = `in`.evorez.executing.domain.engine.AtRiskHabitEngine.evaluate(
+                        habits = habits,
+                        logs = allLogs,
+                        today = today,
+                        nowMinutesOfDay = nowMin,
+                        dismissedRiskHabitKeys = settings.dismissedRiskHabitKeys
+                    ).filter { it.tier == `in`.evorez.executing.domain.engine.RiskTier.AT_RISK }
+                    if (atRisk.isEmpty()) {
+                        ReminderScheduler.rescheduleAll(context)
+                        return@launch
+                    }
+                    syncPrefs.edit().putString("last_at_risk_alert_iso", todayIso).apply()
+                    val hideDetails = settings.hideNotificationContent || settings.appLockEnabled
+                    resolvedTitle = if (hideDetails) "EXECUTING" else "${atRisk.size} habit${if (atRisk.size == 1) "" else "s"} at risk today"
+                    resolvedBody = if (hideDetails) {
+                        "Tap to protect your active streaks."
+                    } else {
+                        "${atRisk.first().habit.name} · ${atRisk.first().primaryReason}"
                     }
                 }
 
@@ -914,10 +1046,15 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 runCatching { NotificationChannels.ensureCreated(context) }
                 val channelId = when (type) {
-                    ReminderScheduler.TYPE_HABIT -> NotificationChannels.HABITS_CHANNEL_ID
-                    ReminderScheduler.TYPE_MORNING, ReminderScheduler.TYPE_TIMETABLE_CLASS -> NotificationChannels.PLANNER_CHANNEL_ID
+                    ReminderScheduler.TYPE_HABIT -> HabitSoundCatalog.resolveChannelIdForHabit(
+                        context = context,
+                        token = habitSoundToken,
+                        vibrate = habitVibrationEnabled
+                    )
+                    ReminderScheduler.TYPE_MORNING, ReminderScheduler.TYPE_MORNING_SUMMARY, ReminderScheduler.TYPE_TIMETABLE_CLASS -> NotificationChannels.PLANNER_CHANNEL_ID
                     else -> NotificationChannels.REVIEWS_CHANNEL_ID
                 }
+                val isSilentChannel = channelId == NotificationChannels.HABITS_SILENT_CHANNEL_ID
 
                 val openAppIntent = Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -935,16 +1072,20 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 val hideDetails = settings.hideNotificationContent || settings.appLockEnabled
                 val notifId = (type.hashCode() * 31) + entityId.toInt()
-                val soundUri = NotificationChannels.reminderSoundUri(context)
+                val soundUri = if (type == ReminderScheduler.TYPE_HABIT) {
+                    HabitSoundCatalog.resolvePlayableUriOrFallback(context, habitSoundToken)
+                } else {
+                    NotificationChannels.reminderSoundUri(context)
+                }
                 val builder = NotificationCompat.Builder(context, channelId)
                     .setSmallIcon(R.drawable.ic_stat_executing)
-                    .setContentTitle(if (hideDetails) "EXECUTING" else rawTitle)
-                    .setContentText(if (hideDetails) "Scheduled reminder" else rawBody)
-                    .setSound(soundUri)
+                    .setContentTitle(if (hideDetails && type != ReminderScheduler.TYPE_MORNING_SUMMARY) "EXECUTING" else resolvedTitle)
+                    .setContentText(if (hideDetails && type != ReminderScheduler.TYPE_MORNING_SUMMARY) "Scheduled reminder" else resolvedBody)
+                    .apply { if (soundUri != null) setSound(soundUri) }
                     .setContentIntent(openPi)
                     .setAutoCancel(true)
                     .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setPriority(if (isSilentChannel) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT)
 
                 if (hideDetails) {
                     val publicNotif = NotificationCompat.Builder(context, channelId)
@@ -1192,6 +1333,26 @@ class BootTimezoneReceiver : BroadcastReceiver() {
             try {
                 // Recover timer state / deadline alarms safely without silently enabling Accessibility/sensitive guards
                 FocusSessionCoordinator.recoverOnStart(context)
+                if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+                    val prefsBoot = PreferencesRepository(context)
+                    val curSnap = prefsBoot.getSnapshot()
+                    val decodedRoutine = `in`.evorez.executing.domain.engine.GuidedRoutineEngine.decodeState(curSnap.guidedRoutineStateJson)
+                    if (decodedRoutine != null &&
+                        (decodedRoutine.phase == `in`.evorez.executing.domain.engine.GuidedRoutinePhase.RUNNING_STEP ||
+                            decodedRoutine.phase == `in`.evorez.executing.domain.engine.GuidedRoutinePhase.TRANSITION_COUNTDOWN)
+                    ) {
+                        val paused = `in`.evorez.executing.domain.engine.GuidedRoutineEngine.pause(
+                            decodedRoutine,
+                            android.os.SystemClock.elapsedRealtime(),
+                            System.currentTimeMillis()
+                        )
+                        prefsBoot.update {
+                            it.copy(
+                                guidedRoutineStateJson = `in`.evorez.executing.domain.engine.GuidedRoutineEngine.encodeState(paused)
+                            )
+                        }
+                    }
+                }
                 ReminderScheduler.rescheduleAll(context, force = true)
                 ReminderScheduler.rescheduleFocusSchedules(context)
                 val prefs = PreferencesRepository(context)

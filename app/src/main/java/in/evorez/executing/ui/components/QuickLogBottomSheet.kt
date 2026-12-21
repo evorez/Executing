@@ -453,6 +453,9 @@ fun QuickLogBottomSheet(
                         TaskIconTile(
                             iconKey = target.habit.iconKey,
                             category = target.habit.category,
+                            emoji = target.habit.emoji,
+                            colorKey = target.habit.colorKey,
+                            customColorHex = target.habit.customColorHex,
                             isCompleted = (configuredTarget != null && draftValue >= configuredTarget) ||
                                 currentStateForSelectedDate == HabitDayState.COMPLETED,
                             size = 42.dp,

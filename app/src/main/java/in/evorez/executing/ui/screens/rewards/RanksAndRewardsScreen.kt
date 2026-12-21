@@ -254,9 +254,38 @@ fun RanksAndRewardsScreen(
                         if (currentRank != DisciplineRank.UNRANKED) {
                             haptics.buttonPress()
                             shareModalRankId = currentRank.id
+                        } else {
+                            haptics.buttonPress()
+                            `in`.evorez.executing.ui.components.LocalPhase4Actions.current?.openFlexCard?.invoke(
+                                `in`.evorez.executing.data.backup.FlexCardCategory.STREAK_MILESTONE
+                            )
                         }
                     }
                 )
+            }
+
+            item {
+                val actions = `in`.evorez.executing.ui.components.LocalPhase4Actions.current
+                if (actions != null) {
+                    OutlinedButton(
+                        onClick = {
+                            haptics.buttonPress()
+                            actions.openFlexCard(
+                                if (currentRank != DisciplineRank.UNRANKED) {
+                                    `in`.evorez.executing.data.backup.FlexCardCategory.RANK_ACHIEVEMENT
+                                } else {
+                                    `in`.evorez.executing.data.backup.FlexCardCategory.STREAK_MILESTONE
+                                }
+                            )
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Create Execution Flex Card")
+                    }
+                }
             }
 
             // Segmented Hub Switcher (Progressive Disclosure)

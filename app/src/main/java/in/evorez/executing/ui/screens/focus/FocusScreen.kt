@@ -342,7 +342,9 @@ fun FocusScreen(
     }
 
     val activeTargetLabel = remember(linkedHabitId, linkedTaskId, linkedGoalId, habits, tasks, goals, settings.activeFocusLabel, activeProfile) {
-        habits.firstOrNull { it.id == linkedHabitId }?.name
+        habits.firstOrNull { it.id == linkedHabitId }?.let { h ->
+            if (h.emoji.isNotBlank()) "${h.emoji} ${h.name}" else h.name
+        }
             ?: tasks.firstOrNull { it.id == linkedTaskId }?.title
             ?: goals.firstOrNull { it.goal.id == linkedGoalId }?.goal?.title
             ?: settings.activeFocusLabel.trim().takeIf { it.isNotEmpty() }
@@ -1003,7 +1005,7 @@ fun FocusScreen(
                                         )
                                         habits.take(6).forEach { h ->
                                             ExecutingPillChip(
-                                                label = h.name,
+                                                label = if (h.emoji.isNotBlank()) "${h.emoji} ${h.name}" else h.name,
                                                 selected = linkedHabitId == h.id,
                                                 onClick = {
                                                     if (!hasActiveSession) {

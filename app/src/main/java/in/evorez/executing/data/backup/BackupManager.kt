@@ -242,7 +242,13 @@ object BackupManager {
             timetableOverrides = db.timetableDao().getAllOverrides(),
             settings = prefs.getSnapshot().copy(
                 profilePhotoPath = "",
-                cloudSyncUri = ""
+                cloudSyncUri = "",
+                lastForegroundVisitEpochMs = 0L,
+                welcomeBackPromptedInactivityKey = "",
+                guidedRoutineStateJson = "",
+                missedQuietRemindersJson = "",
+                dailyQuoteRefreshOffset = 0,
+                dailyQuoteRefreshDateIso = ""
             )
         )
         // Always export readable logical records — never leak device-bound Keystore ciphertext
@@ -554,7 +560,18 @@ object BackupManager {
         val rawLogicalBody = normalizeZeroIdsForLocalRestore(valid.envelope.data)
         // Ensure we re-encrypt portable plaintext using this destination device's own Keystore
         // key when selective encryption is active (never reusing source-device ciphertext).
-        val body = fieldProtector.protectDataBodyForLocalStorage(rawLogicalBody)
+        val sanitizedSoundBody = rawLogicalBody.copy(
+            habits = rawLogicalBody.habits.map { habit ->
+                val rawSound = habit.reminderSoundUri.trim()
+                val safeSound = when {
+                    rawSound.isEmpty() || rawSound == "silent" || rawSound.startsWith("bundled:") -> rawSound
+                    rawSound.startsWith("content://") -> rawSound // Verified & safely fallen back at playback via HabitSoundCatalog
+                    else -> ""
+                }
+                if (safeSound == habit.reminderSoundUri) habit else habit.copy(reminderSoundUri = safeSound)
+            }
+        )
+        val body = fieldProtector.protectDataBodyForLocalStorage(sanitizedSoundBody)
 
         return backupLifecycleMutex.withLock {
             runCatching {
@@ -689,6 +706,14 @@ object BackupManager {
                 focusPendingSessionJson = "",
                 focusLastPromptedScheduleKeys = emptySet(),
                 focusUnverifiedShortFormPackages = emptySet(),
+                dismissedRiskHabitKeys = emptySet(),
+                lastForegroundVisitEpochMs = 0L,
+                welcomeBackPromptedInactivityKey = "",
+                guidedRoutineStateJson = "",
+                missedQuietRemindersJson = "",
+                dailyQuoteRefreshOffset = 0,
+                dailyQuoteRefreshDateIso = "",
+                favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.normalizeFavoriteIds(body.settings.favoriteQuoteIds),
                 cloudSyncEnabled = false,
                 cloudSyncUri = "",
                 lastCloudSyncAtMillis = 0L,
