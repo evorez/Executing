@@ -118,7 +118,11 @@ data class HabitEntity(
     val emoji: String = "",
     val customColorHex: Long? = null,
     val reminderSoundUri: String = "",
-    val reminderVibrationEnabled: Boolean = true
+    val reminderVibrationEnabled: Boolean = true,
+    val streakProtectionEnabled: Boolean = true,
+    val commitmentEnabled: Boolean = false,
+    val commitmentText: String = "",
+    val commitmentDeadlineDays: Int = 1
 )
 
 @Serializable
@@ -506,6 +510,107 @@ data class TimetableOccurrenceOverrideEntity(
     val overrideInstructor: String? = null,
     val overrideStartMinutes: Int? = null,
     val overrideEndMinutes: Int? = null,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "voice_journal_attachments",
+    foreignKeys = [
+        ForeignKey(
+            entity = JournalEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["journalEntryId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("journalEntryId"), Index("dateIso"), Index("createdAtMillis")]
+)
+data class VoiceJournalAttachmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val journalEntryId: Long,
+    val dateIso: String,
+    val title: String = "Voice Note",
+    val relativePath: String,
+    val mimeType: String = "audio/mp4",
+    val durationMs: Long = 0L,
+    val sizeBytes: Long = 0L,
+    val isEncryptedFile: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "commitment_challenges",
+    foreignKeys = [
+        ForeignKey(
+            entity = HabitEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["habitId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index(value = ["habitId", "missedDateIso"], unique = true),
+        Index("status"),
+        Index("missedDateIso")
+    ]
+)
+data class CommitmentChallengeEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val habitId: Long,
+    val habitNameSnapshot: String,
+    val missedDateIso: String,
+    val commitmentText: String,
+    val deadlineDateIso: String? = null,
+    val status: String = "ACTIVE", // ACTIVE, COMPLETED, RESCHEDULED, DISMISSED
+    val reminderSent: Boolean = false,
+    val triggeredAtMillis: Long = System.currentTimeMillis(),
+    val resolvedAtMillis: Long? = null,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "guided_program_enrollments",
+    indices = [Index("programId"), Index("status"), Index("startedAtMillis")]
+)
+data class GuidedProgramEnrollmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val programId: String,
+    val status: String = "ACTIVE", // ACTIVE, PAUSED, COMPLETED, LEFT
+    val startDateIso: String,
+    val durationDays: Int = 30,
+    val currentDayIndex: Int = 1,
+    val dailyTargetScalePercent: Int = 100,
+    val linkedHabitIdsCsv: String = "",
+    val completedDaysCsv: String = "",
+    val skippedDaysCsv: String = "",
+    val recoveryDaysCsv: String = "",
+    val weeklyReflectionsJson: String = "{}",
+    val startedAtMillis: Long = System.currentTimeMillis(),
+    val pausedAtMillis: Long? = null,
+    val completedAtMillis: Long? = null,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "reward_ledger",
+    indices = [Index("dateIso"), Index("sourceType"), Index("isRevoked")]
+)
+data class RewardLedgerEntryEntity(
+    @PrimaryKey val ledgerKey: String,
+    val dateIso: String,
+    val sourceType: String, // BASE_XP, VARIABLE_BONUS, BOSS_VICTORY, PROGRAM_COMPLETION
+    val xpDelta: Int = 0,
+    val rarityTier: String? = null,
+    val bonusQuoteId: Int? = null,
+    val achievementId: String? = null,
+    val cosmeticId: String? = null,
+    val isRevoked: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis(),
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
 

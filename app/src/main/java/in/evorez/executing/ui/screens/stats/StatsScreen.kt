@@ -441,11 +441,12 @@ fun StatsScreen(
             .background(colors.background)
             .executingTopSafePadding()
     ) {
+        val densityTokens = ExecutingTheme.density
         LazyColumn(
             state = statsListState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 8.dp, bottom = bottomClearance),
+            verticalArrangement = Arrangement.spacedBy(densityTokens.sectionSpacing)
         ) {
             item(key = "classic_stats_top_widgets") {
                 UniversalWidgetBoardSection(

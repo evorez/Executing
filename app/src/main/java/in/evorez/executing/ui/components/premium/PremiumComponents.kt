@@ -1290,18 +1290,62 @@ fun PremiumStatusCard(
     }
 }
 
+@Composable
+fun PremiumTrialSlot(
+    modifier: Modifier = Modifier,
+    trialOffer: `in`.evorez.executing.domain.engine.PremiumTrialOfferSpec = PremiumPlanCatalog.inactiveTrialOffer
+) {
+    if (!trialOffer.isEnabled || trialOffer.headline.isBlank()) return
+    val colors = ExecutingTheme.colors
+    val palette = ExecutingPremiumTokens.rememberPalette()
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ExecutingRadii.md),
+        color = palette.champagneGoldSoft,
+        border = BorderStroke(ExecutingBorders.hairline, ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            if (trialOffer.badgeLabel.isNotBlank()) {
+                Text(
+                    text = trialOffer.badgeLabel,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = palette.champagneGoldText
+                )
+            }
+            Text(
+                text = trialOffer.headline,
+                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary
+            )
+            if (trialOffer.postTrialPriceSummary.isNotBlank()) {
+                Text(
+                    text = trialOffer.postTrialPriceSummary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textSecondary
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PremiumUpgradeSheet(
     title: String,
     subtitle: String,
     onDismiss: () -> Unit,
-    onOpenPremiumPlans: () -> Unit
+    onOpenPremiumPlans: () -> Unit,
+    highlightedEdition: AppEdition? = null,
+    contextBadge: String? = null
 ) {
     val colors = ExecutingTheme.colors
     val palette = ExecutingPremiumTokens.rememberPalette()
     val haptics = LocalExecutingHaptics.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var previewEdition by remember { mutableStateOf<AppEdition?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1315,6 +1359,20 @@ fun PremiumUpgradeSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (!contextBadge.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    color = palette.champagneGoldSoft
+                ) {
+                    Text(
+                        text = contextBadge,
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = palette.champagneGoldText,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1334,13 +1392,29 @@ fun PremiumUpgradeSheet(
                 }
             }
 
+            val featuredEditions = remember(highlightedEdition) {
+                if (highlightedEdition != null && highlightedEdition != AppEdition.CLASSIC) {
+                    (listOf(highlightedEdition) + listOf(AppEdition.VERTEX, AppEdition.LUMINA, AppEdition.NEON))
+                        .distinct()
+                        .take(3)
+                } else {
+                    listOf(AppEdition.VERTEX, AppEdition.LUMINA, AppEdition.NEON)
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(AppEdition.VERTEX, AppEdition.LUMINA, AppEdition.NEON).forEach { ed ->
+                featuredEditions.forEach { ed ->
                     Column(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(ExecutingRadii.md))
+                            .clickable {
+                                haptics.buttonPress()
+                                previewEdition = ed
+                            },
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -1373,7 +1447,7 @@ fun PremiumUpgradeSheet(
                         color = palette.champagneGoldText
                     )
                     Text(
-                        text = "Purchases coming soon. Explore plans, editions, and upcoming features freely.",
+                        text = "Purchases coming soon. Your current setup and edits stay intact.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -1407,11 +1481,18 @@ fun PremiumUpgradeSheet(
                         contentColor = ExecutingPremiumTokens.ObsidianCore
                     )
                 ) {
-                    Text("View Plans", fontWeight = FontWeight.Bold)
+                    Text("Explore Plans", fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
         }
+    }
+
+    previewEdition?.let { ed ->
+        FullScreenEditionPreview(
+            initialEdition = ed,
+            onDismiss = { previewEdition = null }
+        )
     }
 }
 

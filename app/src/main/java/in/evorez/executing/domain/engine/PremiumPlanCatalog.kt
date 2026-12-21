@@ -332,6 +332,21 @@ data class MembershipStatusSummary(
     val honestBillingNote: String
 )
 
+/**
+ * Reusable trial-ready data contract kept inactive (`isEnabled = false`) until
+ * real Google Play Billing offers are configured. Never fabricates trials or renewal dates.
+ */
+data class PremiumTrialOfferSpec(
+    val isEnabled: Boolean = false,
+    val badgeLabel: String = "",
+    val headline: String = "",
+    val postTrialPriceSummary: String = ""
+) {
+    companion object {
+        val INACTIVE = PremiumTrialOfferSpec(isEnabled = false)
+    }
+}
+
 object PremiumPlanCatalog {
 
     const val BRAND_TITLE = "EXECUTING PREMIUM"
@@ -341,6 +356,7 @@ object PremiumPlanCatalog {
 
     val initialSuggestedPlanId: PremiumPlanId = PremiumPlanId.YEARLY
     val initialScheduleMode: PricingScheduleMode = PricingScheduleMode.LAUNCH
+    val inactiveTrialOffer: PremiumTrialOfferSpec = PremiumTrialOfferSpec.INACTIVE
 
     /**
      * Internal-only configurable monthly alternative (₹199).

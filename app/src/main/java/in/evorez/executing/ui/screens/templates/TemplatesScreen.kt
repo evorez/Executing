@@ -58,10 +58,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.CustomTemplateEntity
+import `in`.evorez.executing.data.db.GuidedProgramEnrollmentEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.templates.BuiltInTemplates
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.templates.TemplateHabitItem
+import `in`.evorez.executing.domain.engine.GuidedProgramDefinition
 import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ScheduleType
@@ -95,7 +97,10 @@ fun TemplatesScreen(
     onDuplicateCustomTemplate: (Long) -> Unit = {},
     onDeleteCustomTemplate: (Long) -> Unit,
     onDeleteBuiltInTemplate: (String) -> Unit = {},
-    onRestoreDefaultTemplates: () -> Unit = {}
+    onRestoreDefaultTemplates: () -> Unit = {},
+    programEnrollments: List<GuidedProgramEnrollmentEntity> = emptyList(),
+    onStartProgram: (GuidedProgramDefinition, Int, String, List<Long>, Int) -> Unit = { _, _, _, _, _ -> },
+    onUpdateProgramEnrollment: (GuidedProgramEnrollmentEntity) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val reducedMotion = ExecutingTheme.reduceMotion
@@ -104,6 +109,7 @@ fun TemplatesScreen(
     var previewTemplate by remember { mutableStateOf<StarterTemplate?>(null) }
     var editingCustom by remember { mutableStateOf<Pair<CustomTemplateEntity, StarterTemplate>?>(null) }
     var showCreateCustom by remember { mutableStateOf(false) }
+    var showProgramsTab by remember { mutableStateOf(false) }
 
     val parsedCustom = remember(customTemplates) {
         customTemplates.mapNotNull { entity ->
@@ -148,6 +154,35 @@ fun TemplatesScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item(key = "templates_mode_toggle") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ExecutingPillChip(
+                        label = "Blueprints",
+                        selected = !showProgramsTab,
+                        onClick = { showProgramsTab = false },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExecutingPillChip(
+                        label = "Guided Programs (8)",
+                        selected = showProgramsTab,
+                        onClick = { showProgramsTab = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            if (showProgramsTab) {
+                item(key = "guided_programs_section") {
+                    GuidedProgramsSection(
+                        activeHabits = activeHabits,
+                        enrollments = programEnrollments,
+                        onStartProgram = onStartProgram,
+                        onUpdateEnrollment = onUpdateProgramEnrollment
+                    )
+                }
+            } else {
             if (phase4Actions != null) {
                 item(key = "smart_paste_entry") {
                     ExecutingCard(
@@ -336,6 +371,7 @@ fun TemplatesScreen(
                         }
                     }
                 }
+            }
             }
         }
     }

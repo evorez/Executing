@@ -441,12 +441,14 @@ fun NeonEditionRoot(
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (showCreateHabit) {
                             val todayForEdit = rememberCurrentLocalDate()
-                            val editingStreak = remember(editingHabit, allLogs, todayForEdit) {
+                            val rescuedDates = ExecutingTheme.settings
+                            val editingStreak = remember(editingHabit, allLogs, todayForEdit, rescuedDates) {
                                 editingHabit?.let { h ->
                                     StreakCalculator.calculate(
                                         h,
                                         allLogs.filter { it.habitId == h.id },
-                                        todayForEdit
+                                        todayForEdit,
+                                        rescuedDates
                                     ).currentStreak
                                 } ?: 0
                             }
@@ -753,8 +755,9 @@ private fun NeonHomeTab(
         allTasks.filter { it.dateIso == selectedDateIso }
     }
 
-    val bestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
+    val rescuedDates = ExecutingTheme.settings
+    val bestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today, rescuedDates).currentStreak } ?: 0
     }
 
     val hasHistory = remember(allHabits, allLogs, today) {
@@ -825,11 +828,12 @@ private fun NeonHomeTab(
         )
     }
 
+    val densityTokens = ExecutingTheme.density
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 4.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
     ) {
         item(key = "neon_home_top_widgets") {
             NeonWidgetSlot(
@@ -1136,8 +1140,8 @@ private fun NeonHomeTab(
                             remainingForDate.forEachIndexed { idx, habit ->
                                 val log = logByHabitAndDate[habit.id to selectedDateIso]
                                 val frac = HabitScheduleEngine.progressFraction(habit, log)
-                                val hStreak = remember(habit, allLogs, today) {
-                                    StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                    StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                                 }
                                 NeonMissionRow(
                                     habit = habit,
@@ -1326,8 +1330,8 @@ private fun NeonHomeTab(
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     completedListForDate.forEachIndexed { idx, habit ->
                                         val log = logByHabitAndDate[habit.id to selectedDateIso]
-                                        val hStreak = remember(habit, allLogs, today) {
-                                            StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                        val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                            StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                                         }
                                         NeonMissionRow(
                                             habit = habit,
@@ -1395,8 +1399,8 @@ private fun NeonHomeTab(
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     skippedListForDate.forEachIndexed { idx, habit ->
                                         val log = logByHabitAndDate[habit.id to selectedDateIso]
-                                        val hStreak = remember(habit, allLogs, today) {
-                                            StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                        val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                            StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                                         }
                                         NeonMissionRow(
                                             habit = habit,
@@ -1454,6 +1458,10 @@ private fun NeonHomeTab(
                 lazyListState = listState,
                 showHeaderWhenEmpty = true
             )
+        }
+
+        item(key = "home_personal_growth_strip") {
+            `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(settings = ExecutingTheme.settings)
         }
 
         item(key = "neon_daily_quote") {
@@ -2076,8 +2084,9 @@ private fun NeonHabitsTab(
             items(filteredList, key = { it.id }) { habit ->
                 val log = logByHabitAndDate[habit.id to selectedDateIso]
                 val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
-                val hStreak = remember(habit, allLogs, today) {
-                    StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                val rescuedDates = ExecutingTheme.settings
+                val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                    StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                 }
                 val leadColor = when (habit.colorKey) {
                     "magenta" -> palette.magenta
@@ -3132,11 +3141,12 @@ private fun NeonStatusTab(
         (stats.completionSummary.ratePercent ?: 0) - (prevSummary.ratePercent ?: 0)
     } else null
 
-    val currentBestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
+    val rescuedDates = ExecutingTheme.settings
+    val currentBestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today, rescuedDates).currentStreak } ?: 0
     }
-    val allTimeBestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).longestStreak } ?: 0
+    val allTimeBestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today, rescuedDates).longestStreak } ?: 0
     }
     val totalCompletedCount = remember(allLogs, startDate, today) {
         allLogs.count { l ->
@@ -3803,8 +3813,9 @@ private fun NeonProfileTab(
     val hasHistory = remember(activeHabits, allLogs, today) {
         ExecutionStatsCalculator.hasSufficientAppHistory(activeHabits, allLogs, today)
     }
-    val currentBestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
+    val rescuedDates = ExecutingTheme.settings
+    val currentBestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today, rescuedDates).currentStreak } ?: 0
     }
     val totalCompletedAllTime = remember(allLogs) {
         allLogs.count { it.state == HabitDayState.COMPLETED }

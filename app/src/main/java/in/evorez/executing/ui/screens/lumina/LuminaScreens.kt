@@ -708,9 +708,10 @@ private fun LuminaTodayTab(
     val completionFraction = if (scheduledHabits.isEmpty()) 0f else completedCount.toFloat() / scheduledHabits.size.toFloat()
     val completionPercent = (completionFraction * 100).toInt()
 
-    val bestStreak = remember(activeHabits, allLogs, today) {
+    val rescuedDates = ExecutingTheme.settings
+    val bestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
         val byHabit = allLogs.groupBy { it.habitId }
-        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak } ?: 0
+        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today, rescuedDates).currentStreak } ?: 0
     }
 
     val hasHistory = remember(allHabits, allLogs, today) {
@@ -803,11 +804,12 @@ private fun LuminaTodayTab(
         )
     }
 
+    val densityTokens = ExecutingTheme.density
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 2.dp, bottom = LocalLuminaBottomClearance.current),
+        verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
     ) {
         item(key = "lumina_home_top_widgets") {
             LuminaWidgetSlot(
@@ -1187,8 +1189,8 @@ private fun LuminaTodayTab(
                                                 .background(palette.cardSoft.copy(alpha = 0.7f))
                                         ) {
                                             remainingHabits.forEachIndexed { idx, habit ->
-                                                val hStreak = remember(habit, allLogs, today) {
-                                                    StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                                val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                                    StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                                                 }
                                                 val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                 val curRecVal = selectedLogsMap[habit.id]?.recordedValue ?: 0.0
@@ -1320,8 +1322,8 @@ private fun LuminaTodayTab(
                                                     .background(palette.cardSoft.copy(alpha = 0.7f))
                                             ) {
                                                 completedHabits.forEachIndexed { idx, habit ->
-                                                    val hStreak = remember(habit, allLogs, today) {
-                                                        StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                                    val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                                        StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                                                     }
                                                     val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                     LuminaCompactHabitRow(
@@ -1384,8 +1386,8 @@ private fun LuminaTodayTab(
                                                     .background(palette.cardSoft.copy(alpha = 0.7f))
                                             ) {
                                                 skippedHabits.forEachIndexed { idx, habit ->
-                                                    val hStreak = remember(habit, allLogs, today) {
-                                                        StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                                    val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                                        StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                                                     }
                                                     val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                     LuminaCompactHabitRow(
@@ -1504,6 +1506,10 @@ private fun LuminaTodayTab(
                 lazyListState = listState,
                 showHeaderWhenEmpty = true
             )
+        }
+
+        item(key = "home_personal_growth_strip") {
+            `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(settings = ExecutingTheme.settings)
         }
 
         item(key = "lumina_daily_quote") {
@@ -1866,11 +1872,12 @@ private fun LuminaCalendarTab(
         HabitScheduleEngine.habitsForDate(allHabits, selectedDayLogs, selectedDate)
     }
 
-    val currentStreak = remember(activeHabits, logsByHabit, today) {
-        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak } ?: 0
+    val rescuedDates = ExecutingTheme.settings
+    val currentStreak = remember(activeHabits, logsByHabit, today, rescuedDates) {
+        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today, rescuedDates).currentStreak } ?: 0
     }
-    val bestStreak = remember(activeHabits, logsByHabit, today) {
-        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).longestStreak } ?: 0
+    val bestStreak = remember(activeHabits, logsByHabit, today, rescuedDates) {
+        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today, rescuedDates).longestStreak } ?: 0
     }
     val monthRate = remember(allHabits, allLogs, visibleMonth, today) {
         ExecutionStatsCalculator.summarizeRange(
@@ -2263,8 +2270,8 @@ private fun LuminaCalendarTab(
                                             .background(palette.cardSoft.copy(alpha = 0.55f))
                                     ) {
                                         remainingDayHabits.forEachIndexed { idx, habit ->
-                                            val hStreak = remember(habit, logsByHabit, today) {
-                                                StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today).currentStreak
+                                            val hStreak = remember(habit, logsByHabit, today, rescuedDates) {
+                                                StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today, rescuedDates).currentStreak
                                             }
                                             val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                             LuminaTodayHabitRow(
@@ -2350,8 +2357,8 @@ private fun LuminaCalendarTab(
                                                 .background(palette.cardSoft.copy(alpha = 0.55f))
                                         ) {
                                             completedDayHabits.forEachIndexed { idx, habit ->
-                                                val hStreak = remember(habit, logsByHabit, today) {
-                                                    StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today).currentStreak
+                                                val hStreak = remember(habit, logsByHabit, today, rescuedDates) {
+                                                    StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today, rescuedDates).currentStreak
                                                 }
                                                 val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
                                                 LuminaTodayHabitRow(
@@ -2540,8 +2547,8 @@ private fun LuminaCalendarTab(
                                                 .background(palette.cardSoft.copy(alpha = 0.55f))
                                         ) {
                                             skippedDayHabits.forEachIndexed { idx, habit ->
-                                                val hStreak = remember(habit, logsByHabit, today) {
-                                                    StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today).currentStreak
+                                                val hStreak = remember(habit, logsByHabit, today, rescuedDates) {
+                                                    StreakCalculator.calculate(habit, logsByHabit[habit.id].orEmpty(), today, rescuedDates).currentStreak
                                                 }
                                                 LuminaTodayHabitRow(
                                                     habit = habit,
@@ -2807,11 +2814,12 @@ private fun LuminaInsightsTab(
     } else null
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
-    val bestStreak = remember(activeHabits, logsByHabit, today) {
-        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak } ?: 0
+    val rescuedDates = ExecutingTheme.settings
+    val bestStreak = remember(activeHabits, logsByHabit, today, rescuedDates) {
+        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today, rescuedDates).currentStreak } ?: 0
     }
-    val bestAllTimeStreak = remember(activeHabits, logsByHabit, today) {
-        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).longestStreak } ?: 0
+    val bestAllTimeStreak = remember(activeHabits, logsByHabit, today, rescuedDates) {
+        activeHabits.maxOfOrNull { h -> StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today, rescuedDates).longestStreak } ?: 0
     }
     var moreInsightsExpanded by rememberSaveable { mutableStateOf(false) }
     val periodFocusMinutes = remember(focusSessions, periodStart, today) {

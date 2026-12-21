@@ -63,6 +63,7 @@ import `in`.evorez.executing.ui.components.premium.PremiumFaqSection
 import `in`.evorez.executing.ui.components.premium.PremiumHeroCenterpiece
 import `in`.evorez.executing.ui.components.premium.PremiumPlanCard
 import `in`.evorez.executing.ui.components.premium.PremiumStatusCard
+import `in`.evorez.executing.ui.components.premium.PremiumTrialSlot
 import `in`.evorez.executing.ui.components.premium.TemporaryAccessCard
 import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.theme.ExecutingBorders
@@ -341,6 +342,7 @@ fun PremiumPlansScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     LaunchOfferBanner()
+                    PremiumTrialSlot(trialOffer = PremiumPlanCatalog.inactiveTrialOffer)
 
                     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                         val useTwoByTwo = maxWidth >= 600.dp

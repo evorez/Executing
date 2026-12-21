@@ -13,10 +13,12 @@ import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.backup.CsvExporter
 import `in`.evorez.executing.data.backup.ExecutionReportData
 import `in`.evorez.executing.data.backup.ReportExporter
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.data.db.GuidedProgramEnrollmentEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.InboxItemEntity
@@ -25,6 +27,7 @@ import `in`.evorez.executing.data.db.MilestoneEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
+import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
 import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.RoutineHabitCrossRef
@@ -34,6 +37,7 @@ import `in`.evorez.executing.data.db.TimetableBatchEntity
 import `in`.evorez.executing.data.db.TimetableEntryEntity
 import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.repository.HabitMutationOutcome
@@ -42,7 +46,12 @@ import `in`.evorez.executing.data.repository.SmartPasteBatchOutcome
 import `in`.evorez.executing.data.repository.SmartPasteBulkSettings
 import `in`.evorez.executing.data.repository.SmartPasteImportEntry
 import `in`.evorez.executing.data.repository.TrackerMutationOutcome
+import `in`.evorez.executing.domain.engine.BossFightEngine
+import `in`.evorez.executing.domain.engine.BossReconcileResult
+import `in`.evorez.executing.domain.engine.BossCollectionRecord
+import `in`.evorez.executing.domain.engine.BossWeeklyState
 import `in`.evorez.executing.domain.engine.ComebackEngine
+import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.DisabledStreakRescuePolicy
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
@@ -55,6 +64,9 @@ import `in`.evorez.executing.domain.engine.ExecutionStreakSummary
 import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.engine.GuidedProgramCatalog
+import `in`.evorez.executing.domain.engine.GuidedProgramDefinition
+import `in`.evorez.executing.domain.engine.GuidedProgramEngine
 import `in`.evorez.executing.domain.engine.GuidedRoutineEngine
 import `in`.evorez.executing.domain.engine.GuidedRoutinePhase
 import `in`.evorez.executing.domain.engine.GuidedRoutineSessionState
@@ -62,12 +74,19 @@ import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.MarkdownExportDataset
+import `in`.evorez.executing.domain.engine.MarkdownExportEngine
+import `in`.evorez.executing.domain.engine.MarkdownExportOptions
 import `in`.evorez.executing.domain.engine.OnboardingEngine
 import `in`.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
 import `in`.evorez.executing.domain.engine.ProductionEntitlementAuthority
 import `in`.evorez.executing.domain.engine.ProductionRewardVerificationProvider
 import `in`.evorez.executing.domain.engine.RewardClaimResult
 import `in`.evorez.executing.domain.engine.RewardsEngine
+import `in`.evorez.executing.domain.engine.StreakFreezeEngine
+import `in`.evorez.executing.domain.engine.StreakFreezeEvaluationResult
+import `in`.evorez.executing.domain.engine.VariableRewardEngine
+import `in`.evorez.executing.domain.engine.VariableRewardOutcome
 import `in`.evorez.executing.domain.engine.WelcomeBackAction
 import `in`.evorez.executing.domain.engine.WelcomeBackSuggestion
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
@@ -79,6 +98,7 @@ import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
@@ -88,6 +108,7 @@ import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.InboxItemKind
 import `in`.evorez.executing.domain.model.InboxSourceType
+import `in`.evorez.executing.domain.model.MarkdownExportScope
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.ScheduleType
@@ -98,6 +119,11 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import `in`.evorez.executing.platform.display.LauncherIconManager
+import `in`.evorez.executing.platform.display.LauncherIconVariant
+import `in`.evorez.executing.platform.export.MarkdownExportWorker
+import `in`.evorez.executing.platform.export.MarkdownSafStorage
+import `in`.evorez.executing.platform.export.MarkdownSafWriteOutcome
 import `in`.evorez.executing.platform.focus.FocusCapabilities
 import `in`.evorez.executing.platform.focus.FocusForegroundService
 import `in`.evorez.executing.platform.focus.FocusProtectionRuntime
@@ -105,6 +131,7 @@ import `in`.evorez.executing.platform.focus.FocusSessionCoordinator
 import `in`.evorez.executing.platform.focus.FocusTileService
 import `in`.evorez.executing.platform.focus.FocusUsageSyncWorker
 import `in`.evorez.executing.platform.inbox.InboxTileService
+import `in`.evorez.executing.platform.journal.VoiceJournalStorage
 import `in`.evorez.executing.platform.routines.GuidedRoutineForegroundService
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
@@ -146,7 +173,8 @@ data class PendingUndoAction(
     val restoredInboxItems: List<InboxItemEntity>? = null,
     val timetableImportBatchId: Long? = null,
     val skipKeyDeltaAdd: String? = null,
-    val skipKeyDeltaRemove: String? = null
+    val skipKeyDeltaRemove: String? = null,
+    val gamificationEventKey: String? = null
 )
 
 fun taskSkipKey(taskId: Long, dateIso: String): String =
@@ -238,6 +266,90 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val timetableOverrides: StateFlow<List<TimetableOccurrenceOverrideEntity>> = repo.observeTimetableOverrides()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val voiceAttachments: StateFlow<List<VoiceJournalAttachmentEntity>> = repo.observeAllVoiceAttachments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val commitments: StateFlow<List<CommitmentChallengeEntity>> = repo.observeAllCommitments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val programEnrollments: StateFlow<List<GuidedProgramEnrollmentEntity>> = repo.observeAllProgramEnrollments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val rewardLedgerEntries: StateFlow<List<RewardLedgerEntryEntity>> = repo.observeAllRewardLedgerEntries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val bossFightState: StateFlow<BossReconcileResult> = combine(
+        allHabits,
+        allLogs,
+        settings,
+        currentDate
+    ) { habits, logs, currentSettings, today ->
+        BossFightEngine.reconcileWeek(
+            habits = habits,
+            logs = logs,
+            existingState = BossFightEngine.decodeState(currentSettings.bossWeeklyStateJson),
+            existingCollection = BossFightEngine.decodeCollection(currentSettings.bossCollectionJson),
+            difficulty = runCatching { BossDifficulty.valueOf(currentSettings.bossDifficulty) }.getOrDefault(BossDifficulty.STANDARD),
+            firstDayOfWeek = currentSettings.resolvedFirstDayOfWeek(),
+            today = today
+        )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            BossFightEngine.reconcileWeek(
+                habits = emptyList(),
+                logs = emptyList(),
+                existingState = null,
+                existingCollection = emptyList(),
+                difficulty = BossDifficulty.STANDARD,
+                firstDayOfWeek = java.time.DayOfWeek.MONDAY,
+                today = LocalDate.now()
+            )
+        )
+
+    val streakFreezeState: StateFlow<StreakFreezeEvaluationResult> = combine(
+        allHabits,
+        allLogs,
+        allTasks,
+        settings,
+        currentDate
+    ) { habits, logs, tasks, currentSettings, today ->
+        StreakFreezeEngine.reconcile(
+            habits = habits,
+            logs = logs,
+            tasks = tasks,
+            existingProtectedIsos = currentSettings.streakRescuedDateIsos,
+            existingHistory = StreakFreezeEngine.decodeHistory(currentSettings.streakProtectionHistoryJson),
+            currentTokens = currentSettings.streakFreezeTokens,
+            earnedMilestones = currentSettings.streakFreezeEarnedMilestones,
+            freezeEnabled = currentSettings.streakFreezeEnabled,
+            autoFreezeEnabled = false, // Read-only flow never mutates tokens; foreground/mutation reconcile commits auto-freeze
+            maxTokens = currentSettings.streakFreezeMaxTokens,
+            earnIntervalDays = currentSettings.streakFreezeEarnIntervalDays,
+            recoveryWindowHours = currentSettings.streakFreezeRecoveryWindowHours,
+            today = today,
+            highestObservedDate = parseIsoDateOrNull(currentSettings.streakHighestObservedDateIso)
+        )
+    }.flowOn(Dispatchers.Default)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            StreakFreezeEvaluationResult(
+                tokens = 0,
+                earnedMilestones = 0,
+                protectedDateIsos = emptySet(),
+                history = emptyList(),
+                newlyAutoProtectedDates = emptyList(),
+                eligibleManualRecoveryDates = emptyList(),
+                daysTowardNextToken = 0,
+                earnIntervalDays = 7
+            )
+        )
+
+    private val _lastVariableRewardOutcome = MutableStateFlow<VariableRewardOutcome?>(null)
+    val lastVariableRewardOutcome: StateFlow<VariableRewardOutcome?> = _lastVariableRewardOutcome.asStateFlow()
+
     val executionStreak: StateFlow<ExecutionStreakSummary> = combine(
         allHabits,
         allLogs,
@@ -292,6 +404,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 _welcomeBackSuggestion.value = suggestion
             }
             prefs.update { it.copy(lastForegroundVisitEpochMs = nowMs) }
+            reconcilePersonalGrowthState()
         }
     }
 
@@ -741,6 +854,17 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             val previous = prefs.getSnapshot()
             prefs.update(transform)
             val updated = prefs.getSnapshot()
+            if (previous.appEdition != updated.appEdition &&
+                updated.launcherIconKey == LauncherIconVariant.MATCH_EDITION.key
+            ) {
+                LauncherIconManager.applyIconVariant(app, updated.launcherIconKey, updated.appEdition)
+            }
+            if (previous.markdownAutoExportEnabled != updated.markdownAutoExportEnabled ||
+                previous.markdownExportUri != updated.markdownExportUri ||
+                previous.markdownAutoExportTimeMinutes != updated.markdownAutoExportTimeMinutes
+            ) {
+                MarkdownExportWorker.syncSchedule(app, updated)
+            }
             val req = PlatformRefreshPolicy.classifySettingsChange(previous, updated)
             enqueuePlatformRefresh(req)
         }
@@ -817,6 +941,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 prefs.update {
                     it.copy(
                         onboardingCompleted = true,
+                        onboardingLastStep = 0,
                         appEdition = safeEdition,
                         baseAppearance = appearance,
                         accentPalette = accent,
@@ -858,13 +983,21 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         prefs.recordObservedDateIfHigher(clock.today().toString())
                         refreshHabitAndOptionalReminder(habit)
                         val wasDone = outcome.previousLog?.state == HabitDayState.COMPLETED
+                        val gamificationKey = "habit_${habit.id}_$dateIso"
+                        if (wasDone) {
+                            revokeGamificationEvent(gamificationKey)
+                        } else {
+                            onCompletionGamificationEvent(gamificationKey, damage = 1)
+                        }
+                        reconcilePersonalGrowthState()
                         _undoEvents.tryEmit(
                             PendingUndoAction(
                                 id = undoSeq.incrementAndGet(),
                                 label = if (wasDone) "Marked incomplete: ${habit.name}" else "Completed: ${habit.name}",
                                 habitId = habit.id,
                                 dateIso = dateIso,
-                                habitOutcome = outcome
+                                habitOutcome = outcome,
+                                gamificationEventKey = if (!wasDone) gamificationKey else null
                             )
                         )
                     }
@@ -1092,6 +1225,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 action.timetableImportBatchId?.let { batchId ->
                     repo.deleteTimetableBatch(batchId)
+                }
+                action.gamificationEventKey?.let { gKey ->
+                    revokeGamificationEvent(gKey)
                 }
                 if (skippedBecauseModified) {
                     _messages.tryEmit("Undo skipped: newer edit already saved")
@@ -1801,13 +1937,21 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         }
                         prefs.recordObservedDateIfHigher(clock.today().toString())
                         refreshWidgets(WidgetRefreshDomain.TASKS)
+                        val gKey = "task_${fresh.id}_${fresh.dateIso}"
+                        if (fresh.isCompleted) {
+                            revokeGamificationEvent(gKey)
+                        } else {
+                            onCompletionGamificationEvent(gKey, damage = 1)
+                        }
+                        reconcilePersonalGrowthState()
                         _undoEvents.tryEmit(
                             PendingUndoAction(
                                 id = undoSeq.incrementAndGet(),
                                 label = if (!fresh.isCompleted) "Completed: ${fresh.title}" else "Marked incomplete: ${fresh.title}",
                                 dateIso = fresh.dateIso,
                                 previousTask = fresh,
-                                skipKeyDeltaAdd = if (hadSkipKey) skipKey else null
+                                skipKeyDeltaAdd = if (hadSkipKey) skipKey else null,
+                                gamificationEventKey = if (!fresh.isCompleted) gKey else null
                             )
                         )
                     }
@@ -1848,13 +1992,17 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         }
                         prefs.recordObservedDateIfHigher(clock.today().toString())
                         refreshWidgets(WidgetRefreshDomain.TASKS)
+                        val gKey = "task_${fresh.id}_${fresh.dateIso}"
+                        onCompletionGamificationEvent(gKey, damage = 1)
+                        reconcilePersonalGrowthState()
                         _undoEvents.tryEmit(
                             PendingUndoAction(
                                 id = undoSeq.incrementAndGet(),
                                 label = "Completed: ${fresh.title}",
                                 dateIso = fresh.dateIso,
                                 previousTask = fresh,
-                                skipKeyDeltaAdd = if (hadSkipKey) skipKey else null
+                                skipKeyDeltaAdd = if (hadSkipKey) skipKey else null,
+                                gamificationEventKey = gKey
                             )
                         )
                     }
@@ -2126,6 +2274,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteJournalEntry(id: Long) {
         viewModelScope.launch {
+            val attachments = repo.getVoiceAttachmentsForJournal(id)
+            attachments.forEach { att ->
+                VoiceJournalStorage.deleteAttachmentFile(app, att.relativePath)
+            }
             repo.deleteJournalEntry(id)
             _messages.tryEmit("Journal entry deleted")
         }
@@ -2787,6 +2939,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         reminderHabitIds = linkedHabitIds
                     )
                 )
+                if (completed) {
+                    onCompletionGamificationEvent("focus_${clock.nowMillis()}_${result.elapsedSeconds}", damage = 2)
+                }
                 _messages.tryEmit(if (completed) "Focus session completed" else "Focus session saved")
             }
         }
@@ -2996,17 +3151,27 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     // --- Backup & Restore ---
-    suspend fun buildBackupJson(): String = withContext(Dispatchers.IO) {
+    suspend fun buildBackupJson(includeVoiceAudio: Boolean = false): String = withContext(Dispatchers.IO) {
         app.pendingRestoreRecovery.await()
-        BackupManager.createBackupJson(db, prefs)
+        BackupManager.createBackupJson(
+            db = db,
+            prefs = prefs,
+            includeVoiceAudio = includeVoiceAudio,
+            context = app
+        )
     }
 
-    suspend fun buildEncryptedBackup(passwordChars: CharArray): String = withContext(Dispatchers.Default) {
+    suspend fun buildEncryptedBackup(
+        passwordChars: CharArray,
+        includeVoiceAudio: Boolean = false
+    ): String = withContext(Dispatchers.Default) {
         app.pendingRestoreRecovery.await()
         BackupManager.createEncryptedBackup(
             db = db,
             prefs = prefs,
-            passwordChars = passwordChars
+            passwordChars = passwordChars,
+            includeVoiceAudio = includeVoiceAudio,
+            context = app
         )
     }
 
@@ -3039,7 +3204,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             rawJson = rawJson,
             db = db,
             prefs = prefs,
-            journalFile = BackupManager.defaultRestoreJournalFile(app)
+            journalFile = BackupManager.defaultRestoreJournalFile(app),
+            context = app
         ).also {
             if (it.isSuccess) {
                 suppressCelebrationsAfterRestore()
@@ -3058,7 +3224,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             passwordChars = passwordChars,
             db = db,
             prefs = prefs,
-            journalFile = BackupManager.defaultRestoreJournalFile(app)
+            journalFile = BackupManager.defaultRestoreJournalFile(app),
+            context = app
         ).also {
             if (it.isSuccess) {
                 suppressCelebrationsAfterRestore()
@@ -3511,5 +3678,345 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 _messages.tryEmit("Updated future classes")
             }
         }
+    }
+
+    // --- P1-B10.0.7: Personal Growth, Gamification, Voice Journal & Markdown Export ---
+
+    fun reconcilePersonalGrowthState() {
+        viewModelScope.launch {
+            val summary = `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper.reconcile(
+                context = app,
+                db = db,
+                prefs = prefs,
+                repo = repo,
+                today = clock.today(),
+                nowMillis = clock.nowMillis(),
+                sendCommitmentNotification = true
+            )
+            if (summary.newlyAutoProtectedDates.isNotEmpty()) {
+                _messages.tryEmit("Streak Freeze protected ${summary.newlyAutoProtectedDates.last()}")
+            }
+        }
+    }
+
+    private suspend fun onCompletionGamificationEvent(eventKey: String, damage: Int) {
+        val snap = prefs.getSnapshot()
+        val today = clock.today()
+        val todayIso = today.toString()
+        val nowMs = clock.nowMillis()
+        val habitId = if (eventKey.startsWith("habit_")) {
+            eventKey.removePrefix("habit_").substringBefore("_").toLongOrNull()
+        } else null
+        val habitDateIso = if (habitId != null) {
+            eventKey.removePrefix("habit_${habitId}_").ifBlank { todayIso }
+        } else todayIso
+
+        if (habitId != null && habitDateIso == todayIso) {
+            `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper.autoCheckInLinkedPrograms(
+                db = db,
+                repo = repo,
+                habitId = habitId,
+                today = today,
+                nowMillis = nowMs
+            )
+        }
+
+        if (snap.variableRewardsEnabled && (habitId != null || eventKey.startsWith("focus_"))) {
+            val entries = repo.getAllRewardLedgerEntries()
+            val outcome = if (habitId != null) {
+                VariableRewardEngine.evaluateForHabitCompletion(
+                    habitId = habitId,
+                    dateIso = habitDateIso,
+                    existingEntries = entries,
+                    unlockedAchievements = snap.variableRewardUnlockedAchievements,
+                    unlockedCosmetics = snap.variableRewardUnlockedCosmetics,
+                    dailyXpCap = snap.variableRewardDailyXpCap,
+                    nowMillis = nowMs
+                )
+            } else {
+                VariableRewardEngine.evaluateForFocusCompletion(
+                    sessionToken = eventKey,
+                    dateIso = todayIso,
+                    existingEntries = entries,
+                    unlockedAchievements = snap.variableRewardUnlockedAchievements,
+                    unlockedCosmetics = snap.variableRewardUnlockedCosmetics,
+                    dailyXpCap = snap.variableRewardDailyXpCap,
+                    nowMillis = nowMs
+                )
+            }
+            if (outcome != null) {
+                repo.upsertRewardLedgerEntry(outcome.ledgerEntry)
+                val nextAch = outcome.unlockedAchievement?.id?.let { snap.variableRewardUnlockedAchievements + it }
+                    ?: snap.variableRewardUnlockedAchievements
+                val nextCos = outcome.unlockedCosmetic?.id?.let { snap.variableRewardUnlockedCosmetics + it }
+                    ?: snap.variableRewardUnlockedCosmetics
+                if (nextAch != snap.variableRewardUnlockedAchievements || nextCos != snap.variableRewardUnlockedCosmetics) {
+                    prefs.update {
+                        it.copy(
+                            variableRewardUnlockedAchievements = nextAch,
+                            variableRewardUnlockedCosmetics = nextCos
+                        )
+                    }
+                }
+                _lastVariableRewardOutcome.value = outcome
+            }
+        }
+        if (damage > 0) {
+            reconcilePersonalGrowthState()
+        }
+    }
+
+    private suspend fun revokeGamificationEvent(eventKey: String) {
+        if (eventKey.startsWith("habit_")) {
+            val rest = eventKey.removePrefix("habit_")
+            val habitId = rest.substringBefore("_").toLongOrNull()
+            val dateIso = rest.substringAfter("_", "")
+            if (habitId != null && dateIso.isNotBlank()) {
+                val ledgerKey = VariableRewardEngine.ledgerKeyForHabitDate(habitId, dateIso)
+                repo.revokeRewardLedgerByKey(ledgerKey)
+            }
+        }
+        reconcilePersonalGrowthState()
+    }
+
+    fun dismissVariableRewardOutcome() {
+        _lastVariableRewardOutcome.value = null
+    }
+
+    fun applyManualStreakFreeze(dateIso: String, habitId: Long? = null) {
+        viewModelScope.launch {
+            val snap = prefs.getSnapshot()
+            if (!snap.streakFreezeEnabled) {
+                _messages.tryEmit("Streak Freeze is disabled in Settings")
+                return@launch
+            }
+            val currentEval = streakFreezeState.value
+            val applied = StreakFreezeEngine.applyManualFreeze(
+                targetDateIso = dateIso,
+                currentTokens = snap.streakFreezeTokens,
+                existingProtectedIsos = snap.streakRescuedDateIsos,
+                existingHistory = StreakFreezeEngine.decodeHistory(snap.streakProtectionHistoryJson),
+                eligibleDates = currentEval.eligibleManualRecoveryDates,
+                targetHabitId = habitId,
+                eligibleItems = currentEval.eligibleManualRecoveryItems,
+                nowMillis = clock.nowMillis()
+            )
+            if (applied == null) {
+                _messages.tryEmit("No eligible freeze token available for $dateIso")
+            } else {
+                val (nextTokens, nextProtected, nextHistory) = applied
+                prefs.update {
+                    it.copy(
+                        streakFreezeTokens = nextTokens,
+                        streakRescuedDateIsos = nextProtected,
+                        streakProtectionHistoryJson = StreakFreezeEngine.encodeHistory(nextHistory)
+                    )
+                }
+                val habitLabel = habitId?.let { id ->
+                    currentEval.eligibleManualRecoveryItems.firstOrNull { it.habitId == id }?.habitName
+                }
+                _messages.tryEmit(
+                    if (habitLabel != null) "Applied Streak Freeze to $habitLabel ($dateIso)"
+                    else "Applied Streak Freeze to $dateIso"
+                )
+            }
+        }
+    }
+
+    fun completeCommitmentChallenge(challenge: CommitmentChallengeEntity) {
+        viewModelScope.launch {
+            repo.saveCommitment(CommitmentEngine.completeChallenge(challenge, clock.nowMillis()))
+            _messages.tryEmit("Reset step completed")
+        }
+    }
+
+    fun rescheduleCommitmentChallenge(challenge: CommitmentChallengeEntity) {
+        viewModelScope.launch {
+            repo.saveCommitment(CommitmentEngine.rescheduleChallenge(challenge, extraDays = 1, today = clock.today(), nowMillis = clock.nowMillis()))
+            _messages.tryEmit("Reset step moved forward 1 day")
+        }
+    }
+
+    fun dismissCommitmentChallenge(challenge: CommitmentChallengeEntity) {
+        viewModelScope.launch {
+            repo.saveCommitment(CommitmentEngine.dismissChallenge(challenge, clock.nowMillis()))
+        }
+    }
+
+    fun startGuidedProgram(
+        program: GuidedProgramDefinition,
+        durationDays: Int,
+        startDateIso: String,
+        linkedHabitIds: List<Long>,
+        targetScalePercent: Int
+    ) {
+        viewModelScope.launch {
+            val enrollment = GuidedProgramEngine.startEnrollment(
+                program = program,
+                durationDays = durationDays,
+                startDateIso = startDateIso,
+                linkedHabitIds = linkedHabitIds,
+                targetScalePercent = targetScalePercent,
+                nowMillis = clock.nowMillis()
+            )
+            repo.upsertProgramEnrollment(enrollment)
+            _messages.tryEmit("Started ${program.title}")
+        }
+    }
+
+    fun updateGuidedProgramEnrollment(enrollment: GuidedProgramEnrollmentEntity) {
+        viewModelScope.launch {
+            repo.upsertProgramEnrollment(enrollment)
+            if (enrollment.status == GuidedProgramEngine.STATUS_COMPLETED) {
+                `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper.recordProgramCompletionReward(
+                    repo = repo,
+                    programId = enrollment.programId,
+                    enrollmentId = enrollment.id,
+                    dateIso = clock.today().toString(),
+                    nowMillis = clock.nowMillis()
+                )
+            }
+        }
+    }
+
+    suspend fun saveVoiceAttachmentFromTempFile(
+        journalEntryId: Long,
+        dateIso: String,
+        tempFile: java.io.File,
+        durationMs: Long,
+        title: String
+    ): Long = withContext(Dispatchers.IO) {
+        val snap = prefs.getSnapshot()
+        val committed = VoiceJournalStorage.commitTempRecording(
+            context = app,
+            tempFile = tempFile,
+            encryptAtRest = snap.voiceJournalEncryptFiles || snap.appLockEnabled
+        ) ?: return@withContext -1L
+        val (relPath, isEnc) = committed
+        val sizeBytes = VoiceJournalStorage.resolveAudioFile(app, relPath)?.length() ?: 0L
+        val now = clock.nowMillis()
+        repo.addVoiceAttachment(
+            VoiceJournalAttachmentEntity(
+                journalEntryId = journalEntryId,
+                dateIso = dateIso,
+                title = title.ifBlank { "Voice Note" },
+                relativePath = relPath,
+                durationMs = durationMs,
+                sizeBytes = sizeBytes,
+                isEncryptedFile = isEnc,
+                createdAtMillis = now,
+                updatedAtMillis = now
+            )
+        )
+    }
+
+    fun renameVoiceAttachmentById(attachmentId: Long, newTitle: String) {
+        viewModelScope.launch {
+            val att = voiceAttachments.value.firstOrNull { it.id == attachmentId } ?: return@launch
+            repo.updateVoiceAttachment(
+                att.copy(
+                    title = newTitle.trim().ifBlank { "Voice Note" },
+                    updatedAtMillis = clock.nowMillis()
+                )
+            )
+        }
+    }
+
+    fun deleteVoiceAttachment(attachment: VoiceJournalAttachmentEntity) {
+        viewModelScope.launch {
+            repo.deleteVoiceAttachment(attachment.id)
+        }
+    }
+
+    fun undoDeleteVoiceAttachment(attachment: VoiceJournalAttachmentEntity) {
+        viewModelScope.launch {
+            repo.addVoiceAttachment(attachment)
+        }
+    }
+
+    suspend fun runMarkdownFolderExport(
+        treeUri: Uri,
+        scope: MarkdownExportScope,
+        rangeStart: LocalDate,
+        rangeEnd: LocalDate,
+        singleEntryId: Long?
+    ): MarkdownSafWriteOutcome = withContext(Dispatchers.IO) {
+        val snap = prefs.getSnapshot()
+        val dataset = MarkdownExportDataset(
+            habits = allHabits.value,
+            logs = allLogs.value,
+            tasks = allTasks.value,
+            focusSessions = focusSessions.value,
+            journalEntries = journalEntries.value,
+            voiceAttachments = voiceAttachments.value,
+            reviews = reviews.value,
+            executionStreak = executionStreak.value,
+            protectionHistory = StreakFreezeEngine.decodeHistory(snap.streakProtectionHistoryJson)
+        )
+        val docs = MarkdownExportEngine.generateDocuments(
+            scope = scope,
+            dataset = dataset,
+            options = MarkdownExportOptions(
+                includeFrontmatter = snap.markdownIncludeFrontmatter,
+                includeAudioLinks = snap.markdownIncludeAudioLinks,
+                firstDayOfWeek = snap.resolvedFirstDayOfWeek()
+            ),
+            targetDate = clock.today(),
+            rangeStart = rangeStart,
+            rangeEnd = rangeEnd,
+            singleEntryId = singleEntryId
+        )
+        val outcome = MarkdownSafStorage.writeDocumentsToSafTree(
+            context = app,
+            treeUri = treeUri,
+            documents = docs,
+            existingManifestJson = snap.markdownManifestJson
+        )
+        if (outcome is MarkdownSafWriteOutcome.Success) {
+            prefs.update {
+                it.copy(
+                    markdownManifestJson = outcome.updatedManifestJson,
+                    lastMarkdownExportMillis = clock.nowMillis()
+                )
+            }
+        }
+        outcome
+    }
+
+    suspend fun generateSingleMarkdownPayload(
+        scope: MarkdownExportScope,
+        rangeStart: LocalDate,
+        rangeEnd: LocalDate,
+        singleEntryId: Long?
+    ): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val snap = prefs.getSnapshot()
+        val dataset = MarkdownExportDataset(
+            habits = allHabits.value,
+            logs = allLogs.value,
+            tasks = allTasks.value,
+            focusSessions = focusSessions.value,
+            journalEntries = journalEntries.value,
+            voiceAttachments = voiceAttachments.value,
+            reviews = reviews.value,
+            executionStreak = executionStreak.value,
+            protectionHistory = StreakFreezeEngine.decodeHistory(snap.streakProtectionHistoryJson)
+        )
+        val docs = MarkdownExportEngine.generateDocuments(
+            scope = scope,
+            dataset = dataset,
+            options = MarkdownExportOptions(
+                includeFrontmatter = snap.markdownIncludeFrontmatter,
+                includeAudioLinks = false,
+                firstDayOfWeek = snap.resolvedFirstDayOfWeek()
+            ),
+            targetDate = clock.today(),
+            rangeStart = rangeStart,
+            rangeEnd = rangeEnd,
+            singleEntryId = singleEntryId
+        )
+        if (docs.isEmpty()) return@withContext null
+        val fileName = if (docs.size == 1) docs.first().fileName else "EXECUTING_${scope.name.lowercase()}_${clock.today()}.md"
+        val combined = docs.joinToString("\n\n---\n\n") { it.content }
+        fileName to combined
     }
 }

@@ -79,17 +79,15 @@ object HabitSoundCatalog {
                 return "Selected sound is unavailable on this device — Default sound will be used."
             }
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                ?: return null
-            val targetId = dynamicChannelIdFor(trimmed, vibrate)
-            if (nm.getNotificationChannel(targetId) == null) {
-                val dynamicCount = nm.notificationChannels.count {
-                    it.id.startsWith(NotificationChannels.DYNAMIC_HABIT_SOUND_PREFIX)
-                }
-                if (dynamicCount >= MAX_DYNAMIC_CHANNELS) {
-                    return "$MAX_DYNAMIC_CHANNELS custom sound channels active — using Default sound."
-                }
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            ?: return null
+        val targetId = dynamicChannelIdFor(trimmed, vibrate)
+        if (nm.getNotificationChannel(targetId) == null) {
+            val dynamicCount = nm.notificationChannels.count {
+                it.id.startsWith(NotificationChannels.DYNAMIC_HABIT_SOUND_PREFIX)
+            }
+            if (dynamicCount >= MAX_DYNAMIC_CHANNELS) {
+                return "$MAX_DYNAMIC_CHANNELS custom sound channels active — using Default sound."
             }
         }
         return null
@@ -167,10 +165,6 @@ object HabitSoundCatalog {
         }
         if (uri == null) return defaultChannelId(vibrate)
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-            return defaultChannelId(vibrate)
-        }
-
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return defaultChannelId(vibrate)
 
@@ -205,7 +199,6 @@ object HabitSoundCatalog {
      * no longer referenced by any active habit.
      */
     fun syncHabitChannels(context: Context, activeHabits: List<HabitEntity>) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         NotificationChannels.ensureCreated(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 

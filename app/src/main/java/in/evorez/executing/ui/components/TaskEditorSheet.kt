@@ -175,6 +175,10 @@ fun TaskEditorSheet(
     var customColorHex by rememberSaveable(initial?.id) { mutableStateOf(initial?.customColorHex) }
     var reminderSoundUri by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
     var reminderVibrationEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
+    var streakProtectionEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.streakProtectionEnabled ?: true) }
+    var commitmentEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.commitmentEnabled ?: false) }
+    var commitmentText by rememberSaveable(initial?.id) { mutableStateOf(initial?.commitmentText.orEmpty()) }
+    var commitmentDeadlineDays by rememberSaveable(initial?.id) { mutableStateOf((initial?.commitmentDeadlineDays ?: 2).coerceIn(1, 7)) }
     var type by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
     var targetStr by rememberSaveable(initial?.id) {
         mutableStateOf(
@@ -325,6 +329,10 @@ fun TaskEditorSheet(
             reminderMode = reminderMode,
             reminderSoundUri = reminderSoundUri,
             reminderVibrationEnabled = reminderVibrationEnabled,
+            streakProtectionEnabled = streakProtectionEnabled,
+            commitmentEnabled = commitmentEnabled,
+            commitmentText = commitmentText.trim(),
+            commitmentDeadlineDays = commitmentDeadlineDays,
             isTopThree = isTopThree,
             linkedGoalId = linkedGoalId,
             linkedTrackerId = resolvedTrackerId
@@ -918,6 +926,59 @@ fun TaskEditorSheet(
                                 ExecutingPillChip("None", linkedGoalId == null, { linkedGoalId = null })
                                 goals.forEach { g ->
                                     ExecutingPillChip(g.goal.title, linkedGoalId == g.goal.id, { linkedGoalId = g.goal.id })
+                                }
+                            }
+                        }
+
+                        if (scheduleType != ScheduleType.ONCE) {
+                            ExecutingHairlineDivider()
+                            Text("STREAK PROTECTION & RESET STEP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Allow Streak Freeze", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                    Text("Let freeze tokens protect missed days", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                }
+                                Switch(
+                                    checked = streakProtectionEnabled,
+                                    onCheckedChange = { streakProtectionEnabled = it }
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Voluntary Reset Commitment", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                    Text("Suggest a small reset step after a genuine miss", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                }
+                                Switch(
+                                    checked = commitmentEnabled,
+                                    onCheckedChange = { commitmentEnabled = it }
+                                )
+                            }
+                            if (commitmentEnabled) {
+                                OutlinedTextField(
+                                    value = commitmentText,
+                                    onValueChange = { commitmentText = it },
+                                    label = { Text("Supportive reset step (e.g. 5-min minimum)") },
+                                    singleLine = true,
+                                    colors = executingTextFieldColors(),
+                                    shape = RoundedCornerShape(ExecutingRadii.sm),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(1, 2, 3, 7).forEach { d ->
+                                        ExecutingPillChip(
+                                            label = if (d == 1) "Same day" else "${d}d window",
+                                            selected = commitmentDeadlineDays == d,
+                                            onClick = { commitmentDeadlineDays = d }
+                                        )
+                                    }
                                 }
                             }
                         }

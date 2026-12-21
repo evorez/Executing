@@ -2,11 +2,14 @@ package `in`.evorez.executing.data.backup
 
 import android.content.Context
 import android.content.Intent
+import android.util.Base64
 import androidx.room.withTransaction
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalEntity
+import `in`.evorez.executing.data.db.GuidedProgramEnrollmentEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.InboxItemEntity
@@ -15,6 +18,7 @@ import `in`.evorez.executing.data.db.MilestoneEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
+import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
 import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.RoutineHabitCrossRef
@@ -23,6 +27,7 @@ import `in`.evorez.executing.data.db.TimetableBatchEntity
 import `in`.evorez.executing.data.db.TimetableEntryEntity
 import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
@@ -34,6 +39,7 @@ import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.focus.FocusForegroundService
+import `in`.evorez.executing.platform.journal.VoiceJournalStorage
 import `in`.evorez.executing.platform.notifications.AlarmRingingService
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import `in`.evorez.executing.platform.security.AppLockManager
@@ -85,6 +91,11 @@ data class BackupDataBody(
     val timetableBatches: List<TimetableBatchEntity> = emptyList(),
     val timetableEntries: List<TimetableEntryEntity> = emptyList(),
     val timetableOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList(),
+    val voiceJournalAttachments: List<VoiceJournalAttachmentEntity> = emptyList(),
+    val commitmentChallenges: List<CommitmentChallengeEntity> = emptyList(),
+    val guidedProgramEnrollments: List<GuidedProgramEnrollmentEntity> = emptyList(),
+    val rewardLedgerEntries: List<RewardLedgerEntryEntity> = emptyList(),
+    val voiceAudioAssets: Map<String, String> = emptyMap(),
     val settings: AppSettings = AppSettings()
 )
 
@@ -116,6 +127,9 @@ data class BackupPreview(
     val inboxCount: Int = 0,
     val timetableBatchCount: Int = 0,
     val timetableEntryCount: Int = 0,
+    val voiceAttachmentCount: Int = 0,
+    val voiceAudioClipCount: Int = 0,
+    val voiceAudioBytes: Long = 0L,
     val isLegacyV1Migration: Boolean = false,
     val warnings: List<String> = emptyList(),
     val isEncryptedPortable: Boolean = false,
@@ -151,6 +165,8 @@ object BackupManager {
     private const val RESTORE_JOURNAL_FILE_NAME = "executing_pending_restore.json"
     private const val DELETION_JOURNAL_FILE_NAME = "executing_pending_deletion.json"
     const val MAX_BACKUP_BYTES: Long = 25L * 1024L * 1024L
+    const val MAX_VOICE_BACKUP_BYTES: Long = VoiceJournalStorage.MAX_BACKUP_AUDIO_TOTAL_BYTES
+    private val MAX_ENCODED_SINGLE_AUDIO_CHARS: Int = (((MAX_VOICE_BACKUP_BYTES + 2L) / 3L) * 4L).toInt()
     const val MAX_ENCRYPTED_BACKUP_BYTES: Long = PortableEncryptedBackupEngine.MAX_ENCRYPTED_BACKUP_FILE_BYTES
     private val MIN_PLAUSIBLE_WATERMARK_DATE: LocalDate = LocalDate.of(2020, 1, 1)
     private val JOURNAL_CRYPTO_CONTEXT = SelectiveCryptoContext("backup_journal", "pending_restore", "v1")
@@ -218,8 +234,25 @@ object BackupManager {
     suspend fun createBackupJson(
         db: ExecutingDatabase,
         prefs: PreferencesRepository,
-        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector()
+        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector(),
+        includeVoiceAudio: Boolean = false,
+        context: Context? = null
     ): String {
+        val attachments = db.voiceJournalDao().getAllAttachments()
+        val voiceAssets = if (includeVoiceAudio && context != null) {
+            val map = linkedMapOf<String, String>()
+            var totalAudioBytes = 0L
+            for (att in attachments) {
+                val safeRel = att.relativePath.takeIf { VoiceJournalStorage.isSafeRelativePath(it) } ?: continue
+                val bytes = VoiceJournalStorage.readAudioBytes(context, att) ?: continue
+                if (totalAudioBytes + bytes.size > MAX_VOICE_BACKUP_BYTES) continue
+                totalAudioBytes += bytes.size
+                map[safeRel] = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            }
+            map
+        } else {
+            emptyMap()
+        }
         val rawBody = BackupDataBody(
             goals = db.goalDao().getAllGoals(),
             milestones = db.goalDao().getAllMilestones(),
@@ -240,9 +273,15 @@ object BackupManager {
             timetableBatches = db.timetableDao().getAllBatches(),
             timetableEntries = db.timetableDao().getAllEntries(),
             timetableOverrides = db.timetableDao().getAllOverrides(),
+            voiceJournalAttachments = attachments,
+            commitmentChallenges = db.commitmentChallengeDao().getAllChallenges(),
+            guidedProgramEnrollments = db.guidedProgramDao().getAllEnrollments(),
+            rewardLedgerEntries = db.rewardLedgerDao().getAllEntries(),
+            voiceAudioAssets = voiceAssets,
             settings = prefs.getSnapshot().copy(
                 profilePhotoPath = "",
                 cloudSyncUri = "",
+                markdownExportUri = "",
                 lastForegroundVisitEpochMs = 0L,
                 welcomeBackPromptedInactivityKey = "",
                 guidedRoutineStateJson = "",
@@ -282,10 +321,18 @@ object BackupManager {
         prefs: PreferencesRepository,
         passwordChars: CharArray,
         iterations: Int = PortableEncryptedBackupEngine.DEFAULT_PBKDF2_ITERATIONS,
-        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector()
+        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector(),
+        includeVoiceAudio: Boolean = false,
+        context: Context? = null
     ): String {
         return try {
-            val plainJson = createBackupJson(db, prefs, fieldProtector)
+            val plainJson = createBackupJson(
+                db = db,
+                prefs = prefs,
+                fieldProtector = fieldProtector,
+                includeVoiceAudio = includeVoiceAudio,
+                context = context
+            )
             PortableEncryptedBackupEngine.encrypt(
                 plaintextJson = plainJson,
                 passwordChars = passwordChars,
@@ -335,7 +382,8 @@ object BackupManager {
         journalCryptoEngine: SelectiveCryptoEngine? = defaultJournalCryptoEngineOrNull(),
         onAfterDbCommit: suspend () -> Unit = {},
         onAfterJournalPhaseFlip: suspend () -> Unit = {},
-        onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) }
+        onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) },
+        context: Context? = null
     ): Result<BackupPreview> {
         return try {
             val decrypted = PortableEncryptedBackupEngine.decrypt(rawEnvelopeText, passwordChars)
@@ -349,7 +397,8 @@ object BackupManager {
                 journalCryptoEngine = journalCryptoEngine,
                 onAfterDbCommit = onAfterDbCommit,
                 onAfterJournalPhaseFlip = onAfterJournalPhaseFlip,
-                onReplaceSettings = onReplaceSettings
+                onReplaceSettings = onReplaceSettings,
+                context = context
             ).map { preview ->
                 preview.copy(
                     isEncryptedPortable = true,
@@ -478,11 +527,37 @@ object BackupManager {
         if (hasDuplicateNonZeroIds(d.timetableEntries.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate timetable entry IDs). Existing data was left untouched.")
         }
+        if (hasDuplicateNonZeroIds(d.voiceJournalAttachments.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate voice note IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.commitmentChallenges.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate commitment IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.guidedProgramEnrollments.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate guided program IDs). Existing data was left untouched.")
+        }
+        if (d.voiceJournalAttachments.any { !VoiceJournalStorage.isSafeRelativePath(it.relativePath) }) {
+            return BackupValidationResult.Invalid("Backup data contains an unsafe voice note path. Existing data was left untouched.")
+        }
+        if (d.voiceAudioAssets.any { (relPath, encoded) ->
+                !VoiceJournalStorage.isSafeRelativePath(relPath) || encoded.length > MAX_ENCODED_SINGLE_AUDIO_CHARS
+            }
+        ) {
+            return BackupValidationResult.Invalid("Backup audio asset exceeds safety bounds or uses an invalid path. Existing data was left untouched.")
+        }
+        val estimatedVoiceAudioBytes = d.voiceAudioAssets.values.sumOf { ((it.length.toLong() * 3L) / 4L) }
+        if (estimatedVoiceAudioBytes > MAX_VOICE_BACKUP_BYTES + 1024L) {
+            return BackupValidationResult.Invalid("Bundled voice audio exceeds the ${MAX_VOICE_BACKUP_BYTES / (1024L * 1024L)} MB safety cap. Existing data was left untouched.")
+        }
         if (d.habitLogs.any { !isValidIsoDate(it.dateIso) } ||
             d.trackerLogs.any { !isValidIsoDate(it.dateIso) } ||
             d.tasks.any { !isValidIsoDate(it.dateIso) } ||
             d.plannerBlocks.any { !isValidIsoDate(it.dateIso) } ||
             d.journalEntries.any { !isValidIsoDate(it.dateIso) } ||
+            d.voiceJournalAttachments.any { !isValidIsoDate(it.dateIso) } ||
+            d.commitmentChallenges.any { !isValidIsoDate(it.missedDateIso) } ||
+            d.guidedProgramEnrollments.any { !isValidIsoDate(it.startDateIso) } ||
+            d.rewardLedgerEntries.any { !isValidIsoDate(it.dateIso) } ||
             d.focusSessions.any { !isValidIsoDate(it.dateIso) } ||
             d.timetableBatches.any { !isValidIsoDate(it.startDateIso) || (!it.endDateIso.isNullOrBlank() && !isValidIsoDate(it.endDateIso)) } ||
             d.timetableEntries.any { !isValidIsoDate(it.effectiveFromDateIso) || (!it.effectiveUntilDateIso.isNullOrBlank() && !isValidIsoDate(it.effectiveUntilDateIso)) } ||
@@ -530,6 +605,9 @@ object BackupManager {
                 inboxCount = d.inboxItems.size,
                 timetableBatchCount = d.timetableBatches.size,
                 timetableEntryCount = d.timetableEntries.size,
+                voiceAttachmentCount = d.voiceJournalAttachments.size,
+                voiceAudioClipCount = d.voiceAudioAssets.size,
+                voiceAudioBytes = estimatedVoiceAudioBytes,
                 isLegacyV1Migration = isLegacyV1,
                 warnings = warnings
             )
@@ -550,7 +628,8 @@ object BackupManager {
         journalCryptoEngine: SelectiveCryptoEngine? = defaultJournalCryptoEngineOrNull(),
         onAfterDbCommit: suspend () -> Unit = {},
         onAfterJournalPhaseFlip: suspend () -> Unit = {},
-        onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) }
+        onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) },
+        context: Context? = null
     ): Result<BackupPreview> {
         val validation = validateAndPreview(rawJson)
         if (validation is BackupValidationResult.Invalid) {
@@ -660,6 +739,10 @@ object BackupManager {
                 timetableBatches = db.timetableDao().getAllBatches(),
                 timetableEntries = db.timetableDao().getAllEntries(),
                 timetableOverrides = db.timetableDao().getAllOverrides(),
+                voiceJournalAttachments = db.voiceJournalDao().getAllAttachments(),
+                commitmentChallenges = db.commitmentChallengeDao().getAllChallenges(),
+                guidedProgramEnrollments = db.guidedProgramDao().getAllEnrollments(),
+                rewardLedgerEntries = db.rewardLedgerDao().getAllEntries(),
                 settings = existingSettings
             )
             val validRestoredFeaturedId = body.settings.featuredBadgeRankId.trim().takeIf { fid ->
@@ -716,6 +799,10 @@ object BackupManager {
                 favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.normalizeFavoriteIds(body.settings.favoriteQuoteIds),
                 cloudSyncEnabled = false,
                 cloudSyncUri = "",
+                markdownExportUri = "",
+                markdownExportEnabled = false,
+                markdownAutoExportEnabled = false,
+                streakFreezeTokens = body.settings.streakFreezeTokens.coerceIn(0, body.settings.streakFreezeMaxTokens.coerceIn(1, 10)),
                 lastCloudSyncAtMillis = 0L,
                 lastLocalBackupAtMillis = existingSettings.lastLocalBackupAtMillis
             )
@@ -896,6 +983,49 @@ object BackupManager {
                 val validEntryIds = db.timetableDao().getAllEntries().map { it.id }.toSet()
                 val validTtOverrides = body.timetableOverrides.filter { it.entryId in validEntryIds }
                 validTtOverrides.forEach { db.timetableDao().upsertOverride(it) }
+
+                val validJournalIds = db.journalDao().getAllEntries().map { it.id }.toSet()
+                val encryptRestoredVoice = sanitizedSettings.voiceJournalEncryptFiles || existingSettings.appLockEnabled
+                val restoredVoiceAttachments = body.voiceJournalAttachments
+                    .filter { it.journalEntryId in validJournalIds && VoiceJournalStorage.isSafeRelativePath(it.relativePath) }
+                    .mapNotNull { att ->
+                        val encodedAudio = body.voiceAudioAssets[att.relativePath]
+                        if (encodedAudio != null && encodedAudio.length <= MAX_ENCODED_SINGLE_AUDIO_CHARS && context != null) {
+                            val rawBytes = runCatching { Base64.decode(encodedAudio, Base64.DEFAULT) }.getOrNull()
+                            val written = if (rawBytes != null && rawBytes.size <= MAX_VOICE_BACKUP_BYTES) {
+                                VoiceJournalStorage.writeImportedAudioBytes(
+                                    context = context,
+                                    relativePath = att.relativePath,
+                                    plaintextAudioBytes = rawBytes,
+                                    encryptAtRest = encryptRestoredVoice
+                                )
+                            } else null
+                            written?.let { (safePath, isEnc) ->
+                                att.copy(
+                                    relativePath = safePath,
+                                    sizeBytes = rawBytes?.size?.toLong() ?: att.sizeBytes,
+                                    isEncryptedFile = isEnc
+                                )
+                            }
+                        } else if (context == null || VoiceJournalStorage.resolveAudioFile(context, att.relativePath)?.exists() == true) {
+                            att
+                        } else {
+                            // Metadata-only backup: preserve attachment metadata clearly with 0 bytes on disk
+                            att.copy(sizeBytes = 0L, isEncryptedFile = false)
+                        }
+                    }
+                restoredVoiceAttachments.forEach { db.voiceJournalDao().upsert(it) }
+                if (context != null) {
+                    VoiceJournalStorage.cleanupTempAndOrphans(
+                        context = context,
+                        referencedRelativePaths = restoredVoiceAttachments.map { it.relativePath }.toSet()
+                    )
+                }
+
+                val validCommitments = body.commitmentChallenges.filter { it.habitId in finalHabitIds }
+                validCommitments.forEach { db.commitmentChallengeDao().upsert(it) }
+                body.guidedProgramEnrollments.forEach { db.guidedProgramDao().upsert(it) }
+                body.rewardLedgerEntries.forEach { db.rewardLedgerDao().upsert(it) }
             }
             val finalSanitizedSettings = sanitizedSettings.copy(
                 skippedTaskKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.sanitize(
@@ -1007,6 +1137,10 @@ object BackupManager {
             snapshot.timetableBatches.forEach { db.timetableDao().insertBatch(it) }
             if (snapshot.timetableEntries.isNotEmpty()) db.timetableDao().insertAllEntries(snapshot.timetableEntries)
             snapshot.timetableOverrides.forEach { db.timetableDao().upsertOverride(it) }
+            snapshot.voiceJournalAttachments.forEach { db.voiceJournalDao().upsert(it) }
+            snapshot.commitmentChallenges.forEach { db.commitmentChallengeDao().upsert(it) }
+            snapshot.guidedProgramEnrollments.forEach { db.guidedProgramDao().upsert(it) }
+            snapshot.rewardLedgerEntries.forEach { db.rewardLedgerDao().upsert(it) }
         }
     }
 
@@ -1042,6 +1176,9 @@ object BackupManager {
         var nextBlockId = (body.plannerBlocks.maxOfOrNull { it.id } ?: 0L) + 1L
         var nextJournalId = (body.journalEntries.maxOfOrNull { it.id } ?: 0L) + 1L
         var nextInboxId = (body.inboxItems.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextVoiceId = (body.voiceJournalAttachments.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextCommitmentId = (body.commitmentChallenges.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextProgramId = (body.guidedProgramEnrollments.maxOfOrNull { it.id } ?: 0L) + 1L
 
         val goals = if (body.goals.any { it.id == 0L }) {
             body.goals.map { if (it.id == 0L) it.copy(id = nextGoalId++) else it }
@@ -1061,6 +1198,15 @@ object BackupManager {
         val inboxItems = if (body.inboxItems.any { it.id == 0L }) {
             body.inboxItems.map { if (it.id == 0L) it.copy(id = nextInboxId++) else it }
         } else body.inboxItems
+        val voiceAttachments = if (body.voiceJournalAttachments.any { it.id == 0L }) {
+            body.voiceJournalAttachments.map { if (it.id == 0L) it.copy(id = nextVoiceId++) else it }
+        } else body.voiceJournalAttachments
+        val commitments = if (body.commitmentChallenges.any { it.id == 0L }) {
+            body.commitmentChallenges.map { if (it.id == 0L) it.copy(id = nextCommitmentId++) else it }
+        } else body.commitmentChallenges
+        val programs = if (body.guidedProgramEnrollments.any { it.id == 0L }) {
+            body.guidedProgramEnrollments.map { if (it.id == 0L) it.copy(id = nextProgramId++) else it }
+        } else body.guidedProgramEnrollments
 
         return body.copy(
             goals = goals,
@@ -1068,7 +1214,10 @@ object BackupManager {
             tasks = tasks,
             plannerBlocks = blocks,
             journalEntries = journals,
-            inboxItems = inboxItems
+            inboxItems = inboxItems,
+            voiceJournalAttachments = voiceAttachments,
+            commitmentChallenges = commitments,
+            guidedProgramEnrollments = programs
         )
     }
 
@@ -1163,6 +1312,7 @@ object BackupManager {
 
         if (context != null) {
             AvatarImageHelper.deleteStoredAvatars(context, currentSettings?.profilePhotoPath.orEmpty())
+            VoiceJournalStorage.deleteAllAudioFiles(context)
             clearAppOwnedTempAndCacheFiles(context)
             runCatching { LauncherWidgetBindingStore.clearSensitiveSelections(context) }
             runCatching { LauncherWidgetVisualRenderer.clearBitmapCache() }
@@ -1195,6 +1345,9 @@ object BackupManager {
         }
         runCatching {
             File(context.cacheDir, "exports").takeIf { it.exists() }?.deleteRecursively()
+        }
+        runCatching {
+            File(context.cacheDir, "backups").takeIf { it.exists() }?.deleteRecursively()
         }
         runCatching {
             File(context.cacheDir, "timetable_tmp").takeIf { it.exists() }?.deleteRecursively()
@@ -1307,6 +1460,12 @@ object BackupManager {
         val clearedLinks = orphanTrackerLinks + orphanGoalLinks + orphanHabitRefs + orphanTaskBlockRefs
         if (clearedLinks > 0) {
             warnings += "$clearedLinks missing relationship link(s) (goal, tracker, habit, or task reference) will be cleared safely."
+        }
+        if (d.voiceJournalAttachments.isNotEmpty() && d.voiceAudioAssets.isEmpty()) {
+            warnings += "Voice note metadata (${d.voiceJournalAttachments.size}) is included without bundled audio files (metadata-only)."
+        } else if (d.voiceAudioAssets.size < d.voiceJournalAttachments.size) {
+            val omitted = d.voiceJournalAttachments.size - d.voiceAudioAssets.size
+            warnings += "$omitted voice audio clip(s) were omitted due to the 10 MB backup audio cap; metadata will still restore."
         }
         return warnings
     }

@@ -186,7 +186,28 @@ enum class NavStyle(val label: String, val description: String) {
 @Serializable
 enum class CardDensity(val label: String) {
     COMPACT("Compact"),
-    COMFORTABLE("Comfortable")
+    COMFORTABLE("Comfortable"),
+    SPACIOUS("Spacious")
+}
+
+@Serializable
+enum class BossDifficulty(val label: String, val multiplier: Float, val subtitle: String) {
+    CASUAL("Casual", 0.8f, "Relaxed weekly target"),
+    STANDARD("Standard", 1.0f, "Balanced weekly opportunity"),
+    HEROIC("Heroic", 1.25f, "Ambitious full-consistency push")
+}
+
+@Serializable
+enum class MarkdownExportScope(val label: String) {
+    SINGLE_ENTRY("Current Journal Entry"),
+    DAILY_JOURNAL("Daily Journal"),
+    DAILY_EXECUTION("Daily Execution Summary"),
+    WEEKLY_REVIEW("Weekly Review"),
+    MONTHLY_REVIEW("Monthly Review"),
+    CUSTOM_RANGE("Custom Date Range"),
+    ALL_JOURNALS("All Journal Entries"),
+    HABIT_HISTORY("Habit History"),
+    FOCUS_SUMMARY("Focus Summaries")
 }
 
 @Serializable

@@ -72,7 +72,7 @@ data class AppSettings(
     val accentPalette: AccentPalette = AccentPalette.CRIMSON,
     val editionAccentIds: Map<String, String> = emptyMap(),
     val editionVibrancies: Map<String, Float> = emptyMap(),
-    val cardDensity: CardDensity = CardDensity.COMPACT,
+    val cardDensity: CardDensity = CardDensity.COMFORTABLE,
     val liteMode: Boolean = false,
     val glassEffectsEnabled: Boolean = true,
     val blurIntensity: Float = 1.0f,
@@ -262,11 +262,53 @@ data class AppSettings(
     val missedQuietRemindersJson: String = "",
     val dailyQuoteRefreshOffset: Int = 0,
     val dailyQuoteRefreshDateIso: String = "",
+    // P1-B10.0.7: Voice Journal, Markdown Export, Weekly Boss, Streak Freeze, Variable Rewards, Commitments, Launcher Icon
+    val voiceJournalIncludeInBackup: Boolean = false,
+    val voiceJournalEncryptFiles: Boolean = true,
+    val markdownExportEnabled: Boolean = false,
+    val markdownExportUri: String = "",
+    val markdownAutoExportEnabled: Boolean = false,
+    val markdownAutoExportTimeMinutes: Int = 22 * 60,
+    val markdownIncludeFrontmatter: Boolean = true,
+    val markdownIncludeAudioLinks: Boolean = true,
+    val markdownManifestJson: String = "{}",
+    val lastMarkdownExportMillis: Long = 0L,
+    val bossFightEnabled: Boolean = false,
+    val bossShowOnHome: Boolean = false,
+    val bossDifficulty: String = "STANDARD",
+    val bossWeeklyStateJson: String = "",
+    val bossCollectionJson: String = "[]",
+    val bossPersonalBestDamage: Int = 0,
+    val bossDefeatedCount: Int = 0,
+    val streakFreezeEnabled: Boolean = true,
+    val autoStreakFreezeEnabled: Boolean = true,
+    val streakFreezeTokens: Int = 0,
+    val streakFreezeMaxTokens: Int = 3,
+    val streakFreezeEarnIntervalDays: Int = 7,
+    val streakFreezeRecoveryWindowHours: Int = 48,
+    val streakFreezeEarnedMilestones: Int = 0,
+    val streakProtectionHistoryJson: String = "[]",
+    val variableRewardsEnabled: Boolean = false,
+    val variableRewardDailyXpCap: Int = 50,
+    val variableRewardAnimationsEnabled: Boolean = true,
+    val variableRewardSoundEnabled: Boolean = true,
+    val variableRewardUnlockedAchievements: Set<String> = emptySet(),
+    val variableRewardUnlockedCosmetics: Set<String> = emptySet(),
+    val variableRewardTotalBonusXp: Int = 0,
+    val commitmentsGlobalEnabled: Boolean = true,
+    val commitmentReminderEnabled: Boolean = true,
+    val launcherIconKey: String = "ORIGINAL",
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
     val cloudSyncUri: String = "",
     val lastCloudSyncAtMillis: Long = 0L,
-    val lastLocalBackupAtMillis: Long = 0L
+    val lastLocalBackupAtMillis: Long = 0L,
+    // P1-B10.0.8: Interactive Onboarding Resume, Feature Discovery & Milestone Feedback
+    val onboardingLastStep: Int = 0,
+    val onboardingPersonaIds: Set<String> = emptySet(),
+    val dismissedFeatureDiscoveryIds: Set<String> = emptySet(),
+    val lastFeedbackPromptMilestoneCount: Int = 0,
+    val feedbackPromptDismissed: Boolean = false
 ) {
     fun resolvedFirstDayOfWeek(locale: java.util.Locale = java.util.Locale.getDefault()): java.time.DayOfWeek = when (weekStartDay) {
         1 -> java.time.DayOfWeek.MONDAY
@@ -514,10 +556,50 @@ class PreferencesRepository(private val context: Context) {
         val MISSED_QUIET_REMINDERS_JSON = stringPreferencesKey("missed_quiet_reminders_json")
         val DAILY_QUOTE_REFRESH_OFFSET = intPreferencesKey("daily_quote_refresh_offset")
         val DAILY_QUOTE_REFRESH_DATE = stringPreferencesKey("daily_quote_refresh_date")
+        val VOICE_INCLUDE_IN_BACKUP = booleanPreferencesKey("voice_include_in_backup")
+        val VOICE_ENCRYPT_FILES = booleanPreferencesKey("voice_encrypt_files")
+        val MD_EXPORT_ENABLED = booleanPreferencesKey("md_export_enabled")
+        val MD_EXPORT_URI = stringPreferencesKey("md_export_uri")
+        val MD_AUTO_EXPORT_ENABLED = booleanPreferencesKey("md_auto_export_enabled")
+        val MD_AUTO_EXPORT_TIME_MIN = intPreferencesKey("md_auto_export_time_min")
+        val MD_INCLUDE_FRONTMATTER = booleanPreferencesKey("md_include_frontmatter")
+        val MD_INCLUDE_AUDIO_LINKS = booleanPreferencesKey("md_include_audio_links")
+        val MD_MANIFEST_JSON = stringPreferencesKey("md_manifest_json")
+        val MD_LAST_EXPORT_MS = longPreferencesKey("md_last_export_ms")
+        val BOSS_FIGHT_ENABLED = booleanPreferencesKey("boss_fight_enabled")
+        val BOSS_SHOW_ON_HOME = booleanPreferencesKey("boss_show_on_home")
+        val BOSS_DIFFICULTY = stringPreferencesKey("boss_difficulty")
+        val BOSS_WEEKLY_STATE_JSON = stringPreferencesKey("boss_weekly_state_json")
+        val BOSS_COLLECTION_JSON = stringPreferencesKey("boss_collection_json")
+        val BOSS_PERSONAL_BEST_DMG = intPreferencesKey("boss_personal_best_dmg")
+        val BOSS_DEFEATED_COUNT = intPreferencesKey("boss_defeated_count")
+        val FREEZE_ENABLED = booleanPreferencesKey("freeze_enabled")
+        val FREEZE_AUTO_ENABLED = booleanPreferencesKey("freeze_auto_enabled")
+        val FREEZE_TOKENS = intPreferencesKey("freeze_tokens")
+        val FREEZE_MAX_TOKENS = intPreferencesKey("freeze_max_tokens")
+        val FREEZE_EARN_INTERVAL = intPreferencesKey("freeze_earn_interval")
+        val FREEZE_RECOVERY_HOURS = intPreferencesKey("freeze_recovery_hours")
+        val FREEZE_EARNED_MILESTONES = intPreferencesKey("freeze_earned_milestones")
+        val FREEZE_HISTORY_JSON = stringPreferencesKey("freeze_history_json")
+        val VAR_REWARD_ENABLED = booleanPreferencesKey("var_reward_enabled")
+        val VAR_REWARD_DAILY_CAP = intPreferencesKey("var_reward_daily_cap")
+        val VAR_REWARD_ANIM = booleanPreferencesKey("var_reward_anim")
+        val VAR_REWARD_SOUND = booleanPreferencesKey("var_reward_sound")
+        val VAR_REWARD_ACHIEVEMENTS = stringPreferencesKey("var_reward_achievements")
+        val VAR_REWARD_COSMETICS = stringPreferencesKey("var_reward_cosmetics")
+        val VAR_REWARD_TOTAL_XP = intPreferencesKey("var_reward_total_xp")
+        val COMMITMENTS_GLOBAL_ENABLED = booleanPreferencesKey("commitments_global_enabled")
+        val COMMITMENT_REMINDER_ENABLED = booleanPreferencesKey("commitment_reminder_enabled")
+        val LAUNCHER_ICON_KEY = stringPreferencesKey("launcher_icon_key")
         val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
         val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
         val LAST_CLOUD_SYNC_MS = longPreferencesKey("last_cloud_sync_ms")
         val LAST_LOCAL_BACKUP_MS = longPreferencesKey("last_local_backup_ms")
+        val ONBOARDING_LAST_STEP = intPreferencesKey("onboarding_last_step")
+        val ONBOARDING_PERSONA_IDS = stringPreferencesKey("onboarding_persona_ids")
+        val DISMISSED_FEATURE_DISCOVERY_IDS = stringPreferencesKey("dismissed_feature_discovery_ids")
+        val LAST_FEEDBACK_MILESTONE_COUNT = intPreferencesKey("last_feedback_milestone_count")
+        val FEEDBACK_PROMPT_DISMISSED = booleanPreferencesKey("feedback_prompt_dismissed")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -558,8 +640,8 @@ class PreferencesRepository(private val context: Context) {
                 ?: AccentPalette.CRIMSON,
             editionAccentIds = parseEditionAccents(p[Keys.EDITION_ACCENTS]),
             editionVibrancies = parseEditionVibrancies(p[Keys.EDITION_VIBRANCIES]),
-            cardDensity = p[Keys.CARD_DENSITY]?.let { safeEnum(it, CardDensity.COMPACT) }
-                ?: CardDensity.COMPACT,
+            cardDensity = p[Keys.CARD_DENSITY]?.let { safeEnum(it, CardDensity.COMFORTABLE) }
+                ?: CardDensity.COMFORTABLE,
             liteMode = p[Keys.LITE_MODE] ?: false,
             glassEffectsEnabled = p[Keys.GLASS_EFFECTS] ?: true,
             blurIntensity = p[Keys.BLUR_INTENSITY] ?: 1.0f,
@@ -749,10 +831,50 @@ class PreferencesRepository(private val context: Context) {
             missedQuietRemindersJson = p[Keys.MISSED_QUIET_REMINDERS_JSON] ?: "",
             dailyQuoteRefreshOffset = (p[Keys.DAILY_QUOTE_REFRESH_OFFSET] ?: 0).coerceAtLeast(0),
             dailyQuoteRefreshDateIso = p[Keys.DAILY_QUOTE_REFRESH_DATE] ?: "",
+            voiceJournalIncludeInBackup = p[Keys.VOICE_INCLUDE_IN_BACKUP] ?: false,
+            voiceJournalEncryptFiles = p[Keys.VOICE_ENCRYPT_FILES] ?: true,
+            markdownExportEnabled = (p[Keys.MD_EXPORT_ENABLED] ?: false) && !(p[Keys.MD_EXPORT_URI].isNullOrBlank()),
+            markdownExportUri = p[Keys.MD_EXPORT_URI] ?: "",
+            markdownAutoExportEnabled = p[Keys.MD_AUTO_EXPORT_ENABLED] ?: false,
+            markdownAutoExportTimeMinutes = (p[Keys.MD_AUTO_EXPORT_TIME_MIN] ?: (22 * 60)).coerceIn(0, 1439),
+            markdownIncludeFrontmatter = p[Keys.MD_INCLUDE_FRONTMATTER] ?: true,
+            markdownIncludeAudioLinks = p[Keys.MD_INCLUDE_AUDIO_LINKS] ?: true,
+            markdownManifestJson = p[Keys.MD_MANIFEST_JSON] ?: "{}",
+            lastMarkdownExportMillis = (p[Keys.MD_LAST_EXPORT_MS] ?: 0L).coerceAtLeast(0L),
+            bossFightEnabled = p[Keys.BOSS_FIGHT_ENABLED] ?: false,
+            bossShowOnHome = p[Keys.BOSS_SHOW_ON_HOME] ?: false,
+            bossDifficulty = p[Keys.BOSS_DIFFICULTY]?.takeIf { it.isNotBlank() } ?: "STANDARD",
+            bossWeeklyStateJson = p[Keys.BOSS_WEEKLY_STATE_JSON] ?: "",
+            bossCollectionJson = p[Keys.BOSS_COLLECTION_JSON] ?: "[]",
+            bossPersonalBestDamage = (p[Keys.BOSS_PERSONAL_BEST_DMG] ?: 0).coerceAtLeast(0),
+            bossDefeatedCount = (p[Keys.BOSS_DEFEATED_COUNT] ?: 0).coerceAtLeast(0),
+            streakFreezeEnabled = p[Keys.FREEZE_ENABLED] ?: true,
+            autoStreakFreezeEnabled = p[Keys.FREEZE_AUTO_ENABLED] ?: true,
+            streakFreezeTokens = (p[Keys.FREEZE_TOKENS] ?: 0).coerceIn(0, 10),
+            streakFreezeMaxTokens = (p[Keys.FREEZE_MAX_TOKENS] ?: 3).coerceIn(1, 10),
+            streakFreezeEarnIntervalDays = (p[Keys.FREEZE_EARN_INTERVAL] ?: 7).coerceIn(3, 30),
+            streakFreezeRecoveryWindowHours = (p[Keys.FREEZE_RECOVERY_HOURS] ?: 48).coerceIn(12, 168),
+            streakFreezeEarnedMilestones = (p[Keys.FREEZE_EARNED_MILESTONES] ?: 0).coerceAtLeast(0),
+            streakProtectionHistoryJson = p[Keys.FREEZE_HISTORY_JSON] ?: "[]",
+            variableRewardsEnabled = p[Keys.VAR_REWARD_ENABLED] ?: false,
+            variableRewardDailyXpCap = (p[Keys.VAR_REWARD_DAILY_CAP] ?: 50).coerceIn(10, 500),
+            variableRewardAnimationsEnabled = p[Keys.VAR_REWARD_ANIM] ?: true,
+            variableRewardSoundEnabled = p[Keys.VAR_REWARD_SOUND] ?: true,
+            variableRewardUnlockedAchievements = parseStringSet(p[Keys.VAR_REWARD_ACHIEVEMENTS]),
+            variableRewardUnlockedCosmetics = parseStringSet(p[Keys.VAR_REWARD_COSMETICS]),
+            variableRewardTotalBonusXp = (p[Keys.VAR_REWARD_TOTAL_XP] ?: 0).coerceAtLeast(0),
+            commitmentsGlobalEnabled = p[Keys.COMMITMENTS_GLOBAL_ENABLED] ?: true,
+            commitmentReminderEnabled = p[Keys.COMMITMENT_REMINDER_ENABLED] ?: true,
+            launcherIconKey = p[Keys.LAUNCHER_ICON_KEY]?.takeIf { it.isNotBlank() } ?: "ORIGINAL",
             cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
             cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
             lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L,
-            lastLocalBackupAtMillis = p[Keys.LAST_LOCAL_BACKUP_MS] ?: 0L
+            lastLocalBackupAtMillis = p[Keys.LAST_LOCAL_BACKUP_MS] ?: 0L,
+            onboardingLastStep = (p[Keys.ONBOARDING_LAST_STEP] ?: 0).coerceIn(0, 5),
+            onboardingPersonaIds = parseStringSet(p[Keys.ONBOARDING_PERSONA_IDS]),
+            dismissedFeatureDiscoveryIds = parseStringSet(p[Keys.DISMISSED_FEATURE_DISCOVERY_IDS]),
+            lastFeedbackPromptMilestoneCount = (p[Keys.LAST_FEEDBACK_MILESTONE_COUNT] ?: 0).coerceAtLeast(0),
+            feedbackPromptDismissed = p[Keys.FEEDBACK_PROMPT_DISMISSED] ?: false
         )
     }
 
@@ -812,7 +934,7 @@ class PreferencesRepository(private val context: Context) {
             hiddenHomeSections = emptySet(),
             enabledQuickActions = AppSettings().enabledQuickActions,
             backgroundIllustrationEnabled = true,
-            cardDensity = CardDensity.COMPACT
+            cardDensity = CardDensity.COMFORTABLE
         )
     }
 
@@ -999,10 +1121,50 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.MISSED_QUIET_REMINDERS_JSON] = s.missedQuietRemindersJson
         p[Keys.DAILY_QUOTE_REFRESH_OFFSET] = s.dailyQuoteRefreshOffset.coerceAtLeast(0)
         p[Keys.DAILY_QUOTE_REFRESH_DATE] = s.dailyQuoteRefreshDateIso
+        p[Keys.VOICE_INCLUDE_IN_BACKUP] = s.voiceJournalIncludeInBackup
+        p[Keys.VOICE_ENCRYPT_FILES] = s.voiceJournalEncryptFiles
+        p[Keys.MD_EXPORT_ENABLED] = s.markdownExportEnabled && s.markdownExportUri.isNotBlank()
+        p[Keys.MD_EXPORT_URI] = s.markdownExportUri
+        p[Keys.MD_AUTO_EXPORT_ENABLED] = s.markdownAutoExportEnabled
+        p[Keys.MD_AUTO_EXPORT_TIME_MIN] = s.markdownAutoExportTimeMinutes.coerceIn(0, 1439)
+        p[Keys.MD_INCLUDE_FRONTMATTER] = s.markdownIncludeFrontmatter
+        p[Keys.MD_INCLUDE_AUDIO_LINKS] = s.markdownIncludeAudioLinks
+        p[Keys.MD_MANIFEST_JSON] = s.markdownManifestJson
+        p[Keys.MD_LAST_EXPORT_MS] = s.lastMarkdownExportMillis.coerceAtLeast(0L)
+        p[Keys.BOSS_FIGHT_ENABLED] = s.bossFightEnabled
+        p[Keys.BOSS_SHOW_ON_HOME] = s.bossShowOnHome
+        p[Keys.BOSS_DIFFICULTY] = s.bossDifficulty.ifBlank { "STANDARD" }
+        p[Keys.BOSS_WEEKLY_STATE_JSON] = s.bossWeeklyStateJson
+        p[Keys.BOSS_COLLECTION_JSON] = s.bossCollectionJson
+        p[Keys.BOSS_PERSONAL_BEST_DMG] = s.bossPersonalBestDamage.coerceAtLeast(0)
+        p[Keys.BOSS_DEFEATED_COUNT] = s.bossDefeatedCount.coerceAtLeast(0)
+        p[Keys.FREEZE_ENABLED] = s.streakFreezeEnabled
+        p[Keys.FREEZE_AUTO_ENABLED] = s.autoStreakFreezeEnabled
+        p[Keys.FREEZE_TOKENS] = s.streakFreezeTokens.coerceIn(0, s.streakFreezeMaxTokens.coerceIn(1, 10))
+        p[Keys.FREEZE_MAX_TOKENS] = s.streakFreezeMaxTokens.coerceIn(1, 10)
+        p[Keys.FREEZE_EARN_INTERVAL] = s.streakFreezeEarnIntervalDays.coerceIn(3, 30)
+        p[Keys.FREEZE_RECOVERY_HOURS] = s.streakFreezeRecoveryWindowHours.coerceIn(12, 168)
+        p[Keys.FREEZE_EARNED_MILESTONES] = s.streakFreezeEarnedMilestones.coerceAtLeast(0)
+        p[Keys.FREEZE_HISTORY_JSON] = s.streakProtectionHistoryJson
+        p[Keys.VAR_REWARD_ENABLED] = s.variableRewardsEnabled
+        p[Keys.VAR_REWARD_DAILY_CAP] = s.variableRewardDailyXpCap.coerceIn(10, 500)
+        p[Keys.VAR_REWARD_ANIM] = s.variableRewardAnimationsEnabled
+        p[Keys.VAR_REWARD_SOUND] = s.variableRewardSoundEnabled
+        p[Keys.VAR_REWARD_ACHIEVEMENTS] = s.variableRewardUnlockedAchievements.sorted().joinToString(",")
+        p[Keys.VAR_REWARD_COSMETICS] = s.variableRewardUnlockedCosmetics.sorted().joinToString(",")
+        p[Keys.VAR_REWARD_TOTAL_XP] = s.variableRewardTotalBonusXp.coerceAtLeast(0)
+        p[Keys.COMMITMENTS_GLOBAL_ENABLED] = s.commitmentsGlobalEnabled
+        p[Keys.COMMITMENT_REMINDER_ENABLED] = s.commitmentReminderEnabled
+        p[Keys.LAUNCHER_ICON_KEY] = s.launcherIconKey.ifBlank { "ORIGINAL" }
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri
         p[Keys.LAST_CLOUD_SYNC_MS] = s.lastCloudSyncAtMillis
         p[Keys.LAST_LOCAL_BACKUP_MS] = s.lastLocalBackupAtMillis
+        p[Keys.ONBOARDING_LAST_STEP] = s.onboardingLastStep.coerceIn(0, 5)
+        p[Keys.ONBOARDING_PERSONA_IDS] = s.onboardingPersonaIds.sorted().joinToString(",")
+        p[Keys.DISMISSED_FEATURE_DISCOVERY_IDS] = s.dismissedFeatureDiscoveryIds.sorted().joinToString(",")
+        p[Keys.LAST_FEEDBACK_MILESTONE_COUNT] = s.lastFeedbackPromptMilestoneCount.coerceAtLeast(0)
+        p[Keys.FEEDBACK_PROMPT_DISMISSED] = s.feedbackPromptDismissed
     }
 
     suspend fun recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) {
@@ -1222,7 +1384,7 @@ fun AppSettings.withResetAppearance(): AppSettings = copy(
     accentPalette = AccentPalette.CRIMSON,
     editionAccentIds = emptyMap(),
     editionVibrancies = emptyMap(),
-    cardDensity = CardDensity.COMPACT,
+    cardDensity = CardDensity.COMFORTABLE,
     liteMode = false,
     glassEffectsEnabled = true,
     glassIntensity = 0.85f,

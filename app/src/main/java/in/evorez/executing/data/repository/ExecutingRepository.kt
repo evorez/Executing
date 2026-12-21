@@ -1,11 +1,13 @@
 package `in`.evorez.executing.data.repository
 
 import androidx.room.withTransaction
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.data.db.GuidedProgramEnrollmentEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.InboxItemEntity
@@ -14,6 +16,7 @@ import `in`.evorez.executing.data.db.MilestoneEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
+import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
 import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
 import `in`.evorez.executing.data.db.RoutineHabitCrossRef
@@ -23,6 +26,7 @@ import `in`.evorez.executing.data.db.TimetableBatchEntity
 import `in`.evorez.executing.data.db.TimetableEntryEntity
 import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.templates.TemplateHabitItem
@@ -160,6 +164,10 @@ class ExecutingRepository(
     private val rewardDao = db.rewardDao()
     private val inboxDao = db.inboxDao()
     private val timetableDao = db.timetableDao()
+    private val voiceJournalDao = db.voiceJournalDao()
+    private val commitmentChallengeDao = db.commitmentChallengeDao()
+    private val guidedProgramDao = db.guidedProgramDao()
+    private val rewardLedgerDao = db.rewardLedgerDao()
     private val rewardTransactionMutex = Mutex()
 
     // --- Habits ---
@@ -294,7 +302,7 @@ class ExecutingRepository(
             return habitDao.insert(habit)
         }
         return db.withTransaction {
-            val newId = habitDao.insert(habit.copy(notes = "", description = ""))
+            val newId = habitDao.insert(habit.copy(notes = "", description = "", commitmentText = ""))
             habitDao.update(fieldProtector.protectHabit(habit.copy(id = newId)))
             newId
         }
@@ -2632,4 +2640,107 @@ class ExecutingRepository(
             }
         }
     }
+
+    // --- Voice Journal Attachments ---
+    fun observeAllVoiceAttachments(): Flow<List<VoiceJournalAttachmentEntity>> =
+        voiceJournalDao.observeAllAttachments()
+            .map { list -> list.map(fieldProtector::unprotectVoiceAttachment) }
+            .flowOn(Dispatchers.Default)
+
+    suspend fun getVoiceAttachmentsForJournal(journalEntryId: Long): List<VoiceJournalAttachmentEntity> =
+        voiceJournalDao.getForEntry(journalEntryId)
+            .map(fieldProtector::unprotectVoiceAttachment)
+
+    suspend fun getAllVoiceAttachments(): List<VoiceJournalAttachmentEntity> =
+        voiceJournalDao.getAllAttachments()
+            .map(fieldProtector::unprotectVoiceAttachment)
+
+    suspend fun addVoiceAttachment(attachment: VoiceJournalAttachmentEntity): Long {
+        return if (!fieldProtector.isEncryptionEnabled) {
+            voiceJournalDao.upsert(attachment)
+        } else {
+            db.withTransaction {
+                val newId = voiceJournalDao.upsert(attachment.copy(title = ""))
+                voiceJournalDao.update(fieldProtector.protectVoiceAttachment(attachment.copy(id = newId)))
+                newId
+            }
+        }
+    }
+
+    suspend fun updateVoiceAttachment(attachment: VoiceJournalAttachmentEntity) {
+        val existingRaw = voiceJournalDao.getAttachment(attachment.id)
+        voiceJournalDao.update(fieldProtector.protectVoiceAttachment(attachment, existingRaw = existingRaw))
+    }
+
+    suspend fun deleteVoiceAttachment(id: Long) = voiceJournalDao.deleteById(id)
+
+    // --- Commitment Challenges ---
+    fun observeAllCommitments(): Flow<List<CommitmentChallengeEntity>> =
+        commitmentChallengeDao.observeAllChallenges()
+            .map { list -> list.map(fieldProtector::unprotectCommitmentChallenge) }
+            .flowOn(Dispatchers.Default)
+
+    suspend fun getAllCommitments(): List<CommitmentChallengeEntity> =
+        commitmentChallengeDao.getAllChallenges()
+            .map(fieldProtector::unprotectCommitmentChallenge)
+
+    suspend fun saveCommitment(challenge: CommitmentChallengeEntity): Long {
+        return if (challenge.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                commitmentChallengeDao.upsert(challenge)
+            } else {
+                db.withTransaction {
+                    val newId = commitmentChallengeDao.upsert(challenge.copy(commitmentText = ""))
+                    commitmentChallengeDao.update(fieldProtector.protectCommitmentChallenge(challenge.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = commitmentChallengeDao.getChallenge(challenge.id)
+            commitmentChallengeDao.update(fieldProtector.protectCommitmentChallenge(challenge, existingRaw = existingRaw))
+            challenge.id
+        }
+    }
+
+    suspend fun insertNewCommitments(challenges: List<CommitmentChallengeEntity>) {
+        if (challenges.isEmpty()) return
+        db.withTransaction {
+            challenges.forEach { c ->
+                val existing = commitmentChallengeDao.getForHabitAndDate(c.habitId, c.missedDateIso)
+                if (existing == null) {
+                    if (!fieldProtector.isEncryptionEnabled) {
+                        commitmentChallengeDao.insertIgnore(c)
+                    } else {
+                        val newId = commitmentChallengeDao.insertIgnore(c.copy(commitmentText = ""))
+                        if (newId > 0L) {
+                            commitmentChallengeDao.update(fieldProtector.protectCommitmentChallenge(c.copy(id = newId)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- Guided Programs ---
+    fun observeAllProgramEnrollments(): Flow<List<GuidedProgramEnrollmentEntity>> =
+        guidedProgramDao.observeAllEnrollments()
+
+    suspend fun upsertProgramEnrollment(enrollment: GuidedProgramEnrollmentEntity): Long =
+        guidedProgramDao.upsert(enrollment)
+
+    // --- Variable Reward Ledger ---
+    fun observeAllRewardLedgerEntries(): Flow<List<RewardLedgerEntryEntity>> =
+        rewardLedgerDao.observeAllEntries()
+
+    suspend fun getAllRewardLedgerEntries(): List<RewardLedgerEntryEntity> =
+        rewardLedgerDao.getAllEntries()
+
+    suspend fun insertRewardLedgerEntry(entry: RewardLedgerEntryEntity): Long =
+        rewardLedgerDao.insertIgnore(entry)
+
+    suspend fun upsertRewardLedgerEntry(entry: RewardLedgerEntryEntity) =
+        rewardLedgerDao.upsert(entry)
+
+    suspend fun revokeRewardLedgerByKey(ledgerKey: String) =
+        rewardLedgerDao.setRevoked(ledgerKey, true, clock.nowMillis())
 }

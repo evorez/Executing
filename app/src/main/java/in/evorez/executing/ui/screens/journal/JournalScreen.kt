@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,6 +30,8 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.IosShare
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,9 +58,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.db.JournalEntryEntity
+import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.domain.model.JournalFontStyle
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.MoodEmojis
+import `in`.evorez.executing.platform.journal.VoiceJournalStorage
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -86,11 +91,18 @@ fun JournalScreen(
     onSaveEntryImmediate: suspend (JournalEntryEntity) -> Long,
     onDeleteEntry: (Long) -> Unit,
     onOpenDebrief: () -> Unit,
-    onUpdateJournalFont: (JournalFontStyle) -> Unit = {}
+    onUpdateJournalFont: (JournalFontStyle) -> Unit = {},
+    voiceAttachments: List<VoiceJournalAttachmentEntity> = emptyList(),
+    onSaveVoiceAttachment: suspend (journalEntryId: Long, dateIso: String, tempFile: java.io.File, durationMs: Long, title: String) -> Long = { _, _, _, _, _ -> -1L },
+    onRenameVoiceAttachment: (Long, String) -> Unit = { _, _ -> },
+    onDeleteVoiceAttachment: (VoiceJournalAttachmentEntity) -> Unit = {},
+    onUndoDeleteVoiceAttachment: (VoiceJournalAttachmentEntity) -> Unit = {},
+    onOpenMarkdownExport: ((Long?) -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
     val reducedMotion = ExecutingTheme.reduceMotion
+    val context = androidx.compose.ui.platform.LocalContext.current
     val bottomClearance = LocalExecutingBottomClearance.current
     val journalFontFamily = remember(settings.journalFont, settings.fontChoice) {
         ExecutingFonts.resolveJournal(settings.journalFont, settings.fontChoice)
@@ -105,15 +117,37 @@ fun JournalScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedDateFilter by remember { mutableStateOf<String?>(null) }
 
+    val voiceByEntryId = remember(voiceAttachments) {
+        voiceAttachments.groupBy { it.journalEntryId }
+    }
+    val totalVoiceStorage = remember(voiceAttachments) {
+        VoiceJournalStorage.calculateStorageUsage(context, voiceAttachments)
+    }
+
     if (editingEntry != null) {
+        val editing = editingEntry!!
         JournalEditorView(
-            initial = editingEntry!!,
+            initial = editing,
             todayIso = todayIso,
             yesterdayIso = yesterdayIso,
             journalFont = settings.journalFont,
             onSelectJournalFont = onUpdateJournalFont,
             onSaveImmediate = onSaveEntryImmediate,
-            onClose = { editingEntry = null }
+            onClose = { editingEntry = null },
+            attachmentsForEntry = { eid -> if (eid > 0L) voiceByEntryId[eid].orEmpty() else emptyList() },
+            totalVoiceStorageText = if (totalVoiceStorage.recordingCount > 0) {
+                "${totalVoiceStorage.recordingCount} total · ${totalVoiceStorage.formattedSize}"
+            } else {
+                ""
+            },
+            encryptAudioFiles = settings.voiceJournalEncryptFiles,
+            onSaveVoiceAttachment = { eid, dIso, file, dur, t ->
+                onSaveVoiceAttachment(eid, dIso, file, dur, t)
+            },
+            onRenameVoiceAttachment = onRenameVoiceAttachment,
+            onDeleteVoiceAttachment = onDeleteVoiceAttachment,
+            onUndoDeleteVoiceAttachment = onUndoDeleteVoiceAttachment,
+            onExportEntryMarkdown = onOpenMarkdownExport
         )
         return
     }
@@ -158,6 +192,18 @@ fun JournalScreen(
             subtitle = "Private local notebook",
             onBack = onBack,
             actions = {
+                if (onOpenMarkdownExport != null) {
+                    IconButton(
+                        onClick = { onOpenMarkdownExport(null) },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.IosShare,
+                            contentDescription = "Export Markdown",
+                            tint = colors.textPrimary
+                        )
+                    }
+                }
                 TextButton(onClick = onOpenDebrief) {
                     Text("Debrief", color = colors.textPrimary)
                 }
@@ -343,10 +389,11 @@ fun JournalScreen(
             }
         }
 
+        val densityTokens = ExecutingTheme.density
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 8.dp, bottom = bottomClearance),
+            verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
         ) {
             if (filtered.isEmpty()) {
                 item {
@@ -410,13 +457,35 @@ fun JournalScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                         }
-                        Text(
-                            text = entry.content,
-                            style = MaterialTheme.typography.bodyLarge.copy(fontFamily = journalFontFamily),
-                            color = colors.textSecondary,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        if (entry.content.isNotBlank()) {
+                            Text(
+                                text = entry.content,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontFamily = journalFontFamily),
+                                color = colors.textSecondary,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        val entryVoices = voiceByEntryId[entry.id].orEmpty()
+                        if (entryVoices.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Mic,
+                                    contentDescription = null,
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "${entryVoices.size} voice note${if (entryVoices.size == 1) "" else "s"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accent
+                                )
+                            }
+                        }
                         if (entry.tagsCsv.isNotBlank()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
@@ -440,7 +509,15 @@ private fun JournalEditorView(
     journalFont: JournalFontStyle,
     onSelectJournalFont: (JournalFontStyle) -> Unit,
     onSaveImmediate: suspend (JournalEntryEntity) -> Long,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    attachmentsForEntry: (Long) -> List<VoiceJournalAttachmentEntity> = { emptyList() },
+    totalVoiceStorageText: String = "",
+    encryptAudioFiles: Boolean = true,
+    onSaveVoiceAttachment: suspend (journalEntryId: Long, dateIso: String, tempFile: java.io.File, durationMs: Long, title: String) -> Long = { _, _, _, _, _ -> -1L },
+    onRenameVoiceAttachment: (Long, String) -> Unit = { _, _ -> },
+    onDeleteVoiceAttachment: (VoiceJournalAttachmentEntity) -> Unit = {},
+    onUndoDeleteVoiceAttachment: (VoiceJournalAttachmentEntity) -> Unit = {},
+    onExportEntryMarkdown: ((Long?) -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
@@ -452,6 +529,7 @@ private fun JournalEditorView(
     var tags by remember { mutableStateOf(initial.tagsCsv) }
     var moodLevel by remember { mutableStateOf(initial.moodLevel) }
     var isPreviewMode by rememberSaveable(initial.id) { mutableStateOf(false) }
+    var showEditorOptions by rememberSaveable { mutableStateOf(false) }
     var saveStatus by remember { mutableStateOf("Saved locally") }
 
     // Reliable debounced autosave (never silently discards user input)
@@ -513,6 +591,18 @@ private fun JournalEditorView(
             subtitle = "${formatFriendlyDateIso(dateIso)} · $saveStatus",
             onBack = onClose,
             actions = {
+                if (onExportEntryMarkdown != null && entryId > 0L) {
+                    IconButton(
+                        onClick = { onExportEntryMarkdown(entryId) },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.IosShare,
+                            contentDescription = "Export entry as Markdown",
+                            tint = colors.textPrimary
+                        )
+                    }
+                }
                 TextButton(onClick = { isPreviewMode = !isPreviewMode }) {
                     Icon(
                         imageVector = if (isPreviewMode) Icons.Outlined.Edit else Icons.Outlined.Visibility,
@@ -530,55 +620,79 @@ private fun JournalEditorView(
             }
         )
 
-        if (dateIso == todayIso || dateIso == yesterdayIso) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Date", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                ExecutingPillChip(
-                    label = "Yesterday",
-                    selected = dateIso == yesterdayIso,
-                    onClick = { dateIso = yesterdayIso }
-                )
-                ExecutingPillChip(
-                    label = "Today",
-                    selected = dateIso == todayIso,
-                    onClick = { dateIso = todayIso }
-                )
-            }
-        }
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            JournalStyle.entries.forEach { st ->
-                ExecutingPillChip(st.displayName, style == st, { style = st })
-            }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Font", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-            JournalFontStyle.entries.forEach { fontStyle ->
-                ExecutingPillChip(
-                    label = fontStyle.label,
-                    selected = journalFont == fontStyle,
-                    onClick = { onSelectJournalFont(fontStyle) }
-                )
+            ExecutingPillChip(
+                label = if (showEditorOptions) "${style.displayName} · ${journalFont.label} ▲" else "${style.displayName} · ${journalFont.label} ▾",
+                selected = showEditorOptions,
+                onClick = { showEditorOptions = !showEditorOptions }
+            )
+            Text(
+                text = if (showEditorOptions) "Tap to focus" else "Formatting",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary,
+                modifier = Modifier.clickable { showEditorOptions = !showEditorOptions }
+            )
+        }
+
+        AnimatedVisibility(visible = showEditorOptions) {
+            Column {
+                if (dateIso == todayIso || dateIso == yesterdayIso) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Date", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        ExecutingPillChip(
+                            label = "Yesterday",
+                            selected = dateIso == yesterdayIso,
+                            onClick = { dateIso = yesterdayIso }
+                        )
+                        ExecutingPillChip(
+                            label = "Today",
+                            selected = dateIso == todayIso,
+                            onClick = { dateIso = todayIso }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    JournalStyle.entries.forEach { st ->
+                        ExecutingPillChip(st.displayName, style == st, { style = st })
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Font", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    JournalFontStyle.entries.forEach { fontStyle ->
+                        ExecutingPillChip(
+                            label = fontStyle.label,
+                            selected = journalFont == fontStyle,
+                            onClick = { onSelectJournalFont(fontStyle) }
+                        )
+                    }
+                }
             }
         }
 
@@ -743,6 +857,38 @@ private fun JournalEditorView(
                     )
                 }
             }
+
+            VoiceJournalEditorSection(
+                attachments = attachmentsForEntry(entryId),
+                totalVoiceStorageText = totalVoiceStorageText,
+                encryptAudioFiles = encryptAudioFiles,
+                onEnsureEntrySaved = {
+                    if (entryId > 0L) {
+                        entryId
+                    } else {
+                        val savedId = onSaveImmediate(
+                            initial.copy(
+                                id = entryId,
+                                dateIso = dateIso,
+                                title = title.trim().ifBlank { "Voice Note" },
+                                content = content,
+                                style = style,
+                                tagsCsv = tags.trim(),
+                                moodLevel = moodLevel,
+                                promptUsed = style.defaultPrompt
+                            )
+                        )
+                        entryId = savedId
+                        savedId
+                    }
+                },
+                onSaveVoiceAttachment = { eid, tempFile, durMs, voiceTitle ->
+                    onSaveVoiceAttachment(eid, dateIso, tempFile, durMs, voiceTitle)
+                },
+                onRenameVoiceAttachment = onRenameVoiceAttachment,
+                onDeleteVoiceAttachment = onDeleteVoiceAttachment,
+                onUndoDeleteVoiceAttachment = onUndoDeleteVoiceAttachment
+            )
 
             OutlinedTextField(
                 value = tags,

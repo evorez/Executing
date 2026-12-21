@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -243,13 +244,14 @@ fun TaskIconTile(
     category: String,
     modifier: Modifier = Modifier,
     isCompleted: Boolean = false,
-    size: Dp = 36.dp,
+    size: Dp = Dp.Unspecified,
     habitName: String = "",
     emoji: String = "",
     colorKey: String = "ACCENT",
     customColorHex: Long? = null
 ) {
     val colors = ExecutingTheme.colors
+    val resolvedSize = if (size == Dp.Unspecified) ExecutingTheme.density.iconTileSize else size
     val iconRes = remember(iconKey, category, habitName) { fluentHabitIconRes(iconKey, category, habitName) }
     val semanticTint = remember(colorKey, customColorHex, iconKey, category, habitName, colors.isDark, colors.accent) {
         HabitCustomizationCatalog.resolveHabitColor(
@@ -265,7 +267,7 @@ fun TaskIconTile(
     val shape = RoundedCornerShape(11.dp)
     Box(
         modifier = modifier
-            .size(size)
+            .size(resolvedSize)
             .clip(shape)
             .background(
                 if (isCompleted) semanticTint.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
@@ -541,8 +543,8 @@ fun ExecutingCard(
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
     val resolved = ExecutingTheme.resolved
-    val density = settings.cardDensity
-    val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
+    val densityTokens = ExecutingTheme.density
+    val defaultPad = densityTokens.cardPadding
     val pad = customPadding ?: PaddingValues(defaultPad)
     val isMochiEdition = settings.appEdition == AppEdition.MOCHI
     val cornerDp = if (isMochiEdition) 24.dp else ExecutingRadii.md
@@ -928,26 +930,53 @@ fun ExecutingEmptyState(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
+    val resolved = ExecutingTheme.resolved
     ExecutingCard(modifier = modifier, recessed = true) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 22.dp, horizontal = 12.dp),
+                .widthIn(max = 420.dp)
+                .padding(vertical = 22.dp, horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceElevated),
+                modifier = Modifier.size(72.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.textPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
+                if (!resolved.liteMode) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            color = colors.accent.copy(alpha = 0.08f),
+                            radius = size.minDimension * 0.48f
+                        )
+                        drawCircle(
+                            color = colors.accent.copy(alpha = 0.20f),
+                            radius = size.minDimension * 0.44f,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = 1.2.dp.toPx(),
+                                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                    floatArrayOf(6.dp.toPx(), 5.dp.toPx()),
+                                    0f
+                                )
+                            )
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceElevated)
+                        .border(ExecutingBorders.hairline, colors.border, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
@@ -967,6 +996,7 @@ fun ExecutingEmptyState(
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = onAction,
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.textPrimary,
                         contentColor = colors.background
@@ -989,10 +1019,11 @@ fun SectionHeader(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
+    val vPad = (ExecutingTheme.density.sectionSpacing * 0.4f)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 6.dp),
+            .padding(top = vPad, bottom = vPad),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {

@@ -65,6 +65,11 @@ object ExecutingTheme {
         @Composable
         @ReadOnlyComposable
         get() = ExecutingMotionTokens.tokensFor(LocalMotionPolicy.current)
+
+    val density: ExecutingDensityTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalExecutingDensity.current
 }
 
 /**
@@ -229,6 +234,10 @@ fun ExecutingTheme(
         large = RoundedCornerShape(ExecutingRadii.xl)
     )
 
+    val densityTokens = androidx.compose.runtime.remember(settings.cardDensity) {
+        ExecutingDensityTokens.forDensity(settings.cardDensity)
+    }
+
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides scaledDensity,
         LocalExecutingColors provides colors,
@@ -236,7 +245,8 @@ fun ExecutingTheme(
         LocalResolvedAppearance provides resolved,
         LocalMotionPolicy provides motionPolicy,
         LocalReduceMotion provides effectiveReduceMotion,
-        LocalExecutingHaptics provides hapticsController
+        LocalExecutingHaptics provides hapticsController,
+        LocalExecutingDensity provides densityTokens
     ) {
         MaterialTheme(
             colorScheme = materialScheme,

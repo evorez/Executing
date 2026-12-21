@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FontDownload
@@ -124,6 +125,7 @@ fun AppearanceStudioScreen(
     val bottomClearance = LocalExecutingBottomClearance.current
     val safeInsets = rememberSafeAreaInsets()
     var fullscreenPreviewEditionKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var showPremiumUpgradeSheet by rememberSaveable { mutableStateOf(false) }
 
     val storedVibrancy = remember(settings.appEdition, settings.editionVibrancies, settings.accentIntensity) {
         settings.vibrancyFor(settings.appEdition)
@@ -602,7 +604,36 @@ fun AppearanceStudioScreen(
 
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
 
-                    Column(modifier = Modifier.alpha(if (glassSlidersActive) 1f else 0.45f)) {
+                    var showGlassTuning by rememberSaveable { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 44.dp)
+                            .alpha(if (glassSlidersActive) 1f else 0.45f)
+                            .clickable(enabled = glassSlidersActive) {
+                                haptics.buttonPress()
+                                showGlassTuning = !showGlassTuning
+                            },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Optical Depth Tuning", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text(
+                                text = "Blur ${(blurDraft * 100).roundToInt()}% · Opacity ${(transparencyDraft * 100).roundToInt()}%",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Text(
+                            text = if (showGlassTuning) "Hide" else "Tune",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.accent
+                        )
+                    }
+
+                    AnimatedVisibility(visible = showGlassTuning) {
+                        Column(modifier = Modifier.padding(top = 8.dp).alpha(if (glassSlidersActive) 1f else 0.45f)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text("Blur Intensity", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             Text(
@@ -812,6 +843,7 @@ fun AppearanceStudioScreen(
                             valueRange = 0f..1f,
                             modifier = Modifier.height(34.dp)
                         )
+                        }
                     }
 
                     ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
@@ -1340,6 +1372,20 @@ fun AppearanceStudioScreen(
                 }
             }
 
+            item(key = "layout_density_card") {
+                LayoutDensityStudioCard(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings
+                )
+            }
+
+            item(key = "launcher_icon_card") {
+                LauncherIconStudioCard(
+                    settings = settings,
+                    onUpdateSettings = onUpdateSettings
+                )
+            }
+
             item(key = "typography_link") {
                 ExecutingCard(
                     onClick = {
@@ -1379,7 +1425,58 @@ fun AppearanceStudioScreen(
                     }
                 }
             }
+
+            item(key = "premium_membership_link") {
+                ExecutingCard(
+                    onClick = {
+                        haptics.buttonPress()
+                        showPremiumUpgradeSheet = true
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AutoAwesome,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Column {
+                                Text("Executing Premium", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(
+                                    text = "Compare all 6 crafted editions & upcoming options",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Explore Executing Premium",
+                            tint = colors.textTertiary
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    if (showPremiumUpgradeSheet) {
+        `in`.evorez.executing.ui.components.premium.PremiumUpgradeSheet(
+            title = "Executing Premium",
+            subtitle = "Unlock all 6 crafted Editions, custom themes, and expanded tools when billing opens.",
+            highlightedEdition = activeEdition,
+            contextBadge = "APPEARANCE PREVIEW",
+            onDismiss = { showPremiumUpgradeSheet = false },
+            onOpenPremiumPlans = onOpenPremiumPlans
+        )
     }
 
     fullscreenPreviewEditionKey?.let { key ->

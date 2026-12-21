@@ -81,6 +81,8 @@ import `in`.evorez.executing.platform.notifications.NotificationChannels
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.permissions.VisualPermissionKind
+import `in`.evorez.executing.ui.components.permissions.VisualPermissionPrimerSheet
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.util.UUID
@@ -110,6 +112,7 @@ fun FocusOnboardingSheet(
     val caps = remember(refreshTick, settings.focusShortFormGuardEnabled, settings.focusProtectionEnabled, settings.focusAccessibilityGuardEnabled) {
         FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled, settings)
     }
+    var pendingPrimerKind by remember { mutableStateOf<VisualPermissionKind?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -148,8 +151,12 @@ fun FocusOnboardingSheet(
                 granted = caps.hasUsageStatsPermission,
                 actionLabel = if (caps.hasUsageStatsPermission) "Granted" else "Open Usage Access",
                 onAction = {
-                    FocusCapabilities.openUsageAccessSettings(context)
-                    refreshTick++
+                    if (caps.hasUsageStatsPermission) {
+                        FocusCapabilities.openUsageAccessSettings(context)
+                        refreshTick++
+                    } else {
+                        pendingPrimerKind = VisualPermissionKind.USAGE_ACCESS
+                    }
                 }
             )
 
@@ -169,8 +176,12 @@ fun FocusOnboardingSheet(
                 },
                 enabled = caps.supportsAccessibility,
                 onAction = {
-                    FocusCapabilities.openAccessibilitySettings(context)
-                    refreshTick++
+                    if (caps.isAccessibilityServiceEnabled) {
+                        FocusCapabilities.openAccessibilitySettings(context)
+                        refreshTick++
+                    } else {
+                        pendingPrimerKind = VisualPermissionKind.ACCESSIBILITY_GUARD
+                    }
                 }
             )
 
@@ -181,14 +192,18 @@ fun FocusOnboardingSheet(
                 granted = caps.hasNotificationPermission,
                 actionLabel = if (caps.hasNotificationPermission) "Granted" else "Notification Settings",
                 onAction = {
-                    runCatching {
-                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (caps.hasNotificationPermission) {
+                        runCatching {
+                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
                         }
-                        context.startActivity(intent)
+                        refreshTick++
+                    } else {
+                        pendingPrimerKind = VisualPermissionKind.NOTIFICATIONS
                     }
-                    refreshTick++
                 }
             )
 
@@ -233,6 +248,31 @@ fun FocusOnboardingSheet(
                 }
             }
         }
+    }
+
+    pendingPrimerKind?.let { kind ->
+        VisualPermissionPrimerSheet(
+            kind = kind,
+            onConfirmContinue = {
+                pendingPrimerKind = null
+                when (kind) {
+                    VisualPermissionKind.USAGE_ACCESS -> FocusCapabilities.openUsageAccessSettings(context)
+                    VisualPermissionKind.ACCESSIBILITY_GUARD -> FocusCapabilities.openAccessibilitySettings(context)
+                    VisualPermissionKind.NOTIFICATIONS -> {
+                        runCatching {
+                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            context.startActivity(intent)
+                        }
+                    }
+                    else -> Unit
+                }
+                refreshTick++
+            },
+            onDecline = { pendingPrimerKind = null }
+        )
     }
 }
 

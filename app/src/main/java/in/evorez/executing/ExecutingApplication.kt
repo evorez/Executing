@@ -7,6 +7,9 @@ import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.security.SelectiveEncryptionMigrationCoordinator
+import `in`.evorez.executing.platform.display.LauncherIconManager
+import `in`.evorez.executing.platform.export.MarkdownExportWorker
+import `in`.evorez.executing.platform.journal.VoiceJournalStorage
 import `in`.evorez.executing.platform.notifications.NotificationChannels
 import `in`.evorez.executing.platform.security.SelectiveEncryptionConfig
 import `in`.evorez.executing.widget.LauncherWidgetVisualRenderer
@@ -57,6 +60,13 @@ class ExecutingApplication : Application() {
                 }
             }
             WidgetRefreshScheduler.scheduleNextMidnightRefresh(applicationContext)
+            runCatching {
+                val snap = preferences.getSnapshot()
+                LauncherIconManager.reconcileOnStartup(applicationContext, snap.launcherIconKey, snap.appEdition)
+                MarkdownExportWorker.syncSchedule(applicationContext, snap)
+                val referencedVoice = database.voiceJournalDao().getAllAttachments().map { it.relativePath }.toSet()
+                VoiceJournalStorage.cleanupTempAndOrphans(applicationContext, referencedVoice)
+            }
         }
     }
 

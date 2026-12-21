@@ -1,0 +1,303 @@
+package `in`.evorez.executing.ui.components.permissions
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccessibilityNew
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.ui.theme.EmeraldSuccess
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import `in`.evorez.executing.ui.theme.LocalExecutingHaptics
+
+enum class VisualPermissionKind {
+    NOTIFICATIONS,
+    USAGE_ACCESS,
+    ACCESSIBILITY_GUARD,
+    MICROPHONE,
+    BACKUP_DIRECTORY
+}
+
+/**
+ * Visual-first contextual permission primer shown strictly when a user initiates an action
+ * requiring a system permission. Includes full Google Play prominent disclosure for Accessibility.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun VisualPermissionPrimerSheet(
+    kind: VisualPermissionKind,
+    onConfirmContinue: () -> Unit,
+    onDecline: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
+
+    val spec = when (kind) {
+        VisualPermissionKind.NOTIFICATIONS -> PrimerSpec(
+            icon = Icons.Outlined.Notifications,
+            title = "Habit & Focus Reminders",
+            subtitle = "Get gentle local alerts for scheduled habits and Focus countdown timers.",
+            previewCaption = "Example local reminder",
+            previewTitle = "Morning Hydration · 08:00",
+            previewBody = "Tap to mark done or snooze 15m. Zero cloud push servers.",
+            bullets = listOf(
+                "Scheduled strictly on-device via local alarms",
+                "Optional — all habits and timers still work without it",
+                "Revoke or customize channels anytime in Settings"
+            ),
+            confirmLabel = "Enable Notifications",
+            declineLabel = "Not Now"
+        )
+        VisualPermissionKind.USAGE_ACCESS -> PrimerSpec(
+            icon = Icons.Outlined.Apps,
+            title = "App Usage Insights",
+            subtitle = "Checks local app usage totals so Focus daily limits and reminder prompts stay accurate.",
+            previewCaption = "Local screen-time check",
+            previewTitle = "Daily Limit · 22 / 30 min",
+            previewBody = "Usage stats are read locally on your phone and never leave the device.",
+            bullets = listOf(
+                "Detects time spent in apps you choose to track",
+                "Usage Access alone never locks apps natively",
+                "Works offline with zero analytics or telemetry"
+            ),
+            confirmLabel = "Open Usage Access",
+            declineLabel = "Skip"
+        )
+        VisualPermissionKind.ACCESSIBILITY_GUARD -> PrimerSpec(
+            icon = Icons.Outlined.AccessibilityNew,
+            title = "Accessibility Guard Disclosure",
+            subtitle = "Voluntary focus intervention that pauses distracting apps when you turn on blocking.",
+            previewCaption = "Prominent Disclosure · Explicit Consent",
+            previewTitle = "Mindful Pause Overlay",
+            previewBody = "Shows a pause screen only when you open an app you added to your blocklist.",
+            bullets = listOf(
+                "Reads only the active foreground app package name (and optional Reels/Shorts container ID if enabled)",
+                "NEVER reads messages, passwords, typed keystrokes, or personal screen content",
+                "100% offline — zero data collected or transmitted; turn off anytime in Android Settings"
+            ),
+            confirmLabel = "Continue to Accessibility Settings",
+            declineLabel = "Use Reminder Mode Instead"
+        )
+        VisualPermissionKind.MICROPHONE -> PrimerSpec(
+            icon = Icons.Outlined.Mic,
+            title = "Encrypted Voice Journal",
+            subtitle = "Record short voice reflections stored exclusively inside Executing's encrypted private vault.",
+            previewCaption = "Local encrypted recording",
+            previewTitle = "Voice Note · 00:18",
+            previewBody = "Encrypted with Android Keystore on your device — never uploaded anywhere.",
+            bullets = listOf(
+                "Microphone activates only while you press Record",
+                "Audio files are encrypted at rest inside app storage",
+                "Text & mood journaling work without microphone access"
+            ),
+            confirmLabel = "Allow Microphone",
+            declineLabel = "Not Now"
+        )
+        VisualPermissionKind.BACKUP_DIRECTORY -> PrimerSpec(
+            icon = Icons.Outlined.Backup,
+            title = "Automatic Backup Folder",
+            subtitle = "Choose a folder on your device or synced drive where encrypted backup snapshots are saved.",
+            previewCaption = "Local SAF folder access",
+            previewTitle = "Executing_Backups / auto_snapshot.execbak",
+            previewBody = "Executing only accesses the single folder you pick.",
+            bullets = listOf(
+                "Uses Android Storage Access Framework — no broad file permission needed",
+                "Supports password-encrypted backup archives",
+                "You can disconnect or change folders anytime"
+            ),
+            confirmLabel = "Choose Folder",
+            declineLabel = "Not Now"
+        )
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDecline,
+        containerColor = colors.surfaceElevated
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(colors.accentSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = spec.icon,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = spec.title,
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = spec.subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+
+            // Visual preview mockup of what the permission enables
+            Surface(
+                shape = RoundedCornerShape(ExecutingRadii.lg),
+                color = colors.surfaceRecessed,
+                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lock,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = spec.previewCaption,
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.accent
+                        )
+                    }
+                    Text(
+                        text = spec.previewTitle,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = spec.previewBody,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                spec.bullets.forEach { bullet ->
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = EmeraldSuccess,
+                            modifier = Modifier
+                                .padding(top = 2.dp)
+                                .size(16.dp)
+                        )
+                        Text(
+                            text = bullet,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Button(
+                onClick = {
+                    haptics.buttonPress()
+                    onConfirmContinue()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent
+                )
+            ) {
+                Text(spec.confirmLabel, fontWeight = FontWeight.Bold)
+            }
+
+            OutlinedButton(
+                onClick = {
+                    haptics.buttonPress()
+                    onDecline()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .padding(bottom = 8.dp),
+                shape = RoundedCornerShape(ExecutingRadii.pill)
+            ) {
+                Text(spec.declineLabel)
+            }
+        }
+    }
+}
+
+private data class PrimerSpec(
+    val icon: ImageVector,
+    val title: String,
+    val subtitle: String,
+    val previewCaption: String,
+    val previewTitle: String,
+    val previewBody: String,
+    val bullets: List<String>,
+    val confirmLabel: String,
+    val declineLabel: String
+)

@@ -64,12 +64,12 @@ fun VsPastYouInsightCard(
     allLogs: List<HabitLogEntity>,
     focusSessions: List<FocusSessionEntity>,
     routines: List<RoutineWithHabits>,
+    modifier: Modifier = Modifier,
     tasks: List<TaskEntity> = emptyList(),
     journalEntries: List<JournalEntryEntity> = emptyList(),
     trackerLogs: List<TrackerLogEntity> = emptyList(),
     weights: ExecutionScoreWeights = ExecutionScoreWeights(),
-    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
-    modifier: Modifier = Modifier
+    firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY
 ) {
     val colors = ExecutingTheme.colors
     val today = rememberCurrentLocalDate()

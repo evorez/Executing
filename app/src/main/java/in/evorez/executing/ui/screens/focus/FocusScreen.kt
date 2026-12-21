@@ -102,6 +102,9 @@ import `in`.evorez.executing.domain.model.FocusScheduleRule
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.platform.focus.FocusCapabilities
 import `in`.evorez.executing.platform.focus.FocusUsageSyncWorker
+import `in`.evorez.executing.ui.components.discovery.FeatureDiscoveryId
+import `in`.evorez.executing.ui.components.discovery.FeatureDiscoveryTipCard
+import `in`.evorez.executing.ui.components.discovery.FeatureDiscoveryTourSheet
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
@@ -273,6 +276,7 @@ fun FocusScreen(
     var showCreateSchedule by remember { mutableStateOf(false) }
     var showRecentSessions by rememberSaveable { mutableStateOf(false) }
     var completionSummary by remember { mutableStateOf<FocusCompletionSummary?>(null) }
+    var discoveryTourFeature by remember { mutableStateOf<FeatureDiscoveryId?>(null) }
 
     val profiles = remember(settings.focusProfilesJson) {
         FocusStoreCodec.decodeProfiles(settings.focusProfilesJson)
@@ -597,6 +601,20 @@ fun FocusScreen(
             ) {
                 when (activeSection) {
                     FocusSectionTab.TIMER -> {
+                        if (FeatureDiscoveryId.FOCUS_MODE.storageKey !in settings.dismissedFeatureDiscoveryIds) {
+                            item(key = "focus_feature_discovery_tip") {
+                                FeatureDiscoveryTipCard(
+                                    feature = FeatureDiscoveryId.FOCUS_MODE,
+                                    dismissedIds = settings.dismissedFeatureDiscoveryIds,
+                                    onTryPreview = { discoveryTourFeature = it },
+                                    onDismiss = { feat ->
+                                        onUpdateSettings { s ->
+                                            s.copy(dismissedFeatureDiscoveryIds = s.dismissedFeatureDiscoveryIds + feat.storageKey)
+                                        }
+                                    }
+                                )
+                            }
+                        }
                         if (!settings.focusOnboardingCompleted) {
                             item(key = "focus_onboarding_banner") {
                                 ExecutingCard(onClick = { showOnboardingSheet = true }) {
@@ -1431,6 +1449,13 @@ fun FocusScreen(
             onDismiss = { showOnboardingSheet = false },
             onCompleteOnboarding = { onUpdateSettings { it.copy(focusOnboardingCompleted = true) } },
             onRequestTile = { FocusCapabilities.requestAddQuickSettingsTile(context, effToast) }
+        )
+    }
+
+    discoveryTourFeature?.let { feat ->
+        FeatureDiscoveryTourSheet(
+            initialFeature = feat,
+            onDismiss = { discoveryTourFeature = null }
         )
     }
 

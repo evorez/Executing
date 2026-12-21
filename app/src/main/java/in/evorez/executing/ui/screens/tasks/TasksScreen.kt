@@ -681,13 +681,14 @@ fun TasksScreen(
             }
         }
 
+        val densityTokens = ExecutingTheme.density
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
-            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 4.dp, bottom = bottomClearance),
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(densityTokens.listSpacing)
         ) {
             item(key = "classic_tasks_top_widgets") {
                 Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {

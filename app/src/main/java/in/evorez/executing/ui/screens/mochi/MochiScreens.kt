@@ -304,10 +304,11 @@ fun MochiEditionRoot(
     val phase4Actions = LocalPhase4Actions.current
     val today = rememberCurrentLocalDate()
     val todayIso = remember(today) { today.toString() }
-    val bestStreak = remember(activeHabits, allLogs, today) {
+    val rescuedDates = settings
+    val bestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
         val byHabit = allLogs.groupBy { it.habitId }
         activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today, rescuedDates).currentStreak
         } ?: 0
     }
     val mochiWidgetCtx = MochiWidgetHostContext(
@@ -807,10 +808,11 @@ private fun MochiHabitsTab(
         HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso, today)
     }
 
-    val bestStreak = remember(activeHabits, allLogs, today) {
+    val rescuedDates = ExecutingTheme.settings
+    val bestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
         val byHabit = allLogs.groupBy { it.habitId }
         activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today, rescuedDates).currentStreak
         } ?: 0
     }
     val firstDayOfWeek = ExecutingTheme.settings.resolvedFirstDayOfWeek()
@@ -946,13 +948,14 @@ private fun MochiHabitsTab(
             }
         }
 
+        val densityTokens = ExecutingTheme.density
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = LocalMochiBottomClearance.current),
-            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 2.dp, bottom = LocalMochiBottomClearance.current),
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(densityTokens.listSpacing)
         ) {
             if (showMochiTopWidgets) {
                 item(key = "mochi_home_top_widgets") {
@@ -1426,6 +1429,11 @@ private fun MochiHabitsTab(
             }
         }
         }
+        item(key = "home_personal_growth_strip") {
+            Box(modifier = Modifier.padding(top = if (showTimelineView) 8.dp else 0.dp)) {
+                `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(settings = ExecutingTheme.settings)
+            }
+        }
         item(key = "mochi_daily_quote") {
             `in`.evorez.executing.ui.components.DailyQuoteFooter(
                 modifier = Modifier.padding(top = 4.dp)
@@ -1476,11 +1484,13 @@ private fun MochiHabitRowCard(
         }
     }
 
-    val streak = remember(habit.id, allLogs) {
+    val rescuedDates = appSettings
+    val streak = remember(habit.id, allLogs, rescuedDates) {
         StreakCalculator.calculate(
             habit,
             allLogs.filter { it.habitId == habit.id },
-            LocalDate.now()
+            LocalDate.now(),
+            rescuedDates
         ).currentStreak
     }
 
@@ -2130,16 +2140,17 @@ private fun MochiStatusTab(
     val delta: Int? = if (hasHistory && ratePercent != null && prevSummary.ratePercent != null && prevSummary.scheduledCount >= 4) {
         ratePercent - prevSummary.ratePercent
     } else null
-    val bestStreak = remember(activeHabits, allLogs, today) {
+    val rescuedDates = ExecutingTheme.settings
+    val bestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
         val byHabit = allLogs.groupBy { it.habitId }
         activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today, rescuedDates).currentStreak
         } ?: 0
     }
-    val bestAllTimeStreak = remember(activeHabits, allLogs, today) {
+    val bestAllTimeStreak = remember(activeHabits, allLogs, today, rescuedDates) {
         val byHabit = allLogs.groupBy { it.habitId }
         activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).longestStreak
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today, rescuedDates).longestStreak
         } ?: 0
     }
     var moreInsightsExpanded by rememberSaveable { mutableStateOf(false) }
@@ -2414,7 +2425,7 @@ private fun MochiStatusTab(
 
         items(activeHabits, key = { "mochi_stat_habit_${it.id}" }) { habit ->
             val hLogs = allLogs.filter { it.habitId == habit.id }
-            val hStreak = StreakCalculator.calculate(habit, hLogs, today).currentStreak
+            val hStreak = StreakCalculator.calculate(habit, hLogs, today, rescuedDates).currentStreak
             val hSummary = ExecutionStatsCalculator.summarizeRange(listOf(habit), hLogs, today.minusDays(29), today, today)
             val hasHabitHistory = ExecutionStatsCalculator.hasSufficientHistory(habit, hLogs, today)
             MochiClayCard(
@@ -2574,10 +2585,11 @@ private fun MochiProfileTab(
     val palette = LocalMochiColors.current
     val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
-    val bestStreak = remember(activeHabits, allLogs, today) {
+    val rescuedDates = ExecutingTheme.settings
+    val bestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
         val byHabit = allLogs.groupBy { it.habitId }
         activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today).currentStreak
+            StreakCalculator.calculate(h, byHabit[h.id].orEmpty(), today, rescuedDates).currentStreak
         } ?: 0
     }
     val totalDone = remember(allLogs) {

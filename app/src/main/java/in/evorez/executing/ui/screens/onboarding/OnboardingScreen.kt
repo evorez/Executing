@@ -202,16 +202,37 @@ fun OnboardingScreen(
     val colors = ExecutingTheme.colors
     val reduceMotion = ExecutingTheme.reduceMotion
 
-    // 0 = Page 1 (The Beginning), 1 = Page 2 (Your Priorities), 2 = Page 3 (Make It Yours), 3 = Page 4 (Your First Mission)
+    // 0: Welcome, 1: Demo, 2: Personalization, 3: Style, 4: First Plan, 5: Ready
     var currentPage by rememberSaveable { mutableIntStateOf(0) }
-    var selectedPriorityIds by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var priorityLimitMessage by remember { mutableStateOf<String?>(null) }
+    var restoredInterruptedStep by rememberSaveable { mutableStateOf(false) }
+    var selectedGoalIds by rememberSaveable { mutableStateOf(setOf<String>()) }
+
+    LaunchedEffect(liveSettings?.onboardingLastStep, liveSettings?.onboardingCompleted) {
+        val s = liveSettings ?: return@LaunchedEffect
+        if (!restoredInterruptedStep && !s.onboardingCompleted) {
+            restoredInterruptedStep = true
+            if (s.onboardingLastStep in 1..4) {
+                currentPage = s.onboardingLastStep
+            }
+            if (s.onboardingPersonaIds.isNotEmpty() && selectedGoalIds.isEmpty()) {
+                selectedGoalIds = s.onboardingPersonaIds
+            }
+        }
+    }
+    LaunchedEffect(currentPage) {
+        val s = liveSettings
+        if (s != null && !s.onboardingCompleted && s.onboardingLastStep != currentPage) {
+            viewModel?.updateSettings { cur ->
+                if (!cur.onboardingCompleted) cur.copy(onboardingLastStep = currentPage) else cur
+            }
+        }
+    }
 
     var selectedEdition by rememberSaveable { mutableStateOf(liveSettings?.appEdition ?: AppEdition.CLASSIC) }
     var selectedBase by rememberSaveable { mutableStateOf(currentBase) }
     var selectedAccent by rememberSaveable { mutableStateOf(currentAccent) }
 
-    // Page 4 draft habits & selections preserved across rotation and back navigation
+    // Screen 5 draft habits & selections preserved across rotation and back navigation
     var savedDraftsEncoded by rememberSaveable { mutableStateOf("") }
     val draftHabits = remember {
         mutableStateListOf<OnboardingStarterDraft>().apply {
@@ -229,7 +250,7 @@ fun OnboardingScreen(
         }
     }
 
-    // Page 1 backup restore state
+    // Screen 1 backup restore state
     var backupStatusError by remember { mutableStateOf<String?>(null) }
     var pendingPlainJson by remember { mutableStateOf<String?>(null) }
     var pendingPlainPreview by remember { mutableStateOf<BackupPreview?>(null) }
@@ -239,10 +260,10 @@ fun OnboardingScreen(
     var decryptError by remember { mutableStateOf<String?>(null) }
     var isBackupBusy by remember { mutableStateOf(false) }
 
-    val priorityKey = remember(selectedPriorityIds) { selectedPriorityIds.joinToString(",") }
-    LaunchedEffect(priorityKey) {
-        if (selectedPersonaId == "recommended" && (initializedRecommendationsKey != priorityKey || draftHabits.isEmpty())) {
-            val generated = OnboardingEngine.recommendationsForPriorities(selectedPriorityIds)
+    val personaGoalsKey = remember(selectedGoalIds) { selectedGoalIds.sorted().joinToString(",") }
+    LaunchedEffect(personaGoalsKey) {
+        if (selectedPersonaId == "recommended" && (initializedRecommendationsKey != personaGoalsKey || draftHabits.isEmpty())) {
+            val generated = OnboardingV2Catalog.starterDraftsForSelectedPersonas(selectedGoalIds)
             val customKeep = draftHabits.filter { it.isCustom }
             draftHabits.clear()
             draftHabits.addAll(generated)
@@ -250,7 +271,7 @@ fun OnboardingScreen(
             selectedHabitIds = OnboardingEngine.defaultSelectedIds(generated) +
                 customKeep.map { it.id }
             savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
-            initializedRecommendationsKey = priorityKey
+            initializedRecommendationsKey = personaGoalsKey
         }
     }
 
@@ -332,16 +353,17 @@ fun OnboardingScreen(
             fallback = colors
         )
     }
+    val isStyledStep = currentPage == 4 || currentPage == 5
     val containerBrush = when {
         isPage1 -> Brush.verticalGradient(listOf(ObsidianBg, Color(0xFF0D090D), ObsidianBg))
-        currentPage == 3 -> Brush.verticalGradient(listOf(page4Style.bgTop, page4Style.bgBottom))
+        isStyledStep -> Brush.verticalGradient(listOf(page4Style.bgTop, page4Style.bgBottom))
         else -> Brush.verticalGradient(listOf(colors.background, colors.surfaceRecessed))
     }
 
     val safeInsets = rememberSafeAreaInsets()
     val effectiveDarkBar = when {
         isPage1 -> true
-        currentPage == 3 -> isDarkPreview
+        isStyledStep -> isDarkPreview
         else -> colors.isDark
     }
     ExecutingSystemBarsEffect(
@@ -368,14 +390,14 @@ fun OnboardingScreen(
                     bottom = safeInsets.effectiveBottomWithIme
                 )
         ) {
-            // Top bar: Back (pages 2-4) + Step Progress + Skip
+            // Top bar: Back (steps 2-6) + Step Progress + Skip
             OnboardingTopChrome(
                 currentPage = currentPage,
-                totalPages = OnboardingEngine.TOTAL_PAGES,
+                totalPages = OnboardingV2Catalog.TOTAL_STEPS,
                 onDarkObsidian = isPage1,
-                overridePrimaryInk = if (currentPage == 3) page4Style.inkPrimary else null,
-                overrideMutedInk = if (currentPage == 3) page4Style.inkSecondary else null,
-                overrideAccent = if (currentPage == 3) page4Style.accent else null,
+                overridePrimaryInk = if (isStyledStep) page4Style.inkPrimary else null,
+                overrideMutedInk = if (isStyledStep) page4Style.inkSecondary else null,
+                overrideAccent = if (isStyledStep) page4Style.accent else null,
                 canGoBack = currentPage > 0 && !isSubmitting,
                 onBack = {
                     haptics.buttonPress()
@@ -407,7 +429,7 @@ fun OnboardingScreen(
                     label = "onboardingPage"
                 ) { page ->
                     when (page) {
-                        0 -> OnboardingPage1Beginning(
+                        0 -> OnboardingScreen1WelcomeV2(
                             isBackupBusy = isBackupBusy,
                             backupError = backupStatusError,
                             onDismissError = { backupStatusError = null },
@@ -431,33 +453,42 @@ fun OnboardingScreen(
                             }
                         )
 
-                        1 -> OnboardingPage2Priorities(
-                            selectedPriorityIds = selectedPriorityIds,
-                            limitMessage = priorityLimitMessage,
-                            onTogglePriority = { areaId ->
-                                haptics.buttonPress()
-                                val res = OnboardingEngine.togglePriority(selectedPriorityIds, areaId)
-                                selectedPriorityIds = res.selectedIds
-                                priorityLimitMessage = if (res.limitReached) {
-                                    "You can choose up to 3 priorities. Tap a selected area to swap."
-                                } else {
-                                    null
-                                }
-                            },
+                        1 -> OnboardingScreen2DemoV2(
                             onContinue = {
                                 haptics.buttonPress()
                                 currentPage = 2
-                            },
-                            onSkip = {
-                                if (!isSubmitting) {
-                                    haptics.buttonPress()
-                                    isSubmitting = true
-                                    onSkip()
-                                }
                             }
                         )
 
-                        2 -> OnboardingPage3MakeItYours(
+                        2 -> OnboardingScreen3PersonalizationV2(
+                            selectedGoalIds = selectedGoalIds,
+                            onToggleGoal = { goalId ->
+                                haptics.buttonPress()
+                                val next = if (goalId in selectedGoalIds) {
+                                    selectedGoalIds - goalId
+                                } else {
+                                    selectedGoalIds + goalId
+                                }
+                                selectedGoalIds = next
+                                viewModel?.updateSettings { it.copy(onboardingPersonaIds = next) }
+                            },
+                            onContinue = {
+                                haptics.buttonPress()
+                                selectedPersonaId = "recommended"
+                                currentPage = 3
+                            },
+                            onSkipRecommendations = {
+                                haptics.buttonPress()
+                                selectedGoalIds = emptySet()
+                                selectedPersonaId = "custom"
+                                draftHabits.clear()
+                                selectedHabitIds = emptyList()
+                                savedDraftsEncoded = ""
+                                currentPage = 3
+                            }
+                        )
+
+                        3 -> OnboardingScreen4StyleV2(
                             entitlementState = entitlementState,
                             selectedEdition = selectedEdition,
                             selectedBase = selectedBase,
@@ -465,7 +496,9 @@ fun OnboardingScreen(
                             onSelectEdition = { edition ->
                                 haptics.segmentSwitch()
                                 selectedEdition = edition
-                                viewModel?.updateSettings { it.copy(appEdition = edition) }
+                                if (OnboardingEngine.isEditionUnlocked(edition, entitlementState)) {
+                                    viewModel?.updateSettings { it.copy(appEdition = edition) }
+                                }
                             },
                             onSelectBase = { base ->
                                 haptics.segmentSwitch()
@@ -481,11 +514,11 @@ fun OnboardingScreen(
                             },
                             onContinue = {
                                 haptics.buttonPress()
-                                currentPage = 3
+                                currentPage = 4
                             }
                         )
 
-                        else -> OnboardingPage4FirstMission(
+                        4 -> OnboardingPage4FirstMission(
                             selectedEdition = selectedEdition,
                             selectedBase = selectedBase,
                             editionStyle = page4Style,
@@ -543,6 +576,17 @@ fun OnboardingScreen(
                                     savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
                                 }
                             },
+                            onChangeAppearance = { habitId, iconKey, colorKey ->
+                                haptics.segmentSwitch()
+                                val idx = draftHabits.indexOfFirst { it.id == habitId }
+                                if (idx >= 0) {
+                                    draftHabits[idx] = draftHabits[idx].copy(
+                                        iconKey = iconKey,
+                                        colorKey = colorKey
+                                    )
+                                    savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                                }
+                            },
                             onAddCustomHabit = { customName ->
                                 val trimmed = customName.trim()
                                 if (trimmed.isNotEmpty() && draftHabits.none { it.name.equals(trimmed, ignoreCase = true) }) {
@@ -562,13 +606,25 @@ fun OnboardingScreen(
                                 }
                             },
                             onStartEmpty = {
-                                if (!isSubmitting) {
-                                    haptics.buttonPress()
-                                    isSubmitting = true
-                                    viewModel?.clearOnboardingError()
-                                    onComplete(selectedBase, selectedAccent, "", emptyList(), false)
-                                }
+                                haptics.buttonPress()
+                                selectedHabitIds = emptyList()
+                                currentPage = 5
                             },
+                            onStartExecuting = {
+                                haptics.buttonPress()
+                                currentPage = 5
+                            }
+                        )
+
+                        else -> OnboardingScreen6ReadyV2(
+                            entitlementState = entitlementState,
+                            selectedEdition = selectedEdition,
+                            selectedBase = selectedBase,
+                            selectedAccent = selectedAccent,
+                            chosenHabits = draftHabits.filter { it.id in selectedHabitIds && it.name.trim().isNotEmpty() },
+                            isSubmitting = isSubmitting,
+                            onboardingError = onboardingError,
+                            onDismissError = { viewModel?.clearOnboardingError() },
                             onStartExecuting = {
                                 if (!isSubmitting) {
                                     haptics.buttonPress()
@@ -1644,7 +1700,7 @@ private fun OnboardingEditionCard(
  * Lightweight miniature component preview representing each of the 6 Editions without
  * mounting full Home screen graphs in the pager.
  */
-private data class OnboardingEditionSurfaceStyle(
+internal data class OnboardingEditionSurfaceStyle(
     val bgTop: Color,
     val bgBottom: Color,
     val cardBg: Color,
@@ -1659,7 +1715,7 @@ private data class OnboardingEditionSurfaceStyle(
     val headerFont: FontFamily
 )
 
-private fun onboardingEditionSurfaceStyle(
+internal fun onboardingEditionSurfaceStyle(
     edition: AppEdition,
     isDark: Boolean,
     accentColor: Color,
@@ -1786,6 +1842,7 @@ private fun OnboardingPage4FirstMission(
     onRenameHabit: (String, String) -> Unit,
     onAdjustTarget: (String, Int) -> Unit,
     onChangeSchedule: (String, `in`.evorez.executing.domain.model.ScheduleType, Int, Int) -> Unit,
+    onChangeAppearance: (String, String, String) -> Unit,
     onAddCustomHabit: (String) -> Unit,
     onStartEmpty: () -> Unit,
     onStartExecuting: () -> Unit
@@ -1801,6 +1858,7 @@ private fun OnboardingPage4FirstMission(
     }
     var editingHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingText by rememberSaveable { mutableStateOf("") }
+    var expandedHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddCustom by rememberSaveable { mutableStateOf(false) }
     var customHabitName by rememberSaveable { mutableStateOf("") }
 
@@ -1842,7 +1900,7 @@ private fun OnboardingPage4FirstMission(
             }
 
             Text(
-                text = "Your journey starts today.",
+                text = "Start small.",
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontFamily = editionStyle.headerFont,
                     fontWeight = FontWeight.Bold
@@ -1851,7 +1909,7 @@ private fun OnboardingPage4FirstMission(
             )
 
             Text(
-                text = "Start small. Stay consistent.",
+                text = "Toggle, rename, or customize your starter plan. You can edit everything later.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = editionStyle.inkSecondary
             )
@@ -2120,42 +2178,162 @@ private fun OnboardingPage4FirstMission(
                             }
 
                             if (isSelected && !isEditing) {
+                                val isExpanded = expandedHabitId == draft.id
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState())
                                         .padding(start = 48.dp, end = 4.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    listOf(
-                                        Triple("Daily", `in`.evorez.executing.domain.model.ScheduleType.DAILY, 0b1111111 to 1),
-                                        Triple("Weekdays", `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS, 0b0011111 to 1),
-                                        Triple("5x/wk", `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY, 0b1111111 to 5),
-                                        Triple("3x/wk", `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY, 0b1111111 to 3)
-                                    ).forEach { (label, st, maskFreq) ->
-                                        val isSchedActive = draft.scheduleType == st &&
-                                            (st != `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY || draft.frequencyTarget == maskFreq.second) &&
-                                            (st != `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS || draft.scheduleDaysMask == maskFreq.first)
-                                        Box(
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        `in`.evorez.executing.ui.components.TaskIconTile(
+                                            iconKey = draft.iconKey,
+                                            category = draft.category,
+                                            habitName = draft.name,
+                                            colorKey = draft.colorKey,
+                                            size = 24.dp
+                                        )
+                                        Text(
+                                            text = when (draft.scheduleType) {
+                                                `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS -> "Weekdays"
+                                                `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY -> "${draft.frequencyTarget}x/wk"
+                                                else -> "Daily"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = editionStyle.inkSecondary
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            expandedHabitId = if (isExpanded) null else draft.id
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 32.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isExpanded) "Hide options" else "Customize",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = editionStyle.accent
+                                        )
+                                    }
+                                }
+
+                                AnimatedVisibility(visible = isExpanded) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 48.dp, end = 4.dp, top = 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(if (isSchedActive) editionStyle.accentSoft else editionStyle.cardAltBg)
-                                                .border(
-                                                    1.dp,
-                                                    if (isSchedActive) editionStyle.accent else editionStyle.border,
-                                                    RoundedCornerShape(14.dp)
-                                                )
-                                                .clickable {
-                                                    onChangeSchedule(draft.id, st, maskFreq.first, maskFreq.second)
-                                                }
-                                                .padding(horizontal = 10.dp, vertical = 4.dp)
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                color = if (isSchedActive) editionStyle.accent else editionStyle.inkSecondary
-                                            )
+                                            listOf(
+                                                Triple("Daily", `in`.evorez.executing.domain.model.ScheduleType.DAILY, 0b1111111 to 1),
+                                                Triple("Weekdays", `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS, 0b0011111 to 1),
+                                                Triple("5x/wk", `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY, 0b1111111 to 5),
+                                                Triple("3x/wk", `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY, 0b1111111 to 3)
+                                            ).forEach { (label, st, maskFreq) ->
+                                                val isSchedActive = draft.scheduleType == st &&
+                                                    (st != `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY || draft.frequencyTarget == maskFreq.second) &&
+                                                    (st != `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS || draft.scheduleDaysMask == maskFreq.first)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .background(if (isSchedActive) editionStyle.accentSoft else editionStyle.cardAltBg)
+                                                        .border(
+                                                            1.dp,
+                                                            if (isSchedActive) editionStyle.accent else editionStyle.border,
+                                                            RoundedCornerShape(14.dp)
+                                                        )
+                                                        .clickable {
+                                                            onChangeSchedule(draft.id, st, maskFreq.first, maskFreq.second)
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = label,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = if (isSchedActive) editionStyle.accent else editionStyle.inkSecondary
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Icon choices
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            listOf("water", "book", "bolt", "walk", "meditate", "dumbbell", "moon", "focus").forEach { iconOpt ->
+                                                val activeIcon = draft.iconKey.equals(iconOpt, ignoreCase = true)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(if (activeIcon) editionStyle.accentSoft else editionStyle.cardAltBg)
+                                                        .border(
+                                                            1.dp,
+                                                            if (activeIcon) editionStyle.accent else editionStyle.border,
+                                                            RoundedCornerShape(10.dp)
+                                                        )
+                                                        .clickable {
+                                                            onChangeAppearance(draft.id, iconOpt, draft.colorKey)
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    `in`.evorez.executing.ui.components.TaskIconTile(
+                                                        iconKey = iconOpt,
+                                                        category = draft.category,
+                                                        habitName = draft.name,
+                                                        colorKey = draft.colorKey,
+                                                        size = 22.dp
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Color swatches
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            listOf(
+                                                "ACCENT" to editionStyle.accent,
+                                                "EMERALD" to EmeraldSuccess,
+                                                "SKY" to Color(0xFF0EA5E9),
+                                                "AMBER" to Color(0xFFF59E0B),
+                                                "VIOLET" to Color(0xFF8B5CF6),
+                                                "ROSE" to Color(0xFFF43F5E)
+                                            ).forEach { (colorKeyOpt, dotColor) ->
+                                                val activeColor = draft.colorKey.equals(colorKeyOpt, ignoreCase = true)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(dotColor)
+                                                        .border(
+                                                            width = if (activeColor) 2.dp else 1.dp,
+                                                            color = if (activeColor) editionStyle.inkPrimary else Color.Transparent,
+                                                            shape = CircleShape
+                                                        )
+                                                        .clickable {
+                                                            onChangeAppearance(draft.id, draft.iconKey, colorKeyOpt)
+                                                        }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -2268,7 +2446,7 @@ private fun OnboardingPage4FirstMission(
                 )
             ) {
                 Text(
-                    text = if (isSubmitting) "Starting…" else "Start Executing",
+                    text = if (isSubmitting) "Starting…" else "Continue",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -2352,7 +2530,7 @@ private fun OnboardingBackupConfirmDialog(
     )
 }
 
-private fun accentPreviewColor(accent: AccentPalette): Color {
+internal fun accentPreviewColor(accent: AccentPalette): Color {
     return runCatching { Color(android.graphics.Color.parseColor(accent.hexPreview)) }
         .getOrElse { CrimsonPrimary }
 }

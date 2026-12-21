@@ -208,8 +208,10 @@ object ExecutionStatsCalculator {
     fun computeHabitStats(
         habit: HabitEntity,
         logs: List<HabitLogEntity>,
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        rescuedDateIsos: Set<String> = emptySet()
     ): HabitStatsSummary {
+        val effectiveRescued = if (habit.streakProtectionEnabled) rescuedDateIsos else emptySet()
         val configuredStart = runCatching { LocalDate.parse(habit.startDateIso) }.getOrNull() ?: today
         val earliestBackdatedLog = logs
             .asSequence()
@@ -245,7 +247,8 @@ object ExecutionStatsCalculator {
         var running = 0
         var cursor = start
         while (!cursor.isAfter(endBound)) {
-            val log = logByDate[cursor.toString()]
+            val cursorIso = cursor.toString()
+            val log = logByDate[cursorIso]
             val state = HabitScheduleEngine.resolveDayState(habit, cursor, log, today)
             when (state) {
                 HabitDayState.COMPLETED -> {
@@ -253,7 +256,13 @@ object ExecutionStatsCalculator {
                     if (running > longest) longest = running
                 }
                 HabitDayState.PARTIALLY_COMPLETED,
-                HabitDayState.MISSED -> running = 0
+                HabitDayState.MISSED -> {
+                    if (cursorIso in effectiveRescued) {
+                        // Streak Freeze bridges missed day without inflating completion count
+                    } else {
+                        running = 0
+                    }
+                }
                 HabitDayState.INTENTIONALLY_SKIPPED -> { /* preserves streak */ }
                 HabitDayState.NOT_SCHEDULED -> {
                     // Only scheduled rest days preserve streak; unlogged gaps in backdated pre-start days break it
@@ -264,26 +273,32 @@ object ExecutionStatsCalculator {
             cursor = cursor.plusDays(1)
         }
 
-        // Compute current streak backwards from today (allowing today's PENDING/rest/skip not to break yesterday's streak)
+        // Compute current streak backwards from today (allowing today's PENDING/rest/skip/protected miss not to break yesterday's streak)
         var currentStreak = 0
         var back = endBound
         val todayState = HabitScheduleEngine.resolveDayState(habit, back, logByDate[back.toString()], today)
         if (todayState == HabitDayState.PENDING ||
             todayState == HabitDayState.INTENTIONALLY_SKIPPED ||
+            (todayState == HabitDayState.MISSED && back.toString() in effectiveRescued) ||
             (todayState == HabitDayState.NOT_SCHEDULED && !back.isBefore(configuredStart))
         ) {
             back = back.minusDays(1)
         }
         while (!back.isBefore(start)) {
-            val state = HabitScheduleEngine.resolveDayState(habit, back, logByDate[back.toString()], today)
+            val backIso = back.toString()
+            val state = HabitScheduleEngine.resolveDayState(habit, back, logByDate[backIso], today)
             when (state) {
                 HabitDayState.COMPLETED -> currentStreak++
                 HabitDayState.INTENTIONALLY_SKIPPED -> { /* preserves streak */ }
                 HabitDayState.NOT_SCHEDULED -> {
                     if (back.isBefore(configuredStart)) break
                 }
-                HabitDayState.MISSED,
-                HabitDayState.PARTIALLY_COMPLETED,
+                HabitDayState.MISSED -> {
+                    if (backIso !in effectiveRescued) break
+                }
+                HabitDayState.PARTIALLY_COMPLETED -> {
+                    if (backIso !in effectiveRescued) break
+                }
                 HabitDayState.PENDING -> break
             }
             back = back.minusDays(1)

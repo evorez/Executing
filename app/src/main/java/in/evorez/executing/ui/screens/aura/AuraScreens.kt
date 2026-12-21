@@ -221,6 +221,7 @@ fun AuraEditionRoot(
     onOpenRoutines: () -> Unit,
     onOpenJournal: () -> Unit = {},
     onOpenAppearanceStudio: () -> Unit,
+    onOpenTemplates: () -> Unit = {},
     onOpenBackup: () -> Unit,
     onOpenSettings: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
@@ -467,6 +468,7 @@ fun AuraEditionRoot(
                         onProfilePhotoClick = { auraPhotoController.openActionMenu() },
                         onOpenSettings = onOpenSettings,
                         onOpenAppearanceStudio = onOpenAppearanceStudio,
+                        onOpenTemplates = onOpenTemplates,
                         onOpenFocus = onOpenFocus,
                         onOpenGoals = onOpenGoals,
                         onOpenRoutines = onOpenRoutines,
@@ -957,11 +959,25 @@ private fun AuraHomeTab(
     }
     val headlineText = if (trimmedName.isNotEmpty()) "$trimmedName." else "Today."
 
+    val densityTokens = ExecutingTheme.density
+    val todayLogsMap = remember(widgetCtx.data.allLogs, today) {
+        val todayIso = today.toString()
+        widgetCtx.data.allLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
+    }
+    val scheduledToday = remember(widgetCtx.data.activeHabits, todayLogsMap, today) {
+        HabitScheduleEngine.habitsForDate(widgetCtx.data.activeHabits, todayLogsMap, today)
+    }
+    val completedToday = remember(scheduledToday, todayLogsMap, today) {
+        scheduledToday.count {
+            HabitScheduleEngine.resolveDayState(it, today, todayLogsMap[it.id], today) == HabitDayState.COMPLETED
+        }
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 8.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
     ) {
         item(key = "aura_home_top_widgets") {
             AuraWidgetSlot(
@@ -975,26 +991,46 @@ private fun AuraHomeTab(
 
         if (settings.showGreetings) {
             item(key = "aura_greeting") {
-                Column(modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)) {
-                    Text(
-                        text = greetingHeader,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.5.sp,
-                            letterSpacing = 1.6.sp
-                        ),
-                        color = palette.inkSecondary
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = headlineText,
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 31.sp,
-                            letterSpacing = (-0.5).sp
-                        ),
-                        color = palette.inkPrimary
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = greetingHeader,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.5.sp,
+                                letterSpacing = 1.6.sp
+                            ),
+                            color = palette.inkSecondary
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = headlineText,
+                            style = MaterialTheme.typography.headlineLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 31.sp,
+                                letterSpacing = (-0.5).sp
+                            ),
+                            color = palette.inkPrimary
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = palette.accentSoft,
+                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f))
+                    ) {
+                        Text(
+                            text = if (scheduledToday.isEmpty()) "0 scheduled" else "$completedToday / ${scheduledToday.size} done",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = palette.accent,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1036,6 +1072,10 @@ private fun AuraHomeTab(
                 lazyListState = listState,
                 showHeaderWhenEmpty = false
             )
+        }
+
+        item(key = "home_personal_growth_strip") {
+            `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(settings = settings)
         }
 
         item(key = "aura_universal_widgets") {
@@ -2932,14 +2972,15 @@ private fun AuraInsightsTab(
     }
 
     val logsByHabit = remember(allLogs) { allLogs.groupBy { it.habitId } }
-    val bestStreak = remember(activeHabits, logsByHabit, today) {
+    val appSettings = ExecutingTheme.settings
+    val bestStreak = remember(activeHabits, logsByHabit, today, appSettings) {
         activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak
+            StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today, appSettings).currentStreak
         } ?: 0
     }
-    val bestAllTimeStreak = remember(activeHabits, logsByHabit, today) {
+    val bestAllTimeStreak = remember(activeHabits, logsByHabit, today, appSettings) {
         activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).longestStreak
+            StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today, appSettings).longestStreak
         } ?: 0
     }
     var moreInsightsExpanded by rememberSaveable { mutableStateOf(false) }

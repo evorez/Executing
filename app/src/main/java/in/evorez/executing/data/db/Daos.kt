@@ -372,11 +372,28 @@ interface JournalDao {
     @Query("SELECT * FROM journal_entries WHERE dateIso = :dateIso ORDER BY updatedAtMillis DESC")
     suspend fun getEntriesForDate(dateIso: String): List<JournalEntryEntity>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entry: JournalEntryEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEntryIgnore(entry: JournalEntryEntity): Long
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertAll(entries: List<JournalEntryEntity>)
+    @Update
+    suspend fun updateEntry(entry: JournalEntryEntity)
+
+    @Transaction
+    suspend fun upsert(entry: JournalEntryEntity): Long {
+        if (entry.id > 0L && getEntry(entry.id) != null) {
+            updateEntry(entry)
+            return entry.id
+        }
+        val inserted = insertEntryIgnore(entry)
+        if (inserted != -1L) return inserted
+        updateEntry(entry)
+        return entry.id
+    }
+
+    @Transaction
+    suspend fun insertAll(entries: List<JournalEntryEntity>) {
+        entries.forEach { upsert(it) }
+    }
 
     @Query("DELETE FROM journal_entries WHERE id = :id")
     suspend fun delete(id: Long)
@@ -700,5 +717,157 @@ interface TimetableDao {
 
     @Query("DELETE FROM timetable_occurrence_overrides WHERE entryId = :entryId AND dateIso = :dateIso")
     suspend fun deleteOverride(entryId: Long, dateIso: String)
+}
+
+@Dao
+interface VoiceJournalDao {
+    @Query("SELECT * FROM voice_journal_attachments ORDER BY createdAtMillis DESC, id DESC")
+    fun observeAllAttachments(): Flow<List<VoiceJournalAttachmentEntity>>
+
+    @Query("SELECT * FROM voice_journal_attachments WHERE journalEntryId = :journalEntryId ORDER BY createdAtMillis ASC, id ASC")
+    fun observeForEntry(journalEntryId: Long): Flow<List<VoiceJournalAttachmentEntity>>
+
+    @Query("SELECT * FROM voice_journal_attachments WHERE journalEntryId = :journalEntryId ORDER BY createdAtMillis ASC, id ASC")
+    suspend fun getForEntry(journalEntryId: Long): List<VoiceJournalAttachmentEntity>
+
+    @Query("SELECT * FROM voice_journal_attachments ORDER BY createdAtMillis DESC, id DESC")
+    suspend fun getAllAttachments(): List<VoiceJournalAttachmentEntity>
+
+    @Query("SELECT * FROM voice_journal_attachments WHERE id = :id LIMIT 1")
+    suspend fun getAttachment(id: Long): VoiceJournalAttachmentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(item: VoiceJournalAttachmentEntity): Long
+
+    @Update
+    suspend fun update(item: VoiceJournalAttachmentEntity)
+
+    @Transaction
+    suspend fun upsert(item: VoiceJournalAttachmentEntity): Long {
+        if (item.id > 0L && getAttachment(item.id) != null) {
+            update(item)
+            return item.id
+        }
+        val inserted = insertIgnore(item)
+        if (inserted != -1L) return inserted
+        update(item)
+        return item.id
+    }
+
+    @Transaction
+    suspend fun insertAll(items: List<VoiceJournalAttachmentEntity>) {
+        items.forEach { upsert(it) }
+    }
+
+    @Query("DELETE FROM voice_journal_attachments WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
+
+@Dao
+interface CommitmentChallengeDao {
+    @Query("SELECT * FROM commitment_challenges ORDER BY triggeredAtMillis DESC, id DESC")
+    fun observeAllChallenges(): Flow<List<CommitmentChallengeEntity>>
+
+    @Query("SELECT * FROM commitment_challenges ORDER BY triggeredAtMillis DESC, id DESC")
+    suspend fun getAllChallenges(): List<CommitmentChallengeEntity>
+
+    @Query("SELECT * FROM commitment_challenges WHERE habitId = :habitId AND missedDateIso = :missedDateIso LIMIT 1")
+    suspend fun getForHabitAndDate(habitId: Long, missedDateIso: String): CommitmentChallengeEntity?
+
+    @Query("SELECT * FROM commitment_challenges WHERE id = :id LIMIT 1")
+    suspend fun getChallenge(id: Long): CommitmentChallengeEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(item: CommitmentChallengeEntity): Long
+
+    @Update
+    suspend fun update(item: CommitmentChallengeEntity)
+
+    @Transaction
+    suspend fun upsert(item: CommitmentChallengeEntity): Long {
+        val existingById = if (item.id > 0L) getChallenge(item.id) else null
+        val existing = existingById ?: getForHabitAndDate(item.habitId, item.missedDateIso)
+        if (existing != null) {
+            update(item.copy(id = existing.id))
+            return existing.id
+        }
+        val inserted = insertIgnore(item)
+        if (inserted != -1L) return inserted
+        val fallback = getForHabitAndDate(item.habitId, item.missedDateIso)
+        return if (fallback != null) {
+            update(item.copy(id = fallback.id))
+            fallback.id
+        } else -1L
+    }
+
+    @Transaction
+    suspend fun insertAll(items: List<CommitmentChallengeEntity>) {
+        items.forEach { upsert(it) }
+    }
+
+    @Query("DELETE FROM commitment_challenges WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
+
+@Dao
+interface GuidedProgramDao {
+    @Query("SELECT * FROM guided_program_enrollments ORDER BY startedAtMillis DESC, id DESC")
+    fun observeAllEnrollments(): Flow<List<GuidedProgramEnrollmentEntity>>
+
+    @Query("SELECT * FROM guided_program_enrollments ORDER BY startedAtMillis DESC, id DESC")
+    suspend fun getAllEnrollments(): List<GuidedProgramEnrollmentEntity>
+
+    @Query("SELECT * FROM guided_program_enrollments WHERE id = :id LIMIT 1")
+    suspend fun getEnrollment(id: Long): GuidedProgramEnrollmentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(item: GuidedProgramEnrollmentEntity): Long
+
+    @Update
+    suspend fun update(item: GuidedProgramEnrollmentEntity)
+
+    @Transaction
+    suspend fun upsert(item: GuidedProgramEnrollmentEntity): Long {
+        if (item.id > 0L && getEnrollment(item.id) != null) {
+            update(item)
+            return item.id
+        }
+        val inserted = insertIgnore(item)
+        if (inserted != -1L) return inserted
+        update(item)
+        return item.id
+    }
+
+    @Transaction
+    suspend fun insertAll(items: List<GuidedProgramEnrollmentEntity>) {
+        items.forEach { upsert(it) }
+    }
+
+    @Query("DELETE FROM guided_program_enrollments WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
+
+@Dao
+interface RewardLedgerDao {
+    @Query("SELECT * FROM reward_ledger ORDER BY createdAtMillis DESC")
+    fun observeAllEntries(): Flow<List<RewardLedgerEntryEntity>>
+
+    @Query("SELECT * FROM reward_ledger ORDER BY createdAtMillis DESC")
+    suspend fun getAllEntries(): List<RewardLedgerEntryEntity>
+
+    @Query("SELECT * FROM reward_ledger WHERE ledgerKey = :ledgerKey LIMIT 1")
+    suspend fun getEntry(ledgerKey: String): RewardLedgerEntryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIgnore(entry: RewardLedgerEntryEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entry: RewardLedgerEntryEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entries: List<RewardLedgerEntryEntity>)
+
+    @Query("UPDATE reward_ledger SET isRevoked = :revoked, updatedAtMillis = :updatedAtMillis WHERE ledgerKey = :ledgerKey")
+    suspend fun setRevoked(ledgerKey: String, revoked: Boolean, updatedAtMillis: Long)
 }
 

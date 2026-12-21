@@ -30,7 +30,11 @@ import kotlinx.coroutines.launch
         InboxItemEntity::class,
         TimetableBatchEntity::class,
         TimetableEntryEntity::class,
-        TimetableOccurrenceOverrideEntity::class
+        TimetableOccurrenceOverrideEntity::class,
+        VoiceJournalAttachmentEntity::class,
+        CommitmentChallengeEntity::class,
+        GuidedProgramEnrollmentEntity::class,
+        RewardLedgerEntryEntity::class
     ],
     version = ExecutingDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -51,10 +55,14 @@ abstract class ExecutingDatabase : RoomDatabase() {
     abstract fun rewardDao(): RewardDao
     abstract fun inboxDao(): InboxDao
     abstract fun timetableDao(): TimetableDao
+    abstract fun voiceJournalDao(): VoiceJournalDao
+    abstract fun commitmentChallengeDao(): CommitmentChallengeDao
+    abstract fun guidedProgramDao(): GuidedProgramDao
+    abstract fun rewardLedgerDao(): RewardLedgerDao
 
     companion object {
         const val DATABASE_NAME = "executing.db"
-        const val CURRENT_VERSION = 6
+        const val CURRENT_VERSION = 7
 
         @Volatile
         private var INSTANCE: ExecutingDatabase? = null

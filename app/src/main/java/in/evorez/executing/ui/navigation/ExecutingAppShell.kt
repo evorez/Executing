@@ -105,13 +105,17 @@ import `in`.evorez.executing.domain.engine.DayClosingEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.OnboardingEngine
 import `in`.evorez.executing.domain.engine.SmartNextKind
+import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.engine.WelcomeBackAction
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.domain.model.FontChoice
+import `in`.evorez.executing.domain.model.MarkdownExportScope
+import `in`.evorez.executing.ui.screens.settings.MarkdownExportSheet
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.InboxSourceType
@@ -177,6 +181,8 @@ import `in`.evorez.executing.ui.screens.settings.PrivacySecurityScreen
 import `in`.evorez.executing.ui.screens.settings.SettingsScreen
 import `in`.evorez.executing.ui.screens.stats.StatsScreen
 import `in`.evorez.executing.ui.screens.stats.WeeklyReviewScreen
+import `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthState
+import `in`.evorez.executing.ui.screens.rewards.LocalHomePersonalGrowthState
 import `in`.evorez.executing.ui.screens.aura.AuraEditionRoot
 import `in`.evorez.executing.ui.screens.lumina.LuminaEditionRoot
 import `in`.evorez.executing.ui.screens.mochi.MochiBackdrop
@@ -301,6 +307,13 @@ fun ExecutingAppShell(
     val pendingRankCelebration by viewModel.pendingRankCelebration.collectAsStateWithLifecycle()
     val pendingRankCelebrationQueue by viewModel.pendingRankCelebrationQueue.collectAsStateWithLifecycle()
     val restoreEpoch by viewModel.restoreEpoch.collectAsStateWithLifecycle()
+    val voiceAttachments by viewModel.voiceAttachments.collectAsStateWithLifecycle()
+    val commitments by viewModel.commitments.collectAsStateWithLifecycle()
+    val programEnrollments by viewModel.programEnrollments.collectAsStateWithLifecycle()
+    val rewardLedgerEntries by viewModel.rewardLedgerEntries.collectAsStateWithLifecycle()
+    val bossFightState by viewModel.bossFightState.collectAsStateWithLifecycle()
+    val streakFreezeState by viewModel.streakFreezeState.collectAsStateWithLifecycle()
+    val lastVariableRewardOutcome by viewModel.lastVariableRewardOutcome.collectAsStateWithLifecycle()
 
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -331,6 +344,9 @@ fun ExecutingAppShell(
     var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
     var quickTrackerRequest by remember { mutableStateOf<Pair<PersonalTrackerEntity, String>?>(null) }
     var showDayClosingSheet by remember { mutableStateOf(false) }
+    var showMarkdownExportSheet by remember { mutableStateOf(false) }
+    var markdownInitialScope by remember { mutableStateOf(MarkdownExportScope.DAILY_EXECUTION) }
+    var markdownSingleEntryId by remember { mutableStateOf<Long?>(null) }
     var flexCardCategory by remember { mutableStateOf<FlexCardCategory?>(null) }
     var smartPasteRequest by rememberSaveable { mutableStateOf<String?>(null) }
     val smartPasteDraft by viewModel.smartPasteDraft.collectAsStateWithLifecycle()
@@ -614,6 +630,13 @@ fun ExecutingAppShell(
     val isMaxAuraActiveState = rememberUpdatedState(isMaxAuraActive)
     val pendingRankCelebrationState = rememberUpdatedState(pendingRankCelebration)
     val pendingRankCelebrationQueueState = rememberUpdatedState(pendingRankCelebrationQueue)
+    val voiceAttachmentsState = rememberUpdatedState(voiceAttachments)
+    val commitmentsState = rememberUpdatedState(commitments)
+    val programEnrollmentsState = rememberUpdatedState(programEnrollments)
+    val rewardLedgerEntriesState = rememberUpdatedState(rewardLedgerEntries)
+    val bossFightStateHolder = rememberUpdatedState(bossFightState)
+    val streakFreezeStateHolder = rememberUpdatedState(streakFreezeState)
+    val lastVariableRewardOutcomeState = rememberUpdatedState(lastVariableRewardOutcome)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
     val isNavVisibleState = rememberUpdatedState(isNavVisible)
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
@@ -710,6 +733,13 @@ fun ExecutingAppShell(
                     val liveIsMaxAuraActive = isMaxAuraActiveState.value
                     val livePendingRankCelebration = pendingRankCelebrationState.value
                     val livePendingRankCelebrationQueue = pendingRankCelebrationQueueState.value
+                    val liveVoiceAttachments = voiceAttachmentsState.value
+                    val liveCommitments = commitmentsState.value
+                    val liveProgramEnrollments = programEnrollmentsState.value
+                    val liveRewardLedgerEntries = rewardLedgerEntriesState.value
+                    val liveBossFightState = bossFightStateHolder.value
+                    val liveStreakFreezeState = streakFreezeStateHolder.value
+                    val liveLastVariableRewardOutcome = lastVariableRewardOutcomeState.value
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
                     val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
@@ -735,18 +765,62 @@ fun ExecutingAppShell(
                     val allTodayComplete = liveSettings.onboardingCompleted &&
                         scheduledTodayCount.second > 0 &&
                         scheduledTodayCount.first == scheduledTodayCount.second
-                    val habitCurrentStreaks = remember(liveActiveHabits, liveAllLogs, celebrationToday) {
+                    val habitCurrentStreaks = remember(
+                        liveActiveHabits,
+                        liveAllLogs,
+                        celebrationToday,
+                        liveSettings.streakRescuedDateIsos,
+                        liveSettings.streakProtectionHistoryJson
+                    ) {
                         val byHabit = liveAllLogs.groupBy { it.habitId }
+                        val freezeHistory = StreakFreezeEngine.decodeHistory(liveSettings.streakProtectionHistoryJson)
                         liveActiveHabits.associate { h ->
+                            val habitRescued = if (h.streakProtectionEnabled) {
+                                StreakFreezeEngine.protectedDatesForHabit(
+                                    habitId = h.id,
+                                    history = freezeHistory,
+                                    fallbackProtectedIsos = liveSettings.streakRescuedDateIsos
+                                )
+                            } else {
+                                emptySet()
+                            }
                             h.id to StreakCalculator.calculate(
                                 h,
                                 byHabit[h.id].orEmpty(),
-                                celebrationToday
+                                celebrationToday,
+                                habitRescued
                             ).currentStreak
                         }
                     }
                     val currentBestStreak = remember(habitCurrentStreaks) {
                         habitCurrentStreaks.values.maxOrNull() ?: 0
+                    }
+                    val totalGenuineCompletions = remember(liveAllLogs) {
+                        liveAllLogs.count { it.state == HabitDayState.COMPLETED }
+                    }
+                    val eligibleFeedbackBand = remember(
+                        liveSettings.onboardingCompleted,
+                        liveSettings.feedbackPromptDismissed,
+                        liveSettings.lastFeedbackPromptMilestoneCount,
+                        totalGenuineCompletions,
+                        currentBestStreak
+                    ) {
+                        if (
+                            `in`.evorez.executing.domain.engine.FeedbackPromptPolicy.shouldShow(
+                                onboardingCompleted = liveSettings.onboardingCompleted,
+                                feedbackPromptDismissed = liveSettings.feedbackPromptDismissed,
+                                lastPromptedMilestoneBand = liveSettings.lastFeedbackPromptMilestoneCount,
+                                totalGenuineCompletions = totalGenuineCompletions,
+                                maxStreakDays = currentBestStreak
+                            )
+                        ) {
+                            `in`.evorez.executing.domain.engine.FeedbackPromptPolicy.currentMilestoneBand(
+                                totalGenuineCompletions = totalGenuineCompletions,
+                                maxStreakDays = currentBestStreak
+                            )
+                        } else {
+                            null
+                        }
                     }
                     var prevProgressPair by remember(celebrationToday, restoreEpoch) { mutableStateOf<Pair<Int, Int>?>(null) }
                     var prevHabitStreaks by remember(celebrationToday, restoreEpoch) { mutableStateOf<Map<Long, Int>?>(null) }
@@ -1162,7 +1236,27 @@ fun ExecutingAppShell(
                             LocalSharedTransitionScope provides this,
                             LocalAllowTaskSharedElements provides allowTaskSharedElements,
                             LocalUniversalWidgetSession provides widgetSession,
-                            LocalPhase4Actions provides phase4Actions
+                            LocalPhase4Actions provides phase4Actions,
+                            LocalHomePersonalGrowthState provides HomePersonalGrowthState(
+                                bossState = liveBossFightState?.state,
+                                activeCommitments = liveCommitments,
+                                lastVariableRewardOutcome = liveLastVariableRewardOutcome,
+                                onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
+                                onDismissCommitment = { viewModel.dismissCommitmentChallenge(it) },
+                                onDismissVariableReward = { viewModel.dismissVariableRewardOutcome() },
+                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                feedbackMilestoneBand = eligibleFeedbackBand,
+                                onRecordFeedbackMilestone = { band, _ ->
+                                    viewModel.updateSettings { s ->
+                                        s.copy(lastFeedbackPromptMilestoneCount = maxOf(s.lastFeedbackPromptMilestoneCount, band))
+                                    }
+                                },
+                                onDismissFeedbackPermanently = {
+                                    viewModel.updateSettings { s ->
+                                        s.copy(feedbackPromptDismissed = true)
+                                    }
+                                }
+                            )
                         ) {
                             Box(
                                 modifier = Modifier
@@ -1315,7 +1409,18 @@ fun ExecutingAppShell(
                                                 }
                                             },
                                             onSkip = {
-                                                viewModel.updateSettings { it.copy(onboardingCompleted = true) }
+                                                viewModel.updateSettings {
+                                                    val safeEdition = if (OnboardingEngine.isEditionUnlocked(it.appEdition, liveEntitlementState)) {
+                                                        it.appEdition
+                                                    } else {
+                                                        AppEdition.CLASSIC
+                                                    }
+                                                    it.copy(
+                                                        onboardingCompleted = true,
+                                                        onboardingLastStep = 0,
+                                                        appEdition = safeEdition
+                                                    )
+                                                }
                                                 navController.navigate(PrimaryTab.HOME.route) {
                                                     popUpTo(Routes.ONBOARDING) { inclusive = true }
                                                 }
@@ -1520,6 +1625,7 @@ fun ExecutingAppShell(
                                                 onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
                                                 onOpenJournal = { navController.navigate(Routes.JOURNAL) },
                                                 onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
+                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
                                                 onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
                                                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                                                 onUpdateSettings = { viewModel.updateSettings(it) },
@@ -1571,7 +1677,13 @@ fun ExecutingAppShell(
                                                 rankingState = liveRankingState,
                                                 rewardsSnapshot = liveRewardsSnapshot,
                                                 onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
+                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
+                                                bossState = liveBossFightState?.state,
+                                                activeCommitments = liveCommitments,
+                                                onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
+                                                onDismissCommitment = { viewModel.dismissCommitmentChallenge(it) },
+                                                lastVariableRewardOutcome = liveLastVariableRewardOutcome,
+                                                onDismissVariableReward = { viewModel.dismissVariableRewardOutcome() }
                                             )
                                         }
                                     }
@@ -1775,7 +1887,11 @@ fun ExecutingAppShell(
                                             onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
                                             onSaveHabit = { viewModel.saveHabit(it) },
                                             onArchive = { id, arch -> viewModel.setHabitArchived(id, arch) },
-                                            onDelete = { viewModel.deleteHabit(it) }
+                                            onDelete = { viewModel.deleteHabit(it) },
+                                            commitments = liveCommitments.filter { it.habitId == habitId },
+                                            onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
+                                            onRescheduleCommitment = { viewModel.rescheduleCommitmentChallenge(it) },
+                                            onDismissCommitment = { viewModel.dismissCommitmentChallenge(it) }
                                         )
                                     }
                                 }
@@ -1998,6 +2114,24 @@ fun ExecutingAppShell(
                                             onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
                                             onUpdateJournalFont = { font ->
                                                 viewModel.updateSettings { s -> s.copy(journalFont = font) }
+                                            },
+                                            voiceAttachments = liveVoiceAttachments,
+                                            onSaveVoiceAttachment = { entryId, dateIso, tempFile, dur, title ->
+                                                viewModel.saveVoiceAttachmentFromTempFile(entryId, dateIso, tempFile, dur, title)
+                                            },
+                                            onRenameVoiceAttachment = { attId, title ->
+                                                viewModel.renameVoiceAttachmentById(attId, title)
+                                            },
+                                            onDeleteVoiceAttachment = { viewModel.deleteVoiceAttachment(it) },
+                                            onUndoDeleteVoiceAttachment = { viewModel.undoDeleteVoiceAttachment(it) },
+                                            onOpenMarkdownExport = { entryId ->
+                                                markdownInitialScope = if (entryId != null) {
+                                                    MarkdownExportScope.SINGLE_ENTRY
+                                                } else {
+                                                    MarkdownExportScope.ALL_JOURNALS
+                                                }
+                                                markdownSingleEntryId = entryId
+                                                showMarkdownExportSheet = true
                                             }
                                         )
                                     }
@@ -2055,7 +2189,12 @@ fun ExecutingAppShell(
                                                 viewModel.updateSettings { s ->
                                                     s.copy(deletedBuiltInTemplateIds = emptySet())
                                                 }
-                                            }
+                                            },
+                                            programEnrollments = liveProgramEnrollments,
+                                            onStartProgram = { prog, slot, reminder, habitIds, maxActive ->
+                                                viewModel.startGuidedProgram(prog, slot, reminder, habitIds, maxActive)
+                                            },
+                                            onUpdateProgramEnrollment = { viewModel.updateGuidedProgramEnrollment(it) }
                                         )
                                     }
                                 }
@@ -2093,7 +2232,12 @@ fun ExecutingAppShell(
                                             onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
                                             onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
                                             onOpenHomescreenWidgets = { navController.navigate(Routes.HOMESCREEN_WIDGETS) },
-                                            onOpenFocus = { navController.navigate(Routes.FOCUS) }
+                                            onOpenFocus = { navController.navigate(Routes.FOCUS) },
+                                            onOpenMarkdownExport = {
+                                                markdownInitialScope = MarkdownExportScope.DAILY_EXECUTION
+                                                markdownSingleEntryId = null
+                                                showMarkdownExportSheet = true
+                                            }
                                         )
                                     }
                                 }
@@ -2128,7 +2272,10 @@ fun ExecutingAppShell(
                                             onSelectFeaturedBadge = { rank -> viewModel.setFeaturedBadgeRank(rank) },
                                             maxAuraEnabled = liveSettings.maxAuraEnabled,
                                             onToggleMaxAura = { enabled -> viewModel.setMaxAuraEnabled(enabled) },
-                                            activeEdition = liveSettings.appEdition
+                                            activeEdition = liveSettings.appEdition,
+                                            bossReconcile = liveBossFightState,
+                                            rewardLedgerEntries = liveRewardLedgerEntries,
+                                            onUpdateSettings = { viewModel.updateSettings(it) }
                                         )
                                     }
                                 }
@@ -2143,6 +2290,19 @@ fun ExecutingAppShell(
                                                 navController.navigate(Routes.RANKS_REWARDS) {
                                                     launchSingleTop = true
                                                 }
+                                            },
+                                            streakFreezeEval = liveStreakFreezeState,
+                                            onToggleStreakFreezeEnabled = { enabled ->
+                                                viewModel.updateSettings { it.copy(streakFreezeEnabled = enabled) }
+                                            },
+                                            onToggleAutoFreeze = { enabled ->
+                                                viewModel.updateSettings { it.copy(autoStreakFreezeEnabled = enabled) }
+                                            },
+                                            onApplyManualFreeze = { dateIso ->
+                                                viewModel.applyManualStreakFreeze(dateIso)
+                                            },
+                                            onApplyManualFreezeHabit = { dateIso, habitId ->
+                                                viewModel.applyManualStreakFreeze(dateIso, habitId)
                                             }
                                         )
                                     }
@@ -2215,6 +2375,17 @@ fun ExecutingAppShell(
                                             onBack = { navController.popBackStack() },
                                             onCreateEncryptedBackup = { pwdChars -> viewModel.buildEncryptedBackup(pwdChars) },
                                             onCreateBackupJson = { viewModel.buildBackupJson() },
+                                            onCreateEncryptedBackupWithVoice = { pwdChars, includeVoice ->
+                                                viewModel.buildEncryptedBackup(pwdChars, includeVoiceAudio = includeVoice)
+                                            },
+                                            onCreateBackupJsonWithVoice = { includeVoice ->
+                                                viewModel.buildBackupJson(includeVoiceAudio = includeVoice)
+                                            },
+                                            onOpenMarkdownExport = {
+                                                markdownInitialScope = MarkdownExportScope.DAILY_EXECUTION
+                                                markdownSingleEntryId = null
+                                                showMarkdownExportSheet = true
+                                            },
                                             onCreateCsv = { viewModel.buildCsvExport() },
                                             onInspectBackupFormat = { raw -> viewModel.inspectBackupFormat(raw) },
                                             onValidateEncryptedBackup = { raw, pwdChars ->
@@ -3050,7 +3221,7 @@ fun ExecutingAppShell(
                 )
                 onDone(true, null)
             },
-            onSubmit = { titles, bulkSettings, saveAsTemplate, importAsTasks, templateName, templateDescription, onDone ->
+                onSubmit = { titles, bulkSettings, saveAsTemplate, importAsTasks, templateName, templateDescription, onDone ->
                 viewModel.submitSmartPaste(
                     titles = titles,
                     bulkSettings = bulkSettings,
@@ -3060,6 +3231,25 @@ fun ExecutingAppShell(
                     templateDescription = templateDescription,
                     onCompleted = onDone
                 )
+            }
+        )
+    }
+
+    if (showMarkdownExportSheet) {
+        MarkdownExportSheet(
+            settings = settings,
+            initialScope = markdownInitialScope,
+            singleEntryId = markdownSingleEntryId,
+            onDismiss = {
+                showMarkdownExportSheet = false
+                markdownSingleEntryId = null
+            },
+            onUpdateSettings = { viewModel.updateSettings(it) },
+            onRunFolderExport = { uri, scope, rangeStart, rangeEnd, entryId ->
+                viewModel.runMarkdownFolderExport(uri, scope, rangeStart, rangeEnd, entryId)
+            },
+            onGenerateSingleMarkdown = { scope, rangeStart, rangeEnd, entryId ->
+                viewModel.generateSingleMarkdownPayload(scope, rangeStart, rangeEnd, entryId)
             }
         )
     }

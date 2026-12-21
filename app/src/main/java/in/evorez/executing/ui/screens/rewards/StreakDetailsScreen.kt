@@ -35,8 +35,11 @@ import androidx.compose.material.icons.rounded.MilitaryTech
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +63,7 @@ import `in`.evorez.executing.domain.engine.MonthlyStreakCalendarData
 import `in`.evorez.executing.domain.engine.StreakCalendarDay
 import `in`.evorez.executing.domain.engine.StreakDateRange
 import `in`.evorez.executing.domain.engine.StreakDayStatus
+import `in`.evorez.executing.domain.engine.StreakFreezeEvaluationResult
 import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
 import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
@@ -81,7 +85,12 @@ fun StreakDetailsScreen(
     rankingState: DisciplineRankingState,
     onBack: () -> Unit,
     onOpenRanksAndRewards: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    streakFreezeEval: StreakFreezeEvaluationResult? = null,
+    onToggleStreakFreezeEnabled: (Boolean) -> Unit = {},
+    onToggleAutoFreeze: (Boolean) -> Unit = {},
+    onApplyManualFreeze: (String) -> Unit = {},
+    onApplyManualFreezeHabit: (String, Long?) -> Unit = { dateIso, _ -> onApplyManualFreeze(dateIso) }
 ) {
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
@@ -261,6 +270,24 @@ fun StreakDetailsScreen(
                     },
                     liteMode = liteMode
                 )
+            }
+
+            // 3B. Earnable Streak Freeze & 48h Recovery
+            if (streakFreezeEval != null) {
+                item(key = "streak_freeze_card") {
+                    StreakFreezeRecoveryCard(
+                        eval = streakFreezeEval,
+                        freezeEnabled = settings.streakFreezeEnabled,
+                        autoFreezeEnabled = settings.autoStreakFreezeEnabled,
+                        maxTokens = settings.streakFreezeMaxTokens,
+                        genuineTotalDays = rankingState.totalGenuineQualifyingDays,
+                        liteMode = liteMode,
+                        onToggleFreezeEnabled = onToggleStreakFreezeEnabled,
+                        onToggleAutoFreeze = onToggleAutoFreeze,
+                        onApplyManualFreeze = onApplyManualFreeze,
+                        onApplyManualFreezeHabit = onApplyManualFreezeHabit
+                    )
+                }
             }
 
             // 4. Plain-Language Streak & Anti-Fabrication Rules (Progressive Disclosure)
@@ -1073,5 +1100,153 @@ private fun formatDateRangeLabel(range: StreakDateRange?): String {
         start.format(fmt)
     } else {
         "${start.format(fmt)} – ${end.format(fmt)}"
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StreakFreezeRecoveryCard(
+    eval: StreakFreezeEvaluationResult,
+    freezeEnabled: Boolean,
+    autoFreezeEnabled: Boolean,
+    maxTokens: Int,
+    genuineTotalDays: Int,
+    liteMode: Boolean,
+    onToggleFreezeEnabled: (Boolean) -> Unit,
+    onToggleAutoFreeze: (Boolean) -> Unit,
+    onApplyManualFreeze: (String) -> Unit,
+    onApplyManualFreezeHabit: (String, Long?) -> Unit = { dateIso, _ -> onApplyManualFreeze(dateIso) }
+) {
+    val colors = ExecutingTheme.colors
+    val tokenProgress = if (eval.earnIntervalDays <= 0) 0f
+    else eval.daysTowardNextToken.toFloat() / eval.earnIntervalDays.toFloat()
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.borderSubtle),
+        shadowElevation = if (liteMode) 0.dp else 1.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "STREAK FREEZE & 48H RECOVERY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${eval.tokens} / ${maxTokens.coerceIn(1, 10)} Freeze Tokens",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary
+                    )
+                }
+                Switch(checked = freezeEnabled, onCheckedChange = onToggleFreezeEnabled)
+            }
+
+            Text(
+                text = "Earn 1 token per ${eval.earnIntervalDays} genuine days (${eval.daysTowardNextToken}/${eval.earnIntervalDays} toward next). Protected days preserve streak continuity without inflating $genuineTotalDays genuine rank days.",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+
+            LinearProgressIndicator(
+                progress = { tokenProgress.coerceIn(0f, 1f) },
+                color = colors.accent,
+                trackColor = colors.surfaceRecessed,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(999.dp))
+            )
+
+            if (freezeEnabled) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Auto-apply on missed scheduled day",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary
+                        )
+                        Text(
+                            text = "Automatically protects active streaks within 48h",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                    }
+                    Switch(checked = autoFreezeEnabled, onCheckedChange = onToggleAutoFreeze)
+                }
+
+                if ((eval.eligibleManualRecoveryItems.isNotEmpty() || eval.eligibleManualRecoveryDates.isNotEmpty()) && eval.tokens > 0) {
+                    Text(
+                        text = "RECOVER MISSED DATE (48H WINDOW)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.accent
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (eval.eligibleManualRecoveryItems.isNotEmpty()) {
+                            eval.eligibleManualRecoveryItems.forEach { item ->
+                                OutlinedButton(
+                                    onClick = { onApplyManualFreezeHabit(item.dateIso, item.habitId) },
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text("Freeze ${item.habitName} · ${item.dateIso} (1 token)", color = colors.accent)
+                                }
+                            }
+                        } else {
+                            eval.eligibleManualRecoveryDates.forEach { dateIso ->
+                                OutlinedButton(
+                                    onClick = { onApplyManualFreezeHabit(dateIso, null) },
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text("Freeze $dateIso (1 token)", color = colors.accent)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (eval.history.isNotEmpty()) {
+                    Text(
+                        text = "PROTECTION HISTORY",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.textTertiary
+                    )
+                    eval.history.takeLast(5).reversed().forEach { rec ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = rec.dateIso,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = if (rec.mode == "AUTO") "Auto-Freeze" else "Manual Recovery",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.accent
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

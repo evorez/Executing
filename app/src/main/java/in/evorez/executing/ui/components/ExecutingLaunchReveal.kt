@@ -140,8 +140,8 @@ fun ExecutingLaunchRevealOverlay(
                 .background(
                     Brush.radialGradient(
                         colors = listOf(
-                            colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.08f),
-                            colors.background.copy(alpha = 0.92f)
+                            colors.accent.copy(alpha = if (colors.isDark) 0.12f else 0.06f),
+                            if (colors.isDark) Color(0xFF000000) else Color(0xFFF8FAFC)
                         )
                     )
                 ),

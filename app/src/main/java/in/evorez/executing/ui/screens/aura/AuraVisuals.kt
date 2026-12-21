@@ -132,20 +132,20 @@ fun buildAuraPalette(
         Color(0xFF9487F6)
     }
     return if (!isDark) {
-        val soft = if (accentOverride != null) lerp(Color.White, accentOverride, 0.12f) else Color(0xFFEFECFD)
+        val soft = if (accentOverride != null) lerp(Color.White, accentOverride, 0.14f) else Color(0xFFECE8FC)
         AuraPalette(
             isDark = false,
-            bgTop = Color(0xFFFCFCFE),
-            bgBottom = Color(0xFFF6F5FB),
-            wavePrimary = Color(0xFFF0EEF9),
-            waveSecondary = Color(0xFFF5F3FC),
+            bgTop = Color(0xFFF6F5FC),
+            bgBottom = Color(0xFFECEAF8),
+            wavePrimary = Color(0xFFDFDAF8),
+            waveSecondary = Color(0xFFEBE7FC),
             cardBg = Color(0xFFFFFFFF),
-            cardSoftBg = Color(0xFFF7F6FB),
-            cardBorder = Color(0xFFEAE7F4),
+            cardSoftBg = Color(0xFFF6F4FC),
+            cardBorder = Color(0xFFDAD4F2),
             navBg = Color(0xF5FFFFFF),
             inkPrimary = Color(0xFF141320),
-            inkSecondary = Color(0xFF605E73),
-            inkMuted = Color(0xFF9390A8),
+            inkSecondary = Color(0xFF5A5870),
+            inkMuted = Color(0xFF8C89A3),
             accent = accent,
             accentDeep = accentDeep,
             accentSoft = soft,
@@ -157,24 +157,24 @@ fun buildAuraPalette(
             skyBg = Color(0xFFE8F1FD),
             skyInk = Color(0xFF3B82F6),
             danger = Color(0xFFEF4444),
-            chipInactiveBg = Color(0xFFF0EDF8),
-            shadowColor = Color(0x12534599)
+            chipInactiveBg = Color(0xFFEBE7F7),
+            shadowColor = Color(0x1C534599)
         )
     } else {
-        val soft = if (accentOverride != null) lerp(Color(0xFF0F0E16), accentOverride, 0.24f) else Color(0xFF1B1833)
+        val soft = if (accentOverride != null) lerp(Color(0xFF11101C), accentOverride, 0.26f) else Color(0xFF1E1A38)
         AuraPalette(
             isDark = true,
             bgTop = Color.Black,
-            bgBottom = Color.Black,
-            wavePrimary = Color(0xFF0C0B12),
-            waveSecondary = Color(0xFF07070B),
-            cardBg = Color(0xFF0B0B0F),
-            cardSoftBg = Color(0xFF121218),
-            cardBorder = Color(0xFF22212E),
-            navBg = Color(0xEB0A0A0E),
+            bgBottom = Color(0xFF040309),
+            wavePrimary = Color(0xFF1D1838),
+            waveSecondary = Color(0xFF121024),
+            cardBg = Color(0xFF0E0E15),
+            cardSoftBg = Color(0xFF151420),
+            cardBorder = Color(0xFF2C2942),
+            navBg = Color(0xEB0A0A10),
             inkPrimary = Color(0xFFF6F6FC),
-            inkSecondary = Color(0xFFB5B3C9),
-            inkMuted = Color(0xFF75728A),
+            inkSecondary = Color(0xFFB9B7CF),
+            inkMuted = Color(0xFF7B7894),
             accent = accent,
             accentDeep = accentDeep,
             accentSoft = soft,
@@ -186,8 +186,8 @@ fun buildAuraPalette(
             skyBg = Color(0xFF172742),
             skyInk = Color(0xFF60A5FA),
             danger = Color(0xFFFB7185),
-            chipInactiveBg = Color(0xFF14141B),
-            shadowColor = Color(0x66000000)
+            chipInactiveBg = Color(0xFF161522),
+            shadowColor = Color(0x72000000)
         )
     }
 }
@@ -233,7 +233,33 @@ fun AuraWaveBackdrop(
             val w = size.width
             val h = size.height
 
-            // Restrained minimal wave contours — clean pearl-white in Light, pure #000000 AMOLED in Dark
+            // Soft atmospheric radial aura blooms in top-right and bottom-left
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.accentMid.copy(alpha = if (palette.isDark) 0.16f else 0.18f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.88f, h * 0.12f),
+                    radius = w * 0.72f
+                ),
+                center = Offset(w * 0.88f, h * 0.12f),
+                radius = w * 0.72f
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        palette.skyInk.copy(alpha = if (palette.isDark) 0.10f else 0.12f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.14f, h * 0.78f),
+                    radius = w * 0.65f
+                ),
+                center = Offset(w * 0.14f, h * 0.78f),
+                radius = w * 0.65f
+            )
+
+            // Layered translucent wave contours with subtle luminous rim
             val upperWave = Path().apply {
                 moveTo(0f, h * 0.14f)
                 cubicTo(w * 0.34f, h * 0.24f, w * 0.62f, h * 0.04f, w, h * 0.17f)
@@ -245,12 +271,17 @@ fun AuraWaveBackdrop(
                 path = upperWave,
                 brush = Brush.linearGradient(
                     colors = listOf(
-                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.22f else 0.42f),
-                        palette.wavePrimary.copy(alpha = if (palette.isDark) 0.28f else 0.52f)
+                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.52f else 0.72f),
+                        palette.wavePrimary.copy(alpha = if (palette.isDark) 0.65f else 0.84f)
                     ),
                     start = Offset(0f, h * 0.12f),
                     end = Offset(w, h * 0.44f)
                 )
+            )
+            drawPath(
+                path = upperWave,
+                color = palette.accentMid.copy(alpha = if (palette.isDark) 0.16f else 0.14f),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.2.dp.toPx())
             )
 
             val lowerWave = Path().apply {
@@ -264,7 +295,7 @@ fun AuraWaveBackdrop(
                 path = lowerWave,
                 brush = Brush.verticalGradient(
                     colors = listOf(
-                        palette.waveSecondary.copy(alpha = if (palette.isDark) 0.18f else 0.36f),
+                        palette.wavePrimary.copy(alpha = if (palette.isDark) 0.44f else 0.66f),
                         Color.Transparent
                     ),
                     startY = h * 0.56f,
@@ -417,6 +448,7 @@ fun AuraTopBrandBar(
     onProfilePhotoClick: () -> Unit = onAvatarOrProfileClick,
     onOpenSettings: () -> Unit,
     onOpenAppearanceStudio: () -> Unit,
+    onOpenTemplates: () -> Unit = {},
     onOpenFocus: () -> Unit,
     onOpenGoals: () -> Unit,
     onOpenRoutines: () -> Unit,
@@ -592,6 +624,10 @@ fun AuraTopBrandBar(
                         DropdownMenuItem(
                             text = { Text("Routines", color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenRoutines() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Templates & Programs", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; onOpenTemplates() }
                         )
                         DropdownMenuItem(
                             text = { Text("Appearance Studio", color = palette.inkPrimary) },

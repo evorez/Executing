@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Today
@@ -355,41 +356,17 @@ fun InboxScreen(
 
             if (filteredItems.isEmpty()) {
                 item {
-                    ExecutingCard {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = if (items.isEmpty()) "Inbox Zero" else "No matching items",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = if (items.isEmpty()) {
-                                    "Your Brain Dump Inbox stays completely separate from stats and streaks until you schedule something."
-                                } else {
-                                    "Try clearing your search or choosing a different filter."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Button(
-                                onClick = onOpenQuickCapture,
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = colors.accent,
-                                    contentColor = colors.onAccent
-                                )
-                            ) {
-                                Text("Quick Capture")
-                            }
-                        }
-                    }
+                    `in`.evorez.executing.ui.components.ExecutingEmptyState(
+                        icon = Icons.Outlined.Inbox,
+                        title = if (items.isEmpty()) "Inbox Zero" else "No matching items",
+                        message = if (items.isEmpty()) {
+                            "Your Brain Dump Inbox stays completely separate from stats and streaks until you schedule something."
+                        } else {
+                            "Try clearing your search or choosing a different filter."
+                        },
+                        actionLabel = "Quick Capture",
+                        onAction = onOpenQuickCapture
+                    )
                 }
             } else {
                 items(filteredItems, key = { it.id }) { item ->

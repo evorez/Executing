@@ -355,6 +355,16 @@ class ToggleHabitWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+                val latestLog = db.habitLogDao().getLog(habitId, todayIso)
+                val completedNow = latestLog?.state == HabitDayState.COMPLETED
+                `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper.onHabitChangedExternally(
+                    context = context,
+                    db = db,
+                    prefs = prefs,
+                    habitId = habitId,
+                    dateIso = todayIso,
+                    completedNow = completedNow
+                )
                 if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
                     ReminderScheduler.rescheduleHabitReminder(context, habitId)
                 }
@@ -396,6 +406,16 @@ class IncrementHabitWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+                val latestLog = db.habitLogDao().getLog(habitId, todayIso)
+                val completedNow = latestLog?.state == HabitDayState.COMPLETED
+                `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper.onHabitChangedExternally(
+                    context = context,
+                    db = db,
+                    prefs = prefs,
+                    habitId = habitId,
+                    dateIso = todayIso,
+                    completedNow = completedNow
+                )
                 if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
                     ReminderScheduler.rescheduleHabitReminder(context, habitId)
                 }
@@ -694,10 +714,10 @@ private suspend fun loadUniversalGlanceSnapshot(
 
     val logsByHabit = allLogs.groupBy { it.habitId }
     val currentStreak = activeHabits.maxOfOrNull {
-        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).currentStreak
+        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today, prefs).currentStreak
     } ?: 0
     val bestStreak = activeHabits.maxOfOrNull {
-        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).longestStreak
+        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today, prefs).longestStreak
     } ?: currentStreak
     val consistency30Pct = ExecutionStatsCalculator.summarizeRange(
         allHabits, allLogs, today.minusDays(29), today, today

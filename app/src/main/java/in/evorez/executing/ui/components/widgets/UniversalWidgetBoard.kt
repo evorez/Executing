@@ -255,9 +255,15 @@ internal fun rememberComputedMetrics(data: UniversalWidgetBoardData): ComputedBo
     }
     val totalToday = scheduledToday.size
     val completionPct = if (totalToday == 0) 0 else (completedToday * 100 / totalToday)
-    val bestStreak = remember(data.activeHabits, logsByHabit, today) {
+    val bestStreak = remember(
+        data.activeHabits,
+        logsByHabit,
+        today,
+        data.settings.streakRescuedDateIsos,
+        data.settings.streakProtectionHistoryJson
+    ) {
         data.activeHabits.maxOfOrNull { h ->
-            StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today).currentStreak
+            StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today, data.settings).currentStreak
         } ?: 0
     }
     val consistency30 = remember(data.allHabits, data.allLogs, today) {

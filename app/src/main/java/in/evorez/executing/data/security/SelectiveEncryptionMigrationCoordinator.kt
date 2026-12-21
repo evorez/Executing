@@ -2,6 +2,7 @@ package `in`.evorez.executing.data.security
 
 import android.content.Context
 import androidx.room.withTransaction
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
@@ -15,6 +16,7 @@ import `in`.evorez.executing.data.db.TimetableBatchEntity
 import `in`.evorez.executing.data.db.TimetableEntryEntity
 import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.platform.security.DecryptResult
 import `in`.evorez.executing.platform.security.SelectiveCryptoContext
 import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
@@ -107,10 +109,13 @@ class SelectiveEncryptionMigrationCoordinator(
         val timetableBatches = db.timetableDao().getAllBatches()
         val timetableEntries = db.timetableDao().getAllEntries()
         val timetableOverrides = db.timetableDao().getAllOverrides()
+        val voiceAttachments = db.voiceJournalDao().getAllAttachments()
+        val commitments = db.commitmentChallengeDao().getAllChallenges()
 
         val hasAnyEncrypted = detectAnyEncryptedRecords(
             journals, reviews, habitLogs, trackerLogs, habits, tasks, goals, blocks,
-            inboxItems, timetableBatches, timetableEntries, timetableOverrides
+            inboxItems, timetableBatches, timetableEntries, timetableOverrides,
+            voiceAttachments, commitments
         )
 
         // If encrypted records already exist, NEVER regenerate a missing key over them.
@@ -155,6 +160,8 @@ class SelectiveEncryptionMigrationCoordinator(
         val updatedTtBatches = ArrayList<TimetableBatchEntity>()
         val updatedTtEntries = ArrayList<TimetableEntryEntity>()
         val updatedTtOverrides = ArrayList<TimetableOccurrenceOverrideEntity>()
+        val updatedVoice = ArrayList<VoiceJournalAttachmentEntity>()
+        val updatedCommitments = ArrayList<CommitmentChallengeEntity>()
 
         try {
             journals.forEach { entry ->
@@ -227,13 +234,18 @@ class SelectiveEncryptionMigrationCoordinator(
                 val result = encryptAndVerifyFields(
                     listOf(
                         h.notes to SelectiveFieldProtector.CTX_HABIT_NOTES.copy(recordKey = keyTag),
-                        h.description to SelectiveFieldProtector.CTX_HABIT_DESC.copy(recordKey = keyTag)
+                        h.description to SelectiveFieldProtector.CTX_HABIT_DESC.copy(recordKey = keyTag),
+                        h.commitmentText to SelectiveFieldProtector.CTX_HABIT_COMMITMENT.copy(recordKey = keyTag)
                     ),
                     hasExistingEncryptedData = hasAnyEncrypted
                 )
                 if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
                 if (result.encryptedCount > 0) {
-                    updatedHabits += h.copy(notes = result.values[0], description = result.values[1])
+                    updatedHabits += h.copy(
+                        notes = result.values[0],
+                        description = result.values[1],
+                        commitmentText = result.values[2]
+                    )
                     migratedCount++
                 }
             }
@@ -340,6 +352,26 @@ class SelectiveEncryptionMigrationCoordinator(
                     migratedCount++
                 }
             }
+
+            voiceAttachments.forEach { att ->
+                val keyTag = SelectiveFieldProtector.voiceAttachmentKey(att)
+                val res = encryptAndVerifyOne(att.title, SelectiveFieldProtector.CTX_VOICE_TRANSCRIPT.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedVoice += att.copy(title = res.value)
+                    migratedCount++
+                }
+            }
+
+            commitments.forEach { c ->
+                val keyTag = SelectiveFieldProtector.commitmentKey(c)
+                val res = encryptAndVerifyOne(c.commitmentText, SelectiveFieldProtector.CTX_COMMITMENT_TEXT.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedCommitments += c.copy(commitmentText = res.value)
+                    migratedCount++
+                }
+            }
         } catch (t: Throwable) {
             writeJournalAtomically(
                 journalFile,
@@ -383,6 +415,8 @@ class SelectiveEncryptionMigrationCoordinator(
             updatedTtBatches.forEach { db.timetableDao().updateBatch(it) }
             updatedTtEntries.forEach { db.timetableDao().updateEntry(it) }
             updatedTtOverrides.forEach { db.timetableDao().updateOverride(it) }
+            updatedVoice.forEach { db.voiceJournalDao().update(it) }
+            updatedCommitments.forEach { db.commitmentChallengeDao().update(it) }
         }
 
         journalFile.delete()
@@ -412,6 +446,8 @@ class SelectiveEncryptionMigrationCoordinator(
         val timetableBatches = db.timetableDao().getAllBatches()
         val timetableEntries = db.timetableDao().getAllEntries()
         val timetableOverrides = db.timetableDao().getAllOverrides()
+        val voiceAttachments = db.voiceJournalDao().getAllAttachments()
+        val commitments = db.commitmentChallengeDao().getAllChallenges()
 
         val decJournals = ArrayList<JournalEntryEntity>()
         for (entry in journals) {
@@ -452,7 +488,10 @@ class SelectiveEncryptionMigrationCoordinator(
             val keyTag = SelectiveFieldProtector.habitKey(h)
             val n = decryptOrAbort(h.notes, SelectiveFieldProtector.CTX_HABIT_NOTES.copy(recordKey = keyTag)) ?: return@withLock false
             val d = decryptOrAbort(h.description, SelectiveFieldProtector.CTX_HABIT_DESC.copy(recordKey = keyTag)) ?: return@withLock false
-            if (n != h.notes || d != h.description) decHabits += h.copy(notes = n, description = d)
+            val c = decryptOrAbort(h.commitmentText, SelectiveFieldProtector.CTX_HABIT_COMMITMENT.copy(recordKey = keyTag)) ?: return@withLock false
+            if (n != h.notes || d != h.description || c != h.commitmentText) {
+                decHabits += h.copy(notes = n, description = d, commitmentText = c)
+            }
         }
         val decTasks = ArrayList<TaskEntity>()
         for (task in tasks) {
@@ -508,6 +547,19 @@ class SelectiveEncryptionMigrationCoordinator(
             }
         }
 
+        val decVoice = ArrayList<VoiceJournalAttachmentEntity>()
+        for (att in voiceAttachments) {
+            val keyTag = SelectiveFieldProtector.voiceAttachmentKey(att)
+            val tn = decryptOrAbort(att.title, SelectiveFieldProtector.CTX_VOICE_TRANSCRIPT.copy(recordKey = keyTag)) ?: return@withLock false
+            if (tn != att.title) decVoice += att.copy(title = tn)
+        }
+        val decCommitments = ArrayList<CommitmentChallengeEntity>()
+        for (c in commitments) {
+            val keyTag = SelectiveFieldProtector.commitmentKey(c)
+            val ct = decryptOrAbort(c.commitmentText, SelectiveFieldProtector.CTX_COMMITMENT_TEXT.copy(recordKey = keyTag)) ?: return@withLock false
+            if (ct != c.commitmentText) decCommitments += c.copy(commitmentText = ct)
+        }
+
         db.withTransaction {
             decJournals.forEach { db.journalDao().upsert(it) }
             decReviews.forEach { db.reviewRecordDao().upsert(it) }
@@ -521,6 +573,8 @@ class SelectiveEncryptionMigrationCoordinator(
             decBatches.forEach { db.timetableDao().updateBatch(it) }
             decEntries.forEach { db.timetableDao().updateEntry(it) }
             decOverrides.forEach { db.timetableDao().updateOverride(it) }
+            decVoice.forEach { db.voiceJournalDao().update(it) }
+            decCommitments.forEach { db.commitmentChallengeDao().update(it) }
         }
         runCatching { journalFile.delete() }
         true
@@ -598,7 +652,9 @@ class SelectiveEncryptionMigrationCoordinator(
         inboxItems: List<InboxItemEntity> = emptyList(),
         timetableBatches: List<TimetableBatchEntity> = emptyList(),
         timetableEntries: List<TimetableEntryEntity> = emptyList(),
-        timetableOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList()
+        timetableOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList(),
+        voiceAttachments: List<VoiceJournalAttachmentEntity> = emptyList(),
+        commitments: List<CommitmentChallengeEntity> = emptyList()
     ): Boolean {
         return journals.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.title) ||
@@ -614,7 +670,8 @@ class SelectiveEncryptionMigrationCoordinator(
             SelectiveCryptoEngine.isEncryptedPayload(it.note)
         } || habits.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.notes) ||
-                SelectiveCryptoEngine.isEncryptedPayload(it.description)
+                SelectiveCryptoEngine.isEncryptedPayload(it.description) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.commitmentText)
         } || tasks.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.notes)
         } || goals.any {
@@ -636,6 +693,10 @@ class SelectiveEncryptionMigrationCoordinator(
             SelectiveCryptoEngine.isEncryptedPayload(it.overrideSubject) ||
                 SelectiveCryptoEngine.isEncryptedPayload(it.overrideRoom) ||
                 SelectiveCryptoEngine.isEncryptedPayload(it.overrideInstructor)
+        } || voiceAttachments.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.title)
+        } || commitments.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.commitmentText)
         }
     }
 

@@ -427,9 +427,10 @@ fun VertexEditionRoot(
         allLogs.groupBy { it.dateIso }.mapValues { (_, list) -> list.associateBy { it.habitId } }
     }
     val today = rememberCurrentLocalDate()
-    val statsByHabit = remember(activeHabits, logsByHabit, today) {
+    val rescuedDateIsos = settings.streakRescuedDateIsos
+    val statsByHabit = remember(activeHabits, logsByHabit, today, settings) {
         activeHabits.associate { h ->
-            h.id to StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today)
+            h.id to StreakCalculator.calculate(h, logsByHabit[h.id].orEmpty(), today, settings)
         }
     }
 
@@ -589,6 +590,7 @@ fun VertexEditionRoot(
                         onNavigateSubScreen = { activeSubScreen = it },
                         onRequestNotifPermission = { requestNotificationPermission() },
                         onOpenFontStudio = onOpenFontStudio,
+                        onOpenAppearanceStudio = onOpenAppearanceStudio,
                         onOpenBackup = onOpenBackup,
                         onOpenLicenses = onOpenLicenses,
                         onUpdateSettings = onUpdateSettings
@@ -972,11 +974,12 @@ private fun VertexHomeTab(
     }
     val listState = rememberLazyListState()
 
+    val densityTokens = ExecutingTheme.density
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 4.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
     ) {
         item(key = "vertex_home_top_widgets") {
             VertexWidgetSlot(
@@ -1497,6 +1500,10 @@ private fun VertexHomeTab(
                 lazyListState = listState,
                 showHeaderWhenEmpty = true
             )
+        }
+
+        item(key = "home_personal_growth_strip") {
+            `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(settings = ExecutingTheme.settings)
         }
 
         item(key = "vertex_daily_quote") {
@@ -3479,6 +3486,7 @@ private fun VertexSettingsSubScreenHost(
     onNavigateSubScreen: (VertexSettingsSubScreen) -> Unit,
     onRequestNotifPermission: () -> Unit,
     onOpenFontStudio: () -> Unit,
+    onOpenAppearanceStudio: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenLicenses: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
@@ -3556,6 +3564,7 @@ private fun VertexSettingsSubScreenHost(
                 settings = settings,
                 bottomClearance = bottomClearance,
                 onOpenFontStudio = onOpenFontStudio,
+                onOpenAppearanceStudio = onOpenAppearanceStudio,
                 onUpdateSettings = onUpdateSettings
             )
 
@@ -3602,6 +3611,7 @@ private fun VertexAppearanceScreen(
     settings: AppSettings,
     bottomClearance: Dp,
     onOpenFontStudio: () -> Unit,
+    onOpenAppearanceStudio: () -> Unit,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit
 ) {
     val palette = LocalVertexColors.current
@@ -3935,6 +3945,28 @@ private fun VertexAppearanceScreen(
                         Text(settings.fontChoice.tagline, style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                     }
                     Text("Aa", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                }
+            }
+        }
+
+        item {
+            VertexGlassCard(onClick = onOpenAppearanceStudio) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Appearance Studio", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                        Text(
+                            "Density (${settings.cardDensity.label}), Launcher Icon & Display",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                    }
+                    Text("Open", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.accent)
                 }
             }
         }

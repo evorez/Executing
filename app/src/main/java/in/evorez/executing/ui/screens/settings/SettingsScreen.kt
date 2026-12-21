@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
@@ -58,6 +60,7 @@ import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
+import `in`.evorez.executing.ui.components.discovery.FeatureDiscoveryTourSheet
 import `in`.evorez.executing.ui.components.premium.ExecutingMonogramMark
 import `in`.evorez.executing.ui.components.pressScale
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -78,11 +81,15 @@ fun SettingsScreen(
     onOpenRanksAndRewards: () -> Unit = {},
     onOpenPremiumPlans: () -> Unit = {},
     onOpenHomescreenWidgets: () -> Unit = {},
-    onOpenFocus: () -> Unit = {}
+    onOpenFocus: () -> Unit = {},
+    onOpenMarkdownExport: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
     val bottomClearance = LocalExecutingBottomClearance.current
+    var showFeatureTourSheet by remember { mutableStateOf(false) }
+    var showInterfacePrefs by remember { mutableStateOf(false) }
+    var showMoreBehaviorPrefs by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
         ExecutingTopBar(
@@ -90,15 +97,16 @@ fun SettingsScreen(
             onBack = onBack
         )
 
+        val densityTokens = ExecutingTheme.density
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
+                start = densityTokens.horizontalMargin,
+                end = densityTokens.horizontalMargin,
                 top = 8.dp,
                 bottom = bottomClearance
             ),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
         ) {
             item(key = "profile_rank_badge_strip") {
                 val p4 = LocalPhase4Actions.current
@@ -156,14 +164,6 @@ fun SettingsScreen(
                         }
                     )
                     ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Lite Mode",
-                        checked = settings.liteMode
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(liteMode = v) }
-                    }
-                    ExecutingHairlineDivider()
                     SettingsNavRow(
                         icon = Icons.Outlined.Widgets,
                         title = "Homescreen Widgets",
@@ -174,70 +174,113 @@ fun SettingsScreen(
                         }
                     )
                     ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Tab Labels",
-                        checked = settings.showNavLabels
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(showNavLabels = v) }
-                    }
-                    ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Auto-hide Bar on Scroll",
-                        checked = settings.autoHideNavOnScroll
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(autoHideNavOnScroll = v) }
-                    }
-                    ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Home Greetings",
-                        checked = settings.showGreetings
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(showGreetings = v) }
-                    }
-                    ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Smart Next Action",
-                        checked = settings.showSmartNextAction
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(showSmartNextAction = v) }
-                    }
-                    ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Day Closing Suggestions",
-                        checked = settings.showDayClosingPrompt
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(showDayClosingPrompt = v) }
-                    }
-                    if (settings.showDayClosingPrompt) {
-                        ExecutingHairlineDivider()
-                        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                showInterfacePrefs = !showInterfacePrefs
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Day Closing Prompt Time",
+                                text = "Interface & Smart Prompts",
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = colors.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(
-                                    18 * 60 to "6 PM",
-                                    19 * 60 to "7 PM",
-                                    20 * 60 to "8 PM",
-                                    21 * 60 to "9 PM",
-                                    22 * 60 to "10 PM"
-                                ).forEach { (mins, label) ->
-                                    `in`.evorez.executing.ui.components.ExecutingPillChip(
-                                        label = label,
-                                        selected = settings.dayClosingReminderMinutes == mins,
-                                        onClick = {
-                                            haptics.segmentSwitch()
-                                            onUpdateSettings { it.copy(dayClosingReminderMinutes = mins) }
-                                        }
+                            Text(
+                                text = if (settings.liteMode) "Lite Mode on" else "Tab labels, greetings & evening prompt",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Text(
+                            text = if (showInterfacePrefs) "Hide" else "Customize",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.accent
+                        )
+                    }
+                    AnimatedVisibility(visible = showInterfacePrefs) {
+                        Column {
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Lite Mode",
+                                checked = settings.liteMode
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(liteMode = v) }
+                            }
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Tab Labels",
+                                checked = settings.showNavLabels
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(showNavLabels = v) }
+                            }
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Auto-hide Bar on Scroll",
+                                checked = settings.autoHideNavOnScroll
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(autoHideNavOnScroll = v) }
+                            }
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Home Greetings",
+                                checked = settings.showGreetings
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(showGreetings = v) }
+                            }
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Smart Next Action",
+                                checked = settings.showSmartNextAction
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(showSmartNextAction = v) }
+                            }
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Day Closing Suggestions",
+                                checked = settings.showDayClosingPrompt
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(showDayClosingPrompt = v) }
+                            }
+                            if (settings.showDayClosingPrompt) {
+                                ExecutingHairlineDivider()
+                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                    Text(
+                                        text = "Day Closing Prompt Time",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = colors.textPrimary
                                     )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf(
+                                            18 * 60 to "6 PM",
+                                            19 * 60 to "7 PM",
+                                            20 * 60 to "8 PM",
+                                            21 * 60 to "9 PM",
+                                            22 * 60 to "10 PM"
+                                        ).forEach { (mins, label) ->
+                                            `in`.evorez.executing.ui.components.ExecutingPillChip(
+                                                label = label,
+                                                selected = settings.dayClosingReminderMinutes == mins,
+                                                onClick = {
+                                                    haptics.segmentSwitch()
+                                                    onUpdateSettings { it.copy(dayClosingReminderMinutes = mins) }
+                                                }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -338,14 +381,6 @@ fun SettingsScreen(
                         onUpdateSettings { it.copy(hideNotificationContent = v) }
                     }
                     ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Experimental Short-Form Feed Guard",
-                        checked = settings.focusShortFormGuardEnabled
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(focusShortFormGuardEnabled = v) }
-                    }
-                    ExecutingHairlineDivider()
                     SettingsNavRow(
                         icon = Icons.Outlined.Timer,
                         title = "Focus & Distraction Shield",
@@ -356,129 +391,6 @@ fun SettingsScreen(
                         }
                     )
                     ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Haptics",
-                        checked = settings.hapticsEnabled
-                    ) { enabled ->
-                        onUpdateSettings {
-                            it.copy(
-                                hapticsEnabled = enabled,
-                                hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
-                            )
-                        }
-                        if (enabled) {
-                            haptics.updateConfig(true, HapticIntensity.STANDARD)
-                            haptics.buttonPress()
-                        }
-                    }
-                    ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Welcome Back Check-in",
-                        checked = settings.welcomeBackEnabled
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(welcomeBackEnabled = v) }
-                    }
-                    ExecutingHairlineDivider()
-                    SettingsSwitchRow(
-                        title = "Daily Motivational Quotes",
-                        checked = settings.showDailyQuotes
-                    ) { v ->
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(showDailyQuotes = v) }
-                    }
-                    ExecutingHairlineDivider()
-                    var showSavedQuotesSheet by remember { mutableStateOf(false) }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                haptics.buttonPress()
-                                showSavedQuotesSheet = true
-                            }
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Saved Quotes",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = "${`in`.evorez.executing.domain.engine.DailyQuoteCatalog.resolveFavoriteQuotes(settings.favoriteQuoteIds).size} saved",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = colors.textTertiary
-                        )
-                    }
-                    if (showSavedQuotesSheet) {
-                        `in`.evorez.executing.ui.components.SavedQuotesSheet(
-                            favoriteQuoteIds = settings.favoriteQuoteIds,
-                            onRemoveFavorite = { quoteId ->
-                                onUpdateSettings { cur ->
-                                    cur.copy(favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.removeFavoriteIds(cur.favoriteQuoteIds, quoteId))
-                                }
-                            },
-                            onDismiss = { showSavedQuotesSheet = false }
-                        )
-                    }
-                    ExecutingHairlineDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "Week Starts On",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = colors.textPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(1 to "Mon", 7 to "Sun", 0 to "Auto").forEach { (dayVal, label) ->
-                                val selected = settings.weekStartDay == dayVal
-                                `in`.evorez.executing.ui.components.ExecutingPillChip(
-                                    label = label,
-                                    selected = selected,
-                                    onClick = {
-                                        haptics.segmentSwitch()
-                                        onUpdateSettings { it.copy(weekStartDay = dayVal) }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    ExecutingHairlineDivider()
-                    Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                        Text(
-                            text = "Water Cup Size",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                            color = colors.textPrimary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(200, 250, 300, 350, 500).forEach { ml ->
-                                `in`.evorez.executing.ui.components.ExecutingPillChip(
-                                    label = "${ml}ml",
-                                    selected = settings.waterCupSizeMl == ml,
-                                    onClick = {
-                                        haptics.segmentSwitch()
-                                        onUpdateSettings { it.copy(waterCupSizeMl = ml) }
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    ExecutingHairlineDivider()
                     SettingsNavRow(
                         icon = Icons.Outlined.ViewModule,
                         title = "Templates",
@@ -487,6 +399,172 @@ fun SettingsScreen(
                             onOpenTemplates()
                         }
                     )
+                    ExecutingHairlineDivider()
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .clickable {
+                                haptics.buttonPress()
+                                showMoreBehaviorPrefs = !showMoreBehaviorPrefs
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "More Behavior & Defaults",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Haptics, quotes, week start, water cup & feed guard",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Text(
+                            text = if (showMoreBehaviorPrefs) "Hide" else "Expand",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = colors.accent
+                        )
+                    }
+                    AnimatedVisibility(visible = showMoreBehaviorPrefs) {
+                        Column {
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Experimental Short-Form Feed Guard",
+                                checked = settings.focusShortFormGuardEnabled
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(focusShortFormGuardEnabled = v) }
+                            }
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Haptics",
+                                checked = settings.hapticsEnabled
+                            ) { enabled ->
+                                onUpdateSettings {
+                                    it.copy(
+                                        hapticsEnabled = enabled,
+                                        hapticIntensity = if (enabled) HapticIntensity.STANDARD else HapticIntensity.OFF
+                                    )
+                                }
+                                if (enabled) {
+                                    haptics.updateConfig(true, HapticIntensity.STANDARD)
+                                    haptics.buttonPress()
+                                }
+                            }
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Welcome Back Check-in",
+                                checked = settings.welcomeBackEnabled
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(welcomeBackEnabled = v) }
+                            }
+                            ExecutingHairlineDivider()
+                            SettingsSwitchRow(
+                                title = "Daily Motivational Quotes",
+                                checked = settings.showDailyQuotes
+                            ) { v ->
+                                haptics.buttonPress()
+                                onUpdateSettings { it.copy(showDailyQuotes = v) }
+                            }
+                            ExecutingHairlineDivider()
+                            var showSavedQuotesSheet by remember { mutableStateOf(false) }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        showSavedQuotesSheet = true
+                                    }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Saved Quotes",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "${`in`.evorez.executing.domain.engine.DailyQuoteCatalog.resolveFavoriteQuotes(settings.favoriteQuoteIds).size} saved",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = colors.textTertiary
+                                )
+                            }
+                            if (showSavedQuotesSheet) {
+                                `in`.evorez.executing.ui.components.SavedQuotesSheet(
+                                    favoriteQuoteIds = settings.favoriteQuoteIds,
+                                    onRemoveFavorite = { quoteId ->
+                                        onUpdateSettings { cur ->
+                                            cur.copy(favoriteQuoteIds = `in`.evorez.executing.domain.engine.DailyQuoteCatalog.removeFavoriteIds(cur.favoriteQuoteIds, quoteId))
+                                        }
+                                    },
+                                    onDismiss = { showSavedQuotesSheet = false }
+                                )
+                            }
+                            ExecutingHairlineDivider()
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Week Starts On",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = colors.textPrimary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(1 to "Mon", 7 to "Sun", 0 to "Auto").forEach { (dayVal, label) ->
+                                        val selected = settings.weekStartDay == dayVal
+                                        `in`.evorez.executing.ui.components.ExecutingPillChip(
+                                            label = label,
+                                            selected = selected,
+                                            onClick = {
+                                                haptics.segmentSwitch()
+                                                onUpdateSettings { it.copy(weekStartDay = dayVal) }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                            ExecutingHairlineDivider()
+                            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                Text(
+                                    text = "Water Cup Size",
+                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                    color = colors.textPrimary
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(200, 250, 300, 350, 500).forEach { ml ->
+                                        `in`.evorez.executing.ui.components.ExecutingPillChip(
+                                            label = "${ml}ml",
+                                            selected = settings.waterCupSizeMl == ml,
+                                            onClick = {
+                                                haptics.segmentSwitch()
+                                                onUpdateSettings { it.copy(waterCupSizeMl = ml) }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -500,6 +578,16 @@ fun SettingsScreen(
                         onClick = {
                             haptics.buttonPress()
                             onOpenBackupRestore()
+                        }
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
+                    SettingsNavRow(
+                        icon = Icons.Outlined.Description,
+                        title = "Markdown & Obsidian Export",
+                        value = if (settings.markdownAutoExportEnabled) "Auto" else null,
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenMarkdownExport()
                         }
                     )
                     ExecutingHairlineDivider(indentStart = 34.dp)
@@ -535,9 +623,25 @@ fun SettingsScreen(
                             onOpenRanksAndRewards()
                         }
                     )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
+                    SettingsNavRow(
+                        icon = Icons.Outlined.AutoAwesome,
+                        title = "Feature Tour & Interactive Demos",
+                        value = "10 demos",
+                        onClick = {
+                            haptics.buttonPress()
+                            showFeatureTourSheet = true
+                        }
+                    )
                 }
             }
         }
+    }
+
+    if (showFeatureTourSheet) {
+        FeatureDiscoveryTourSheet(
+            onDismiss = { showFeatureTourSheet = false }
+        )
     }
 }
 

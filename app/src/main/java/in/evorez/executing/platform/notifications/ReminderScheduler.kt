@@ -739,6 +739,61 @@ object ReminderScheduler {
         val base = LocalDate.now().atTime(nowMinutes.coerceIn(0, 1439) / 60, nowMinutes.coerceIn(0, 1439) % 60)
         return QuietHoursAndSummaryEngine.isInsideQuietHours(settings, base)
     }
+
+    /**
+     * Sends a single supportive, non-punitive commitment reset notification when enabled,
+     * permitted, outside Quiet Hours, and respecting AppLock/privacy notification redaction.
+     */
+    fun showCommitmentSupportNotification(
+        context: Context,
+        challenge: `in`.evorez.executing.data.db.CommitmentChallengeEntity,
+        settings: AppSettings
+    ): Boolean {
+        if (!settings.notificationsEnabled || !settings.commitmentsGlobalEnabled) return false
+        if (isInsideQuietHours(settings)) return false
+        if (!NotificationChannels.hasNotificationPermission(context)) return false
+        val hasPostNotifPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        if (!hasPostNotifPermission) return false
+
+        runCatching { NotificationChannels.ensureCreated(context) }
+        val hideDetails = settings.hideNotificationContent || settings.appLockEnabled
+        val title = if (hideDetails) "EXECUTING" else "Gentle Reset: ${challenge.habitNameSnapshot}"
+        val body = if (hideDetails) {
+            "A supportive reset step is waiting for you."
+        } else {
+            challenge.commitmentText
+        }
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra("navigate_to", "tasks")
+        }
+        val notifId = (720_000L + (challenge.id.coerceAtLeast(1L) % 50_000L)).toInt()
+        val pi = PendingIntent.getActivity(
+            context,
+            notifId,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, NotificationChannels.HABITS_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_executing)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setVisibility(if (hideDetails) NotificationCompat.VISIBILITY_PRIVATE else NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+
+        return runCatching {
+            NotificationManagerCompat.from(context).notify(notifId, notification)
+            true
+        }.getOrDefault(false)
+    }
 }
 
 class ReminderSyncWorker(
@@ -1238,6 +1293,14 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             )
                             if (outcome.applied) {
                                 prefs.recordObservedDateIfHigher(todayIso)
+                                `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper.onHabitChangedExternally(
+                                    context = context,
+                                    db = db,
+                                    prefs = prefs,
+                                    habitId = habit.id,
+                                    dateIso = todayIso,
+                                    completedNow = true
+                                )
                             }
                             ReminderScheduler.rescheduleHabitReminder(context, habit.id)
                             WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.HABITS))
@@ -1364,6 +1427,7 @@ class BootTimezoneReceiver : BroadcastReceiver() {
                     context,
                     hasActiveLimits && `in`.evorez.executing.platform.focus.FocusCapabilities.hasUsageStatsPermission(context)
                 )
+                `in`.evorez.executing.platform.export.MarkdownExportWorker.syncSchedule(context, snap)
                 WidgetRefresher.refreshAll(context)
                 WidgetRefreshScheduler.scheduleNextMidnightRefresh(context, forceReplace = true)
             } finally {

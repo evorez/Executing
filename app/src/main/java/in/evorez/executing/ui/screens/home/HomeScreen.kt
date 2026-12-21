@@ -92,6 +92,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
@@ -104,6 +105,8 @@ import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.withUnifiedDarkMode
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
+import `in`.evorez.executing.domain.engine.BossWeeklyState
+import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
@@ -113,6 +116,7 @@ import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.TopPriorityItem
+import `in`.evorez.executing.domain.engine.VariableRewardOutcome
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
@@ -127,10 +131,12 @@ import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.ui.components.DisciplineRankBadge
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
 import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
+import `in`.evorez.executing.ui.screens.rewards.CompactHomeWeeklyBossCard
 import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
@@ -201,7 +207,13 @@ fun HomeScreen(
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
     onOpenRanksAndRewards: () -> Unit = {},
-    onOpenPremiumPlans: () -> Unit = {}
+    onOpenPremiumPlans: () -> Unit = {},
+    bossState: BossWeeklyState? = null,
+    activeCommitments: List<CommitmentChallengeEntity> = emptyList(),
+    onCompleteCommitment: (CommitmentChallengeEntity) -> Unit = {},
+    onDismissCommitment: (CommitmentChallengeEntity) -> Unit = {},
+    lastVariableRewardOutcome: VariableRewardOutcome? = null,
+    onDismissVariableReward: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -561,16 +573,17 @@ fun HomeScreen(
         )
     }
 
+    val densityTokens = ExecutingTheme.density
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
-            start = 16.dp,
-            end = 16.dp,
+            start = densityTokens.horizontalMargin,
+            end = densityTokens.horizontalMargin,
             top = 4.dp,
             bottom = bottomClearance
         ),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
     ) {
             item(key = "classic_home_top_widgets") {
                 UniversalWidgetBoardSection(
@@ -1734,6 +1747,25 @@ fun HomeScreen(
                         haptics.buttonPress()
                         onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
                     }
+                )
+            }
+
+            item(key = "home_personal_growth_strip") {
+                val inheritedGrowth = `in`.evorez.executing.ui.screens.rewards.LocalHomePersonalGrowthState.current
+                `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(
+                    settings = settings,
+                    state = `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthState(
+                        bossState = bossState,
+                        activeCommitments = activeCommitments,
+                        lastVariableRewardOutcome = lastVariableRewardOutcome,
+                        onCompleteCommitment = onCompleteCommitment,
+                        onDismissCommitment = onDismissCommitment,
+                        onDismissVariableReward = onDismissVariableReward,
+                        onOpenRanksAndRewards = onOpenRanksAndRewards,
+                        feedbackMilestoneBand = inheritedGrowth.feedbackMilestoneBand,
+                        onRecordFeedbackMilestone = inheritedGrowth.onRecordFeedbackMilestone,
+                        onDismissFeedbackPermanently = inheritedGrowth.onDismissFeedbackPermanently
+                    )
                 )
             }
 

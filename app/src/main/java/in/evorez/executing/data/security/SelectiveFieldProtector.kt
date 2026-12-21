@@ -1,6 +1,7 @@
 package `in`.evorez.executing.data.security
 
 import `in`.evorez.executing.data.backup.BackupDataBody
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
@@ -13,6 +14,7 @@ import `in`.evorez.executing.data.db.TimetableBatchEntity
 import `in`.evorez.executing.data.db.TimetableEntryEntity
 import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.platform.security.DecryptResult
 import `in`.evorez.executing.platform.security.SelectiveCryptoContext
 import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
@@ -49,6 +51,9 @@ class SelectiveFieldProtector(
 
         val CTX_HABIT_NOTES = SelectiveCryptoContext("habits", "notes")
         val CTX_HABIT_DESC = SelectiveCryptoContext("habits", "description")
+        val CTX_HABIT_COMMITMENT = SelectiveCryptoContext("habits", "commitmentText")
+        val CTX_VOICE_TRANSCRIPT = SelectiveCryptoContext("voice_journal_attachments", "title")
+        val CTX_COMMITMENT_TEXT = SelectiveCryptoContext("commitment_challenges", "commitmentText")
         val CTX_TASK_NOTES = SelectiveCryptoContext("tasks", "notes")
         val CTX_GOAL_NOTES = SelectiveCryptoContext("goals", "notes")
         val CTX_GOAL_DESC = SelectiveCryptoContext("goals", "description")
@@ -76,6 +81,8 @@ class SelectiveFieldProtector(
         fun timetableBatchKey(batch: TimetableBatchEntity): String = "id=${batch.id}|c=${batch.createdAtMillis}"
         fun timetableEntryKey(entry: TimetableEntryEntity): String = "id=${entry.id}|c=${entry.createdAtMillis}"
         fun timetableOverrideKey(ov: TimetableOccurrenceOverrideEntity): String = "e=${ov.entryId}:d=${ov.dateIso}"
+        fun voiceAttachmentKey(att: VoiceJournalAttachmentEntity): String = "id=${att.id}|c=${att.createdAtMillis}"
+        fun commitmentKey(c: CommitmentChallengeEntity): String = "id=${c.id}|h=${c.habitId}|d=${c.missedDateIso}"
     }
 
     val isEncryptionEnabled: Boolean
@@ -322,24 +329,27 @@ class SelectiveFieldProtector(
     ): HabitEntity {
         if (!isEncryptionEnabled) return habit
         if (existingRaw != null && isRecordMarkedUnreadable("habits", habit.id)) {
-            return habit.copy(notes = existingRaw.notes, description = existingRaw.description)
+            return habit.copy(notes = existingRaw.notes, description = existingRaw.description, commitmentText = existingRaw.commitmentText)
         }
         val key = habitKey(habit)
         return habit.copy(
             notes = protectString(habit.notes, CTX_HABIT_NOTES.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.notes),
-            description = protectString(habit.description, CTX_HABIT_DESC.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.description)
+            description = protectString(habit.description, CTX_HABIT_DESC.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.description),
+            commitmentText = protectString(habit.commitmentText, CTX_HABIT_COMMITMENT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.commitmentText)
         )
     }
 
     fun unprotectHabit(habit: HabitEntity): HabitEntity {
         val hasAny = SelectiveCryptoEngine.isEncryptedPayload(habit.notes) ||
-            SelectiveCryptoEngine.isEncryptedPayload(habit.description)
+            SelectiveCryptoEngine.isEncryptedPayload(habit.description) ||
+            SelectiveCryptoEngine.isEncryptedPayload(habit.commitmentText)
         if (!hasAny) return habit
         clearUnreadable("habits", habit.id)
         val key = habitKey(habit)
         return habit.copy(
             notes = unprotectString(habit.notes, CTX_HABIT_NOTES.copy(recordKey = key), "habits", habit.id),
-            description = unprotectString(habit.description, CTX_HABIT_DESC.copy(recordKey = key), "habits", habit.id)
+            description = unprotectString(habit.description, CTX_HABIT_DESC.copy(recordKey = key), "habits", habit.id),
+            commitmentText = unprotectString(habit.commitmentText, CTX_HABIT_COMMITMENT.copy(recordKey = key), "habits", habit.id)
         )
     }
 
@@ -545,6 +555,54 @@ class SelectiveFieldProtector(
         )
     }
 
+    fun protectVoiceAttachment(
+        att: VoiceJournalAttachmentEntity,
+        existingRaw: VoiceJournalAttachmentEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): VoiceJournalAttachmentEntity {
+        if (!isEncryptionEnabled) return att
+        if (existingRaw != null && isRecordMarkedUnreadable("voice_journal_attachments", att.id)) {
+            return att.copy(title = existingRaw.title)
+        }
+        val key = voiceAttachmentKey(att)
+        return att.copy(
+            title = protectString(att.title, CTX_VOICE_TRANSCRIPT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.title)
+        )
+    }
+
+    fun unprotectVoiceAttachment(att: VoiceJournalAttachmentEntity): VoiceJournalAttachmentEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(att.title)) return att
+        clearUnreadable("voice_journal_attachments", att.id)
+        val key = voiceAttachmentKey(att)
+        return att.copy(
+            title = unprotectString(att.title, CTX_VOICE_TRANSCRIPT.copy(recordKey = key), "voice_journal_attachments", att.id)
+        )
+    }
+
+    fun protectCommitmentChallenge(
+        c: CommitmentChallengeEntity,
+        existingRaw: CommitmentChallengeEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): CommitmentChallengeEntity {
+        if (!isEncryptionEnabled) return c
+        if (existingRaw != null && isRecordMarkedUnreadable("commitment_challenges", c.id)) {
+            return c.copy(commitmentText = existingRaw.commitmentText)
+        }
+        val key = commitmentKey(c)
+        return c.copy(
+            commitmentText = protectString(c.commitmentText, CTX_COMMITMENT_TEXT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.commitmentText)
+        )
+    }
+
+    fun unprotectCommitmentChallenge(c: CommitmentChallengeEntity): CommitmentChallengeEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(c.commitmentText)) return c
+        clearUnreadable("commitment_challenges", c.id)
+        val key = commitmentKey(c)
+        return c.copy(
+            commitmentText = unprotectString(c.commitmentText, CTX_COMMITMENT_TEXT.copy(recordKey = key), "commitment_challenges", c.id)
+        )
+    }
+
     // --- Portable Backup Export / Destination Re-Encryption ---
 
     /**
@@ -564,7 +622,8 @@ class SelectiveFieldProtector(
                 val key = habitKey(h)
                 h.copy(
                     notes = strictUnprotectString(h.notes, CTX_HABIT_NOTES.copy(recordKey = key)),
-                    description = strictUnprotectString(h.description, CTX_HABIT_DESC.copy(recordKey = key))
+                    description = strictUnprotectString(h.description, CTX_HABIT_DESC.copy(recordKey = key)),
+                    commitmentText = strictUnprotectString(h.commitmentText, CTX_HABIT_COMMITMENT.copy(recordKey = key))
                 )
             },
             habitLogs = body.habitLogs.map { l ->
@@ -628,6 +687,18 @@ class SelectiveFieldProtector(
                     overrideRoom = strictUnprotectNullableString(ov.overrideRoom, CTX_TT_OV_ROOM.copy(recordKey = key)),
                     overrideInstructor = strictUnprotectNullableString(ov.overrideInstructor, CTX_TT_OV_INSTRUCTOR.copy(recordKey = key))
                 )
+            },
+            voiceJournalAttachments = body.voiceJournalAttachments.map { att ->
+                val key = voiceAttachmentKey(att)
+                att.copy(
+                    title = strictUnprotectString(att.title, CTX_VOICE_TRANSCRIPT.copy(recordKey = key))
+                )
+            },
+            commitmentChallenges = body.commitmentChallenges.map { c ->
+                val key = commitmentKey(c)
+                c.copy(
+                    commitmentText = strictUnprotectString(c.commitmentText, CTX_COMMITMENT_TEXT.copy(recordKey = key))
+                )
             }
         )
     }
@@ -653,7 +724,9 @@ class SelectiveFieldProtector(
             inboxItems = body.inboxItems.map { protectInboxItem(it, hasExistingEncryptedData = hasExistingEncryptedData) },
             timetableBatches = body.timetableBatches.map { protectTimetableBatch(it, hasExistingEncryptedData = hasExistingEncryptedData) },
             timetableEntries = body.timetableEntries.map { protectTimetableEntry(it, hasExistingEncryptedData = hasExistingEncryptedData) },
-            timetableOverrides = body.timetableOverrides.map { protectTimetableOverride(it, hasExistingEncryptedData = hasExistingEncryptedData) }
+            timetableOverrides = body.timetableOverrides.map { protectTimetableOverride(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            voiceJournalAttachments = body.voiceJournalAttachments.map { protectVoiceAttachment(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            commitmentChallenges = body.commitmentChallenges.map { protectCommitmentChallenge(it, hasExistingEncryptedData = hasExistingEncryptedData) }
         )
     }
 }

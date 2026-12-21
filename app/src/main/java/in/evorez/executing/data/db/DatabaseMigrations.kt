@@ -358,11 +358,113 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_6_7 = object : Migration(6, 7) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE habits ADD COLUMN streakProtectionEnabled INTEGER NOT NULL DEFAULT 1")
+            db.execSQL("ALTER TABLE habits ADD COLUMN commitmentEnabled INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE habits ADD COLUMN commitmentText TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE habits ADD COLUMN commitmentDeadlineDays INTEGER NOT NULL DEFAULT 1")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `voice_journal_attachments` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `journalEntryId` INTEGER NOT NULL,
+                    `dateIso` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `relativePath` TEXT NOT NULL,
+                    `mimeType` TEXT NOT NULL,
+                    `durationMs` INTEGER NOT NULL,
+                    `sizeBytes` INTEGER NOT NULL,
+                    `isEncryptedFile` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    FOREIGN KEY(`journalEntryId`) REFERENCES `journal_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_voice_journal_attachments_journalEntryId` ON `voice_journal_attachments` (`journalEntryId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_voice_journal_attachments_dateIso` ON `voice_journal_attachments` (`dateIso`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_voice_journal_attachments_createdAtMillis` ON `voice_journal_attachments` (`createdAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `commitment_challenges` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `habitId` INTEGER NOT NULL,
+                    `habitNameSnapshot` TEXT NOT NULL,
+                    `missedDateIso` TEXT NOT NULL,
+                    `commitmentText` TEXT NOT NULL,
+                    `deadlineDateIso` TEXT,
+                    `status` TEXT NOT NULL,
+                    `reminderSent` INTEGER NOT NULL,
+                    `triggeredAtMillis` INTEGER NOT NULL,
+                    `resolvedAtMillis` INTEGER,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    FOREIGN KEY(`habitId`) REFERENCES `habits`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_commitment_challenges_habitId_missedDateIso` ON `commitment_challenges` (`habitId`, `missedDateIso`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_commitment_challenges_status` ON `commitment_challenges` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_commitment_challenges_missedDateIso` ON `commitment_challenges` (`missedDateIso`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `guided_program_enrollments` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `programId` TEXT NOT NULL,
+                    `status` TEXT NOT NULL,
+                    `startDateIso` TEXT NOT NULL,
+                    `durationDays` INTEGER NOT NULL,
+                    `currentDayIndex` INTEGER NOT NULL,
+                    `dailyTargetScalePercent` INTEGER NOT NULL,
+                    `linkedHabitIdsCsv` TEXT NOT NULL,
+                    `completedDaysCsv` TEXT NOT NULL,
+                    `skippedDaysCsv` TEXT NOT NULL,
+                    `recoveryDaysCsv` TEXT NOT NULL,
+                    `weeklyReflectionsJson` TEXT NOT NULL,
+                    `startedAtMillis` INTEGER NOT NULL,
+                    `pausedAtMillis` INTEGER,
+                    `completedAtMillis` INTEGER,
+                    `updatedAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_guided_program_enrollments_programId` ON `guided_program_enrollments` (`programId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_guided_program_enrollments_status` ON `guided_program_enrollments` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_guided_program_enrollments_startedAtMillis` ON `guided_program_enrollments` (`startedAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `reward_ledger` (
+                    `ledgerKey` TEXT NOT NULL,
+                    `dateIso` TEXT NOT NULL,
+                    `sourceType` TEXT NOT NULL,
+                    `xpDelta` INTEGER NOT NULL,
+                    `rarityTier` TEXT,
+                    `bonusQuoteId` INTEGER,
+                    `achievementId` TEXT,
+                    `cosmeticId` TEXT,
+                    `isRevoked` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`ledgerKey`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_reward_ledger_dateIso` ON `reward_ledger` (`dateIso`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_reward_ledger_sourceType` ON `reward_ledger` (`sourceType`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_reward_ledger_isRevoked` ON `reward_ledger` (`isRevoked`)")
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
-        MIGRATION_5_6
+        MIGRATION_5_6,
+        MIGRATION_6_7
     )
 }

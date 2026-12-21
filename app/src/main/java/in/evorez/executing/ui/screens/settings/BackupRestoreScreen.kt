@@ -55,6 +55,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.FileProvider
 import `in`.evorez.executing.data.backup.AndroidBackupDocumentStorage
 import `in`.evorez.executing.data.backup.BackupInputFormat
 import `in`.evorez.executing.data.backup.BackupManager
@@ -66,6 +67,8 @@ import `in`.evorez.executing.data.backup.PasswordStrengthAdvisor
 import `in`.evorez.executing.data.backup.PasswordStrengthTier
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.ui.components.permissions.VisualPermissionKind
+import `in`.evorez.executing.ui.components.permissions.VisualPermissionPrimerSheet
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingTopBar
@@ -76,6 +79,7 @@ import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -83,6 +87,7 @@ import java.util.Locale
 
 private enum class EncryptedExportTarget {
     LOCAL_FILE,
+    SHARE_ENCRYPTED,
     DRIVE_LINK_FILE,
     DRIVE_SYNC_NOW,
     DRIVE_LINK_FOLDER
@@ -112,11 +117,24 @@ fun BackupRestoreScreen(
     onRecordLocalBackupSaved: suspend () -> Unit = {},
     onClearAllData: () -> Unit,
     settings: AppSettings = AppSettings(),
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {}
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {},
+    onCreateEncryptedBackupWithVoice: (suspend (CharArray, Boolean) -> String)? = null,
+    onCreateBackupJsonWithVoice: (suspend (Boolean) -> String)? = null,
+    onOpenMarkdownExport: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    var includeVoiceAudioInBackup by remember { mutableStateOf(false) }
+
+    suspend fun buildEncryptedPayload(pwdChars: CharArray): String =
+        onCreateEncryptedBackupWithVoice?.invoke(pwdChars, includeVoiceAudioInBackup)
+            ?: onCreateEncryptedBackup(pwdChars)
+
+    suspend fun buildPlaintextPayload(): String =
+        onCreateBackupJsonWithVoice?.invoke(includeVoiceAudioInBackup)
+            ?: onCreateBackupJson()
 
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
@@ -129,6 +147,8 @@ fun BackupRestoreScreen(
     var pendingExportTarget by remember { mutableStateOf<EncryptedExportTarget?>(null) }
     var pendingExportPasswordChars by remember { mutableStateOf<CharArray?>(null) }
     var pendingPlaintextWarningTarget by remember { mutableStateOf<PlaintextExportTarget?>(null) }
+    var pendingFolderPrimerEncrypted by remember { mutableStateOf(false) }
+    var pendingFolderPrimerPlaintext by remember { mutableStateOf(false) }
 
     var pendingEncryptedRestoreRaw by remember { mutableStateOf<String?>(null) }
     var decryptError by remember { mutableStateOf<String?>(null) }
@@ -180,7 +200,7 @@ fun BackupRestoreScreen(
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     )
                 }
-                val payloadBytes = onCreateEncryptedBackup(passwordChars).toByteArray(Charsets.UTF_8)
+                val payloadBytes = buildEncryptedPayload(passwordChars).toByteArray(Charsets.UTF_8)
                 val outcome = withContext(Dispatchers.IO) {
                     CloudBackupWriter.writeBackupSafely(
                         storage = AndroidBackupDocumentStorage(context),
@@ -229,7 +249,7 @@ fun BackupRestoreScreen(
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     )
                 }
-                val jsonBytes = onCreateBackupJson().toByteArray(Charsets.UTF_8)
+                val jsonBytes = buildPlaintextPayload().toByteArray(Charsets.UTF_8)
                 val outcome = withContext(Dispatchers.IO) {
                     CloudBackupWriter.writeBackupSafely(
                         storage = AndroidBackupDocumentStorage(context),
@@ -314,7 +334,7 @@ fun BackupRestoreScreen(
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     )
                 }
-                val payloadBytes = onCreateEncryptedBackup(pwdChars).toByteArray(Charsets.UTF_8)
+                val payloadBytes = buildEncryptedPayload(pwdChars).toByteArray(Charsets.UTF_8)
                 val outcome = withContext(Dispatchers.IO) {
                     CloudBackupWriter.writeBackupSafely(
                         storage = AndroidBackupDocumentStorage(context),
@@ -372,7 +392,7 @@ fun BackupRestoreScreen(
                         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                     )
                 }
-                val payloadBytes = onCreateBackupJson().toByteArray(Charsets.UTF_8)
+                val payloadBytes = buildPlaintextPayload().toByteArray(Charsets.UTF_8)
                 val outcome = withContext(Dispatchers.IO) {
                     CloudBackupWriter.writeBackupSafely(
                         storage = AndroidBackupDocumentStorage(context),
@@ -428,7 +448,7 @@ fun BackupRestoreScreen(
             cloudSyncFailed = false
             runCatching {
                 val uri = Uri.parse(uriStr)
-                val payloadBytes = onCreateEncryptedBackup(passwordChars).toByteArray(Charsets.UTF_8)
+                val payloadBytes = buildEncryptedPayload(passwordChars).toByteArray(Charsets.UTF_8)
                 val outcome = withContext(Dispatchers.IO) {
                     CloudBackupWriter.writeBackupSafely(
                         storage = AndroidBackupDocumentStorage(context),
@@ -486,7 +506,7 @@ fun BackupRestoreScreen(
             cloudSyncFailed = false
             runCatching {
                 val uri = Uri.parse(uriStr)
-                val jsonBytes = onCreateBackupJson().toByteArray(Charsets.UTF_8)
+                val jsonBytes = buildPlaintextPayload().toByteArray(Charsets.UTF_8)
                 val outcome = withContext(Dispatchers.IO) {
                     CloudBackupWriter.writeBackupSafely(
                         storage = AndroidBackupDocumentStorage(context),
@@ -544,7 +564,7 @@ fun BackupRestoreScreen(
             isWorking = true
             workingLabel = "Deriving key & encrypting portable backup..."
             runCatching {
-                val encryptedText = onCreateEncryptedBackup(pwdChars)
+                val encryptedText = buildEncryptedPayload(pwdChars)
                 val bytes = encryptedText.toByteArray(Charsets.UTF_8)
                 withContext(Dispatchers.IO) {
                     val out = context.contentResolver.openOutputStream(uri, "wt")
@@ -595,7 +615,7 @@ fun BackupRestoreScreen(
             isWorking = true
             workingLabel = "Generating unencrypted JSON backup..."
             runCatching {
-                val jsonStr = onCreateBackupJson()
+                val jsonStr = buildPlaintextPayload()
                 withContext(Dispatchers.IO) {
                     val out = context.contentResolver.openOutputStream(uri, "wt")
                         ?: context.contentResolver.openOutputStream(uri)
@@ -855,6 +875,29 @@ fun BackupRestoreScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.warning
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Include voice recordings",
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Optional audio bundle (capped at 10 MB; off by default)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = includeVoiceAudioInBackup,
+                            onCheckedChange = { includeVoiceAudioInBackup = it }
+                        )
+                    }
                     Spacer(modifier = Modifier.height(12.dp))
                     Button(
                         onClick = { pendingExportTarget = EncryptedExportTarget.LOCAL_FILE },
@@ -873,6 +916,13 @@ fun BackupRestoreScreen(
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
+                        onClick = { pendingExportTarget = EncryptedExportTarget.SHARE_ENCRYPTED },
+                        enabled = !isWorking,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                    ) { Text("Share Encrypted Backup", color = colors.textPrimary) }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
                         onClick = { pendingPlaintextWarningTarget = PlaintextExportTarget.LOCAL_FILE },
                         enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
@@ -889,6 +939,13 @@ fun BackupRestoreScreen(
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) { Text("Export Task & Focus CSV", color = colors.textPrimary) }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onOpenMarkdownExport,
+                        enabled = !isWorking,
+                        modifier = Modifier.fillMaxWidth().height(46.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                    ) { Text("Markdown / Obsidian Export", color = colors.accent) }
                 }
             }
 
@@ -1131,16 +1188,44 @@ fun BackupRestoreScreen(
                     EncryptedExportTarget.DRIVE_LINK_FOLDER -> {
                         wipeExportPassword()
                         pendingExportPasswordChars = passwordChars
-                        launchSafPickerSafelyBackup(
-                            onError = { msg ->
-                                wipeExportPassword()
-                                statusIsError = true
-                                statusMsg = msg
-                            }
-                        ) { cloudFolderEncryptedLinker.launch(null) }
+                        pendingFolderPrimerEncrypted = true
                     }
                     EncryptedExportTarget.DRIVE_SYNC_NOW -> {
                         syncLinkedCloudEncrypted(passwordChars)
+                    }
+                    EncryptedExportTarget.SHARE_ENCRYPTED -> {
+                        scope.launch {
+                            isWorking = true
+                            workingLabel = "Preparing encrypted backup to share..."
+                            try {
+                                val payload = buildEncryptedPayload(passwordChars)
+                                val shareUri = withContext(Dispatchers.IO) {
+                                    val dir = File(context.cacheDir, "backups").apply { mkdirs() }
+                                    dir.listFiles()?.forEach { old -> old.delete() }
+                                    val file = File(dir, "executing_backup_${System.currentTimeMillis()}.execbak")
+                                    file.writeText(payload, Charsets.UTF_8)
+                                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                                }
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/octet-stream"
+                                    putExtra(Intent.EXTRA_STREAM, shareUri)
+                                    putExtra(Intent.EXTRA_SUBJECT, "EXECUTING Encrypted Backup")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                AppLockManager.suppressNextBackgroundRelock()
+                                context.startActivity(Intent.createChooser(sendIntent, "Share Encrypted Backup"))
+                                onRecordLocalBackupSaved()
+                                statusIsError = false
+                                statusMsg = "Encrypted backup ready to share."
+                            } catch (err: Throwable) {
+                                statusIsError = true
+                                statusMsg = "Could not share backup: ${err.readableBackupMessage()}"
+                            } finally {
+                                passwordChars.fill('\u0000')
+                                workingLabel = null
+                                isWorking = false
+                            }
+                        }
                     }
                 }
             },
@@ -1152,9 +1237,14 @@ fun BackupRestoreScreen(
 
     if (pendingPlaintextWarningTarget != null) {
         val target = pendingPlaintextWarningTarget!!
+        val audioWarning = if (includeVoiceAudioInBackup) {
+            "\n\nVoice recordings will also be embedded as unencrypted Base64 audio inside the JSON file."
+        } else {
+            ""
+        }
         ExecutingConfirmDialog(
             title = "Create Unencrypted Backup?",
-            message = "Unencrypted backups store your journal entries, personal notes, goals, and activity logs in readable plaintext. Anyone with access to the exported file or cloud folder can read your personal data.\n\nUse an encrypted .execbak backup whenever possible.",
+            message = "Unencrypted backups store your journal entries, personal notes, goals, and activity logs in readable plaintext. Anyone with access to the exported file or cloud folder can read your personal data.$audioWarning\n\nUse an encrypted .execbak backup whenever possible.",
             confirmLabel = "Create Unencrypted Backup",
             isDestructive = true,
             onConfirm = {
@@ -1171,9 +1261,7 @@ fun BackupRestoreScreen(
                         ) { cloudSyncPlaintextSaver.launch("executing_gdrive_sync.json") }
                     }
                     PlaintextExportTarget.DRIVE_LINK_FOLDER -> {
-                        launchSafPickerSafelyBackup(
-                            onError = { msg -> statusIsError = true; statusMsg = msg }
-                        ) { cloudFolderPlaintextLinker.launch(null) }
+                        pendingFolderPrimerPlaintext = true
                     }
                     PlaintextExportTarget.DRIVE_SYNC_NOW -> {
                         syncLinkedCloudPlaintext()
@@ -1182,6 +1270,35 @@ fun BackupRestoreScreen(
             },
             onDismiss = {
                 pendingPlaintextWarningTarget = null
+            }
+        )
+    }
+
+    if (pendingFolderPrimerEncrypted || pendingFolderPrimerPlaintext) {
+        val isEncryptedFolder = pendingFolderPrimerEncrypted
+        VisualPermissionPrimerSheet(
+            kind = VisualPermissionKind.BACKUP_DIRECTORY,
+            onConfirmContinue = {
+                pendingFolderPrimerEncrypted = false
+                pendingFolderPrimerPlaintext = false
+                if (isEncryptedFolder) {
+                    launchSafPickerSafelyBackup(
+                        onError = { msg ->
+                            wipeExportPassword()
+                            statusIsError = true
+                            statusMsg = msg
+                        }
+                    ) { cloudFolderEncryptedLinker.launch(null) }
+                } else {
+                    launchSafPickerSafelyBackup(
+                        onError = { msg -> statusIsError = true; statusMsg = msg }
+                    ) { cloudFolderPlaintextLinker.launch(null) }
+                }
+            },
+            onDecline = {
+                pendingFolderPrimerEncrypted = false
+                pendingFolderPrimerPlaintext = false
+                if (isEncryptedFolder) wipeExportPassword()
             }
         )
     }
@@ -1235,6 +1352,11 @@ fun BackupRestoreScreen(
         } else {
             ""
         }
+        val voiceLine = if (p.voiceAttachmentCount > 0) {
+            "\nVoice Notes: ${p.voiceAttachmentCount} (${p.voiceAudioClipCount} audio clip(s) bundled)"
+        } else {
+            ""
+        }
         ExecutingConfirmDialog(
             title = "Restore Backup?",
             message = "$formatLabel\n" +
@@ -1243,6 +1365,7 @@ fun BackupRestoreScreen(
                 "Goals: ${p.goalCount} · Priorities: ${p.taskCount}\n" +
                 "Planner Blocks: ${p.blockCount} · Journal: ${p.journalCount}\n" +
                 "Routines: ${p.routineCount} · Focus Sessions: ${p.focusSessionCount}" +
+                voiceLine +
                 warningSection +
                 "\n\nYour device App Lock setting is preserved. Local records will be safely replaced after verification.",
             confirmLabel = "Restore Now",
