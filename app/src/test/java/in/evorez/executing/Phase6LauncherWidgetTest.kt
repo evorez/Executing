@@ -87,9 +87,9 @@ class Phase6LauncherWidgetTest {
 
     @Test
     fun all30WidgetKindsAnd10ProvidersHaveMetadataSupportedSizesAndCleanTitles() {
-        assertThat(UniversalWidgetKind.entries).hasSize(30)
+        assertThat(UniversalWidgetKind.entries).hasSize(31)
         val specs = LauncherWidgetMetadata.allSpecs()
-        assertThat(specs).hasSize(30)
+        assertThat(specs).hasSize(31)
 
         val editionPrefixes = listOf("Aura ", "Mochi ", "Vertex ", "Neon ", "Lumina ", "Classic ")
         specs.forEach { spec ->

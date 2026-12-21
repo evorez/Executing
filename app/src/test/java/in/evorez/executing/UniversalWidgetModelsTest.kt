@@ -25,7 +25,7 @@ class UniversalWidgetModelsTest {
     fun allSixThemesAndAllTenCategoriesExistInWidgetCatalog() {
         val origins = UniversalWidgetKind.entries.map { it.origin }.toSet()
         assertEquals(WidgetOriginTheme.entries.toSet(), origins)
-        assertEquals(30, UniversalWidgetKind.entries.size)
+        assertEquals(31, UniversalWidgetKind.entries.size)
 
         val categories = UniversalWidgetKind.entries.map { it.category }.toSet()
         assertEquals(WidgetCategory.entries.toSet(), categories)

@@ -163,9 +163,9 @@ class P1b1003aBehaviorAndInvariantsTest {
 
     @Test
     fun widgetCatalog_includesDisciplineHeatmap30_andRendersBitmap() {
-        assertThat(UniversalWidgetKind.entries).hasSize(30)
+        assertThat(UniversalWidgetKind.entries).hasSize(31)
         assertThat(UniversalWidgetKind.entries).contains(UniversalWidgetKind.DISCIPLINE_HEATMAP)
-        assertThat(LauncherWidgetMetadata.allSpecs()).hasSize(30)
+        assertThat(LauncherWidgetMetadata.allSpecs()).hasSize(31)
         assertThat(
             PlatformRefreshPolicy.kindDependsOnDomain(
                 UniversalWidgetKind.DISCIPLINE_HEATMAP,
