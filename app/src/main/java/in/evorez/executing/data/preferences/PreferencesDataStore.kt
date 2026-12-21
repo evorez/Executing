@@ -604,277 +604,308 @@ class PreferencesRepository(private val context: Context) {
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
 
+    private fun prefBool(p: Preferences, key: Preferences.Key<Boolean>, default: Boolean): Boolean =
+        p[key] ?: default
+
+    private fun prefStr(p: Preferences, key: Preferences.Key<String>, default: String = ""): String =
+        p[key] ?: default
+
+    private fun prefNonBlankStr(p: Preferences, key: Preferences.Key<String>, default: String): String =
+        p[key]?.takeIf { it.isNotBlank() } ?: default
+
+    private fun prefInt(p: Preferences, key: Preferences.Key<Int>, default: Int): Int =
+        p[key] ?: default
+
+    private fun prefLong(p: Preferences, key: Preferences.Key<Long>, default: Long): Long =
+        p[key] ?: default
+
+    private fun prefFloat(p: Preferences, key: Preferences.Key<Float>, default: Float): Float =
+        p[key] ?: default
+
+    private inline fun <reified T : Enum<T>> prefEnum(p: Preferences, key: Preferences.Key<String>, default: T): T =
+        p[key]?.let { safeEnum(it, default) } ?: default
+
     private fun mapPreferences(p: Preferences): AppSettings {
-        val order = p[Keys.HOME_ORDER]?.split(",")?.mapNotNull { name ->
-            runCatching { HomeSectionKey.valueOf(name) }.getOrNull()
-        }?.takeIf { it.isNotEmpty() } ?: HomeSectionKey.entries
+        val base = AppSettings()
+        val s1 = applyAppearancePreferences(base, p)
+        val s2 = applyCoreAndNotificationPreferences(s1, p, base.userMantra)
+        val s3 = applyFocusPreferences(s2, p)
+        return applyGrowthAndOnboardingPreferences(s3, p)
+    }
 
-        val hidden = p[Keys.HOME_HIDDEN]?.split(",")?.mapNotNull { name ->
-            runCatching { HomeSectionKey.valueOf(name) }.getOrNull()
-        }?.toSet() ?: emptySet()
-
-        val quick = p[Keys.QUICK_ACTIONS]?.split(",")?.mapNotNull { name ->
-            runCatching { QuickActionKey.valueOf(name) }.getOrNull()
-        }?.takeIf { it.isNotEmpty() } ?: defaultQuickActions()
-
+    private fun applyAppearancePreferences(base: AppSettings, p: Preferences): AppSettings {
         val parsedIntensity = p[Keys.HAPTIC_INTENSITY]?.let { safeEnum(it, HapticIntensity.STANDARD) }
-        val hapticsEnabled = p[Keys.HAPTICS] ?: (parsedIntensity != HapticIntensity.OFF)
+        val hapticsEnabled = prefBool(p, Keys.HAPTICS, parsedIntensity != HapticIntensity.OFF)
         val hapticIntensity = when {
             !hapticsEnabled -> HapticIntensity.OFF
             parsedIntensity != null && parsedIntensity != HapticIntensity.OFF -> parsedIntensity
             else -> HapticIntensity.STANDARD
         }
-
-        return AppSettings(
-            onboardingCompleted = p[Keys.ONBOARDING] ?: false,
+        val deletedTemplates = parseStringSet(p[Keys.DELETED_BUILTIN_TEMPLATES])
+        return base.copy(
+            onboardingCompleted = prefBool(p, Keys.ONBOARDING, false),
             appEdition = migrateAppEdition(p[Keys.APP_EDITION]),
-            vertexDarkMode = p[Keys.VERTEX_DARK_MODE] ?: true,
-            vertexWidgetStyle = p[Keys.VERTEX_WIDGET_STYLE] ?: "MODERN",
-            neonDarkMode = p[Keys.NEON_DARK_MODE] ?: true,
-            luminaDarkMode = p[Keys.LUMINA_DARK_MODE] ?: false,
-            mochiDarkMode = p[Keys.MOCHI_DARK_MODE] ?: false,
-            mochiWidgetLayoutJson = p[Keys.MOCHI_WIDGET_LAYOUT] ?: "",
-            universalWidgetLayoutsJson = p[Keys.UNIVERSAL_WIDGET_LAYOUTS] ?: "",
+            vertexDarkMode = prefBool(p, Keys.VERTEX_DARK_MODE, true),
+            vertexWidgetStyle = prefStr(p, Keys.VERTEX_WIDGET_STYLE, "MODERN"),
+            neonDarkMode = prefBool(p, Keys.NEON_DARK_MODE, true),
+            luminaDarkMode = prefBool(p, Keys.LUMINA_DARK_MODE, false),
+            mochiDarkMode = prefBool(p, Keys.MOCHI_DARK_MODE, false),
+            mochiWidgetLayoutJson = prefStr(p, Keys.MOCHI_WIDGET_LAYOUT),
+            universalWidgetLayoutsJson = prefStr(p, Keys.UNIVERSAL_WIDGET_LAYOUTS),
             baseAppearance = migrateBaseAppearance(p[Keys.BASE_APPEARANCE]),
-            accentPalette = p[Keys.ACCENT_PALETTE]?.let { safeEnum(it, AccentPalette.CRIMSON) }
-                ?: AccentPalette.CRIMSON,
+            accentPalette = prefEnum(p, Keys.ACCENT_PALETTE, AccentPalette.CRIMSON),
             editionAccentIds = parseEditionAccents(p[Keys.EDITION_ACCENTS]),
             editionVibrancies = parseEditionVibrancies(p[Keys.EDITION_VIBRANCIES]),
-            cardDensity = p[Keys.CARD_DENSITY]?.let { safeEnum(it, CardDensity.COMFORTABLE) }
-                ?: CardDensity.COMFORTABLE,
-            liteMode = p[Keys.LITE_MODE] ?: false,
-            glassEffectsEnabled = p[Keys.GLASS_EFFECTS] ?: true,
-            blurIntensity = p[Keys.BLUR_INTENSITY] ?: 1.0f,
-            surfaceTransparency = p[Keys.SURFACE_TRANSPARENCY] ?: 0.85f,
-            backgroundIllustrationEnabled = p[Keys.BG_ILLUSTRATION] ?: true,
-            accentIntensity = p[Keys.ACCENT_INTENSITY] ?: 1.0f,
-            luminaGlowStyle = p[Keys.LUMINA_GLOW_STYLE]?.let { safeEnum(it, LuminaGlowStyle.WHITE) }
-                ?: LuminaGlowStyle.WHITE,
-            luminaGlowIntensity = (p[Keys.LUMINA_GLOW_INTENSITY] ?: 0.55f).coerceIn(0f, 1f),
-
-            fontChoice = p[Keys.FONT_CHOICE]?.let { safeEnum(it, FontChoice.DEFAULT) }
-                ?: FontChoice.DEFAULT,
-            fontScaleMultiplier = p[Keys.FONT_SCALE] ?: 1.0f,
-            headingFontChoice = p[Keys.HEADING_FONT]?.let { safeEnum(it, FontChoice.DEFAULT) }
-                ?: FontChoice.DEFAULT,
-            headingOnlyCustomFont = p[Keys.HEADING_ONLY_CUSTOM] ?: false,
-            notebookJournalTypography = p[Keys.NOTEBOOK_JOURNAL_TYPO] ?: true,
-            journalFont = p[Keys.JOURNAL_FONT]?.let { safeEnum(it, JournalFontStyle.DEFAULT) }
-                ?: JournalFontStyle.DEFAULT,
-            deletedBuiltInTemplateIds = p[Keys.DELETED_BUILTIN_TEMPLATES]
-                ?.split(",")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
-                ?.toSet() ?: emptySet(),
-
-            navStyle = p[Keys.NAV_STYLE]?.let { safeEnum(it, NavStyle.MINIMAL_FLOATING) }
-                ?: NavStyle.MINIMAL_FLOATING,
-            glassIntensity = p[Keys.GLASS_INTENSITY] ?: 0.85f,
-            animationIntensity = p[Keys.ANIM_INTENSITY] ?: 1.0f,
-            graphicsQuality = p[Keys.GRAPHICS_QUALITY]?.let { safeEnum(it, GraphicsQuality.HIGH) }
-                ?: GraphicsQuality.HIGH,
-            showNavLabels = p[Keys.SHOW_NAV_LABELS] ?: true,
-            autoHideNavOnScroll = p[Keys.AUTO_HIDE_NAV_ON_SCROLL] ?: false,
+            cardDensity = prefEnum(p, Keys.CARD_DENSITY, CardDensity.COMFORTABLE),
+            liteMode = prefBool(p, Keys.LITE_MODE, false),
+            glassEffectsEnabled = prefBool(p, Keys.GLASS_EFFECTS, true),
+            blurIntensity = prefFloat(p, Keys.BLUR_INTENSITY, 1.0f),
+            surfaceTransparency = prefFloat(p, Keys.SURFACE_TRANSPARENCY, 0.85f),
+            backgroundIllustrationEnabled = prefBool(p, Keys.BG_ILLUSTRATION, true),
+            accentIntensity = prefFloat(p, Keys.ACCENT_INTENSITY, 1.0f),
+            luminaGlowStyle = prefEnum(p, Keys.LUMINA_GLOW_STYLE, LuminaGlowStyle.WHITE),
+            luminaGlowIntensity = prefFloat(p, Keys.LUMINA_GLOW_INTENSITY, 0.55f).coerceIn(0f, 1f),
+            fontChoice = prefEnum(p, Keys.FONT_CHOICE, FontChoice.DEFAULT),
+            fontScaleMultiplier = prefFloat(p, Keys.FONT_SCALE, 1.0f),
+            headingFontChoice = prefEnum(p, Keys.HEADING_FONT, FontChoice.DEFAULT),
+            headingOnlyCustomFont = prefBool(p, Keys.HEADING_ONLY_CUSTOM, false),
+            notebookJournalTypography = prefBool(p, Keys.NOTEBOOK_JOURNAL_TYPO, true),
+            journalFont = prefEnum(p, Keys.JOURNAL_FONT, JournalFontStyle.DEFAULT),
+            deletedBuiltInTemplateIds = deletedTemplates,
+            navStyle = prefEnum(p, Keys.NAV_STYLE, NavStyle.MINIMAL_FLOATING),
+            glassIntensity = prefFloat(p, Keys.GLASS_INTENSITY, 0.85f),
+            animationIntensity = prefFloat(p, Keys.ANIM_INTENSITY, 1.0f),
+            graphicsQuality = prefEnum(p, Keys.GRAPHICS_QUALITY, GraphicsQuality.HIGH),
+            showNavLabels = prefBool(p, Keys.SHOW_NAV_LABELS, true),
+            autoHideNavOnScroll = prefBool(p, Keys.AUTO_HIDE_NAV_ON_SCROLL, false),
             hapticsEnabled = hapticsEnabled,
             hapticIntensity = hapticIntensity,
-            reducedMotion = p[Keys.REDUCED_MOTION] ?: false,
-            highRefreshRatePreferred = p[Keys.HIGH_REFRESH_PREFERRED] ?: true,
+            reducedMotion = prefBool(p, Keys.REDUCED_MOTION, false),
+            highRefreshRatePreferred = prefBool(p, Keys.HIGH_REFRESH_PREFERRED, true),
+            launcherIconKey = prefNonBlankStr(p, Keys.LAUNCHER_ICON_KEY, "ORIGINAL")
+        )
+    }
 
-            userName = p[Keys.USER_NAME] ?: "",
-            profilePhotoPath = p[Keys.PROFILE_PHOTO_PATH] ?: "",
-            showGreetings = p[Keys.SHOW_GREETINGS] ?: true,
-            userMantra = p[Keys.USER_MANTRA] ?: AppSettings().userMantra,
-            todayIntention = p[Keys.TODAY_INTENTION] ?: "",
-            todayIntentionDateIso = p[Keys.TODAY_INTENTION_DATE] ?: "",
+    private fun applyCoreAndNotificationPreferences(
+        base: AppSettings,
+        p: Preferences,
+        defaultMantra: String
+    ): AppSettings {
+        val order = p[Keys.HOME_ORDER]?.split(",")?.mapNotNull { name ->
+            runCatching { HomeSectionKey.valueOf(name) }.getOrNull()
+        }?.takeIf { it.isNotEmpty() } ?: HomeSectionKey.entries
+        val hidden = p[Keys.HOME_HIDDEN]?.split(",")?.mapNotNull { name ->
+            runCatching { HomeSectionKey.valueOf(name) }.getOrNull()
+        }?.toSet() ?: emptySet()
+        val quick = p[Keys.QUICK_ACTIONS]?.split(",")?.mapNotNull { name ->
+            runCatching { QuickActionKey.valueOf(name) }.getOrNull()
+        }?.takeIf { it.isNotEmpty() } ?: defaultQuickActions()
+        val hideNotif = if (p[Keys.HIDE_NOTIF_CONTENT_V2_MIGRATED] == true) {
+            prefBool(p, Keys.HIDE_NOTIF_CONTENT, false)
+        } else {
+            false
+        }
+        val quietMaskRaw = prefInt(p, Keys.QUIET_WEEKDAYS_MASK, 0b1111111)
+        val quietMask = if (quietMaskRaw in 1..0b1111111) quietMaskRaw else 0b1111111
+        val widgetRecents = p[Keys.WIDGET_RECENT_KINDS]
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            ?.take(12)
+            ?: emptyList()
+
+        return base.copy(
+            userName = prefStr(p, Keys.USER_NAME),
+            profilePhotoPath = prefStr(p, Keys.PROFILE_PHOTO_PATH),
+            showGreetings = prefBool(p, Keys.SHOW_GREETINGS, true),
+            userMantra = prefStr(p, Keys.USER_MANTRA, defaultMantra),
+            todayIntention = prefStr(p, Keys.TODAY_INTENTION),
+            todayIntentionDateIso = prefStr(p, Keys.TODAY_INTENTION_DATE),
             homeSectionOrder = order,
             hiddenHomeSections = hidden,
             enabledQuickActions = quick,
-
-            disciplineModeEnabled = p[Keys.DISCIPLINE_MODE] ?: false,
-            defaultPomodoroWorkMin = p[Keys.POMO_WORK] ?: 25,
-            defaultShortBreakMin = p[Keys.POMO_SHORT] ?: 5,
-            defaultLongBreakMin = p[Keys.POMO_LONG] ?: 15,
-            focusSoundEnabled = p[Keys.FOCUS_SOUND] ?: true,
-            focusHapticsEnabled = p[Keys.FOCUS_HAPTICS] ?: true,
+            disciplineModeEnabled = prefBool(p, Keys.DISCIPLINE_MODE, false),
+            defaultPomodoroWorkMin = prefInt(p, Keys.POMO_WORK, 25),
+            defaultShortBreakMin = prefInt(p, Keys.POMO_SHORT, 5),
+            defaultLongBreakMin = prefInt(p, Keys.POMO_LONG, 15),
+            focusSoundEnabled = prefBool(p, Keys.FOCUS_SOUND, true),
+            focusHapticsEnabled = prefBool(p, Keys.FOCUS_HAPTICS, true),
             scoreWeights = ExecutionScoreWeights(
-                habitWeight = p[Keys.SCORE_W_HABIT] ?: 50,
-                priorityWeight = p[Keys.SCORE_W_PRIORITY] ?: 30,
-                reflectionWeight = p[Keys.SCORE_W_REFLECTION] ?: 20
+                habitWeight = prefInt(p, Keys.SCORE_W_HABIT, 50),
+                priorityWeight = prefInt(p, Keys.SCORE_W_PRIORITY, 30),
+                reflectionWeight = prefInt(p, Keys.SCORE_W_REFLECTION, 20)
             ),
-
-            notificationsEnabled = p[Keys.NOTIF_MASTER] ?: false,
-            habitRemindersEnabled = p[Keys.NOTIF_HABIT] ?: true,
-            plannerRemindersEnabled = p[Keys.NOTIF_PLANNER] ?: true,
-            focusCompletionAlertEnabled = p[Keys.NOTIF_FOCUS] ?: true,
-            dailyDebriefReminderEnabled = p[Keys.NOTIF_DEBRIEF] ?: false,
-            dailyDebriefTimeMinutes = p[Keys.DEBRIEF_MIN] ?: (21 * 60),
-            weeklyReviewReminderEnabled = p[Keys.NOTIF_WEEKLY] ?: false,
-            weeklyReviewDayOfWeek = p[Keys.WEEKLY_DAY] ?: 7,
-            weeklyReviewTimeMinutes = p[Keys.WEEKLY_MIN] ?: (19 * 60),
-            morningPlanningReminderEnabled = p[Keys.NOTIF_MORNING] ?: false,
-            morningPlanningTimeMinutes = p[Keys.MORNING_MIN] ?: (8 * 60),
-            quietHoursEnabled = p[Keys.QUIET_ENABLED] ?: false,
-            quietHoursStartMinutes = p[Keys.QUIET_START] ?: (22 * 60 + 30),
-            quietHoursEndMinutes = p[Keys.QUIET_END] ?: (7 * 60),
-
-            appLockEnabled = p[Keys.APP_LOCK] ?: false,
-            hideSensitiveWidgets = p[Keys.HIDE_WIDGET_SENSITIVE] ?: true,
-            hideNotificationContent = if (p[Keys.HIDE_NOTIF_CONTENT_V2_MIGRATED] == true) {
-                p[Keys.HIDE_NOTIF_CONTENT] ?: false
-            } else {
-                false
-            },
-            showJournalPreviews = p[Keys.SHOW_JOURNAL_PREVIEWS] ?: false,
-            weekStartDay = p[Keys.WEEK_START_DAY] ?: 1,
-
-            activeFocusRunning = p[Keys.AF_RUNNING] ?: false,
-            activeFocusMode = p[Keys.AF_MODE] ?: "POMODORO",
-            activeFocusPhase = p[Keys.AF_PHASE] ?: "WORK",
-            activeFocusStartEpochMs = p[Keys.AF_START_MS] ?: 0L,
-            activeFocusAccumulatedMs = p[Keys.AF_ACCUM_MS] ?: 0L,
-            activeFocusPlannedSeconds = p[Keys.AF_PLANNED_SEC] ?: (25 * 60),
-            activeFocusLinkedHabitId = p[Keys.AF_HABIT_ID] ?: -1L,
-            activeFocusLinkedTaskId = p[Keys.AF_TASK_ID] ?: -1L,
-            activeFocusLinkedGoalId = p[Keys.AF_GOAL_ID] ?: -1L,
-            activeFocusLabel = p[Keys.AF_LABEL] ?: "",
-            launcherWidgetTheme = p[Keys.LAUNCHER_WIDGET_THEME] ?: "FOLLOW_APP",
-            showClayWidgets = p[Keys.SHOW_CLAY_WIDGETS] ?: false,
-            widgetCustomizationEnabled = p[Keys.WIDGET_CUSTOMIZATION_ENABLED] ?: false,
-            savedWidgetPresetsJson = p[Keys.SAVED_WIDGET_PRESETS] ?: "",
+            notificationsEnabled = prefBool(p, Keys.NOTIF_MASTER, false),
+            habitRemindersEnabled = prefBool(p, Keys.NOTIF_HABIT, true),
+            plannerRemindersEnabled = prefBool(p, Keys.NOTIF_PLANNER, true),
+            focusCompletionAlertEnabled = prefBool(p, Keys.NOTIF_FOCUS, true),
+            dailyDebriefReminderEnabled = prefBool(p, Keys.NOTIF_DEBRIEF, false),
+            dailyDebriefTimeMinutes = prefInt(p, Keys.DEBRIEF_MIN, 21 * 60),
+            weeklyReviewReminderEnabled = prefBool(p, Keys.NOTIF_WEEKLY, false),
+            weeklyReviewDayOfWeek = prefInt(p, Keys.WEEKLY_DAY, 7),
+            weeklyReviewTimeMinutes = prefInt(p, Keys.WEEKLY_MIN, 19 * 60),
+            morningPlanningReminderEnabled = prefBool(p, Keys.NOTIF_MORNING, false),
+            morningPlanningTimeMinutes = prefInt(p, Keys.MORNING_MIN, 8 * 60),
+            quietHoursEnabled = prefBool(p, Keys.QUIET_ENABLED, false),
+            quietHoursStartMinutes = prefInt(p, Keys.QUIET_START, 22 * 60 + 30),
+            quietHoursEndMinutes = prefInt(p, Keys.QUIET_END, 7 * 60),
+            quietHoursWeekdaysMask = quietMask,
+            appLockEnabled = prefBool(p, Keys.APP_LOCK, false),
+            hideSensitiveWidgets = prefBool(p, Keys.HIDE_WIDGET_SENSITIVE, true),
+            hideNotificationContent = hideNotif,
+            showJournalPreviews = prefBool(p, Keys.SHOW_JOURNAL_PREVIEWS, false),
+            weekStartDay = prefInt(p, Keys.WEEK_START_DAY, 1),
+            launcherWidgetTheme = prefStr(p, Keys.LAUNCHER_WIDGET_THEME, "FOLLOW_APP"),
+            showClayWidgets = prefBool(p, Keys.SHOW_CLAY_WIDGETS, false),
+            widgetCustomizationEnabled = prefBool(p, Keys.WIDGET_CUSTOMIZATION_ENABLED, false),
+            savedWidgetPresetsJson = prefStr(p, Keys.SAVED_WIDGET_PRESETS),
             widgetFavoriteKinds = parseStringSet(p[Keys.WIDGET_FAVORITE_KINDS]),
-            widgetRecentKinds = p[Keys.WIDGET_RECENT_KINDS]
-                ?.split(",")
-                ?.map { it.trim() }
-                ?.filter { it.isNotEmpty() }
-                ?.distinct()
-                ?.take(12)
-                ?: emptyList(),
-            widgetLayoutLocked = p[Keys.WIDGET_LAYOUT_LOCKED] ?: false,
+            widgetRecentKinds = widgetRecents,
+            widgetLayoutLocked = prefBool(p, Keys.WIDGET_LAYOUT_LOCKED, false),
+            waterCupSizeMl = prefInt(p, Keys.WATER_CUP_SIZE_ML, 250).coerceIn(50, 1000)
+        )
+    }
+
+    private fun applyFocusPreferences(base: AppSettings, p: Preferences): AppSettings = base.copy(
+        activeFocusRunning = prefBool(p, Keys.AF_RUNNING, false),
+        activeFocusMode = prefStr(p, Keys.AF_MODE, "POMODORO"),
+        activeFocusPhase = prefStr(p, Keys.AF_PHASE, "WORK"),
+        activeFocusStartEpochMs = prefLong(p, Keys.AF_START_MS, 0L),
+        activeFocusAccumulatedMs = prefLong(p, Keys.AF_ACCUM_MS, 0L),
+        activeFocusPlannedSeconds = prefInt(p, Keys.AF_PLANNED_SEC, 25 * 60),
+        activeFocusLinkedHabitId = prefLong(p, Keys.AF_HABIT_ID, -1L),
+        activeFocusLinkedTaskId = prefLong(p, Keys.AF_TASK_ID, -1L),
+        activeFocusLinkedGoalId = prefLong(p, Keys.AF_GOAL_ID, -1L),
+        activeFocusLabel = prefStr(p, Keys.AF_LABEL),
+        lastCreditedFocusStartEpochMs = prefLong(p, Keys.LAST_CREDITED_FOCUS_START_MS, 0L),
+        activeFocusSessionAnchorMs = prefLong(p, Keys.AF_SESSION_ANCHOR_MS, 0L),
+        activeFocusElapsedRealtimeMs = prefLong(p, Keys.AF_ELAPSED_REALTIME_MS, 0L),
+        activeFocusProfileId = prefNonBlankStr(p, Keys.AF_PROFILE_ID, "deep_work"),
+        activeFocusBlockerMode = prefNonBlankStr(p, Keys.AF_BLOCKER_MODE, "BALANCED"),
+        activeFocusCycleIndex = prefInt(p, Keys.AF_CYCLE_INDEX, 1).coerceIn(1, 8),
+        activeFocusCyclesTotal = prefInt(p, Keys.AF_CYCLES_TOTAL, 4).coerceIn(1, 8),
+        activeFocusAutoStartBreak = prefBool(p, Keys.AF_AUTO_BREAK, true),
+        activeFocusAutoStartNext = prefBool(p, Keys.AF_AUTO_NEXT, false),
+        activeFocusAmbientSound = prefNonBlankStr(p, Keys.AF_AMBIENT_SOUND, "NONE"),
+        activeFocusAmbientVolume = prefFloat(p, Keys.AF_AMBIENT_VOLUME, 0.45f).coerceIn(0f, 1f),
+        focusProfilesJson = prefStr(p, Keys.FOCUS_PROFILES_JSON),
+        focusSchedulesJson = prefStr(p, Keys.FOCUS_SCHEDULES_JSON),
+        focusInterruptionsJson = prefStr(p, Keys.FOCUS_INTERRUPTIONS_JSON),
+        focusOnboardingCompleted = prefBool(p, Keys.FOCUS_ONBOARDING_COMPLETED, false),
+        focusShowInNavbar = prefBool(p, Keys.FOCUS_SHOW_IN_NAVBAR, true),
+        focusAccessibilityGuardEnabled = prefBool(p, Keys.FOCUS_A11Y_GUARD, false),
+        focusShortFormGuardEnabled = prefBool(p, Keys.FOCUS_SHORT_FORM_GUARD, false),
+        focusIntentionalDelaySeconds = prefInt(p, Keys.FOCUS_INTENTIONAL_DELAY_SEC, 5).coerceIn(0, 30),
+        focusIntentionalAllowMinutes = prefInt(p, Keys.FOCUS_INTENTIONAL_ALLOW_MIN, 10).coerceIn(1, 60),
+        focusDailyGoalMinutes = prefInt(p, Keys.FOCUS_DAILY_GOAL_MIN, 60).coerceIn(10, 480),
+        focusCustomPresetsCsv = prefNonBlankStr(p, Keys.FOCUS_CUSTOM_PRESETS_CSV, "15,25,45,60,90"),
+        activeFocusSessionId = prefStr(p, Keys.AF_SESSION_ID),
+        activeFocusLinkedBlockId = prefLong(p, Keys.AF_BLOCK_ID, -1L),
+        focusDefaultProfileId = prefNonBlankStr(p, Keys.FOCUS_DEFAULT_PROFILE_ID, "deep_work"),
+        focusPendingSessionJson = prefStr(p, Keys.FOCUS_PENDING_SESSION_JSON),
+        focusSkippedScheduleKeys = parseStringSet(p[Keys.FOCUS_SKIPPED_SCHEDULE_KEYS]),
+        focusLastPromptedScheduleKeys = parseStringSet(p[Keys.FOCUS_PROMPTED_SCHEDULE_KEYS]),
+        focusAutoCompletePlannerBlock = prefBool(p, Keys.FOCUS_AUTO_COMPLETE_PLANNER_BLOCK, false),
+        focusProtectionEnabled = prefBool(p, Keys.FOCUS_PROTECTION_ENABLED, true),
+        focusAllowedPackages = parseStringSet(p[Keys.FOCUS_ALLOWED_PACKAGES]),
+        focusAppLimitsJson = prefStr(p, Keys.FOCUS_APP_LIMITS_JSON),
+        focusAppRestrictionsJson = prefStr(p, Keys.FOCUS_APP_RESTRICTIONS_JSON),
+        focusDailyUsageHistoryJson = prefStr(p, Keys.FOCUS_DAILY_USAGE_HISTORY_JSON),
+        focusShortFormYouTubeEnabled = prefBool(p, Keys.FOCUS_SHORT_FORM_YT, true),
+        focusShortFormInstagramEnabled = prefBool(p, Keys.FOCUS_SHORT_FORM_IG, true),
+        focusShortFormOtherEnabled = prefBool(p, Keys.FOCUS_SHORT_FORM_OTHER, true),
+        focusLimitDuringFocus = prefBool(p, Keys.FOCUS_LIMIT_DURING_FOCUS, true),
+        focusLimitDuringSchedules = prefBool(p, Keys.FOCUS_LIMIT_DURING_SCHEDULES, true),
+        focusLimitAllDayEnabled = prefBool(p, Keys.FOCUS_LIMIT_ALL_DAY, false),
+        focusLimitWarningEnabled = prefBool(p, Keys.FOCUS_LIMIT_WARNING_ENABLED, true),
+        focusOpenCooldownSeconds = prefInt(p, Keys.FOCUS_OPEN_COOLDOWN_SEC, 0).coerceIn(0, 3600),
+        focusUnverifiedShortFormPackages = parseStringSet(p[Keys.FOCUS_UNVERIFIED_SHORT_FORM_PKGS])
+    )
+
+    private fun applyGrowthAndOnboardingPreferences(base: AppSettings, p: Preferences): AppSettings {
+        val mdUri = prefStr(p, Keys.MD_EXPORT_URI)
+        val cloudUri = prefStr(p, Keys.CLOUD_SYNC_URI)
+        return base.copy(
             streakRescuedDateIsos = parseIsoDateSet(p[Keys.STREAK_RESCUED_DATES]),
-            streakHighestObservedDateIso = p[Keys.STREAK_HIGHEST_DATE] ?: "",
+            streakHighestObservedDateIso = prefStr(p, Keys.STREAK_HIGHEST_DATE),
             streakRescueEnabled = false, // Disabled in Phase 01 (future rewarded-ad extension point)
             rankUnlockRecords = parseRankUnlockRecords(p[Keys.RANK_UNLOCK_RECORDS]),
             consumedRewardClaims = parseStringSet(p[Keys.CONSUMED_REWARD_CLAIMS]),
             celebratedRankIds = parseStringSet(p[Keys.CELEBRATED_RANK_IDS]),
-            featuredBadgeRankId = p[Keys.FEATURED_BADGE_RANK_ID] ?: "",
-            maxAuraEnabled = p[Keys.MAX_AURA_ENABLED] ?: true,
-            lastCelebratedAllDoneDateIso = p[Keys.LAST_CELEBRATED_ALL_DONE_DATE] ?: "",
-            waterCupSizeMl = (p[Keys.WATER_CUP_SIZE_ML] ?: 250).coerceIn(50, 1000),
-            showSmartNextAction = p[Keys.SHOW_SMART_NEXT_ACTION] ?: true,
-            showDayClosingPrompt = p[Keys.SHOW_DAY_CLOSING_PROMPT] ?: true,
-            dayClosingReminderMinutes = (p[Keys.DAY_CLOSING_REMINDER_MINUTES] ?: (19 * 60)).coerceIn(0, 1439),
-            dismissedNextActionDateIso = p[Keys.DISMISSED_NEXT_ACTION_DATE] ?: "",
+            featuredBadgeRankId = prefStr(p, Keys.FEATURED_BADGE_RANK_ID),
+            maxAuraEnabled = prefBool(p, Keys.MAX_AURA_ENABLED, true),
+            lastCelebratedAllDoneDateIso = prefStr(p, Keys.LAST_CELEBRATED_ALL_DONE_DATE),
+            showSmartNextAction = prefBool(p, Keys.SHOW_SMART_NEXT_ACTION, true),
+            showDayClosingPrompt = prefBool(p, Keys.SHOW_DAY_CLOSING_PROMPT, true),
+            dayClosingReminderMinutes = prefInt(p, Keys.DAY_CLOSING_REMINDER_MINUTES, 19 * 60).coerceIn(0, 1439),
+            dismissedNextActionDateIso = prefStr(p, Keys.DISMISSED_NEXT_ACTION_DATE),
             dismissedNextActionKeys = parseStringSet(p[Keys.DISMISSED_NEXT_ACTION_KEYS]),
-            dayClosingCompletedDateIso = p[Keys.DAY_CLOSING_COMPLETED_DATE] ?: "",
-            lastCreditedFocusStartEpochMs = p[Keys.LAST_CREDITED_FOCUS_START_MS] ?: 0L,
-            activeFocusSessionAnchorMs = p[Keys.AF_SESSION_ANCHOR_MS] ?: 0L,
-            activeFocusElapsedRealtimeMs = p[Keys.AF_ELAPSED_REALTIME_MS] ?: 0L,
-            activeFocusProfileId = p[Keys.AF_PROFILE_ID]?.takeIf { it.isNotBlank() } ?: "deep_work",
-            activeFocusBlockerMode = p[Keys.AF_BLOCKER_MODE]?.takeIf { it.isNotBlank() } ?: "BALANCED",
-            activeFocusCycleIndex = (p[Keys.AF_CYCLE_INDEX] ?: 1).coerceIn(1, 8),
-            activeFocusCyclesTotal = (p[Keys.AF_CYCLES_TOTAL] ?: 4).coerceIn(1, 8),
-            activeFocusAutoStartBreak = p[Keys.AF_AUTO_BREAK] ?: true,
-            activeFocusAutoStartNext = p[Keys.AF_AUTO_NEXT] ?: false,
-            activeFocusAmbientSound = p[Keys.AF_AMBIENT_SOUND]?.takeIf { it.isNotBlank() } ?: "NONE",
-            activeFocusAmbientVolume = (p[Keys.AF_AMBIENT_VOLUME] ?: 0.45f).coerceIn(0f, 1f),
-            focusProfilesJson = p[Keys.FOCUS_PROFILES_JSON] ?: "",
-            focusSchedulesJson = p[Keys.FOCUS_SCHEDULES_JSON] ?: "",
-            focusInterruptionsJson = p[Keys.FOCUS_INTERRUPTIONS_JSON] ?: "",
-            focusOnboardingCompleted = p[Keys.FOCUS_ONBOARDING_COMPLETED] ?: false,
-            focusShowInNavbar = p[Keys.FOCUS_SHOW_IN_NAVBAR] ?: true,
-            focusAccessibilityGuardEnabled = p[Keys.FOCUS_A11Y_GUARD] ?: false,
-            focusShortFormGuardEnabled = p[Keys.FOCUS_SHORT_FORM_GUARD] ?: false,
-            focusIntentionalDelaySeconds = (p[Keys.FOCUS_INTENTIONAL_DELAY_SEC] ?: 5).coerceIn(0, 30),
-            focusIntentionalAllowMinutes = (p[Keys.FOCUS_INTENTIONAL_ALLOW_MIN] ?: 10).coerceIn(1, 60),
-            focusDailyGoalMinutes = (p[Keys.FOCUS_DAILY_GOAL_MIN] ?: 60).coerceIn(10, 480),
-            focusCustomPresetsCsv = p[Keys.FOCUS_CUSTOM_PRESETS_CSV]?.takeIf { it.isNotBlank() } ?: "15,25,45,60,90",
-            activeFocusSessionId = p[Keys.AF_SESSION_ID] ?: "",
-            activeFocusLinkedBlockId = p[Keys.AF_BLOCK_ID] ?: -1L,
-            focusDefaultProfileId = p[Keys.FOCUS_DEFAULT_PROFILE_ID]?.takeIf { it.isNotBlank() } ?: "deep_work",
-            focusPendingSessionJson = p[Keys.FOCUS_PENDING_SESSION_JSON] ?: "",
-            focusSkippedScheduleKeys = parseStringSet(p[Keys.FOCUS_SKIPPED_SCHEDULE_KEYS]),
-            focusLastPromptedScheduleKeys = parseStringSet(p[Keys.FOCUS_PROMPTED_SCHEDULE_KEYS]),
-            focusAutoCompletePlannerBlock = p[Keys.FOCUS_AUTO_COMPLETE_PLANNER_BLOCK] ?: false,
-            focusProtectionEnabled = p[Keys.FOCUS_PROTECTION_ENABLED] ?: true,
-            focusAllowedPackages = parseStringSet(p[Keys.FOCUS_ALLOWED_PACKAGES]),
-            focusAppLimitsJson = p[Keys.FOCUS_APP_LIMITS_JSON] ?: "",
-            focusAppRestrictionsJson = p[Keys.FOCUS_APP_RESTRICTIONS_JSON] ?: "",
-            focusDailyUsageHistoryJson = p[Keys.FOCUS_DAILY_USAGE_HISTORY_JSON] ?: "",
-            focusShortFormYouTubeEnabled = p[Keys.FOCUS_SHORT_FORM_YT] ?: true,
-            focusShortFormInstagramEnabled = p[Keys.FOCUS_SHORT_FORM_IG] ?: true,
-            focusShortFormOtherEnabled = p[Keys.FOCUS_SHORT_FORM_OTHER] ?: true,
-            focusLimitDuringFocus = p[Keys.FOCUS_LIMIT_DURING_FOCUS] ?: true,
-            focusLimitDuringSchedules = p[Keys.FOCUS_LIMIT_DURING_SCHEDULES] ?: true,
-            focusLimitAllDayEnabled = p[Keys.FOCUS_LIMIT_ALL_DAY] ?: false,
-            focusLimitWarningEnabled = p[Keys.FOCUS_LIMIT_WARNING_ENABLED] ?: true,
-            focusOpenCooldownSeconds = (p[Keys.FOCUS_OPEN_COOLDOWN_SEC] ?: 0).coerceIn(0, 3600),
-            focusUnverifiedShortFormPackages = parseStringSet(p[Keys.FOCUS_UNVERIFIED_SHORT_FORM_PKGS]),
+            dayClosingCompletedDateIso = prefStr(p, Keys.DAY_CLOSING_COMPLETED_DATE),
             skippedTaskKeys = SkippedTaskKeyStore.sanitize(parseStringSet(p[Keys.SKIPPED_TASK_KEYS])),
-            eveningInboxReviewEnabled = p[Keys.EVENING_INBOX_REVIEW_ENABLED] ?: false,
-            eveningInboxReviewTimeMinutes = (p[Keys.EVENING_INBOX_REVIEW_TIME_MIN] ?: (20 * 60)).coerceIn(0, 1439),
-            lastEveningReviewPromptDateIso = p[Keys.LAST_EVENING_REVIEW_PROMPT_DATE] ?: "",
-            shareDefaultDestination = p[Keys.SHARE_DEFAULT_DESTINATION]?.takeIf { it.isNotBlank() } ?: "ASK",
-            quickCaptureDefaultDestination = p[Keys.QUICK_CAPTURE_DEFAULT_DESTINATION]?.takeIf { it.isNotBlank() } ?: "INBOX",
+            eveningInboxReviewEnabled = prefBool(p, Keys.EVENING_INBOX_REVIEW_ENABLED, false),
+            eveningInboxReviewTimeMinutes = prefInt(p, Keys.EVENING_INBOX_REVIEW_TIME_MIN, 20 * 60).coerceIn(0, 1439),
+            lastEveningReviewPromptDateIso = prefStr(p, Keys.LAST_EVENING_REVIEW_PROMPT_DATE),
+            shareDefaultDestination = prefNonBlankStr(p, Keys.SHARE_DEFAULT_DESTINATION, "ASK"),
+            quickCaptureDefaultDestination = prefNonBlankStr(p, Keys.QUICK_CAPTURE_DEFAULT_DESTINATION, "INBOX"),
             recentHabitEmojis = parseRecentStrings(p[Keys.RECENT_HABIT_EMOJIS], 12),
             recentHabitColorHexes = parseRecentLongs(p[Keys.RECENT_HABIT_COLOR_HEXES], 8),
-            atRiskPredictorAlertsEnabled = p[Keys.AT_RISK_ALERTS_ENABLED] ?: false,
+            atRiskPredictorAlertsEnabled = prefBool(p, Keys.AT_RISK_ALERTS_ENABLED, false),
             dismissedRiskHabitKeys = parseStringSet(p[Keys.DISMISSED_RISK_HABIT_KEYS]),
-            welcomeBackEnabled = p[Keys.WELCOME_BACK_ENABLED] ?: true,
-            quietHoursWeekdaysMask = (p[Keys.QUIET_WEEKDAYS_MASK] ?: 0b1111111).let { if (it in 1..0b1111111) it else 0b1111111 },
-            morningSummaryEnabled = p[Keys.MORNING_SUMMARY_ENABLED] ?: false,
-            morningSummaryTimeMinutes = (p[Keys.MORNING_SUMMARY_TIME_MIN] ?: (7 * 60 + 30)).coerceIn(0, 1439),
-            showDailyQuotes = p[Keys.SHOW_DAILY_QUOTES] ?: true,
+            welcomeBackEnabled = prefBool(p, Keys.WELCOME_BACK_ENABLED, true),
+            morningSummaryEnabled = prefBool(p, Keys.MORNING_SUMMARY_ENABLED, false),
+            morningSummaryTimeMinutes = prefInt(p, Keys.MORNING_SUMMARY_TIME_MIN, 7 * 60 + 30).coerceIn(0, 1439),
+            showDailyQuotes = prefBool(p, Keys.SHOW_DAILY_QUOTES, true),
             favoriteQuoteIds = parseIntSet(p[Keys.FAVORITE_QUOTE_IDS]),
-            lastForegroundVisitEpochMs = (p[Keys.LAST_FOREGROUND_VISIT_MS] ?: 0L).coerceAtLeast(0L),
-            welcomeBackPromptedInactivityKey = p[Keys.WELCOME_BACK_PROMPTED_KEY] ?: "",
-            guidedRoutineStateJson = p[Keys.GUIDED_ROUTINE_STATE_JSON] ?: "",
-            missedQuietRemindersJson = p[Keys.MISSED_QUIET_REMINDERS_JSON] ?: "",
-            dailyQuoteRefreshOffset = (p[Keys.DAILY_QUOTE_REFRESH_OFFSET] ?: 0).coerceAtLeast(0),
-            dailyQuoteRefreshDateIso = p[Keys.DAILY_QUOTE_REFRESH_DATE] ?: "",
-            voiceJournalIncludeInBackup = p[Keys.VOICE_INCLUDE_IN_BACKUP] ?: false,
-            voiceJournalEncryptFiles = p[Keys.VOICE_ENCRYPT_FILES] ?: true,
-            markdownExportEnabled = (p[Keys.MD_EXPORT_ENABLED] ?: false) && !(p[Keys.MD_EXPORT_URI].isNullOrBlank()),
-            markdownExportUri = p[Keys.MD_EXPORT_URI] ?: "",
-            markdownAutoExportEnabled = p[Keys.MD_AUTO_EXPORT_ENABLED] ?: false,
-            markdownAutoExportTimeMinutes = (p[Keys.MD_AUTO_EXPORT_TIME_MIN] ?: (22 * 60)).coerceIn(0, 1439),
-            markdownIncludeFrontmatter = p[Keys.MD_INCLUDE_FRONTMATTER] ?: true,
-            markdownIncludeAudioLinks = p[Keys.MD_INCLUDE_AUDIO_LINKS] ?: true,
-            markdownManifestJson = p[Keys.MD_MANIFEST_JSON] ?: "{}",
-            lastMarkdownExportMillis = (p[Keys.MD_LAST_EXPORT_MS] ?: 0L).coerceAtLeast(0L),
-            bossFightEnabled = p[Keys.BOSS_FIGHT_ENABLED] ?: false,
-            bossShowOnHome = p[Keys.BOSS_SHOW_ON_HOME] ?: false,
-            bossDifficulty = p[Keys.BOSS_DIFFICULTY]?.takeIf { it.isNotBlank() } ?: "STANDARD",
-            bossWeeklyStateJson = p[Keys.BOSS_WEEKLY_STATE_JSON] ?: "",
-            bossCollectionJson = p[Keys.BOSS_COLLECTION_JSON] ?: "[]",
-            bossPersonalBestDamage = (p[Keys.BOSS_PERSONAL_BEST_DMG] ?: 0).coerceAtLeast(0),
-            bossDefeatedCount = (p[Keys.BOSS_DEFEATED_COUNT] ?: 0).coerceAtLeast(0),
-            streakFreezeEnabled = p[Keys.FREEZE_ENABLED] ?: true,
-            autoStreakFreezeEnabled = p[Keys.FREEZE_AUTO_ENABLED] ?: true,
-            streakFreezeTokens = (p[Keys.FREEZE_TOKENS] ?: 0).coerceIn(0, 10),
-            streakFreezeMaxTokens = (p[Keys.FREEZE_MAX_TOKENS] ?: 3).coerceIn(1, 10),
-            streakFreezeEarnIntervalDays = (p[Keys.FREEZE_EARN_INTERVAL] ?: 7).coerceIn(3, 30),
-            streakFreezeRecoveryWindowHours = (p[Keys.FREEZE_RECOVERY_HOURS] ?: 48).coerceIn(12, 168),
-            streakFreezeEarnedMilestones = (p[Keys.FREEZE_EARNED_MILESTONES] ?: 0).coerceAtLeast(0),
-            streakProtectionHistoryJson = p[Keys.FREEZE_HISTORY_JSON] ?: "[]",
-            variableRewardsEnabled = p[Keys.VAR_REWARD_ENABLED] ?: false,
-            variableRewardDailyXpCap = (p[Keys.VAR_REWARD_DAILY_CAP] ?: 50).coerceIn(10, 500),
-            variableRewardAnimationsEnabled = p[Keys.VAR_REWARD_ANIM] ?: true,
-            variableRewardSoundEnabled = p[Keys.VAR_REWARD_SOUND] ?: true,
+            lastForegroundVisitEpochMs = prefLong(p, Keys.LAST_FOREGROUND_VISIT_MS, 0L).coerceAtLeast(0L),
+            welcomeBackPromptedInactivityKey = prefStr(p, Keys.WELCOME_BACK_PROMPTED_KEY),
+            guidedRoutineStateJson = prefStr(p, Keys.GUIDED_ROUTINE_STATE_JSON),
+            missedQuietRemindersJson = prefStr(p, Keys.MISSED_QUIET_REMINDERS_JSON),
+            dailyQuoteRefreshOffset = prefInt(p, Keys.DAILY_QUOTE_REFRESH_OFFSET, 0).coerceAtLeast(0),
+            dailyQuoteRefreshDateIso = prefStr(p, Keys.DAILY_QUOTE_REFRESH_DATE),
+            voiceJournalIncludeInBackup = prefBool(p, Keys.VOICE_INCLUDE_IN_BACKUP, false),
+            voiceJournalEncryptFiles = prefBool(p, Keys.VOICE_ENCRYPT_FILES, true),
+            markdownExportEnabled = prefBool(p, Keys.MD_EXPORT_ENABLED, false) && mdUri.isNotBlank(),
+            markdownExportUri = mdUri,
+            markdownAutoExportEnabled = prefBool(p, Keys.MD_AUTO_EXPORT_ENABLED, false),
+            markdownAutoExportTimeMinutes = prefInt(p, Keys.MD_AUTO_EXPORT_TIME_MIN, 22 * 60).coerceIn(0, 1439),
+            markdownIncludeFrontmatter = prefBool(p, Keys.MD_INCLUDE_FRONTMATTER, true),
+            markdownIncludeAudioLinks = prefBool(p, Keys.MD_INCLUDE_AUDIO_LINKS, true),
+            markdownManifestJson = prefStr(p, Keys.MD_MANIFEST_JSON, "{}"),
+            lastMarkdownExportMillis = prefLong(p, Keys.MD_LAST_EXPORT_MS, 0L).coerceAtLeast(0L),
+            bossFightEnabled = prefBool(p, Keys.BOSS_FIGHT_ENABLED, false),
+            bossShowOnHome = prefBool(p, Keys.BOSS_SHOW_ON_HOME, false),
+            bossDifficulty = prefNonBlankStr(p, Keys.BOSS_DIFFICULTY, "STANDARD"),
+            bossWeeklyStateJson = prefStr(p, Keys.BOSS_WEEKLY_STATE_JSON),
+            bossCollectionJson = prefStr(p, Keys.BOSS_COLLECTION_JSON, "[]"),
+            bossPersonalBestDamage = prefInt(p, Keys.BOSS_PERSONAL_BEST_DMG, 0).coerceAtLeast(0),
+            bossDefeatedCount = prefInt(p, Keys.BOSS_DEFEATED_COUNT, 0).coerceAtLeast(0),
+            streakFreezeEnabled = prefBool(p, Keys.FREEZE_ENABLED, true),
+            autoStreakFreezeEnabled = prefBool(p, Keys.FREEZE_AUTO_ENABLED, true),
+            streakFreezeTokens = prefInt(p, Keys.FREEZE_TOKENS, 0).coerceIn(0, 10),
+            streakFreezeMaxTokens = prefInt(p, Keys.FREEZE_MAX_TOKENS, 3).coerceIn(1, 10),
+            streakFreezeEarnIntervalDays = prefInt(p, Keys.FREEZE_EARN_INTERVAL, 7).coerceIn(3, 30),
+            streakFreezeRecoveryWindowHours = prefInt(p, Keys.FREEZE_RECOVERY_HOURS, 48).coerceIn(12, 168),
+            streakFreezeEarnedMilestones = prefInt(p, Keys.FREEZE_EARNED_MILESTONES, 0).coerceAtLeast(0),
+            streakProtectionHistoryJson = prefStr(p, Keys.FREEZE_HISTORY_JSON, "[]"),
+            variableRewardsEnabled = prefBool(p, Keys.VAR_REWARD_ENABLED, false),
+            variableRewardDailyXpCap = prefInt(p, Keys.VAR_REWARD_DAILY_CAP, 50).coerceIn(10, 500),
+            variableRewardAnimationsEnabled = prefBool(p, Keys.VAR_REWARD_ANIM, true),
+            variableRewardSoundEnabled = prefBool(p, Keys.VAR_REWARD_SOUND, true),
             variableRewardUnlockedAchievements = parseStringSet(p[Keys.VAR_REWARD_ACHIEVEMENTS]),
             variableRewardUnlockedCosmetics = parseStringSet(p[Keys.VAR_REWARD_COSMETICS]),
-            variableRewardTotalBonusXp = (p[Keys.VAR_REWARD_TOTAL_XP] ?: 0).coerceAtLeast(0),
-            commitmentsGlobalEnabled = p[Keys.COMMITMENTS_GLOBAL_ENABLED] ?: true,
-            commitmentReminderEnabled = p[Keys.COMMITMENT_REMINDER_ENABLED] ?: true,
-            launcherIconKey = p[Keys.LAUNCHER_ICON_KEY]?.takeIf { it.isNotBlank() } ?: "ORIGINAL",
-            cloudSyncEnabled = (p[Keys.CLOUD_SYNC_ENABLED] ?: false) && !(p[Keys.CLOUD_SYNC_URI].isNullOrBlank()),
-            cloudSyncUri = p[Keys.CLOUD_SYNC_URI] ?: "",
-            lastCloudSyncAtMillis = p[Keys.LAST_CLOUD_SYNC_MS] ?: 0L,
-            lastLocalBackupAtMillis = p[Keys.LAST_LOCAL_BACKUP_MS] ?: 0L,
-            onboardingLastStep = (p[Keys.ONBOARDING_LAST_STEP] ?: 0).coerceIn(0, 5),
+            variableRewardTotalBonusXp = prefInt(p, Keys.VAR_REWARD_TOTAL_XP, 0).coerceAtLeast(0),
+            commitmentsGlobalEnabled = prefBool(p, Keys.COMMITMENTS_GLOBAL_ENABLED, true),
+            commitmentReminderEnabled = prefBool(p, Keys.COMMITMENT_REMINDER_ENABLED, true),
+            cloudSyncEnabled = prefBool(p, Keys.CLOUD_SYNC_ENABLED, false) && cloudUri.isNotBlank(),
+            cloudSyncUri = cloudUri,
+            lastCloudSyncAtMillis = prefLong(p, Keys.LAST_CLOUD_SYNC_MS, 0L),
+            lastLocalBackupAtMillis = prefLong(p, Keys.LAST_LOCAL_BACKUP_MS, 0L),
+            onboardingLastStep = prefInt(p, Keys.ONBOARDING_LAST_STEP, 0).coerceIn(0, 5),
             onboardingPersonaIds = parseStringSet(p[Keys.ONBOARDING_PERSONA_IDS]),
             dismissedFeatureDiscoveryIds = parseStringSet(p[Keys.DISMISSED_FEATURE_DISCOVERY_IDS]),
-            lastFeedbackPromptMilestoneCount = (p[Keys.LAST_FEEDBACK_MILESTONE_COUNT] ?: 0).coerceAtLeast(0),
-            feedbackPromptDismissed = p[Keys.FEEDBACK_PROMPT_DISMISSED] ?: false
+            lastFeedbackPromptMilestoneCount = prefInt(p, Keys.LAST_FEEDBACK_MILESTONE_COUNT, 0).coerceAtLeast(0),
+            feedbackPromptDismissed = prefBool(p, Keys.FEEDBACK_PROMPT_DISMISSED, false)
         )
     }
 
