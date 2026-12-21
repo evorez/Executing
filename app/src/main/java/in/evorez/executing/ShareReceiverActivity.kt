@@ -61,6 +61,7 @@ import `in`.evorez.executing.domain.model.InboxItemKind
 import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.platform.inbox.InboxTileService
 import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.platform.security.DeviceCredentialStatus
@@ -192,6 +193,7 @@ class ShareReceiverActivity : FragmentActivity() {
                         when {
                             payload.suggestedKind == InboxItemKind.READ_LATER ||
                                 payload.suggestedKind == InboxItemKind.LINK -> ShareDestination.READ_LATER
+                            settings.shareDefaultDestination == "READ_LATER" -> ShareDestination.READ_LATER
                             settings.shareDefaultDestination == "TASK_TODAY" -> ShareDestination.TASK_TODAY
                             settings.shareDefaultDestination == "JOURNAL" -> ShareDestination.JOURNAL
                             else -> ShareDestination.INBOX
@@ -435,6 +437,7 @@ class ShareReceiverActivity : FragmentActivity() {
                                                     applicationContext,
                                                     setOf(WidgetRefreshDomain.HABITS)
                                                 )
+                                                InboxTileService.requestRefresh(applicationContext)
                                                 true
                                             }.getOrDefault(false)
                                         }

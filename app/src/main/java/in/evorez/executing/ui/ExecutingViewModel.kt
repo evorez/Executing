@@ -97,6 +97,7 @@ import `in`.evorez.executing.platform.focus.FocusProtectionRuntime
 import `in`.evorez.executing.platform.focus.FocusSessionCoordinator
 import `in`.evorez.executing.platform.focus.FocusTileService
 import `in`.evorez.executing.platform.focus.FocusUsageSyncWorker
+import `in`.evorez.executing.platform.inbox.InboxTileService
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
@@ -591,6 +592,12 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
                 if (batch.widgetDomains.isNotEmpty()) {
                     runCatching { WidgetRefresher.refreshForDomains(app, batch.widgetDomains) }
+                    if (WidgetRefreshDomain.HABITS in batch.widgetDomains ||
+                        WidgetRefreshDomain.APPEARANCE in batch.widgetDomains ||
+                        WidgetRefreshDomain.FULL in batch.widgetDomains
+                    ) {
+                        InboxTileService.requestRefresh(app)
+                    }
                 }
                 when {
                     batch.rescheduleReminders -> {
@@ -2813,6 +2820,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             mutationMutex.withLock {
                 repo.toggleInboxPin(itemId)
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
             }
         }
     }

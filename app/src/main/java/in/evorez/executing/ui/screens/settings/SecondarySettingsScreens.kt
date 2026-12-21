@@ -724,7 +724,21 @@ fun LicensesScreen(onBack: () -> Unit) {
         ) {
             item {
                 ExecutingCard {
-                    Text("Version ${BuildConfig.VERSION_NAME}", color = colors.textPrimary)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Version ${BuildConfig.VERSION_NAME}", color = colors.textPrimary)
+                        Text(
+                            text = "Offline Timetable OCR Licenses:\n" +
+                                "• Tesseract4Android 4.9.0 — Apache License 2.0\n" +
+                                "• Tesseract OCR 5.5.1 — Apache License 2.0\n" +
+                                "• tessdata_fast (eng, hin) — Apache License 2.0\n" +
+                                "• Leptonica 1.85.0 — Leptonica (BSD-2-Clause style)\n" +
+                                "• libjpeg v9f — IJG License\n" +
+                                "• libpng 1.6.48 — libpng License\n" +
+                                "All recognition runs 100% locally with zero network telemetry.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                    }
                 }
             }
         }
