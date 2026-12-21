@@ -281,14 +281,14 @@ fun GuidedProgramsSection(
 
                 Text("START DATE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExecutingPillChip("Today ($today)", startToday) { startToday = true }
-                    ExecutingPillChip("Tomorrow (${today.plusDays(1)})", !startToday) { startToday = false }
+                    ExecutingPillChip("Today ($today)", startToday, { startToday = true })
+                    ExecutingPillChip("Tomorrow (${today.plusDays(1)})", !startToday, { startToday = false })
                 }
 
                 Text("DAILY TARGET INTENSITY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(75, 100, 125).forEach { pct ->
-                        ExecutingPillChip("$pct%", scalePercent == pct) { scalePercent = pct }
+                        ExecutingPillChip("$pct%", scalePercent == pct, { scalePercent = pct })
                     }
                 }
 
@@ -376,9 +376,9 @@ fun GuidedProgramsSection(
                 Text("ADJUST DAILY TARGET", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(50, 75, 100, 125, 150).forEach { pct ->
-                        ExecutingPillChip("${pct}%", currentLive.dailyTargetScalePercent == pct) {
+                        ExecutingPillChip("${pct}%", currentLive.dailyTargetScalePercent == pct, {
                             onUpdateEnrollment(currentLive.copy(dailyTargetScalePercent = pct, updatedAtMillis = System.currentTimeMillis()))
-                        }
+                        })
                     }
                 }
 

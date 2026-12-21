@@ -2312,7 +2312,7 @@ private fun OnboardingPage4FirstMission(
                                         ) {
                                             listOf(
                                                 "ACCENT" to editionStyle.accent,
-                                                "EMERALD" to EmeraldSuccess,
+                                                "EMERALD" to Color(0xFF10B981),
                                                 "SKY" to Color(0xFF0EA5E9),
                                                 "AMBER" to Color(0xFFF59E0B),
                                                 "VIOLET" to Color(0xFF8B5CF6),

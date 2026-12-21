@@ -1061,7 +1061,7 @@ fun ExecutingAppShell(
                             LocalUniversalWidgetSession provides widgetSession,
                             LocalPhase4Actions provides phase4Actions,
                             LocalHomePersonalGrowthState provides HomePersonalGrowthState(
-                                bossState = liveBossFightState?.state,
+                                bossState = liveBossFightState?.currentState,
                                 activeCommitments = liveCommitments,
                                 lastVariableRewardOutcome = liveLastVariableRewardOutcome,
                                 onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },

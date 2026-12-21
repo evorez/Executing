@@ -84,7 +84,7 @@ import `in`.evorez.executing.ui.screens.templates.TemplatesScreen
 import `in`.evorez.executing.ui.screens.timetable.TimetableImportScreen
 import `in`.evorez.executing.ui.screens.trackers.TrackersScreen
 import `in`.evorez.executing.ui.screens.vertex.VertexEditionRoot
-import `in`.evorez.executing.ui.theme.ExecutingColorScheme
+import `in`.evorez.executing.ui.theme.ExecutingColors
 import `in`.evorez.executing.widget.HomescreenWidgetsSettingsScreen
 import java.time.LocalDate
 
@@ -96,7 +96,7 @@ internal class ExecutingShellNavScope(
     val visibleEntriesState: State<List<NavBackStackEntry>>,
     val prevCommittedRouteState: State<String?>,
     val reduceMotionState: State<Boolean>,
-    val colorsState: State<ExecutingColorScheme>,
+    val colorsState: State<ExecutingColors>,
     val settingsState: State<AppSettings>,
     val currentDateState: State<LocalDate>,
     val activeHabitsState: State<List<HabitEntity>>,
@@ -469,7 +469,7 @@ private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNav
                     rewardsSnapshot = liveRewardsSnapshot,
                     onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
                     onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
-                    bossState = s.bossFightState.value.state,
+                    bossState = s.bossFightState.value.currentState,
                     activeCommitments = s.commitmentsState.value,
                     onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
                     onDismissCommitment = { viewModel.dismissCommitmentChallenge(it) },

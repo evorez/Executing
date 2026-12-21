@@ -67,7 +67,7 @@ import `in`.evorez.executing.ui.components.inbox.QuickCaptureSheet
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteSheet
 import `in`.evorez.executing.ui.screens.settings.MarkdownExportSheet
-import `in`.evorez.executing.ui.theme.ExecutingColorScheme
+import `in`.evorez.executing.ui.theme.ExecutingColors
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
@@ -76,7 +76,7 @@ import java.time.LocalDate
 internal fun ExecutingAppShellOverlays(
     viewModel: ExecutingViewModel,
     navController: NavHostController,
-    colors: ExecutingColorScheme,
+    colors: ExecutingColors,
     settings: AppSettings,
     currentDate: LocalDate,
     activeHabits: List<HabitEntity>,
@@ -520,7 +520,7 @@ internal fun buildShellPhase4Actions(
     shouldPromptEveningInbox: Boolean,
     skippedTaskKeys: Set<String>,
     featuredBadgeRank: DisciplineRank?,
-    highestEarnedRank: DisciplineRank?,
+    highestEarnedRank: DisciplineRank,
     isMaxAuraActive: Boolean,
     onOpenQuickNumeric: (HabitEntity, String) -> Unit,
     onOpenQuickTracker: (PersonalTrackerEntity, String) -> Unit,
@@ -528,7 +528,25 @@ internal fun buildShellPhase4Actions(
     onOpenSmartPaste: (String) -> Unit,
     onOpenQuickCapture: () -> Unit,
     onOpenFlexCard: (FlexCardCategory) -> Unit
-): Phase4Actions = Phase4Actions(
+): Phase4Actions {
+    val guardedSaveHabit: suspend (HabitEntity) -> Result<Long> = { habit ->
+        viewModel.saveHabitGuarded(habit)
+    }
+    val guardedSaveTask: suspend (TaskEntity) -> Result<Long> = { task ->
+        viewModel.saveTaskGuarded(task)
+    }
+    val guardedSavePlanner: suspend (PlannerBlockEntity) -> Result<Long> = { block ->
+        viewModel.savePlannerBlockGuarded(block)
+    }
+    val guardedLinkTracker: suspend (
+        Long,
+        Long,
+        `in`.evorez.executing.domain.engine.LinkResolutionStrategy,
+        String
+    ) -> Result<Unit> = { habitId, trackerId, strategy, refDateIso ->
+        viewModel.linkHabitToTrackerGuarded(habitId, trackerId, strategy, refDateIso)
+    }
+    return Phase4Actions(
     openQuickLogForHabit = { habit, dateIso -> onOpenQuickNumeric(habit, dateIso) },
     openQuickLogForTracker = { tracker, dateIso -> onOpenQuickTracker(tracker, dateIso) },
     incrementHabitQuickly = { habit, dateIso, delta ->
@@ -637,12 +655,10 @@ internal fun buildShellPhase4Actions(
     openFlexCard = onOpenFlexCard,
     inboxCount = liveInboxCount,
     shouldPromptEveningInboxReview = shouldPromptEveningInbox,
-    saveHabitGuarded = { habit -> viewModel.saveHabitGuarded(habit) },
-    saveTaskGuarded = { task -> viewModel.saveTaskGuarded(task) },
-    savePlannerBlockGuarded = { block -> viewModel.savePlannerBlockGuarded(block) },
-    linkHabitToTrackerGuarded = { habitId, trackerId, strategy, refDateIso ->
-        viewModel.linkHabitToTrackerGuarded(habitId, trackerId, strategy, refDateIso)
-    },
+    saveHabitGuarded = guardedSaveHabit,
+    saveTaskGuarded = guardedSaveTask,
+    savePlannerBlockGuarded = guardedSavePlanner,
+    linkHabitToTrackerGuarded = guardedLinkTracker,
     swipeCompleteHabit = { habit, dateIso -> viewModel.swipeCompleteHabit(habit, dateIso) },
     swipeSkipHabit = { habit, dateIso -> viewModel.swipeSkipHabit(habit, dateIso) },
     unskipHabit = { habit, dateIso -> viewModel.unskipHabit(habit, dateIso) },
@@ -654,3 +670,4 @@ internal fun buildShellPhase4Actions(
     highestEarnedRank = highestEarnedRank,
     isMaxAuraActive = isMaxAuraActive
 )
+}

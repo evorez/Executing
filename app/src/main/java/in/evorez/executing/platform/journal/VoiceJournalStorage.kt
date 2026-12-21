@@ -17,7 +17,7 @@ data class VoiceStorageSummary(
     val totalBytes: Long
 ) {
     val formattedSize: String
-        get() = formatBytesCompact(totalBytes)
+        get() = VoiceJournalStorage.formatBytesCompact(totalBytes)
 }
 
 object VoiceJournalStorage {

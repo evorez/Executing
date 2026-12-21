@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -1212,7 +1213,7 @@ fun BackupRestoreScreen(
                                     putExtra(Intent.EXTRA_SUBJECT, "EXECUTING Encrypted Backup")
                                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                 }
-                                AppLockManager.suppressNextBackgroundRelock()
+                                AppLockManager.suppressNextRelockForSystemActivity()
                                 context.startActivity(Intent.createChooser(sendIntent, "Share Encrypted Backup"))
                                 onRecordLocalBackupSaved()
                                 statusIsError = false

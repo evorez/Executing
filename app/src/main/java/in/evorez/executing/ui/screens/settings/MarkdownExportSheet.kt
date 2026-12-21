@@ -367,7 +367,8 @@ fun MarkdownExportSheet(
         ExecutingTimePickerDialog(
             initialMinutes = settings.markdownAutoExportTimeMinutes,
             onDismiss = { showTimePicker = false },
-            onConfirm = { newMinutes ->
+            onConfirm = { hour, minute ->
+                val newMinutes = hour * 60 + minute
                 showTimePicker = false
                 onUpdateSettings {
                     val updated = it.copy(markdownAutoExportTimeMinutes = newMinutes)

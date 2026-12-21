@@ -70,11 +70,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import `in`.evorez.executing.ui.theme.EmeraldSuccess
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
-import `in`.evorez.executing.ui.theme.LocalExecutingHaptics
 
 enum class FeatureDiscoveryId(
     val storageKey: String,
@@ -406,7 +405,7 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
             var running by remember { mutableStateOf(false) }
             val progress by animateFloatAsState(
                 targetValue = if (running) 0.68f else 0.25f,
-                animationSpec = ExecutingMotionTokens.progressSpec(ExecutingTheme.motionPolicy),
+                animationSpec = ExecutingMotionTokens.componentSpec(ExecutingTheme.motionPolicy),
                 label = "sandboxFocusArc"
             )
             Column(
@@ -468,7 +467,7 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                         Text(
                             text = if (shieldPreviewVisible) "Pause & Breathe · Social App" else "Allowed for 10 min",
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = if (shieldPreviewVisible) colors.accent else EmeraldSuccess
+                            color = if (shieldPreviewVisible) colors.accent else colors.success
                         )
                         Text(
                             text = if (shieldPreviewVisible) {
@@ -512,8 +511,8 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                                     completedCount = (idx + 1).coerceIn(0, steps.size)
                                 },
                             shape = RoundedCornerShape(ExecutingRadii.md),
-                            color = if (done) EmeraldSuccess.copy(alpha = 0.14f) else colors.surfaceElevated,
-                            border = BorderStroke(1.dp, if (done) EmeraldSuccess else colors.border)
+                            color = if (done) colors.success.copy(alpha = 0.14f) else colors.surfaceElevated,
+                            border = BorderStroke(1.dp, if (done) colors.success else colors.border)
                         ) {
                             Column(
                                 modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
@@ -523,7 +522,7 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                                 Icon(
                                     imageVector = Icons.Outlined.Check,
                                     contentDescription = null,
-                                    tint = if (done) EmeraldSuccess else colors.textMuted,
+                                    tint = if (done) colors.success else colors.textTertiary,
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
@@ -599,7 +598,7 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                         Text(
                             text = if (promoted) "Promoted to today's tasks" else "Unprocessed thought",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (promoted) EmeraldSuccess else colors.textSecondary
+                            color = if (promoted) colors.success else colors.textSecondary
                         )
                     }
                     TextButton(
@@ -758,7 +757,7 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(RoundedCornerShape(999.dp)),
-                    color = EmeraldSuccess,
+                    color = colors.success,
                     trackColor = colors.border
                 )
                 OutlinedButton(

@@ -1472,7 +1472,7 @@ fun AppearanceStudioScreen(
         `in`.evorez.executing.ui.components.premium.PremiumUpgradeSheet(
             title = "Executing Premium",
             subtitle = "Unlock all 6 crafted Editions, custom themes, and expanded tools when billing opens.",
-            highlightedEdition = activeEdition,
+            highlightedEdition = settings.appEdition,
             contextBadge = "APPEARANCE PREVIEW",
             onDismiss = { showPremiumUpgradeSheet = false },
             onOpenPremiumPlans = onOpenPremiumPlans

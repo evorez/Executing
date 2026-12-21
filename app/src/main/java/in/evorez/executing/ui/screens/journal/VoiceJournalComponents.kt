@@ -110,7 +110,8 @@ fun VoiceJournalEditorSection(
     val haptics = LocalExecutingHaptics.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val isAppLocked by AppLockManager.isLocked.collectAsState()
+    val isAppUnlocked by AppLockManager.isUnlocked.collectAsState()
+    val isAppLocked = !isAppUnlocked
 
     val recorder = remember(context) { VoiceJournalRecorder(context) }
     val player = remember(context) { VoiceJournalPlayer(context) }

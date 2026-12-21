@@ -41,10 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import `in`.evorez.executing.ui.theme.EmeraldSuccess
+import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
-import `in`.evorez.executing.ui.theme.LocalExecutingHaptics
 
 enum class VisualPermissionKind {
     NOTIFICATIONS,
@@ -240,7 +239,7 @@ fun VisualPermissionPrimerSheet(
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            tint = EmeraldSuccess,
+                            tint = colors.success,
                             modifier = Modifier
                                 .padding(top = 2.dp)
                                 .size(16.dp)

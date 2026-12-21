@@ -223,7 +223,7 @@ internal fun OnboardingScreen1WelcomeV2(
     LaunchedEffect(Unit) { ringTarget.value = 0.78f }
     val ringSweep by animateFloatAsState(
         targetValue = ringTarget.value,
-        animationSpec = ExecutingMotionTokens.ringProgressSpec(policy),
+        animationSpec = ExecutingMotionTokens.componentSpec(policy),
         label = "welcomeRingSweep"
     )
 
@@ -426,13 +426,13 @@ internal fun OnboardingScreen2DemoV2(
     val fraction = doneCount.toFloat() / totalCount.toFloat()
     val animatedFraction by animateFloatAsState(
         targetValue = fraction,
-        animationSpec = ExecutingMotionTokens.ringProgressSpec(policy),
+        animationSpec = ExecutingMotionTokens.componentSpec(policy),
         label = "demoRing"
     )
     val simulatedScore = 44 + (doneCount * 14)
     val animatedScore by animateIntAsState(
         targetValue = simulatedScore,
-        animationSpec = ExecutingMotionTokens.counterSpec(policy),
+        animationSpec = ExecutingMotionTokens.microSpec(policy),
         label = "demoScore"
     )
     val streakDays = if (doneCount == totalCount) 8 else 6 + if (doneCount >= 2) 1 else 0
@@ -847,7 +847,7 @@ internal fun OnboardingScreen4StyleV2(
     var fullScreenPreviewEdition by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Isolated interactive toggle state for the preview dashboard
-    val completedSampleTitles = remember { mutableStateListOf("Read 20 pages") }
+    val toggledPreviewHabitIds = remember { mutableStateListOf<String>() }
 
     val isDarkPreview = when (selectedBase) {
         BaseAppearance.AMOLED -> true
@@ -902,24 +902,12 @@ internal fun OnboardingScreen4StyleV2(
             val pagePolicy = ExecutingTheme.motionPolicy
             val pageOffset = abs((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
                 .coerceIn(0f, 1f)
-            val previewHabits = remember(completedSampleTitles.toList()) {
-                EditionPreviewCatalog.sampleHabits.map { h ->
-                    EditionPreviewHabit(
-                        title = h.title,
-                        subtitle = h.subtitle,
-                        completed = h.title in completedSampleTitles,
-                        streak = h.streak
-                    )
-                }
-            }
-            val previewData = remember(spec.edition, isDarkPreview, previewHabits) {
-                EditionPreviewData(
+            val toggledSet = toggledPreviewHabitIds.toSet()
+            val previewData = remember(spec.edition, isDarkPreview, toggledSet) {
+                EditionPreviewCatalog.sampleData(
                     edition = spec.edition,
                     isDark = isDarkPreview,
-                    habits = previewHabits,
-                    score = 72 + completedSampleTitles.size * 6,
-                    streakDays = 14,
-                    selectedTabIndex = 0
+                    toggledHabitIds = toggledSet
                 )
             }
 
@@ -958,12 +946,12 @@ internal fun OnboardingScreen4StyleV2(
                             interactive = true,
                             forceLightweight = true,
                             showFloatingNavBar = true,
-                            onHabitToggle = { title ->
+                            onHabitToggle = { habitId ->
                                 haptics.buttonPress()
-                                if (title in completedSampleTitles) {
-                                    completedSampleTitles.remove(title)
+                                if (habitId in toggledPreviewHabitIds) {
+                                    toggledPreviewHabitIds.remove(habitId)
                                 } else {
-                                    completedSampleTitles.add(title)
+                                    toggledPreviewHabitIds.add(habitId)
                                 }
                             },
                             modifier = Modifier.fillMaxSize()
@@ -1246,11 +1234,29 @@ internal fun OnboardingScreen6ReadyV2(
     }
     val previewHabits = remember(chosenHabits) {
         if (chosenHabits.isEmpty()) {
-            listOf(EditionPreviewHabit("Start fresh on your terms", "Add habits anytime", completed = false, streak = 0))
+            listOf(
+                EditionPreviewHabit(
+                    id = "ready_empty",
+                    name = "Start fresh on your terms",
+                    category = "Habit",
+                    detail = "Add habits anytime",
+                    completedDetail = "Done",
+                    iconKey = "star",
+                    completed = false
+                )
+            )
         } else {
             chosenHabits.take(4).map {
                 val meta = if (it.type == HabitType.DURATION) "${it.durationMinutes} min" else it.category
-                EditionPreviewHabit(it.name, meta, completed = false, streak = 0)
+                EditionPreviewHabit(
+                    id = "ready_${it.id}",
+                    name = it.name,
+                    category = it.category,
+                    detail = meta,
+                    completedDetail = "$meta · Done",
+                    iconKey = it.iconKey.ifBlank { "star" },
+                    completed = false
+                )
             }
         }
     }
@@ -1294,13 +1300,18 @@ internal fun OnboardingScreen6ReadyV2(
                     .border(1.5.dp, style.accent.copy(alpha = 0.55f), RoundedCornerShape(ExecutingRadii.xl))
             ) {
                 EditionHomePreview(
-                    data = EditionPreviewData(
+                    data = EditionPreviewCatalog.sampleData(
                         edition = effectiveEdition,
-                        isDark = isDarkPreview,
-                        habits = previewHabits,
-                        score = 0,
+                        isDark = isDarkPreview
+                    ).copy(
+                        executionScore = 0,
+                        scoreDeltaLabel = "Fresh start",
                         streakDays = 0,
-                        selectedTabIndex = 0
+                        bestStreakDays = 0,
+                        completedCount = 0,
+                        totalCount = previewHabits.size,
+                        focusMinutesToday = 0,
+                        habits = previewHabits
                     ),
                     compactMode = true,
                     interactive = false,
