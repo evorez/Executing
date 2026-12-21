@@ -281,7 +281,8 @@ class P1b1007InstrumentationTest {
                             writtenCount = 1,
                             skippedUnchangedCount = 0,
                             preservedExternalEditCount = 0,
-                            copiedAudioCount = 0
+                            copiedAudioCount = 0,
+                            updatedManifestJson = "{}"
                         )
                     },
                     onGenerateSingleMarkdown = { _, _, _, _ -> "test.md" to "# Test" }
