@@ -59,6 +59,9 @@ import `in`.evorez.executing.ui.screens.home.HomeScreen
 import `in`.evorez.executing.ui.screens.inbox.InboxScreen
 import `in`.evorez.executing.ui.screens.journal.DailyDebriefScreen
 import `in`.evorez.executing.ui.screens.journal.JournalScreen
+import `in`.evorez.executing.ui.screens.library.BookDetailsScreen
+import `in`.evorez.executing.ui.screens.library.BookReaderScreen
+import `in`.evorez.executing.ui.screens.library.LibraryHomeScreen
 import `in`.evorez.executing.ui.screens.lumina.LuminaEditionRoot
 import `in`.evorez.executing.ui.screens.mochi.MochiEditionRoot
 import `in`.evorez.executing.ui.screens.neon.NeonEditionRoot
@@ -1009,6 +1012,7 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
                 deletedBuiltInIds = s.settingsState.value.deletedBuiltInTemplateIds,
                 onBack = { s.navController.popBackStack() },
                 onImportTemplate = { tpl, h, b, r -> viewModel.importTemplate(tpl, h, b, r) },
+                onImportTemplateWithLinks = { tpl, h, b, r, links -> viewModel.importTemplate(tpl, h, b, r, links) },
                 onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
                 onDuplicateCustomTemplate = { viewModel.duplicateCustomTemplate(it) },
                 onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
@@ -1023,6 +1027,75 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
                     viewModel.startGuidedProgram(prog, slot, reminder, habitIds, maxActive)
                 },
                 onUpdateProgramEnrollment = { viewModel.updateGuidedProgramEnrollment(it) }
+            )
+        }
+    }
+
+    composable(Routes.LIBRARY) { entry ->
+        ScreenTransitionContainer(
+            this, entry, s.activeEntryState.value, s.visibleEntriesState.value,
+            s.primaryTabRoutes, s.prevCommittedRouteState.value, s.reduceMotionState.value
+        ) {
+            LibraryHomeScreen(
+                viewModel = s.viewModel,
+                onBack = { s.navController.popBackStack() },
+                onOpenBookDetails = { bookId ->
+                    s.navController.navigate(Routes.libraryBookDetail(bookId)) { launchSingleTop = true }
+                },
+                onOpenReader = { bookId, secId, para, offset ->
+                    s.navController.navigate(Routes.libraryReader(bookId, secId, para, offset)) { launchSingleTop = true }
+                }
+            )
+        }
+    }
+
+    composable(
+        route = Routes.LIBRARY_BOOK_DETAIL,
+        arguments = listOf(navArgument("bookId") { type = NavType.StringType })
+    ) { entry ->
+        val bookId = entry.arguments?.getString("bookId").orEmpty()
+        ScreenTransitionContainer(
+            this, entry, s.activeEntryState.value, s.visibleEntriesState.value,
+            s.primaryTabRoutes, s.prevCommittedRouteState.value, s.reduceMotionState.value
+        ) {
+            BookDetailsScreen(
+                bookId = bookId,
+                viewModel = s.viewModel,
+                onBack = { s.navController.popBackStack() },
+                onOpenReader = { bid, secId ->
+                    s.navController.navigate(Routes.libraryReader(bid, secId)) { launchSingleTop = true }
+                }
+            )
+        }
+    }
+
+    composable(
+        route = Routes.LIBRARY_READER,
+        arguments = listOf(
+            navArgument("bookId") { type = NavType.StringType },
+            navArgument("sectionId") { type = NavType.StringType; defaultValue = "" },
+            navArgument("para") { type = NavType.IntType; defaultValue = 0 },
+            navArgument("offset") { type = NavType.IntType; defaultValue = 0 }
+        )
+    ) { entry ->
+        val bookId = entry.arguments?.getString("bookId").orEmpty()
+        val sectionId = entry.arguments?.getString("sectionId")?.takeIf { it.isNotBlank() }
+        val para = entry.arguments?.getInt("para") ?: 0
+        val offset = entry.arguments?.getInt("offset") ?: 0
+        ScreenTransitionContainer(
+            this, entry, s.activeEntryState.value, s.visibleEntriesState.value,
+            s.primaryTabRoutes, s.prevCommittedRouteState.value, s.reduceMotionState.value
+        ) {
+            BookReaderScreen(
+                bookId = bookId,
+                initialSectionId = sectionId,
+                initialParagraphIndex = para,
+                initialCharOffset = offset,
+                viewModel = s.viewModel,
+                onBack = { s.navController.popBackStack() },
+                onOpenDetails = { bid ->
+                    s.navController.navigate(Routes.libraryBookDetail(bid)) { launchSingleTop = true }
+                }
             )
         }
     }

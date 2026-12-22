@@ -487,7 +487,7 @@ object OnboardingEngine {
                 unit = item.unit,
                 durationMinutes = item.durationMinutes,
                 iconKey = item.iconKey,
-                colorKey = "ACCENT",
+                colorKey = item.colorKey,
                 priorityId = pack.id,
                 scheduleType = item.scheduleType,
                 scheduleDaysMask = item.scheduleDaysMask,

@@ -871,3 +871,134 @@ interface RewardLedgerDao {
     suspend fun setRevoked(ledgerKey: String, revoked: Boolean, updatedAtMillis: Long)
 }
 
+@Dao
+interface LibraryDao {
+    @Query("SELECT * FROM book_reading_states ORDER BY lastOpenedAtMillis DESC")
+    fun observeAllReadingStates(): Flow<List<BookReadingStateEntity>>
+
+    @Query("SELECT * FROM book_reading_states")
+    suspend fun getAllReadingStates(): List<BookReadingStateEntity>
+
+    @Query("SELECT * FROM book_reading_states WHERE bookId = :bookId LIMIT 1")
+    suspend fun getReadingState(bookId: String): BookReadingStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertReadingState(state: BookReadingStateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllReadingStates(states: List<BookReadingStateEntity>)
+
+    @Query("UPDATE book_reading_states SET lastOpenedAtMillis = NULL, anchorSectionId = '', anchorParagraphIndex = 0, anchorCharOffset = 0, progressPercent = 0.0, isCompleted = 0, completedAtMillis = NULL WHERE bookId = :bookId")
+    suspend fun markUnread(bookId: String)
+
+    @Query("UPDATE book_reading_states SET lastOpenedAtMillis = NULL")
+    suspend fun clearReadingHistory()
+
+    @Query("SELECT * FROM book_highlights ORDER BY createdAtMillis DESC")
+    fun observeAllHighlights(): Flow<List<BookHighlightEntity>>
+
+    @Query("SELECT * FROM book_highlights WHERE bookId = :bookId ORDER BY createdAtMillis DESC")
+    fun observeHighlightsForBook(bookId: String): Flow<List<BookHighlightEntity>>
+
+    @Query("SELECT * FROM book_highlights")
+    suspend fun getAllHighlights(): List<BookHighlightEntity>
+
+    @Query("SELECT * FROM book_highlights WHERE id = :id LIMIT 1")
+    suspend fun getHighlight(id: Long): BookHighlightEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertHighlightIgnore(item: BookHighlightEntity): Long
+
+    @Update
+    suspend fun updateHighlight(item: BookHighlightEntity)
+
+    @Transaction
+    suspend fun upsertHighlight(item: BookHighlightEntity): Long {
+        if (item.id > 0L && getHighlight(item.id) != null) {
+            updateHighlight(item)
+            return item.id
+        }
+        val inserted = insertHighlightIgnore(item)
+        if (inserted != -1L) return inserted
+        updateHighlight(item)
+        return item.id
+    }
+
+    @Transaction
+    suspend fun insertAllHighlights(items: List<BookHighlightEntity>) {
+        items.forEach { upsertHighlight(it) }
+    }
+
+    @Query("DELETE FROM book_highlights WHERE id = :id")
+    suspend fun deleteHighlight(id: Long)
+
+    @Query("SELECT * FROM book_bookmarks ORDER BY createdAtMillis DESC")
+    fun observeAllBookmarks(): Flow<List<BookBookmarkEntity>>
+
+    @Query("SELECT * FROM book_bookmarks WHERE bookId = :bookId ORDER BY createdAtMillis DESC")
+    fun observeBookmarksForBook(bookId: String): Flow<List<BookBookmarkEntity>>
+
+    @Query("SELECT * FROM book_bookmarks")
+    suspend fun getAllBookmarks(): List<BookBookmarkEntity>
+
+    @Query("SELECT * FROM book_bookmarks WHERE id = :id LIMIT 1")
+    suspend fun getBookmark(id: Long): BookBookmarkEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertBookmarkIgnore(item: BookBookmarkEntity): Long
+
+    @Update
+    suspend fun updateBookmark(item: BookBookmarkEntity)
+
+    @Transaction
+    suspend fun upsertBookmark(item: BookBookmarkEntity): Long {
+        if (item.id > 0L && getBookmark(item.id) != null) {
+            updateBookmark(item)
+            return item.id
+        }
+        val inserted = insertBookmarkIgnore(item)
+        if (inserted != -1L) return inserted
+        updateBookmark(item)
+        return item.id
+    }
+
+    @Transaction
+    suspend fun insertAllBookmarks(items: List<BookBookmarkEntity>) {
+        items.forEach { upsertBookmark(it) }
+    }
+
+    @Query("DELETE FROM book_bookmarks WHERE id = :id")
+    suspend fun deleteBookmark(id: Long)
+
+    @Query("SELECT * FROM book_reading_sessions ORDER BY startedAtMillis DESC")
+    fun observeAllReadingSessions(): Flow<List<BookReadingSessionEntity>>
+
+    @Query("SELECT * FROM book_reading_sessions")
+    suspend fun getAllReadingSessions(): List<BookReadingSessionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReadingSession(session: BookReadingSessionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllReadingSessions(sessions: List<BookReadingSessionEntity>)
+
+    @Query("DELETE FROM book_reading_sessions")
+    suspend fun clearReadingSessions()
+
+    @Query("SELECT * FROM book_applied_actions ORDER BY createdAtMillis DESC")
+    fun observeAllAppliedActions(): Flow<List<BookAppliedActionEntity>>
+
+    @Query("SELECT * FROM book_applied_actions")
+    suspend fun getAllAppliedActions(): List<BookAppliedActionEntity>
+
+    @Query("SELECT * FROM book_applied_actions WHERE bookId = :bookId AND lessonKey = :lessonKey LIMIT 1")
+    suspend fun findAppliedAction(bookId: String, lessonKey: String): BookAppliedActionEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertAppliedActionIgnore(action: BookAppliedActionEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAllAppliedActions(actions: List<BookAppliedActionEntity>)
+}
+
+

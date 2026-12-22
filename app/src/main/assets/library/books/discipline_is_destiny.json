@@ -1,0 +1,392 @@
+{
+  "id": "discipline_is_destiny",
+  "contentVersion": 2,
+  "title": "Discipline Is Destiny",
+  "subtitle": "Stoic Temperance, Body, Mind & Moral Restraint",
+  "author": "Ryan Holiday",
+  "category": "DISCIPLINE_AND_HABITS",
+  "publicationYear": "2022",
+  "overview": "Ryan Holiday's portrait of the Stoic cardinal virtue of Temperance (*Sophrosyne*)—tracing how physical steadiness, emotional poise, and quiet personal restraint across history protect talent from ego and excess.",
+  "learningOutcomes": [
+    "Reframe discipline from harsh joyless punishment into Stoic self-command (*Sophrosyne*): freedom from impulses that sabotage what matters.",
+    "Integrate discipline across three progressive layers: the Body (sleep, vigor, moderation), the Temperament (patience and poise), and the Spirit (humility and duty).",
+    "Guard against success-driven overreach by setting voluntary boundaries before crisis imposes forced ones.",
+    "Spot how tiny daily compromises—late nights, sharp words, clutter, vanity—erode great gifts quietly over years.",
+    "Lead with quiet steadiness that models reliability rather than lecturing others."
+  ],
+  "coverSpec": {
+    "motifKey": "DORIC_COLUMN_PLUMB",
+    "primaryHex": 4280233259,
+    "secondaryHex": 4281419588,
+    "accentHex": 4292457071,
+    "inkHex": 4294637810,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Ryan Holiday's Discipline Is Destiny (Portfolio / Penguin, 2022); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in September 2022 as the second volume in Ryan Holiday's four-part Stoic Virtues series (following Courage Is Calling), Discipline Is Destiny examines the classical cardinal virtue of Temperance—proportion, restraint, and self-governance.",
+        "Through historical vignettes spanning Marcus Aurelius, Queen Elizabeth II, Lou Gehrig, Toni Morrison, Dwight Eisenhower, and cautionary figures who collapsed through excess, Holiday argues that talent gets people in the room while quiet discipline decides what endures."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Ryan Holiday (born 1987) is an American author and popularizer of Stoic philosophy whose works—including The Obstacle Is the Way, Ego Is the Enemy, and Stillness Is the Key—bring classical Greco-Roman ethics to contemporary life.",
+        "His writing draws heavily on Marcus Aurelius, Seneca, Epictetus, and modern biographical history."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why ancient Stoics treated Temperance not as deprivation, but as true inner liberty ('no one is free who is not master of himself').",
+        "How Part I (Body) anchors focus and character in basic physical stewardship—sleep, movement, clean simplicity.",
+        "How Part II (Temperament) replaces reactive outrage and perfectionism with steady emotional proportion.",
+        "How Part III (Soul) protects mature success against entitlement, laziness, and forgetting humility.",
+        "Where biographical storytelling risks romanticizing extreme sacrifice without checking privilege and historical nuance."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Holiday opens with a paradox surprising to modern ears: discipline is not a grim prison built to kill joy—it is the exact framework that grants genuine freedom. Echoing Epictetus and Seneca, anyone ruled helplessly by appetite, anger, distraction, or vanity carries invisible chains regardless of wealth or status. Taking inspiration from Heraclitus's maxim 'character is destiny,' Holiday frames self-mastery across three ascending books: mastering the Body (outer habits), mastering the Temperament (inner reactions), and mastering the Soul (values and moral boundaries).",
+        "Part I, The Exterior (The Body), insists that abstract mental willpower rarely survives bodily neglect. Drawing on leaders and artists as varied as Toni Morrison—waking before dawn in quiet darkness to write steadily while raising children and holding an editing career—and marathoners or statesmen who guarded sleep and routine fiercely, Holiday emphasizes physical fundamentals: show up consistently, keep your workspace uncluttered, respect fatigue before it breaks judgment, and practice voluntary moderation with food, drink, and comforts so desires never become masters.",
+        "Crucially, moderation in Part I means *enoughness*, not self-harm. Overtraining, starving rest, or turning routine into rigid obsession violates Stoic proportion just as badly as sloppy indulgence. True athletic and creative longevity belongs to those who know precisely when to push and when to close the desk cleanly.",
+        "Part II, The Interior (The Temperament), shifts inward to emotions, ego, and composure under provocation. Using Dwight Eisenhower managing tense wartime personalities, Queen Elizabeth II maintaining decades of unruffled public steadiness, and George Washington mastering legendary flashes of temper through lifelong self-watchfulness, Holiday shows that true strength governs reactions before speaking. Not answering every slight, refusing petty gossip, keeping commitments on bad days, and enduring dull administrative duty calmly separate dependable builders from dramatic sparks.",
+        "Holiday also tackles perfectionism and envy directly inside Part II. Waiting endlessly for ideal conditions masks fear behind refined taste, whereas steady practitioners tolerate humble early work and refine daily. Likewise, tolerating boredom without chasing constant novelty allows long creative projects—books, institutions, crafts—to mature quietly over years rather than stalling every few months.",
+        "Part III, The Master (The Soul), addresses the hardest test of all: what happens *after* discipline brings wealth, applause, or authority? History overflows with figures—from gifted rulers to celebrated executives—who conquered early poverty only to unravel in middle age through entitlement, stubbornness, or relaxing the exact habits that built their trust. Holiday points to Marcus Aurelius writing private reminders to himself in *Meditations* precisely when absolute imperial power removed every external constraint."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Saying 'no' cleanly—to tempting side-quests, corrupt shortcuts, overcommitted schedules, and flattering applause—emerges as the purest expression of moral discipline. Lou Gehrig playing through quiet daily faithfulness, or leaders accepting personal blame instead of scapegoating subordinates, illustrate discipline moving beyond mere productivity into civic integrity.",
+        "Holiday devotes lively chapters in Part I to clearing physical clutter and mastering ordinary spaces. Messy desks, bloated schedules, and chaotic closets mirror scattered attention—whereas organizing tools cleanly, keeping simple clothing and food defaults, and respecting physical stamina save willpower for genuine creative challenges rather than burning it on trivial friction.",
+        "He also explores the subtle danger of constant stimulation and restless motion. Great thinkers from Marcus Aurelius to modern scientists protected deliberate silence, unhurried walks, and device-free mornings so mental noise could settle. Temperance includes restraining curiosity from scattering across twenty superficial tabs at once.",
+        "In Part II, Holiday examines courage under unfair criticism and slow recognition. Rather than demanding instant praise or flying into defensive explanations, the disciplined craftsperson checks honestly whether a critique holds useful grain, adjusts quietly, and lets consistent years of reliable work speak louder than heated arguments.",
+        "Part III highlights humility toward mortality and legacy. Remembering calmly that titles, possessions, and applause are temporary invites sober stewardship: measure days not by frantic busyness, but by whether you stayed kind, restrained, dependable, and honest with the people entrusted to you.",
+        "Equally telling are Holiday's contrasts between self-indulgent rulers like Antoninus Pius's foils and steady statesmen who refused luxury precisely so duty remained clear. Keeping appetites modest guarantees nobody can buy, flatter, or intimidate you away from your standards."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Ultimately, Stoic temperance invites steady cheerful clarity: enjoy good things lightly without clinging, work patiently without bragging, and sleep soundly knowing today's essential duties stayed clean.",
+        "Holiday also illustrates how temperance protects teams and households: a leader or parent who refuses panic, avoids snapping at tired subordinates, and handles monotonous logistics calmly radiates psychological safety across everyone watching. Rather than worshiping erratic genius, durable institutions rely on people who keep small daily promises smoothly through both rain and applause.",
+        "In practical terms, practicing self-command begins whenever an ordinary temptation whispers for an easy shortcut—skipping preparation, stretching truth slightly, or replying bitterly—and answering quietly with deliberate restraint.",
+        "Ultimately, character grows in those unglamorous micro-decisions nobody applauds, proving week by week that steady habits govern destiny far more reliably than passing wishes.",
+        "Across all three parts, Holiday stresses that self-mastery is never finished. You do not earn a permanent medal for thirty tidy days and retire; rather, discipline is a gentle, demanding daily compass returned to calmly after every human slip—asking simply: 'What does the steady, temperate version of me do right now in this ordinary hour?'",
+        "Holiday further underscores how physical environment, sleep hygiene, and deliberate solitude support temperance under modern pressures. When rooms are cluttered, notifications interrupt every quiet thought, and calendars leave zero margin between obligations, impulsive irritability takes over before reason can intervene. Structuring quiet morning anchors, tidying tools immediately after work, and practicing brief pauses before replying in heated exchanges build reliable mental clearance when stakes rise."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "As Ryan Holiday progresses from bodily restraint to mental and emotional self-command, he draws sharply on historical exemplars—Marcus Aurelius resisting imperial excess, Queen Elizabeth I surviving treacherous isolation, and Toni Morrison writing fierce literature before dawn while raising sons alone. Across vastly different centuries, discipline never looks like joyless rigidity; instead, it functions as protective structure shielding fragile creative calling from trivial distractions, flatterers, and reactive anger.",
+        "Holiday examines the hidden enemies of self-mastery: comfort worship, comparison, entitlement after early wins, and tolerance of minor sloppiness. Letting small standards slip—sleeping past your commitment, replying snappishly under mild fatigue, leaving promises half-finished—gradually normalizes chaos. Conversely, maintaining clean posture, punctual habits, tidy workspaces, and calm speech keeps inner confidence steady even when external projects face storms.",
+        "Crucially, Holiday differentiates heroic willpower from quiet, unglamorous persistence. Society celebrates dramatic bursts of intensity, yet lasting strength comes from showing up evenly through ordinary Tuesdays without needing applause. Keeping one's temper when provoked, guarding speech when gossip invites validation, and declining unnecessary luxuries fortify character quietly until crises reveal who truly governs themselves."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In the final movement of the book, Holiday connects personal temperance directly to leadership, freedom, and public duty. An undisciplined person—no matter how wealthy, famous, or gifted—remains enslaved to impulses, addictions, and shifting moods. Only those who master appetite, ego, and attention can carry serious responsibility for families, teams, or civic institutions without buckling into vanity or burnout.",
+        "A balanced reading also notes Holiday's warning against sterile perfectionism: self-mastery without warmth, humor, or compassion curdles into brittle arrogance. Stoic temperance exists to make a person more reliable, patient, and generous toward flawed human beings—not to punish oneself endlessly over minor missteps. Forgiving a stumble quickly and returning to the standard the very next hour prevents moral exhaustion.",
+        "Ultimately, Discipline Is Destiny frames daily self-regulation as the quiet hinge of human potential. Every distraction declined, every honest promise kept, and every restless urge met with stillness reinforces sovereignty over one's own mind. In an era engineered to monetize impulse, choosing moderation, punctual craft, and patient endurance becomes an act of genuine personal freedom."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Sophrosyne (Stoic Temperance): Self-restraint and proportion aren't gloomy austerity—they free you from impulsive distraction, greed, and regret.",
+        "Three Layers — Body, Temperament, Soul: Care for sleep and basic routines first, govern emotional impulses second, and hold ethical boundaries under success.",
+        "Sweep Your Own Floor (Routine Faithfulness): Extraordinary outcomes grow out of doing unglamorous daily preparations thoroughly without drama.",
+        "Tolerate Boredom & Quiet Consistency: Refusing to jump ship when routine feels monotonous allows long crafts to compound.",
+        "Say No Cleanly to Excess: Protect core commitments by declining flattering invitations, extra clutter, and needless status purchases.",
+        "Self-Command Under Provocation: Pausing before angry emails or defensive retorts preserves trust and focus.",
+        "Success Is the Hardest Test: Keep humble guardrails intact precisely when achievement removes external accountability."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Freedom Flows Through Constraint: A swimmer constrained by lane lines and breath rhythm glides faster than someone thrashing randomly without form.",
+        "Extreme Perfectionism Is Undisciplined Fear: Real Stoic steadiness prefers consistent imperfect output over paralyzed fastidiousness.",
+        "Small Daily Indulgences Erode Judgment Gradually: Nobody wakes up undisciplined overnight; standards drift one skipped sleep hour or sloppy compromise at a time.",
+        "Quiet Example Teaches Better Than Lectures: Steady calm in a turbulent household or team speaks louder than sermons about hustle."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Morning & Evening Bookend Guardrails: Protect fixed bedtime and an uncluttered first work hour before emails hijack your temperament.",
+        "24-Hour Angry Reply Rule: Draft heated messages offline if needed, wait one night, and rewrite solely with calm clarity.",
+        "Voluntary Simplicity Practice: Remove one daily status impulse, overbooked obligation, or mindless scrolling window to make room for primary craft.",
+        "Steady Output Over Mood: Show up for your modest daily writing, coding, or study block for 30 minutes regardless of passing enthusiasm.",
+        "Digital Quiet Morning: Keep the first forty-five minutes after waking free of news feeds and reactive messaging to preserve calm temperament.",
+        "Leadership Ownership Check: When team friction arises, audit what you contributed first before assigning external blame."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Equating Stoic Discipline With Cold Emotional Suppression: Repressing healthy grief or joy differs sharply from calmly regulating destructive impulse.",
+        "Over-Heroizing Rigid Routine Over Human Care: Turning schedules into cruel rigidity around sick family or genuine exhaustion misses Stoic wisdom.",
+        "Using Temperance to Lecture Others Smugly: Marcus Aurelius warned strictly against correcting people harshly—apply standards strictly to yourself first.",
+        "Assuming Famous Historical Figures Were Flawless Saints: Biographical anecdotes illustrate single virtues clearly while every historical figure remained humanly flawed."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Discipline Is Destiny distills Greco-Roman Stoic temperance into vivid biographical storytelling that rewards reflection on sleep, composure, and moderation. Yet critical readers notice two limitations in Holiday's pop-history essay style: first, single inspirational vignettes (such as Toni Morrison writing before dawn or Lou Gehrig's streak) sometimes smooth over complex structural realities—support networks, health costs, or systemic inequity—that shaped what individuals endured.",
+        "Second, celebrating relentless work streaks without weighing medical costs risks romanticizing unsustainable self-sacrifice (Gehrig's historic streak occurred alongside physical tolls, and ordinary workers need sick days and labor protections, not merely heroic grit). Treating Stoic temperance as compassionate proportion—not robotic stoicism—keeps its wisdom human."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Body-Temperament-Soul Check: Score each layer (sleep/order, reaction calm, honest boundaries) 1–5 tonight and adjust the lowest score gently.",
+        "Exercise 2 — Clean 'No' Practice: Decline one distracting non-essential meeting, purchase, or obligation politely this week to guard core work.",
+        "Exercise 3 — Provocation Pause Log: Record one moment you chose silence or calm steadiness instead of an irritable snap reply."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Guard Sleep: Honor an intentional screen-off bedtime to stabilize tomorrow's judgment.",
+        "Day 2 — Clear Workspace: Tidy desk and calendar clutter before starting primary craft.",
+        "Day 3 — Calm Under Friction: Pause ten seconds before answering an annoying request or delay.",
+        "Day 4 — Boring Rep Consistency: Finish 30 steady minutes on an unglamorous foundational task.",
+        "Day 5 — Say One Clean 'No': Release one low-value commitment politely to protect focus.",
+        "Day 6 — Humble Self-Audit: Admit one subtle compromise gently without self-shaming.",
+        "Day 7 — Proportion Check: Balance steady diligence with warm rest and gratitude."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Establish a Steady Bedtime Bookend Habit, log a Clean 'No' Boundary Task, and reflect nightly on emotional temperament."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which small daily compromise—late sleep, reactive replies, or scattered commitments—is quietly taxing your focus right now?",
+        "How would your work feel if you measured success by steady calm presence rather than bursts of intense panic?",
+        "Where do you need firmer gentle boundaries precisely because things are currently going well?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Discipline (*Sophrosyne*) creates true inner liberty by keeping impulses and distractions from running your days.",
+        "Anchor character through physical fundamentals first, then emotional poise, then humble boundaries under success.",
+        "Practice temperance as balanced proportion and quiet reliability—never cold rigidity or performative hustle."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Discipline Is Destiny — Ryan Holiday (Portfolio, 2022)",
+        "Meditations — Marcus Aurelius (trans. George Long, 1862)",
+        "Ego Is the Enemy — Ryan Holiday (Portfolio, 2016)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "did_ex1",
+      "title": "Three-Layer Temperance Audit",
+      "instructions": "Review Body (rest/order), Temperament (calm), and Soul (boundaries) tonight and refine one area.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "did_ex2",
+      "title": "One Clean Boundary 'No'",
+      "instructions": "Politely decline one non-essential obligation or distraction protecting primary craft.",
+      "durationMinutes": 5
+    },
+    {
+      "id": "did_ex3",
+      "title": "24-Hour Reply Cooling",
+      "instructions": "Pause overnight before sending any emotionally heated reply.",
+      "durationMinutes": 5
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Body",
+      "title": "Guard Sleep Bookend",
+      "action": "Set a strict wind-down curfew tonight for clearer judgment.",
+      "suggestedHabitTitle": "Bedtime Guardrail",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Order",
+      "title": "Clear Workspace",
+      "action": "Reset physical desk and close stray tabs before work.",
+      "suggestedHabitTitle": "Desk Order Reset",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Poise",
+      "title": "Pause Before Reacting",
+      "action": "Take three slow breaths when delayed or provoked today.",
+      "suggestedHabitTitle": "Temperament Pause",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Craft",
+      "title": "Steady Boring Rep",
+      "action": "Complete 30 calm minutes on unglamorous core study or work.",
+      "suggestedHabitTitle": "Steady Craft Block",
+      "suggestedMinutes": 30
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Restraint",
+      "title": "Decline Excess Cleanly",
+      "action": "Say a polite 'no' to one distracting obligation.",
+      "suggestedHabitTitle": "Boundary Pruning",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Humility",
+      "title": "Quiet Self-Correction",
+      "action": "Notice and mend one sloppy shortcut without blaming others.",
+      "suggestedHabitTitle": "Humility Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Proportion",
+      "title": "Balance Effort & Rest",
+      "action": "Protect unhurried rest alongside steady weekly preparation.",
+      "suggestedHabitTitle": "Stoic Proportion Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "did_bedtime_habit",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Support temperament and focus by honoring an intentional evening wind-down.",
+      "actionType": "HABIT",
+      "suggestedName": "Evening Temperance Wind-Down",
+      "category": "Health",
+      "emoji": "🏛️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 15,
+      "scheduleHint": "Nightly"
+    },
+    {
+      "lessonKey": "did_clean_no_task",
+      "sectionId": "s07_application",
+      "lessonSummary": "Protect priority capacity by politely declining one low-value commitment.",
+      "actionType": "TASK",
+      "suggestedName": "Decline 1 non-essential commitment cleanly",
+      "category": "Boundaries",
+      "emoji": "✋",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "did_temperament_journal",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Reflect nightly on moments of emotional poise versus impulsive drift.",
+      "actionType": "JOURNAL",
+      "suggestedName": "Daily Stoic Temperance Check",
+      "category": "Journal",
+      "emoji": "📜",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "Where are late nights, scattered yeses, or sloppy defaults quietly draining your potential?",
+    "How would your closest relationships shift if you paused peacefully before every defensive answer?",
+    "What unnecessary excess could you prune gently this month to honor deeper craft?"
+  ],
+  "takeaways": [
+    "True discipline (*Sophrosyne*) grants freedom from impulse rather than punishing joy.",
+    "Build steadiness sequentially across bodily care, calm emotional temperament, and humble boundaries.",
+    "Sustainable Stoicism balances faithful daily effort with human proportion and rest."
+  ],
+  "furtherReading": [
+    "Discipline Is Destiny — Ryan Holiday (2022)",
+    "Meditations — Marcus Aurelius (trans. George Long, 1862)",
+    "Stillness Is the Key — Ryan Holiday (2019)"
+  ]
+}

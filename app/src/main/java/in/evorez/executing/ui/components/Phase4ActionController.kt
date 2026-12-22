@@ -63,7 +63,8 @@ data class Phase4Actions(
     val toggleFavoriteQuote: (String) -> Unit = {},
     val refreshDailyQuote: () -> Unit = {},
     val hideDailyQuotes: () -> Unit = {},
-    val openFlexCard: (`in`.evorez.executing.data.backup.FlexCardCategory) -> Unit = {}
+    val openFlexCard: (`in`.evorez.executing.data.backup.FlexCardCategory) -> Unit = {},
+    val openLibrary: () -> Unit = {}
 )
 
 val LocalPhase4Actions = staticCompositionLocalOf<Phase4Actions?> { null }

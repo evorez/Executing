@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.screens.templates
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,12 +46,15 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.domain.engine.GuidedProgramCatalog
 import `in`.evorez.executing.domain.engine.GuidedProgramDefinition
 import `in`.evorez.executing.domain.engine.GuidedProgramEngine
+import `in`.evorez.executing.domain.engine.ProgramCompletionBadges
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
+import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.SectionHeader
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.screens.rewards.ProgramCompletionBadgeCanvas
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.LocalDate
@@ -65,6 +70,7 @@ fun GuidedProgramsSection(
 ) {
     val colors = ExecutingTheme.colors
     val today = rememberCurrentLocalDate()
+    val phase4Actions = LocalPhase4Actions.current
 
     var inspectingProgram by remember { mutableStateOf<GuidedProgramDefinition?>(null) }
     var managingEnrollment by remember { mutableStateOf<GuidedProgramEnrollmentEntity?>(null) }
@@ -123,7 +129,7 @@ fun GuidedProgramsSection(
                     }
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Week ${stage.weekNumber}: ${stage.title}",
+                        text = "${def.stageLabelPrefix} ${stage.weekNumber}: ${stage.title}",
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary
                     )
@@ -144,7 +150,10 @@ fun GuidedProgramsSection(
                         color = colors.textPrimary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         ExecutingPillChip(
                             label = if (todayDone) "Checked In ✓" else "Check In Today",
                             selected = todayDone,
@@ -153,6 +162,20 @@ fun GuidedProgramsSection(
                                     onUpdateEnrollment(
                                         GuidedProgramEngine.markDayCompleted(enrollment, summary.currentDayIndex, today)
                                     )
+                                }
+                            }
+                        )
+                        val linkedHabit = GuidedProgramEngine.parseLongCsv(enrollment.linkedHabitIdsCsv)
+                            .firstNotNullOfOrNull { lid -> activeHabits.firstOrNull { it.id == lid } }
+                        ExecutingPillChip(
+                            label = "Focus",
+                            selected = false,
+                            onClick = {
+                                val scaledMin = ((stage.baseMinutes * enrollment.dailyTargetScalePercent) / 100).coerceAtLeast(10)
+                                if (linkedHabit != null) {
+                                    phase4Actions?.launchFocusForHabit?.invoke(linkedHabit, scaledMin.toDouble())
+                                } else {
+                                    phase4Actions?.openCreateHabitFromTemplate?.invoke("${def.title} Focus (${scaledMin}m)")
                                 }
                             }
                         )
@@ -211,33 +234,49 @@ fun GuidedProgramsSection(
             historyEnrollments.take(10).forEach { hist ->
                 val def = GuidedProgramCatalog.byId(hist.programId)
                 val summary = GuidedProgramEngine.summarize(hist, today)
+                val badgeSpec = ProgramCompletionBadges.badgeForProgram(hist.programId)
                 ExecutingCard(recessed = true) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = def?.title ?: hist.programId,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.textPrimary
-                        )
-                        Text(
-                            text = if (hist.status == GuidedProgramEngine.STATUS_COMPLETED) {
-                                "Completed ✓"
-                            } else {
-                                "Left (${summary.completedDaysCount + summary.recoveryDaysCount}/${summary.durationDays}d preserved)"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (hist.status == GuidedProgramEngine.STATUS_COMPLETED) colors.accent else colors.textTertiary
-                        )
-                    }
-                    if (hist.status == GuidedProgramEngine.STATUS_COMPLETED && def != null) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Achievement Unlocked: ${def.completionAchievementTitle}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.accent
-                        )
+                        if (hist.status == GuidedProgramEngine.STATUS_COMPLETED) {
+                            ProgramCompletionBadgeCanvas(
+                                spec = badgeSpec,
+                                unlocked = true,
+                                modifier = Modifier.size(44.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = def?.title ?: hist.programId,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = if (hist.status == GuidedProgramEngine.STATUS_COMPLETED) {
+                                        "Completed ✓"
+                                    } else {
+                                        "Left (${summary.completedDaysCount + summary.recoveryDaysCount}/${summary.durationDays}d preserved)"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (hist.status == GuidedProgramEngine.STATUS_COMPLETED) colors.accent else colors.textTertiary
+                                )
+                            }
+                            if (hist.status == GuidedProgramEngine.STATUS_COMPLETED) {
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Badge Earned: ${badgeSpec.title} · ${summary.completedDaysCount} mission days + ${summary.recoveryDaysCount} recovery",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accent
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -292,9 +331,13 @@ fun GuidedProgramsSection(
                     }
                 }
 
-                Text("WEEKLY STAGES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                val maxVisibleWeeks = if (selectedDuration <= 30) 5 else program.stages.size
-                program.stages.take(maxVisibleWeeks).forEach { st ->
+                Text("${program.stageLabelPrefix.uppercase()} STAGES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                val visibleStages = if (program.stages.any { it.stageDays != 7 } || selectedDuration != 30) {
+                    program.stages
+                } else {
+                    program.stages.take(5)
+                }
+                visibleStages.forEach { st ->
                     Surface(
                         shape = RoundedCornerShape(ExecutingRadii.sm),
                         color = colors.surfaceRecessed,
@@ -302,7 +345,7 @@ fun GuidedProgramsSection(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Week ${st.weekNumber}: ${st.title}", style = MaterialTheme.typography.labelLarge, color = colors.textPrimary)
+                            Text("${program.stageLabelPrefix} ${st.weekNumber}: ${st.title} (${st.stageDays}d)", style = MaterialTheme.typography.labelLarge, color = colors.textPrimary)
                             Text(st.focusTheme, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                     }
@@ -348,7 +391,8 @@ fun GuidedProgramsSection(
         val currentLive = enrollments.firstOrNull { it.id == managingEnrollment!!.id } ?: managingEnrollment!!
         val def = GuidedProgramCatalog.byId(currentLive.programId)
         val summary = GuidedProgramEngine.summarize(currentLive, today)
-        val weekNum = ((summary.currentDayIndex - 1) / 7) + 1
+        val weekNum = def?.stageForDay(summary.currentDayIndex)?.weekNumber ?: (((summary.currentDayIndex - 1) / 7) + 1)
+        val stagePrefix = def?.stageLabelPrefix ?: "Week"
         val existingReflections = GuidedProgramEngine.decodeReflections(currentLive.weeklyReflectionsJson)
         var reflectionDraft by remember(currentLive.id, weekNum) {
             mutableStateOf(existingReflections[weekNum].orEmpty())
@@ -373,6 +417,29 @@ fun GuidedProgramsSection(
                     color = colors.textSecondary
                 )
 
+                if (def != null) {
+                    Text("${stagePrefix.uppercase()} TIMELINE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        var cursor = 0
+                        def.stages.takeWhile { cursor < summary.durationDays }.forEach { st ->
+                            val startD = cursor + 1
+                            val endD = (cursor + st.stageDays).coerceAtMost(summary.durationDays)
+                            cursor += st.stageDays
+                            val activeStage = summary.currentDayIndex in startD..endD
+                            ExecutingPillChip(
+                                label = "$stagePrefix ${st.weekNumber} ($startD–$endD)",
+                                selected = activeStage,
+                                onClick = {}
+                            )
+                        }
+                    }
+                }
+
                 Text("ADJUST DAILY TARGET", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(50, 75, 100, 125, 150).forEach { pct ->
@@ -382,7 +449,7 @@ fun GuidedProgramsSection(
                     }
                 }
 
-                Text("WEEK $weekNum REFLECTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text("${stagePrefix.uppercase()} $weekNum REFLECTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 OutlinedTextField(
                     value = reflectionDraft,
                     onValueChange = { reflectionDraft = it },

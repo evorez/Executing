@@ -1,0 +1,392 @@
+{
+  "id": "mindset",
+  "contentVersion": 2,
+  "title": "Mindset",
+  "subtitle": "Fixed vs. Growth Beliefs, Strategy & Feedback",
+  "author": "Carol S. Dweck",
+  "category": "PSYCHOLOGY_AND_MINDSET",
+  "publicationYear": "2006",
+  "overview": "Stanford psychologist Carol Dweck's influential research synthesis showing how implicit beliefs about whether talent is static ('fixed') or cultivable ('growth') shape response to difficulty, praise, coaching, and relationships—plus vital caveats on False Growth Mindset.",
+  "learningOutcomes": [
+    "Spot Fixed Mindset triggers—such as hiding mistakes, fearing stretch challenges, or treating effort as proof of inadequacy.",
+    "Cultivate a genuine Growth Mindset built on deliberate strategy revision, feedback, and mentoring rather than hollow cheerleading.",
+    "Replace ability-focused praise ('You're so smart!') with process and strategy praise ('How did you test that approach?').",
+    "Recognize and avoid 'False Growth Mindset'—praising blind effort without improving learning methods or support.",
+    "Apply growth-oriented feedback across academics, workplace culture, coaching, and personal relationships."
+  ],
+  "coverSpec": {
+    "motifKey": "GROWTH_BRANCH_RINGS",
+    "primaryHex": 4279455306,
+    "secondaryHex": 4280184681,
+    "accentHex": 4294286859,
+    "inkHex": 4293983738,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": true,
+  "provenanceSummary": "Original independent educational synthesis on Carol S. Dweck's Mindset (Random House, 2006 / updated 2016) including post-2015 replication nuance.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "First published in February 2006 by Random House and updated in 2016, Stanford psychologist Carol S. Dweck's Mindset synthesizes decades of developmental and motivational research on how implicit beliefs about ability influence persistence.",
+        "Extending from school puzzles into sports, corporate leadership, and romantic partnerships, the book contrasts static talent worship against deliberate learning culture."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Carol S. Dweck is the Lewis and Virginia Eaton Professor of Psychology at Stanford University and a leading researcher in motivation, personality, and developmental psychology.",
+        "Notably, Dweck has engaged openly with later replication debates and publicly warned educators against superficial 'False Growth Mindset' distortions."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "How Fixed Mindset turns every test, draft, or setback into a permanent verdict on personal worth.",
+        "How Growth Mindset treats initial struggle as diagnostic information about where strategy and training need adjustment.",
+        "Why praising innate brilliance often makes learners avoid hard challenges later.",
+        "How 'Not Yet' reframes early failure into an unfinished learning curve.",
+        "What rigorous post-2015 trials reveal about the realistic scope—and limits—of mindset interventions."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Dweck opens with a deceptively simple classroom puzzle observation: when given problems slightly above their current level, some children wilted, blamed their memory, or lost interest immediately, whereas others leaned forward eagerly, declaring they loved a good puzzle. Out of decades investigating that split emerged two broad implicit frameworks. In a Fixed Mindset, people assume intelligence, creative talent, or character are carved permanently at birth—leaving every test, critique, or job review as an urgent referendum on whether you are 'smart' or 'deficient.'",
+        "In a Growth Mindset, conversely, basic abilities serve merely as starting points that can be cultivated substantially through effective learning strategies, sustained practice, honest feedback, and skilled mentoring. Crucially, Dweck never claims everyone starts identically or becomes Mozart overnight; rather, nobody knows their true upper boundary until years of disciplined training unfold. Shifting from proving innate brilliance to improving capability changes how people behave the moment work turns hard.",
+        "Dweck traces how those two beliefs diverge across four everyday moments: challenges, obstacles, effort, and criticism. Fixed-mindset habits flee difficult stretch projects because stumbling threatens a fragile self-image; they treat effort as embarrassing evidence that you lacked natural gift, conceal mistakes, and resent peers' success. Growth-mindset habits step toward stretch work to diagnose gaps, treat effort and better strategies as the engine that turns raw potential into skill, and study masters' craft rather than envying them.",
+        "One of the book's most striking laboratory findings examines praise. In classic experiments where students received either ability praise ('You must be really smart at this') or process praise ('You tried a clever strategy and kept testing'), students praised for innate intelligence subsequently chose easier tasks to protect their 'smart' label—and performed noticeably worse when encountering harder puzzles, with some even misreporting scores to save face. Process praise, by contrast, built resilience because learners tied success to controllable habits.",
+        "Dweck carries this contrast across sports, business, and relationships. In athletics, figures like John Wooden and Michael Jordan exemplified relentless fundamentals and honest correction after losses, contrasting with 'natural-talent' stars who skipped unglamorous conditioning and plateaued early. In corporate leadership, she contrasts Enron-era arrogance—worshipping 'genius' talent while punishing dissent—against leaders who invite uncomfortable ground truth, train teams continuously, and admit their own mistakes openly."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "In relationships, Fixed Mindset fuels the fatalistic belief that a good partnership should run effortlessly with zero negotiation—meaning any conflict signals irreconcilable incompatibility—whereas Growth Mindset recognizes that communication, listening, and repair are learnable skills both partners practice over time. Even painful rejection becomes survivable when separated from a permanent verdict on human worth.",
+        "In updated editions and follow-up essays, Dweck introduced a vital correction to widespread misunderstanding: False Growth Mindset. Everyone holds a mixture of fixed and growth triggers across different domains—nobody operates in pure Growth Mindset 24/7. Worse, teachers and managers distorted the concept by praising futile struggle ('Great effort!') without helping learners change ineffective study methods or addressing real resource gaps. True growth requires *effective* strategies, feedback, and honest self-reflection on fixed triggers.",
+        "In examining real-world coaches and executives, Dweck highlights how leaders trapped in Fixed Mindset build fragile organizations ruled by flattery: because admitting errors feels humiliating, subordinates hide bad news and punish dissenters, accelerating eventual crisis. By contrast, growth-oriented leaders—such as Lou Gerstner revitalizing IBM or Anne Mulcahy rescuing Xerox—invited blunt truth, prioritized teamwork over personal stardom, and asked continuously what the company needed to learn next.",
+        "Dweck also illuminates why gifted or early-achieving students frequently stumble hardest during major transitions like university or first demanding jobs: having coasted through early classes on quick recall without developing deliberate study habits, their first genuine struggle feels like sudden exposure as a fraud rather than an ordinary signal to build structured learning routines.",
+        "In sports and leadership alike, Dweck contrasts coaches who berate errors to protect their own authority with mentors who break down film patiently after losses. When curiosity outranks ego, a missed shot or rejected proposal transforms immediately into clear diagnostic data—pointing straight to the skill, rhythm, or blind spot ready for deliberate practice tomorrow."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In classroom and workplace interventions alike, Dweck stresses that teaching learners about neuroplasticity—how tackling challenging problems forms and strengthens new neural connections—gives concrete weight to persistence: struggling ceases to feel like humiliating exposure and becomes tangible mental conditioning.",
+        "Finally, Dweck invites readers to replace judgmental internal monologues with curious coaching questions—asking what slipped, what resource could help, and what tiny stretch experiment comes next tomorrow morning.",
+        "In team sports and creative studios alike, shifting culture away from defensive ego preservation toward shared experimentation allows novices and veterans both to surface problems early and grow faster together.",
+        "The closing workshop chapter offers a grounded four-step path to shift mindsets in daily life: recognize that you inevitably have a Fixed Mindset persona triggered by fear of failure or judgment; notice specifically what triggers that defensive voice (criticism, tough comparisons, unfamiliar skills); name it calmly; and educate it to take small stretch steps using concrete learning plans rather than trying to pretend insecurity doesn't exist.",
+        "Dweck documents how fixed-mindset praise—telling children they are naturally brilliant or gifted—ironically erodes resilience. Once identity hinges on effortless smarts, hard problems feel dangerous because struggling risks exposing imperfection, prompting learners to pick easy tasks or disengage entirely.",
+        "Dweck explores the hidden mechanics of effort and failure across classrooms and sports arenas: fixed-mindset learners view effort itself as humiliating evidence of low innate talent, believing 'if you were truly gifted, it wouldn't feel this hard.' Reframing struggle as the literal biological signal that neural connections are strengthening restores willingness to tackle daunting skills.",
+        "She further shows how parents and mentors unintentionally transmit fixed beliefs through subtle reactions to mistakes—treating a poor grade or dropped pass as an identity crisis rather than asking what strategy failed, what feedback helps next, and which foundational piece needs practice.",
+        "Equally revealing is Dweck's contrast between Michael Jordan—relentlessly practicing weaknesses after being cut—and gifted prodigies who faded once raw athleticism met peers who matched them, proving long-term trajectories bend toward humble, analytical persistence."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Extending her laboratory studies into sports, corporate leadership, and intimate relationships, Carol Dweck traces how fixed versus growth beliefs reshape real-world institutions. Fixed-mindset leaders—like iconic CEOs obsessed with being the smartest person in every room—silence candid dissent, hoard credit, and surround themselves with compliant flatterers until blind spots topple their organizations.",
+        "By contrast, growth-mindset coaches and leaders—illustrated by John Wooden and Lou Gerstner—treat mistakes as shared diagnostic clues rather than moral indictments. They invite blunt operational truth, celebrate gritty preparation over raw talent, and invest patiently in developing every teammate rather than dividing rosters into anointed stars and expendable support.",
+        "Dweck also examines mindset inside friendships and romance: expecting effortless harmony without honest communication reflects fixed-mindset thinking, where conflict proves incompatibility. Viewing relationships as evolving partnerships allows partners to navigate friction constructively and outgrow defensive scorekeeping."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In later editions and closing reflections, Dweck introduces a crucial correction against 'false growth mindset'—merely praising empty effort without strategy, feedback, or honest learning. Effort that repeats broken methods produces frustration, not growth; true growth mindset pairs persistence with mentorship, new approaches, and willingness to hear hard truths.",
+        "Equally nuanced is her acknowledgment that every human holds a mixture of fixed and growth triggers across domains. Nobody stays perpetually growth-oriented; recognizing when criticism, status threat, or comparison wakes up your inner fixed-mindset voice lets you pause, name that reaction, and choose curiosity instead.",
+        "Ultimately, Mindset demonstrates that intelligence, character, and relational skill remain malleable far longer than fatalism admits. By praising process, welcoming constructive friction, and adding the quiet word 'yet' to current limitations, learners turn setbacks from verdicts into stepping stones."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Fixed vs. Growth Implicit Beliefs: Treating talent as carved in stone breeds defensive image-protection; viewing capability as cultivable invites strategy, feedback, and stretch practice.",
+        "The Tyranny of 'Now' vs. 'Not Yet': Struggling on a tough concept proves only that your current method needs refinement—not that you lack capacity.",
+        "Ability Praise vs. Strategy Praise: Praising innate intelligence makes people brittle risk-avoiders; praising specific choices, persistence, and strategy adaptation builds confidence.",
+        "Avoid 'False Growth Mindset': Growth is never blind cheerleading or praising empty busy-effort; it pairs perseverance with better methods, mentors, and honest diagnostics.",
+        "Recognize Mixed Trigger Domains: Someone may feel growth-oriented in coding yet deeply fixed when painting or receiving social feedback; audit specific triggers.",
+        "Defensive Self-Talk Naming: Spot when your inner voice whispers 'Don't try—you'll look foolish,' name that fixed trigger calmly, and choose a learning step anyway.",
+        "Leadership & Relationship Growth: Healthy cultures and partnerships reward candid feedback and skill repair rather than pretending perfection."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Image Protection Starves Mastery: The energy spent hiding confusion or avoiding hard feedback is energy stolen directly from actual learning.",
+        "Feedback Is Fuel, Not an Indictment: Separating 'My current draft has weak structure' from 'I am a weak writer' keeps learning doors wide open.",
+        "Mixed Mindsets Are Normal Human Wiring: Expect defensive fixed reactions under ego threat; skill lies in noticing them quickly rather than pretending enlightenment.",
+        "Early Ease Can Mask Missing Study Craft: Gifted beginners who rarely needed deliberate struggle early often experience their first tough plateau as an identity crisis until taught how to troubleshoot.",
+        "Effort Without Strategy Spins Wheels: Working twice as hard with a broken study method creates frustration until someone diagnoses *how* to practice smarter."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Student Exam Debrief: After missing problems on a quiz, classify every error by cause—concept gap, rushed reading, or weak recall drill—instead of muttering 'I'm bad at math.'",
+        "Workplace Code or Design Review: Treat blunt peer comments as free debugging on the artifact rather than an attack on personal competence; ask 'What specific principle makes that cleaner?'",
+        "Coaching & Parenting Language: Swap 'You're a natural!' for 'Look how checking your assumptions step-by-step solved that tricky section.'",
+        "Learning a New Skill Past 30: Choose an unfamiliar craft—language, music, public speaking—expect clumsy early weeks ('Not Yet'), and track strategy tweaks weekly.",
+        "Relationship Repair Mindset: Replace 'We just aren't compatible' during an ordinary communication clash with 'How can we clarify expectations cleanly next time?'"
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "False Growth Mindset Cheerleading: Telling people 'You can do anything if you try hard!' while withholding concrete tutoring, clear feedback, or realistic methods.",
+        "Shaming Yourself for Fixed Reactions: Feeling guilty whenever insecurity strikes instead of treating it as normal signal to switch strategies.",
+        "Treating Effort Alone as Enough: Repeating passive rereading ten hours when active spaced recall or mentor coaching is what the task actually requires.",
+        "Weaponizing Growth Mindset Against Real Limits: Dismissing genuine burnout, disability, or under-resourced environments as 'just having a fixed mindset.'"
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "While Dweck's core distinction between performance-proving goals and mastery-learning goals remains hugely influential, later large-scale scientific evaluations have tempered the book's boldest claims. Major preregistered trials—including the 2019 U.S. National Study of Learning Mindsets across over 12,000 students—and independent meta-analyses found *small* average academic grade gains (roughly 0.08–0.10 standard deviations, concentrated mainly among lower-achieving students inside supportive school climates), and a 2023 debate by Macnamara and Burgoyne questioned overall average effect sizes.",
+        "Furthermore, several early study anecdotes do not replicate cleanly at full magnitude, and mindset interventions cannot replace qualified instruction, adequate rest, safe classrooms, or economic resources. Read accurately alongside those limits, Mindset remains valuable chiefly as an antidote to defensive perfectionism and ineffective feedback habits."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Fixed Trigger Log: Note two moments this week when fear of looking incompetent tempted you to avoid a challenge or snap at feedback.",
+        "Exercise 2 — Strategy-First Error Postmortem: Pick one recent stumble and list two concrete technique changes—not vague 'try harder' slogans—for next attempt.",
+        "Exercise 3 — Process Praise Swap: Practice giving two colleagues, friends, or family members specific feedback praising their strategy or curiosity rather than fixed traits."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Spot Fixed Triggers: Notice when perfectionism or comparison makes you hesitate today.",
+        "Day 2 — Adopt 'Not Yet': Reframe one frustrating weakness explicitly as 'not yet practiced strategically.'",
+        "Day 3 — Audit Strategy: Replace one brute-force habit with a smarter learning method or mentor tip.",
+        "Day 4 — Invite Feedback: Ask one knowledgeable peer for a candid critique on a work-in-progress draft.",
+        "Day 5 — Process Praise: Give someone specific appreciation for their method, patience, or revision.",
+        "Day 6 — Stretch Step: Tackle one task slightly beyond your comfort zone purely to gather learning data.",
+        "Day 7 — Growth Debrief: Write three lessons extracted from this week's mistakes without self-criticism."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Add a stretch Skill Practice Focus block, create an Error-Strategy Postmortem habit, and schedule one Candid Feedback Request task."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In which domain of life does fear of looking foolish currently keep you choosing safe, familiar tasks?",
+        "When you last hit a plateau, did you simply grind harder or actually test a better learning strategy?",
+        "Whose honest feedback have you been avoiding—and what specific question would turn it into useful guidance?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Treat abilities as starting points strengthened through smart strategies, deliberate practice, and honest feedback.",
+        "Avoid False Growth Mindset—combine perseverance with concrete method adjustments rather than hollow effort slogans.",
+        "Spot defensive Fixed Mindset triggers early and respond with curiosity and 'Not Yet' calibration."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Mindset — Carol S. Dweck (Random House, 2006 / updated 2016)",
+        "Peak — Anders Ericsson & Robert Pool (Houghton Mifflin Harcourt, 2016)",
+        "Atomic Habits — James Clear (Avery, 2018)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "ms_ex1",
+      "title": "Fixed Trigger Spotter",
+      "instructions": "Record two moments where fear of judgment made you hide a mistake or dodge a stretch task.",
+      "durationMinutes": 8
+    },
+    {
+      "id": "ms_ex2",
+      "title": "Strategy-First Postmortem",
+      "instructions": "Pick one recent setback and list two concrete method or coaching adjustments.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "ms_ex3",
+      "title": "Process Praise Practice",
+      "instructions": "Give two people feedback praising their specific approach, persistence, or revision choices.",
+      "durationMinutes": 5
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Notice",
+      "title": "Catch Fixed Voice",
+      "action": "Spot when ego protection makes you dodge a challenge.",
+      "suggestedHabitTitle": "Fixed Trigger Log",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Reframe",
+      "title": "Use 'Not Yet'",
+      "action": "Relabel one intimidating skill gap as 'not yet trained.'",
+      "suggestedHabitTitle": "Not-Yet Reframe Note",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Method",
+      "title": "Upgrade Learning Strategy",
+      "action": "Swap passive grinding for active recall or structured drill.",
+      "suggestedHabitTitle": "Smart Strategy Swap",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Critique",
+      "title": "Ask for Early Feedback",
+      "action": "Share a rough draft with a mentor or skilled peer.",
+      "suggestedHabitTitle": "Candid Feedback Ask",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Encourage",
+      "title": "Give Process Praise",
+      "action": "Highlight a peer's strategy or revision instead of innate talent.",
+      "suggestedHabitTitle": "Strategy Praise Note",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Stretch",
+      "title": "Enter Stretch Zone",
+      "action": "Practice one difficult task slightly beyond comfort.",
+      "suggestedHabitTitle": "Stretch Skill Block",
+      "suggestedMinutes": 25
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Extract",
+      "title": "Error Lesson Review",
+      "action": "Extract three neutral insights from this week's stumbles.",
+      "suggestedHabitTitle": "Weekly Mistake Debrief",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "ms_stretch_focus",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Practice slightly beyond comfort while testing deliberate strategy tweaks.",
+      "actionType": "FOCUS",
+      "suggestedName": "Stretch Skill Practice Block",
+      "category": "Growth",
+      "emoji": "🌱",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "Daily"
+    },
+    {
+      "lessonKey": "ms_feedback_task",
+      "sectionId": "s07_application",
+      "lessonSummary": "Invite specific critique on a draft or skill to turn gaps into clear next steps.",
+      "actionType": "TASK",
+      "suggestedName": "Ask skilled peer for specific strategy feedback",
+      "category": "Growth",
+      "emoji": "💬",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "This week"
+    },
+    {
+      "lessonKey": "ms_postmortem_habit",
+      "sectionId": "s06_themes",
+      "lessonSummary": "Log mistakes neutrally as strategy data rather than fixed identity verdicts.",
+      "actionType": "HABIT",
+      "suggestedName": "Neutral Error-Strategy Debrief",
+      "category": "Mindset",
+      "emoji": "🔍",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which skill are you secretly avoiding because stumbling would bruise an image of effortless competence?",
+    "How can you distinguish constructive strategy adjustments from empty 'try harder' pressure?",
+    "What feedback from a past setback turned out to be the exact catalyst you needed?"
+  ],
+  "takeaways": [
+    "Implicit beliefs shape how we react when learning turns difficult—shift from proving talent to improving strategy.",
+    "Avoid False Growth Mindset: genuine growth pairs persistence with better methods, mentors, and honest critique.",
+    "Expect mixed Fixed Mindset triggers and reframe early struggles with 'Not Yet.'"
+  ],
+  "furtherReading": [
+    "Mindset — Carol S. Dweck (2006 / 2016)",
+    "Peak — Anders Ericsson & Robert Pool (2016)",
+    "Grit — Angela Duckworth (2016)"
+  ]
+}

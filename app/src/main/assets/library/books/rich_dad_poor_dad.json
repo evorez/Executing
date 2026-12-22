@@ -1,0 +1,393 @@
+{
+  "id": "rich_dad_poor_dad",
+  "contentVersion": 2,
+  "title": "Rich Dad Poor Dad",
+  "subtitle": "Cash Flow Mindset, Assets & Financial Literacy",
+  "author": "Robert T. Kiyosaki & Sharon L. Lechter",
+  "category": "MONEY_AND_SUCCESS",
+  "publicationYear": "1997",
+  "overview": "A parabolic contrast between traditional paycheck-only security and entrepreneurial asset-building—highlighting cash-flow awareness, financial education, paying yourself first, and widely documented accounting and risk caveats.",
+  "learningOutcomes": [
+    "Trace the behavioral difference between trading hours strictly for rising expenses ('Rat Race') versus building income-generating assets.",
+    "Compare Kiyosaki's behavioral cash-flow definitions of assets versus liabilities against standard accounting definitions.",
+    "Apply 'Pay Yourself First' discipline so savings and skill investments precede discretionary spending.",
+    "Recognize why rising income without spending restraint merely inflates taxes, debt, and monthly pressure.",
+    "Evaluate Kiyosaki's real-estate and leverage rhetoric cautiously alongside verified diversification, risk buffers, and factual critiques."
+  ],
+  "coverSpec": {
+    "motifKey": "CASHFLOW_BALANCE_BARS",
+    "primaryHex": 4282261082,
+    "secondaryHex": 4284100226,
+    "accentHex": 4294293248,
+    "inkHex": 4294637055,
+    "titleStyleKey": "SANS"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational synthesis on Robert T. Kiyosaki & Sharon L. Lechter's Rich Dad Poor Dad (1997 / Warner Books 2000); strictly educational, not financial advice.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Self-published in 1997 and popularized globally by Warner Books in 2000, Rich Dad Poor Dad uses a memoir-styled parable contrasting two father figures—an educated salaried dad ('Poor Dad') and a friend's entrepreneurial father ('Rich Dad')—to challenge conventional assumptions about jobs, spending, and wealth.",
+        "Rather than serving as an investment manual, its core contribution lies in introducing cash-flow literacy and asset mindset to beginners while inviting critical verification of its claims."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Robert T. Kiyosaki is an American entrepreneur, educator, and author whose Rich Dad brand sparked a broad financial-literacy publishing empire.",
+        "Sharon L. Lechter, a CPA and business executive, co-authored Rich Dad Poor Dad and helped shape its accessible educational structure."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "How the 'Rat Race' traps high earners when every raise funds larger monthly liabilities.",
+        "How Kiyosaki defines an asset behaviorally (puts cash in your pocket) versus a liability (takes cash out).",
+        "Why 'Minding Your Own Business' distinguishes earning a salary from slowly building durable income streams.",
+        "How fear, cynicism, laziness, bad habits, and arrogance block practical financial learning.",
+        "Why critics challenge the book's home-liability framing, tax claims, leverage risk, and historical veracity."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Kiyosaki frames his lessons around two contrasting worldviews he encountered growing up in Hawaii. 'Poor Dad'—modeled on his biological father, an accomplished academic—studied diligently, climbed stable salaried ladders, feared risk, and trusted pensions and promotions to provide safety, yet struggled under taxes and mounting bills throughout life. 'Rich Dad'—portrayed as a friend's self-taught business-owning father—believed schools taught students how to work faithfully for money rather than understanding how money works for owners.",
+        "Lesson 1, The Rich Don't Work for Money, argues that fear of going broke and greed for instant paychecks keep millions locked inside an emotional loop: work harder for a raise, spend more on comfort and status, feel broke again, and cling more desperately to a single employer. Breaking that loop starts not with quitting recklessly, but with refusing to let panic dictate every career move—asking instead what valuable skills, systems, or assets a role teaches.",
+        "Lesson 2 delivers the book's signature heuristic: 'It's not how much money you make; it's how much you keep.' Through simple income-statement and balance-sheet diagrams, Kiyosaki offers a provocative behavioral shortcut: an asset puts cash into your pocket consistently, whereas a liability takes cash out every month. Under that cash-flow lens, an oversized personal home financed with heavy debt, taxes, repairs, and insurance behaves like an ongoing monthly cash drain rather than an income-producing asset—a deliberate wake-up call against house-poor status traps.",
+        "Lesson 3, Mind Your Own Business, urges readers not to confuse their *profession* (salaried doctor, engineer, teacher) with their *asset column*. Keep your day job responsibly while dedicating spare cash and focus toward building durable productive assets—businesses that run without your constant hourly presence, reliable dividend or rental cash flows, intellectual property, or skill-backed equity—so security never hinges solely on one paycheck.",
+        "Lesson 4 examines taxes, business structures, and financial literacy across four pillars: accounting (reading numbers clearly), investing (evaluating value and risk), understanding markets (supply, demand, and cycles), and basic legal rules. Kiyosaki notes how corporate and business entities deduct legitimate operating expenses before taxes whereas individual wages are taxed prior to spending—though readers must apply local tax law strictly with licensed accountants rather than simplistic shortcuts."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Lesson 5, The Rich Invent Money, spotlights opportunity creation and adaptability. In fast-shifting economies, excessive caution clings to obsolete guarantees while informed learners notice undervalued skills, partnerships, or neglected problems worth solving. Yet Kiyosaki repeatedly warns that leverage without education destroys capital swiftly.",
+        "Lesson 6, Work to Learn—Don't Work for Money, gives practical career advice for young adults and builders: choose early roles that teach broadly transferable leverage—especially sales, communication, negotiation, marketing, and systems management—rather than chasing slightly higher starting pay in narrow dead-end silos. Learning how to handle rejection cleanly in communication unlocks opportunities across every industry.",
+        "To address why many educated readers still stall after finishing books, Kiyosaki dedicates a later chapter to five internal obstacles: Fear of losing money (which freezes action instead of managing small calibrated risks), Cynicism ('what-if' doom-talkers around you), Laziness masked as nonstop busyness ('I'm too swamped to check my budget'), Bad Habits (paying all bills and luxuries first and saving whatever pennies remain), and Arrogance (pretending mastery to hide ignorance instead of learning humbly).",
+        "His remedy for bad spending habits draws directly from classic personal finance: Pay Yourself First. Setting aside savings and learning funds automatically before lifestyle spending forces creativity around tighter monthly constraints—rather than letting non-essential consumption eat everything first. Alongside that sit ten practical steps: find a genuine compelling purpose ('power of spirit'), choose daily habits deliberately, curate thoughtful mentors and peers, master one basic formula quickly before adding complexity, and prioritize humility to learn from honest experts.",
+        "The closing operational tips encourage taking concrete low-risk educational steps: seek fresh perspectives outside routine circles, study simple financial statements before committing capital, look for asymmetric upside only after capping downside survival, and remember that building financial literacy is a long apprenticeship rather than an overnight lottery ticket.",
+        "Kiyosaki reinforces this mindset through the discipline of investing first in personal financial education—attending briefings, reviewing real deal sheets, analyzing market rents, and understanding basic corporate tax structures—before risking serious savings. Treating curiosity as an ongoing asset prevents costly blind leaps.",
+        "He also stresses that true abundance grows through generosity and fair value exchange: solving real housing, logistics, or service problems for communities creates durable cash flow far more reliably than hoarding salary passively in depreciating accounts."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Kiyosaki also highlights what he calls 'buying luxuries last.' Rather than financing desirable upgrades—such as a nicer car, watch, or vacation—straight out of paycheck cash flow or credit cards, disciplined builders delay gratification until productive assets or side reserves safely generate enough surplus income to pay for those luxuries without touching core principal.",
+        "Equally practical is his warning against mistaking job titles or university degrees for automatic financial immunity. Even well-paid physicians, attorneys, and software engineers can remain fragile if all their net worth depends on uninterrupted billable hours rather than calm emergency cushions and balanced long-term investments.",
+        "The book also reminds readers to choose daily social environments thoughtfully: surrounding yourself solely with cynical spenders reinforces scarcity habits, whereas studying with candid, humble peers who track numbers cleanly normalizes steady learning.",
+        "Viewed clearly, Rich Dad Poor Dad endures not as a technical textbook—where many claims fall short—but as a provocative mindset shift pushing salaried workers to audit lifestyle inflation, trace monthly cash flows honestly, build core communication skills, and treat financial literacy as an active lifelong craft.",
+        "Kiyosaki illustrates how high-earning professionals still remain trapped inside the Rat Race when rising paychecks trigger matching upgrades in mortgages, cars, and taxes—confusing gross salary with genuine financial independence. Without asset cash flow exceeding fixed living costs, every promotion merely tightens dependence on the next paycheck.",
+        "He also emphasizes financial literacy—reading basic income statements and balance sheets—as the indispensable vocabulary separating owners who evaluate cash-producing deals calmly from consumers swayed by emotional marketing."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In the second half of the book, Robert Kiyosaki outlines five psychological obstacles that stall capable people even after they grasp basic asset math: fear of losing money, cynicism, laziness masked as busyness, bad consumption habits, and arrogance masquerading as expertise. Overriding those barriers begins with paying yourself first—treating investments and savings as non-negotiable bills before discretionary spending.",
+        "Kiyosaki also highlights the value of learning broad skills—sales, communication, basic accounting, negotiation, and team coordination—rather than hiding safely inside narrow technical specialization alone. Choosing mentors carefully, starting small to build competence without catastrophic exposure, and valuing education above premature paychecks build durable optionality.",
+        "Equally central is his call to mind your own business: even while holding a steady day job, dedicating spare evenings and capital toward building real equity, intellectual property, or cash-flowing assets gradually constructs an independent engine beneath your household.",
+        "Kiyosaki further highlights the compounding power of starting early with modest capital rather than waiting indefinitely for perfect timing or massive savings. Learning from small real-world deals—evaluating maintenance costs, cash reserves, and market demand firsthand—builds financial instincts no classroom lecture replicates."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Approached critically—especially given well-documented debates over Kiyosaki's autobiographical framing and aggressive real-estate leverage anecdotes—Rich Dad Poor Dad works best as a mindset catalyst rather than a turnkey legal or tax blueprint. Readers should verify local tax laws, diversify broadly rather than over-leveraging single properties, and treat speculative seminars skeptically.",
+        "Nonetheless, its foundational mental shift remains crystal clear: inspect every major recurring purchase through the lens of net cash flow—asking honestly whether it puts money into your pocket or quietly drains cash every month.",
+        "Altogether, Rich Dad Poor Dad endures because it demystifies ownership for ordinary earners. Build financial literacy early, keep lifestyle inflation restrained, automate paying your asset column first, and accumulate durable income-producing skills and holdings patiently."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Cash-Flow Asset vs. Liability Lens: Behaviorally distinguish purchases that generate recurring net income from possessions that demand perpetual monthly cash outflows.",
+        "Escape the Rat Race Trap: High pay alone never brings security if every raise immediately finances larger cars, homes, and lifestyle obligations.",
+        "Mind Your Own Asset Column: Keep stable earned income while steadily building savings, productive skills, or cash-flowing equity outside your hourly wage.",
+        "Pay Yourself First: Route dedicated savings and skill-building reserves before discretionary spending rather than saving accidental leftovers.",
+        "Work to Learn Core Skills: Prioritize early career experience in communication, sales, systems, and cash management over small short-term wage bumps.",
+        "Audit Five Emotional Obstacles: Watch for fear, cynicism, busy-laziness, inverted spending priorities, and ego-arrogance blocking steady progress.",
+        "Four Pillars of Financial Literacy: Build baseline fluency in basic accounting, market cycles, risk evaluation, and lawful tax compliance with professionals."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Income Size Does Not Equal Resilience: Without spending restraint and reserves, six-figure salaries remain one paycheck away from stress.",
+        "Status Symbols Often Disguise Monthly Drains: Mistaking financed luxuries for wealth keeps households trapped working for bills.",
+        "Communication & Sales Are Universal Multipliers: Even brilliant engineers and artists struggle unless they learn to articulate value clearly.",
+        "Skepticism Beats Both Cynicism and Gullibility: Ask sharp questions about real cash flows and risks instead of swallowing hype or dismissing every venture."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Personal Cash-Flow Audit: List every monthly obligation and divide expenses into Essentials, Productive Skills/Savings, and Depreciating Status Drains.",
+        "Automatic Pay-Yourself-First Rule: Route a fixed percentage of every paycheck immediately into an emergency reserve and broad long-term savings before discretionary spending.",
+        "Career Skill Balancing: Pair your core technical specialty with one communication, writing, or negotiation practice block each week.",
+        "Small Business / Side-Project Accounting Practice: Track real revenue, expenses, taxes, and hourly effort cleanly on a simple ledger before scaling anything.",
+        "30-Day Big-Purchase Delay: Pause thirty days before financing vehicles or upgrades to measure total five-year cash outflow honestly."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Taking High-Leverage Real Estate Hype Literally: Borrowing aggressively on thin reserves without deep local experience magnifies bankruptcy risk rapidly.",
+        "Confusing Kiyosaki's Cash-Flow Shortcut With GAAP Accounting: In standard accounting, home equity is still an asset while the mortgage is the liability—even though upkeep costs cash.",
+        "Dismissing Broad Index Investing or Employer Retirement Matches: Skipping free employer 401(k)/pension matches or low-cost diversified funds in favor of risky concentrated deals harms most households.",
+        "Treating Fictional Parables as Literal Documentary History: Assuming every Rich Dad anecdote is verifiable biography rather than simplified storytelling.",
+        "Over-Complicating Entities Early: Incorporating LLCs or complex tax structures before validating real revenue creates wasted fees."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Rich Dad Poor Dad sparked financial curiosity for millions, yet independent journalists, CPAs, and critics (including John T. Reed and Slate investigations) highlight serious caveats. First, 'Rich Dad' is widely recognized as a composite or literary parable rather than a verified historical person. Second, Kiyosaki's claim that 'your house is a liability' contradicts standard GAAP accounting (equity is an asset; the mortgage is a liability, though ongoing carrying costs reduce monthly cash flow).",
+        "Third, critics warn strongly against the book's casual promotion of aggressive debt leverage, sketchy tax-deduction generalizations, insider-style real-estate flipping anecdotes, and dismissal of disciplined diversified index investing. Read strictly as educational mindset commentary—and never as financial, legal, or tax advice—its durable lessons are limited to curbing lifestyle inflation, paying yourself first, building communication skills, and reading financial statements carefully."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Monthly Cash-Flow Map: Sketch a one-page personal Income Statement and Balance Sheet separating true income-producing reserves from recurring lifestyle drains.",
+        "Exercise 2 — Pay-Yourself-First Percentage: Set a concrete payday reserve percentage and test living cleanly on the remainder for thirty days.",
+        "Exercise 3 — Skill Multiplier Choice: Pick one transferable skill (persuasive writing, financial statement reading, negotiation) to practice 30 minutes weekly."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Map Cash Flow: List monthly income vs every recurring outflow honestly.",
+        "Day 2 — Spot Status Leaks: Identify one financed or recurring convenience draining monthly cash.",
+        "Day 3 — Pay Yourself First: Automate a realistic payday transfer into protected reserves.",
+        "Day 4 — Learn Accounting Basics: Read and define basic terms (net income, equity, cash flow, margin of safety).",
+        "Day 5 — Skill Audit: Pick one high-leverage communication or systems skill to practice this quarter.",
+        "Day 6 — Check Obstacle: Notice whether cynicism, busyness, or fear stalls your financial planning.",
+        "Day 7 — Grounded Balance: Verify your savings habit relies on diversified safety rather than reckless leverage."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Schedule a Monthly Cash-Flow & Reserve Audit Task, build a Pay-Yourself-First Check habit, and practice a Communication/Skill Focus block."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "What family messages about jobs, risk, and money did you absorb growing up—and which deserve updating today?",
+        "If your primary salary paused for ninety days, how long would your current reserves and skills sustain calm stability?",
+        "Which high-cost monthly convenience is quietly delaying your long-term freedom?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Track monthly cash flow honestly—rising salaries without restraint merely finance larger obligations.",
+        "Pay yourself first into real reserves and build transferable communication and systems skills.",
+        "Treat Rich Dad Poor Dad as a mindset prompt, pairing it with sound accounting, diversification, and cautious risk buffers."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Rich Dad Poor Dad — Robert T. Kiyosaki & Sharon L. Lechter (1997 / 2000)",
+        "The Psychology of Money — Morgan Housel (Harriman House, 2020)",
+        "The Richest Man in Babylon — George S. Clason (1926)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "rdpd_ex1",
+      "title": "Personal Cash-Flow Ledger",
+      "instructions": "List monthly income, fixed essentials, discretionary leaks, and reserve savings on one page.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "rdpd_ex2",
+      "title": "Pay-Yourself-First Test",
+      "instructions": "Route savings first on payday and adjust discretionary spending around what remains.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "rdpd_ex3",
+      "title": "Transferable Skill Sprint",
+      "instructions": "Identify one commercial skill (writing, sales, accounting basics) for weekly deliberate study.",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Map",
+      "title": "Trace Monthly Cash Flow",
+      "action": "Write down net income versus every recurring outflow.",
+      "suggestedHabitTitle": "Cash-Flow Map",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Trim",
+      "title": "Spot Depreciating Drains",
+      "action": "Identify one high-drain status habit to pause or downgrade.",
+      "suggestedHabitTitle": "Drain Audit Note",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Save First",
+      "title": "Automate Pay Yourself First",
+      "action": "Transfer reserve savings immediately upon receiving income.",
+      "suggestedHabitTitle": "Pay Yourself First Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Learn",
+      "title": "Study Core Terms",
+      "action": "Review cash flow, net worth, liquidity, and debt interest basics.",
+      "suggestedHabitTitle": "Financial Literacy Study",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Skill",
+      "title": "Build Value-Communication",
+      "action": "Practice clear explanation, pitching, or writing for 20 min.",
+      "suggestedHabitTitle": "Communication Skill Block",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Check Bias",
+      "title": "Audit Five Obstacles",
+      "action": "Spot if busyness or cynicism is blocking calm money habits.",
+      "suggestedHabitTitle": "Obstacle Self-Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Guardrail",
+      "title": "Verify Prudent Diversification",
+      "action": "Confirm reserves stay safe without speculative leverage.",
+      "suggestedHabitTitle": "Prudent Reserve Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "rdpd_cashflow_task",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Audit income, monthly outflows, and savings reserves on a single honest ledger.",
+      "actionType": "TASK",
+      "suggestedName": "Map 1-page personal cash-flow & obligations",
+      "category": "Finance",
+      "emoji": "📒",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "This weekend"
+    },
+    {
+      "lessonKey": "rdpd_pay_self_habit",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Prioritize automated savings reserves before discretionary lifestyle spending.",
+      "actionType": "HABIT",
+      "suggestedName": "Pay-Yourself-First Savings Check",
+      "category": "Finance",
+      "emoji": "💰",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Weekly"
+    },
+    {
+      "lessonKey": "rdpd_learn_skill",
+      "sectionId": "s07_application",
+      "lessonSummary": "Invest focused study in transferable communication or financial literacy skills.",
+      "actionType": "FOCUS",
+      "suggestedName": "Financial & Communication Study",
+      "category": "Growth",
+      "emoji": "📈",
+      "targetValue": 25.0,
+      "unit": "min",
+      "suggestedMinutes": 25,
+      "scheduleHint": "Weekly"
+    }
+  ],
+  "reflectionPrompts": [
+    "Where are rising living expenses quietly absorbing raises before long-term security grows?",
+    "Which communication or financial-literacy skill would most raise your long-term autonomy?",
+    "How can you balance entrepreneurial curiosity with prudent diversification and cash buffers?"
+  ],
+  "takeaways": [
+    "Track monthly cash flows honestly and prevent lifestyle inflation from consuming every raise.",
+    "Pay yourself first and build transferable skills alongside steady reserves.",
+    "Treat parables critically—combine mindset motivation with sound accounting and cautious risk limits."
+  ],
+  "furtherReading": [
+    "Rich Dad Poor Dad — Robert T. Kiyosaki & Sharon L. Lechter (1997 / 2000)",
+    "The Psychology of Money — Morgan Housel (2020)",
+    "The Simple Path to Wealth — JL Collins (2016)"
+  ]
+}

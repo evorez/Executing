@@ -1,0 +1,390 @@
+{
+  "id": "meditations",
+  "contentVersion": 2,
+  "title": "Meditations",
+  "subtitle": "Stoic Duty, Control & Inner Order",
+  "author": "Marcus Aurelius",
+  "category": "PHILOSOPHY_AND_RELATIONSHIPS",
+  "publicationYear": "c. 161–180 CE",
+  "overview": "Private Stoic notebooks written on Roman frontier campaigns—teaching how to separate events from personal judgment, endure provocation with fairness, honor civic duty, and find steady inward order amid impermanence.",
+  "learningOutcomes": [
+    "Distinguish strictly between what lies within your will (judgments, intentions, actions) and what lies outside it.",
+    "Pause between an external insult or setback and the mental verdict 'I have been harmed.'",
+    "Practice patience and civic fairness toward difficult people as fellow citizens sharing one community.",
+    "Use brief daily reminders of impermanence to let go of petty status anxiety and act purposefully now.",
+    "Retreat calmly into settled inner principles rather than waiting for ideal external circumstances."
+  ],
+  "coverSpec": {
+    "motifKey": "STOIC_MARBLE_ARCH",
+    "primaryHex": 4281019714,
+    "secondaryHex": 4282336094,
+    "accentHex": 4292461475,
+    "inkHex": 4294572018,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "PUBLIC_DOMAIN_VERIFIED",
+  "isIntroFreeTierCandidate": true,
+  "provenanceSummary": "Grounded in George Long's 1862 public-domain English translation of Marcus Aurelius's Meditations (Project Gutenberg #2680); modern copyrighted translations excluded.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Written in Greek around 161–180 CE while Roman Emperor Marcus Aurelius commanded troops along the Danube frontier, Meditations was never intended for public circulation—it was a private spiritual notebook addressed strictly to himself.",
+        "Organized later into twelve short books of reflections and self-admonitions, this synthesis draws on George Long's verified 1862 public-domain translation to present Marcus's Stoic daily exercises."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Marcus Aurelius Antoninus (121–180 CE) ruled the Roman Empire during years of border warfare, political betrayal, and devastating plague, yet remained deeply devoted to Stoic ethics taught from his youth.",
+        "Unlike abstract lecturers, Marcus practiced philosophy inside immense power and exhaustion—constantly reminding himself to remain modest, just, patient, and dutiful."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why emotional disturbance stems chiefly from our added opinion about an event rather than the bare event itself.",
+        "How choosing not to attach an immediate verdict preserves composure under provocation.",
+        "Why Stoic ethics treats rational human beings as built for cooperation rather than spiteful retaliation.",
+        "How reflecting on brief mortality clarifies what genuinely deserves energy today.",
+        "How morning anticipation and evening review cultivate durable inward order (*eukosmia*)."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Meditations opens unexpectedly in Book 1 with sustained gratitude: before offering a single moral rule, Marcus lists sixteen teachers, relatives, and mentors—including his mother Domitia Lucilla, Stoic tutor Rusticus, and his adoptive father Emperor Antoninus Pius—recording the concrete virtues each modeled, from patience and unpretentious dress to listening carefully without interrupting and reading deeply rather than skimming summaries. Beginning an emperor's private diary with indebtedness anchors his entire ethics in humility rather than self-made arrogance.",
+        "Across Books 2 through 12, Marcus returns relentlessly to Stoicism's central diagnostic lens: separating what rests within our ruling faculty (*hegemonikon*) from everything external to it. Weather, chronic illness, betrayal, fluctuating reputation, and mortality itself sit outside direct command; our judgments, intentions, fairness, and self-restraint remain wholly inside it. Whenever pained by an external incident, Marcus reminds himself that the bare physical event stands outside his gate—what actually stings is his own added verdict, and that opinion can be revised or wiped clean immediately.",
+        "Equally liberating is Marcus's reminder that we always possess the power to hold *no* opinion at all. In an era saturated with instant commentary and manufactured outrage, declining to attach a dramatic emotional judgment to every trivial rumor or delay preserves immense calm. Looking at luxury, status displays, or intimidating obstacles stripped down to plain literal components—seeing fine vintage as mere fermented grape juice and royal purple robes as sheep's wool dyed in shellfish fluid—dissolves hypnotism by glamour or fear.",
+        "From that inward command flows Marcus's demanding civic ethic toward other human beings. Expecting every morning to encounter meddling, ungrateful, arrogant, or deceitful acquaintances, he refuses surprise or bitterness: people stray through confused beliefs about good and harm, and rational creatures belong together like upper and lower rows of teeth or two feet walking in concert. Answering malice with malice—stooping to become just like the offender—is the only real injury you can suffer; steady kindness, firmness, and refusal to harbor petty spite protect your own integrity."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Another recurring pillar is *memento mori* and cosmic perspective. Amid winter camps and devastating epidemics, Marcus constantly zooms out across centuries and empires, noticing how swiftly famous generals, celebrated philosophers, and bitter rivals vanish alike into earth and memory. Far from breeding cynical despair, remembering brevity burns away procrastination and theatricality: stop debating endlessly what a virtuous person should look like, and simply *be* one today—performing the concrete duty right in front of you calmly, honestly, and without seeking applause.",
+        "Marcus also counsels transforming disruption into fuel through a vivid Stoic image: just as a strong fire turns everything thrown into it into flame and brightness, an ordered mind converts delays, unfair criticism, or sudden setbacks into raw training material for patience, courage, and resourcefulness. Whatever blocks one outward path simultaneously opens a direct avenue for practicing justice and steadiness right where you stand.",
+        "In Book 4, Marcus addresses the universal urge to flee stressful duties for mountain retreats or quiet beaches, countering gently that nowhere can a person retire with less trouble and deeper peace than into their own ordered soul. Keeping three or four brief foundational principles close at hand—that things cannot touch the soul from outside, that change governs nature, and that acting justly now suffices—lets anyone renew composure in seconds inside ordinary crowded days.",
+        "Equally striking across the middle books is Marcus's discipline of morning preparation and unhurried presence inside ordinary duties. When reluctance to climb out of a warm bed strikes at dawn, he gently reminds himself that he is waking to do the work of a human being—just as bees, ants, and birds fulfill their natural roles—rather than lingering in comfort while civic responsibilities wait. Once engaged in any task, he refuses restless multitasking or vanity, acting as though each fair, attentive action could be his final craft rather than putting off goodness to an imaginary quiet decade."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Marcus also practices strict intellectual honesty toward fame and legacy. Observing how few generations remember even acclaimed rulers or rhetoricians—and noticing how fickle crowd praise is even while alive—he strips applause of its power to bend his integrity. Doing a decent deed silently without seeking a bystander's admiration, like a vine simply bearing fruit in season, turns character into its own quiet reward.",
+        "In personal setbacks and bodily fatigue, Marcus relies equally on perspective from the natural cycle of renewal. Change is not a defect of the universe but its basic engine—seasons shift, harvests ripen and fall, and human roles pass cleanly to the next generation. Accepting change without theatrical grievance keeps the mind supple, freeing attention for the single fair responsibility waiting directly at hand.",
+        "Because Marcus jotted these notebooks across exhausted evenings on frontier campaigns, key lessons recur deliberately like daily musical scales. Taken together, George Long's austere rendering preserves a remarkably intimate portrait of self-command: watch your own judgments strictly, treat flawed neighbors fairly, love the common good, accept uncontrollable turns without whining, and let present integrity speak louder than reputation.",
+        "Marcus repeatedly checks his own irritation against imperial courtiers, petty bureaucrats, and harsh critics by practicing morning pre-rehearsal: reminding himself before dawn that he will meet ungrateful, meddling, and anxious people today, yet none can injure his integrity unless he chooses bitterness in reply.",
+        "Marcus repeatedly trains himself against vanity and theatrical anger by adopting the view from above—mentally zooming outward above bustling cities, battle camps, and fleeting generations. From that vast quiet vantage, status rivalries and temporary insults shrink to proper proportion, leaving clarity for just, measured action in the immediate moment.",
+        "He also practices gratitude deliberately each morning, opening Book One by naming specific mentors, relatives, and even imperfect colleagues whose patience, restraint, or courage shaped his character—anchoring philosophy in warm human debt rather than cold detachment."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Across the middle books of Meditations, Marcus Aurelius trains his attention tirelessly on three interconnected Stoic disciplines: clear perception free of melodrama, action aligned with civic duty, and calm consent to nature's unfolding events. When confronting bodily pain, betrayal, or daunting state crises along the Danube frontier, he strips events down to bare physical facts—seeing roasted meat, purple robes, and applause for what they literally are rather than inflated illusions.",
+        "Equally striking is his relentless focus on social duty and shared rationality—what Stoics called cosmopolitanism. Humans, Marcus reminds himself, are designed for cooperation like upper and lower rows of teeth; sabotaging neighbors out of spite wounds one's own civic nature. Even when others err through ignorance, correction belongs in patient example rather than contemptuous rage.",
+        "Time and impermanence serve as recurring meditative anchors throughout his private notebooks. Empires, celebrated orators, and grand campaigns vanish into dust within a couple of generations; dwelling obsessively on posthumous fame or petty slights wastes the sole possession any mortal truly holds—the present ethical choice right now."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In the closing books, Marcus returns gently to inner retreat—the realization that peace never requires escaping to mountain villas or silent beaches, because one can step inside one's own disciplined mind at any moment. Reframing obstacles as raw material—just as fire turns anything tossed onto it into brighter flame—converts disruptions directly into virtues like patience, fairness, and courage.",
+        "Because Meditations was never polished for publication, its repetitions and stark self-admonitions carry rare psychological intimacy: here is a powerful ruler struggling privately with insomnia, impatience, and mortality just like an ordinary citizen. Reading small passages slowly rather than racing end-to-end preserves its intended role as daily morning medicine.",
+        "Taken as a whole, Meditations endures across two millennia as a masterclass in inner sovereignty. Control your judgments cleanly, serve your community honestly without craving applause, accept mortality without melodrama, and make each present hour worthy of a grounded human being."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Judgment Forms the Sting: External facts cannot harm your character; withdrawing hasty mental labels restores immediate composure.",
+        "Option to Hold No Opinion: Not every headline, insult, or inconvenience deserves an immediate emotional verdict from you.",
+        "Cooperation Over Retaliation: Human beings belong to one shared social fabric; returning anger merely copies the fault you dislike.",
+        "Retreat Within (*Eukosmia*): Inner calm comes not from escaping life to quiet scenery, but from keeping clear, brief moral principles ready in your own mind.",
+        "The Obstacle Becomes Material: Whatever blocks an external plan becomes fresh raw material for exercising patience, justice, and resourcefulness.",
+        "View From Above & Impermanence: Zooming out across time and vast human lives shrinks petty status envy and sharpens present goodness.",
+        "Present Duty Without Theatricality: Perform the task directly ahead cleanly and fairly rather than debating abstract virtue.",
+        "Strip Things to Plain Components: Seeing status symbols or frightening threats in plain literal terms removes anxious illusion."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Philosophy as Daily Conditioning, Not Showmanship: Marcus repeats reminders because under fatigue and anger, theoretical wisdom evaporates unless rehearsed daily.",
+        "Strict With Self, Patient With Others: Real Stoicism reserves stern scrutiny for one's own motives while extending calm realism toward human flaws.",
+        "Service Anchors Sanity: Grounding ambition in benefit to the common good prevents power or praise from hollowing out character.",
+        "Simplicity Protects Attention: Pruning unnecessary chatter and vanity leaves ample mental room for what genuinely matters.",
+        "Time Consciousness Cures Trifling Delays: Remembering how little time remains makes trivial grudges look absurd and urgent craftsmanship precious."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Morning Pre-Meditation: Before opening messages, expect at least one frustrating delay or sharp email today—and decide in advance to respond calmly without escalating.",
+        "Two-Second Judgment Pause: When an annoying comment hits, separate bare fact ('a colleague disagreed bluntly') from added story ('nobody respects me').",
+        "Evening Integrity Check: Ask quietly before sleep: Where did I act fairly today, where did impatience take over, and what needs repairing tomorrow?",
+        "Gratitude Lineage List: Write five specific virtues you learned from parents, mentors, or friends so ambition stays grounded.",
+        "Obstacle Reframe: Take one unavoidable cancellation or errand and intentionally practice calm patience inside it."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Confusing Stoic Composure With Cold Suppression: Healthy Stoicism governs destructive rage and vanity; it does not demand pretending grief or legitimate pain do not hurt.",
+        "Using 'Accept Fate' to Tolerate Avoidable Abuse: Accepting uncontrollable events differs sharply from excusing injustice or neglecting real civic action.",
+        "Quoting Maxims Without Practicing Them: Collecting dramatic ancient quotes online while still snapping in traffic misses Marcus's entire exercise.",
+        "Turning Self-Scrutiny Into Harsh Shame: Marcus corrects himself firmly to act better next hour, not to wallow in guilt.",
+        "Waiting for Quiet Retreats to Find Peace: Believing calm only arrives after vacation instead of cultivating inner order amidst ordinary chores."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Meditations offers timeless psychological clarity on emotional reframing—ideas that directly inspired modern Cognitive Behavioral Therapy (CBT) pioneers like Albert Ellis and Aaron Beck. At the same time, readers should note its historical context: Marcus wrote as an absolute Roman ruler grappling with imperial warfare and Stoic cosmology (divine Providence), not as a modern democratic citizen or clinical therapist.",
+        "Applied superficially, Stoic detachment can drift toward emotional numbness or quietism when structural problems genuinely need collective reform. Paired with warmth, active compassion, and professional care for serious mental distress, Marcus's private discipline remains extraordinarily steadying."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Fact vs. Story Split: Write down one stressful event today in purely objective camera-view facts, stripping away loaded adjectives.",
+        "Exercise 2 — Book 1 Gratitude Mirror: List five people who shaped your better habits and name the exact trait you received from each.",
+        "Exercise 3 — Five-Minute Evening Audit: Review one moment of impatience today and draft a calmer response for next time."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Gratitude Lineage: Write five traits learned from people in your life.",
+        "Day 2 — Morning Pre-Rehearsal: Expect one friction point before starting work and plan patience.",
+        "Day 3 — Control Filter: Divide today's worries into 'My Choices' vs 'Outside My Control.'",
+        "Day 4 — Decline One Opinion: Notice one irritating trivial headline or remark and consciously withhold judgment.",
+        "Day 5 — Non-Retaliation: Answer one brusque interaction with calm brevity and fairness.",
+        "Day 6 — Present Craft: Perform one ordinary chore with full unhurried attention.",
+        "Day 7 — Inner Retreat Check: Review which brief Stoic principle helped most under pressure."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Install a Morning Stoic Pre-Rehearsal habit, log an Evening Integrity Reflection journal entry, and run a calm single-task Focus block without multitasking."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "What external event disturbed you this week chiefly because of the story you added to it?",
+        "Which difficult person in your life gives you daily practice in patience without mirroring their anger?",
+        "If today were evaluated strictly on fairness and present attentiveness rather than applause, what would change?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Events sit outside your will; your judgments, intentions, and character belong strictly to you.",
+        "Meet human friction with fairness and cooperation rather than matching others' anger.",
+        "Practice brief morning foresight and evening review so principles hold steady under stress."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Meditations — Marcus Aurelius (trans. George Long, 1862; Project Gutenberg #2680)",
+        "Discourses and Selected Writings — Epictetus",
+        "Letters from a Stoic — Seneca"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "med_ex1",
+      "title": "Fact vs. Opinion Split",
+      "instructions": "Rewrite one upsetting situation in purely neutral camera-view facts without evaluative labels.",
+      "durationMinutes": 8
+    },
+    {
+      "id": "med_ex2",
+      "title": "Book 1 Gratitude List",
+      "instructions": "Name five mentors or peers and one enduring virtue you learned from each.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "med_ex3",
+      "title": "Evening Composure Review",
+      "instructions": "Note one friction point from today and how you wish to respond next time.",
+      "durationMinutes": 5
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Gratitude",
+      "title": "Honor Teachers",
+      "action": "List five qualities learned from people who shaped you.",
+      "suggestedHabitTitle": "Gratitude Lineage Note",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Foresight",
+      "title": "Morning Pre-Rehearsal",
+      "action": "Prepare calmly for one predictable daily annoyance.",
+      "suggestedHabitTitle": "Morning Stoic Foresight",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Control",
+      "title": "Sort Inside vs. Outside",
+      "action": "Split current worries into controllable actions vs noise.",
+      "suggestedHabitTitle": "Control Filter Sheet",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Stillness",
+      "title": "Withhold One Verdict",
+      "action": "Skip reacting to one minor provocation or headline.",
+      "suggestedHabitTitle": "No-Opinion Pause",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Fairness",
+      "title": "Refuse Retaliation",
+      "action": "Answer bluntness with calm precision instead of heat.",
+      "suggestedHabitTitle": "Calm Reply Practice",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Presence",
+      "title": "Do One Duty Cleanly",
+      "action": "Finish an ordinary task wholeheartedly without grumbling.",
+      "suggestedHabitTitle": "Present Duty Block",
+      "suggestedMinutes": 25
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Review",
+      "title": "Evening Principle Check",
+      "action": "Review the week's composure and select one maxim to keep.",
+      "suggestedHabitTitle": "Weekly Stoic Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "med_morning_rehearsal",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Start the morning with a brief composure reminder before reactive stress hits.",
+      "actionType": "HABIT",
+      "suggestedName": "Morning Stoic Pre-Rehearsal",
+      "category": "Mindfulness",
+      "emoji": "🏛️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Morning"
+    },
+    {
+      "lessonKey": "med_evening_journal",
+      "sectionId": "s07_application",
+      "lessonSummary": "Audit judgments and fairness quietly at day's end.",
+      "actionType": "JOURNAL",
+      "suggestedName": "Evening Judgment & Duty Audit",
+      "category": "Journal",
+      "emoji": "📜",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Nightly"
+    },
+    {
+      "lessonKey": "med_control_task",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Separate one pressing stressor into controllable vs uncontrollable factors.",
+      "actionType": "TASK",
+      "suggestedName": "Sort top stressor by control boundary",
+      "category": "Planning",
+      "emoji": "⚖️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Today"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which external event upset you recently only after you attached a dramatic mental verdict?",
+    "Where can you practice strict self-honesty paired with greater patience toward someone flawed?",
+    "If you stripped away status and applause, which daily duty still feels worth doing cleanly?"
+  ],
+  "takeaways": [
+    "External events sit outside your will; your judgments, fairness, and responses remain yours.",
+    "Meet human friction with fairness and cooperation rather than matching others' anger.",
+    "Daily morning foresight and evening review build calm inward order."
+  ],
+  "furtherReading": [
+    "Meditations — Marcus Aurelius (trans. George Long, 1862)",
+    "Enchiridion & Discourses — Epictetus",
+    "Discipline Is Destiny — Ryan Holiday (2022)"
+  ]
+}

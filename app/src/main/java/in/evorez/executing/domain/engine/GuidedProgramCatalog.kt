@@ -5,7 +5,8 @@ data class ProgramStageDefinition(
     val title: String,
     val focusTheme: String,
     val baseMinutes: Int,
-    val dailyPrompts: List<String>
+    val dailyPrompts: List<String>,
+    val stageDays: Int = 7
 )
 
 data class GuidedProgramDefinition(
@@ -17,22 +18,48 @@ data class GuidedProgramDefinition(
     val supportedDurations: List<Int>,
     val estimatedDailyMinutes: Int,
     val stages: List<ProgramStageDefinition>,
-    val completionAchievementTitle: String
+    val completionAchievementTitle: String,
+    val stageLabelPrefix: String = "Week"
 ) {
-    fun stageForDay(dayIndex: Int): ProgramStageDefinition {
-        val weekIdx = ((dayIndex - 1).coerceAtLeast(0) / 7).coerceAtMost(stages.lastIndex)
-        return stages[weekIdx]
+    private data class StageResolution(
+        val stage: ProgramStageDefinition,
+        val dayInStage: Int
+    )
+
+    private fun resolveStage(dayIndex: Int): StageResolution {
+        val safeDay = dayIndex.coerceAtLeast(1)
+        var cursor = 0
+        for (stage in stages) {
+            val span = stage.stageDays.coerceAtLeast(1)
+            if (safeDay <= cursor + span) {
+                return StageResolution(stage, (safeDay - cursor).coerceAtLeast(1))
+            }
+            cursor += span
+        }
+        val last = stages.last()
+        return StageResolution(last, ((safeDay - 1) % last.stageDays.coerceAtLeast(1)) + 1)
     }
 
-    fun isRecoveryDay(dayIndex: Int): Boolean = dayIndex > 0 && dayIndex % 7 == 0
+    fun stageForDay(dayIndex: Int): ProgramStageDefinition = resolveStage(dayIndex).stage
+
+    fun isRecoveryDay(dayIndex: Int): Boolean {
+        if (dayIndex <= 0) return false
+        val resolved = resolveStage(dayIndex)
+        return if (resolved.stage.stageDays == 7) {
+            dayIndex % 7 == 0
+        } else {
+            resolved.dayInStage == resolved.stage.stageDays
+        }
+    }
 
     fun activityForDay(dayIndex: Int, scalePercent: Int = 100): String {
-        val stage = stageForDay(dayIndex)
+        val resolved = resolveStage(dayIndex)
+        val stage = resolved.stage
         if (isRecoveryDay(dayIndex)) {
-            return "Week ${stage.weekNumber} Recovery & Review: consolidate progress, adjust pace, and write a brief reflection."
+            return "$stageLabelPrefix ${stage.weekNumber} Recovery & Review: consolidate progress, adjust pace, and write a brief reflection."
         }
-        val dayInWeek = ((dayIndex - 1) % 7).coerceIn(0, 5)
-        val prompt = stage.dailyPrompts[dayInWeek % stage.dailyPrompts.size]
+        val promptIndex = (resolved.dayInStage - 1).coerceAtLeast(0)
+        val prompt = stage.dailyPrompts[promptIndex % stage.dailyPrompts.size]
         val scaledMin = ((stage.baseMinutes * scalePercent.coerceIn(50, 150)) / 100).coerceAtLeast(5)
         return "$prompt (~$scaledMin min)"
     }
@@ -751,6 +778,152 @@ object GuidedProgramCatalog {
                     "Reflect on 66 days of showing up as a maker",
                     "Carry your create-first rhythm forward"
                 ))
+            )
+        ),
+        GuidedProgramDefinition(
+            id = "digital_detox",
+            title = "21-Day Digital Detox",
+            summary = "Reclaim attention from compulsive feeds, mute noise, and build calm offline anchors.",
+            category = "Mindfulness",
+            defaultDurationDays = 21,
+            supportedDurations = listOf(21),
+            estimatedDailyMinutes = 20,
+            completionAchievementTitle = "Digital Autonomy",
+            stageLabelPrefix = "Week",
+            stages = listOf(
+                ProgramStageDefinition(1, "Awareness & Friction", "Expose triggers and raise scroll friction", 15, listOf(
+                    "Audit your screen-time pickups and disable all non-human push badges",
+                    "Keep phone out of the bedroom tonight and use an offline alarm",
+                    "Delay first morning feed check until after water, sunlight, and priority action",
+                    "Move every infinite-scroll app off your home screen into a deep folder",
+                    "Switch display to grayscale during work hours to dull dopamine cues",
+                    "Notice every boredom-triggered pickup for one full day without acting on three"
+                ), stageDays = 7),
+                ProgramStageDefinition(2, "Offline Substitution", "Replace scroll loops with tactile anchors", 20, listOf(
+                    "Replace evening doomscrolling with 20 minutes of print or library reading",
+                    "Take one 20-minute outdoor walk with zero audio, podcasts, or phone checks",
+                    "Eat every meal today completely screen-free at a table",
+                    "Batch all messaging & inbox checks into two calm 15-minute windows",
+                    "Leave your phone in another room during one full 45-minute deep block",
+                    "Spend 20 minutes on an offline craft, stretch, or face-to-face conversation"
+                ), stageDays = 7),
+                ProgramStageDefinition(3, "Intentional Autonomy", "Lock in calm permanent boundaries", 20, listOf(
+                    "Run a 4-hour afternoon airplane-mode sprint on your hardest priority",
+                    "Unsubscribe from 10 noisy newsletters, channels, or group feeds",
+                    "Write explicit rules for when and why you open social or news apps",
+                    "Protect the final 60 minutes before sleep completely screen-free",
+                    "Practice sitting quietly for 10 minutes with zero stimulation or media",
+                    "Finalize your reusable weekly digital Sabbath and screen boundary checklist"
+                ), stageDays = 7)
+            )
+        ),
+        GuidedProgramDefinition(
+            id = "executor_90",
+            title = "90-Day Executor Challenge",
+            summary = "Six 15-day phases forging elite daily discipline, deep output, energy mastery, and identity.",
+            category = "Mastery",
+            defaultDurationDays = 90,
+            supportedDurations = listOf(90),
+            estimatedDailyMinutes = 45,
+            completionAchievementTitle = "90-Day Executor",
+            stageLabelPrefix = "Phase",
+            stages = listOf(
+                ProgramStageDefinition(1, "Foundation & Minimum Floors", "Eliminate zero-days with iron daily anchors", 25, listOf(
+                    "Define your 3 non-negotiable daily anchors and hit all 3 before evening",
+                    "Set up morning hydration, daylight, and zero-feed first 30 minutes",
+                    "Write tomorrow's #1 priority on paper before shutting down tonight",
+                    "Execute your minimum floor habit even on the busiest window today",
+                    "Clear physical desk clutter so starting work takes under 10 seconds",
+                    "Complete one uninterrupted 25-minute Focus block on your primary goal",
+                    "Audit every recurring time leak and cut one low-value commitment",
+                    "Pair an existing daily cue with your newest keystone habit",
+                    "Track energy peak hours across morning, afternoon, and evening",
+                    "Deliver one small unfinished task you procrastinated on all week",
+                    "Protect sleep start window within 30 minutes of target bedtime",
+                    "Review your 2-week consistency log with brutal honesty",
+                    "Refine friction points on any anchor you nearly skipped",
+                    "Lock in your permanent morning launch sequence"
+                ), stageDays = 15),
+                ProgramStageDefinition(2, "Deep Output & Elimination", "Protect long focus windows and prune noise", 40, listOf(
+                    "Complete a 45-minute single-task Focus block before opening inbox",
+                    "Say no to one optional request that dilutes your 90-day objective",
+                    "Define exact concrete output before starting each deep work timer",
+                    "Batch all messages into two fixed windows instead of constant checking",
+                    "Work on your hardest intellectual problem during peak energy hours",
+                    "Log every context-switch urge and stay with the task anyway",
+                    "Complete two 30-minute deep blocks with a 5-minute offline walk between",
+                    "Eliminate one recurring digital distraction permanently",
+                    "Finish one meaningful deliverable 24 hours ahead of self-imposed deadline",
+                    "Review output quality vs hours spent—optimize leverage, not busyness",
+                    "Create a reusable checklist for your highest-value weekly workflow",
+                    "Spend 25 minutes reading & extracting one actionable mental model",
+                    "Audit calendar for fragmented blocks and consolidate open focus time",
+                    "Close Phase 2 by shipping a tangible milestone artifact"
+                ), stageDays = 15),
+                ProgramStageDefinition(3, "Energy & Recovery Architecture", "Build physical stamina behind cognitive execution", 35, listOf(
+                    "Hit 30 minutes of deliberate strength or zone-2 movement today",
+                    "Cut caffeine 9 hours before sleep and observe next-morning clarity",
+                    "Take a 15-minute brisk walk after your main meal for steady glucose",
+                    "Run a 10-minute mobility & posture reset between afternoon blocks",
+                    "Eat whole-food protein-forward meals with zero screen distraction",
+                    "Practice 5 minutes of slow nasal box breathing before high-stakes work",
+                    "Protect a full 60-minute digital sunset before bedtime",
+                    "Hydrate consistently before noon and track afternoon focus stability",
+                    "Notice the earliest signal of mental fatigue and take a clean 10-min reset",
+                    "Train at scheduled time without negotiating with mood",
+                    "Prep workout clothes and workspace the night before",
+                    "Audit weekly sleep hours against daily focus completion rate",
+                    "Replace one passive evening habit with restorative stillness or reading",
+                    "Consolidate your high-energy daily recovery blueprint"
+                ), stageDays = 15),
+                ProgramStageDefinition(4, "Compounding Mastery & Calibration", "Sharpen skill depth and honest feedback loops", 45, listOf(
+                    "Spend 40 minutes on deliberate skill drills right at your edge of difficulty",
+                    "Seek objective feedback or test your work against real standards",
+                    "Write a crisp 1-page post-mortem on your biggest recent bottleneck",
+                    "Practice active recall or teach one complex concept from memory",
+                    "Raise your primary Focus duration or training target by 10%",
+                    "Review all active habits—prune dead weight and sharpen core anchors",
+                    "Capture 3 asymmetric opportunities you have been avoiding",
+                    "Execute one bold outreach or creative pitch you usually hesitate on",
+                    "Document the system behind your most consistent habit so it survives travel",
+                    "Run a 60-minute synthesis session connecting lessons from your Library",
+                    "Audit financial, learning, and health metrics on one clean scoreboard",
+                    "Eliminate one hidden excuse slowing down your primary craft",
+                    "Double down on the top 20% actions producing 80% of your progress",
+                    "Calibrate Phase 5 stretch goals with clear weekly metrics"
+                ), stageDays = 15),
+                ProgramStageDefinition(5, "Pressure-Tested Execution", "Sustain excellence when motivation dips", 50, listOf(
+                    "Execute your full morning stack immediately without waiting to feel ready",
+                    "Handle an unexpected schedule disruption using your minimum floor without breaking chain",
+                    "Deliver two back-to-back deep blocks totaling 75+ focused minutes",
+                    "Refuse perfectionism—ship a clean working draft under real time constraints",
+                    "Stay composed through frustration on a hard problem for 30 straight minutes",
+                    "Keep evening shutdown crisp even after a demanding workday",
+                    "Revisit your original Day-1 commitment and measure real behavioral change",
+                    "Mentor, encourage, or share a clear practical insight with one peer",
+                    "Run an honest ego & blind-spot check in your reflection journal",
+                    "Tackle the most avoided item on your backlog in the first hour",
+                    "Maintain strict phone-outside-workspace boundary all day",
+                    "Audit consistency across all 5 phases—spot any creeping complacency",
+                    "Complete a high-output sprint followed by deliberate offline recovery",
+                    "Enter the final 15-day stretch composed and locked in"
+                ), stageDays = 15),
+                ProgramStageDefinition(6, "Permanent Executor Identity", "Transition 90-day discipline into lifelong default", 40, listOf(
+                    "Execute your keystone anchors automatically—notice zero internal debate",
+                    "Synthesize your top 5 non-negotiable operating rules for the next year",
+                    "Organize notes, templates, and library highlights into a permanent reference",
+                    "Complete a flagship 60-minute deep creation or capstone session",
+                    "Audit which habits feel effortless now vs Day 1",
+                    "Design your anti-relapse comeback protocol for future busy weeks",
+                    "Ship or finalize your primary 90-day outcome deliverable",
+                    "Express genuine gratitude to someone who supported your focus",
+                    "Review your 90-day transformation across mind, craft, and health",
+                    "Set your next quarter's single most important breakthrough target",
+                    "Keep humility high—treat mastery as a daily practice, not a finish line",
+                    "Clean up open loops across inbox, planner, and workspace",
+                    "Run one final peak-focus block with total presence",
+                    "Write your Day-89 manifesto on who you have become through 90 days of action"
+                ), stageDays = 15)
             )
         )
     )

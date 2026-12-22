@@ -1,0 +1,390 @@
+{
+  "id": "essentialism",
+  "contentVersion": 2,
+  "title": "Essentialism",
+  "subtitle": "Less But Better, Trade-Offs & Disciplined Subtraction",
+  "author": "Greg McKeown",
+  "category": "PRODUCTIVITY_AND_FOCUS",
+  "publicationYear": "2014",
+  "overview": "Greg McKeown's systematic philosophy of 'Less, but better'—contrasting the scattered Nonessentialist who tries to please everyone against the disciplined Essentialist who explores broadly, eliminates ruthlessly, and designs effortless execution.",
+  "learningOutcomes": [
+    "Spot 'The Undisciplined Pursuit of More' where past success attracts overwhelming minor commitments that dilute excellence.",
+    "Apply the three-part Essentialist cycle: Explore (broadly discern what truly matters), Eliminate (cut the trivial many), and Execute (remove friction).",
+    "Use the 90-Percent Rule ('If it isn't a clear yes, it's a clear no') to reject lukewarm obligations.",
+    "Embrace deliberate trade-offs openly rather than pretending you can stretch finite hours across everything.",
+    "Protect buffers, unhurried sleep, and graceful boundaries so vital contributions shine cleanly."
+  ],
+  "coverSpec": {
+    "motifKey": "MINIMAL_PRISM_CUT",
+    "primaryHex": 4280230945,
+    "secondaryHex": 4281613879,
+    "accentHex": 4281908728,
+    "inkHex": 4294507260,
+    "titleStyleKey": "SANS"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Greg McKeown's Essentialism (Crown Business, 2014); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in April 2014 by Crown Business, Greg McKeown's Essentialism: The Disciplined Pursuit of Less draws on design thinking, leadership advisory in Silicon Valley, and Dieter Rams's maxim 'Weniger, aber besser' (Less, but better).",
+        "Rather than teaching clever life-hacks to squeeze ten more errands into an overloaded day, Essentialism teaches how to step back, choose consciously which *few* things deserve wholehearted care, and gracefully strip away everything else."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Greg McKeown is a British-born leadership strategist, Stanford-educated MBA, and author who advises global technology and consumer organizations on strategic clarity and sustainable execution.",
+        "His later companion book *Effortless* extends these principles into reducing unnecessary friction around vital priorities."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why 'making a millimeter of progress in a million directions' fails compared to deep investment in the vital few.",
+        "How the Essentialist mindset rests on Choice, Discernment (almost everything is noise), and honest Trade-offs.",
+        "How Part II (Explore) protects whitespace to think, read, sleep, and apply the 90-Percent Rule.",
+        "How Part III (Eliminate) helps overcome sunk-cost bias, social guilt, and the Endowment Effect to say 'no' gracefully.",
+        "How Part IV (Execute) builds 50-percent time buffers, subtracts single bottlenecks, and turns vital standards into calm routines."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "McKeown begins with a sharp contrast drawn as two simple diagrams: both a Nonessentialist and an Essentialist spend the exact same fixed budget of daily energy. Yet the Nonessentialist spreads that energy outward across twenty different arrows, inching a millimeter in every direction while feeling perpetually busy, resentful, and stretched thin. The Essentialist channels nearly all available energy down *one* carefully chosen arrow—making massive meaningful headway on what truly counts while consciously letting trivial noise go.",
+        "Paradoxically, McKeown notes that people rarely trap themselves through failure; more often, *success* breeds the Undisciplined Pursuit of More. Early competence brings invitations, favors, meetings, side roles, and new hobbies—until once-clear focus fractures under expectations. Essentialism counters this drift across four progressive movements: Essence (mindset), Explore (discerning), Eliminate (cutting), and Execute (flowing).",
+        "Part I, Essence, establishes three core beliefs. First, Choice: 'I choose to,' rather than 'I have to.' Surrendering agency silently turns you into a tool executing other people's arbitrary priorities. Second, Discernment: almost everything in a noisy world is nonessential—echoing Vilfredo Pareto and management thinker Richard Koch, a tiny handful of choices accounts for nearly all genuine fulfillment and impact. Third, Trade-offs: you cannot realistically say yes to everything simultaneously; refusing to decide *which* problem to suffer intentionally guarantees reality will decide sloppily for you.",
+        "Part II, Explore, prevents premature cutting by giving yourself quiet space to evaluate broadly *before* committing. Nonessentialists rush impulsively into every shiny invitation; Essentialists deliberately carve out 'Escape' (whitespace to think, reflect, and read cleanly without urgent alerts), 'Look' (spotting the essential narrative beneath noisy details like attentive journalists), 'Play' (creative curiosity that keeps thinking nimble), and 'Sleep' (protecting the human asset—since cutting sleep ruins every ounce of discernment).",
+        "To prevent lukewarm 'maybes' from cluttering calendars, McKeown offers a crisp filter: the 90-Percent Rule. Rate any candidate book, project, invite, or purchase on a strict 0–100 scale against your top criteria; anything scoring below 90 automatically drops to zero—a clear 'no.' Because 'good enough' opportunities are the fiercest enemy of truly vital ones, refusing mild 75-percent commitments keeps room open for rare 95-percent callings."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Part III, Eliminate, tackles the emotional courage required to actually prune commitments once spotted. It begins with Clarify: replacing fuzzy team or personal goals ('improve quality somehow') with an unmistakable Essential Intent that settles a hundred minor trade-offs at once. Next comes Dare—learning to say 'no' cleanly without burning relationships. McKeown distinguishes the person from the request ('I respect you, and my schedule cannot give this project the care it deserves right now') while offering polite scripts—such as the awkward pause, soft deferral ('Let me check my priorities and follow up'), or naming the exact trade-off ('Yes, I can take this report if we drop X deadline').",
+        "Crucially, Eliminate also confronts internal clinging: Uncommit warns against the Sunk-Cost Bias (staying in dead projects solely because you already spent months there) and the Endowment Effect (overvaluing possessions or roles merely because you already hold them). Asking calmly, 'If I did not already own or hold this today, how hard would I fight to acquire it?' dissolves stale commitments instantly. Likewise, Edit encourages trimming clutter from calendars, closets, and prose—while Limits remind us that clear personal boundaries prevent people from treating your time as an open dump.",
+        "Part IV, Execute, shifts away from frantic brute-force willpower toward smoother design. Buffer advises adding generous margin (McKeown playfully suggests 50 percent extra buffer on unfamiliar estimates) because unexpected shocks always arrive. Subtract hunts down the single heaviest bottleneck slowing a workflow ('Herbie' from Eliyahu Goldratt's *The Goal*) and clears *that* obstruction rather than whipping tired people harder. Progress celebrates small modest wins that fuel intrinsic momentum without drama.",
+        "Routine then converts repeated hard choices into effortless default rails—freeing executive attention for creative craft—while Focus asks the timeless sailor's question: 'What is most important *right now*?' Keeping attention strictly anchored in the present hour rather than dwelling anxiously on yesterday or next quarter restores calm presence.",
+        "McKeown also illustrates Essentialism through contrasting leadership case studies—such as Steve Jobs pruning Apple's bloated 1990s product grid down to four distinct quadrants upon returning, or classic journalists editing paragraphs down until every remaining word pulls clear weight. Excellence rarely arrives by bolting on extra features; it emerges when clutter drops away so the core shines cleanly."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Equally practical is his spotlight on social pressure and the fear of awkwardness. Many people say yes reflexively inside five seconds just to avoid three seconds of mild social friction—buying weeks of quiet resentment in return. Practicing brief, calm silence after hearing a request breaks the automatic people-pleasing reflex.",
+        "Finally, McKeown reminds readers that Essentialism is not a tidy weekend cleanup performed once a year; nonessential clutter regrows naturally like weeds in a garden unless regularly tended with gentle weekly reflection.",
+        "When you guard calm time for both deep craft and unhurried human presence, less stops feeling like deprivation and begins feeling like breathing room.",
+        "Taken together, Essentialism is not a cold excuse to abandon kindness or civic duty; rather, by saying a warm, honest 'no' to lukewarm clutter, you preserve full generosity, presence, and excellence for the people and craft you genuinely said 'yes' to.",
+        "McKeown notes that nonessentialists secretly pay for every unexamined yes through chronic dilution: spreading time, capital, and emotional energy across fifteen minor projects ensures none achieves breakthrough quality. Saying no gracefully—separating the decision from the relationship and offering concrete trade-offs—protects both mutual trust and deep impact.",
+        "McKeown draws a vital contrast between undisciplined pursuit of more and disciplined pursuit of less, illustrated by organizational clarity drills where teams replace vague aspirational mission statements with one concrete, actionable goal. When everyone knows exactly what single win defines the quarter, marginal side-projects lose their power to derail core execution.",
+        "Equally decisive is protecting unscheduled whitespace solely for deep reading, strategic thinking, and quiet play. Far from wasted time, deliberate pause restores perspective so you spot subtle leverage points invisible during frantic daily sprints."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Once an essentialist trims away trivial obligations through ruthless exploration and elimination, McKeown turns to the third phase: Execute effortlessly by removing hidden friction. Rather than relying on late-night heroics, essentialists build generous time buffers around unpredictable tasks, recognizing that overly optimistic schedules collapse at the first minor delay. Adding fifty percent margin to major estimates prevents frantic firefighting and safeguards craft.",
+        "Equally decisive in execution is editing out bottlenecks and celebrating small wins. Just as a film editor sharpens a story by cutting entire impressive scenes that slow the central arc, an effective builder subtracts unnecessary steps, meetings, and features from weekly workflows. Simultaneously, locking in small visible milestones creates steady psychological momentum without needing exhausting adrenaline sprints.",
+        "McKeown also highlights the stabilizing power of routine and focus in the present moment—what the Greeks termed kairos rather than mere chronos clock time. Automated daily rituals handle recurring essentials without consuming fresh willpower, freeing full creative presence for whatever conversation, problem, or craft stands directly in front of you right now."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In its closing perspective, Essentialism distinguishes between wearing busyness as a badge of importance and practicing calm, deliberate discernment. Society continually rewards visible exhaustion and instant availability, making deliberate restraint feel countercultural at first. Yet over quarters and years, teams and individuals led by essentialists produce cleaner work with markedly less anxiety.",
+        "A grounded reading also recognizes practical boundaries: early-career workers, parents of young children, and caregivers cannot simply decline every messy obligation with detached elegance. Even inside constrained seasons, however, McKeown's core filter—identifying the vital few within remaining discretionary hours and protecting sleep and play—restores agency without pretending all responsibilities are optional.",
+        "Ultimately, Essentialism teaches that clarity of purpose requires courage to disappoint trivial expectations so enduring commitments thrive. When you consistently trade unfocused breadth for disciplined depth, life stops feeling like an endless defensive scramble and takes on intentional shape."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "The Essentialist Diagram: Trade twenty millimeter-long efforts for deep, sustained movement along one vital priority.",
+        "Three Core Truths — Choice, Discernment, Trade-offs: Stop treating every demand as mandatory; recognize most things are noise and pick trade-offs deliberately.",
+        "90-Percent Rule ('Hell Yes or No'): Score prospective commitments 0–100; decline anything under 90 so truly vital opportunities retain breathing room.",
+        "Whitespace, Play & Protecting the Asset (Sleep): Discernment collapses when overbooked and sleep-deprived; schedule quiet thinking space intentionally.",
+        "Essential Intent: Craft one concrete, inspiring priority statement that automatically rules out dozens of lesser distractions.",
+        "Uncommit & Zero-Based Questioning: Break Sunk-Cost Bias by asking 'If I weren't already committed to this today, would I join fresh?'",
+        "Buffer, Subtract Bottlenecks & Routine: Pad timelines realistically, remove the single heaviest friction point, and automate essential defaults."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Saying 'Yes' to Something Always Says 'No' to Something Else: Implicit trade-offs happen whether you admit them or let exhaustion choose.",
+        "Clarity Eliminates Half of Daily Decision Fatigue: An unmistakable Essential Intent stops endless tiny negotiations.",
+        "Polite Clear Boundaries Earn Respect: People usually prefer an honest timely 'no' over a resentful, half-hearted 'yes.'",
+        "Subtraction Feels Harder Than Addition Yet Pays Twice: Removing one recurring low-value meeting or habit restores hours every single week."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Zero-Based Commitment Audit: Review your active weekly clubs, committees, apps, and side tasks; ask of each, 'Would I sign up fresh today?'—and gracefully exit one lukewarm tie.",
+        "50-Percent Estimate Buffer: Multiply your optimistic completion estimate for unfamiliar deadlines by 1.5 before promising delivery dates.",
+        "Essentialist Closet & Workspace Edit: Remove unused items from your daily workspace and closet using the 'Would I buy this today?' filter.",
+        "Trade-Off Pushback Script: When handed a sudden new urgent task at work or school, reply calmly: 'Happy to prioritize this—which current task should move to next week?'",
+        "Protected Whitespace Block: Keep thirty screen-free minutes weekly solely to think, review Essential Intent, and step back from rush."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Using 'Essentialism' as Privileged Avoidance of Care or Dirty Work: Junior workers, caregivers, and students must still share unglamorous duties—saying 'no' requires tact, teamwork, and clear trade-offs.",
+        "Confusing Minimalist Aesthetics With Purposeful Subtraction: Throwing away clutter while still over-committing your calendar misses the core lesson.",
+        "Saying Blunt Rude 'Nos' Without Tact: Essentialist refusal pairs firmness with warmth, honest timelines, and helpful alternatives.",
+        "Waiting for a 'Perfect' 100-Score Opportunity Before Acting: The 90-Percent Rule guards against mediocrity, not against humble learning projects you genuinely care about."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Essentialism gives high-achieving overcommitters empowering language to curb burnout and reclaim craft, yet sociological and workplace critics note an important power caveat: casually applying the '90-Percent Rule' or saying 'no' unconditionally works far more smoothly for senior executives and financially cushioned consultants than for hourly shift workers, early-career employees, or sole caregivers whose obligations are non-negotiable.",
+        "Used thoughtfully, however, McKeown's trade-off script ('I want to do this well—what should shift off my plate to make room?') and internal self-editing (pruning discretionary social guilt, comparison feeds, and sunk-cost hobbies) remain valuable across nearly every stage of life."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Zero-Based Pruning List: List every recurring commitment outside essential family/job survival and flag two lukewarm items scoring below 90 to step back from.",
+        "Exercise 2 — Essential Intent Draft: Write one crisp sentence defining the vital core outcome you want this season to stand for.",
+        "Exercise 3 — Trade-Off Rehearsal: Draft two polite, respectful decline templates you can send smoothly next time a mismatched request arrives."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Guard Sleep: Honor an extra 30 minutes of sleep tonight to protect clear discernment.",
+        "Day 2 — Whitespace Walk: Take a 20-minute phone-free walk solely to reflect without podcasts.",
+        "Day 3 — Essential Intent: Write your single most vital focus sentence for the next 90 days.",
+        "Day 4 — 90-Percent Filter: Decline or drop one lukewarm item scoring under 90 cleanly.",
+        "Day 5 — Sunk-Cost Exit: End or trim one stale project you kept purely out of past investment.",
+        "Day 6 — Buffer & Bottleneck: Add real buffer to tomorrow's plan and fix one recurring friction point.",
+        "Day 7 — Calm Routine Lock: Set one effortless morning default around what matters most."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Create a Weekly Whitespace Reflection Habit, execute a Zero-Based Pruning Task on lukewarm commitments, and write an Essential Intent Journal note."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which lukewarm '70-percent' obligation is stealing time right now from something you deeply care about?",
+        "If you were starting your week completely blank today, which current commitments would you *not* re-add?",
+        "Where does your daily workflow need a calm 50-percent buffer so quality stays unhurried?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Choose deliberately—almost everything is noise, and saying yes always imposes a real trade-off.",
+        "Explore broadly with rest and whitespace, apply the 90-Percent Rule, and exit sunk-cost clutter gracefully.",
+        "Design calm execution with generous buffers, bottleneck subtraction, and effortless daily routines."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Essentialism — Greg McKeown (Crown Business, 2014)",
+        "The ONE Thing — Gary Keller & Jay Papasan (Bard Press, 2013)",
+        "Effortless — Greg McKeown (Crown Currency, 2021)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "ess_ex1",
+      "title": "Zero-Based Commitment Pruning",
+      "instructions": "Review active side commitments and ask: 'If starting fresh today, would I join this?' Cut two lukewarm ties.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "ess_ex2",
+      "title": "Essential Intent Sentence",
+      "instructions": "Draft one unmistakable seasonal priority statement that settles daily trade-offs cleanly.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "ess_ex3",
+      "title": "Polite Trade-Off Scripts",
+      "instructions": "Write two warm, clear refusal templates ready before the next impulsive 'yes.'",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Asset",
+      "title": "Protect Sleep Buffer",
+      "action": "Add 30 minutes of sleep tonight to restore judgment.",
+      "suggestedHabitTitle": "Asset Sleep Guard",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Explore",
+      "title": "Phone-Free Whitespace",
+      "action": "Take a 20-minute quiet walk solely to think and notice.",
+      "suggestedHabitTitle": "Quiet Whitespace Walk",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Clarify",
+      "title": "Write Essential Intent",
+      "action": "Define your single vital 90-day priority in one crisp line.",
+      "suggestedHabitTitle": "Essential Intent Draft",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Filter",
+      "title": "Apply 90-Percent Rule",
+      "action": "Decline one lukewarm request politely.",
+      "suggestedHabitTitle": "90-Percent Filter Check",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Subtract",
+      "title": "Exit One Sunk Cost",
+      "action": "Drop one stale project kept only from guilt.",
+      "suggestedHabitTitle": "Sunk-Cost Pruning",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Buffer",
+      "title": "Pad Next Week's Plan",
+      "action": "Insert generous schedule buffer and smooth one bottleneck.",
+      "suggestedHabitTitle": "Schedule Buffer Setup",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Flow",
+      "title": "Lock Effortless Default",
+      "action": "Turn tomorrow's vital first step into a friction-free routine.",
+      "suggestedHabitTitle": "Essential Routine Prep",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "ess_prune_task",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Apply zero-based questioning to gracefully drop two lukewarm obligations.",
+      "actionType": "TASK",
+      "suggestedName": "Prune 2 lukewarm (<90%) commitments",
+      "category": "Boundaries",
+      "emoji": "✂️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 15,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "ess_whitespace",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Protect regular quiet thinking space to separate vital priorities from noisy rush.",
+      "actionType": "HABIT",
+      "suggestedName": "Weekly 20-Min Whitespace Reflection",
+      "category": "Mindfulness",
+      "emoji": "🕊️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "Weekly"
+    },
+    {
+      "lessonKey": "ess_intent_journal",
+      "sectionId": "s07_application",
+      "lessonSummary": "Clarify one unmistakable Essential Intent anchoring current decisions.",
+      "actionType": "JOURNAL",
+      "suggestedName": "90-Day Essential Intent Statement",
+      "category": "Planning",
+      "emoji": "🧭",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "Where are you trading deep meaningful progress on one goal for millimeter movement across ten?",
+    "Which obligation stays on your calendar purely from guilt or sunk cost rather than genuine fit?",
+    "How would your days feel if you padded schedules by 30–50 percent buffer against surprises?"
+  ],
+  "takeaways": [
+    "Trade scattered busyness for 'Less, but better' by choosing the vital few deliberately.",
+    "Explore calmly with sleep and whitespace, then eliminate lukewarm obligations via the 90-Percent Rule.",
+    "Execute smoothly with generous buffers, bottleneck subtraction, and respectful boundaries."
+  ],
+  "furtherReading": [
+    "Essentialism — Greg McKeown (2014)",
+    "The ONE Thing — Gary Keller & Jay Papasan (2013)",
+    "Four Thousand Weeks — Oliver Burkeman (2021)"
+  ]
+}

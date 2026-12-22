@@ -1,0 +1,393 @@
+{
+  "id": "zero_to_one",
+  "contentVersion": 2,
+  "title": "Zero to One",
+  "subtitle": "Unique Innovation, Power Law & Strategic Moats",
+  "author": "Peter Thiel with Blake Masters",
+  "category": "MONEY_AND_SUCCESS",
+  "publicationYear": "2014",
+  "overview": "Based on Blake Masters's viral 2012 Stanford lecture notes from Peter Thiel's CS183 course—contrasting copying existing models ('1 to n') against creating genuinely new differentiated breakthroughs ('0 to 1'), definite optimism, and seven strategic questions.",
+  "learningOutcomes": [
+    "Distinguish horizontal copying ('1 to n') from vertical technological or creative innovation ('0 to 1').",
+    "Understand why destructive head-to-head commodity rivalry erodes margins—and how differentiated value escapes lookalike traps.",
+    "Apply the Four-Quadrant Optimism/Pessimism matrix to practice Definite Optimism (making concrete plans to build a better future).",
+    "Recognize Power Law distributions in venture returns, skill investments, and personal priorities rather than spreading evenly.",
+    "Stress-test any venture or major project against Thiel's Seven Core Questions (engineering, timing, monopoly, people, distribution, durability, secret)."
+  ],
+  "coverSpec": {
+    "motifKey": "ZERO_TO_ONE_PORTAL",
+    "primaryHex": 4279182647,
+    "secondaryHex": 4279909724,
+    "accentHex": 4280472558,
+    "inkHex": 4294507260,
+    "titleStyleKey": "BOLD_DISPLAY"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Peter Thiel & Blake Masters's Zero to One (Crown Business, 2014); includes antitrust and market-power caveats.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in September 2014 by Crown Business, Zero to One grew out of meticulous student notes taken by Blake Masters during entrepreneur and investor Peter Thiel's Stanford University seminar CS183 in spring 2012.",
+        "Rejecting formulaic startup playbooks—on the premise that copying yesterday's superstar misses tomorrow's true breakthrough—the book examines how original companies and builders invent differentiated value rather than fighting inside crowded copycat markets."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Peter Thiel is a German-American entrepreneur and venture investor who co-founded PayPal and Palantir Technologies and became an early investor in Facebook and SpaceX.",
+        "Blake Masters co-authored the text from his widely circulated Stanford lecture notes while studying at Stanford Law School."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why Thiel's contrarian interview prompt ('What important truth do very few people agree with you on?') tests independent thinking.",
+        "Why '1 to n' spreads proven ideas while '0 to 1' creates genuinely new capability—and why both require different strategies.",
+        "What Thiel means by 'Competition is for losers' (avoiding commoditized price wars via clear differentiation).",
+        "How Definite Optimism plans concretely for tomorrow instead of drifting blindly in vague diversification.",
+        "How the Power Law and Seven Venture Questions sharpen career and product strategy."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Zero to One opens with Thiel's signature contrarian question: 'What important truth do very few people agree with you on?' Answering honestly is hard because conventional wisdom feels comfortable and herd mistakes go unpunished. Progress takes two distinct shapes: horizontal progress ('1 to n') copies things that already work and spreads them globally, while vertical progress ('0 to 1') invents genuinely new tools, methods, or insights nobody built before—moving from one typewriter to a word processor rather than printing a hundred extra typewriters.",
+        "Reflecting on the late-1990s dot-com boom and bust, Thiel warns against four seductive orthodoxies that misled entrepreneurs afterward: making incremental tiny bets, staying strictly reactive ('lean' without grand vision), competing lazily on slight tweaks inside crowded categories, and obsessing over technology while neglecting distribution. Challenging each assumption frames the book's central strategic paradox: capitalism and innovation actually work inversely to idealized textbook perfect competition.",
+        "In Chapter 3 ('All Happy Companies Are Different'), Thiel argues provocatively that 'Competition is for losers.' In undifferentiated commodity competition—imagine opening a tenth generic café or taxi dispatch clone—rivals slash prices mercilessly until margins vanish, workers stay squeezed, and nobody possesses surplus capital to invest in long-term breakthroughs or generous culture. By contrast, a differentiated 'creative monopoly' (offering something noticeably ten times better on a clear dimension nobody else matches) earns breathing room to think long-term and serve customers deeply—while naturally framing itself conservatively as just one small slice of a bigger market rather than bragging loudly.",
+        "Chapter 4 warns deeply against 'The Ideology of Competition': human beings obsess over beating immediate rivals—whether classmates fighting for prestigious generalist tracks, executives obsessing over matching a competitor feature-for-feature, or medieval blood feuds—losing sight of whether the prize itself even matters. Stepping aside from destructive head-to-head mimicry clears energy to discover genuinely uncrowded problems.",
+        "Chapter 5 summarizes four durable moats separating lasting breakthroughs from flash-in-the-pan fads: proprietary technology roughly an order of magnitude better than substitutes; genuine network effects where each new user strengthens utility for everyone; economies of scale; and authentic brand trust anchored in substance rather than empty logos. Always begin by dominating a tiny concrete niche cleanly ('Last Mover Advantage') before expanding methodically outward into adjacent domains—just as Amazon mastered physical books before general retail."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Chapter 6 shifts to personal and societal outlook through a crisp 2×2 matrix crossing Optimism/Pessimism with Definite/Indefinite attitudes. Indefinite Optimists believe the future will probably turn out fine yet hold no concrete plan—so they hedge endlessly, collect prestigious resumes, diversify blindly, and optimize financial spreadsheets instead of building real things. Definite Optimists, conversely, reject fatalistic drift: they envision a specific better future and engineer deliberate plans to bring it about—like bold mid-century infrastructure or focused scientific engineering.",
+        "Chapter 7 highlights the Power Law: real-world outcomes rarely follow tidy bell curves. Whether in venture portfolios, career skills, or daily tasks, a tiny handful of choices or investments eventually outweighs everything else combined. Spreading focus thinly across twelve lukewarm bets ('diversifying life') leaves you average everywhere; concentrating thoughtfully on the highest-leverage conviction pays exponentially.",
+        "Chapter 8 explores Secrets—hidden truths still waiting in nature or human behavior that conventional wisdom overlooks or assumes impossible. Asking where important problems remain unstudied—without falling into conspiracy nonsense—sparks original ventures.",
+        "Chapters 9–12 translate strategy into team execution: start with clean aligned foundations (co-founders who share deep trust, crisp equity/role clarity), guard early culture around genuine shared mission rather than shallow ping-pong perks, respect Distribution honestly (engineers often scorn sales, yet even brilliant products fail without systematic customer reach), and pair human judgment wisely with computer speed (Man and Machine as complements rather than mere automation panic).",
+        "Chapter 13 distills seven rigorous diagnostic questions every serious venture—or ambitious personal project—must answer convincingly: Engineering (is your approach 10x better, not 10%?), Timing (why is *now* the right moment?), Monopoly (are you starting with a big share of a small niche?), People (do you have the right committed team?), Distribution (how will you reliably deliver and sell it?), Durability (will this stay defensible ten years out?), and Secret (what unique insight do others miss?).",
+        "Thiel deepens his distribution analysis by warning engineers against the fatal myth that superior products automatically sell themselves. From enterprise software requiring trusted field relationships to viral consumer tools built around natural sharing loops, distribution design belongs beside product architecture from day one.",
+        "Equally instructive is his distinction between horizontal globalization—copying proven models into new geographies—and vertical one-to-zero invention, arguing that genuine long-term prosperity depends on fresh technological breakthroughs rather than endless replication."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Thiel also warns against confusing superficial polish with real technological leaps in clean-tech, education, or software. Dozens of mid-2000s ventures burned massive capital on modest incremental improvements disguised in trendy buzzwords without passing basic engineering, distribution, or economic durability tests. Real differentiation shows up immediately in genuine user utility rather than slick press releases.",
+        "Equally illuminating is his contrast between founder teams united by high-trust friendship and shared craft versus misaligned committees assembled hastily from strangers for resume prestige. Early clarity around decision roles, transparent incentives, and enduring shared mission carries a team smoothly through inevitable rough patches.",
+        "In personal career terms, Thiel invites builders to skip crowded status tracks and ask patiently where quiet, underappreciated mastery could make them irreplaceable over the next decade.",
+        "When long-term craftsmanship, sound distribution, and a genuine unmet problem align inside a committed small team, progress shifts cleanly from incremental noise into lasting originality.",
+        "Closing with four broad future archetypes—stagnation, collapse, extinction, or constructive technological renewal—Thiel challenges readers to look closely at present problems with fresh eyes rather than assuming everything worthwhile has already been built.",
+        "Thiel sharpens his critique of destructive rivalry through vivid contrasts between airlines—bloodied by commodity price wars despite immense passenger volume—and durable technology monopolies that create unique value so decisively customers happily pay sustainable margins.",
+        "He also introduces the contrarian question: what important truth do very few people agree with you on? Exceptional founders build inside overlooked niches rather than piling into crowded consensus trends."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Beyond defining monopoly versus competition, Peter Thiel dissects startup longevity through the lens of definite optimism, proprietary technology, network effects, economies of scale, and durable brand. In a world drifting toward indefinite hedging—diversifying bets blindly without bold multi-year blueprints—Thiel argues that enduring companies require a specific, engineered thesis about how the next decade should look.",
+        "Equally decisive are Thiel's observations on founding culture, distribution, and human-machine complementarity. A company's early team—often termed the 'PayPal Mafia' dynamic—succeeds when distinct thinkers bond around an intense shared mission rather than generic resumes; meanwhile, even brilliant engineering collapses without deliberate distribution and sales systems built directly into the product.",
+        "Looking outward across technology history, Thiel rejects zero-sum fear of automation: computers excel at high-speed data processing while humans excel at nuanced judgment and open-ended insight, making human-computer collaboration vastly stronger than either working alone.",
+        "Thiel also underscores why clear founder alignment matters early: unresolved ambiguity around equity splits, decision authority, or long-term mission turns minor operational bumps into existential boardroom fractures long before external rivals threaten the venture."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In his closing checklist of seven essential questions—spanning engineering breakthroughs, timing, monopoly potential, team grit, distribution, durability, and hidden secrets—Thiel turns startup theory into an uncompromising diagnostic filter. Missing even one or two pillars, as many cleantech ventures discovered in the 2000s, routinely sinks admirable ideas.",
+        "Evaluated critically, Thiel's celebration of founder dominance and fierce skepticism of incremental competition fit venture-backed technology startups far more cleanly than essential civic institutions, healthcare, or small main-street businesses where redundancy and fair rivalry protect consumers.",
+        "Ultimately, Zero to One challenges builders to trade imitative applause for original depth: look quietly where crowds overlook hidden truths, dominate a tight specific niche first before scaling outward, pair craft with deliberate distribution, and build enduring value that would not exist without your effort."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "0 to 1 vs. 1 to n: Creating genuinely original breakthroughs differs fundamentally from scaling or copying proven templates.",
+        "Creative Differentiation Over Commodity Rivalry: Head-to-head mimicry destroys margins and peace; build something unmistakably distinct in a focused niche first.",
+        "Four Strategic Moats: 10x better engineering, network effects, economies of scale, and durable brand substance.",
+        "Definite Optimism: Replace hedging and resume-collecting ('indefinite optimism') with a concrete, engineered plan to build something worthwhile.",
+        "The Power Law: A tiny minority of skills, relationships, and decisions drive disproportionate lifetime impact—avoid scattering effort thinly.",
+        "Distribution Equals Product Value: Brilliant engineering without thoughtful distribution, storytelling, and customer delivery still fails.",
+        "The Seven Questions Checklist: Stress-test any serious venture across Engineering, Timing, Niche Share, Team, Distribution, Durability, and Secret."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Rivalry Clouds Strategic Vision: Obsessing over beating familiar peers often drags you into fighting over shrinking scraps instead of building fresh value.",
+        "Start Small Enough to Actually Win: Attempting to conquer an enormous global category on Day One dilutes focus; own one concrete niche completely first.",
+        "Human Judgment + Software Outperform Both Alone: Designing tools that amplify thoughtful humans beats trying to replace human wisdom outright.",
+        "Independent Thinking Demands Quiet Courage: Asking what worthwhile truth most peers miss requires comfort standing apart from fashionable consensus."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Career Niche Differentiation: Instead of competing head-on with ten thousand generic resumes, combine two rare complementary skills to serve an underserved niche distinctly.",
+        "Seven-Question Project Filter: Before sinking six months into a new side business or product, score it honestly against Thiel's seven diagnostic questions.",
+        "Definite Plan Over Hedging: Pick one meaningful 12-month skill or project goal and sketch an explicit concrete roadmap rather than floating across vague options.",
+        "Distribution Early Habit: Alongside building a technical project or creative portfolio, practice explaining and sharing it clearly with real target readers every week.",
+        "Power-Law Time Check: Identify the one or two weekly efforts capable of transforming your year and protect them ruthlessly from low-impact busywork."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Rationalizing Anti-Competitive Abuse as 'Creative Monopoly': Real innovation serves users with genuine 10x utility—not deceptive lock-in, worker mistreatment, or predatory monopolies.",
+        "Rejecting Incremental Lean Validation Completely: Testing small assumptions quickly with real users prevents wasting years building products nobody actually wants.",
+        "Skipping Distribution Out of Engineering Pride: Assuming 'good products sell themselves' leaves valuable creations invisible.",
+        "Inventing Fake 'Contrarian' Hot Takes: Being contrarian just for shock value fails unless grounded in genuine customer reality and truth."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Zero to One offers razor-sharp strategic thinking on differentiation, power laws, and the danger of copycat competition, yet readers should weigh three serious critiques. First, Thiel's praise of 'monopoly' blurs genuinely innovative consumer breakthroughs with concentrated corporate market power that economists and antitrust regulators warn can entrench high prices, suppress competition, and stifle later entrants once dominant.",
+        "Second, glorifying 'founder-god' authority and mocking incremental 'lean' iteration ignores how iterative user feedback routinely rescues teams from arrogant blind spots (while absolute founder control can weaken accountability). Third, not every healthy career or enterprise needs Silicon Valley '10x' blitzscale—dependable neighborhood trades, teaching, and steady profitable small businesses create immense quiet value even inside '1 to n' markets."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Contrarian Truth Prompt: Write two sincere, non-gimmicky observations about your industry or craft that most peers overlook today.",
+        "Exercise 2 — Tiny Niche Wedge: Define a specific 1,000-person audience or niche problem where you could deliver unmistakably superior value before scaling.",
+        "Exercise 3 — Seven-Question Scorecard: Rate a current project 1–10 across Engineering, Timing, Niche, Team, Distribution, Durability, and Secret to spot the weakest link."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Contrarian Question: Write one honest insight about your field most peers miss.",
+        "Day 2 — Spot Mimicry Traps: Identify one rivalry or comparison race you are copying mindlessly.",
+        "Day 3 — Define Niche Wedge: Shrink an overly broad target audience to one specific core group.",
+        "Day 4 — Definite Roadmap: Sketch a concrete 90-day build plan replacing vague hedging.",
+        "Day 5 — Power-Law Focus: Pick the single highest-upside project or skill on your plate.",
+        "Day 6 — Distribution Rep: Practice explaining or shipping your work clearly to five real people.",
+        "Day 7 — Seven Questions: Audit your top project against Thiel's seven diagnostic pillars."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Complete a 7-Question Strategy Audit Task, dedicate a Weekly Definite-Plan Focus Sprint to your Power-Law priority, and log a Niche Wedge Reflection."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Where are you trapped inside head-to-head mimicry instead of building a distinct skill combination?",
+        "Are you operating in Indefinite Optimism—collecting credentials passively—or Definite Optimism with a clear build plan?",
+        "Which one Power-Law skill or project deserves concentrated deep investment this year?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Escape destructive copycat price wars by creating genuinely distinct value inside a focused niche first.",
+        "Practice Definite Optimism and concentrate effort along Power-Law levers rather than hedging endlessly.",
+        "Balance bold strategic differentiation with grounded user feedback, clean governance, and ethical fair play."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Zero to One — Peter Thiel with Blake Masters (Crown Business, 2014)",
+        "The Almanack of Naval Ravikant — Eric Jorgenson (2020)",
+        "The ONE Thing — Gary Keller & Jay Papasan (2013)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "zto_ex1",
+      "title": "7-Question Project Audit",
+      "instructions": "Score one major project honestly across Engineering, Timing, Niche, Team, Distribution, Durability, and Secret.",
+      "durationMinutes": 20
+    },
+    {
+      "id": "zto_ex2",
+      "title": "Small Niche Wedge",
+      "instructions": "Narrow a broad idea down to a tiny specific initial group you can delight completely first.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "zto_ex3",
+      "title": "Definite Optimism Plan",
+      "instructions": "Replace one vague future hedge with a concrete 90-day step-by-step build outline.",
+      "durationMinutes": 15
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Secret",
+      "title": "Ask Contrarian Question",
+      "action": "Write one overlooked truth in your domain.",
+      "suggestedHabitTitle": "Contrarian Insight Note",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Escape",
+      "title": "Spot Copycat Rivalry",
+      "action": "Notice where you compete reflexively instead of differentiating.",
+      "suggestedHabitTitle": "Mimicry Audit",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Niche",
+      "title": "Narrow Starting Wedge",
+      "action": "Define a small concrete audience to serve 10x better first.",
+      "suggestedHabitTitle": "Niche Wedge Sketch",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Plan",
+      "title": "Definite 90-Day Map",
+      "action": "Turn vague hedging into explicit weekly build milestones.",
+      "suggestedHabitTitle": "Definite Plan Draft",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Power Law",
+      "title": "Concentrate Effort",
+      "action": "Double down on your single highest-leverage skill or project.",
+      "suggestedHabitTitle": "Power-Law Deep Work",
+      "suggestedMinutes": 45
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Sell",
+      "title": "Practice Distribution",
+      "action": "Share, explain, or test your work directly with real people.",
+      "suggestedHabitTitle": "Distribution Outreach",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Verify",
+      "title": "Run 7-Question Check",
+      "action": "Diagnose the weakest strategic pillar and schedule a fix.",
+      "suggestedHabitTitle": "7-Question Weekly Review",
+      "suggestedMinutes": 15
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "zto_seven_q",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Diagnose your flagship venture or career move across Thiel's seven strategic questions.",
+      "actionType": "TASK",
+      "suggestedName": "Score top project with 7 Strategic Questions",
+      "category": "Strategy",
+      "emoji": "🚀",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "This week"
+    },
+    {
+      "lessonKey": "zto_power_law_focus",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Concentrate focused deep creation on your highest-upside Power-Law priority.",
+      "actionType": "FOCUS",
+      "suggestedName": "Power-Law Creation Sprint",
+      "category": "Focus",
+      "emoji": "⚡",
+      "targetValue": 45.0,
+      "unit": "min",
+      "suggestedMinutes": 45,
+      "scheduleHint": "Morning"
+    },
+    {
+      "lessonKey": "zto_distribution_habit",
+      "sectionId": "s07_application",
+      "lessonSummary": "Pair building cleanly with weekly clear storytelling and real user feedback.",
+      "actionType": "HABIT",
+      "suggestedName": "Weekly Build + Share Distribution Rep",
+      "category": "Creation",
+      "emoji": "📣",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "Weekly"
+    }
+  ],
+  "reflectionPrompts": [
+    "What unique combination of skills or perspective lets you build something 10x clearer rather than competing identically?",
+    "Where are you hedging indefinitely instead of committing to a definite creative plan?",
+    "Are you giving distribution and clear communication as much respect as technical craft?"
+  ],
+  "takeaways": [
+    "Move from 0 to 1 by creating unmistakable differentiated value in a focused niche before expanding.",
+    "Replace vague hedging with Definite Optimism, Power-Law concentration, and solid distribution.",
+    "Balance strategic uniqueness with genuine customer utility, accountability, and fair competition."
+  ],
+  "furtherReading": [
+    "Zero to One — Peter Thiel with Blake Masters (2014)",
+    "The Almanack of Naval Ravikant — Eric Jorgenson (2020)",
+    "The Lean Startup — Eric Ries (2011)"
+  ]
+}

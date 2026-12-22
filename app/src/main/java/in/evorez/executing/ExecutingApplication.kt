@@ -6,6 +6,7 @@ import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
+import `in`.evorez.executing.data.repository.LibraryCatalogRepository
 import `in`.evorez.executing.data.security.SelectiveEncryptionMigrationCoordinator
 import `in`.evorez.executing.platform.display.LauncherIconManager
 import `in`.evorez.executing.platform.export.MarkdownExportWorker
@@ -27,6 +28,7 @@ class ExecutingApplication : Application() {
     val database: ExecutingDatabase by lazy { ExecutingDatabase.getInstance(this) }
     val preferences: PreferencesRepository by lazy { PreferencesRepository(this) }
     val repository: ExecutingRepository by lazy { ExecutingRepository(database) }
+    val libraryCatalog: LibraryCatalogRepository by lazy { LibraryCatalogRepository(this) }
 
     val pendingRestoreRecovery: Deferred<Boolean> by lazy {
         appScope.async {
@@ -77,11 +79,13 @@ class ExecutingApplication : Application() {
             level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
         ) {
             LauncherWidgetVisualRenderer.clearBitmapCache()
+            libraryCatalog.clearBookCache()
         }
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
         LauncherWidgetVisualRenderer.clearBitmapCache()
+        libraryCatalog.clearBookCache()
     }
 }

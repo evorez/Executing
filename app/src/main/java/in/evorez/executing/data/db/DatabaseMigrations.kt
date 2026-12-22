@@ -459,12 +459,115 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_7_8 = object : Migration(7, 8) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `book_reading_states` (
+                    `bookId` TEXT NOT NULL,
+                    `isFavourite` INTEGER NOT NULL,
+                    `isCompleted` INTEGER NOT NULL,
+                    `completedAtMillis` INTEGER,
+                    `lastOpenedAtMillis` INTEGER,
+                    `readingDepth` TEXT NOT NULL,
+                    `anchorSectionId` TEXT NOT NULL,
+                    `anchorParagraphIndex` INTEGER NOT NULL,
+                    `anchorCharOffset` INTEGER NOT NULL,
+                    `progressPercent` REAL NOT NULL,
+                    `totalReadingSeconds` INTEGER NOT NULL,
+                    `lastContentVersion` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`bookId`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_reading_states_isFavourite` ON `book_reading_states` (`isFavourite`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_reading_states_isCompleted` ON `book_reading_states` (`isCompleted`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_reading_states_lastOpenedAtMillis` ON `book_reading_states` (`lastOpenedAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `book_highlights` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `bookId` TEXT NOT NULL,
+                    `contentVersion` INTEGER NOT NULL,
+                    `sectionId` TEXT NOT NULL,
+                    `paragraphIndex` INTEGER NOT NULL,
+                    `startOffset` INTEGER NOT NULL,
+                    `endOffset` INTEGER NOT NULL,
+                    `selectedText` TEXT NOT NULL,
+                    `note` TEXT NOT NULL,
+                    `colorKey` TEXT NOT NULL,
+                    `isAnchoredValid` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_highlights_bookId` ON `book_highlights` (`bookId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_highlights_createdAtMillis` ON `book_highlights` (`createdAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `book_bookmarks` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `bookId` TEXT NOT NULL,
+                    `contentVersion` INTEGER NOT NULL,
+                    `sectionId` TEXT NOT NULL,
+                    `paragraphIndex` INTEGER NOT NULL,
+                    `charOffset` INTEGER NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `previewSnippet` TEXT NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_bookmarks_bookId` ON `book_bookmarks` (`bookId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_bookmarks_createdAtMillis` ON `book_bookmarks` (`createdAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `book_reading_sessions` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `bookId` TEXT NOT NULL,
+                    `dateIso` TEXT NOT NULL,
+                    `durationSeconds` INTEGER NOT NULL,
+                    `startedAtMillis` INTEGER NOT NULL,
+                    `endedAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_reading_sessions_bookId` ON `book_reading_sessions` (`bookId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_reading_sessions_dateIso` ON `book_reading_sessions` (`dateIso`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_reading_sessions_startedAtMillis` ON `book_reading_sessions` (`startedAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `book_applied_actions` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `bookId` TEXT NOT NULL,
+                    `sectionId` TEXT NOT NULL,
+                    `lessonKey` TEXT NOT NULL,
+                    `actionType` TEXT NOT NULL,
+                    `targetEntityId` INTEGER,
+                    `titleSnapshot` TEXT NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_book_applied_actions_bookId_lessonKey` ON `book_applied_actions` (`bookId`, `lessonKey`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_applied_actions_bookId` ON `book_applied_actions` (`bookId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_book_applied_actions_createdAtMillis` ON `book_applied_actions` (`createdAtMillis`)")
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
         MIGRATION_3_4,
         MIGRATION_4_5,
         MIGRATION_5_6,
-        MIGRATION_6_7
+        MIGRATION_6_7,
+        MIGRATION_7_8
     )
 }

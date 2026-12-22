@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
@@ -397,6 +398,17 @@ fun SettingsScreen(
                         onClick = {
                             haptics.buttonPress()
                             onOpenTemplates()
+                        }
+                    )
+                    ExecutingHairlineDivider()
+                    val settingsPhase4 = LocalPhase4Actions.current
+                    SettingsNavRow(
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        title = "EXECUTING Library",
+                        value = "Books",
+                        onClick = {
+                            haptics.buttonPress()
+                            settingsPhase4?.openLibrary?.invoke()
                         }
                     )
                     ExecutingHairlineDivider()

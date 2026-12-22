@@ -474,7 +474,7 @@ class P1b1007PersonalGrowthTest {
 
     @Test
     fun guidedProgramsCatalogAndEngine_supports30And66DayFlowsWithoutOverwriting() {
-        assertThat(GuidedProgramCatalog.ALL_PROGRAMS).hasSize(8)
+        assertThat(GuidedProgramCatalog.ALL_PROGRAMS).hasSize(10)
         val first = GuidedProgramCatalog.ALL_PROGRAMS.first()
         assertThat(first.supportedDurations).containsAtLeast(30, 66)
 
@@ -706,11 +706,25 @@ class P1b1007PersonalGrowthTest {
 
     @Test
     fun guidedProgramsCatalogAndEngine_all8ProgramsSupport30And66With10StagesAndPauseResumeShift() {
-        assertThat(GuidedProgramCatalog.ALL_PROGRAMS).hasSize(8)
-        for (program in GuidedProgramCatalog.ALL_PROGRAMS) {
+        assertThat(GuidedProgramCatalog.ALL_PROGRAMS).hasSize(10)
+        val standardPrograms = GuidedProgramCatalog.ALL_PROGRAMS.filter { it.id !in setOf("digital_detox", "executor_90") }
+        assertThat(standardPrograms).hasSize(8)
+        for (program in standardPrograms) {
             assertThat(program.supportedDurations).containsExactly(30, 66)
             assertThat(program.stages).hasSize(10)
         }
+        val detox = GuidedProgramCatalog.byId("digital_detox")!!
+        assertThat(detox.supportedDurations).containsExactly(21)
+        assertThat(detox.stages).hasSize(3)
+        assertThat(detox.stages.sumOf { it.stageDays }).isEqualTo(21)
+
+        val executor90 = GuidedProgramCatalog.byId("executor_90")!!
+        assertThat(executor90.supportedDurations).containsExactly(90)
+        assertThat(executor90.stages).hasSize(6)
+        assertThat(executor90.stages.sumOf { it.stageDays }).isEqualTo(90)
+        assertThat(executor90.stageForDay(16).weekNumber).isEqualTo(2)
+        assertThat(executor90.isRecoveryDay(15)).isTrue()
+        assertThat(executor90.isRecoveryDay(16)).isFalse()
 
         // Future start clarity + pause/resume forward shift
         val futureStart = GuidedProgramEngine.startEnrollment(

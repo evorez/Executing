@@ -93,6 +93,8 @@ import `in`.evorez.executing.domain.engine.BossReconcileResult
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankRegistry
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
+import `in`.evorez.executing.domain.engine.EarnedProgramBadge
+import `in`.evorez.executing.domain.engine.ProgramCompletionBadges
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.ExecutionStreakSummary
 import `in`.evorez.executing.domain.engine.ResolvedRewardItem
@@ -164,8 +166,16 @@ fun RanksAndRewardsScreen(
 
     var activeTab by rememberSaveable { mutableStateOf(RanksHubTab.JOURNEY) }
     var inspectedRankId by rememberSaveable { mutableStateOf<String?>(null) }
+    var inspectedProgramBadgeId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingClaimRewardId by rememberSaveable { mutableStateOf<String?>(null) }
     var shareModalRankId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val programBadges = remember(rewardLedgerEntries) {
+        ProgramCompletionBadges.resolveAllBadges(rewardLedgerEntries)
+    }
+    val inspectedProgramBadge = remember(inspectedProgramBadgeId, programBadges) {
+        inspectedProgramBadgeId?.let { id -> programBadges.firstOrNull { it.spec.badgeId == id } }
+    }
 
     val inspectedRank = remember(inspectedRankId) {
         inspectedRankId?.let { id -> DisciplineRankRegistry.MILESTONE_RANKS.firstOrNull { it.id == id } }
@@ -619,7 +629,100 @@ fun RanksAndRewardsScreen(
                             }
                         }
                     }
+
+                    item {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SectionHeader("Program & Challenge Badges")
+                    }
+
+                    val programPairs = programBadges.chunked(2)
+                    items(programPairs.size, key = { "prog_badge_row_$it" }) { rowIdx ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            programPairs[rowIdx].forEach { item ->
+                                ProgramBadgeTile(
+                                    badge = item,
+                                    onClick = {
+                                        haptics.buttonPress()
+                                        inspectedProgramBadgeId = item.spec.badgeId
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+                            if (programPairs[rowIdx].size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
+            }
+        }
+    }
+
+    inspectedProgramBadge?.let { badge ->
+        val ctx = LocalContext.current
+        ModalBottomSheet(
+            onDismissRequest = { inspectedProgramBadgeId = null },
+            containerColor = colors.surfaceElevated
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ProgramCompletionBadgeCanvas(
+                    spec = badge.spec,
+                    unlocked = badge.isUnlocked,
+                    modifier = Modifier.size(116.dp)
+                )
+                Text(
+                    text = badge.spec.categoryLabel.uppercase(),
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = if (badge.isUnlocked) Color(badge.spec.primaryHex) else colors.textTertiary
+                )
+                Text(
+                    text = badge.spec.title,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = badge.spec.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = if (badge.isUnlocked) {
+                        "Unlocked ${badge.unlockedDateIso ?: ""} · Cosmetic completion badge (separate from Discipline Ranks)"
+                    } else {
+                        "Locked · Finish every day of this Guided Program or 7-Day Book Challenge to unlock."
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center
+                )
+                if (badge.isUnlocked) {
+                    Button(
+                        onClick = { shareProgramBadgeCard(ctx, badge.spec, badge.unlockedDateIso) },
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    ) {
+                        Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Share Achievement Badge")
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
             }
         }
     }
@@ -2397,6 +2500,61 @@ private fun AchievementSharePreviewSheet(
                     fontWeight = FontWeight.Bold
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ProgramBadgeTile(
+    badge: EarnedProgramBadge,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = ExecutingTheme.colors
+    val primary = Color(badge.spec.primaryHex)
+    Surface(
+        shape = RoundedCornerShape(ExecutingRadii.lg),
+        color = if (badge.isUnlocked) primary.copy(alpha = 0.08f) else colors.surfaceRecessed,
+        border = BorderStroke(
+            width = if (badge.isUnlocked) 1.4.dp else 1.dp,
+            color = if (badge.isUnlocked) primary.copy(alpha = 0.55f) else colors.borderSubtle
+        ),
+        modifier = modifier
+            .clip(RoundedCornerShape(ExecutingRadii.lg))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ProgramCompletionBadgeCanvas(
+                spec = badge.spec,
+                unlocked = badge.isUnlocked,
+                modifier = Modifier.size(60.dp)
+            )
+            Text(
+                text = badge.spec.title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = if (badge.isUnlocked) colors.textPrimary else colors.textSecondary,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = if (badge.isUnlocked) {
+                    badge.unlockedDateIso?.let { "Unlocked · $it" } ?: "Unlocked"
+                } else {
+                    badge.spec.categoryLabel
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (badge.isUnlocked) primary else colors.textTertiary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

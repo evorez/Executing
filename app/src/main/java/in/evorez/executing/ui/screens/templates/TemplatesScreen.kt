@@ -1,10 +1,13 @@
 package `in`.evorez.executing.ui.screens.templates
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -49,12 +53,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.CustomTemplateEntity
@@ -71,10 +79,12 @@ import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.HabitCustomizationCatalog
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.SectionHeader
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.fluentHabitIconRes
 import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -93,6 +103,7 @@ fun TemplatesScreen(
     deletedBuiltInIds: Set<String> = emptySet(),
     onBack: () -> Unit,
     onImportTemplate: (StarterTemplate, Set<String>, Set<String>, Boolean) -> Unit,
+    onImportTemplateWithLinks: ((StarterTemplate, Set<String>, Set<String>, Boolean, Map<String, Long>) -> Unit)? = null,
     onSaveCustomTemplate: (CustomTemplateEntity) -> Unit,
     onDuplicateCustomTemplate: (Long) -> Unit = {},
     onDeleteCustomTemplate: (Long) -> Unit,
@@ -379,10 +390,14 @@ fun TemplatesScreen(
     previewTemplate?.let { tpl ->
         TemplatePreviewSheet(
             template = tpl,
-            existingHabitNames = activeHabits.map { it.name.trim().lowercase() }.toSet(),
+            activeHabits = activeHabits,
             onDismiss = { previewTemplate = null },
-            onImport = { editedTpl, selHabits, selBlocks, includeRoutine ->
-                onImportTemplate(editedTpl, selHabits, selBlocks, includeRoutine)
+            onImport = { editedTpl, selHabits, selBlocks, includeRoutine, linkedMap ->
+                if (onImportTemplateWithLinks != null) {
+                    onImportTemplateWithLinks(editedTpl, selHabits, selBlocks, includeRoutine, linkedMap)
+                } else {
+                    onImportTemplate(editedTpl, selHabits, selBlocks, includeRoutine)
+                }
                 previewTemplate = null
             }
         )
@@ -638,17 +653,23 @@ private fun EditCustomTemplateSheet(
 @Composable
 private fun TemplatePreviewSheet(
     template: StarterTemplate,
-    existingHabitNames: Set<String>,
+    activeHabits: List<HabitEntity>,
     onDismiss: () -> Unit,
-    onImport: (StarterTemplate, Set<String>, Set<String>, Boolean) -> Unit
+    onImport: (StarterTemplate, Set<String>, Set<String>, Boolean, Map<String, Long>) -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    val existingHabitNames = remember(activeHabits) {
+        activeHabits.map { it.name.trim().lowercase() }.toSet()
+    }
     val editableHabits = remember(template) {
         mutableStateListOf<TemplateHabitItem>().apply { addAll(template.habits) }
     }
     val selectedIndices = remember(template) {
         mutableStateListOf<Int>().apply { addAll(template.habits.indices) }
     }
+    val linkedHabitsByIdx = remember(template) { mutableStateMapOf<Int, Long>() }
+    var expandedAppearanceIdx by remember(template) { mutableStateOf<Int?>(null) }
+    var expandedLinkIdx by remember(template) { mutableStateOf<Int?>(null) }
     val selectedBlocks = remember(template) {
         mutableStateListOf<String>().apply { addAll(template.timeBlocks.map { it.title }) }
     }
@@ -670,10 +691,22 @@ private fun TemplatePreviewSheet(
             Text(template.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
 
             ExecutingHairlineDivider()
-            Text("TASKS · EDIT NAME, TARGET & SCHEDULE (DUPLICATES SKIPPED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text("TASKS · EDIT NAME, ICON, COLOR, TARGET, SCHEDULE OR LINK EXISTING", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             editableHabits.forEachIndexed { idx, item ->
                 val checked = idx in selectedIndices
+                val linkedHabit = linkedHabitsByIdx[idx]?.let { lid -> activeHabits.firstOrNull { it.id == lid } }
                 val alreadyExists = item.name.trim().lowercase() in existingHabitNames
+                val resolvedColor = remember(item.colorKey, colors.accent, colors.isDark) {
+                    HabitCustomizationCatalog.resolveAccent(
+                        colorKey = item.colorKey,
+                        customColorHex = null,
+                        iconKey = item.iconKey,
+                        category = item.category,
+                        habitName = item.name,
+                        themeAccent = colors.accent,
+                        isDark = colors.isDark
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -690,6 +723,25 @@ private fun TemplatePreviewSheet(
                             checked = checked,
                             onCheckedChange = { if (checked) selectedIndices.remove(idx) else selectedIndices.add(idx) }
                         )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(resolvedColor.copy(alpha = 0.16f))
+                                .border(1.dp, resolvedColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                .clickable {
+                                    expandedAppearanceIdx = if (expandedAppearanceIdx == idx) null else idx
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = fluentHabitIconRes(item.iconKey)),
+                                contentDescription = "Customize icon and color",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             OutlinedTextField(
                                 value = item.name,
@@ -700,10 +752,126 @@ private fun TemplatePreviewSheet(
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Text(
-                                text = if (alreadyExists) "Already in your workspace (will link, not duplicate)" else item.description,
+                                text = when {
+                                    linkedHabit != null -> "Linked to existing: ${linkedHabit.name}"
+                                    alreadyExists -> "Already in your workspace (will link, not duplicate)"
+                                    else -> item.description
+                                },
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (alreadyExists) colors.warning else colors.textSecondary
+                                color = if (linkedHabit != null || alreadyExists) colors.warning else colors.textSecondary
                             )
+                        }
+                    }
+
+                    if (expandedAppearanceIdx == idx) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            HabitCustomizationCatalog.ICON_OPTIONS.take(10).forEach { opt ->
+                                val selectedIcon = item.iconKey.equals(opt.key, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (selectedIcon) resolvedColor.copy(alpha = 0.2f) else colors.surface)
+                                        .border(
+                                            1.dp,
+                                            if (selectedIcon) resolvedColor else colors.borderSubtle,
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable { editableHabits[idx] = item.copy(iconKey = opt.key) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = fluentHabitIconRes(opt.key)),
+                                        contentDescription = opt.label,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ExecutingPillChip(
+                                label = "Default",
+                                selected = item.colorKey.equals("ACCENT", ignoreCase = true),
+                                onClick = { editableHabits[idx] = item.copy(colorKey = "ACCENT") }
+                            )
+                            HabitCustomizationCatalog.COLOR_SWATCHES.forEach { sw ->
+                                val selectedColor = item.colorKey.equals(sw.key, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(sw.argb))
+                                        .border(
+                                            width = if (selectedColor) 2.5.dp else 1.dp,
+                                            color = if (selectedColor) colors.textPrimary else Color.White.copy(alpha = 0.25f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable { editableHabits[idx] = item.copy(colorKey = sw.key) }
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeHabits.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = { expandedLinkIdx = if (expandedLinkIdx == idx) null else idx },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = if (linkedHabit != null) "Linked: ${linkedHabit.name} (change)" else "Link existing task",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accent
+                                )
+                            }
+                            if (linkedHabit != null) {
+                                TextButton(
+                                    onClick = { linkedHabitsByIdx.remove(idx) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text("Create new instead", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                }
+                            }
+                        }
+                        if (expandedLinkIdx == idx) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(start = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                activeHabits.forEach { existing ->
+                                    ExecutingPillChip(
+                                        label = existing.name,
+                                        selected = linkedHabitsByIdx[idx] == existing.id,
+                                        onClick = {
+                                            linkedHabitsByIdx[idx] = existing.id
+                                            expandedLinkIdx = null
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -857,11 +1025,19 @@ private fun TemplatePreviewSheet(
                     val chosenNames = selectedIndices
                         .mapNotNull { editableHabits.getOrNull(it)?.name?.trim()?.takeIf { n -> n.isNotEmpty() } }
                         .toSet()
+                    val linkedMap = selectedIndices
+                        .mapNotNull { idx ->
+                            val name = editableHabits.getOrNull(idx)?.name?.trim()?.takeIf { it.isNotEmpty() }
+                            val lid = linkedHabitsByIdx[idx]
+                            if (name != null && lid != null) name to lid else null
+                        }
+                        .toMap()
                     onImport(
                         template.copy(habits = cleanHabits),
                         chosenNames,
                         selectedBlocks.toSet(),
-                        importRoutine
+                        importRoutine,
+                        linkedMap
                     )
                 },
                 enabled = selectedIndices.isNotEmpty() || selectedBlocks.isNotEmpty(),

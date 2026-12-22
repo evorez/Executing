@@ -2844,6 +2844,11 @@ private fun MochiProfileTab(
                 MochiNavListRow(Icons.Outlined.TrendingUp, "Personal Trackers", "", onOpenTrackers)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "", onOpenTemplates)
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
+                val mochiLibraryAction = LocalPhase4Actions.current?.openLibrary
+                MochiNavListRow(Icons.Outlined.Book, "EXECUTING Library", "") {
+                    mochiLibraryAction?.invoke()
+                }
             }
         }
     }

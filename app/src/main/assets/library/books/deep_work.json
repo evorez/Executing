@@ -1,0 +1,390 @@
+{
+  "id": "deep_work",
+  "contentVersion": 2,
+  "title": "Deep Work",
+  "subtitle": "Focused Cognition in a Distracted Economy",
+  "author": "Cal Newport",
+  "category": "PRODUCTIVITY_AND_FOCUS",
+  "publicationYear": "2016",
+  "overview": "Computer science professor Cal Newport's blueprint for mastering complex skills and producing rare value through distraction-free concentration, boredom tolerance, selective digital tools, and deliberate shallow-work limits.",
+  "learningOutcomes": [
+    "Distinguish high-value Deep Work (cognitively demanding, hard to replicate) from reactive Shallow Work.",
+    "Eliminate 'attention residue' caused by frequent inbox and chat switching during work blocks.",
+    "Choose a realistic Deep Work scheduling philosophy (Rhythmic, Bimodal, Journalistic, or Monastic) suited to your role.",
+    "Rebuild concentration stamina by embracing boredom rather than reaching for feeds during every spare queue.",
+    "Evaluate digital platforms using the Craftsman Approach instead of adopting tools for minor 'any-benefit' convenience."
+  ],
+  "coverSpec": {
+    "motifKey": "DEEP_SUBMERGED_LAYERS",
+    "primaryHex": 4279118139,
+    "secondaryHex": 4279780963,
+    "accentHex": 4281908728,
+    "inkHex": 4293982719,
+    "titleStyleKey": "MONO"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": true,
+  "provenanceSummary": "Original independent educational synthesis on Cal Newport's Deep Work (Grand Central Publishing, 2016); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in January 2016 by Grand Central Publishing, Deep Work examines a central paradox of modern knowledge economies: while uninterrupted concentration grows steadily rarer under constant messaging and feeds, its economic and personal value climbs sharply.",
+        "Divided into Part 1 (The Idea) and Part 2 (Four Rules), Newport combines cognitive research, historical case studies from Carl Jung to modern programmers, and concrete scheduling methods."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Cal Newport is a Provost's Distinguished Associate Professor of Computer Science at Georgetown University and a bestselling author on technology, study habits, and sustainable knowledge work.",
+        "Drawing on both distributed-systems theory and his own academic output without constant social-media presence, Newport advocates calm craftsmanship over performative busyness."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why switching to check one quick message leaves measurable 'attention residue' that degrades complex problem-solving.",
+        "How High-Quality Work Produced equals Time Spent multiplied by Intensity of Focus.",
+        "How four distinct Deep Work scheduling philosophies let you protect focus across different life seasons.",
+        "Why practicing boredom in queues and walks strengthens focus far better than intermittent focus sprints.",
+        "How time-block planning, shallow-work budgets, and strict evening shutdown rituals preserve both output and rest."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Newport defines Deep Work as professional activity performed in a state of distraction-free concentration that pushes cognitive capabilities to their limit, creating genuine value, improving rare skill, and remaining hard to replicate or automate. By contrast, Shallow Work consists of logistical tasks—status updates, routine email replies, expense sorting, trivial calendar tweaks—performed while distracted that rarely advance mastery. Because modern offices lack clear output metrics, many workers fall back on visible busyness, proving usefulness by replying instantaneously while starving deep craft.",
+        "To expose why constant task-switching destroys intellectual output, Newport highlights business professor Sophie Leroy's attention-residue research: whenever you pivot from Task A to quickly check an inbox or chat thread and return to Task A, part of your attention remains stuck on the unfinished interruption for many minutes afterward. Four scattered fifteen-minute bursts never equal one clean sixty-minute sprint. Newport summarizes this in his Law of Productivity: High-Quality Work Produced = Time Spent × Intensity of Focus.",
+        "Beyond career competitiveness, Newport makes a neurological, psychological, and philosophical case for depth. Focused deliberate practice reinforces relevant neural pathways through myelin insulation, allowing faster mental mastery. Emotionally, Winifred Gallagher's behavioral synthesis and Mihaly Csikszentmihalyi's flow studies demonstrate that sustained engagement on challenging problems makes ordinary days far calmer and richer than fragmented browsing, which leaves nervous systems restless and thin.",
+        "Part Two translates those insights into four concrete rules. Rule 1, Work Deeply, insists that willpower alone buckles against constant invites unless backed by structure. Newport compares four scheduling philosophies: Monastic (radical elimination of shallow obligations, seen in reclusive writers), Bimodal (multi-day uninterrupted retreats balanced against normal weeks, like Carl Jung's stone tower), Rhythmic (a fixed daily deep block—most practical for ordinary professionals and students), and Journalistic (dropping straight into deep focus whenever sudden gaps open, requiring practiced fluency)."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Newport also clarifies a common misunderstanding about isolation: deep work does not reject genuine collaboration. Instead, it separates spontaneous hub-and-spoke brainstorming from solitary synthesis—alternating crisp whiteboard conversations with quiet individual rooms where ideas actually mature into tested code, prose, or designs.",
+        "Whichever cadence fits, successful deep workers rely on explicit rituals specifying location, duration, rules banning mid-session tabs, and supporting habits—alongside a crisp Shutdown Ritual at workday end. Closing open work with a short plan for tomorrow relieves the Zeigarnik Effect (unresolved mental tension), permitting genuine evening rest so morning stamina stays fresh.",
+        "Rule 2, Embrace Boredom, corrects a widespread misconception: you cannot binge on phone stimulation during every spare minute in line, in elevators, or during commutes and expect deep concentration to switch on effortlessly at your desk. Rewiring attention requires tolerating unstimulated quiet. Newport recommends scheduling fixed internet blocks rather than banning distractions only during work hours, practicing 'productive meditation' by holding one technical or writing problem in mind while walking, and training working memory via structured recall drills.",
+        "Rule 3, Quit Social Media (selectively), challenges the 'Any-Benefit' mindset—adopting every digital platform simply because it offers minor upside while ignoring massive hidden attention costs. Under Newport's Craftsman Approach, identify the two or three core goals defining your craft and keep only tools making a major, irreplaceable contribution toward them. Running a calm thirty-day break from nonessential networks reveals how little value most feeds actually deliver, while scheduling structured evening leisure prevents boredom scrolling.",
+        "Newport also underscores the cognitive toll of attention residue, a mechanism documented by organizational researcher Sophie Leroy. Whenever you shift mid-stream from a demanding problem to glance at an incoming message or quick tab, a fragment of working memory stays stuck on the unfinished interruption for twenty minutes or more. Batching shallow communication into predictable intervals prevents this silent drag so complex mental models remain sharp and coherent."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Newport reinforces Rule 1 with concrete scoreboard accountability drawn from execution discipline: focus primarily on lag outcomes (papers published, software shipped) while tracking weekly lead measures—specifically total uninterrupted deep-work hours logged—during a brief Friday review. Measuring deep hours turns invisible concentration into an honest weekly craft metric, exposing weeks swallowed by reactive chats even when everyone felt exhausted.",
+        "Equally practical is Newport's antidote to hyper-reactive inbox culture under Rule 4: adopting sender-centered email filters and clear response norms. Instead of replying immediately to vague one-line messages—which triggers four rounds of back-and-forth chatter—invest thirty extra seconds crafting a complete answer that proposes exact next steps or politely declines low-value requests. Combined with fixed-schedule end times, teams learn that your focus hours are finite and respected.",
+        "Finally, Rule 4, Drain the Shallows, reclaims calendar control. Time-block every work hour ahead of time (flexibly redrawing blocks when disruptions strike), deliberately budget shallow work around a firm ceiling, adopt Fixed-Schedule Productivity (selecting a strict finish hour like 5:30 PM that forces ruthless pruning of fluff), and become thoughtfully harder to reach on low-value requests through clear sender-centered filters rather than endless vague email ping-pong.",
+        "To defend cognitive depth against modern workplace habits, Newport exposes two deceptive norms: the metric black hole and the principle of least resistance. Because knowledge organizations struggle to measure the true value of deep strategic thinking versus quick email turnaround, employees default to visible busyness—instant replies, crowded calendars, and performative chatter—to signal commitment. Establishing explicit deep-hour scorecards, clear response-window agreements, and scheduled shallow batches counters that drift by making focused craftsmanship visible."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Beyond proving that deep focus is economically scarce and valuable, Cal Newport lays out four distinct scheduling philosophies so workers in varied roles can protect uninterrupted blocks without abandoning obligations. The monastic approach strips away shallow commitments almost entirely; the bimodal model alternates multi-day isolation with normal engagement; the rhythmic model locks in a fixed daily deep block at the exact same morning hour; and the journalistic model trains skilled practitioners to drop into focus during unpredictable open windows.",
+        "Equally practical is Newport's insistence on clear shutdown rituals and draining the shallows. Without a firm evening boundary—reviewing pending tasks, capturing tomorrow's priorities, and declaring a fixed end to work—residual cognitive tension bleeds into rest and diminishes next-morning stamina. Meanwhile, aggressive audits of recurring meetings, sluggish inbox habits, and unscheduled status checks expose how much organizational busyness masks unclear priorities.",
+        "Newport also challenges popular myths surrounding social networking and constant connectivity. Rather than arguing every worker must flee the internet entirely, he proposes the craftsman approach to tool selection: adopt a network tool only when its tangible career benefits clearly outweigh its cognitive fragmentation cost. By deliberately quitting low-value platforms for thirty days and measuring real professional impact afterward, attention stops leaking to algorithmic feeds."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In his closing synthesis, Newport links cognitive depth not only to output and income, but to psychological craftsmanship and existential satisfaction. Neurologically and experientially, spending hours immersed in challenging, structured problem-solving narrows awareness away from petty anxieties and nurtures a quiet pride reminiscent of medieval artisans. A workday shredded into forty email checks leaves people exhausted yet oddly unfulfilled; a day anchored by three clean hours of creative rigor produces calm closure.",
+        "Thoughtful readers also recognize the workplace realities surrounding Newport's prescription: junior employees, caregivers, and service coordinators often lack unilateral power to decline instant messaging or redesign team calendars. Where total autonomy is unavailable, the book's micro-tactics—batching replies, disabling visual badges, pre-committing first morning minutes before checking feeds, and negotiating clear response-time expectations—still claw back meaningful islands of depth.",
+        "Taken together, Deep Work offers an urgent corrective for an economy addicted to performative responsiveness. Focus is treated not as an innate personality trait, but as a trainable physical capacity strengthened through deliberate boredom tolerance, fixed schedules, scorecards, and ruthless calendar defense. Those who protect deep thinking while peers fracture into reactive fragments cultivate both rare skill and unhurried mastery."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Deep Work vs. Shallow Work: Deep Work requires intense, distraction-free cognition and builds rare skill; Shallow Work handles logistics and looks busy while easily crowding out meaningful output.",
+        "Attention Residue: Even brief 'quick checks' of messages leave cognitive residue lingering on the interruption, slashing peak analytical intensity for the next stretch.",
+        "Four Scheduling Philosophies: Match your life constraints using Rhythmic (daily fixed block), Bimodal (multi-day stretches), Journalistic (opportunistic sprints), or Monastic (full isolation).",
+        "Embrace Boredom & Productive Meditation: Resisting instant phone relief during mundane pauses trains attention muscles and strengthens recall.",
+        "Craftsman Tool Selection: Reject the Any-Benefit mindset; adopt digital platforms only when they make a substantial, irreplaceable contribution to your core priorities.",
+        "Time-Block Planning & Shallow Budgets: Assign every hour of the workday intentionally and cap shallow logistics so reactive errands never swallow prime cognitive hours.",
+        "Shutdown Ritual & Fixed-Schedule Productivity: Ending work at a firm hour with a written next-day capture lets the brain truly rest and forces sharper daily trade-offs."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Busyness Is a Proxy for Missing Clarity: In the absence of clear productivity metrics, knowledge workers signal usefulness through rapid email replies rather than high-leverage craft.",
+        "Attention Shapes Emotional Well-Being: Chronic fragmentation keeps nervous systems on low-grade alert; sustained focus narrows the world to one solvable problem, reducing ambient anxiety.",
+        "Rest Fuels Depth Through Zeigarnik Closure: Writing an explicit shutdown checklist releases open mental loops so evening rest genuinely restores cognitive stamina.",
+        "Ritual Design Reduces Willpower Overhead: Pre-committing where you work, how long the timer runs, what devices are banned, and what coffee or water sits beside you prevents negotiation before focus begins.",
+        "Scarcity Creates Economic Leverage: In an economy flooded with distracted output, the ability to learn hard material quickly and produce thoughtful work stands out immediately."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Software & Engineering: Batch code reviews and team chat checks to two scheduled windows (11:30 AM and 4:00 PM) so morning architecture and debugging run undisturbed for 90 minutes.",
+        "University Study: Turn phone completely off in a backpack inside a library carrel, run two 50-minute active recall blocks, and avoid checking messages during the ten-minute stretch break.",
+        "Creative Writing & Design: Adopt a Rhythmic 7:30–9:00 AM daily deep block with Wi-Fi paused until draft targets are met.",
+        "Calendar Time-Blocking With Overflow Buffer: Divide each workday morning into explicit deep and shallow time blocks on paper, leaving a thirty-minute overflow buffer late afternoon so unexpected interruptions merely require calmly redrawing remaining blocks rather than abandoning focus.",
+        "Evening Shutdown Ritual: Spend five minutes at 5:30 PM capturing stray tasks, scanning tomorrow's calendar, and closing with a verbal or written shutdown cue."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Expecting Four Deep Hours on Day One: Untrained attention fatigues quickly; start with 45–60 clean minutes and scale upward over weeks.",
+        "Checking Messages During 'Short Breaks': Looking at feeds between focus intervals refills attention residue and ruins the second sprint.",
+        "Time-Blocking Without Buffer Flexibility: Treating a time-block grid as rigid perfection causes discouragement when emergencies hit; simply redraw remaining blocks calmly.",
+        "Treating Long Hours as Equivalent to Deep Hours: Sitting at a desk ten hours half-distracted produces far less durable value than three fiercely focused morning hours followed by real rest.",
+        "Using Deep Work as an Excuse for Poor Team Communication: Agree explicitly with teammates or managers on response windows rather than vanishing silently."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Newport's distinction between high-intensity focus and fragmented busyness is strongly supported by attention-switching research. Yet his prescriptions implicitly assume substantial schedule autonomy. Caregivers, medical clinicians, customer-support teams, retail workers, and junior staff often cannot turn off notifications for hours without coordination or systemic workflow changes.",
+        "Similarly, 'quit social media' works smoothly for tenured academics but oversimplifies creative entrepreneurs, journalists, or community organizers whose audiences genuinely live online—though Newport's broader Craftsman filter (auditing ROI and scheduling batch usage) remains broadly adaptable.",
+        "Even among seasoned deep-work practitioners, sustained cognitive intensity typically peaks around three to four genuinely deep hours daily; exceeding that without rest leads to diminishing returns."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Shallow-Work Audit: Estimate what percentage of yesterday's work hours required true focused expertise versus routine messaging or status logistics.",
+        "Exercise 2 — Boredom Practice Interval: Spend two ordinary daily waits (elevator, kettle boiling, short walk) completely phone-free.",
+        "Exercise 3 — Shutdown Checklist Creation: Draft a three-step closing ritual (capture open tasks, check tomorrow's blocks, close tabs) to end work cleanly."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Audit: Track interruptions and estimate yesterday's deep-versus-shallow split.",
+        "Day 2 — Rhythmic Slot: Block one 45–60 minute Rhythmic Deep Work window on tomorrow's calendar.",
+        "Day 3 — Clean Entry: Execute that block with notifications off and phone out of reach.",
+        "Day 4 — Boredom Reps: Leave your phone in your pocket during every queue and short walk today.",
+        "Day 5 — Batch Comms: Check email and messages in two or three fixed windows instead of leaving tabs open.",
+        "Day 6 — Tool Audit: Remove or mute one low-value app failing the Craftsman test.",
+        "Day 7 — Shutdown Lock: Run a full five-minute Shutdown Ritual and review total deep hours achieved."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Launch a dedicated 45–60 minute Focus block, build a daily Shutdown Ritual habit, and schedule a scheduled comms-batching task."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which daily communication channel creates the most attention residue for the least real value?",
+        "How would your top project look in ninety days if you protected five undisturbed morning hours every week?",
+        "What clean shutdown cue would allow you to stop thinking about unfinished work after hours?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "High-quality output depends on uninterrupted focus intensity, not fragmented hours spent looking busy.",
+        "Protect a consistent Rhythmic Deep Work window and eliminate mid-block message checks to prevent attention residue.",
+        "Train focus tolerance during bored moments and adopt digital tools only when core benefits clearly outweigh distraction cost.",
+        "Close workdays with an explicit shutdown ritual so attention recovers fully."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Deep Work — Cal Newport (Grand Central Publishing, 2016)",
+        "A World Without Email — Cal Newport (Portfolio, 2021)",
+        "Indistractable — Nir Eyal (BenBella Books, 2019)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "dw_ex1",
+      "title": "Shallow-Work Percentage Audit",
+      "instructions": "Review yesterday's schedule and classify each hour as Deep Craft or Shallow Logistics.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "dw_ex2",
+      "title": "Phone-Free Boredom Reps",
+      "instructions": "Keep your phone pocketed during all waits and short walks for one full day.",
+      "durationMinutes": 5
+    },
+    {
+      "id": "dw_ex3",
+      "title": "5-Minute Shutdown Checklist",
+      "instructions": "Write a repeatable closing routine to clear open loops at workday end.",
+      "durationMinutes": 5
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Audit",
+      "title": "Measure Fragmentation",
+      "action": "Count how many times you glance at messages during one work hour.",
+      "suggestedHabitTitle": "Interruption Tally",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Block",
+      "title": "Reserve Rhythmic Window",
+      "action": "Book a 60-minute deep block on tomorrow's calendar.",
+      "suggestedHabitTitle": "Schedule Deep Block",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Execute",
+      "title": "Zero-Tab Deep Sprint",
+      "action": "Complete your 60-minute sprint with all chat apps closed.",
+      "suggestedHabitTitle": "Rhythmic Deep Sprint",
+      "suggestedMinutes": 60
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Train",
+      "title": "Practice Unstimulated Waits",
+      "action": "Walk or queue without podcasts or feeds today.",
+      "suggestedHabitTitle": "Phone-Free Waiting",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Batch",
+      "title": "Fixed Message Windows",
+      "action": "Batch inbox checks into two scheduled slots.",
+      "suggestedHabitTitle": "Batched Inbox Check",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Prune",
+      "title": "Craftsman App Filter",
+      "action": "Mute or delete one tool failing high-value impact.",
+      "suggestedHabitTitle": "Digital Tool Audit",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Recover",
+      "title": "Formal Shutdown Ritual",
+      "action": "Close work cleanly with a next-day capture note.",
+      "suggestedHabitTitle": "Workday Shutdown Ritual",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "dw_rhythmic_focus",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Run a daily uninterrupted Deep Work focus session before shallow logistics.",
+      "actionType": "FOCUS",
+      "suggestedName": "Rhythmic Deep Work Block",
+      "category": "Focus",
+      "emoji": "🌊",
+      "targetValue": 50.0,
+      "unit": "min",
+      "suggestedMinutes": 50,
+      "scheduleHint": "Morning"
+    },
+    {
+      "lessonKey": "dw_shutdown",
+      "sectionId": "s07_application",
+      "lessonSummary": "Close open loops at day's end so rest restores concentration.",
+      "actionType": "HABIT",
+      "suggestedName": "5-Min Shutdown Ritual",
+      "category": "Planning",
+      "emoji": "🔒",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Evening"
+    },
+    {
+      "lessonKey": "dw_tool_audit",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Audit apps against the Craftsman Approach and mute low-value triggers.",
+      "actionType": "TASK",
+      "suggestedName": "Apply Craftsman filter to notifications",
+      "category": "Focus",
+      "emoji": "🧹",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 15,
+      "scheduleHint": "This week"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which single deep skill, if practiced four undisturbed hours weekly, would transform your craft over twelve months?",
+    "Where are you mistaking fast replies for meaningful work?",
+    "When did you last spend fifteen waking minutes completely free of incoming media?"
+  ],
+  "takeaways": [
+    "Deep, distraction-free concentration creates rare skill and value while reducing ambient stress.",
+    "Eliminate mid-task message checks to avoid lingering attention residue.",
+    "Train boredom tolerance, prune low-value digital tools, and protect a crisp workday shutdown."
+  ],
+  "furtherReading": [
+    "Deep Work — Cal Newport (2016)",
+    "Digital Minimalism — Cal Newport (2019)",
+    "The ONE Thing — Gary Keller & Jay Papasan (2013)"
+  ]
+}

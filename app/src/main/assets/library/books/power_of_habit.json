@@ -1,0 +1,392 @@
+{
+  "id": "power_of_habit",
+  "contentVersion": 2,
+  "title": "The Power of Habit",
+  "subtitle": "Cues, Cravings, Keystone Habits & Change",
+  "author": "Charles Duhigg",
+  "category": "DISCIPLINE_AND_HABITS",
+  "publicationYear": "2012",
+  "overview": "An investigative exploration of how the basal ganglia encodes automatic cue-routine-reward loops, why cravings power behavior, and how swapping routines or cultivating keystone habits transforms individuals and organizations.",
+  "learningOutcomes": [
+    "Diagnose any automatic personal habit by isolating its triggering cue, physical or emotional routine, and hidden reward.",
+    "Apply the Golden Rule of Habit Change: preserve the familiar cue and genuine reward while substituting a healthier routine.",
+    "Spot which hidden craving keeps a loop alive when plain reminders fail.",
+    "Identify high-leverage keystone habits—like daily movement, sleep tracking, or weekly review—that ripple across unrelated life areas.",
+    "Use social accountability and group belief to sustain routine swaps during stressful weeks."
+  ],
+  "coverSpec": {
+    "motifKey": "HABIT_LOOP_RINGS",
+    "primaryHex": 4287372568,
+    "secondaryHex": 4283830800,
+    "accentHex": 4294295894,
+    "inkHex": 4294965486,
+    "titleStyleKey": "SANS"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": true,
+  "provenanceSummary": "Original independent educational synthesis on Charles Duhigg's The Power of Habit (Random House, 2012); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "First published in February 2012 by Random House, Charles Duhigg's The Power of Habit bridges laboratory neuroscience, investigative journalism, and organizational case studies to explain why automatic routines govern so much of daily life.",
+        "Divided across individual psychology, corporate culture, and broader social movements, the book argues that once we decode how habits operate inside the brain, stubborn patterns become surprisingly modifiable."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Charles Duhigg is a Pulitzer Prize–winning investigative journalist and former New York Times reporter known for translating complex academic and economic research into vivid narrative nonfiction.",
+        "His reporting on consumer data, workplace safety, and behavioral science laid the groundwork for The Power of Habit and later books on productivity and communication."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "How the brain chunks repeated sequences into the basal ganglia to conserve conscious mental energy.",
+        "Why a cue and reward alone are insufficient without an anticipated neurological craving.",
+        "How to run controlled experiments on your own urges to uncover what reward a habit is truly delivering.",
+        "Why changing a routine works far better than trying to erase a cue and reward outright.",
+        "How keystone habits and supportive peer groups reshape entire schedules and institutions."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Duhigg begins inside neuroscience laboratories studying memory-impaired patients and animal maze experiments to demonstrate why habits exist at all: they allow the brain to conserve scarce effort. Whenever a sequence of actions repeats reliably—backing a car out of a driveway, grabbing coffee at 3:00 PM, opening a social feed whenever boredom hits—the basal ganglia stores the entire routine as one automated chunk, freeing the prefrontal cortex for novel problems. Because the brain stops judging whether an encoded chunk is helpful or harmful once stored, old patterns linger quietly in neural memory even after months of abstinence, ready to re-fire the moment a familiar cue returns.",
+        "Every automated pattern follows a three-part Habit Loop: Cue, Routine, and Reward. A cue can be a clock time, a physical location, an emotional state, the presence of specific people, or an immediately preceding action. The routine is the physical, mental, or emotional behavior itself. The reward is the burst of relief, stimulation, pride, or comfort that tells the brain this particular loop is worth encoding for future use. Simply separating a stubborn compulsion into those three visible pieces transforms vague self-blame into a testable behavioral map.",
+        "Yet cues and rewards alone do not make a habit automatic—the missing engine is craving. Duhigg illustrates this through classic product and exercise examples: early consumers ignored an odorless household spray until marketers tied it to everyday cleaning cues and added a crisp sensory scent signaling a finished room. Similarly, steady runners and diligent learners keep showing up not because every minute of effort feels thrilling, but because their brains learn to anticipate post-session calm, energy, or pride the instant they spot their shoes or open notebook.",
+        "Because deeply encoded loops rarely vanish cleanly, Duhigg centers Part One on the Golden Rule of Habit Change: you almost never extinguish a bad habit outright; instead, you preserve the familiar cue and satisfy the real underlying reward while inserting a healthier routine. If a daily afternoon cookie trip is secretly driven by a craving for social connection or a five-minute mental break rather than sugar, walking down the hall to chat with a teammate for ten minutes fulfills the genuine reward while cleanly replacing the calorie routine. Running deliberate three-day experiments with alternative rewards reveals what you actually want."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Even well-chosen routine swaps frequently fail under sudden crisis or grief unless anchored by belief—specifically, the conviction that change can survive real pressure. Duhigg examines how structured peer communities such as Alcoholics Anonymous cultivate belief by surrounding members with living examples who navigate the exact same stress triggers differently. Shared accountability convinces an exhausted mind that the new routine holds even on brutal days when private resolve buckles.",
+        "Part Two expands from individuals to institutions through keystone habits: single foundational practices that trigger wider cultural transformation. When Paul O'Neill took over Alcoa and stunned investors by declaring worker safety his lone top priority rather than quarterly margins, protecting workers required faster floor-to-executive communication, disciplined machine upkeep, and cross-team respect—boosting both safety and profitability together. For individuals, keeping a brief daily food log, exercising consistently, or reviewing tomorrow's plan at night frequently ripples into calmer sleep, better spending, and sharper focus.",
+        "To help readers reshape stubborn daily loops systematically, Duhigg includes a four-step diagnostic framework in the appendix: identify the routine you want to change, experiment with varied rewards to isolate the true underlying craving, isolate the exact trigger among the five common cue categories, and lock in an explicit plan specifying the next action when that cue strikes. Treating behavior change as a sequence of calm five-day experiments removes self-hatred and exposes why identical routines often serve completely different emotional needs across the day.",
+        "Duhigg further illustrates institutional habit rewiring through London Underground's King's Cross station crisis and healthcare safety checklists: even seasoned professionals freeze when emergencies cross departmental silos unless routine drills establish explicit authority and shared response habits before panic strikes."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In examining organizational and individual resilience, Duhigg illustrates how deliberate pre-planning carries people past predictable inflection points—the exact spike of pain, embarrassment, or boredom where fatigue whispers to quit—shown by championship swimmers, disciplined retail crews trained with explicit empathy scripts, and workplace teams who rehearse tough moments before stress hits. Rather than treating willpower as random luck, rehearsed if-then plans protect good decisions when energy runs low.",
+        "Workplace studies in Part Two further demonstrate how habits encode unspoken organizational truces—sometimes sustaining chronic friction or turf wars until leaders replace toxic defaults with clear routines for responsibility and safety. Similarly, Duhigg shows through Starbucks customer-service training how explicit emotional scripts—teaching staff to pause, acknowledge frustration, and choose a constructive response during rush-hour stress—turn willpower from an unpredictable personality trait into a reliable repeatable skill.",
+        "Finally, Part Three widens to society and consumer life: illustrating how strong social ties spark movements while broader peer norms sustain them, how retail analytics detect life transitions like parenthood to reshape shopping habits silently, and why understanding how cues and cravings pull our attention restores genuine moral agency. Once you see the loop running underneath automatic choices, you become responsible for redesigning it.",
+        "Duhigg illustrates the Golden Rule of Habit Change through clinical addiction recovery, athletic coaching, and everyday routine shifts: you rarely erase an ingrained neurological loop entirely, because the cue and underlying craving stay wired in the basal ganglia. Instead, keeping the familiar cue and reward while swapping in a healthier routine rewires behavior reliably.",
+        "Duhigg illuminates the neurology of cravings through Claude Hopkins's marketing breakthrough for Pepsodent toothpaste and Tony Robbins's or modern fitness routines: cues alone rarely sustain a loop unless the brain begins anticipating an unmistakable sensory reward—a cooling tingle, a burst of endorphins, or calm mental closure.",
+        "Crucially, Duhigg underscores the role of belief inside enduring habit transformation. In Alcoholics Anonymous and high-stakes team turnarounds alike, community solidarity supplies the conviction that change remains possible even when stressful days tempt old defaults back into motion."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Expanding outward from individual routines to organizations and social movements, Charles Duhigg uncovers the power of keystone habits and institutional routines. When Paul O'Neill took over Alcoa and shocked Wall Street by prioritizing zero worker injuries above short-term margins, safety acted as a keystone catalyst—forcing faster communication, equipment upgrades, and cross-floor accountability that multiplied profitability.",
+        "Duhigg also demonstrates how crisis and small wins reshape massive enterprises, drawing on Starbucks's willpower-building LATTE protocol for customer service and Tony Dungy's simplified defensive playbook for the Tampa Bay Buccaneers. Under intense stress, complex decision trees collapse; drilling a handful of clear automatic responses enables calm speed under pressure.",
+        "At the societal level, Duhigg traces how weak ties—acquaintances beyond tight close friendships—paired with shared community identity propelled the Montgomery Bus Boycott from a localized spark into enduring social change.",
+        "Duhigg concludes with a sobering insight into consumer and civic habits alike: institutions often succeed by dressing unfamiliar changes inside familiar social routines, whether introducing new music formats alongside proven hits or anchoring civic mobilization in neighborhood churches and personal friendships."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In his closing chapter and appendix, Duhigg confronts a thorny ethical question: if habits fire automatically beneath conscious deliberation, how much responsibility do individuals carry for compulsive patterns? His answer hinges on awareness—once you diagnose the exact cue, routine, and genuine craving driving a loop, you regain moral agency to redesign it.",
+        "Evaluated critically alongside newer habit research, Duhigg's landmark 2012 synthesis remains one of the clearest narrative bridges between neuroscience and practical change, even where popular metaphors like fixed '21-day rules' or rigid ego-depletion models have since been refined by subsequent studies.",
+        "Altogether, The Power of Habit equips readers with an enduring diagnostic microscope: stop blaming character endlessly, experiment methodically to isolate the real emotional reward you are chasing, protect keystone habits like sleep and planning, and watch small deliberate loops reshape personal and organizational trajectories."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Basal Ganglia Chunking: Repeated sequences compress into automated neural scripts to save mental bandwidth, explaining why willpower collapses when fighting defaults while tired.",
+        "The Three-Part Habit Loop: Every automatic behavior breaks down into Cue (trigger), Routine (action), and Reward (payoff)—turning mystery into observable mechanics.",
+        "Craving as Loop Engine: Habits solidify when the brain anticipates the payoff the second a cue appears; linking new routines to immediate genuine relief accelerates sticking.",
+        "The Golden Rule of Habit Change: Keep the familiar cue and deliver the real underlying reward while swapping out the harmful routine.",
+        "Testing Replacement Rewards: Run short experiments—walk, water, brief chat, stretching—and jot down three feelings fifteen minutes later to diagnose the hidden craving.",
+        "Keystone Habits & Small Wins: One foundational routine creates visible momentum that quietly upgrades sleep, spending, communication, and confidence together.",
+        "Pre-Planned Inflection Points: Drafting exact if-then responses for predictable fatigue or stress spikes prevents impulsive surrender mid-task.",
+        "Belief & Community Reinforcement: Routine changes survive severe life storms far more reliably inside peer groups that model and normalize the new pattern."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Observation Beats Shame: Treating an unhelpful habit as moral weakness creates stress that often re-triggers the comfort routine itself; diagnosing it like a curious scientist restores calm control.",
+        "We Often Misread Our Own Urges: People reach for snacks, shopping carts, or feeds believing they want stimulation when they actually need five minutes of rest, connection, or movement.",
+        "Culture Is Habit Architecture at Scale: Team performance rarely improves from slogans alone; it improves when daily feedback habits, safety norms, and meeting routines shift.",
+        "Crises Open Rare Rewrite Windows: Major disruptions—a new job, a move, a wake-up call—temporarily unsettle automated cues, offering rare chances to establish cleaner defaults."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Afternoon Focus Reset: Notice whether your 3:00 PM scrolling cue is boredom or low energy. Keep the 3:00 PM pause cue and refreshment reward, swapping phone feeds for a brisk five-minute walk and water.",
+        "Student Late-Night Screen Swap: Preserve the post-study unwinding cue and relaxation reward while replacing endless short-form videos with herbal tea, dim lamps, and twenty minutes of fiction.",
+        "Personal Keystone Anchor: Adopt one keystone behavior—such as logging daily meals, morning walking, or a ten-minute evening desk reset—and watch secondary sleep and planning habits align.",
+        "Hard-Minute Script: Write an explicit plan for the toughest ten minutes of your workout or study session before starting so fatigue never improvises an exit.",
+        "Small Accountability Circle: Partner with one or two peers for a five-minute weekly routine check-in to keep belief steady during heavy weeks."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Suppressing the Routine Without Replacing the Reward: Trying to power through an afternoon slump empty-handed leaves the craving unsatisfied and invites late-evening rebound.",
+        "Assuming Identical Behaviors Share Identical Cues: Checking your phone at 9:00 AM and at midnight may look identical externally while serving completely different triggers.",
+        "Changing Five Loops Simultaneously: Ignoring keystone leverage and attempting a total lifestyle overhaul overnight fragments attention rapidly.",
+        "Ignoring Stress-Test Context: Returning to the exact stressful friends or late-night environments tied to an old loop without a prepared swap.",
+        "Quitting After One Slip Under Pressure: Confusing a temporary stress relapse with permanent defeat instead of tightening your replacement script."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In a 2012 New York Times Book Review critique, psychologist Timothy D. Wilson praised Duhigg's investigative storytelling while observing that grouping vastly different behaviors—from clinical addiction to retail purchasing to civil rights organizing—under one universal loop can blur important differences in why behaviors unfold mindlessly, leaving readers wanting tighter step-by-step protocols.",
+        "Kirkus Reviews likewise noted engaging journalism paired with occasional oversimplified schematics. Moreover, Duhigg's discussion of willpower as a finite muscle rests heavily on classic ego-depletion experiments whose large preregistered replications after 2016 found near-zero average effects. Pre-planning around inflection points remains genuinely helpful, even though the literal energy-tank willpower model is weaker than once thought.",
+        "Severe compulsions and substance addictions also involve neurobiological and trauma dynamics far beyond simple routine substitution and warrant clinical or medical care."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Four-Day Cue Log: Whenever an unwanted habit strikes, immediately note Location, Time, Emotional State, Nearby People, and Preceding Action to expose the true cue.",
+        "Exercise 2 — Reward Hypothesis Test: For three days, replace an unhelpful afternoon routine with three different ten-minute alternatives (walk, snack, chat) and note which actually satisfies the urge.",
+        "Exercise 3 — Keystone Selection: Pick one daily keystone habit for two weeks and track what secondary improvements follow automatically."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Pick One Loop: Choose a single daily habit you want to reshape.",
+        "Day 2 — Isolate the Cue: Log the five contextual details each time the urge hits.",
+        "Day 3 — Test Reward A: Swap the routine for physical movement or water and note your mood 15 minutes later.",
+        "Day 4 — Test Reward B: Swap the routine for brief social connection or quiet breathing and compare relief.",
+        "Day 5 — Write the Plan: Draft an explicit 'When [CUE], I will [NEW ROUTINE] to get [REWARD]' script.",
+        "Day 6 — Share It: Tell one trusted friend or study partner about your swap for belief reinforcement.",
+        "Day 7 — Review & Lock: Inspect what worked under stress and anchor your keystone habit for next week."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Create a replacement routine habit, log a cue-and-reward observation task, or launch a protected Focus sprint to interrupt automatic distraction loops."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "When your most persistent distraction strikes, what emotion or physical sensation usually precedes it by thirty seconds?",
+        "Which single keystone habit in your past consistently made sleep, mood, and focus noticeably better together?",
+        "Who in your daily circle could share a simple accountability check-in when your motivation dips?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Habits conserve brain effort through automated Cue-Routine-Reward loops driven by anticipated craving.",
+        "You reshape stubborn habits best by keeping the cue and real reward while swapping the routine.",
+        "One well-chosen keystone habit creates cascading small wins across unrelated routines.",
+        "Lasting change survives stress when pre-planned around inflection points and supported by peer belief."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Power of Habit — Charles Duhigg (Random House, 2012)",
+        "Atomic Habits — James Clear (Avery, 2018)",
+        "Thinking, Fast and Slow — Daniel Kahneman (FSG, 2011)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "poh_ex1",
+      "title": "5-Signal Cue Log",
+      "instructions": "Record Location, Time, Emotion, People, and Preceding Action across three occurrences of one habit.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "poh_ex2",
+      "title": "Reward Swap Experiment",
+      "instructions": "Test three alternative routines over three days to uncover the real craving behind an afternoon distraction.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "poh_ex3",
+      "title": "Keystone Anchor Choice",
+      "instructions": "Select one daily keystone behavior and track ripple effects across sleep and focus for 7 days.",
+      "durationMinutes": 5
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Observe",
+      "title": "Choose One Loop",
+      "action": "Name one automatic habit loop you want to redesign.",
+      "suggestedHabitTitle": "Cue Awareness Note",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Diagnose",
+      "title": "Capture the Five Signals",
+      "action": "Log context whenever the urge triggers today.",
+      "suggestedHabitTitle": "Trigger Context Log",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Test",
+      "title": "Test Movement Swap",
+      "action": "Substitute a 5-minute walk when the cue fires.",
+      "suggestedHabitTitle": "Midday Reset Walk",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Compare",
+      "title": "Test Calm or Social Swap",
+      "action": "Try brief breathing or chatting to compare reward fit.",
+      "suggestedHabitTitle": "Intentional Break Swap",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Script",
+      "title": "Write Your Cue-Routine Plan",
+      "action": "Write a clear If-Cue-Then-Routine card on your desk.",
+      "suggestedHabitTitle": "If-Then Loop Card",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Anchor",
+      "title": "Enlist Peer Support",
+      "action": "Share your routine goal with one accountable friend.",
+      "suggestedHabitTitle": "Peer Check-In Message",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Review",
+      "title": "Evaluate Keystone Impact",
+      "action": "Review how the new loop affected energy and sleep.",
+      "suggestedHabitTitle": "Weekly Loop Audit",
+      "suggestedMinutes": 15
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "poh_keystone_walk",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Install a keystone daily reset walk to stabilize afternoon energy and sleep.",
+      "actionType": "HABIT",
+      "suggestedName": "Afternoon Reset Walk",
+      "category": "Health",
+      "emoji": "🚶",
+      "targetValue": 15.0,
+      "unit": "min",
+      "suggestedMinutes": 15,
+      "scheduleHint": "Afternoon"
+    },
+    {
+      "lessonKey": "poh_cue_audit_task",
+      "sectionId": "s07_application",
+      "lessonSummary": "Identify the true craving behind your top afternoon distraction.",
+      "actionType": "TASK",
+      "suggestedName": "Log 3 cue-routine-reward observations",
+      "category": "Growth",
+      "emoji": "🔍",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "poh_deep_block",
+      "sectionId": "s06_themes",
+      "lessonSummary": "Protect a distraction-free work sprint before checking messages.",
+      "actionType": "FOCUS",
+      "suggestedName": "Pre-Inbox Deep Block",
+      "category": "Focus",
+      "emoji": "🎯",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "Morning"
+    }
+  ],
+  "reflectionPrompts": [
+    "What emotional state immediately precedes your most frequent automatic distraction?",
+    "Which single keystone habit reliably improves your sleep, mood, and focus together?",
+    "How can you satisfy your genuine need for rest or connection without an unhelpful routine?"
+  ],
+  "takeaways": [
+    "Automated habits live in the basal ganglia as Cue-Routine-Reward loops powered by craving.",
+    "Swap the routine while preserving the cue and real underlying reward.",
+    "Keystone habits create small wins that quietly upgrade unrelated behaviors."
+  ],
+  "furtherReading": [
+    "The Power of Habit — Charles Duhigg (2012)",
+    "Atomic Habits — James Clear (2018)",
+    "Smart Change — Art Markman (2014)"
+  ]
+}

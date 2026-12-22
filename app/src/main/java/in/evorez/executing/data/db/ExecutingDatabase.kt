@@ -31,7 +31,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         VoiceJournalAttachmentEntity::class,
         CommitmentChallengeEntity::class,
         GuidedProgramEnrollmentEntity::class,
-        RewardLedgerEntryEntity::class
+        RewardLedgerEntryEntity::class,
+        BookReadingStateEntity::class,
+        BookHighlightEntity::class,
+        BookBookmarkEntity::class,
+        BookReadingSessionEntity::class,
+        BookAppliedActionEntity::class
     ],
     version = ExecutingDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -56,10 +61,11 @@ abstract class ExecutingDatabase : RoomDatabase() {
     abstract fun commitmentChallengeDao(): CommitmentChallengeDao
     abstract fun guidedProgramDao(): GuidedProgramDao
     abstract fun rewardLedgerDao(): RewardLedgerDao
+    abstract fun libraryDao(): LibraryDao
 
     companion object {
         const val DATABASE_NAME = "executing.db"
-        const val CURRENT_VERSION = 7
+        const val CURRENT_VERSION = 8
 
         @Volatile
         private var INSTANCE: ExecutingDatabase? = null

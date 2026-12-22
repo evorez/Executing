@@ -629,6 +629,11 @@ fun AuraTopBrandBar(
                             text = { Text("Templates & Programs", color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenTemplates() }
                         )
+                        val auraLibraryAction = LocalPhase4Actions.current?.openLibrary
+                        DropdownMenuItem(
+                            text = { Text("EXECUTING Library", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; auraLibraryAction?.invoke() }
+                        )
                         DropdownMenuItem(
                             text = { Text("Appearance Studio", color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenAppearanceStudio() }

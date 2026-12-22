@@ -13,6 +13,11 @@ import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.backup.CsvExporter
 import `in`.evorez.executing.data.backup.ExecutionReportData
 import `in`.evorez.executing.data.backup.ReportExporter
+import `in`.evorez.executing.data.db.BookAppliedActionEntity
+import `in`.evorez.executing.data.db.BookBookmarkEntity
+import `in`.evorez.executing.data.db.BookHighlightEntity
+import `in`.evorez.executing.data.db.BookReadingSessionEntity
+import `in`.evorez.executing.data.db.BookReadingStateEntity
 import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.FocusSessionEntity
@@ -102,13 +107,20 @@ import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
+import `in`.evorez.executing.domain.model.BookApplyActionType
+import `in`.evorez.executing.domain.model.BookCatalogItem
+import `in`.evorez.executing.domain.model.BookContent
 import `in`.evorez.executing.domain.model.FocusScheduleRule
 import `in`.evorez.executing.domain.model.FocusSessionPhase
+import `in`.evorez.executing.domain.model.GoalHorizon
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.InboxItemKind
 import `in`.evorez.executing.domain.model.InboxSourceType
+import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.MarkdownExportScope
+import `in`.evorez.executing.domain.model.ReaderPreferencesState
+import `in`.evorez.executing.domain.model.ReadingDepth
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.ScheduleType
@@ -277,6 +289,24 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     val rewardLedgerEntries: StateFlow<List<RewardLedgerEntryEntity>> = repo.observeAllRewardLedgerEntries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val bookReadingStates: StateFlow<List<BookReadingStateEntity>> = repo.observeBookReadingStates()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val bookHighlights: StateFlow<List<BookHighlightEntity>> = repo.observeBookHighlights()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val bookBookmarks: StateFlow<List<BookBookmarkEntity>> = repo.observeBookBookmarks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val bookReadingSessions: StateFlow<List<BookReadingSessionEntity>> = repo.observeBookReadingSessions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val bookAppliedActions: StateFlow<List<BookAppliedActionEntity>> = repo.observeBookAppliedActions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _bookCatalog = MutableStateFlow<List<BookCatalogItem>>(emptyList())
+    val bookCatalog: StateFlow<List<BookCatalogItem>> = _bookCatalog.asStateFlow()
 
     val bossFightState: StateFlow<BossReconcileResult> = combine(
         allHabits,
@@ -2968,14 +2998,16 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         template: StarterTemplate,
         selectedHabitNames: Set<String>,
         selectedBlockTitles: Set<String>,
-        importRoutine: Boolean
+        importRoutine: Boolean,
+        linkedHabitIdsByItemName: Map<String, Long> = emptyMap()
     ) {
         viewModelScope.launch {
             val count = repo.importTemplateSelection(
                 template = template,
                 selectedHabitNames = selectedHabitNames,
                 selectedBlockTitles = selectedBlockTitles,
-                importRoutine = importRoutine
+                importRoutine = importRoutine,
+                linkedHabitIdsByItemName = linkedHabitIdsByItemName
             )
             enqueuePlatformRefresh(
                 PlatformRefreshRequest(
@@ -4018,5 +4050,328 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         val fileName = if (docs.size == 1) docs.first().fileName else "EXECUTING_${scope.name.lowercase()}_${clock.today()}.md"
         val combined = docs.joinToString("\n\n---\n\n") { it.content }
         fileName to combined
+    }
+
+    // --- EXECUTING Library, Immersive Reader & Applied Learning ---
+
+    fun loadLibraryCatalogIfNeeded() {
+        if (_bookCatalog.value.isNotEmpty()) return
+        viewModelScope.launch {
+            val loaded = runCatching { app.libraryCatalog.getCatalog() }.getOrDefault(emptyList())
+            if (loaded.isNotEmpty()) {
+                _bookCatalog.value = loaded
+            }
+        }
+    }
+
+    suspend fun loadBookContent(bookId: String): BookContent? =
+        app.libraryCatalog.getBook(bookId)
+
+    fun toggleBookFavourite(bookId: String) {
+        viewModelScope.launch {
+            repo.toggleBookFavourite(bookId)
+        }
+    }
+
+    fun markBookOpened(bookId: String, contentVersion: Int) {
+        viewModelScope.launch {
+            val defaultDepth = prefs.getSnapshot().readerDefaultDepth
+            repo.markBookOpened(bookId, contentVersion, defaultDepth)
+        }
+    }
+
+    fun setBookReadingDepth(bookId: String, depth: ReadingDepth) {
+        viewModelScope.launch {
+            repo.setBookReadingDepth(bookId, depth.name)
+        }
+    }
+
+    fun saveBookAnchor(
+        bookId: String,
+        sectionId: String,
+        paragraphIndex: Int,
+        charOffset: Int,
+        progressPercent: Float,
+        contentVersion: Int,
+        depth: ReadingDepth
+    ) {
+        viewModelScope.launch {
+            repo.saveBookAnchor(
+                bookId = bookId,
+                sectionId = sectionId,
+                paragraphIndex = paragraphIndex,
+                charOffset = charOffset,
+                progressPercent = progressPercent,
+                contentVersion = contentVersion,
+                readingDepth = depth.name
+            )
+        }
+    }
+
+    fun setBookCompletedExplicit(bookId: String, completed: Boolean) {
+        viewModelScope.launch {
+            repo.setBookCompletedExplicit(bookId, completed)
+            _messages.tryEmit(if (completed) "Marked as completed" else "Marked in progress")
+        }
+    }
+
+    fun markBookUnread(bookId: String) {
+        viewModelScope.launch {
+            repo.markBookUnread(bookId)
+            _messages.tryEmit("Book reset to unread")
+        }
+    }
+
+    fun clearLibraryReadingHistory() {
+        viewModelScope.launch {
+            repo.clearReadingHistory()
+            _messages.tryEmit("Reading history cleared")
+        }
+    }
+
+    fun saveBookHighlight(highlight: BookHighlightEntity, message: String? = "Highlight saved") {
+        viewModelScope.launch {
+            repo.saveBookHighlight(highlight)
+            if (!message.isNullOrBlank()) _messages.tryEmit(message)
+        }
+    }
+
+    fun deleteBookHighlight(id: Long) {
+        viewModelScope.launch {
+            repo.deleteBookHighlight(id)
+            _messages.tryEmit("Highlight removed")
+        }
+    }
+
+    fun saveBookBookmark(bookmark: BookBookmarkEntity) {
+        viewModelScope.launch {
+            repo.saveBookBookmark(bookmark)
+            _messages.tryEmit("Bookmark saved")
+        }
+    }
+
+    fun deleteBookBookmark(id: Long) {
+        viewModelScope.launch {
+            repo.deleteBookBookmark(id)
+            _messages.tryEmit("Bookmark removed")
+        }
+    }
+
+    fun recordActiveReadingSession(
+        bookId: String,
+        durationSeconds: Long,
+        startedAtMillis: Long,
+        endedAtMillis: Long
+    ) {
+        if (durationSeconds <= 0L) return
+        viewModelScope.launch {
+            val dateIso = java.time.Instant.ofEpochMilli(startedAtMillis)
+                .atZone(clock.zoneId())
+                .toLocalDate()
+                .toString()
+            repo.recordReadingSession(
+                bookId = bookId,
+                dateIso = dateIso,
+                durationSeconds = durationSeconds,
+                startedAtMillis = startedAtMillis,
+                endedAtMillis = endedAtMillis
+            )
+        }
+    }
+
+    fun updateReaderPreferences(transform: (ReaderPreferencesState) -> ReaderPreferencesState) {
+        updateSettings { current ->
+            current.withReaderPreferences(transform(current.toReaderPreferencesState()))
+        }
+    }
+
+    suspend fun findAppliedLesson(bookId: String, lessonKey: String): BookAppliedActionEntity? =
+        repo.findAppliedLesson(bookId, lessonKey)
+
+    suspend fun applyBookLesson(
+        bookId: String,
+        bookTitle: String,
+        lessonKey: String,
+        sectionId: String = "",
+        actionType: BookApplyActionType,
+        title: String,
+        notes: String,
+        category: String,
+        emoji: String,
+        suggestedMinutes: Int,
+        targetValue: Double,
+        unit: String,
+        scheduleLabel: String,
+        allowDuplicate: Boolean = false
+    ): Result<Long> {
+        val cleanTitle = title.trim().ifBlank { return Result.failure(IllegalArgumentException("Title cannot be empty.")) }
+        if (!allowDuplicate) {
+            val existing = repo.findAppliedLesson(bookId, lessonKey)
+            if (existing != null) {
+                return Result.failure(IllegalStateException("DUPLICATE_LESSON:${existing.titleSnapshot}"))
+            }
+        }
+        val todayIso = clock.today().toString()
+        val now = clock.nowMillis()
+        val createdEntityId: Long = when (actionType) {
+            BookApplyActionType.HABIT -> {
+                val res = saveHabitGuarded(
+                    HabitEntity(
+                        name = cleanTitle,
+                        description = notes.trim(),
+                        category = category.ifBlank { "Learning" },
+                        emoji = emoji.ifBlank { "📖" },
+                        type = if (targetValue > 1.0 && unit.isNotBlank()) HabitType.NUMERIC else HabitType.BOOLEAN,
+                        targetValue = targetValue.coerceAtLeast(1.0),
+                        unit = unit.trim(),
+                        scheduleType = ScheduleType.DAILY,
+                        startDateIso = todayIso,
+                        durationMinutes = suggestedMinutes.coerceIn(2, 180),
+                        notes = "From $bookTitle • $scheduleLabel"
+                    )
+                )
+                res.getOrElse { return Result.failure(it) }
+            }
+            BookApplyActionType.TASK -> {
+                val res = saveTaskGuarded(
+                    TaskEntity(
+                        title = cleanTitle,
+                        notes = buildString {
+                            if (notes.isNotBlank()) append(notes.trim()).append("\n")
+                            append("Applied from $bookTitle ($scheduleLabel)")
+                        },
+                        dateIso = todayIso
+                    )
+                )
+                res.getOrElse { return Result.failure(it) }
+            }
+            BookApplyActionType.FOCUS -> {
+                val mins = suggestedMinutes.coerceIn(5, 180)
+                startOrResumeFocus(
+                    mode = FocusModeType.CUSTOM,
+                    phase = FocusSessionPhase.WORK,
+                    plannedSeconds = mins * 60,
+                    linkedHabitId = null,
+                    linkedTaskId = null,
+                    linkedGoalId = null,
+                    customLabel = cleanTitle
+                )
+                now
+            }
+            BookApplyActionType.ROUTINE -> {
+                val stepHabitId = saveHabitGuarded(
+                    HabitEntity(
+                        name = cleanTitle,
+                        description = notes.trim(),
+                        category = category.ifBlank { "Routine" },
+                        emoji = emoji.ifBlank { "🔁" },
+                        type = HabitType.BOOLEAN,
+                        scheduleType = ScheduleType.DAILY,
+                        startDateIso = todayIso,
+                        durationMinutes = suggestedMinutes.coerceIn(2, 90),
+                        notes = "From $bookTitle"
+                    )
+                ).getOrElse { return Result.failure(it) }
+                withContext(Dispatchers.IO) {
+                    repo.saveRoutine(
+                        RoutineEntity(
+                            name = cleanTitle,
+                            description = notes.trim().ifBlank { "Applied from $bookTitle" }
+                        ),
+                        listOf(stepHabitId)
+                    )
+                }
+            }
+            BookApplyActionType.JOURNAL -> {
+                withContext(Dispatchers.IO) {
+                    repo.saveJournalEntry(
+                        JournalEntryEntity(
+                            dateIso = todayIso,
+                            title = cleanTitle,
+                            content = notes.trim().ifBlank { "Reflection inspired by $bookTitle." },
+                            style = JournalStyle.GUIDED_PROMPTS,
+                            promptUsed = bookTitle
+                        )
+                    )
+                }
+            }
+            BookApplyActionType.GOAL -> {
+                withContext(Dispatchers.IO) {
+                    repo.saveGoal(
+                        GoalEntity(
+                            title = cleanTitle,
+                            description = notes.trim().ifBlank { "Applied from $bookTitle" },
+                            horizon = GoalHorizon.QUARTERLY,
+                            targetValue = targetValue.takeIf { it > 0.0 },
+                            unit = unit.trim()
+                        ),
+                        milestoneTitles = null
+                    )
+                }
+            }
+        }
+        val uniqueKey = if (allowDuplicate) "${lessonKey}_$now" else lessonKey
+        repo.recordAppliedLesson(
+            BookAppliedActionEntity(
+                bookId = bookId,
+                sectionId = sectionId,
+                lessonKey = uniqueKey,
+                actionType = actionType.name,
+                targetEntityId = createdEntityId,
+                titleSnapshot = cleanTitle,
+                createdAtMillis = now
+            )
+        )
+        _messages.tryEmit("Applied to Executing: $cleanTitle")
+        return Result.success(createdEntityId)
+    }
+
+    fun startBookSevenDayChallenge(
+        book: BookContent,
+        startDateIso: String,
+        customAnchorHabitTitle: String = "",
+        createAnchorHabit: Boolean = true
+    ) {
+        viewModelScope.launch {
+            val program = GuidedProgramEngine.toGuidedProgramDefinition(book)
+            val existingActive = programEnrollments.value.firstOrNull {
+                it.programId == program.id && it.status in setOf(
+                    GuidedProgramEngine.STATUS_ACTIVE,
+                    GuidedProgramEngine.STATUS_PAUSED
+                )
+            }
+            if (existingActive != null) {
+                _messages.tryEmit("${book.title} 7-Day Challenge is already active")
+                return@launch
+            }
+            val linkedIds = if (createAnchorHabit) {
+                val habitName = customAnchorHabitTitle.trim()
+                    .ifBlank { "${book.title}: 7-Day Action" }
+                val res = saveHabitGuarded(
+                    HabitEntity(
+                        name = habitName,
+                        description = "7-day practical challenge from ${book.title}",
+                        category = "Learning",
+                        emoji = "📚",
+                        scheduleType = ScheduleType.DAILY,
+                        startDateIso = startDateIso,
+                        durationMinutes = 10
+                    )
+                )
+                listOfNotNull(res.getOrNull())
+            } else {
+                emptyList()
+            }
+            val enrollment = GuidedProgramEngine.startEnrollment(
+                program = program,
+                durationDays = 7,
+                startDateIso = startDateIso,
+                linkedHabitIds = linkedIds,
+                targetScalePercent = 100,
+                nowMillis = clock.nowMillis()
+            )
+            repo.upsertProgramEnrollment(enrollment)
+            _messages.tryEmit("Started 7-Day Challenge: ${book.title}")
+        }
     }
 }

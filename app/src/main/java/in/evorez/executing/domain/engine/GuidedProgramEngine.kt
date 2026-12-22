@@ -237,4 +237,48 @@ object GuidedProgramEngine {
             updatedAtMillis = nowMillis
         )
     }
+
+    const val BOOK_CHALLENGE_PREFIX = "book_challenge_"
+
+    fun bookChallengeProgramId(bookId: String): String = "$BOOK_CHALLENGE_PREFIX$bookId"
+
+    fun isBookChallengeProgramId(programId: String): Boolean = programId.startsWith(BOOK_CHALLENGE_PREFIX)
+
+    fun toGuidedProgramDefinition(book: `in`.evorez.executing.domain.model.BookContent): GuidedProgramDefinition {
+        val prompts = book.sevenDayPlan
+            .sortedBy { it.day }
+            .map { "${it.phaseLabel}: ${it.action}" }
+            .ifEmpty {
+                listOf(
+                    "Observe your current baseline for ${book.title}",
+                    "Simplify one environment friction point",
+                    "Prepare tonight for tomorrow's priority",
+                    "Practice one core principle for 15 minutes",
+                    "Repeat the minimum viable habit cleanly",
+                    "Reflect on what worked and what felt forced",
+                    "Review your 7-day notes and keep one enduring habit"
+                )
+            }
+        val avgMin = book.sevenDayPlan.map { it.suggestedMinutes }.average()
+            .let { if (it.isNaN() || it <= 0) 15 else it.toInt() }
+        return GuidedProgramDefinition(
+            id = bookChallengeProgramId(book.id),
+            title = "${book.title} — 7-Day Action Plan",
+            summary = "Turn ideas from ${book.title} by ${book.author} into seven concrete daily actions.",
+            category = book.category.label,
+            defaultDurationDays = 7,
+            supportedDurations = listOf(7),
+            estimatedDailyMinutes = avgMin,
+            stages = listOf(
+                ProgramStageDefinition(
+                    weekNumber = 1,
+                    title = "7-Day Applied Challenge",
+                    focusTheme = book.author,
+                    baseMinutes = avgMin,
+                    dailyPrompts = prompts
+                )
+            ),
+            completionAchievementTitle = "${book.title} Practitioner"
+        )
+    }
 }

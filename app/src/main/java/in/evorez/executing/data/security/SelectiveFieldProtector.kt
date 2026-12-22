@@ -54,6 +54,10 @@ class SelectiveFieldProtector(
         val CTX_HABIT_COMMITMENT = SelectiveCryptoContext("habits", "commitmentText")
         val CTX_VOICE_TRANSCRIPT = SelectiveCryptoContext("voice_journal_attachments", "title")
         val CTX_COMMITMENT_TEXT = SelectiveCryptoContext("commitment_challenges", "commitmentText")
+        val CTX_BOOK_HL_TEXT = SelectiveCryptoContext("book_highlights", "selectedText")
+        val CTX_BOOK_HL_NOTE = SelectiveCryptoContext("book_highlights", "note")
+        val CTX_BOOK_BM_TITLE = SelectiveCryptoContext("book_bookmarks", "title")
+        val CTX_BOOK_BM_SNIPPET = SelectiveCryptoContext("book_bookmarks", "previewSnippet")
         val CTX_TASK_NOTES = SelectiveCryptoContext("tasks", "notes")
         val CTX_GOAL_NOTES = SelectiveCryptoContext("goals", "notes")
         val CTX_GOAL_DESC = SelectiveCryptoContext("goals", "description")
@@ -83,6 +87,8 @@ class SelectiveFieldProtector(
         fun timetableOverrideKey(ov: TimetableOccurrenceOverrideEntity): String = "e=${ov.entryId}:d=${ov.dateIso}"
         fun voiceAttachmentKey(att: VoiceJournalAttachmentEntity): String = "id=${att.id}|c=${att.createdAtMillis}"
         fun commitmentKey(c: CommitmentChallengeEntity): String = "id=${c.id}|h=${c.habitId}|d=${c.missedDateIso}"
+        fun bookHighlightKey(h: `in`.evorez.executing.data.db.BookHighlightEntity): String = "id=${h.id}|b=${h.bookId}|c=${h.createdAtMillis}"
+        fun bookBookmarkKey(b: `in`.evorez.executing.data.db.BookBookmarkEntity): String = "id=${b.id}|b=${b.bookId}|c=${b.createdAtMillis}"
     }
 
     val isEncryptionEnabled: Boolean
@@ -603,6 +609,62 @@ class SelectiveFieldProtector(
         )
     }
 
+    fun protectBookHighlight(
+        item: `in`.evorez.executing.data.db.BookHighlightEntity,
+        existingRaw: `in`.evorez.executing.data.db.BookHighlightEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.BookHighlightEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("book_highlights", item.id)) {
+            return item.copy(selectedText = existingRaw.selectedText, note = existingRaw.note)
+        }
+        val key = bookHighlightKey(item)
+        return item.copy(
+            selectedText = protectString(item.selectedText, CTX_BOOK_HL_TEXT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.selectedText),
+            note = protectString(item.note, CTX_BOOK_HL_NOTE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.note)
+        )
+    }
+
+    fun unprotectBookHighlight(item: `in`.evorez.executing.data.db.BookHighlightEntity): `in`.evorez.executing.data.db.BookHighlightEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(item.selectedText) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.note)
+        if (!hasAny) return item
+        clearUnreadable("book_highlights", item.id)
+        val key = bookHighlightKey(item)
+        return item.copy(
+            selectedText = unprotectString(item.selectedText, CTX_BOOK_HL_TEXT.copy(recordKey = key), "book_highlights", item.id),
+            note = unprotectString(item.note, CTX_BOOK_HL_NOTE.copy(recordKey = key), "book_highlights", item.id)
+        )
+    }
+
+    fun protectBookBookmark(
+        item: `in`.evorez.executing.data.db.BookBookmarkEntity,
+        existingRaw: `in`.evorez.executing.data.db.BookBookmarkEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.BookBookmarkEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("book_bookmarks", item.id)) {
+            return item.copy(title = existingRaw.title, previewSnippet = existingRaw.previewSnippet)
+        }
+        val key = bookBookmarkKey(item)
+        return item.copy(
+            title = protectString(item.title, CTX_BOOK_BM_TITLE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.title),
+            previewSnippet = protectString(item.previewSnippet, CTX_BOOK_BM_SNIPPET.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.previewSnippet)
+        )
+    }
+
+    fun unprotectBookBookmark(item: `in`.evorez.executing.data.db.BookBookmarkEntity): `in`.evorez.executing.data.db.BookBookmarkEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(item.title) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.previewSnippet)
+        if (!hasAny) return item
+        clearUnreadable("book_bookmarks", item.id)
+        val key = bookBookmarkKey(item)
+        return item.copy(
+            title = unprotectString(item.title, CTX_BOOK_BM_TITLE.copy(recordKey = key), "book_bookmarks", item.id),
+            previewSnippet = unprotectString(item.previewSnippet, CTX_BOOK_BM_SNIPPET.copy(recordKey = key), "book_bookmarks", item.id)
+        )
+    }
+
     // --- Portable Backup Export / Destination Re-Encryption ---
 
     /**
@@ -699,6 +761,20 @@ class SelectiveFieldProtector(
                 c.copy(
                     commitmentText = strictUnprotectString(c.commitmentText, CTX_COMMITMENT_TEXT.copy(recordKey = key))
                 )
+            },
+            bookHighlights = body.bookHighlights.map { h ->
+                val key = bookHighlightKey(h)
+                h.copy(
+                    selectedText = strictUnprotectString(h.selectedText, CTX_BOOK_HL_TEXT.copy(recordKey = key)),
+                    note = strictUnprotectString(h.note, CTX_BOOK_HL_NOTE.copy(recordKey = key))
+                )
+            },
+            bookBookmarks = body.bookBookmarks.map { b ->
+                val key = bookBookmarkKey(b)
+                b.copy(
+                    title = strictUnprotectString(b.title, CTX_BOOK_BM_TITLE.copy(recordKey = key)),
+                    previewSnippet = strictUnprotectString(b.previewSnippet, CTX_BOOK_BM_SNIPPET.copy(recordKey = key))
+                )
             }
         )
     }
@@ -726,7 +802,9 @@ class SelectiveFieldProtector(
             timetableEntries = body.timetableEntries.map { protectTimetableEntry(it, hasExistingEncryptedData = hasExistingEncryptedData) },
             timetableOverrides = body.timetableOverrides.map { protectTimetableOverride(it, hasExistingEncryptedData = hasExistingEncryptedData) },
             voiceJournalAttachments = body.voiceJournalAttachments.map { protectVoiceAttachment(it, hasExistingEncryptedData = hasExistingEncryptedData) },
-            commitmentChallenges = body.commitmentChallenges.map { protectCommitmentChallenge(it, hasExistingEncryptedData = hasExistingEncryptedData) }
+            commitmentChallenges = body.commitmentChallenges.map { protectCommitmentChallenge(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            bookHighlights = body.bookHighlights.map { protectBookHighlight(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            bookBookmarks = body.bookBookmarks.map { protectBookBookmark(it, hasExistingEncryptedData = hasExistingEncryptedData) }
         )
     }
 }

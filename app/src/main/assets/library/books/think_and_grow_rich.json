@@ -1,0 +1,398 @@
+{
+  "id": "think_and_grow_rich",
+  "contentVersion": 2,
+  "title": "Think and Grow Rich",
+  "subtitle": "Purpose, Organized Planning & Persistence (1937 Ed.)",
+  "author": "Napoleon Hill",
+  "category": "MONEY_AND_SUCCESS",
+  "publicationYear": "1937",
+  "overview": "An educational synthesis of Napoleon Hill's 1937 Depression-era achievement classic—extracting its enduring behavioral disciplines of definite purpose, specialized learning, structured planning, mastermind accountability, and persistence while transparently noting historical fact-checks.",
+  "learningOutcomes": [
+    "Translate vague wishes into a definite major purpose paired with concrete timelines, plans, and deliverables.",
+    "Distinguish specialized, applied skill from passive general trivia.",
+    "Use Master Mind peer groups to multiply perspective, critique blind spots, and reinforce accountability.",
+    "Separate constructive self-belief and organized execution from magical-thinking claims.",
+    "Identify and confront the six classic fears—poverty, criticism, ill health, loss of love, old age, and death—that quietly paralyze action."
+  ],
+  "coverSpec": {
+    "motifKey": "GILDED_VAULT_DECAGON",
+    "primaryHex": 4282259480,
+    "secondaryHex": 4284688676,
+    "accentHex": 4293441869,
+    "inkHex": 4294964965,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "PUBLIC_DOMAIN_VERIFY_EDITION",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary targeting Napoleon Hill's 1937 original edition (Ralston Society, unrenewed US copyright; title trademarked; post-1937 revised editions excluded).",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in 1937 by The Ralston Society during the depths of the Great Depression (with substantial authoring and editing contributions documented by historians to Rosa Lee Beeland), Think and Grow Rich condensed Napoleon Hill's earlier philosophy of achievement into thirteen principles.",
+        "This educational commentary focuses strictly on the original 1937 text, filtering its durable planning and persistence mechanics through modern historical and behavioral scrutiny."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Napoleon Hill (1883–1970) was an American self-help author and lecturer who spent decades writing and speaking on personal ambition and success psychology.",
+        "Modern historians note sharp discrepancies between Hill's promotional framing and documented biography, making critical context essential when reading his work today."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "How defining a single clear aim and tangible exchange plan overcomes aimless drifting.",
+        "Why specialized skill paired with organized execution outperforms unapplied information.",
+        "How Master Mind peer alliances sharpen plans and prevent solitary blind spots.",
+        "Why decisiveness and stubborn persistence after temporary defeat separate builders from dabblers.",
+        "Where Hill's historical claims and 'thought-magnet' rhetoric fail empirical scrutiny—and what practical discipline still holds up."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Written in 1937 to readers battered by economic collapse, Think and Grow Rich opens with the premise that sustained achievement starts in focused intention—not because passive wishing magically materializes cash, as caricature readings suggest, but because aimless drifting collapses the instant real hardship strikes. Hill organizes his curriculum into thirteen progressive principles moving from internal commitment toward structured real-world execution.",
+        "Principle 1, Desire (and Definiteness of Purpose), demands replacing vague hopes ('I want to earn more someday') with an explicit measurable target, a firm deadline, and—crucially—a clear statement of the concrete service, skill, or value you intend to deliver in return. Without that reciprocal value exchange, ambition remains idle daydreaming.",
+        "Principles 2 and 3—Faith and Autosuggestion—target internal self-sabotage. In practical psychological terms, people rarely sustain multi-year projects when their habitual self-talk predicts failure or embarrassment. Writing out a personal commitment and reviewing it daily acts as deliberate cognitive priming to keep attention anchored on the mission rather than drifting back into distraction or defeatism.",
+        "Principles 4 through 6—Specialized Knowledge, Imagination, and Organized Planning—bridge mindset and practical craftsmanship. Hill stresses that broad general education rarely creates economic leverage on its own unless organized around solving concrete problems for real people. Crucially, Hill expects initial plans to break: when a first plan fails, you classify it strictly as temporary defeat, diagnose the flaw, and assemble a sharper plan immediately rather than abandoning the goal. His leadership checklist highlights courage, self-control, fairness, willingness to accept full responsibility, and mastery of detail—noting thirty common causes of failure ranging from drifting and ill health to lack of persistence and over-caution.",
+        "Principles 7 and 8—Decision and Persistence—attack waffling and premature quitting. Hill observes that people who stall indefinitely often decide slowly while seeking everyone else's approval, then reverse course rapidly at the slightest criticism. Effective builders decide promptly from available facts and revise tactics thoughtfully without abandoning core purpose. Persistence grows systematically out of clear purpose, accurate knowledge, steady daily habits, and supportive peer cooperation."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Principle 9, Power of the Master Mind, endures as one of the book's most actionable pillars: forming a regular alliance with two or three honest, complementary peers expands judgment, catches blind spots before costly errors happen, and maintains morale during discouragement. Principles 10 through 13 discuss channeling strong emotional energy into creative output ('transmutation'), feeding clear questions to reflective problem-solving, and developing disciplined intuition built atop long immersion.",
+        "Equally practical is the closing chapter on Outwitting the Six Ghosts of Fear—poverty, criticism, ill health, loss of love of someone, old age, and death—alongside susceptibility to negative influence. Hill points out how fear of criticism and fear of financial embarrassment quietly paralyze sensible action before a single step is taken, disguising timidity as 'realism.'",
+        "Hill devotes considerable practical space in Chapter 6 to distinguishing true constructive leadership from authoritarian control. Among his eleven major attributes of effective leadership—unwavering courage, self-control, keen sense of justice, definiteness of plans, habit of doing more than paid for, pleasing personality, sympathy and understanding, mastery of detail, willingness to assume full responsibility, and cooperation—he warns explicitly that leaders who shift blame onto subordinates or neglect granular preparation rapidly lose loyalty. Even in a 1937 volume aimed at individual ambition, durable progress rests on mutual trust and shared effort.",
+        "Equally concrete is Hill's diagnostic catalog of thirty major causes of failure—ranging from lack of well-defined purpose, insufficient education, procrastination, and ill health to intolerance, dishonesty, egotism, and guesswork instead of verified thinking. Framing setbacks as identifiable operational leaks rather than mysterious bad luck invites readers to audit their own habits calmly: are missed goals stemming from scattered attention, poor sleep, weak follow-through, or reluctance to update broken plans?",
+        "Hill further emphasizes transmutation of emotional drive and focused enthusiasm into disciplined creative output rather than scattered impulse. Channels of passion, curiosity, and pride—when steered by concrete plans and daily habits—supply tireless stamina across long, unrewarded seasons before public breakthroughs appear.",
+        "Complementing inner drive, Hill stresses specialized service over vague ambition: buyers and institutions reward solutions that solve painful problems reliably, never wishful daydreaming disconnected from real marketplace usefulness."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Another enduring behavioral contribution lies in Hill's treatment of the Master Mind and environmental influence: minds inevitably absorb the tone, standards, and cynicism of the voices around them. Choosing deliberate companions who combine integrity with realistic rigor protects ambition from both toxic defeatism and reckless hype.",
+        "Hill pairs his thirty causes of failure with a detailed annual self-analysis questionnaire asking readers to audit fairness, daily initiative, willingness to admit mistakes, physical habits, and whether associates feel uplifted after working with them. Treating character and competence as measurable yearly checkpoints prevents drifting into self-deception when external praise or temporary luck masks fragile fundamentals.",
+        "In his Persistence chapter, Hill distills endurance down to four actionable conditions rather than mysterious grit: a definite purpose backed by genuine personal motivation, a concrete written plan translated into continuous daily steps, deliberate protection of one's mind against cynical peer discouragement, and a loyal alliance with at least one thoughtful ally who encourages disciplined follow-through during dry spells.",
+        "Read today with sober discernment, the book's strongest core is not mystical attraction—it is written clarity, specialized skill acquisition, rapid tactical revision after temporary defeat, and honest peer accountability.",
+        "Hill reinforces desire and autosuggestion with specialized knowledge and organized planning, noting pointedly that general schooling rarely creates wealth until transformed into concrete, marketable plans executed alongside complementary specialists.",
+        "He also studies persistence through famous setbacks—showing how leaders who endured bankruptcy, mockery, or technical failures eventually prevailed because they altered methods swiftly while refusing to abandon core purpose.",
+        "Hill further urges readers to review written commitments morning and evening until clear purpose steers daily choices automatically rather than sporadic bursts of enthusiasm."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Across the middle chapters of Think and Grow Rich, Napoleon Hill details how individual ambition scales through the Mastermind principle, decisive commitment, and overcoming six foundational fears. A Mastermind alliance unites two or more disciplined minds in shared integrity, supplying complementary judgment, honest critique, and resilient encouragement unavailable in solitary struggle.",
+        "Equally striking is Hill's analysis of Decision versus procrastination: successful builders reach clear decisions promptly after gathering facts and change them slowly, whereas chronic waverers stall indefinitely waiting for risk-free certainty and abandon plans at the first rumor of trouble.",
+        "Hill also unpacks subtle inner enemies—the six ghosts of fear spanning poverty, criticism, ill health, loss of love, old age, and death—arguing that lingering indecisiveness and doubt quietly sabotage carefully drafted plans long before external competitors intervene.",
+        "Hill further underscores how controlled imagination—both synthetic rearrangement of existing ideas and creative leaps born from deep domain study—transforms ordinary materials into enduring enterprises. Yet imagination remains inert unless anchored immediately in written action steps, trusted allies, and measurable deadlines.",
+        "He also stresses integrity within Mastermind alliances: coalitions built purely on greed fracture quickly under stress, whereas partnerships grounded in shared fairness and complementary strengths endure prolonged storms."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In its concluding pages, Hill urges readers to audit personal blind spots unflinchingly through structured self-analysis checklists—examining reliability, tact, clarity of purpose, fairness, and perseverance before blaming luck or markets.",
+        "A rigorous modern reading treats Hill's 1937 Depression-era framing—particularly mystical metaphors like 'thought vibrations' and historical anecdotes whose factual basis has drawn scrutiny—as motivational folklore rather than literal physics. Stripped of hyperbole, his durable psychological blueprint—definite written aims, specialized craft, trusted mastermind peers, prompt decisions, and stubborn persistence—remains genuinely practical.",
+        "Ultimately, Think and Grow Rich endures as a study in psychological focus: articulate an exact goal and timeline, define what honest value you will render in return, partner with sharp ethical peers, act decisively despite fear, and keep iterating until craft matches vision."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Definiteness of Purpose + Value Exchange: Name a clear outcome, deadline, and exact service or skill you will deliver in return.",
+        "Temporary Defeat vs. Failure: Treat broken initial plans as feedback to revise your strategy immediately rather than proof you should quit.",
+        "Specialized Applied Knowledge: General trivia pays little; organized, practical expertise aimed at real human needs creates leverage.",
+        "Master Mind Alliance: Regular, honest collaboration with complementary, high-integrity peers strengthens judgment and stamina.",
+        "Prompt Decision & Persistence: Eliminate waffling caused by seeking everyone's approval while staying flexible enough to fix broken tactics.",
+        "Leadership Through Cooperation: Lasting influence stems from reliability, mastery of detail, and fairness rather than bluster.",
+        "Auditing the Six Fears: Notice how fear of criticism or financial embarrassment quietly masquerades as 'practical caution' to stall reasonable steps.",
+        "Audit Causes of Failure Honestly: Review common blockers—vague goals, weak follow-through, poor health, or scattered attention—as solvable operational fixes."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Clarity Concentrates Scattered Effort: Choosing one primary milestone exposes which habits, readings, and meetings genuinely serve the goal.",
+        "Plan Revision Beats Blind Stubbornness: True persistence holds the destination steady while adapting flawed methods quickly.",
+        "Peer Circles Shape Standards: Working entirely alone magnifies blind spots and quiet excuses; honest peers restore perspective.",
+        "Self-Doubt Wears Disguises: Procrastination frequently hides fear of looking foolish in front of others rather than a lack of information.",
+        "Value Creation Precedes Compensation: Durable income follows genuinely useful skills or products, never wishful affirmations."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Career Skill Upgrade: Define one specialized, marketable craft to master over 90 days, map weekly practice deliverables, and share biweekly progress with two peers.",
+        "Small Project Launch: Write a one-page Organized Plan specifying what concrete problem you solve for users, test it quickly, and revise after honest feedback.",
+        "Fear-of-Criticism Check: Publish one imperfect draft, portfolio piece, or pitch this week rather than polishing privately forever.",
+        "Decision Hygiene: Set a clear 48-hour deadline on one lingering small choice so mental bandwidth returns to core work.",
+        "Thirty-Cause Self-Audit: Quarterly review Hill's practical failure checklist—checking health, follow-through, scattered focus, and willingness to collaborate—to catch quiet operational drift early.",
+        "Temporary-Defeat Postmortem: After any rejected proposal or poor test score, write two specific tactical adjustments within 24 hours rather than brooding."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Treating Affirmations as a Substitute for Craft: Repeating written goals without specialized skill-building or real service produces self-delusion.",
+        "Confusing Rigid Stubbornness With Persistence: Repeating an identical broken plan instead of diagnosing why customers or peers rejected it wastes years.",
+        "Accepting Hill's Historical Anecdotes Uncritically: Taking 1937 promotional framing as literal financial science invites gullibility.",
+        "Picking Yes-Men for a Master Mind: Peers who only flatter your ideas offer comfort without sharpening execution.",
+        "Overlooking Rest & Physical Health: Chasing relentless hustle while neglecting sleep and stamina—ironically one of Hill's own listed major causes of failure—erodes judgment quickly.",
+        "Expecting Linear Success Without Setbacks: Abandoning a worthwhile craft after the first broken prototype instead of treating it as temporary defeat."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Modern historians—most notably Andrew Carnegie biographer David Nasaw—have found zero archival evidence that Napoleon Hill ever met Carnegie in 1908 or conducted most of the famous millionaire interviews claimed in his framing; Hill's own pre-1937 career also included multiple failed and fraud-linked ventures. Additionally, Rosa Lee Beeland's major uncredited authoring and editing role is widely recognized by scholars.",
+        "Conceptually, the book's 'thoughts attract wealth' rhetoric severely overlooks structural barriers, starting capital, macroeconomic luck, and survivor bias. Read critically as historical self-help—not financial or investment advice—its real value lies strictly in written clarity, specialized skill development, Master Mind peer accountability, and revising broken plans after setbacks."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — One-Page Value Plan: Write one 90-day goal, the concrete skill or service you will deliver in exchange, and three weekly execution steps.",
+        "Exercise 2 — Master Mind Invite: Ask two thoughtful peers to form a biweekly 30-minute accountability and feedback check-in.",
+        "Exercise 3 — Fear-of-Criticism Audit: Name one worthwhile action you delayed this month simply to avoid awkwardness or judgment, and take its first small step."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Definite Target: Write one clear 90-day skill or output objective and why it matters.",
+        "Day 2 — Value Exchange: List exactly how this work genuinely helps real people or teammates.",
+        "Day 3 — Skill Audit: Identify the specialized knowledge gap holding back execution.",
+        "Day 4 — First Draft Plan: Sketch four weekly milestones and expect to refine them.",
+        "Day 5 — Peer Feedback: Share your one-page plan with a trusted colleague for honest critique.",
+        "Day 6 — Prompt Decision: Clear one lingering waffling decision today.",
+        "Day 7 — Persistence Check: Adjust one weak tactic without lowering your core commitment."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Capture your One-Page 90-Day Objective as a Task, schedule daily specialized-skill Focus blocks, and add a recurring Master Mind peer check-in habit."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Where have you substituted vague daydreaming for an explicit plan of skill and value exchange?",
+        "Which of the six classic fears—especially fear of criticism or fear of loss—most frequently stalls your starts?",
+        "Who are two honest, capable peers you could invite into a respectful monthly review circle?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Clarify one definite goal paired with concrete value you intend to deliver.",
+        "Develop specialized practical skill and revise broken plans quickly after temporary defeat.",
+        "Use honest Master Mind peer circles for perspective while rejecting magical-thinking guarantees."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Think and Grow Rich (1937 Original Edition) — Napoleon Hill (Ralston Society, 1937)",
+        "The Psychology of Money — Morgan Housel (Harriman House, 2020)",
+        "Mindset — Carol S. Dweck (Random House, 2006)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "tgr_ex1",
+      "title": "One-Page Value Exchange Plan",
+      "instructions": "Define one 90-day objective, the exact value you deliver, and three weekly actions.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "tgr_ex2",
+      "title": "Master Mind Peer Check-In",
+      "instructions": "Schedule a 30-minute feedback session with two reliable peers.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "tgr_ex3",
+      "title": "Criticism Fear Step",
+      "instructions": "Ship one small piece of imperfect work you previously kept private out of fear.",
+      "durationMinutes": 20
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Purpose",
+      "title": "Define One 90-Day Aim",
+      "action": "Write one concrete target and deadline on paper.",
+      "suggestedHabitTitle": "Definite Purpose Card",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Exchange",
+      "title": "Map Real Value",
+      "action": "Specify what tangible skill or service you provide in return.",
+      "suggestedHabitTitle": "Value Exchange Note",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Learn",
+      "title": "Spot Specialized Gap",
+      "action": "Pick one concrete skill module to study this week.",
+      "suggestedHabitTitle": "Specialized Skill Block",
+      "suggestedMinutes": 25
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Plan",
+      "title": "Draft Four Milestones",
+      "action": "Break your 90-day target into four weekly deliverables.",
+      "suggestedHabitTitle": "Organized Weekly Plan",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Master Mind",
+      "title": "Seek Honest Critique",
+      "action": "Ask one capable peer to poke holes in your plan.",
+      "suggestedHabitTitle": "Peer Critique Session",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Decide",
+      "title": "Clear One Open Decision",
+      "action": "Make and act on one decision you delayed all week.",
+      "suggestedHabitTitle": "Prompt Decision Action",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Persist",
+      "title": "Refine Broken Tactics",
+      "action": "Adjust what failed this week without dropping the aim.",
+      "suggestedHabitTitle": "Tactical Plan Revision",
+      "suggestedMinutes": 15
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "tgr_skill_focus",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Invest focused blocks into specialized, applied skill mastery.",
+      "actionType": "FOCUS",
+      "suggestedName": "Specialized Skill Practice",
+      "category": "Growth",
+      "emoji": "🛠️",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "Daily"
+    },
+    {
+      "lessonKey": "tgr_plan_task",
+      "sectionId": "s07_application",
+      "lessonSummary": "Draft a clear one-page organized plan with measurable value exchange.",
+      "actionType": "TASK",
+      "suggestedName": "Write 1-page 90-day skill & value plan",
+      "category": "Planning",
+      "emoji": "📑",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "tgr_mastermind",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Keep accountability sharp through a regular Master Mind peer check-in.",
+      "actionType": "HABIT",
+      "suggestedName": "Weekly Peer Mastermind Check",
+      "category": "Growth",
+      "emoji": "🤝",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 15,
+      "scheduleHint": "Weekly"
+    }
+  ],
+  "reflectionPrompts": [
+    "Where are you waiting passively instead of building specialized, verifiable skill?",
+    "How might fear of criticism be disguising itself as perfectionism in your current project?",
+    "Which two peers challenge your excuses constructively while cheering your progress?"
+  ],
+  "takeaways": [
+    "Clarity of purpose only matters when paired with specialized skill, organized plans, and real value delivery.",
+    "Treat initial setbacks as temporary defeat requiring better tactics rather than surrender.",
+    "Read Hill's 1937 text with historical skepticism while using its planning and peer-accountability discipline."
+  ],
+  "furtherReading": [
+    "Think and Grow Rich (1937 Original Edition) — Napoleon Hill (1937)",
+    "The Psychology of Money — Morgan Housel (2020)",
+    "So Good They Can't Ignore You — Cal Newport (2012)"
+  ]
+}

@@ -614,3 +614,97 @@ data class RewardLedgerEntryEntity(
     val updatedAtMillis: Long = System.currentTimeMillis()
 )
 
+@Serializable
+@Entity(
+    tableName = "book_reading_states",
+    indices = [Index("isFavourite"), Index("isCompleted"), Index("lastOpenedAtMillis")]
+)
+data class BookReadingStateEntity(
+    @PrimaryKey val bookId: String,
+    val isFavourite: Boolean = false,
+    val isCompleted: Boolean = false,
+    val completedAtMillis: Long? = null,
+    val lastOpenedAtMillis: Long? = null,
+    val readingDepth: String = "STANDARD",
+    val anchorSectionId: String = "",
+    val anchorParagraphIndex: Int = 0,
+    val anchorCharOffset: Int = 0,
+    val progressPercent: Float = 0f,
+    val totalReadingSeconds: Long = 0L,
+    val lastContentVersion: Int = 1,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "book_highlights",
+    indices = [Index("bookId"), Index("createdAtMillis")]
+)
+data class BookHighlightEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: String,
+    val contentVersion: Int = 1,
+    val sectionId: String,
+    val paragraphIndex: Int = 0,
+    val startOffset: Int = 0,
+    val endOffset: Int = 0,
+    val selectedText: String,
+    val note: String = "",
+    val colorKey: String = "YELLOW",
+    val isAnchoredValid: Boolean = true,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "book_bookmarks",
+    indices = [Index("bookId"), Index("createdAtMillis")]
+)
+data class BookBookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: String,
+    val contentVersion: Int = 1,
+    val sectionId: String,
+    val paragraphIndex: Int = 0,
+    val charOffset: Int = 0,
+    val title: String = "",
+    val previewSnippet: String = "",
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "book_reading_sessions",
+    indices = [Index("bookId"), Index("dateIso"), Index("startedAtMillis")]
+)
+data class BookReadingSessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: String,
+    val dateIso: String,
+    val durationSeconds: Long,
+    val startedAtMillis: Long,
+    val endedAtMillis: Long
+)
+
+@Serializable
+@Entity(
+    tableName = "book_applied_actions",
+    indices = [
+        Index(value = ["bookId", "lessonKey"], unique = true),
+        Index("bookId"),
+        Index("createdAtMillis")
+    ]
+)
+data class BookAppliedActionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val bookId: String,
+    val sectionId: String,
+    val lessonKey: String,
+    val actionType: String,
+    val targetEntityId: Long? = null,
+    val titleSnapshot: String,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+

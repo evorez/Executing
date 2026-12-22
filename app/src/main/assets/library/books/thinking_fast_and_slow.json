@@ -1,0 +1,391 @@
+{
+  "id": "thinking_fast_and_slow",
+  "contentVersion": 2,
+  "title": "Thinking, Fast and Slow",
+  "subtitle": "Two Modes of Judgment, Biases & Decision Hygiene",
+  "author": "Daniel Kahneman",
+  "category": "PSYCHOLOGY_AND_MINDSET",
+  "publicationYear": "2011",
+  "overview": "Nobel laureate Daniel Kahneman's landmark synthesis of judgment and decision-making—mapping fast intuitive impressions against slow analytical verification, exposing cognitive biases, Prospect Theory, and updated replication transparency.",
+  "learningOutcomes": [
+    "Recognize when fast intuitive judgment (System 1) shines versus when deliberate verification (System 2) must step in.",
+    "Guard major estimates against Anchoring, Availability Bias, Base-Rate Neglect, and the Planning Fallacy.",
+    "Counter WYSIATI ('What You See Is All There Is') by asking systematically what missing evidence or outside-view base rates remain unseen.",
+    "Understand Loss Aversion and Framing Effects so temporary setbacks or phrasing tricks do not warp rational choices.",
+    "Separate the Experiencing Self from the Remembering Self (Peak-End Rule) when evaluating plans and well-being."
+  ],
+  "coverSpec": {
+    "motifKey": "DUAL_PENDULUM_ARC",
+    "primaryHex": 4279904324,
+    "secondaryHex": 4281024875,
+    "accentHex": 4284524026,
+    "inkHex": 4294507260,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational synthesis on Daniel Kahneman's Thinking, Fast and Slow (FSG, 2011) incorporating post-2017 replication updates.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in November 2011 by Farrar, Straus and Giroux, Thinking, Fast and Slow distilled five decades of cognitive psychology and behavioral economics pioneered by Nobel laureate Daniel Kahneman and longtime collaborator Amos Tversky.",
+        "Structured across five sweeping parts—from dual-process intuition and classic heuristics to overconfidence, Prospect Theory, and happiness—the book remains a cornerstone of decision literacy, enriched today by candid post-2017 replication scrutiny."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Daniel Kahneman (1934–2024) was an Israeli-American psychologist and professor emeritus at Princeton University awarded the 2002 Nobel Memorial Prize in Economic Sciences for integrating psychological research into economic decision theory.",
+        "Notably, Kahneman was an outspoken champion of adversarial collaboration and publicly acknowledged later replication limits in parts of social priming cited in his 2011 text."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "How two fictional characters—fast automatic System 1 and effortful analytical System 2—model human judgment.",
+        "Why our brains leap confidently to coherent stories from sparse evidence via WYSIATI.",
+        "How Anchoring, Availability, Base-Rate Neglect, and the Planning Fallacy distort budgets and forecasts.",
+        "Why losses loom roughly twice as intensely as equivalent gains under Prospect Theory.",
+        "Which findings in the book replicated robustly—and which early priming studies failed later replication."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Kahneman introduces human cognition through two helpful narrative characters rather than literal brain compartments: System 1 operates automatically, effortlessly, and instantaneously—detecting an angry voice, completing 'bread and...', or steering down an empty road. System 2 allocates slow, effortful attention to complex arithmetic, verifying unfamiliar claims, or restraining snap reactions. Because System 2 is naturally energy-conserving ('lazy'), it routinely rubber-stamps persuasive impressions fed upward by System 1 unless deliberate friction slows it down.",
+        "In Part Two, Kahneman explains *why* swift impressions frequently deceive us under uncertainty. System 1 relies on associative coherence and WYSIATI—What You See Is All There Is. Given three glowing traits about a stranger or a dramatic startup pitch, our minds weave an instant confident narrative without asking what contradictory facts or missing sample sizes remain hidden offstage. Whenever a difficult question ('Is this project statistically likely to succeed?') feels awkward, System 1 silently swaps in an easier emotional substitute ('How vivid and exciting does this story sound right now?').",
+        "That substitution drives classic heuristics and biases. Anchoring pulls numerical judgments heavily toward even irrelevant starting figures—like an arbitrary list price or initial timetable. Availability Bias judges probability by how effortlessly vivid examples leap to mind (making dramatic plane crashes feel far riskier than everyday driving). Representativeness seduces people into ignoring underlying statistical base rates in favor of colorful stereotypes—as in the famous 'Linda' conjunction fallacy—while neglecting regression toward the mean causes coaches and managers to misread random rebounds after extreme streaks.",
+        "Part Three examines Overconfidence and the Illusion of Validity. Knowing how a bias works intellectually rarely immunizes us while making fast decisions inside echo chambers. Hindsight Bias makes unpredictable past shocks feel 'obviously foreseeable' after the fact, while the Planning Fallacy leads builders, students, and governments alike to forecast best-case timelines while ignoring historical delays. Kahneman's remedy is the Outside View (reference-class forecasting) plus Gary Klein's Premortem: imagining a year from now that your project failed catastrophically and listing every plausible reason *before* launch."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Part Four presents Kahneman and Tversky's Nobel-winning Prospect Theory, overturning purely cold expected-utility economics. Humans evaluate wealth and outcomes not in absolute final states, but relative to a neutral reference point—and feel the pain of a loss roughly twice as sharply as the pleasure of an equal gain (Loss Aversion). Consequently, people often take desperate gambles to avoid locking in a sure loss while turning overly timid on modest safe gains. Framing identical odds as '90 percent survival' versus '10 percent mortality' shifts medical and consumer choices dramatically.",
+        "In Part Five, Kahneman draws a provocative divide between the Experiencing Self (living moment by moment) and the Remembering Self (scoring episodes afterward). Experiments on painful medical procedures and vacations revealed the Peak-End Rule and Duration Neglect: memory judges an entire experience heavily by its emotional peak intensity and how it ended, largely ignoring how long it lasted. Similarly, focusing illusion ('nothing in life is as important as you think it is while thinking about it') tricks us into overvaluing single lifestyle changes like climate or income over daily time use.",
+        "Crucially, reading Thinking, Fast and Slow responsibly in the 2020s requires distinguishing its rock-solid pillars from flawed early chapters. Large preregistered replications strongly validated anchoring, framing, loss aversion, and base-rate neglect—yet Chapter 4's dramatic social-priming claims (such as walking slower after reading elderly words) and ego-depletion glucose claims failed replication, which Kahneman himself candidly acknowledged in 2017.",
+        "Kahneman also contrasts clinical intuition against simple linear checklists and algorithms across hiring, credit scoring, and medical triage. Because noisy human moods fluctuate wildly from morning fatigue to lunchtime impatience, modest consistent scoring formulas routinely outperform confident experts relying purely on unstructured gut feeling—while remaining calm, transparent, and teachable.",
+        "Kahneman also illustrates the planning fallacy and optimism bias across public infrastructure, publishing, and startups: inside-view forecasts anchor naively on best-case timelines while ignoring historical completion rates of comparable projects. Consulting outside-view reference classes sharply curbs delusional budgets and overconfident deadlines.",
+        "Equally illuminating is his analysis of framing effects: identical medical survival versus mortality statistics reverse patient and physician choices solely through wording—demonstrating how deeply surface presentation steers supposedly rational decisions."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Equally memorable is Kahneman's distinction between narrow framing and broad framing in risk. Evaluating each individual trade, rejection, or daily fluctuation in isolation exaggerates loss aversion and whipsaws mood, whereas zooming out across a portfolio of fifty career or financial bets lets small expected setbacks balance smoothly against long-term wins.",
+        "Kahneman further exposes the Halo Effect and the Illusion of Understanding in business narratives: once a company or leader enjoys temporary good fortune, commentators retroactively invent tidy virtues explaining why they succeeded—only to reverse every glowing trait the moment random market winds shift. Evaluating decisions by process quality *at the moment of choice* rather than worshiping noisy outcomes keeps strategic judgment sober.",
+        "Even with that correction, Kahneman's overarching gift remains timeless decision hygiene: slow down when stakes run high, check outside base rates before trusting vivid stories, run premortems to disarm overconfidence, and design institutional checklists rather than expecting lone intuition to defeat bias.",
+        "Kahneman demonstrates how System 1's associative engine leaps rapidly to coherent stories from fragmentary clues—a bias he names WYSIATI, What You See Is All There Is—creating unwarranted confidence while blinding us to missing base rates and silent sample-size error.",
+        "He further details anchoring, availability cascades, and substitution—showing how when confronted with a hard statistical question, our minds seamlessly answer an easier emotional question instead without noticing the swap."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Moving into Parts III through V, Daniel Kahneman contrasts intuitive expertise with dangerous overconfidence, unpacks Prospect Theory with Amos Tversky, and reveals the divided Experiencing versus Remembering Self. Valid expert intuition—like a seasoned firefighter sensing roof collapse—arises only inside predictable environments offering rapid, unambiguous feedback; in noisy arenas like stock picking or long-range forecasting, simple checklists and algorithms consistently outperform unaided experts.",
+        "Under Prospect Theory, human choices bend sharply around reference points rather than absolute wealth: losses loom roughly twice as intensely as equivalent gains, while people simultaneously buy lottery tickets and over-insure minor perils by overweighting slim probabilities.",
+        "In the book's unforgettable final chapters on happiness, Kahneman exposes duration neglect and the peak-end rule: our Remembering Self judges an entire experience almost entirely by its emotional peak and final moments rather than total minutes lived.",
+        "Kahneman illustrates institutional debiasing through pre-mortem exercises invented by Gary Klein: before launching a major strategy, teams imagine it is one year later and the project failed catastrophically, then independently list every plausible cause. Legitimizing dissent before commitment breaks groupthink cleanly.",
+        "He further differentiates experience-based intuition from overconfident forecasting by asking whether the domain offers regular patterns and rapid feedback—reminding decision-makers when to trust calibrated instincts and when to rely on structured checklists."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In his closing synthesis, Kahneman candidly admits that even after decades studying cognitive illusions, his own System 1 still falls prey to framing and optimism bias—proving awareness alone rarely cures snap errors at the individual level. Instead, institutions and teams make wiser decisions through structured tools like pre-mortems, outside-view base rates, and slow deliberative checklists.",
+        "Read critically alongside later psychology replication reviews, several social-priming vignettes discussed early in the 2011 text have since failed replication and Kahneman himself publicly urged caution regarding those specific studies—while Prospect Theory, loss aversion, base-rate neglect, and the planning fallacy stand firmly as foundational pillars of behavioral science.",
+        "Taken as a whole, Thinking, Fast and Slow offers profound intellectual humility: respect fast intuition where clear skill lives, distrust easy confidence when data is thin, invite blunt external base rates before high-stakes leaps, and slow down deliberately when irreversible choices matter most."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "System 1 vs. System 2 Metaphor: Fast associative intuition handles routine life gracefully yet jumps to conclusions; slow deliberate analysis catches hidden statistical traps when engaged intentionally.",
+        "WYSIATI (What You See Is All There Is): Confidence measures the coherence of the limited story in front of you—not the completeness or quality of underlying evidence.",
+        "Heuristics & Base-Rate Neglect: Anchoring, Availability, and Representativeness skew estimates whenever vivid anecdotes crowd out cold statistical frequencies.",
+        "Planning Fallacy & Outside View: Guard budgets and timelines by checking how long *similar past projects actually took* rather than trusting optimistic internal plans.",
+        "Premortem Exercise: Before starting a major venture, assume it failed badly twelve months ahead and brainstorm causes while dissent is still welcome.",
+        "Prospect Theory & Loss Aversion: People evaluate shifts from a reference point and hurt roughly twice as much from losses as they celebrate equal gains, distorting risk choices.",
+        "Framing & Experiencing vs. Remembering Self: Check how wording sways judgment, and recognize that memory scores events heavily by peak intensity and endings."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Confidence Is a Terrible Gauge of Accuracy: Coherent stories built from three selective facts often feel more convincing than messy, nuanced reality.",
+        "Checklists Outperform Heroic Intuition: Complex hiring, budgeting, and medical decisions improve dramatically when structured scoring forces System 2 checks before gut impressions lock in.",
+        "Science Advances Through Self-Correction: Kahneman's willingness to admit error on underpowered priming studies models intellectual honesty better than defensive ego.",
+        "Time Allocation Matters More Than Flashy Goals: Because daily mood tracks present activities closely, improving your ordinary Tuesdays raises lived well-being far more than status trophies."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Project Deadline Buffer: Take your confident first schedule estimate, recall the last three similar projects you completed (Outside View), and adjust timelines before promising dates.",
+        "Hiring & Interview Structure: Score candidates independently across preset criteria immediately after each interview rather than letting one charming opening impression color every trait (Halo Effect).",
+        "Pre-Commitment Premortem: Spend ten minutes with your study group or team before launch listing 'Why this plan could fail in 6 months' to surface blind spots safely.",
+        "Reframing Decisions: Rewrite a tough financial or career offer from the opposite frame ('Keeping status quo vs switching') to neutralize loss aversion.",
+        "Broad-Frame Weekly Scorecard: Review minor rejections or rough days across an entire month's body of work rather than panicking over one Tuesday's isolated dip.",
+        "Daily Experience Audit: Prioritize spending free hours with people and crafts you genuinely enjoy moment-by-moment rather than chasing distant prestige headlines."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Assuming System 1 Is Always Wrong: Expert intuition in high-feedback domains (chess, firefighting, medicine) is genuinely skilled; bias strikes mainly in noisy, low-feedback domains.",
+        "Citing Failed Social-Priming Anecdotes as Fact: Repeating Chapter 4 priming tropes without noting post-2017 replication failures undermines credibility.",
+        "Treating System 1 and 2 as Literal Brain Hemispheres: They are purely conceptual storytelling aids, not anatomical organs.",
+        "Over-Analyzing Trivial Everyday Choices: Engaging slow System 2 over dinner menus wastes mental energy meant for consequential decisions."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Thinking, Fast and Slow transformed public understanding of judgment errors, yet responsible readers must note a major scientific update since 2011: Chapter 4's social-priming studies (such as elderly words slowing walking speed or holding pens forcing smiles) and ego-depletion models suffered severe replication failures during psychology's reproducibility movement. In 2017, Kahneman publicly acknowledged placing 'too much faith in underpowered studies.'",
+        "By contrast, core findings on anchoring, framing, loss aversion, base-rate neglect, and the planning fallacy have replicated robustly across large multi-lab studies (such as Many Labs 2014). Additionally, psychologist Gerd Gigerenzer argues that fast ecological heuristics often outperform overfitted slow calculations in uncertain real-world settings—making balanced calibration between intuition and verification ideal."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Reference-Class Time Estimate: Pick one upcoming project, look up how long your last three comparable tasks actually took, and update your deadline realistically.",
+        "Exercise 2 — Ten-Minute Premortem: Imagine one current goal failed six months from now and write three likely failure modes plus preventive guardrails.",
+        "Exercise 3 — Reframe Audit: Take one choice you feel hesitant about due to fear of loss and reword it neutrally as if advising a close friend from scratch."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Catch WYSIATI: Notice one quick impression today and ask 'What missing facts aren't in front of me?'",
+        "Day 2 — Spot Anchors: Check whether a starting price, quote, or timeline is subtly pulling your estimate.",
+        "Day 3 — Outside View: Adjust one current deadline using actual completion times from past comparable work.",
+        "Day 4 — Run Premortem: List three ways your primary monthly goal could stumble and patch one today.",
+        "Day 5 — Test Framing: Rewrite a lingering decision from both gain and loss perspectives.",
+        "Day 6 — Base Rates First: Look up ordinary baseline odds before betting on a dramatic outlier story.",
+        "Day 7 — Experience Check: Review which ordinary daily hours felt best this week, not only peak highlights."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Run a 10-Minute Project Premortem Task, install a Reference-Class Timeline Check habit, and log an Outside-View Decision Reflection."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which current timeline or budget relies heavily on an optimistic 'inside view' rather than past actual completion data?",
+        "Where is loss aversion keeping you stuck in an unfulfilling commitment simply because you fear admitting a sunk cost?",
+        "What missing evidence might overturn the sharpest first impression you formed this week?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Slow down on high-stakes choices to test fast System 1 stories against base rates, missing evidence, and outside views.",
+        "Protect plans from overconfidence using reference-class timelines, structured checklists, and pre-launch premortems.",
+        "Distinguish core replicated heuristics (anchoring, framing, loss aversion) from underpowered priming claims."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Thinking, Fast and Slow — Daniel Kahneman (FSG, 2011)",
+        "Noise — Daniel Kahneman, Olivier Sibony & Cass Sunstein (Little, Brown Spark, 2021)",
+        "Superforecasting — Philip Tetlock & Dan Gardner (Crown, 2015)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "tfs_ex1",
+      "title": "Outside-View Timeline Audit",
+      "instructions": "Compare one active deadline against how long three comparable past projects actually took.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "tfs_ex2",
+      "title": "10-Minute Project Premortem",
+      "instructions": "Assume a goal failed 6 months ahead and list three preventable root causes today.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "tfs_ex3",
+      "title": "Opposite-Frame Decision Check",
+      "instructions": "Reword a tough choice in both gain and loss frames to neutralize bias.",
+      "durationMinutes": 8
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Verify",
+      "title": "Question WYSIATI",
+      "action": "Ask what unseen data is missing before judging one headline or pitch.",
+      "suggestedHabitTitle": "Missing-Evidence Check",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Anchor",
+      "title": "Reset Numerical Anchors",
+      "action": "Generate your own independent baseline before reading someone's price or target.",
+      "suggestedHabitTitle": "Independent Baseline Note",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Forecast",
+      "title": "Use Outside View",
+      "action": "Add realistic buffer to a current schedule using past real duration.",
+      "suggestedHabitTitle": "Outside-View Calibration",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Stress-Test",
+      "title": "Run a Premortem",
+      "action": "Identify top failure risks on a priority goal before heavy effort.",
+      "suggestedHabitTitle": "Premortem Risk Note",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Reframe",
+      "title": "Check Loss Aversion",
+      "action": "Test whether fear of small loss is blocking a solid long-term move.",
+      "suggestedHabitTitle": "Neutral Frame Re-read",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Odds",
+      "title": "Start With Base Rates",
+      "action": "Look at ordinary historical success rates before trusting a vivid exception.",
+      "suggestedHabitTitle": "Base-Rate Reality Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Well-Being",
+      "title": "Audit Ordinary Hours",
+      "action": "Check how your daily routine feels moment-by-moment, not just in highlight reels.",
+      "suggestedHabitTitle": "Experiencing-Self Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "tfs_premortem",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Surface hidden risks early by assuming a goal failed and listing why before starting.",
+      "actionType": "TASK",
+      "suggestedName": "Run 10-min Premortem on top monthly goal",
+      "category": "Planning",
+      "emoji": "🔎",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "tfs_outside_view",
+      "sectionId": "s07_application",
+      "lessonSummary": "Calibrate new deadlines against actual past completion times instead of wishful optimism.",
+      "actionType": "HABIT",
+      "suggestedName": "Outside-View Estimate Check",
+      "category": "Planning",
+      "emoji": "📐",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Weekly"
+    },
+    {
+      "lessonKey": "tfs_decision_journal",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Write assumptions behind a major choice before outcomes arrive to curb hindsight bias.",
+      "actionType": "JOURNAL",
+      "suggestedName": "Decision Assumptions & Base-Rate Note",
+      "category": "Journal",
+      "emoji": "📓",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "Where are you confusing a vivid, coherent story with solid statistical evidence?",
+    "Which upcoming deadline needs an honest Outside-View buffer based on past reality?",
+    "How might framing an identical choice differently expose hidden loss aversion?"
+  ],
+  "takeaways": [
+    "Slow down when stakes are high to challenge System 1 stories against missing evidence and base rates.",
+    "Fight overconfidence and the Planning Fallacy with Outside-View baselines and pre-launch premortems.",
+    "Rely on robustly replicated decision biases while remaining candid about failed 2011 priming anecdotes."
+  ],
+  "furtherReading": [
+    "Thinking, Fast and Slow — Daniel Kahneman (2011)",
+    "Noise — Kahneman, Sibony & Sunstein (2021)",
+    "Predictably Irrational — Dan Ariely (2008)"
+  ]
+}

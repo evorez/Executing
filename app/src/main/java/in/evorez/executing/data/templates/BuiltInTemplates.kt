@@ -21,7 +21,8 @@ data class TemplateHabitItem(
     val durationMinutes: Int = 30,
     val reminderMode: ReminderMode = ReminderMode.NONE,
     val reminderTimeMinutes: Int? = null,
-    val isTopThree: Boolean = false
+    val isTopThree: Boolean = false,
+    val colorKey: String = "ACCENT"
 )
 
 @Serializable
@@ -119,12 +120,81 @@ object BuiltInTemplates {
         )
     )
 
+    val ENTREPRENEUR_PACK = StarterTemplate(
+        id = "entrepreneur",
+        name = "Entrepreneur",
+        category = "Persona Pack",
+        description = "High-leverage product building, customer outreach, cash-flow review, and strategic reading.",
+        habits = listOf(
+            TemplateHabitItem("Deep Build & Leverage Block", "Advance core product or client deliverable first", "Focus", "bolt", HabitType.DURATION, 60.0, "min", isTopThree = true, colorKey = "AMBER"),
+            TemplateHabitItem("Customer Discovery & Outreach", "Connect with prospects, users, or partners", "Growth", "target", HabitType.NUMERICAL, 3.0, "outreaches", colorKey = "CORAL"),
+            TemplateHabitItem("Metrics & Cash-Flow Check", "Review runway, sales, and top bottleneck", "Planning", "edit", HabitType.BOOLEAN, colorKey = "EMERALD"),
+            TemplateHabitItem("Strategic Book Reading", "Read foundational business or craft insights", "Learning", "book", HabitType.DURATION, 20.0, "min", colorKey = "INDIGO")
+        ),
+        timeBlocks = listOf(
+            TemplateTimeBlockItem("Founder Deep Build", "Deep Work", 8 * 60 + 30, 10 * 60)
+        ),
+        createRoutineName = "Founder Operating Loop"
+    )
+
+    val PROFESSIONAL_PACK = StarterTemplate(
+        id = "professional",
+        name = "Professional",
+        category = "Persona Pack",
+        description = "Protected priority execution, clean inbox batching, team alignment, and evening shutdown.",
+        habits = listOf(
+            TemplateHabitItem("Top Priority Deliverable First", "Finish highest-value work before reactive chat", "Work", "target", HabitType.DURATION, 45.0, "min", isTopThree = true, colorKey = "INDIGO"),
+            TemplateHabitItem("Batched Inbox & Messages", "Clear email and Slack in two calm windows", "Work", "check", HabitType.DURATION, 20.0, "min", colorKey = "SKY"),
+            TemplateHabitItem("Team Follow-Ups & Clarity", "Unblock peers and close open loops", "Communication", "edit", HabitType.BOOLEAN, colorKey = "EMERALD"),
+            TemplateHabitItem("Workday Shutdown & Prep", "Write tomorrow's top 3 and close tabs cleanly", "Planning", "moon", HabitType.BOOLEAN, colorKey = "VIOLET")
+        ),
+        timeBlocks = listOf(
+            TemplateTimeBlockItem("Priority Focus Window", "Focus", 9 * 60, 10 * 60)
+        ),
+        createRoutineName = "Pro Workday Rhythm"
+    )
+
+    val MINDFULNESS_PACK = StarterTemplate(
+        id = "mindfulness",
+        name = "Mindfulness",
+        category = "Persona Pack",
+        description = "Quiet morning stillness, screen-free movement, unhurried meals, and evening gratitude.",
+        habits = listOf(
+            TemplateHabitItem("Morning Breath & Stillness", "Sit quietly observing breath before checking feeds", "Mindfulness", "medit", HabitType.DURATION, 10.0, "min", isTopThree = true, colorKey = "EMERALD"),
+            TemplateHabitItem("Screen-Free Outdoor Walk", "Walk attentively without podcasts or alerts", "Health", "run", HabitType.DURATION, 20.0, "min", colorKey = "SKY"),
+            TemplateHabitItem("Unhurried Screen-Free Meal", "Eat slowly noticing taste and fullness cues", "Mindfulness", "water", HabitType.BOOLEAN, colorKey = "AMBER"),
+            TemplateHabitItem("Evening Gratitude & Unwind", "Journal three quiet moments from today", "Mindfulness", "journal", HabitType.BOOLEAN, colorKey = "VIOLET")
+        ),
+        createRoutineName = "Calm Presence Loop"
+    )
+
+    val SELF_IMPROVEMENT_PACK = StarterTemplate(
+        id = "self_improvement",
+        name = "Self-Improvement",
+        category = "Persona Pack",
+        description = "Deliberate craft practice, daily book reading, physical vitality, and honest evening review.",
+        habits = listOf(
+            TemplateHabitItem("Deliberate Skill Practice", "Focused reps on a core personal craft", "Mastery", "bolt", HabitType.DURATION, 30.0, "min", isTopThree = true, colorKey = "VIOLET"),
+            TemplateHabitItem("Read 20 Pages Nonfiction", "Compound mental models and practical wisdom", "Learning", "book", HabitType.NUMERICAL, 20.0, "pages", colorKey = "AMBER"),
+            TemplateHabitItem("Daily Physical Vitality", "Strength, stretch, or brisk cardio session", "Fitness", "workout", HabitType.DURATION, 25.0, "min", colorKey = "CORAL"),
+            TemplateHabitItem("Evening Integrity Journal", "Audit wins, slip-ups, and tomorrow's 1% fix", "Discipline", "journal", HabitType.BOOLEAN, colorKey = "EMERALD")
+        ),
+        timeBlocks = listOf(
+            TemplateTimeBlockItem("Evening Growth & Reading", "Growth", 20 * 60, 20 * 60 + 45)
+        ),
+        createRoutineName = "Compounding Growth Stack"
+    )
+
     val PERSONA_PACKS: List<StarterTemplate> = listOf(
         STUDENT_PACK,
         DEVELOPER_PACK,
         FITNESS_PACK,
         CREATOR_PACK,
-        MINIMALIST_PACK
+        MINIMALIST_PACK,
+        ENTREPRENEUR_PACK,
+        PROFESSIONAL_PACK,
+        MINDFULNESS_PACK,
+        SELF_IMPROVEMENT_PACK
     )
 
     val ALL: List<StarterTemplate> = listOf(
@@ -134,9 +204,9 @@ object BuiltInTemplates {
             category = "Core",
             description = "High-leverage daily anchors to build consistency and momentum without clutter.",
             habits = listOf(
-                TemplateHabitItem("Morning Sunlight & Hydration", "10 min outdoors + 500ml water", "Health", "water", HabitType.BOOLEAN),
-                TemplateHabitItem("Deep Focus Block", "Uninterrupted primary work", "Focus", "bolt", HabitType.DURATION, 60.0, "min"),
-                TemplateHabitItem("Evening Reset", "Review day and prep top 3 for tomorrow", "Planning", "moon", HabitType.BOOLEAN)
+                TemplateHabitItem("Morning Sunlight & Hydration", "10 min outdoors + 500ml water", "Health", "water", type = HabitType.BOOLEAN),
+                TemplateHabitItem("Deep Focus Block", "Uninterrupted primary work", "Focus", "bolt", type = HabitType.DURATION, targetValue = 60.0, unit = "min"),
+                TemplateHabitItem("Evening Reset", "Review day and prep top 3 for tomorrow", "Planning", "moon", type = HabitType.BOOLEAN)
             ),
             timeBlocks = listOf(
                 TemplateTimeBlockItem("Primary Deep Focus", "Deep Work", 9 * 60, 10 * 60),
@@ -148,6 +218,10 @@ object BuiltInTemplates {
         FITNESS_PACK,
         CREATOR_PACK,
         MINIMALIST_PACK,
+        ENTREPRENEUR_PACK,
+        PROFESSIONAL_PACK,
+        MINDFULNESS_PACK,
+        SELF_IMPROVEMENT_PACK,
         StarterTemplate(
             id = "personal_growth",
             name = "Personal Growth",

@@ -436,6 +436,7 @@ fun ExecutingAppShell(
                 "goals" -> navigateWidgetScreen(Routes.GOALS)
                 "ranks_rewards" -> navigateWidgetScreen(Routes.RANKS_REWARDS)
                 "streak_details" -> navigateWidgetScreen(Routes.STREAK_DETAILS)
+                "library" -> navigateWidgetScreen(Routes.LIBRARY)
             }
             is ValidatedDeepLink.Calendar -> {
                 deepLinkCalendarDateIso = parsedDeepLink.dateIso

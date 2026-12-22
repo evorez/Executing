@@ -44,14 +44,19 @@ import androidx.compose.material.icons.outlined.CenterFocusStrong
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material.icons.outlined.SelfImprovement
+import androidx.compose.material.icons.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.WaterDrop
+import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -180,6 +185,37 @@ object OnboardingV2Catalog {
         )
     )
 
+    val extendedPersonaGoals: List<OnboardingPersonaGoal> = listOf(
+        OnboardingPersonaGoal(
+            id = "entrepreneur",
+            title = "Entrepreneur",
+            icon = Icons.Outlined.RocketLaunch,
+            packId = "entrepreneur",
+            priorityId = OnboardingPriorityArea.CAREER_GROWTH.id
+        ),
+        OnboardingPersonaGoal(
+            id = "professional",
+            title = "Professional",
+            icon = Icons.Outlined.WorkOutline,
+            packId = "professional",
+            priorityId = OnboardingPriorityArea.FOCUS_PRODUCTIVITY.id
+        ),
+        OnboardingPersonaGoal(
+            id = "mindfulness",
+            title = "Mindfulness",
+            icon = Icons.Outlined.SelfImprovement,
+            packId = "mindfulness",
+            priorityId = OnboardingPriorityArea.MENTAL_CLARITY.id
+        ),
+        OnboardingPersonaGoal(
+            id = "self_improvement",
+            title = "Self-Improvement",
+            icon = Icons.Outlined.TrendingUp,
+            packId = "self_improvement",
+            priorityId = OnboardingPriorityArea.PERSONAL_DEVELOPMENT.id
+        )
+    )
+
     val demoSampleHabits: List<OnboardingDemoSampleHabit> = listOf(
         OnboardingDemoSampleHabit("demo_read", "Read for 20 minutes", "20 min · Focus", Icons.Outlined.AutoStories, true),
         OnboardingDemoSampleHabit("demo_water", "Drink water", "8 cups · Health", Icons.Outlined.WaterDrop, false),
@@ -191,7 +227,7 @@ object OnboardingV2Catalog {
         if (selectedGoalIds.isEmpty()) {
             return OnboardingEngine.recommendationsForPriorities(emptyList())
         }
-        val selectedGoals = personaGoals.filter { it.id in selectedGoalIds }
+        val selectedGoals = (personaGoals + extendedPersonaGoals).filter { it.id in selectedGoalIds }
         val packDrafts = selectedGoals.flatMap { goal ->
             OnboardingEngine.starterDraftsForPersonaPack(goal.packId)
         }
@@ -677,7 +713,9 @@ internal fun OnboardingScreen3PersonalizationV2(
     onSkipRecommendations: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val policy = ExecutingTheme.motionPolicy
+    var showMorePacks by rememberSaveable {
+        mutableStateOf(OnboardingV2Catalog.extendedPersonaGoals.any { it.id in selectedGoalIds })
+    }
 
     Column(
         modifier = Modifier
@@ -708,80 +746,39 @@ internal fun OnboardingScreen3PersonalizationV2(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OnboardingV2Catalog.personaGoals.chunked(2).forEach { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        pair.forEach { goal ->
-                            val isSelected = goal.id in selectedGoalIds
-                            val bg by animateColorAsState(
-                                targetValue = if (isSelected) colors.accentSoft else colors.surfaceElevated,
-                                animationSpec = ExecutingMotionTokens.microSpec(policy),
-                                label = "personaBg"
+                    PersonaGoalGridRow(
+                        pair = pair,
+                        selectedGoalIds = selectedGoalIds,
+                        onToggleGoal = onToggleGoal
+                    )
+                }
+
+                TextButton(
+                    onClick = { showMorePacks = !showMorePacks },
+                    modifier = Modifier.align(Alignment.Start)
+                ) {
+                    Text(
+                        text = if (showMorePacks) "Hide specialized persona packs" else "More persona packs (4)",
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.accent
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        imageVector = if (showMorePacks) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = showMorePacks) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OnboardingV2Catalog.extendedPersonaGoals.chunked(2).forEach { pair ->
+                            PersonaGoalGridRow(
+                                pair = pair,
+                                selectedGoalIds = selectedGoalIds,
+                                onToggleGoal = onToggleGoal
                             )
-                            val border by animateColorAsState(
-                                targetValue = if (isSelected) colors.accent else colors.border,
-                                animationSpec = ExecutingMotionTokens.microSpec(policy),
-                                label = "personaBorder"
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(ExecutingRadii.lg),
-                                color = bg,
-                                border = BorderStroke(if (isSelected) 1.6.dp else 1.dp, border),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 96.dp)
-                                    .clip(RoundedCornerShape(ExecutingRadii.lg))
-                                    .semantics {
-                                        selected = isSelected
-                                        contentDescription = "${goal.title} focus area"
-                                    }
-                                    .clickable(role = Role.Checkbox) { onToggleGoal(goal.id) }
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = goal.icon,
-                                            contentDescription = null,
-                                            tint = if (isSelected) colors.accent else colors.textSecondary,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                        if (isSelected) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(20.dp)
-                                                    .clip(CircleShape)
-                                                    .background(colors.accent),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = null,
-                                                    tint = colors.onAccent,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                            }
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text = goal.title,
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = colors.textPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -819,6 +816,95 @@ internal fun OnboardingScreen3PersonalizationV2(
             ) {
                 Text("Skip recommendations", color = colors.textSecondary)
             }
+        }
+    }
+}
+
+@Composable
+private fun PersonaGoalGridRow(
+    pair: List<OnboardingPersonaGoal>,
+    selectedGoalIds: Set<String>,
+    onToggleGoal: (String) -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val policy = ExecutingTheme.motionPolicy
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        pair.forEach { goal ->
+            val isSelected = goal.id in selectedGoalIds
+            val bg by animateColorAsState(
+                targetValue = if (isSelected) colors.accentSoft else colors.surfaceElevated,
+                animationSpec = ExecutingMotionTokens.microSpec(policy),
+                label = "personaBg_${goal.id}"
+            )
+            val border by animateColorAsState(
+                targetValue = if (isSelected) colors.accent else colors.border,
+                animationSpec = ExecutingMotionTokens.microSpec(policy),
+                label = "personaBorder_${goal.id}"
+            )
+            Surface(
+                shape = RoundedCornerShape(ExecutingRadii.lg),
+                color = bg,
+                border = BorderStroke(if (isSelected) 1.6.dp else 1.dp, border),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 96.dp)
+                    .clip(RoundedCornerShape(ExecutingRadii.lg))
+                    .semantics {
+                        selected = isSelected
+                        contentDescription = "${goal.title} focus area"
+                    }
+                    .clickable(role = Role.Checkbox) { onToggleGoal(goal.id) }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = goal.icon,
+                            contentDescription = null,
+                            tint = if (isSelected) colors.accent else colors.textSecondary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        if (isSelected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.accent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = colors.onAccent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = goal.title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        if (pair.size == 1) {
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }

@@ -3014,6 +3014,24 @@ private fun NeonPlanTab(
                         }
                     }
                 }
+                val neonLibraryAction = LocalPhase4Actions.current?.openLibrary
+                NeonGlassCard(
+                    cornerRadius = 16.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { neonLibraryAction?.invoke() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.Book, contentDescription = null, tint = palette.cyan)
+                        Column {
+                            Text("EXECUTING Library", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text("Books & applied learning", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
+                    }
+                }
             }
         }
     }

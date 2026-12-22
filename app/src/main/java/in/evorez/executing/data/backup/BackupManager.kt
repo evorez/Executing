@@ -95,6 +95,11 @@ data class BackupDataBody(
     val commitmentChallenges: List<CommitmentChallengeEntity> = emptyList(),
     val guidedProgramEnrollments: List<GuidedProgramEnrollmentEntity> = emptyList(),
     val rewardLedgerEntries: List<RewardLedgerEntryEntity> = emptyList(),
+    val bookReadingStates: List<`in`.evorez.executing.data.db.BookReadingStateEntity> = emptyList(),
+    val bookHighlights: List<`in`.evorez.executing.data.db.BookHighlightEntity> = emptyList(),
+    val bookBookmarks: List<`in`.evorez.executing.data.db.BookBookmarkEntity> = emptyList(),
+    val bookReadingSessions: List<`in`.evorez.executing.data.db.BookReadingSessionEntity> = emptyList(),
+    val bookAppliedActions: List<`in`.evorez.executing.data.db.BookAppliedActionEntity> = emptyList(),
     val voiceAudioAssets: Map<String, String> = emptyMap(),
     val settings: AppSettings = AppSettings()
 )
@@ -130,6 +135,9 @@ data class BackupPreview(
     val voiceAttachmentCount: Int = 0,
     val voiceAudioClipCount: Int = 0,
     val voiceAudioBytes: Long = 0L,
+    val bookReadingStateCount: Int = 0,
+    val bookHighlightCount: Int = 0,
+    val bookBookmarkCount: Int = 0,
     val isLegacyV1Migration: Boolean = false,
     val warnings: List<String> = emptyList(),
     val isEncryptedPortable: Boolean = false,
@@ -277,6 +285,11 @@ object BackupManager {
             commitmentChallenges = db.commitmentChallengeDao().getAllChallenges(),
             guidedProgramEnrollments = db.guidedProgramDao().getAllEnrollments(),
             rewardLedgerEntries = db.rewardLedgerDao().getAllEntries(),
+            bookReadingStates = db.libraryDao().getAllReadingStates(),
+            bookHighlights = db.libraryDao().getAllHighlights(),
+            bookBookmarks = db.libraryDao().getAllBookmarks(),
+            bookReadingSessions = db.libraryDao().getAllReadingSessions(),
+            bookAppliedActions = db.libraryDao().getAllAppliedActions(),
             voiceAudioAssets = voiceAssets,
             settings = prefs.getSnapshot().copy(
                 profilePhotoPath = "",
@@ -536,6 +549,22 @@ object BackupManager {
         if (hasDuplicateNonZeroIds(d.guidedProgramEnrollments.map { it.id })) {
             return BackupValidationResult.Invalid("Backup data is corrupted (duplicate guided program IDs). Existing data was left untouched.")
         }
+        if (hasDuplicateNonZeroIds(d.bookHighlights.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate book highlight IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.bookBookmarks.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate book bookmark IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.bookReadingSessions.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate reading session IDs). Existing data was left untouched.")
+        }
+        if (hasDuplicateNonZeroIds(d.bookAppliedActions.map { it.id })) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate book action IDs). Existing data was left untouched.")
+        }
+        val bookStateIds = d.bookReadingStates.map { it.bookId.trim() }
+        if (bookStateIds.any { it.isEmpty() } || bookStateIds.size != bookStateIds.distinct().size) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (invalid or duplicate book state IDs). Existing data was left untouched.")
+        }
         if (d.voiceJournalAttachments.any { !VoiceJournalStorage.isSafeRelativePath(it.relativePath) }) {
             return BackupValidationResult.Invalid("Backup data contains an unsafe voice note path. Existing data was left untouched.")
         }
@@ -558,6 +587,7 @@ object BackupManager {
             d.commitmentChallenges.any { !isValidIsoDate(it.missedDateIso) } ||
             d.guidedProgramEnrollments.any { !isValidIsoDate(it.startDateIso) } ||
             d.rewardLedgerEntries.any { !isValidIsoDate(it.dateIso) } ||
+            d.bookReadingSessions.any { !isValidIsoDate(it.dateIso) } ||
             d.focusSessions.any { !isValidIsoDate(it.dateIso) } ||
             d.timetableBatches.any { !isValidIsoDate(it.startDateIso) || (!it.endDateIso.isNullOrBlank() && !isValidIsoDate(it.endDateIso)) } ||
             d.timetableEntries.any { !isValidIsoDate(it.effectiveFromDateIso) || (!it.effectiveUntilDateIso.isNullOrBlank() && !isValidIsoDate(it.effectiveUntilDateIso)) } ||
@@ -581,7 +611,9 @@ object BackupManager {
                     (it.dailyTarget != null && !it.dailyTarget.isFinite())
             } ||
             d.trackerLogs.any { !it.value.isFinite() || it.value < 0.0 } ||
-            d.goals.any { !it.currentValue.isFinite() || (it.targetValue != null && !it.targetValue.isFinite()) }
+            d.goals.any { !it.currentValue.isFinite() || (it.targetValue != null && !it.targetValue.isFinite()) } ||
+            d.bookReadingStates.any { !it.progressPercent.isFinite() || it.progressPercent < 0f || it.totalReadingSeconds < 0L } ||
+            d.bookReadingSessions.any { it.durationSeconds < 0L }
         if (hasInvalidNumbers) {
             return BackupValidationResult.Invalid("Backup data is corrupted (invalid numeric value). Existing data was left untouched.")
         }
@@ -608,6 +640,9 @@ object BackupManager {
                 voiceAttachmentCount = d.voiceJournalAttachments.size,
                 voiceAudioClipCount = d.voiceAudioAssets.size,
                 voiceAudioBytes = estimatedVoiceAudioBytes,
+                bookReadingStateCount = d.bookReadingStates.size,
+                bookHighlightCount = d.bookHighlights.size,
+                bookBookmarkCount = d.bookBookmarks.size,
                 isLegacyV1Migration = isLegacyV1,
                 warnings = warnings
             )
@@ -710,6 +745,11 @@ object BackupManager {
                 commitmentChallenges = db.commitmentChallengeDao().getAllChallenges(),
                 guidedProgramEnrollments = db.guidedProgramDao().getAllEnrollments(),
                 rewardLedgerEntries = db.rewardLedgerDao().getAllEntries(),
+                bookReadingStates = db.libraryDao().getAllReadingStates(),
+                bookHighlights = db.libraryDao().getAllHighlights(),
+                bookBookmarks = db.libraryDao().getAllBookmarks(),
+                bookReadingSessions = db.libraryDao().getAllReadingSessions(),
+                bookAppliedActions = db.libraryDao().getAllAppliedActions(),
                 settings = existingSettings
             )
             val sanitizedSettings = sanitizeRestoredSettings(
@@ -938,6 +978,11 @@ object BackupManager {
                 validCommitments.forEach { db.commitmentChallengeDao().upsert(it) }
                 body.guidedProgramEnrollments.forEach { db.guidedProgramDao().upsert(it) }
                 body.rewardLedgerEntries.forEach { db.rewardLedgerDao().upsert(it) }
+                if (body.bookReadingStates.isNotEmpty()) db.libraryDao().insertAllReadingStates(body.bookReadingStates)
+                if (body.bookHighlights.isNotEmpty()) db.libraryDao().insertAllHighlights(body.bookHighlights)
+                if (body.bookBookmarks.isNotEmpty()) db.libraryDao().insertAllBookmarks(body.bookBookmarks)
+                if (body.bookReadingSessions.isNotEmpty()) db.libraryDao().insertAllReadingSessions(body.bookReadingSessions)
+                if (body.bookAppliedActions.isNotEmpty()) db.libraryDao().insertAllAppliedActions(body.bookAppliedActions)
             }
             val finalSanitizedSettings = sanitizedSettings.copy(
                 skippedTaskKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.sanitize(
@@ -1080,6 +1125,8 @@ object BackupManager {
             streakFreezeTokens = body.settings.streakFreezeTokens.coerceIn(0, body.settings.streakFreezeMaxTokens.coerceIn(1, 10)),
             lastCloudSyncAtMillis = 0L,
             lastLocalBackupAtMillis = existingSettings.lastLocalBackupAtMillis
+        ).withReaderPreferences(body.settings.toReaderPreferencesState()).copy(
+            readerBrightnessOverride = -1f
         )
     }
 
@@ -1165,6 +1212,11 @@ object BackupManager {
             snapshot.commitmentChallenges.forEach { db.commitmentChallengeDao().upsert(it) }
             snapshot.guidedProgramEnrollments.forEach { db.guidedProgramDao().upsert(it) }
             snapshot.rewardLedgerEntries.forEach { db.rewardLedgerDao().upsert(it) }
+            if (snapshot.bookReadingStates.isNotEmpty()) db.libraryDao().insertAllReadingStates(snapshot.bookReadingStates)
+            if (snapshot.bookHighlights.isNotEmpty()) db.libraryDao().insertAllHighlights(snapshot.bookHighlights)
+            if (snapshot.bookBookmarks.isNotEmpty()) db.libraryDao().insertAllBookmarks(snapshot.bookBookmarks)
+            if (snapshot.bookReadingSessions.isNotEmpty()) db.libraryDao().insertAllReadingSessions(snapshot.bookReadingSessions)
+            if (snapshot.bookAppliedActions.isNotEmpty()) db.libraryDao().insertAllAppliedActions(snapshot.bookAppliedActions)
         }
     }
 
@@ -1203,6 +1255,10 @@ object BackupManager {
         var nextVoiceId = (body.voiceJournalAttachments.maxOfOrNull { it.id } ?: 0L) + 1L
         var nextCommitmentId = (body.commitmentChallenges.maxOfOrNull { it.id } ?: 0L) + 1L
         var nextProgramId = (body.guidedProgramEnrollments.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextHighlightId = (body.bookHighlights.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextBookmarkId = (body.bookBookmarks.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextSessionId = (body.bookReadingSessions.maxOfOrNull { it.id } ?: 0L) + 1L
+        var nextAppliedId = (body.bookAppliedActions.maxOfOrNull { it.id } ?: 0L) + 1L
 
         val goals = if (body.goals.any { it.id == 0L }) {
             body.goals.map { if (it.id == 0L) it.copy(id = nextGoalId++) else it }
@@ -1231,6 +1287,18 @@ object BackupManager {
         val programs = if (body.guidedProgramEnrollments.any { it.id == 0L }) {
             body.guidedProgramEnrollments.map { if (it.id == 0L) it.copy(id = nextProgramId++) else it }
         } else body.guidedProgramEnrollments
+        val bookHighlights = if (body.bookHighlights.any { it.id == 0L }) {
+            body.bookHighlights.map { if (it.id == 0L) it.copy(id = nextHighlightId++) else it }
+        } else body.bookHighlights
+        val bookBookmarks = if (body.bookBookmarks.any { it.id == 0L }) {
+            body.bookBookmarks.map { if (it.id == 0L) it.copy(id = nextBookmarkId++) else it }
+        } else body.bookBookmarks
+        val bookReadingSessions = if (body.bookReadingSessions.any { it.id == 0L }) {
+            body.bookReadingSessions.map { if (it.id == 0L) it.copy(id = nextSessionId++) else it }
+        } else body.bookReadingSessions
+        val bookAppliedActions = if (body.bookAppliedActions.any { it.id == 0L }) {
+            body.bookAppliedActions.map { if (it.id == 0L) it.copy(id = nextAppliedId++) else it }
+        } else body.bookAppliedActions
 
         return body.copy(
             goals = goals,
@@ -1241,7 +1309,11 @@ object BackupManager {
             inboxItems = inboxItems,
             voiceJournalAttachments = voiceAttachments,
             commitmentChallenges = commitments,
-            guidedProgramEnrollments = programs
+            guidedProgramEnrollments = programs,
+            bookHighlights = bookHighlights,
+            bookBookmarks = bookBookmarks,
+            bookReadingSessions = bookReadingSessions,
+            bookAppliedActions = bookAppliedActions
         )
     }
 

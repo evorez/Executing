@@ -1,0 +1,400 @@
+{
+  "id": "atomic_habits",
+  "contentVersion": 2,
+  "title": "Atomic Habits",
+  "subtitle": "Small Changes, System Design & Identity",
+  "author": "James Clear",
+  "category": "DISCIPLINE_AND_HABITS",
+  "publicationYear": "2018",
+  "overview": "An operational architecture for behavior change demonstrating how tiny daily adjustments compound into durable transformation when you redesign cues, cravings, friction, immediate feedback, and self-identity rather than relying on willpower.",
+  "learningOutcomes": [
+    "Replace outcome-only goal chasing with repeatable daily systems that keep working after milestones pass.",
+    "Architect physical and digital spaces so helpful cues remain obvious and distracting triggers stay out of sight.",
+    "Lower activation energy with the Two-Minute Rule and habit stacking onto established daily anchors.",
+    "Shape lasting consistency through identity-based habits where every repetition serves as evidence for who you are becoming.",
+    "Protect streaks against all-or-nothing collapse using visible tracking and the Never Miss Twice recovery boundary.",
+    "Calibrate long-term engagement using the Goldilocks Rule so effort stays challenging without triggering burnout."
+  ],
+  "coverSpec": {
+    "motifKey": "ATOMIC_ORBITS",
+    "primaryHex": 4279902770,
+    "secondaryHex": 4280825165,
+    "accentHex": 4293241148,
+    "inkHex": 4294505708,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": true,
+  "provenanceSummary": "Original independent educational synthesis on James Clear's Atomic Habits (Avery, 2018); zero copyrighted prose or artwork reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in October 2018 by Avery (Penguin Random House), Atomic Habits investigates why sweeping resolutions routinely collapse by February while tiny, near-effortless adjustments reshape trajectories over months and years. Rather than treating self-discipline as an innate moral virtue, James Clear frames behavior change as a practical engineering problem governed by cues, environment, friction, and feedback loops.",
+        "The book is designed for students, professionals, builders, and anyone tired of swinging between brief bursts of intense motivation and quiet resignation. Its structure moves from the philosophy of compounding and identity to four concrete behavioral laws and their inversions for breaking unwanted routines."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "James Clear is an American writer, speaker, and entrepreneur who studied biomechanics before spending years synthesizing behavioral psychology, cognitive neuroscience, and performance coaching through his widely read newsletter and essays.",
+        "Rather than claiming to invent laboratory psychology from scratch, Clear acts as a rigorous translator—distilling academic findings on implementation intentions, choice architecture, and conditioning into plain, repeatable daily protocols."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why winners and strugglers frequently share identical goals while diverging completely in their underlying daily systems.",
+        "How the Plateau of Latent Potential hides early progress before compounding crosses a visible threshold.",
+        "How identity sits deeper than outcomes and processes—turning each completed repetition into a vote for self-trust.",
+        "How to apply the Four Laws of Behavior Change (Obvious, Attractive, Easy, Satisfying) and invert them to dismantle bad habits.",
+        "How habit stacking, temptation bundling, friction audits, and the Never Miss Twice rule sustain consistency across busy weeks."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Most people approach self-improvement backward: they declare an ambitious outcome—losing twenty pounds, writing a book, doubling savings—and expect bursts of motivation to carry them through months of unchanged surroundings. Clear's foundational premise is that goals merely set a temporary direction, whereas systems govern whether actual progress occurs day after day. Two athletes or teams often desire the same trophy; what separates them is the quiet reliability of their preparation, feedback, and recovery processes. Worse still, outcome-only goals create a yo-yo cycle: once a finish line is crossed, temporary effort vanishes and old defaults return.",
+        "Equally consequential is Clear's illustration of nonlinear progress through the Plateau of Latent Potential. Imagine an ice cube sitting in a room heated slowly from twenty-five to thirty-one degrees: visually, nothing happens, leading an impatient observer to conclude the heat is wasted. Yet at thirty-two degrees, the entire cube begins to melt. Daily habits behave similarly. Early weeks of reading ten pages, practicing a language, or saving modest sums look inconsequential on any single afternoon, tempting people to quit right before cumulative repetitions cross a visible breakthrough threshold.",
+        "Beneath both systems and patience lies Clear's three-layer model of behavior change: outcomes (what you get), processes (what you do), and identity (what you believe about yourself). Trying to alter habits while clinging to an opposing self-story generates constant friction—like refusing a cigarette by saying you are trying to quit rather than stating you are not a smoker. Clear proposes reversing the direction: decide the kind of person you want to become, then prove it with tiny, indisputable wins. Each repetition casts a vote for that new identity, gradually replacing fragile willpower with natural congruence."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "To make behavior design actionable, Clear maps the four-stage neurological habit loop—cue, craving, response, and reward—onto his Four Laws. A cue notices an opportunity; a craving anticipates a shift in internal state; a response performs the action; and a reward satisfies the urge while teaching the brain which loops to automate in the future. If any stage is weak, a good habit stalls; if you want to dismantle an unwanted loop, simply invert the corresponding law.",
+        "Under the First Law, Make It Obvious, Clear targets unconscious autopilot. Before changing behavior, you must see it clearly via a Habit Scorecard—listing ordinary morning or evening actions and marking whether they help, hinder, or stay neutral. Next, replace vague wishes with explicit implementation intentions specifying exact time and location, or attach a new behavior onto a reliable existing anchor through habit stacking. Above all, redesign physical space: people rarely act from pure preference; they reach for whatever cue occupies their immediate line of sight. Leaving a guitar centered in a living room or staging a water bottle by your keyboard shifts choices silently.",
+        "Under the Second Law, Make It Attractive, motivation rises with dopamine anticipation rather than mere completion. Temptation bundling pairs an enjoyable low-guilt activity—such as a favorite podcast or warm drink—strictly with a high-friction obligation. Joining a social group where your desired habit is already ordinary also turns discipline from lonely resistance into effortless belonging, because humans imitate the norms of close peers, respected circles, and wider culture. Shifting internal framing from 'I have to' toward 'I get to' further lowers emotional resistance."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Under the Third Law, Make It Easy, Clear confronts over-ambition and motion disguised as action. Endless planning and tool-shopping feel productive while avoiding risk; mastery belongs strictly to repetition. Because human effort obeys the Law of Least Effort, cutting setup friction by seconds sharply raises follow-through. The Two-Minute Rule scales any intimidating project down to its opening ritual—lacing shoes, opening one document, reading one page—so showing up becomes nearly automatic before intensity expands. Commitment devices such as deleting saved payment cards or using outlet timers lock in smarter defaults ahead of temptation.",
+        "To break unwanted patterns cleanly, Clear inverts each of the Four Laws systematically. Make It Invisible removes trigger cues—storing snacks inside opaque back shelves, deleting social apps off phones, or working at a separate clean browser profile. Make It Unattractive reframes the hidden downsides of indulgence—highlighting wasted hours, sluggish mornings, or damaged trust—until craving cools. Make It Difficult increases setup steps—leaving televisions unplugged or using website blockers—so impulse loses to laziness. Make It Unsatisfying attaches immediate social or financial friction via an accountability contract so breaking a promise hurts right away rather than years later.",
+        "Finally, the Fourth Law, Make It Satisfying, resolves the mismatch between modern instant temptations and slow long-term rewards. Visual habit trackers and immediate modest celebrations close that feedback gap, while the Never Miss Twice boundary stops an unavoidable interruption from cascading into total abandonment. At advanced stages, the Goldilocks Rule keeps engagement sharp by calibrating tasks right at the edge of current capability, while periodic reflection and review prevent automated habits from hardening into blind complacency or outdated routines.",
+        "Clear also distinguishes carefully between motion and action—a trap that quietly derails ambitious learners. Motion feels productive: outlining reading lists, researching gym routines, or tweaking productivity apps without generating measurable output or risk of failure. Action delivers the actual behavior—writing the first page, completing the set, or logging the difficult conversation. By shrinking initial effort via the Two-Minute Rule and reducing setup friction, Clear turns stalled planning directly into repeatable action."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In the later chapters of Atomic Habits, Clear shifts focus from launching a single behavior to keeping it resilient across messy real-world schedules. One pivotal safeguard is habit tracking paired with the Never Miss Twice rule. Visual streaks create immediate gratification on days when biological progress remains invisible, yet brittle perfectionism often turns one missed workout or skipped writing block into total abandonment. By distinguishing between a single mistake and a new downward spiral, the practitioner recovers rapidly even in a diminished five-minute version.",
+        "Clear also addresses accountability and social norms as silent accelerators of consistency. Humans evolved to belong to tribes, meaning we naturally imitate the habits of three groups: the close, the many, and the powerful. Joining a community where your desired discipline is already considered ordinary removes the psychological friction of feeling eccentric. Pairing positive identity habits with an accountability partner or clear commitment contract raises the immediate social cost of drifting back toward old defaults.",
+        "To preserve long-term momentum without stagnation, Clear introduces the Goldilocks Rule: human motivation peaks when tasks sit roughly four percent beyond current capability—hard enough to feel engaging, yet achievable enough to avoid paralysis. Once a routine turns automatic, however, autopilot can freeze skill at an average plateau. Clear recommends scheduled reflection and deliberate review cycles—such as an annual integrity report and mid-year habit audit—so automaticity serves continuous mastery rather than complacent mediocrity."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "A crucial nuance in Clear's closing synthesis is the double-edged nature of identity. While framing yourself as a reader, runner, or builder anchors early consistency, clinging too rigidly to any single label can become brittle when seasons, health, or career roles change. Clear encourages defining identity through transferable values—being someone who shows up consistently or respects deep craft—so life transitions reshape your routines without shattering your self-concept.",
+        "Read critically, Atomic Habits thrives best on individual controllable behaviors—sleep cues, study sessions, exercise, creative output—while structural factors like shift schedules, caregiving burdens, and financial constraints still demand systemic solutions. Clear acknowledges that willpower and micro-habits cannot erase genuine macro obstacles, yet designing friction around personal choices reliably claims whatever margin of agency remains available each day.",
+        "Ultimately, Atomic Habits endures because it replaces dramatic, exhausting bursts of willpower with calm behavioral architecture. Rather than waiting for rare inspiration, you engineer obvious visual cues, attractive pairings, two-minute entry ramps, and immediate small satisfactions. Over months and years, those modest deposits cease feeling like chores and quietly solidify into character, proving that extraordinary trajectories are frequently built from unremarkable routines repeated faithfully."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Systems Over Goals: Goals define a destination and momentarily boost enthusiasm, yet systems create continuous improvement, reduce post-achievement letdown, and determine whether you enjoy the daily craft enough to persist.",
+        "Identity-Based Habits: True behavior change is identity change. Rather than relying on external rewards alone, every small completed action functions as empirical evidence to your own mind that you are the kind of person who keeps commitments.",
+        "The Four Laws & Their Inversions: To build a habit, make it Obvious, Attractive, Easy, and Satisfying. To break a bad habit, make it Invisible, Unattractive, Difficult, and Unsatisfying—adding real friction or an accountability partner.",
+        "Implementation Intentions & Habit Stacking: Vague resolutions fail under evening fatigue. Pairing a new behavior with a specific clock time, physical location, or an existing automated habit removes real-time negotiation.",
+        "Choice Architecture & Friction Design: Environment quietly acts as an invisible hand. Placing a book on a pillow, staging workout clothes by the bed, or leaving a phone charger outside the bedroom alters defaults without constant self-debate.",
+        "The Two-Minute Rule: A new habit should not initially feel like a marathon. Standardize the opening ritual before optimizing duration or intensity, because a habit must be established before it can be expanded.",
+        "Never Miss Twice & Tracking: Tracking turns progress visible and immediately rewarding, while the Never Miss Twice rule separates resilient builders from fragile perfectionists when travel, illness, or emergencies interrupt a streak.",
+        "The Goldilocks Rule & Periodic Review: Motivation peaks when a challenge sits just beyond current comfort—manageable yet demanding enough to prevent boredom—paired with regular review so automated habits stay aligned with evolving goals."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Environment Shapes Defaults More Reliably Than Character: People frequently blame themselves for lacking grit while living inside spaces engineered by default—or by advertisers—to reward distraction. Rearranging rooms and screens changes what requires effort versus what happens automatically.",
+        "Immediate Feedback Bridges Time Horizons: Beneficial habits carry present cost and delayed payoff, whereas destructive habits offer instant relief and delayed debt. Designing clean, honest short-term wins keeps rational long-term goals alive inside an impatient brain.",
+        "Repetition Outperforms Perfection: Frequency builds neural fluency faster than occasional heroic marathons. Showing up imperfectly on an exhausted weekday preserves identity momentum far better than waiting for ideal conditions.",
+        "Mastery Demands Tolerating Boredom: Once novelty fades, the difference between amateurs and professionals is willingness to execute fundamental routines on ordinary, uninspiring Tuesdays without inventing constant distractions."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Students & Exam Preparation: Place tomorrow's open notebook and practice problems on a clear desk before sleeping, log out of entertainment tabs on a dedicated study profile, and stack a strict two-minute recall review directly after morning tea.",
+        "Software Engineers & Knowledge Workers: Anchor a brief code-review or test-writing ritual to opening the editor, keep communication apps closed during the first focused block, and conclude workdays with a clear two-minute desk reset so the next morning starts without search friction.",
+        "Health & Energy Routines: Stage walking shoes beside the doorway, keep a filled water bottle within arm's reach, and pair favorite audiobooks strictly with stretches or evening walks rather than sofa scrolling.",
+        "Personal Finance & Admin: Automate scheduled savings transfers immediately after payday so prudence requires zero monthly willpower, while deleting saved payment cards from impulse-shopping sites to introduce deliberate checkout friction."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Confusing Motion With Action: Spending hours comparing apps, buying equipment, or crafting elaborate schedules creates an illusion of progress without generating a single real repetition.",
+        "Over-Scoping Day One: Demanding sixty uninterrupted minutes on a brand-new routine guarantees collapse as soon as work pressure or family duties spike.",
+        "Stopping at Two Minutes Forever: Shrinking a habit to two minutes is an entry gateway, not a permanent ceiling; once showing up feels effortless, gradually layer real volume.",
+        "All-or-Nothing Perfectionism: Treating one missed day as total failure triggers guilt-driven abandonment rather than calmly executing a smaller minimum floor the very next day."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Clear synthesizes well-established behavioral tools—implementation intentions, stimulus control, and choice architecture—into an exceptionally practical playbook. Readers should recognize, however, that the famous '1% better every day' math (reaching roughly 37x in a year) is a vivid pedagogical metaphor rather than an empirical law of physiology or learning, which naturally plateau and fluctuate.",
+        "Similarly, while Clear cites average habit-automation timelines around 66 days, the underlying study by Phillippa Lally and colleagues observed a wide span from 18 to 254 days depending on task complexity and individual context. Later behavioral-science discussions have also noted mixed replication strength for certain peripheral studies (such as classic delayed-gratification interpretations) and real-world nuances around organizational stories like British Cycling.",
+        "Finally, individual environmental tweaking assumes meaningful personal autonomy. Chronic sleep deprivation, multi-job shift schedules, caregiving strain, clinical depression, or genuine addiction impose structural and medical constraints that micro-habits alone cannot resolve. Atomic Habits works best as supportive daily scaffolding alongside rest, community, and professional care where needed."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Morning Habit Scorecard: Tomorrow morning, record your first ten automatic actions in order and mark each (+), (=), or (-) based on whether it moves you toward your chosen identity.",
+        "Exercise 2 — Two-Step Friction Swap: Pick one helpful habit and remove two setup steps tonight; pick one time-wasting distraction and add three physical or login barriers.",
+        "Exercise 3 — Minimum Viable Floor: Write a strict two-minute version of your primary habit that remains non-negotiable even during travel, heavy deadlines, or low energy."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Observe: Audit your ordinary morning and evening triggers on paper without attempting immediate overhaul.",
+        "Day 2 — Stage One Cue: Place the physical tool for one priority habit directly along your morning path.",
+        "Day 3 — Raise Friction: Place your phone across the room during your first focused block and log out of one distracting feed.",
+        "Day 4 — Two-Minute Entry: Execute your target habit in a calm two-minute entry form to lock in showing up.",
+        "Day 5 — Stack It: Link your two-minute habit immediately after a rock-solid existing routine such as morning water or coffee.",
+        "Day 6 — Track & Notice: Record your completion visually and write two sentences on which cue made starting effortless.",
+        "Day 7 — Recovery Boundary: Review the week, slightly expand duration if steady, and lock in your Never Miss Twice fallback."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Convert Clear's core mechanics directly into Executing: build a 2-minute identity habit, schedule a tonight desk-prep task, launch a distraction-free Focus block, and log a brief identity reflection."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which room or home-screen layout in your daily life currently makes your least helpful default the easiest option?",
+        "If an outside observer watched only your actions over the past seven days without hearing your goals, what identity would they conclude you are practicing?",
+        "What does a calm, realistic minimum floor for your top habit look like on your hardest weekday?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "You fall to the reliability of your daily systems rather than rising to the height of isolated goals.",
+        "Every tiny repetition casts a vote for an enduring identity—establish attendance before chasing intensity.",
+        "Redesign cues and friction so good choices require minimal willpower and distractions demand deliberate effort.",
+        "Use visual tracking for immediate satisfaction and protect consistency with Never Miss Twice."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Atomic Habits — James Clear (Avery / Penguin Random House, 2018)",
+        "Tiny Habits — BJ Fogg (Houghton Mifflin Harcourt, 2019)",
+        "The Power of Habit — Charles Duhigg (Random House, 2012)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "ah_ex1",
+      "title": "2-Step Friction Swap",
+      "instructions": "Remove two setup steps from one priority habit tonight and add three friction steps to your top phone distraction.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "ah_ex2",
+      "title": "Morning Cue Scorecard",
+      "instructions": "List your first ten automatic morning actions and mark each +, =, or - to identify reliable stacking anchors.",
+      "durationMinutes": 8
+    },
+    {
+      "id": "ah_ex3",
+      "title": "Busy-Day Floor Definition",
+      "instructions": "Write a strict 2-minute version of your flagship habit doable even during travel or exhausting days.",
+      "durationMinutes": 5
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Observe",
+      "title": "Audit Daily Cues",
+      "action": "Write down your automatic morning and evening loops without judgment.",
+      "suggestedHabitTitle": "Evening Cue Audit",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Simplify",
+      "title": "Make One Cue Obvious",
+      "action": "Stage tomorrow's primary study or workout tool in plain sight tonight.",
+      "suggestedHabitTitle": "Prep Next-Day Workspace",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Prepare",
+      "title": "Raise Distraction Friction",
+      "action": "Move your phone across the room during your first work block.",
+      "suggestedHabitTitle": "Phone-Free First Block",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Practice",
+      "title": "Two-Minute Entry",
+      "action": "Start your chosen habit within 2 minutes of its anchor cue.",
+      "suggestedHabitTitle": "Two-Minute Start Ritual",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Repeat",
+      "title": "Habit Stack Anchor",
+      "action": "Link your new action immediately after a solid existing routine.",
+      "suggestedHabitTitle": "Stacked Core Habit",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Reflect",
+      "title": "Note What Reduced Resistance",
+      "action": "Journal two sentences on which environmental change helped most.",
+      "suggestedHabitTitle": "Habit Friction Reflection",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Review",
+      "title": "Lock Your Never-Miss-Twice Rule",
+      "action": "Review the week and confirm a sustainable minimum floor.",
+      "suggestedHabitTitle": "Weekly Habit System Review",
+      "suggestedMinutes": 15
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "ah_two_min_entry",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Shrink any intimidating habit down to a 2-minute starting ritual.",
+      "actionType": "HABIT",
+      "suggestedName": "Two-Minute Deep Start",
+      "category": "Discipline",
+      "emoji": "⚡",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Daily"
+    },
+    {
+      "lessonKey": "ah_prep_desk",
+      "sectionId": "s07_application",
+      "lessonSummary": "Prepare tomorrow's workspace before sleeping to remove morning friction.",
+      "actionType": "TASK",
+      "suggestedName": "Reset desk & stage tomorrow's materials",
+      "category": "Planning",
+      "emoji": "📚",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Tonight"
+    },
+    {
+      "lessonKey": "ah_friction_free_focus",
+      "sectionId": "s06_themes",
+      "lessonSummary": "Run a cue-protected focus block with phone placed out of reach.",
+      "actionType": "FOCUS",
+      "suggestedName": "Phone-Free Focus Block",
+      "category": "Focus",
+      "emoji": "🎯",
+      "targetValue": 25.0,
+      "unit": "min",
+      "suggestedMinutes": 25,
+      "scheduleHint": "Work session"
+    },
+    {
+      "lessonKey": "ah_identity_journal",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Reflect on what daily actions are reinforcing your desired identity.",
+      "actionType": "JOURNAL",
+      "suggestedName": "Identity Evidence Reflection",
+      "category": "Journal",
+      "emoji": "✍️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which environment cue currently triggers your most common distraction?",
+    "Which tiny repetition could you perform every single day without negotiating?",
+    "What identity are your last seven days quietly casting votes for?"
+  ],
+  "takeaways": [
+    "Systems outperform isolated goal setting when motivation fluctuates.",
+    "Design cues and friction so good choices require the fewest steps.",
+    "Every tiny repetition is a vote for an enduring identity.",
+    "Protect consistency with visual tracking and Never Miss Twice."
+  ],
+  "furtherReading": [
+    "Atomic Habits — James Clear (2018)",
+    "Tiny Habits — BJ Fogg (2019)",
+    "The Power of Habit — Charles Duhigg (2012)"
+  ]
+}

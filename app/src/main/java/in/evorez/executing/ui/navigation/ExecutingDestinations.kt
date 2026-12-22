@@ -37,6 +37,20 @@ object Routes {
     const val WIDGET_INSIGHTS = "widget_insights"
     const val WIDGET_TASKS = "widget_tasks"
 
+    const val LIBRARY = "library"
+    const val LIBRARY_BOOK_DETAIL = "library_book/{bookId}"
+    fun libraryBookDetail(bookId: String) = "library_book/$bookId"
+    const val LIBRARY_READER = "library_reader/{bookId}?section={sectionId}&para={para}&offset={offset}"
+    fun libraryReader(
+        bookId: String,
+        sectionId: String? = null,
+        para: Int = 0,
+        offset: Int = 0
+    ): String {
+        val sec = sectionId?.trim().orEmpty()
+        return "library_reader/$bookId?section=$sec&para=${para.coerceAtLeast(0)}&offset=${offset.coerceAtLeast(0)}"
+    }
+
     const val SETTINGS = "settings"
     const val RANKS_REWARDS = "ranks_rewards"
     const val STREAK_DETAILS = "streak_details"
@@ -79,7 +93,8 @@ object DeepLinkValidator {
         "daily_debrief",
         "goals",
         "ranks_rewards",
-        "streak_details"
+        "streak_details",
+        "library"
     )
 
     fun sanitizeCalendarDateIso(rawDate: String?): String? {

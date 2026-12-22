@@ -1,0 +1,392 @@
+{
+  "id": "eat_that_frog",
+  "contentVersion": 2,
+  "title": "Eat That Frog!",
+  "subtitle": "Prioritization & Anti-Procrastination Tactics",
+  "author": "Brian Tracy",
+  "category": "PRODUCTIVITY_AND_FOCUS",
+  "publicationYear": "2001",
+  "overview": "Brian Tracy's punchy tactical manual of 21 anti-procrastination principles built on tackling your hardest, highest-impact task ('frog') first thing each morning using written plans, 80/20 leverage, ABCDE ranking, and single-handling.",
+  "learningOutcomes": [
+    "Identify your single highest-impact daily 'frog' rather than clearing easy busywork first.",
+    "Separate vital 20% tasks from trivial 80% chores using Pareto prioritization and the ABCDE Method.",
+    "Practice Creative Procrastination—deliberately delaying low-consequence items so high-value work gets done.",
+    "Break intimidating projects into immediately startable bites using Slice-and-Dice and Swiss-Cheese tactics.",
+    "Protect single-handling concentration and treat digital tools as a calm servant rather than an interrupting master."
+  ],
+  "coverSpec": {
+    "motifKey": "FROG_ASCENT_STEP",
+    "primaryHex": 4279450153,
+    "secondaryHex": 4280244031,
+    "accentHex": 4288931381,
+    "inkHex": 4294114293,
+    "titleStyleKey": "SANS"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Brian Tracy's Eat That Frog! (Berrett-Koehler, 2001 / 3rd ed. 2017); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "First published in 2001 by Berrett-Koehler Publishers and updated across multiple expanded editions (including 2017 and 2025), Eat That Frog! distills Brian Tracy's time-management workshops into twenty-one brisk, immediately usable chapters.",
+        "Built around a classic piece of folk wisdom—if you eat a live frog first thing in the morning, nothing worse will happen to you all day—the book focuses squarely on overcoming avoidance and executing what matters most."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Brian Tracy is a longtime productivity speaker, author, and executive trainer who built Brian Tracy International after decades studying goal setting, sales performance, and practical time management.",
+        "His style favors crisp checklists, action verbs, and immediate workplace tactics over abstract theory."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why 'Decision, Discipline, and Determination' convert clarity into morning execution.",
+        "How writing tomorrow's plan the evening before unlocks smoother morning starts.",
+        "How the ABCDE Method and 80/20 Rule protect your prime energy from low-leverage errands.",
+        "How Creative Procrastination makes saying 'later' to trivial requests a deliberate strength.",
+        "How slicing big projects, resolving bottlenecks, and single-handling eliminate start resistance."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Tracy opens with an unvarnished premise: there will never be enough hours for everything on your to-do list, so productivity is never about doing everything—it is about choosing the right thing to leave undone while finishing the vital few. Your 'frog' is your largest, most consequential task—and usually the exact one you are most tempted to procrastinate on while tidying your inbox or reorganizing files. Completing that frog early generates immediate momentum, calm confidence, and energy for the rest of the morning. If two frogs sit on your plate, Tracy insists on eating the uglier one first.",
+        "To make prioritization concrete, Tracy anchors execution on three habits: Decision (making a sharp choice about what matters), Discipline (repeating it until routine), and Determination (persisting until finished). Principle 1, Set the Table, insists on written clarity: vague wishes invite hesitation, whereas writing exact goals, sub-steps, and deadlines on paper focuses effort immediately. Principle 2, Plan Every Day in Advance, recommends drafting tomorrow's list the night before so your subconscious works on the opening problem overnight and mornings begin straight in motion.",
+        "Several central chapters sharpen how items are ranked. Applying the 80/20 Pareto Rule reminds readers that roughly one or two activities out of ten produce almost all real value—yet chronic procrastinators instinctively clear the easy eight trivial checkmarks first for an illusion of productivity. Tracy reinforces this via the ABCDE Method: 'A' items carry serious positive or negative consequences (ordered A-1, A-2); 'B' items carry mild consequences and must never be touched while an 'A' waits; 'C' items carry zero real consequences (like casual gossip or minor errands); 'D' items should be delegated; and 'E' items eliminated completely.",
+        "Looking ahead multiplies clarity further. Principle 6, Consider the Consequences, asks what actions will shape your career or health in five years, elevating deep study and core builds over noisy short-term trivia. Paired with Creative Procrastination—recognizing that since you must postpone something anyway, you should deliberately postpone low-consequence C tasks—readers stop trying to please every stray demand."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Chapters on Key Result Areas (the core handful of responsibilities you were actually hired or committed to deliver) and the Law of Three (the three tasks accounting for roughly ninety percent of your contribution) force ruthless alignment. Once those three priorities are clear, upgrading your weakest key skill and identifying the single bottleneck constraining the entire workflow produce outsized gains compared with polishing already strong areas.",
+        "To overcome inertia on large, intimidating jobs, Tracy pairs thorough advance preparation—staging every document, reference, and tool before sitting down—with three start-breaking tactics: take unfamiliar projects 'one oil barrel at a time' across a desert (focusing only on the next visible step), Slice and Dice massive assignments into small sequential sub-tasks, and punch quick 'Swiss-cheese' holes by working just five or ten minutes on an avoided backlog.",
+        "Tracy also emphasizes cultivating proactive self-pressure and optimistic self-talk rather than waiting passively for an external boss to force urgency. Treating yourself as the primary driver of your own standards—setting personal imaginary early deadlines before travel or weekends, and consciously choosing constructive interpretation after setbacks—maintains forward momentum even when nobody is tracking your hours.",
+        "Later chapters shift toward execution speed and focus protection. Creating large uninterrupted chunks of calendar time—blocking 60–90 minute mornings free of meetings—gives deep frogs room to finish. Cultivating a brisk sense of urgency builds flow and momentum rather than waiting for deadlines to panic you, while Single-Handling keeps you locked onto your A-1 task until meaningful completion instead of stopping halfway to check messages.",
+        "Underlying Tracy's entire method is the Law of Forced Efficiency: there is never enough time to finish every item on an expanding list, yet there is always enough time to complete the single most consequential item. Accepting that reality frees conscientious workers from guilt over ignored low-value errands. By pairing the 80/20 rule with strict morning deadlines, ordinary days yield outsized career progress without constant burnout."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "A subtle psychological lever running throughout Tracy's manual is managing energy states alongside clock hours. Tackling an A-1 task requires not only priority ranking, but matching your freshest biological peak with calm preparation, adequate sleep, and hydration—because mental fatigue dramatically magnifies procrastination on complex decisions. Preparing a clean desk before leaving work protects that fresh morning surge from wasting twenty minutes hunting files or remembering yesterday's next step.",
+        "Tracy also stresses continuous learning inside your core craft—reading, listening during commutes, and seeking expert feedback—noting that saving even a couple of hours a day through sharper skill compounds massively across a career. Every minute invested in mastering fundamentals shrinks future effort on recurring frogs.",
+        "In updated editions, Tracy adds explicit warnings on modern technology: treat digital tools calmly as a disciplined servant by silencing pings, batching emails, and setting device-free morning windows rather than letting notifications dictate your emotional state. Taken together, the twenty-one principles form a straightforward daily loop: write tomorrow tonight, rank ruthlessly by consequence, clear your workspace, and take an immediate bite of A-1 before distraction wakes up.",
+        "Tracy pairs prioritization with deliberate preparation and environment clearing before the workday even opens. Leaving next morning's priority undecided invites decision fatigue at breakfast, pushing people toward easy reactive chores like scanning news or clearing trivial messages. Writing tomorrow's ordered list the evening prior, clearing physical clutter from the desk, and assembling required materials beforehand allows immediate execution on the highest-impact frog within minutes of starting."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Beyond identifying your single most impactful morning task, Brian Tracy builds a crisp operational toolkit for overcoming chronic hesitation and fragmented days. Using the ABCDE method, tasks are forced into clear priority tiers before execution begins: A items carry major consequences, B items mild consequences, C items pleasant trivialities, D items belong delegated, and E items get eliminated altogether. Without explicit ranking, comfortable C tasks masquerade as urgent work and silently crowd out transformative A priorities.",
+        "Tracy also champions creative procrastination and single-handling. Since human hours are permanently finite, procrastination is inevitable; the decisive shift lies in deliberately procrastinating on low-value busywork rather than core creative deliverables. Once you begin your highest-leverage frog, single-handling demands staying with that task continuously until it is finished—eliminating tab-switching, side-errands, and multi-tasking restarts that silently inflate completion time by several multiples.",
+        "For intimidating projects that trigger overwhelm, Tracy recommends slicing tasks like Swiss cheese or salami slices: isolating one tiny, concrete fifteen-minute action or punching a single clean hole through the backlog. Pairing slice-by-slice momentum with strict time-blocking—treating deep focus blocks like immovable medical appointments—transforms vague dread into visible progress before midday.",
+        "Tracy further emphasizes continuous skill upgrading as a silent productivity multiplier: reading thirty minutes daily in your craft, mastering key software shortcuts, and eliminating technical bottlenecks cut future task duration sharply so every morning frog shrinks from intimidating mystery to smooth execution."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In its concluding chapters, Eat That Frog widens from task triage to energy management and technological boundaries. Tracy stresses that peak cognitive performance requires guarding sleep, physical vitality, and deliberate disconnection from nonstop email and alerts. Pressing harder when chronically exhausted produces sloppy errors and longer rework; mastering energy rhythms ensures your sharpest morning hours belong to your defining priority rather than everyone else's inbox.",
+        "Critically evaluated, Tracy's linear productivity lens works extraordinarily well for clear individual deliverables—reports, code modules, outreach calls, study blocks—while collaborative ambiguity and shifting emergencies still require flexible mid-day re-triage. Treating the morning frog as a guiding compass rather than an unforgiving dogma keeps the method resilient even on chaotic days.",
+        "Altogether, Eat That Frog succeeds through ruthless simplicity. Rather than drowning readers in intricate software workflows, it asks one clarifying question every evening and morning: out of everything competing for attention today, what single action moves life forward most? Preparing that workspace the night before and tackling that frog first builds unstoppable daily confidence."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Eat the Ugliest Frog First: If you have two important frogs, tackle the hardest, highest-consequence one before touching minor tasks.",
+        "The ABCDE Priority Filter: Strictly forbid working on mild 'B' or zero-consequence 'C' tasks while an 'A-1' task remains unfinished; delegate 'D' and delete 'E'.",
+        "Creative Procrastination: Everyone postpones something—consciously choose to postpone low-consequence busywork rather than high-stakes craft.",
+        "Law of Three & Key Result Areas: Identify the core handful of responsibilities that define your real impact and protect your best morning hours for them.",
+        "Identify the Key Constraint: Spot the single internal skill gap or external bottleneck governing overall progress and focus effort right there.",
+        "Swiss-Cheese & Slice-and-Dice: Dissolve overwhelm on massive projects by either listing step-by-step sub-tasks or punching a tiny five-minute starter hole today.",
+        "Single-Handling & Pre-Planning: Write tomorrow's ranked list tonight, stage all required materials, and stay with one priority until a meaningful milestone is finished."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Easy Checkmarks Are Disguised Avoidance: Knocking out ten trivial emails feels industrious while leaving your real life-moving task untouched.",
+        "Clarity Dissolves Resistance: Often what looks like laziness is simply an unparsed, oversized task lacking a clear physical first step.",
+        "Saying 'Not Now' Is a Core Productivity Skill: Saying yes to every polite minor favor silently steals time from your A-1 commitments.",
+        "Momentum Feeds on Completion: Finishing one genuinely hard thing early changes your emotional posture for every task that follows.",
+        "Energy & Recovery Sustain Priority Execution: Well-rested judgment spots high-leverage shortcuts in minutes that exhausted grinding misses across entire afternoons.",
+        "Constraints Govern Throughput: Speeding up non-bottleneck chores achieves little while your main constraint stays neglected."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Student Exam Week: Rank subjects using ABCDE tonight; spend tomorrow's first 45 minutes drilling your weakest A-1 problem set before checking group chats.",
+        "Independent Developer / Creator: Write tomorrow's single shipping milestone on a sticky note before closing your laptop; complete the core feature or draft before opening email.",
+        "Household / Personal Admin: Swiss-cheese tax prep or home paperwork by gathering just one folder in ten focused minutes before breakfast.",
+        "Team Collaboration: Clarify your top three Key Result Areas with a manager so you stop over-investing in low-impact C-tier busywork.",
+        "Meeting & Notification Guardrail: Decline recurring status meetings lacking clear agendas, batch routine email checks to twice daily, and keep phone notifications muted during your first ninety morning minutes.",
+        "Skill Bottleneck Upgrade: Dedicate 20 minutes three mornings a week to strengthening the single skill holding back your main work."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Labeling Ten Tasks 'A-1': If everything is urgent, nothing is prioritized—force a single ruthless A-1 each day.",
+        "Warming Up With 'Quick' Inbox Zero: Clearing twenty messages first consumes fresh willpower and invites new reactive frogs onto your morning.",
+        "Ignoring Emotional Resistance: Assuming ranking a task A-1 automatically cures perfectionism or anxiety without addressing fear of judgment.",
+        "Switching Mid-Frog: Abandoning an A-1 task at 70% completion to answer pings destroys the compounding speed of single-handling.",
+        "Polishing Finished Details Instead of Shipping: Spending extra hours tweaking margins on an almost-done task avoids starting the next scary A-1 deliverable.",
+        "Ignoring Recovery & Pacing: Treating 'sense of urgency' as nonstop frantic rushing all day rather than calm intensity during priority blocks."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Eat That Frog! excels as a crisp, action-oriented prioritization field guide, especially for clearing mornings of administrative clutter. However, modern behavioral research on procrastination (such as studies by Tim Pychyl and Fuschia Sirois) shows that chronic procrastination is frequently an emotion-regulation problem—avoiding boredom, ambiguity, self-doubt, or fear of failure—rather than a mere ignorance of ABCDE rankings.",
+        "Additionally, single-handling an 'A-1' frog first thing does not fit every biological rhythm or collaborative role equally well; readers dealing with anxiety or complex emotional blocks benefit from pairing Tracy's prioritization tools with self-compassion and tiny starter steps."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Tonight's ABCDE Card: Write tomorrow's six tasks before sleep, tag each A–E, circle A-1, and commit to starting there.",
+        "Exercise 2 — Swiss-Cheese Starter: Pick one multi-week project you have avoided and punch one five-minute starter hole today.",
+        "Exercise 3 — Creative Procrastination Cut: Cross out or defer three low-impact C-level items from this week's list."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Set the Table: Write down your top three goals for the next 90 days clearly on paper.",
+        "Day 2 — Night-Before Plan: Draft tomorrow's list tonight and circle a single A-1 frog.",
+        "Day 3 — Morning Bite: Work 30 uninterrupted minutes on A-1 before opening messages.",
+        "Day 4 — Creative Procrastination: Deliberately defer two trivial C tasks until afternoon or drop them.",
+        "Day 5 — Swiss-Cheese Strike: Spend 15 minutes punching a starter hole in one intimidating backlog item.",
+        "Day 6 — Identify Constraint: Name the single bottleneck or skill gap slowing your main goal and practice it.",
+        "Day 7 — Law of Three Review: Identify which three activities drove almost all real value this week."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Create a single priority A-1 Task for tomorrow morning, launch an immediate morning Focus sprint, and install a 3-minute Night-Before Plan habit."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which 'A-1 frog' have you quietly kept off your daily list by staying busy with easy B and C errands?",
+        "What intimidating project would become manageable if you sliced just its opening ten-minute step today?",
+        "Which three responsibilities generate nearly all of your real progress—and how much time did they get this week?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Start your freshest morning block with your hardest, highest-consequence A-1 task.",
+        "Plan tomorrow in writing tonight and apply ruthless ABCDE prioritization.",
+        "Practice Creative Procrastination on low-value busywork and slice overwhelming jobs into small starter actions."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Eat That Frog! — Brian Tracy (Berrett-Koehler, 2001 / 3rd ed. 2017)",
+        "The ONE Thing — Gary Keller & Jay Papasan (Bard Press, 2013)",
+        "Solving the Procrastination Puzzle — Timothy A. Pychyl (TarcherPerigee, 2013)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "etf_ex1",
+      "title": "Night-Before ABCDE Card",
+      "instructions": "List tomorrow's tasks tonight, assign A–E priorities, and underline one A-1 frog.",
+      "durationMinutes": 8
+    },
+    {
+      "id": "etf_ex2",
+      "title": "5-Minute Swiss-Cheese Punch",
+      "instructions": "Work exactly 5 minutes on your most avoided long-term project just to break inertia.",
+      "durationMinutes": 5
+    },
+    {
+      "id": "etf_ex3",
+      "title": "Creative Procrastination Trim",
+      "instructions": "Explicitly defer or drop three zero-consequence tasks from your current week.",
+      "durationMinutes": 7
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Clarify",
+      "title": "Write Core Targets",
+      "action": "List your three highest-value 90-day outcomes on paper.",
+      "suggestedHabitTitle": "Set the Table Clarity",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Rank",
+      "title": "Night-Before ABCDE",
+      "action": "Rank tomorrow's tasks tonight and circle A-1.",
+      "suggestedHabitTitle": "Night-Before A-1 Plan",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Attack",
+      "title": "Eat A-1 First",
+      "action": "Work 30 min on A-1 before opening email or social feeds.",
+      "suggestedHabitTitle": "Pre-Inbox Frog Bite",
+      "suggestedMinutes": 30
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Prune",
+      "title": "Creative Procrastination",
+      "action": "Move two low-impact C errands off your morning.",
+      "suggestedHabitTitle": "Prune Low-Value Errands",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Slice",
+      "title": "Swiss-Cheese a Backlog Item",
+      "action": "Break one scary project into 15-minute sub-tasks.",
+      "suggestedHabitTitle": "Project Slice & Dice",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Upgrade",
+      "title": "Address Key Bottleneck",
+      "action": "Practice the one skill constraining your top goal.",
+      "suggestedHabitTitle": "Bottleneck Skill Drill",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Review",
+      "title": "Law of Three Audit",
+      "action": "Check how much time went to your top three Result Areas.",
+      "suggestedHabitTitle": "Law of Three Weekly Check",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "etf_night_plan",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Plan tomorrow's A-1 frog the night before to eliminate morning hesitation.",
+      "actionType": "HABIT",
+      "suggestedName": "Night-Before A-1 Priority Card",
+      "category": "Planning",
+      "emoji": "📝",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Nightly"
+    },
+    {
+      "lessonKey": "etf_morning_frog",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Tackle your single hardest, highest-impact task before checking feeds.",
+      "actionType": "FOCUS",
+      "suggestedName": "Morning A-1 Frog Sprint",
+      "category": "Focus",
+      "emoji": "🐸",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "First task"
+    },
+    {
+      "lessonKey": "etf_prune_c",
+      "sectionId": "s07_application",
+      "lessonSummary": "Identify and drop or defer three low-consequence C tasks.",
+      "actionType": "TASK",
+      "suggestedName": "Prune 3 low-value C-tier tasks",
+      "category": "Planning",
+      "emoji": "✂️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Today"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which single task on your list today would make the biggest positive difference if finished before noon?",
+    "What trivial busywork do you instinctively reach for when an intimidating task feels vague?",
+    "If you could only protect three Key Result Areas this month, which three stay?"
+  ],
+  "takeaways": [
+    "Tackle your highest-consequence A-1 frog first before reactive busywork drains morning willpower.",
+    "Plan tomorrow in writing tonight and protect prime hours through ABCDE ranking.",
+    "Slice large projects into tiny starter bites and practice Creative Procrastination on trivia."
+  ],
+  "furtherReading": [
+    "Eat That Frog! — Brian Tracy (2001 / 2017)",
+    "The ONE Thing — Gary Keller & Jay Papasan (2013)",
+    "Getting Things Done — David Allen (2001 / 2015)"
+  ]
+}

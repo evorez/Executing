@@ -168,6 +168,7 @@ class ExecutingRepository(
     private val commitmentChallengeDao = db.commitmentChallengeDao()
     private val guidedProgramDao = db.guidedProgramDao()
     private val rewardLedgerDao = db.rewardLedgerDao()
+    private val libraryDao = db.libraryDao()
     private val rewardTransactionMutex = Mutex()
 
     // --- Habits ---
@@ -1884,11 +1885,13 @@ class ExecutingRepository(
         selectedHabitNames: Set<String>,
         selectedBlockTitles: Set<String>,
         importRoutine: Boolean,
-        targetDateIso: String = clock.today().toString()
+        targetDateIso: String = clock.today().toString(),
+        linkedHabitIdsByItemName: Map<String, Long> = emptyMap()
     ): Int {
         return db.withTransaction {
             val existingHabits = habitDao.getActiveHabits()
             val existingByName = existingHabits.associateBy { it.name.trim().lowercase() }
+            val existingById = existingHabits.associateBy { it.id }
             var order = existingHabits.size
             val routineHabitIds = mutableListOf<Long>()
             var importedCount = 0
@@ -1896,7 +1899,8 @@ class ExecutingRepository(
             template.habits
                 .filter { it.name in selectedHabitNames }
                 .forEach { item ->
-                    val existing = existingByName[item.name.trim().lowercase()]
+                    val explicitLinkId = linkedHabitIdsByItemName[item.name]?.takeIf { it in existingById }
+                    val existing = explicitLinkId?.let { existingById[it] } ?: existingByName[item.name.trim().lowercase()]
                     if (existing != null) {
                         routineHabitIds += existing.id
                     } else {
@@ -1906,6 +1910,7 @@ class ExecutingRepository(
                                 description = item.description,
                                 category = item.category,
                                 iconKey = item.iconKey,
+                                colorKey = item.colorKey,
                                 type = item.type,
                                 targetValue = item.targetValue,
                                 unit = item.unit,
@@ -2743,4 +2748,178 @@ class ExecutingRepository(
 
     suspend fun revokeRewardLedgerByKey(ledgerKey: String) =
         rewardLedgerDao.setRevoked(ledgerKey, true, clock.nowMillis())
+
+    // --- EXECUTING Library (User Reading State, Highlights, Bookmarks, Sessions & Applied Actions) ---
+    fun observeBookReadingStates(): Flow<List<BookReadingStateEntity>> =
+        libraryDao.observeAllReadingStates()
+
+    fun observeBookHighlights(): Flow<List<BookHighlightEntity>> =
+        libraryDao.observeAllHighlights()
+            .map { list -> list.map(fieldProtector::unprotectBookHighlight) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeBookBookmarks(): Flow<List<BookBookmarkEntity>> =
+        libraryDao.observeAllBookmarks()
+            .map { list -> list.map(fieldProtector::unprotectBookBookmark) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeBookReadingSessions(): Flow<List<BookReadingSessionEntity>> =
+        libraryDao.observeAllReadingSessions()
+
+    fun observeBookAppliedActions(): Flow<List<BookAppliedActionEntity>> =
+        libraryDao.observeAllAppliedActions()
+
+    suspend fun toggleBookFavourite(bookId: String) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                isFavourite = !(existing?.isFavourite ?: false),
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun markBookOpened(bookId: String, contentVersion: Int, defaultDepth: String) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId, readingDepth = defaultDepth)).copy(
+                lastOpenedAtMillis = now,
+                lastContentVersion = contentVersion,
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun setBookReadingDepth(bookId: String, depthName: String) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                readingDepth = depthName,
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun saveBookAnchor(
+        bookId: String,
+        sectionId: String,
+        paragraphIndex: Int,
+        charOffset: Int,
+        progressPercent: Float,
+        contentVersion: Int,
+        readingDepth: String
+    ) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                lastOpenedAtMillis = now,
+                readingDepth = readingDepth,
+                anchorSectionId = sectionId,
+                anchorParagraphIndex = paragraphIndex.coerceAtLeast(0),
+                anchorCharOffset = charOffset.coerceAtLeast(0),
+                progressPercent = progressPercent.coerceIn(0f, 100f),
+                lastContentVersion = contentVersion,
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun setBookCompletedExplicit(bookId: String, completed: Boolean) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                isCompleted = completed,
+                completedAtMillis = if (completed) now else null,
+                progressPercent = if (completed) 100f else (existing?.progressPercent ?: 0f),
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun markBookUnread(bookId: String) = libraryDao.markUnread(bookId)
+
+    suspend fun clearReadingHistory() = libraryDao.clearReadingHistory()
+
+    suspend fun saveBookHighlight(highlight: BookHighlightEntity): Long {
+        return if (highlight.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                libraryDao.upsertHighlight(highlight)
+            } else {
+                db.withTransaction {
+                    val newId = libraryDao.upsertHighlight(highlight.copy(selectedText = "", note = ""))
+                    libraryDao.updateHighlight(fieldProtector.protectBookHighlight(highlight.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = libraryDao.getHighlight(highlight.id)
+            libraryDao.updateHighlight(fieldProtector.protectBookHighlight(highlight, existingRaw = existingRaw))
+            highlight.id
+        }
+    }
+
+    suspend fun deleteBookHighlight(id: Long) = libraryDao.deleteHighlight(id)
+
+    suspend fun saveBookBookmark(bookmark: BookBookmarkEntity): Long {
+        return if (bookmark.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                libraryDao.upsertBookmark(bookmark)
+            } else {
+                db.withTransaction {
+                    val newId = libraryDao.upsertBookmark(bookmark.copy(title = "", previewSnippet = ""))
+                    libraryDao.updateBookmark(fieldProtector.protectBookBookmark(bookmark.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = libraryDao.getBookmark(bookmark.id)
+            libraryDao.updateBookmark(fieldProtector.protectBookBookmark(bookmark, existingRaw = existingRaw))
+            bookmark.id
+        }
+    }
+
+    suspend fun deleteBookBookmark(id: Long) = libraryDao.deleteBookmark(id)
+
+    suspend fun recordReadingSession(
+        bookId: String,
+        dateIso: String,
+        durationSeconds: Long,
+        startedAtMillis: Long,
+        endedAtMillis: Long
+    ) {
+        if (durationSeconds <= 0L) return
+        db.withTransaction {
+            libraryDao.insertReadingSession(
+                BookReadingSessionEntity(
+                    bookId = bookId,
+                    dateIso = dateIso,
+                    durationSeconds = durationSeconds,
+                    startedAtMillis = startedAtMillis,
+                    endedAtMillis = endedAtMillis
+                )
+            )
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                totalReadingSeconds = (existing?.totalReadingSeconds ?: 0L) + durationSeconds,
+                updatedAtMillis = endedAtMillis
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun findAppliedLesson(bookId: String, lessonKey: String): BookAppliedActionEntity? =
+        libraryDao.findAppliedAction(bookId, lessonKey)
+
+    suspend fun recordAppliedLesson(action: BookAppliedActionEntity): Long =
+        libraryDao.insertAppliedActionIgnore(action)
 }

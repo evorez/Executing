@@ -308,7 +308,24 @@ data class AppSettings(
     val onboardingPersonaIds: Set<String> = emptySet(),
     val dismissedFeatureDiscoveryIds: Set<String> = emptySet(),
     val lastFeedbackPromptMilestoneCount: Int = 0,
-    val feedbackPromptDismissed: Boolean = false
+    val feedbackPromptDismissed: Boolean = false,
+    // P1-B10.0.9A: Immersive Book Reader Preferences (independent from global app appearance/typography)
+    val readerThemeId: String = "PAPER",
+    val readerCustomThemeJson: String = "",
+    val readerFontFamily: String = "SERIF",
+    val readerFontSizeSp: Float = 18.5f,
+    val readerFontWeight: Int = 400,
+    val readerLineSpacingMultiplier: Float = 1.55f,
+    val readerParagraphSpacingDp: Float = 14f,
+    val readerHorizontalMarginDp: Float = 24f,
+    val readerTextAlign: String = "START",
+    val readerPageAnimation: String = "PAPER_TURN",
+    val readerVerticalScrollMode: Boolean = false,
+    val readerDirectionRtl: Boolean = false,
+    val readerBrightnessOverride: Float = -1f,
+    val readerKeepScreenAwake: Boolean = false,
+    val readerDailyGoalMinutes: Int = 10,
+    val readerDefaultDepth: String = "STANDARD"
 ) {
     fun resolvedFirstDayOfWeek(locale: java.util.Locale = java.util.Locale.getDefault()): java.time.DayOfWeek = when (weekStartDay) {
         1 -> java.time.DayOfWeek.MONDAY
@@ -317,6 +334,60 @@ data class AppSettings(
     }
 
     fun canShowJournalPreviews(): Boolean = showJournalPreviews && !appLockEnabled
+
+    fun toReaderPreferencesState(): `in`.evorez.executing.domain.model.ReaderPreferencesState {
+        val custom = if (readerCustomThemeJson.isNotBlank()) {
+            runCatching {
+                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                    .decodeFromString<`in`.evorez.executing.domain.model.CustomReaderTheme>(readerCustomThemeJson)
+            }.getOrDefault(`in`.evorez.executing.domain.model.CustomReaderTheme())
+        } else {
+            `in`.evorez.executing.domain.model.CustomReaderTheme()
+        }
+        val depth = runCatching {
+            `in`.evorez.executing.domain.model.ReadingDepth.valueOf(readerDefaultDepth)
+        }.getOrDefault(`in`.evorez.executing.domain.model.ReadingDepth.STANDARD)
+        return `in`.evorez.executing.domain.model.ReaderPreferencesState(
+            themeId = `in`.evorez.executing.domain.model.ReaderThemeId.fromId(readerThemeId),
+            customTheme = custom,
+            fontFamily = `in`.evorez.executing.domain.model.ReaderFontFamilyOption.fromId(readerFontFamily),
+            fontSizeSp = (readerFontSizeSp.takeIf { it.isFinite() } ?: 18.5f).coerceIn(13f, 30f),
+            fontWeight = if (readerFontWeight in listOf(400, 500, 600)) readerFontWeight else 400,
+            lineSpacingMultiplier = (readerLineSpacingMultiplier.takeIf { it.isFinite() } ?: 1.55f).coerceIn(1.2f, 2.2f),
+            paragraphSpacingDp = (readerParagraphSpacingDp.takeIf { it.isFinite() } ?: 14f).coerceIn(6f, 28f),
+            horizontalMarginDp = (readerHorizontalMarginDp.takeIf { it.isFinite() } ?: 24f).coerceIn(12f, 48f),
+            textAlign = `in`.evorez.executing.domain.model.ReaderTextAlignOption.fromId(readerTextAlign),
+            pageAnimation = `in`.evorez.executing.domain.model.ReaderPageAnimation.fromId(readerPageAnimation),
+            verticalScrollMode = readerVerticalScrollMode,
+            directionRtl = readerDirectionRtl,
+            brightnessOverride = readerBrightnessOverride.takeIf { it.isFinite() }?.let { if (it < 0f) -1f else it.coerceIn(0.05f, 1f) } ?: -1f,
+            keepScreenAwake = readerKeepScreenAwake,
+            dailyGoalMinutes = readerDailyGoalMinutes.coerceIn(5, 180),
+            defaultDepth = depth
+        )
+    }
+
+    fun withReaderPreferences(state: `in`.evorez.executing.domain.model.ReaderPreferencesState): AppSettings = copy(
+        readerThemeId = state.themeId.name,
+        readerCustomThemeJson = kotlinx.serialization.json.Json.encodeToString(
+            `in`.evorez.executing.domain.model.CustomReaderTheme.serializer(),
+            state.customTheme
+        ),
+        readerFontFamily = state.fontFamily.name,
+        readerFontSizeSp = state.fontSizeSp.coerceIn(13f, 30f),
+        readerFontWeight = if (state.fontWeight in listOf(400, 500, 600)) state.fontWeight else 400,
+        readerLineSpacingMultiplier = state.lineSpacingMultiplier.coerceIn(1.2f, 2.2f),
+        readerParagraphSpacingDp = state.paragraphSpacingDp.coerceIn(6f, 28f),
+        readerHorizontalMarginDp = state.horizontalMarginDp.coerceIn(12f, 48f),
+        readerTextAlign = state.textAlign.name,
+        readerPageAnimation = state.pageAnimation.name,
+        readerVerticalScrollMode = state.verticalScrollMode,
+        readerDirectionRtl = state.directionRtl,
+        readerBrightnessOverride = if (state.brightnessOverride < 0f) -1f else state.brightnessOverride.coerceIn(0.05f, 1f),
+        readerKeepScreenAwake = state.keepScreenAwake,
+        readerDailyGoalMinutes = state.dailyGoalMinutes.coerceIn(5, 180),
+        readerDefaultDepth = state.defaultDepth.name
+    )
 }
 
 /**
@@ -600,6 +671,22 @@ class PreferencesRepository(private val context: Context) {
         val DISMISSED_FEATURE_DISCOVERY_IDS = stringPreferencesKey("dismissed_feature_discovery_ids")
         val LAST_FEEDBACK_MILESTONE_COUNT = intPreferencesKey("last_feedback_milestone_count")
         val FEEDBACK_PROMPT_DISMISSED = booleanPreferencesKey("feedback_prompt_dismissed")
+        val READER_THEME_ID = stringPreferencesKey("reader_theme_id")
+        val READER_CUSTOM_THEME_JSON = stringPreferencesKey("reader_custom_theme_json")
+        val READER_FONT_FAMILY = stringPreferencesKey("reader_font_family")
+        val READER_FONT_SIZE_SP = floatPreferencesKey("reader_font_size_sp")
+        val READER_FONT_WEIGHT = intPreferencesKey("reader_font_weight")
+        val READER_LINE_SPACING = floatPreferencesKey("reader_line_spacing")
+        val READER_PARAGRAPH_SPACING = floatPreferencesKey("reader_paragraph_spacing")
+        val READER_HORIZONTAL_MARGIN = floatPreferencesKey("reader_horizontal_margin")
+        val READER_TEXT_ALIGN = stringPreferencesKey("reader_text_align")
+        val READER_PAGE_ANIMATION = stringPreferencesKey("reader_page_animation")
+        val READER_VERTICAL_SCROLL = booleanPreferencesKey("reader_vertical_scroll")
+        val READER_DIRECTION_RTL = booleanPreferencesKey("reader_direction_rtl")
+        val READER_BRIGHTNESS = floatPreferencesKey("reader_brightness")
+        val READER_KEEP_AWAKE = booleanPreferencesKey("reader_keep_awake")
+        val READER_DAILY_GOAL_MIN = intPreferencesKey("reader_daily_goal_min")
+        val READER_DEFAULT_DEPTH = stringPreferencesKey("reader_default_depth")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -630,7 +717,8 @@ class PreferencesRepository(private val context: Context) {
         val s1 = applyAppearancePreferences(base, p)
         val s2 = applyCoreAndNotificationPreferences(s1, p, base.userMantra)
         val s3 = applyFocusPreferences(s2, p)
-        return applyGrowthAndOnboardingPreferences(s3, p)
+        val s4 = applyGrowthAndOnboardingPreferences(s3, p)
+        return applyReaderPreferences(s4, p)
     }
 
     private fun applyAppearancePreferences(base: AppSettings, p: Preferences): AppSettings {
@@ -908,6 +996,25 @@ class PreferencesRepository(private val context: Context) {
             feedbackPromptDismissed = prefBool(p, Keys.FEEDBACK_PROMPT_DISMISSED, false)
         )
     }
+
+    private fun applyReaderPreferences(base: AppSettings, p: Preferences): AppSettings = base.copy(
+        readerThemeId = prefNonBlankStr(p, Keys.READER_THEME_ID, "PAPER"),
+        readerCustomThemeJson = prefStr(p, Keys.READER_CUSTOM_THEME_JSON),
+        readerFontFamily = prefNonBlankStr(p, Keys.READER_FONT_FAMILY, "SERIF"),
+        readerFontSizeSp = prefFloat(p, Keys.READER_FONT_SIZE_SP, 18.5f).coerceIn(13f, 30f),
+        readerFontWeight = prefInt(p, Keys.READER_FONT_WEIGHT, 400).let { if (it in listOf(400, 500, 600)) it else 400 },
+        readerLineSpacingMultiplier = prefFloat(p, Keys.READER_LINE_SPACING, 1.55f).coerceIn(1.2f, 2.2f),
+        readerParagraphSpacingDp = prefFloat(p, Keys.READER_PARAGRAPH_SPACING, 14f).coerceIn(6f, 28f),
+        readerHorizontalMarginDp = prefFloat(p, Keys.READER_HORIZONTAL_MARGIN, 24f).coerceIn(12f, 48f),
+        readerTextAlign = prefNonBlankStr(p, Keys.READER_TEXT_ALIGN, "START"),
+        readerPageAnimation = prefNonBlankStr(p, Keys.READER_PAGE_ANIMATION, "PAPER_TURN"),
+        readerVerticalScrollMode = prefBool(p, Keys.READER_VERTICAL_SCROLL, false),
+        readerDirectionRtl = prefBool(p, Keys.READER_DIRECTION_RTL, false),
+        readerBrightnessOverride = prefFloat(p, Keys.READER_BRIGHTNESS, -1f).let { if (it < 0f) -1f else it.coerceIn(0.05f, 1f) },
+        readerKeepScreenAwake = prefBool(p, Keys.READER_KEEP_AWAKE, false),
+        readerDailyGoalMinutes = prefInt(p, Keys.READER_DAILY_GOAL_MIN, 10).coerceIn(5, 180),
+        readerDefaultDepth = prefNonBlankStr(p, Keys.READER_DEFAULT_DEPTH, "STANDARD")
+    )
 
     suspend fun recordObservedDateIfHigher(dateIso: String) {
         val candidate = runCatching { java.time.LocalDate.parse(dateIso) }.getOrNull() ?: return
@@ -1196,6 +1303,26 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.DISMISSED_FEATURE_DISCOVERY_IDS] = s.dismissedFeatureDiscoveryIds.sorted().joinToString(",")
         p[Keys.LAST_FEEDBACK_MILESTONE_COUNT] = s.lastFeedbackPromptMilestoneCount.coerceAtLeast(0)
         p[Keys.FEEDBACK_PROMPT_DISMISSED] = s.feedbackPromptDismissed
+        writeReaderPreferences(p, s)
+    }
+
+    private fun writeReaderPreferences(p: androidx.datastore.preferences.core.MutablePreferences, s: AppSettings) {
+        p[Keys.READER_THEME_ID] = s.readerThemeId.ifBlank { "PAPER" }
+        p[Keys.READER_CUSTOM_THEME_JSON] = s.readerCustomThemeJson
+        p[Keys.READER_FONT_FAMILY] = s.readerFontFamily.ifBlank { "SERIF" }
+        p[Keys.READER_FONT_SIZE_SP] = s.readerFontSizeSp.coerceIn(13f, 30f)
+        p[Keys.READER_FONT_WEIGHT] = if (s.readerFontWeight in listOf(400, 500, 600)) s.readerFontWeight else 400
+        p[Keys.READER_LINE_SPACING] = s.readerLineSpacingMultiplier.coerceIn(1.2f, 2.2f)
+        p[Keys.READER_PARAGRAPH_SPACING] = s.readerParagraphSpacingDp.coerceIn(6f, 28f)
+        p[Keys.READER_HORIZONTAL_MARGIN] = s.readerHorizontalMarginDp.coerceIn(12f, 48f)
+        p[Keys.READER_TEXT_ALIGN] = s.readerTextAlign.ifBlank { "START" }
+        p[Keys.READER_PAGE_ANIMATION] = s.readerPageAnimation.ifBlank { "PAPER_TURN" }
+        p[Keys.READER_VERTICAL_SCROLL] = s.readerVerticalScrollMode
+        p[Keys.READER_DIRECTION_RTL] = s.readerDirectionRtl
+        p[Keys.READER_BRIGHTNESS] = if (s.readerBrightnessOverride < 0f) -1f else s.readerBrightnessOverride.coerceIn(0.05f, 1f)
+        p[Keys.READER_KEEP_AWAKE] = s.readerKeepScreenAwake
+        p[Keys.READER_DAILY_GOAL_MIN] = s.readerDailyGoalMinutes.coerceIn(5, 180)
+        p[Keys.READER_DEFAULT_DEPTH] = s.readerDefaultDepth.ifBlank { "STANDARD" }
     }
 
     suspend fun recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) {

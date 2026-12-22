@@ -1,0 +1,385 @@
+{
+  "id": "courage_to_be_disliked",
+  "contentVersion": 2,
+  "title": "The Courage to Be Disliked",
+  "subtitle": "Separation of Tasks, Agency & Contribution",
+  "author": "Ichiro Kishimi & Fumitake Koga",
+  "category": "PSYCHOLOGY_AND_MINDSET",
+  "publicationYear": "2013",
+  "overview": "A Socratic five-night dialogue translating Alfred Adler's Individual Psychology into clear principles on present-oriented agency, separating your tasks from others' approval, horizontal respect, and finding joy through contribution.",
+  "learningOutcomes": [
+    "Shift focus from deterministic past explanations ('etiology') toward present purpose and actionable choices ('teleology').",
+    "Practice Separation of Tasks to avoid controlling others' opinions or taking on responsibilities that belong to them.",
+    "Replace hierarchical praise-and-rebuke dynamics with horizontal relationships grounded in equal dignity and encouragement.",
+    "Release approval addiction by accepting that being disliked by some people is the natural cost of living honestly.",
+    "Cultivate self-acceptance and community feeling (*Gemeinschaftsgefühl*) anchored in ordinary daily contribution."
+  ],
+  "coverSpec": {
+    "motifKey": "ADLER_DIALOGUE_SPHERES",
+    "primaryHex": 4280171103,
+    "secondaryHex": 4281226114,
+    "accentHex": 4294222433,
+    "inkHex": 4294507260,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational synthesis on Ichiro Kishimi & Fumitake Koga's The Courage to Be Disliked (2013 Japan / 2018 English); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Originally published in Japan in 2013 (*Kirawareru Yuki*) and released internationally in English in 2017–2018, The Courage to Be Disliked presents Alfred Adler's Individual Psychology through five late-night conversations between a skeptical young man and an unhurried philosopher.",
+        "Rather than framing change around excavating childhood determinism endlessly, the dialogue explores how reclaiming agency in the present moment frees people from comparison, resentment, and approval anxiety."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Ichiro Kishimi is a Japanese philosopher, Adlerian counselor, and translator who spent decades studying classical philosophy alongside Alfred Adler's clinical writings.",
+        "Fumitake Koga is an award-winning Japanese nonfiction writer whose sharp Socratic structure turned Adlerian theory into a globally read dialogue."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "How teleology (asking what present goal a behavior serves) challenges fatalistic past-only thinking.",
+        "Why almost every interpersonal tangle eases once you apply Separation of Tasks.",
+        "Why seeking universal approval traps you inside someone else's expectations.",
+        "How horizontal relationships use encouragement rather than manipulative praise or scolding.",
+        "How self-acceptance, trust, and contribution generate genuine belonging without superiority games."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Across five sequential nights in a quiet study on the outskirts of Kyoto, a cynical, self-doubting young visitor challenges a philosopher who claims that anyone can begin changing today—and that genuine freedom feels surprisingly uncomfortable at first. The Youth initially rejects this as naive optimism, pointing to his painful upbringing and shyness as immovable anchors. Night One introduces Alfred Adler's most provocative premise: instead of viewing life strictly through etiology (causes pushing us helplessly from behind), look also through teleology—asking what present emotional purpose a feeling or avoidance currently serves.",
+        "To illustrate, the Philosopher examines a friend who refuses to leave his room out of anxiety, or an outburst of anger shouted at a waiter. Adler argues anger can function like a convenient tool pulled out instantly to dominate a moment rather than an unstoppable volcanic eruption, and staying inside can protect someone from risking rejection outside. While painful events unquestionably happened in the past, turning past pain into a permanent decree that you *cannot* act differently today locks you inside helplessness. Meaning is not fixed by what happened to you; it shifts when you decide what meaning and next step you choose now.",
+        "Night Two widens the lens to relationships: Adler observes that nearly all deep psychological distress is fundamentally interpersonal. Even seemingly private insecurities—comparing grades, appearance, or income—borrow meaning from imagined competition against peers. When life feels like an endless race where everyone else looks like a rival waiting to mock mistakes, exhaustion follows naturally. Stepping off that vertical scoreboard—refusing to treat relationships as winning versus losing—opens the door to ordinary equality and calm.",
+        "Night Three delivers the book's most practical everyday tool: Separation of Tasks. Whenever stress spikes around another person's reaction, ask simply: 'Who ultimately bears the direct consequence of this choice?' A student choosing whether to study bears the outcome directly—making studying the student's task, whereas a parent coercing them is intruding into someone else's task. Conversely, whether a friend, colleague, or stranger approves of your honest boundaries or creative work belongs strictly to *their* task, not yours."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Trying to force everyone to like you—even when acting sincerely—means abandoning your own judgment to live out other people's expectations. That is the exact meaning of the book's title: having the courage to be disliked does not mean acting rude or spiteful; it means accepting peacefully that some people will disapprove when you choose honestly, without sacrificing your integrity to rescue universal applause.",
+        "Night Four moves from separating boundaries toward building healthy community. Rejecting vertical hierarchies where superiors hand down patronizing praise ('Good job!') or harsh rebukes—both of which imply superior judging inferior—Adler advocates horizontal relationships based on equal dignity and encouragement. Genuine encouragement expresses sincere gratitude ('Thank you, that helped me!') rather than grading someone's performance from above, helping hesitant peers discover courage to tackle their own tasks.",
+        "Equally vital is distinguishing self-affirmation from self-acceptance. Self-affirmation often chants exaggerated slogans ('I can do anything!') to cover lingering insecurity, whereas self-acceptance calmly acknowledges both your ordinary 60-percent reality and limits today while asking honestly what controllable step can improve tomorrow. From self-acceptance grows active confidence in others—choosing to trust without naive blinders—and contribution: realizing you matter not by outshining rivals, but simply by being useful to people around you.",
+        "Night Five culminates in the center of Adlerian maturity: community feeling (*Gemeinschaftsgefühl*) and living earnestly in the here and now. Most people treat life like climbing a distant mountain where today counts merely as preparation until a summit arrives—meaning every ordinary weekday feels incomplete. Adler likens life instead to dancing: the purpose of a dance is not crossing a finish line in the future, it is spinning attentively in the present measure. When each current moment receives genuine care without obsessing over past regrets or distant status, ordinary life becomes complete immediately."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In practical daily work and study, Adlerian encouragement shifts motivation away from fragile fear of failure. Because praise ('Good job') trains people to look nervously upward for a judge's smile, it quietly erodes initiative whenever no authority watches. By contrast, gratitude ('Your clear summary helped everyone today') affirms equal dignity and shows concrete contribution, helping teammates build internal confidence without begging for grades.",
+        "Equally clarifying is the Philosopher's warning against turning 'life lies'—excuses like 'If only I had more time or wasn't shy'—into permanent shields against failure. Keeping a theoretical excuse alive feels safer than risking an ordinary imperfect attempt today, yet quietly traps years in limbo.",
+        "Throughout the five nights, the Youth's angry objections gradually soften into sober clarity as he recognizes how clinging to excuses kept him safe from rejection yet starved him of connection. Taken together, Kishimi and Koga offer a demanding yet hopeful interpersonal ethic: draw clean boundaries around what is yours to do, extend unforced respect and encouragement horizontally, accept ordinary imperfection bravely, and anchor self-worth in modest daily contribution right where you stand.",
+        "The philosopher further clarifies how guilt, envy, and competitiveness distort daily interactions when people measure worth on a vertical ladder. In Adlerian psychology, comparing oneself constantly against peers turns every colleague into an implicit threat, breeding either fragile superiority or quiet resentment. Shifting toward self-acceptance—acknowledging imperfect starting points honestly without collapsing into self-pity—liberates energy for steady effort, genuine curiosity, and non-defensive cooperation with others."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In the later nights of the dialogue, the philosopher and the youth examine how Adlerian principles reshape work, friendship, and love—what Alfred Adler termed the three inescapable tasks of life. Interpersonal misery frequently stems from attempting to control others' reactions or surrendering one's own judgment in exchange for applause. By separating tasks clearly—deciding what falls under your responsibility versus someone else's—you regain inner freedom without turning cold or adversarial.",
+        "A central breakthrough in the book's fourth night is replacing vertical relationships, built on praise, rebuke, superiority, and inferiority, with horizontal relationships anchored in mutual respect. The philosopher argues that even praise carries a subtle hierarchical judgment from superior to subordinate; instead, offering genuine encouragement—acknowledging effort and contribution as equals—fosters community feeling without cultivating approval addiction.",
+        "This shift toward community feeling, or kyōdōtai kankaku, dissolves obsessive self-preoccupation. When a person stops treating peers as judges or rivals on a scoreboard and begins asking how they can contribute usefully right now, anxiety eases naturally. Worth is no longer earned solely through exceptional achievements or flawless performance; mere existence and honest participation in shared human life already confer dignity."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The closing night confronts a subtle trap of ambitious self-development: living like a traveler racing toward a distant summit while treating the present moment as mere rehearsal. The philosopher introduces the metaphor of life as a dance rather than a linear climb—every step taken right now is already complete, meaningful, and whole, even if plans change tomorrow. Focusing intensely on the present slice of time—called living in earnest in the here and now—eliminates chronic regret over the past and paralysis over the future.",
+        "Read critically alongside modern psychology, Adler's strict rejection of trauma causation can sound jarring to readers processing severe clinical grief or neurobiological conditions. Yet taken as a liberating philosophical lens rather than a dismissal of trauma care, the book shines brightly at exposing how secondary emotions—anger used to dominate, or shyness used to avoid rejection—quietly protect our ego in daily life.",
+        "Ultimately, The Courage to Be Disliked delivers a deceptively radical proposition: freedom is inseparable from the willingness to let others hold mistaken or unfavorable opinions about you. When you stop performing for universal approval, speak with calm honesty, treat neighbors as equals, and judge your day by quiet contribution rather than status, both peace of mind and authentic connection expand together."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Teleology vs. Etiology: Rather than letting past labels dictate helplessness forever, examine what present protective goal avoidance or anger serves—and choose a wiser response.",
+        "Separation of Tasks: Identify who owns the direct outcome of a decision; do not meddle forcefully in others' tasks, and stop trying to micromanage how others judge your honest choices.",
+        "The Courage to Be Disliked: Accepting calmly that honest boundaries or unconventional goals will displease some people frees you from approval addiction.",
+        "Horizontal Relationships & Encouragement: Replace top-down grading, praise-manipulation, and scolding with equal-dignity respect and genuine gratitude ('Thank you, that helped').",
+        "Self-Acceptance Over Fake Affirmation: Admit your genuine current limits without shame while committing to steady growth rather than pretending perfection.",
+        "All Problems Are Interpersonal (Comparison Trap): Dropping the zero-sum race turns peers from threatening competitors into potential comrades.",
+        "Community Feeling & Dancing in the Now: Find grounded self-worth by contributing usefully today rather than postponing real living until future milestones."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Approval Addiction Silently Steals Autonomy: Living to avoid everyone's frown guarantees you never discover or defend your genuine priorities.",
+        "Boundaries Protect Both Warmth and Sanity: Separating your tasks from someone else's actually makes empathy cleaner because you stop controlling or rescuing them out of anxiety.",
+        "Being Ordinary Takes Courage: Releasing the desperate pressure to prove superiority makes ordinary friendships, honest learning, and rest deeply peaceful.",
+        "Contribution Heals Isolation Faster Than Introspection Alone: Stepping outside private rumination to help one colleague or neighbor restores tangible meaning quickly."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Parent / Mentor Boundary: When advising a student or junior teammate, share clear resources and encouragement honestly while respecting that doing the work remains *their* task.",
+        "Feedback & Rejection Filter: Before speaking up in a meeting or publishing creative work, separate your task (preparing thoughtfully and speaking kindly) from others' task (how they react).",
+        "Horizontal Gratitude Practice: Replace evaluative comments ('You're so talented') with horizontal appreciation ('Your clear notes saved our whole team twenty minutes—thank you').",
+        "Imperfection Step: Take one honest step on a stalled personal project this week accepting a realistic 60-percent rough draft rather than waiting for flawless applause.",
+        "Present-Dance Focus: During dinner or a walk with a friend, put your phone away and treat the conversation as complete in itself rather than rushing toward the next checklist."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Using Separation of Tasks as Cold Abandonment: Refusing empathy or practical support to struggling loved ones misses Adler's equal stress on community feeling.",
+        "Confusing 'Courage to Be Disliked' With Seeking Provocation: Being deliberately abrasive confuses honesty with arrogance; the goal is calm integrity, not picking fights.",
+        "Treating Adlerian Teleology as Denial of Real Trauma: Asserting simplistically that trauma 'doesn't exist' invalidates clinical PTSD, abuse, and physiological stress responses.",
+        "Expecting Instant Enlightenment After One Read: Approval habits formed over decades ease gradually through repeated small boundary practices."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Courage to Be Disliked offers clarifying relief from comparison anxiety and people-pleasing through its vivid Socratic format. Yet readers and therapists rightly highlight a dangerous blind spot if taken literally: the philosopher's blunt assertion that 'trauma does not exist' refers philosophically to rejecting deterministic fatalism, *not* neurobiological reality. Clinical trauma, abuse, grief, and chronic depression leave genuine physiological imprints that willpower or teleological reframing cannot erase overnight and often require trauma-informed professional care.",
+        "Similarly, strict Separation of Tasks can feel overly individualistic in high-interdependence families or caregiving obligations where boundaries require nuanced negotiation rather than abrupt detachment."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Task-Ownership Map: Write one stressful relationship conflict and draw two boxes: 'My Controllable Task' versus 'Their Task & Reaction.'",
+        "Exercise 2 — Horizontal Thank-You: Give three specific gratitude statements this week highlighting how someone's action genuinely helped—without grading them.",
+        "Exercise 3 — Approval-Free Decision: Take one small constructive personal action today solely aligned with your values even if nobody claps."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Spot Approval Pull: Notice two choices today steered mainly by fear of looking awkward.",
+        "Day 2 — Draw Task Line: Apply Separation of Tasks to one nagging worry about someone else's opinion.",
+        "Day 3 — Drop Comparison: Catch yourself ranking against peers once and shift focus to your own next step.",
+        "Day 4 — Horizontal Encouragement: Thank one person horizontally for tangible help rather than judging performance.",
+        "Day 5 — Self-Acceptance Note: Acknowledge an imperfect 60-percent starting point calmly without self-criticism.",
+        "Day 6 — Small Contribution: Do one quiet useful act for family, team, or community without seeking credit.",
+        "Day 7 — Dance in the Now: Spend 30 minutes immersed fully in one activity without treating it as a stepping stone."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Build a Horizontal Gratitude habit, log a Task-Separation Conflict Clarification task, and write a brief Present-Moment Contribution reflection."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Whose approval are you quietly trying to purchase right now at the cost of your own stated priorities?",
+        "Where are you carrying anxiety over a choice or outcome that actually belongs inside someone else's task?",
+        "How could one ordinary, unglamorous act of usefulness brighten someone's day around you this week?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Separate what is strictly your responsibility from others' reactions and choices.",
+        "Accept peacefully that honest living will not please everyone—and step off the vertical comparison race.",
+        "Practice self-acceptance, horizontal encouragement, and daily contribution in the present moment."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Courage to Be Disliked — Ichiro Kishimi & Fumitake Koga (2013 / 2018)",
+        "Understanding Human Nature — Alfred Adler (1927)",
+        "Meditations — Marcus Aurelius (trans. George Long, 1862)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "cbd_ex1",
+      "title": "Two-Box Task Separation",
+      "instructions": "Split one stressful interpersonal worry cleanly into My Task vs Their Task.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "cbd_ex2",
+      "title": "Horizontal Gratitude Notes",
+      "instructions": "Thank three people this week by naming the exact helpful impact of their action.",
+      "durationMinutes": 8
+    },
+    {
+      "id": "cbd_ex3",
+      "title": "60-Percent Imperfect Step",
+      "instructions": "Publish or start one honest project step without waiting for universal approval.",
+      "durationMinutes": 15
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Notice",
+      "title": "Spot Approval Anxiety",
+      "action": "Catch two moments steered by fear of disapproval.",
+      "suggestedHabitTitle": "Approval Pull Check",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Boundary",
+      "title": "Separate Tasks",
+      "action": "Release anxiety over one person's reaction that belongs to them.",
+      "suggestedHabitTitle": "Task Separation Sheet",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Equality",
+      "title": "Step Off Vertical Race",
+      "action": "Notice a status comparison and return to your own craft.",
+      "suggestedHabitTitle": "Comparison Pause",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Encourage",
+      "title": "Horizontal Gratitude",
+      "action": "Express sincere thanks for how someone's help mattered.",
+      "suggestedHabitTitle": "Horizontal Thanks Note",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Accept",
+      "title": "Honor Current Limits",
+      "action": "Accept an imperfect starting point and pick one real improvement.",
+      "suggestedHabitTitle": "Self-Acceptance Check",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Contribute",
+      "title": "Quiet Usefulness",
+      "action": "Help a teammate or neighbor without expecting applause.",
+      "suggestedHabitTitle": "Quiet Contribution Act",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Present",
+      "title": "Dance in the Now",
+      "action": "Enjoy 30 unhurried minutes free of future scorecard obsession.",
+      "suggestedHabitTitle": "Present Presence Block",
+      "suggestedMinutes": 30
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "cbd_task_sep",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Separate your controllable responsibilities from others' reactions on one lingering stressor.",
+      "actionType": "TASK",
+      "suggestedName": "Separate My Task vs Their Task on 1 stressor",
+      "category": "Mindset",
+      "emoji": "⚖️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "cbd_horizontal_thanks",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Strengthen horizontal community through sincere, non-hierarchical gratitude.",
+      "actionType": "HABIT",
+      "suggestedName": "Daily Horizontal Gratitude Note",
+      "category": "Relationships",
+      "emoji": "🤝",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Daily"
+    },
+    {
+      "lessonKey": "cbd_contribution_journal",
+      "sectionId": "s06_themes",
+      "lessonSummary": "Reflect on present-moment contribution rather than status comparison.",
+      "actionType": "JOURNAL",
+      "suggestedName": "Present-Moment Contribution Reflection",
+      "category": "Journal",
+      "emoji": "✍️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which expectation are you trying to satisfy right now that actually belongs to someone else's task?",
+    "How would your daily stress change if you stopped treating peers as vertical rivals?",
+    "What small helpful contribution could you offer today without worrying whether anyone praises it?"
+  ],
+  "takeaways": [
+    "Practice Separation of Tasks to free yourself from controlling others or chasing universal approval.",
+    "Replace hierarchical comparison with horizontal dignity, encouragement, and quiet contribution.",
+    "Treat present-moment living earnestly rather than postponing completeness to distant milestones."
+  ],
+  "furtherReading": [
+    "The Courage to Be Disliked — Ichiro Kishimi & Fumitake Koga (2013 / 2018)",
+    "What Life Could Mean to You — Alfred Adler (1931)",
+    "The Subtle Art of Not Giving a F*ck — Mark Manson (2016)"
+  ]
+}

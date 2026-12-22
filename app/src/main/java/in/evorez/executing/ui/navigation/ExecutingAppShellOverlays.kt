@@ -654,6 +654,9 @@ internal fun buildShellPhase4Actions(
     refreshDailyQuote = { viewModel.refreshDailyQuote() },
     hideDailyQuotes = { viewModel.hideDailyQuotes() },
     openFlexCard = onOpenFlexCard,
+    openLibrary = {
+        navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
+    },
     inboxCount = liveInboxCount,
     shouldPromptEveningInboxReview = shouldPromptEveningInbox,
     saveHabitGuarded = guardedSaveHabit,

@@ -1,0 +1,387 @@
+{
+  "id": "almanack_of_naval_ravikant",
+  "contentVersion": 2,
+  "title": "The Almanack of Naval Ravikant",
+  "subtitle": "Specific Knowledge, Permissionless Leverage & Calm",
+  "author": "Eric Jorgenson",
+  "category": "MONEY_AND_SUCCESS",
+  "publicationYear": "2020",
+  "overview": "Eric Jorgenson's curated synthesis of AngelList co-founder Naval Ravikant's decade of essays and podcasts—linking compounding wealth through specific knowledge and permissionless leverage (code and media) with trainable personal peace.",
+  "learningOutcomes": [
+    "Seek wealth (assets earning while you sleep) rather than status (zero-sum rank games) or fragile money-only chasing.",
+    "Identify your 'Specific Knowledge'—genuine curiosity and craft others cannot easily automate or standardize through checklists.",
+    "Combine accountability (putting your name cleanly behind work) with permissionless leverage via code, writing, and media.",
+    "Play long-term iterated games with high-integrity people so trust and skill compound quietly over decades.",
+    "Treat happiness as a calm trainable skill built by dropping comparison, reducing desires, and noticing present reality."
+  ],
+  "coverSpec": {
+    "motifKey": "LEVER_COMPOUND_ORBIT",
+    "primaryHex": 4279506980,
+    "secondaryHex": 4280494914,
+    "accentHex": 4294286859,
+    "inkHex": 4294507260,
+    "titleStyleKey": "SANS"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Eric Jorgenson's The Almanack of Naval Ravikant (Magrathea Publishing, 2020; official free digital edition at navalmanack.com).",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in 2020 by Magrathea Publishing and distributed as a free digital text online, Eric Jorgenson's The Almanack of Naval Ravikant gathers and structures a decade of Naval Ravikant's tweets, essays, and interviews—especially his widely cited 'How to Get Rich (without getting lucky)' thread.",
+        "Divided cleanly into Part I (Building Wealth and Judgment) and Part II (Building Happiness and Philosophy), the compilation pairs sharp modern technology economics with contemplative Stoic and Buddhist-inspired habits."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Eric Jorgenson is a product strategist, investor, and writer who spent years curating and organizing Naval Ravikant's scattered reflections into a cohesive reference guide.",
+        "Naval Ravikant is an Indian-American entrepreneur and investor who co-founded AngelList and backed early technology ventures while writing extensively on leverage, reading, and inner peace."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why 'you're not going to get rich renting out your time' points toward equity and repeatable products.",
+        "What Specific Knowledge means—and why authentic play beats chasing trendy buzzwords.",
+        "How code and media create permissionless leverage with near-zero marginal replication cost.",
+        "Why Judgment grows slowly through foundational reading, first principles, and honest feedback.",
+        "How Naval separates genuine happiness (internal stillness) from restless desire and status competition."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Jorgenson opens Part I around Naval's central thesis: modern economies reward genuine *value creation at scale*, not raw hours clocked. Renting out your time linearly caps both resilience and freedom because every paycheck stops the moment illness, rest, or family care pauses your hours. Instead, Naval urges readers to distinguish Wealth (productive assets—code, writing, businesses, equity—that continue serving people while you sleep), Money (the ledger used to transfer value), and Status (a zero-sum pecking order game where one person climbs only by pushing another down).",
+        "Status games breed chronic envy and defensive politics, whereas wealth creation can be positive-sum: building a helpful open tool, thoughtful guide, or clean product expands what exists for everyone. Playing long-term positive-sum games with ethical, high-agency peers allows trust, reputation, and skill to compound smoothly rather than resetting every few quarters.",
+        "To build durable value without grinding blindly, Naval highlights three interlocking levers: Specific Knowledge, Accountability, and Leverage. Specific Knowledge cannot be taught through standard classroom formulas—if society can package it into a tidy syllabus, someone else can outsource or automate it quickly. Instead, Specific Knowledge hides at the intersection of genuine curiosity, personality quirks, and lived experience: things that felt like curious play to you as a teenager yet looked like baffling effort to neighbors. Examples include deeply understanding a niche community, debugging messy legacy systems patiently, translating complex research cleanly, or persuasive technical writing.",
+        "Accountability means stepping forward under your own name—taking clear ownership when projects succeed or fail rather than hiding anonymously inside bureaucratic committees. Putting your reputation on the line feels uncomfortable initially, yet it is precisely what earns disproportionate equity, client trust, and meaningful responsibility over time.",
+        "Leverage then multiplies judgment and output dramatically. Naval classifies leverage across history into three eras: Labor (managing people, which requires heavy coordination), Capital (managing money, which requires prior track record and permission), and the newest revolutionary form—Code and Media. Software, essays, videos, podcasts, and open educational products carry *permissionless leverage*: nobody needs a gatekeeper's approval to publish, and once created cleanly, an extra copy reaches one reader or ten thousand at virtually zero marginal cost."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "In an age flooded with loud opinions, Naval argues that Leverage amplifies *Judgment* above raw hustle. Making ninety wrong decisions fast merely multiplies errors; slowing down to sharpen clear mental models—studying foundational microeconomics, probability, incentives, evolution, and basic psychology rather than chasing shallow daily news—raises the accuracy of every consequential call. Reading broadly for love of truth, skipping boring books freely, and rereading durable classics builds sturdy internal mental anchors.",
+        "Part I closes with practical career realism: avoid partnering with cynical, lazy, or dishonest people regardless of short-term paychecks; set an honest aspirational hourly rate mentally to stop wasting whole afternoons saving pennies on trivial chores; and learn relentlessly to *both* build and sell—because someone able to craft useful products and communicate them honestly becomes practically unstoppable.",
+        "Part II pivots unexpectedly inward, asking why wealthy, famous achievers so often remain miserable. Naval defines true Happiness not as euphoric excitement or hitting an external checklist, but as internal *peace*—absence of the anxious sense that something is missing right now. Every intense desire acts like an invisible contract you sign with yourself to stay unhappy until a future milestone arrives; choosing carefully which *very few* desires actually matter restores quiet ease immediately.",
+        "To train calm presence daily, Naval treats peace like physical fitness built through tiny repeated habits: daily quiet meditation or non-judgmental sitting (clearing mental inbox noise), guarding physical health first above schedule demands, refusing gossip and Twitter outrage loops, spending sunlit time outdoors without feeds, and freeing yourself from carrying lingering resentment—comparing holding anger to gripping a hot coal hoping the other person burns.",
+        "Saving yourself also requires dropping external validation games: stop obeying rigid social scripts handed down by fearful onlookers, honor your natural energy rhythms (working intensely in bursts when inspired, resting cleanly like a sprint athlete rather than pretending steady eight-hour assembly-line output suits creative work), and recognize that personal peace comes strictly from present-moment clarity."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Naval also highlights the power of reading foundational primary classics—Euclid, evolutionary biology, Darwin, Adam Smith, or physics—over shallow trendy summaries. Mastering basic mathematics, probability, and microeconomics acts like an intellectual skeleton key: instead of memorizing a thousand fleeting rules, you derive answers cleanly from first principles whenever markets or tools shift.",
+        "Equally memorable is his counsel on patience and impatience: be intensely impatient with daily actions—start writing, shipping, or exercising right now rather than waiting for permission—while remaining serenely patient with long-term compounding results across five or ten years.",
+        "Finally, Naval encourages choosing honest personal freedom over external prestige metrics: keeping calendar control, working alongside people you genuinely respect, and refusing busy golden handcuffs preserves clarity far longer than chasing applause.",
+        "In the final synthesis, Jorgenson captures Naval's underlying philosophy cleanly: wealth gives you calm material freedom from worry, yet wisdom reminds you how little consumption is actually required once health, honest peers, curiosity, and quiet mornings are intact. Build specific craft patiently with modern tools, guard integrity fiercely, and remember that peace today cannot be postponed until a distant exit."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "A central pillar in the Almanack's wealth chapters is the architecture of modern leverage. Throughout history, leverage required either labor—managing large teams with high coordination overhead—or capital, which demanded access to gatekeepers and financiers. Ravikant highlights a newer, permissionless tier: products with zero marginal cost of replication, specifically software code and digital media. Because an essay, podcast, application, or course works silently while you sleep without requesting permission or demanding proportional wages per unit, small teams and solo builders can now compound influence at global scale.",
+        "Yet leverage amplifies judgment rather than replacing it. Ravikant insists that in an age of infinite leverage, clear decision-making becomes far more valuable than raw work hours. Three consequential choices—what domain to master, whom to partner with, and where to live—shape decades of outcomes far more than grinding through unexamined busywork. He encourages readers to build mental models grounded in microeconomics, evolution, game theory, and compounding rather than memorizing trendy tactics that expire every season.",
+        "On the human side of enterprise, Ravikant warns fiercely against status games and short-term partnerships. Wealth games are positive-sum when value is created cleanly, whereas status games are zero-sum contests over who ranks above whom. Selecting collaborators who display high intelligence, high energy, and non-negotiable integrity eliminates endless defensive policing. As Naval observes, playing long-term games with long-term people turns trust into an accelerating asset where contracts shrink and candor deepens."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The second half of the Almanack turns inward from wealth mechanics to the engineering of peace, happiness, and bodily vitality. Ravikant challenges the modern assumption that happiness awaits on the far side of an external milestone. Instead, he frames peace as the default state that emerges when obsessive desire and mental commentary quiet down. Desire, in his formulation, is a self-imposed contract you sign with yourself to remain unhappy until a future condition is met; choosing fewer, truly vital desires restores immediate calm.",
+        "Equally practical is his emphasis on meditation as mental hygiene, daily physical movement, and protecting attention from outrage cycles. Rather than treating self-care as an indulgence reserved for weekends, Ravikant presents physical energy and unclouded judgment as the bedrock of both good work and serene relationships. Reading broadly across philosophy, physics, and biography—re-reading great foundational texts instead of skimming endless headlines—trains independent thought without anxiety.",
+        "Synthesizing both halves of the book, Ravikant offers a rare blueprint in which financial independence and inner stillness reinforce one another rather than competing. Building specific knowledge and permissionless leverage buys back your calendar; cultivating self-awareness ensures you do not spend that hard-won freedom chasing hollow prestige. The reader walks away with a durable compass: seek equity over rented time, accountability over anonymity, and clarity of mind over noisy validation."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Wealth vs. Money vs. Status: Chase positive-sum assets and helpful value creation while ignoring zero-sum status-climbing games.",
+        "Specific Knowledge: Cultivate rare skill intersections rooted in authentic curiosity and play that resist easy standardization or automation.",
+        "Permissionless Leverage (Code & Media): Create digital tools, writing, or educational resources that scale cleanly without needing gatekeepers.",
+        "Accountability With Integrity: Stand behind your work transparently under your own name to earn long-term equity and trust.",
+        "Judgment Over Busyness: Sharpen foundational mental models via durable reading rather than grinding high-speed hours on poor decisions.",
+        "Desire as a Contract for Unhappiness: Limit active obsessions strictly to one or two meaningful goals so daily contentment stays intact.",
+        "Work Like a Lion, Not a Cow: Creative and technical work thrives on focused inspiration sprints paired with genuine recovery, not mindless clock-punching."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Compounding Applies to Character and Trust Too: Decade-long integrity with steady partners quietly outperforms opportunistic short-term wins.",
+        "Build and Communicate Together: Knowing how to build *or* explain alone limits autonomy; combining both unlocks deep career resilience.",
+        "Read What You Love Until You Love to Read: Forcing prestigious heavy books builds avoidance, whereas following genuine curiosity builds lifelong fluency.",
+        "Internal Stillness Cannot Be Purchased Later: Practicing non-reactivity and modest desires today matters far more than hitting an arbitrary bank balance."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Specific Knowledge Inventory: Write three topics or messy puzzles friends already ask you for help with that feel like curious exploration rather than chores.",
+        "Small Permissionless Asset: Turn one solution you repeatedly explain one-on-one into a clear public template, open-source script, checklist, or short guide.",
+        "Mental Models Reading Diet: Replace twenty minutes of daily breaking-news scrolling with foundational books on psychology, economics, or craft.",
+        "Desire Pruning Check: Notice three low-grade status cravings (car upgrades, vanity titles, online arguments) and drop them deliberately this month.",
+        "Morning Silent Sit: Spend ten quiet minutes before screens letting scattered mental background threads settle cleanly."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Quitting a Stable Paycheck Prematurely for Unvalidated 'Leverage': Build specific knowledge, savings cushions, and small digital reps *while* stable income pays bills.",
+        "Confusing Hot Tweet-Threads With Deep Judgment: Reading flashy aphorisms without practicing real technical skills or humble execution produces hollow confidence.",
+        "Using 'Work Like a Lion' as an Excuse for Undisciplined Neglect: Creative sprinting works only when paired with honest preparation and reliable delivery.",
+        "Overlooking Survivorship Bias in Startup Tales: Angel investing and startup wealth involve massive timing luck and survivorship skew—never gamble essential family security."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Almanack of Naval Ravikant distills empowering insights on permissionless digital creation, long-term compounding, and stoic simplicity, yet thoughtful readers recognize clear survivorship and privilege gaps. Naval's perspective reflects Silicon Valley venture capital at a historic software boom, where equity upside and network access look vastly smoother than in healthcare, manufacturing, caregiving, or essential public services—fields that remain time-bound yet indispensable to society.",
+        "Likewise, slogans like 'you won't get rich renting out your time' can inadvertently demean honest skilled trades and salaried professionals who achieve serene financial independence via steady wages, modest spending, and diversified index investing without founding startups. Read as an invitation to build portable skills, clear judgment, and inner calm—not startup romanticism—it delivers sharp value."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Curiosity Intersection Map: List five skills or topics you genuinely enjoy studying unprompted and sketch one way they solve a real human problem.",
+        "Exercise 2 — Zero-Marginal-Cost Share: Document one hard problem you solved cleanly this month as a reusable guide, snippet, or checklist.",
+        "Exercise 3 — Five-Minute Desire Audit: Write one status race you are quietly running and decide deliberately to step out of it today."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Specific Knowledge: List 3 tasks that feel like curious play to you yet heavy work to peers.",
+        "Day 2 — Accountability Step: Put your name cleanly on one helpful project or public note.",
+        "Day 3 — Read Deeply: Replace 20 min of news feeds with a timeless foundational book.",
+        "Day 4 — Permissionless Build: Draft a reusable checklist, script, or note others can use asynchronously.",
+        "Day 5 — Check Associates: Notice which peers raise your integrity and calm versus cynicism.",
+        "Day 6 — Quiet Morning Sit: Practice 15 minutes of screen-free stillness outdoors or quietly at dawn.",
+        "Day 7 — Status Release: Drop one noisy comparison game and honor modest peaceful enoughness."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Start a 15-Minute Foundational Reading Habit, publish one Reusable Leverage Asset Task, and record a Status-vs-Wealth Clarity reflection."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "What kind of messy puzzle or craft do you lose track of time exploring when nobody is grading you?",
+        "Where are you burning energy inside a zero-sum status race instead of positive-sum skill building?",
+        "Which active restless desire could you release calmly today to reclaim immediate daily peace?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Build wealth ethically by pairing unique specific knowledge, clear personal accountability, and scalable leverage (code, writing, media).",
+        "Sharpen long-term judgment through foundational mental models and high-integrity iterated partnerships.",
+        "Train daily peace directly by releasing status comparisons, simplifying desires, and guarding unhurried health."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Almanack of Naval Ravikant — Eric Jorgenson (2020; navalmanack.com)",
+        "The Psychology of Money — Morgan Housel (2020)",
+        "Zero to One — Peter Thiel with Blake Masters (2014)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "anr_ex1",
+      "title": "Specific Knowledge Intersection",
+      "instructions": "List 3 authentic curiosities and match them to one tangible useful problem others pay or thank you to solve.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "anr_ex2",
+      "title": "Reusable Permissionless Asset",
+      "instructions": "Convert a problem you solved manually into a clean guide, template, or small tool.",
+      "durationMinutes": 30
+    },
+    {
+      "id": "anr_ex3",
+      "title": "Status vs. Peace Audit",
+      "instructions": "Identify one comparison race draining calm and intentionally step off it this week.",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Edge",
+      "title": "Name Specific Knowledge",
+      "action": "Spot 3 areas where your genuine curiosity feels effortless.",
+      "suggestedHabitTitle": "Specific Knowledge Log",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Own",
+      "title": "Step Into Accountability",
+      "action": "Take clean named ownership of one small helpful deliverable.",
+      "suggestedHabitTitle": "Accountability Commitment",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Models",
+      "title": "Read Foundational Principles",
+      "action": "Swap shallow news scrolling for 20 min of durable books.",
+      "suggestedHabitTitle": "Foundational Reading",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Scale",
+      "title": "Build Reusable Asset",
+      "action": "Write or code one small resource useful beyond one single hour.",
+      "suggestedHabitTitle": "Permissionless Asset Build",
+      "suggestedMinutes": 30
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Trust",
+      "title": "Audit Long-Term Peers",
+      "action": "Invest time in high-integrity, optimistic collaborators.",
+      "suggestedHabitTitle": "Long-Game Outreach",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Calm",
+      "title": "Quiet Morning Unplugged",
+      "action": "Spend 15 minutes outdoors or meditating without feeds.",
+      "suggestedHabitTitle": "Morning Stillness Sit",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Release",
+      "title": "Drop One Status Game",
+      "action": "Notice and release one unnecessary comparison or desire.",
+      "suggestedHabitTitle": "Desire Pruning Reflection",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "anr_foundational_read",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Replace reactive scrolling with daily foundational reading to sharpen judgment.",
+      "actionType": "HABIT",
+      "suggestedName": "20-Min Foundational Reading",
+      "category": "Learning",
+      "emoji": "📚",
+      "targetValue": 20.0,
+      "unit": "min",
+      "suggestedMinutes": 20,
+      "scheduleHint": "Daily"
+    },
+    {
+      "lessonKey": "anr_leverage_asset",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Create one reusable guide, template, or code asset that works while you rest.",
+      "actionType": "TASK",
+      "suggestedName": "Publish 1 reusable guide, script, or checklist",
+      "category": "Creation",
+      "emoji": "⚙️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 45,
+      "scheduleHint": "This week"
+    },
+    {
+      "lessonKey": "anr_peace_journal",
+      "sectionId": "s06_themes",
+      "lessonSummary": "Examine which restless desires are quietly interrupting present peace.",
+      "actionType": "JOURNAL",
+      "suggestedName": "Status vs Inner Peace Audit",
+      "category": "Journal",
+      "emoji": "🕊️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "What activity feels like natural curious play to you yet looks intimidating or tedious to others?",
+    "How could you convert one repeated manual effort this week into a reusable digital or written asset?",
+    "Which status-driven desire could you set down today to reclaim immediate peace?"
+  ],
+  "takeaways": [
+    "Create positive-sum value by pairing specific knowledge, accountability, and permissionless leverage.",
+    "Invest in long-term judgment and trusted peers rather than short-term status games.",
+    "Treat inner peace as a daily practice of simplified desires and present stillness."
+  ],
+  "furtherReading": [
+    "The Almanack of Naval Ravikant — Eric Jorgenson (2020)",
+    "Zero to One — Peter Thiel with Blake Masters (2014)",
+    "The Psychology of Money — Morgan Housel (2020)"
+  ]
+}

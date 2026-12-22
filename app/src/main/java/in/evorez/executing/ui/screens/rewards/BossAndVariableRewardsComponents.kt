@@ -408,7 +408,7 @@ fun GamificationControlsAndHistoryCard(
                         color = colors.textSecondary
                     )
                     Text(
-                        text = "+${item.xpDelta} XP",
+                        text = if (item.xpDelta > 0) "+${item.xpDelta} XP" else "Badge",
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.accent
                     )

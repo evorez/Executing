@@ -3053,7 +3053,8 @@ private fun VertexMainSettingsTab(
         .joinToString("") { it.first().uppercase() }
         .ifEmpty { "EX" }
 
-    val settingsItems = remember(settings.appEdition, goalsCount, palette.accent) {
+    val vertexLibraryAction = LocalPhase4Actions.current?.openLibrary
+    val settingsItems = remember(settings.appEdition, goalsCount, palette.accent, vertexLibraryAction) {
         listOf(
             VertexSettingsNavItem("Executing Premium", "Free", Icons.Outlined.AutoAwesome, Color(0xFF8B5CF6), null, onOpenPremiumPlans),
             VertexSettingsNavItem("Ranks & Rewards", "", Icons.Outlined.EmojiEvents, Color(0xFFF59E0B), null, onOpenRanksAndRewards),
@@ -3077,7 +3078,10 @@ private fun VertexMainSettingsTab(
             },
             VertexSettingsNavItem("Journal", "", Icons.Outlined.Book, Color(0xFFEC4899), null, onOpenJournal),
             VertexSettingsNavItem("Goals & Milestones", "", Icons.Outlined.Flag, Color(0xFFF97316), null, onOpenGoals),
-            VertexSettingsNavItem("Templates Library", "", Icons.Outlined.GridView, Color(0xFF22C55E), null, onOpenTemplates)
+            VertexSettingsNavItem("Templates Library", "", Icons.Outlined.GridView, Color(0xFF22C55E), null, onOpenTemplates),
+            VertexSettingsNavItem("EXECUTING Library", "Books & applied learning", Icons.Outlined.Book, Color(0xFF8B5CF6), null) {
+                vertexLibraryAction?.invoke()
+            }
         )
     }
 

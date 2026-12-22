@@ -3785,6 +3785,11 @@ private fun LuminaProfileTab(
                     HorizontalDivider(color = palette.divider)
                     LuminaNavListRow(Icons.Outlined.AutoAwesome, "Habit Templates", "Browse starter templates", onOpenTemplates)
                     HorizontalDivider(color = palette.divider)
+                    val luminaLibraryAction = LocalPhase4Actions.current?.openLibrary
+                    LuminaNavListRow(Icons.Outlined.Book, "EXECUTING Library", "Books & applied learning") {
+                        luminaLibraryAction?.invoke()
+                    }
+                    HorizontalDivider(color = palette.divider)
                     LuminaNavListRow(Icons.Outlined.TrackChanges, "Goals & Milestones", "Track long-term goals", onOpenGoals)
                     HorizontalDivider(color = palette.divider)
                     LuminaNavListRow(Icons.Outlined.Book, "Journal & Reflections", "Write daily reflections", onOpenJournal)
