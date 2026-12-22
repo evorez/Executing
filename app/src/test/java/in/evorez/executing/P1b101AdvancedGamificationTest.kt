@@ -317,9 +317,9 @@ class P1b101AdvancedGamificationTest {
             accountabilityConfigs = mapOf(5L to decodedCfg)
         )
         assertThat(created).hasSize(2)
-        assertThat(created.first().challengeText).contains("$5")
-        assertThat(created.first().challengeText).contains("Local Library")
-        assertThat(created.first().challengeText).contains("reminder only")
+        assertThat(created.first().commitmentText).contains("$5")
+        assertThat(created.first().commitmentText).contains("Local Library")
+        assertThat(created.first().commitmentText).contains("reminder only")
     }
 
     @Test
