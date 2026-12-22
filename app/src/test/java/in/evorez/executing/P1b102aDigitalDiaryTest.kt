@@ -104,6 +104,15 @@ class P1b102aDigitalDiaryTest {
     @After
     fun tearDown() {
         db.close()
+        clearFileProviderCacheForTest()
+    }
+
+    private fun clearFileProviderCacheForTest() {
+        runCatching {
+            val field = FileProvider::class.java.getDeclaredField("sCache")
+            field.isAccessible = true
+            (field.get(null) as? MutableMap<*, *>)?.clear()
+        }
     }
 
     @Test
