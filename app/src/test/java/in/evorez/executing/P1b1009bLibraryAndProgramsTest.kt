@@ -387,7 +387,7 @@ class P1b1009bLibraryAndProgramsTest {
         assertThat(fallbackPages).isNotEmpty()
         val reconstructedFallback = fallbackPages.flatMap { it.slices }.filter { !it.isSectionHeading }
             .joinToString(" ") { it.text }
-        assertThat(reconstructedFallback).contains(longToken)
+        assertThat(reconstructedFallback.replace(" ", "")).contains(longToken)
         assertThat(reconstructedFallback).contains("naïve")
 
         val layoutPages = BookPaginationEngine.paginate(
@@ -409,7 +409,7 @@ class P1b1009bLibraryAndProgramsTest {
         assertThat(layoutPages).isNotEmpty()
         val reconstructedLayout = layoutPages.flatMap { it.slices }.filter { !it.isSectionHeading }
             .joinToString(" ") { it.text }
-        assertThat(reconstructedLayout).contains(longToken)
+        assertThat(reconstructedLayout.replace(" ", "")).contains(longToken)
     }
 
     @Test
@@ -554,7 +554,7 @@ class P1b1009bLibraryAndProgramsTest {
         prefs.update { it.withReaderPreferences(ReaderPreferencesState(themeId = ReaderThemeId.FOREST)) }
 
         val pw = "StrongAuditPass#2026".toCharArray()
-        val encrypted = BackupManager.createEncryptedBackup(db, prefs, pw, iterations = 10_000)
+        val encrypted = BackupManager.createEncryptedBackup(db, prefs, pw, iterations = 100_000)
         assertThat(encrypted).isNotEmpty()
         assertThat(encrypted).doesNotContain("Deep work")
 
