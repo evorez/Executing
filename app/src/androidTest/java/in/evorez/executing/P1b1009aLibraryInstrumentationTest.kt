@@ -182,6 +182,7 @@ class P1b1009aLibraryInstrumentationTest {
                         personalReflectionText = "Private note",
                         includePersonalReflection = false
                     ),
+                    availableTakeaways = listOf("You have power over your mind — not outside events."),
                     onDismiss = {}
                 )
             }
