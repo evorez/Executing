@@ -47,9 +47,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -107,8 +107,9 @@ fun AccountCloudBackupScreen(
     var deleteLocalAlsoSignOut by remember { mutableStateOf(false) }
     var pendingRestoreGen by remember { mutableStateOf<CloudBackupGenerationSummary?>(null) }
 
-    val avatarBitmap by produceState<ImageBitmap?>(initialValue = null, cloud.cachedPhotoPath) {
-        value = withContext(Dispatchers.IO) {
+    var avatarBitmap by remember(cloud.cachedPhotoPath) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(cloud.cachedPhotoPath) {
+        avatarBitmap = withContext(Dispatchers.IO) {
             val path = cloud.cachedPhotoPath
             if (path.isBlank()) null
             else runCatching {

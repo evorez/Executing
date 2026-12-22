@@ -1755,6 +1755,29 @@ fun ExecutingAppShell(
         }
     )
 
+    LaunchedEffect(cloudUiState.pendingPostAuthNavigation, currentRoute) {
+        val pending = cloudUiState.pendingPostAuthNavigation ?: return@LaunchedEffect
+        if (currentRoute == Routes.AUTH_GATE) return@LaunchedEffect
+        viewModel.cloudController.clearPendingNavigation()
+        when (pending) {
+            `in`.evorez.executing.domain.engine.StartupDestination.ONBOARDING -> {
+                navController.navigate(Routes.ONBOARDING) {
+                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                }
+            }
+            `in`.evorez.executing.domain.engine.StartupDestination.HOME -> {
+                navController.navigate(PrimaryTab.HOME.route) {
+                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                }
+            }
+            `in`.evorez.executing.domain.engine.StartupDestination.AUTH_GATE -> {
+                navController.navigate(Routes.AUTH_GATE) {
+                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                }
+            }
+        }
+    }
+
     `in`.evorez.executing.ui.screens.auth.CloudAccountModalHost(
         controller = viewModel.cloudController,
         uiState = cloudUiState
