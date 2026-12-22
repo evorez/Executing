@@ -4645,9 +4645,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun updateDiarySettings(transform: (`in`.evorez.executing.domain.model.DiaryExtensionSettings) -> `in`.evorez.executing.domain.model.DiaryExtensionSettings) {
         viewModelScope.launch {
-            val current = settings.value
-            val next = transform(current.diaryV1)
-            prefs.updateSettings(current.copy(diaryV1 = next))
+            prefs.update { cur ->
+                cur.copy(diaryV1 = transform(cur.diaryV1))
+            }
         }
     }
 

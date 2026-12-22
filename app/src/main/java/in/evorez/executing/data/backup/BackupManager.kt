@@ -715,7 +715,6 @@ object BackupManager {
             return BackupValidationResult.Invalid("Backup data is corrupted (invalid numeric value). Existing data was left untouched.")
         }
 
-        val estimatedDiaryMediaBytes = d.diaryMediaAssets.values.sumOf { ((it.length.toLong() * 3L) / 4L) }
         val isLegacyV1 = detectLegacyRoomV1Backup(envelope.schemaVersion, d, rootDataObj)
         val warnings = collectPreviewWarnings(d, isLegacyV1)
 

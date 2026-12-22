@@ -4,9 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.util.Base64
-import androidx.exifinterface.media.ExifInterface
 import `in`.evorez.executing.platform.security.AndroidKeyStoreMasterKeyProvider
 import `in`.evorez.executing.platform.security.SelectiveMasterKeyProvider
 import java.io.ByteArrayOutputStream
@@ -268,7 +268,7 @@ object DiaryMediaStorage {
         plain: ByteArray,
         keyProvider: SelectiveMasterKeyProvider
     ): ByteArray {
-        val key = keyProvider.getOrCreateMasterKey()
+        val key = keyProvider.getOrCreateKey(hasExistingEncryptedData = false)
         val iv = ByteArray(GCM_IV_LEN).also { secureRandom.nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
@@ -285,7 +285,7 @@ object DiaryMediaStorage {
         keyProvider: SelectiveMasterKeyProvider
     ): ByteArray? {
         if (!hasEncryptedHeader(payload)) return null
-        val key = keyProvider.getMasterKeyIfPresent() ?: return null
+        val key = keyProvider.getExistingKeyOrNull() ?: return null
         val ivStart = MAGIC_ENC_HEADER.size
         val ctStart = ivStart + GCM_IV_LEN
         val iv = payload.copyOfRange(ivStart, ctStart)

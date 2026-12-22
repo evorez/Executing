@@ -132,6 +132,7 @@ import `in`.evorez.executing.data.db.DiaryTemplateEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.domain.engine.DiaryPaginationEngine
+import `in`.evorez.executing.domain.model.CustomReaderTheme
 import `in`.evorez.executing.domain.model.DiaryExtensionSettings
 import `in`.evorez.executing.domain.model.DiaryNotebookAppearance
 import `in`.evorez.executing.domain.model.DiaryOpeningAnimation
@@ -148,6 +149,7 @@ import `in`.evorez.executing.platform.journal.DiaryPrivacyGuard
 import `in`.evorez.executing.platform.journal.VoiceJournalStorage
 import `in`.evorez.executing.platform.security.findHostActivity
 import `in`.evorez.executing.ui.screens.library.BookPageCurlCanvas
+import `in`.evorez.executing.ui.screens.library.BookReaderThemeResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -432,6 +434,7 @@ fun DiaryEditorScreen(
                     ?: JournalEntryEntity(
                         id = snapEntryId,
                         dateIso = snapDateIso,
+                        content = snapBody,
                         createdAtMillis = now
                     )
                 val updatedEntry = baseEntry.copy(
@@ -707,6 +710,16 @@ fun DiaryEditorScreen(
                         }
                         val clampedPage = currentPageIndex.coerceIn(0, pages.lastIndex.coerceAtLeast(0))
 
+                        val readerTheme = remember(appearance.paperColorHex, appearance.inkColorHex) {
+                            BookReaderThemeResolver.fromCustom(
+                                CustomReaderTheme(
+                                    paperBgHex = appearance.paperColorHex,
+                                    textHex = appearance.inkColorHex,
+                                    headingHex = appearance.inkColorHex
+                                )
+                            )
+                        }
+
                         BookPageCurlCanvas(
                             currentPageIndex = clampedPage,
                             pageCount = pages.size,
@@ -714,13 +727,14 @@ fun DiaryEditorScreen(
                             directionRtl = false,
                             reduceMotion = reduceMotion,
                             liteMode = liteMode,
-                            isTextSelectionActive = false,
+                            selectionActive = false,
+                            theme = readerTheme,
                             onPageChange = { nextIdx ->
                                 currentPageIndex = nextIdx
                                 lastReadPageAnchorOffset = DiaryPaginationEngine.resolveCharOffsetForPage(pages, nextIdx)
                                 markDirty()
                             },
-                            onTapCenter = {
+                            onCenterTap = {
                                 // Switch seamlessly back to Continuous Editing anchored at this page's start
                                 val pageAnchor = pages.getOrNull(clampedPage)?.startCharOffset ?: 0
                                 bodyField = bodyField.copy(
@@ -729,7 +743,8 @@ fun DiaryEditorScreen(
                                 val updated = appearance.copy(readingMode = DiaryReadingMode.CONTINUOUS)
                                 appearance = updated
                                 onSaveNotebook(notebook.copy(appearanceJson = Json { encodeDefaults = true }.encodeToString(updated)))
-                            }
+                            },
+                            onUserInteraction = {}
                         ) { pageIdx ->
                             val page = pages.getOrNull(pageIdx)
                             var pageTextLayout by remember(pageIdx) { mutableStateOf<TextLayoutResult?>(null) }

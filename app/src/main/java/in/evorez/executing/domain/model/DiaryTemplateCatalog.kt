@@ -43,7 +43,7 @@ object DiaryTemplateCatalog {
             name = "Morning Pages",
             subtitle = "Clear mental fog before the day begins",
             category = "Daily",
-            defaultStyle = JournalStyle.MORNING_INTENTION,
+            defaultStyle = JournalStyle.DAILY_REFLECTION,
             prompts = listOf(
                 "What would make today feel peaceful and meaningful?",
                 "What single priority deserves your best energy?"
@@ -56,7 +56,7 @@ object DiaryTemplateCatalog {
             name = "Evening Reflection",
             subtitle = "Unwind and close the day gently",
             category = "Daily",
-            defaultStyle = JournalStyle.EVENING_UNWIND,
+            defaultStyle = JournalStyle.DAILY_REFLECTION,
             prompts = listOf("What can you let go of tonight?", "Who or what brought warmth today?"),
             bodyTemplate = "## How Today Felt\n\n\n## Moments of Calm\n\n\n## Letting Go Before Sleep\n",
             isPremium = false

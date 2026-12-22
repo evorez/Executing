@@ -450,7 +450,7 @@ private fun DrawScope.drawStrokesOnCanvas(strokes: List<DiaryStroke>, paperColor
         } else {
             Color(stroke.colorHex).copy(alpha = stroke.opacity.coerceIn(0.1f, 1f))
         }
-        val avgPressure = (pts.sumOf { it.pressure.toDouble() } / pts.size.coerceAtLeast(1)).toFloat().coerceIn(0.55f, 1.55f)
+        val avgPressure = (pts.sumOf { it.p.toDouble() } / pts.size.coerceAtLeast(1)).toFloat().coerceIn(0.55f, 1.55f)
         val widthPx = (stroke.strokeWidthFraction * w * avgPressure).coerceIn(1.5f, 40f)
         if (pts.size == 1) {
             drawCircle(

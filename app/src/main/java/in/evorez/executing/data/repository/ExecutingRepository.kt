@@ -8,6 +8,14 @@ import `in`.evorez.executing.data.db.BookReadingSessionEntity
 import `in`.evorez.executing.data.db.BookReadingStateEntity
 import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
+import `in`.evorez.executing.data.db.DiaryAttachmentEntity
+import `in`.evorez.executing.data.db.DiaryBookmarkEntity
+import `in`.evorez.executing.data.db.DiaryDecorationEntity
+import `in`.evorez.executing.data.db.DiaryDraftEntity
+import `in`.evorez.executing.data.db.DiaryEntryMetaEntity
+import `in`.evorez.executing.data.db.DiaryNotebookEntity
+import `in`.evorez.executing.data.db.DiarySketchEntity
+import `in`.evorez.executing.data.db.DiaryTemplateEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalEntity

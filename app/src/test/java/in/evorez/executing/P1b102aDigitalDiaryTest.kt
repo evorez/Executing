@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupValidationResult
+import `in`.evorez.executing.data.backup.PortableEncryptedBackupEngine
 import `in`.evorez.executing.data.cloud.CloudBackupChangeObserver
 import `in`.evorez.executing.data.db.DatabaseMigrations
 import `in`.evorez.executing.data.db.DiaryAttachmentEntity
@@ -75,8 +76,10 @@ class P1b102aDigitalDiaryTest {
     private lateinit var prefs: PreferencesRepository
 
     private class InMemoryMasterKeyProvider : SelectiveMasterKeyProvider {
+        override val usesPlatformGeneratedIv: Boolean = false
         private var key: SecretKey? = null
         override fun hasKey(): Boolean = key != null
+        override fun getExistingKeyOrNull(): SecretKey? = key
         override fun getOrCreateKey(hasExistingEncryptedData: Boolean): SecretKey {
             if (key == null) {
                 val gen = KeyGenerator.getInstance("AES")
@@ -85,8 +88,6 @@ class P1b102aDigitalDiaryTest {
             }
             return key!!
         }
-        override fun getMasterKeyIfPresent(): SecretKey? = key
-        override fun getOrCreateMasterKey(): SecretKey = getOrCreateKey(false)
     }
 
     @Before
@@ -415,12 +416,12 @@ class P1b102aDigitalDiaryTest {
         db.diaryDao().upsertSketch(DiarySketchEntity(id = 3L, journalEntryId = entryId, title = "Sketch 1", strokesJson = "[]"))
         db.diaryDao().upsertTemplate(DiaryTemplateEntity(id = "custom_1", name = "Evening Check", bodyTemplate = "## Evening"))
 
-        prefs.updateSettings(
+        prefs.update {
             AppSettings(
                 onboardingCompleted = true,
                 diaryV1 = DiaryExtensionSettings(includeJournalTextInBackup = true, includeSketchesInBackup = true)
             )
-        )
+        }
 
         val json = BackupManager.createBackupJson(db, prefs, context = context)
         val preview = (BackupManager.validateAndPreview(json) as BackupValidationResult.Valid).preview
@@ -429,13 +430,13 @@ class P1b102aDigitalDiaryTest {
         assertThat(preview.diarySketchCount).isEqualTo(1)
 
         // Fingerprint remains deterministic on identical DB+settings
-        val fp1 = BackupManager.computeCanonicalContentFingerprint(db, prefs.getCurrentSettings(), context)
-        val fp2 = BackupManager.computeCanonicalContentFingerprint(db, prefs.getCurrentSettings(), context)
+        val fp1 = BackupManager.computeCanonicalContentFingerprint(db = db, prefs = prefs, context = context)
+        val fp2 = BackupManager.computeCanonicalContentFingerprint(db = db, prefs = prefs, context = context)
         assertThat(fp1).isEqualTo(fp2)
 
         // Password-encrypted backup rejects wrong password and leaves DB intact
-        val encrypted = BackupManager.encryptJsonWithPassword(json, "StrongPass!9")
-        assertThat(BackupManager.decryptJsonWithPassword(encrypted, "WrongPass!1")).isNull()
+        val encrypted = PortableEncryptedBackupEngine.encrypt(json, "StrongPass!9")
+        assertThat(PortableEncryptedBackupEngine.decrypt(encrypted, "WrongPass!1".toCharArray()).isFailure).isTrue()
         assertThat(BackupManager.validateAndPreview("{corrupted")).isInstanceOf(BackupValidationResult.Invalid::class.java)
 
         BackupManager.clearAllUserData(db, prefs, context = context)
