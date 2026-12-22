@@ -158,7 +158,7 @@ fun WeeklyBossSectionCard(
         elevated = true,
         accentBorder = bossState.isDefeated
     ) {
-        val activeEnvironment = BossCatalog.resolveEnvironment(bossDef.id, settings.bossEnvironmentId)
+        val activeEnvironment = BossCatalog.environmentForBoss(bossDef)
         // Lightweight procedural Compose Canvas environment banner (only rendered when boss fight is active)
         Box(
             modifier = Modifier
