@@ -10,6 +10,7 @@ import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.StreakFreezeEvaluationResult
 import `in`.evorez.executing.domain.engine.StreakRecoveryChallengeEngine
 import `in`.evorez.executing.domain.engine.VariableRewardEngine
+import `in`.evorez.executing.domain.engine.VariableRewardOutcome
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import java.time.LocalDate

@@ -3917,9 +3917,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 _lastVariableRewardOutcome.value = outcome
             }
         }
-        if (damage > 0) {
-            reconcilePersonalGrowthState()
-        }
+        reconcilePersonalGrowthState()
     }
 
     private suspend fun revokeGamificationEvent(eventKey: String) {

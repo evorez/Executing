@@ -134,7 +134,7 @@ fun CloudAccountModalHost(
                         Text(
                             "Forgotten passwords cannot be recovered by Google or EVOREZ LABS.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.textMuted
+                            color = colors.textTertiary
                         )
                     }
                 },
@@ -219,7 +219,7 @@ fun CloudAccountModalHost(
                             Text(
                                 text = "Strength: ${advisory.label} — ${advisory.guidance}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.textMuted
+                                color = colors.textTertiary
                             )
                         }
                         if (mismatch) {
@@ -253,7 +253,7 @@ fun CloudAccountModalHost(
                         Text(
                             text = "Unrecoverable notice: neither Google nor EVOREZ LABS can recover a forgotten password.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = colors.textMuted
+                            color = colors.textTertiary
                         )
                     }
                 },

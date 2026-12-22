@@ -4572,7 +4572,7 @@ private fun VertexDataBackupScreen(
                         subtitle = "Google Sign-In, Drive appDataFolder backup & recovery",
                         onClick = { vertexCloudAction?.invoke() ?: onOpenBackup() }
                     )
-                    HorizontalDivider(color = palette.divider, thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.55f), thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
                     VertexActionRow(
                         icon = Icons.Outlined.CloudUpload,
                         tint = palette.accent,

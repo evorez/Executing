@@ -158,7 +158,7 @@ fun AccountCloudBackupScreen(
             if (!uiState.errorMessage.isNullOrBlank()) {
                 Surface(
                     color = colors.danger.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(ExecutingRadii.card),
+                    shape = RoundedCornerShape(ExecutingRadii.md),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
@@ -173,7 +173,7 @@ fun AccountCloudBackupScreen(
             // 1. Google Account Section
             ExecutingCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("GOOGLE ACCOUNT", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                    Text("GOOGLE ACCOUNT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     if (profile != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -246,7 +246,7 @@ fun AccountCloudBackupScreen(
                             Text(
                                 "OAuth Web Client ID is not configured in this build yet (see GOOGLE_AUTH_SETUP.md).",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.textMuted
+                                color = colors.textTertiary
                             )
                         }
                     }
@@ -277,9 +277,9 @@ fun AccountCloudBackupScreen(
                                 Icon(
                                     imageVector = if (cloud.driveAuthorized) Icons.Outlined.CloudDone else Icons.Outlined.CloudOff,
                                     contentDescription = null,
-                                    tint = if (cloud.driveAuthorized) colors.accent else colors.textMuted
+                                    tint = if (cloud.driveAuthorized) colors.accent else colors.textTertiary
                                 )
-                                Text("GOOGLE DRIVE BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                                Text("GOOGLE DRIVE BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             }
                             Text(
                                 text = cloudStatusLabel(statusEnum, cloud.driveAuthorized),
@@ -340,7 +340,7 @@ fun AccountCloudBackupScreen(
                 // 3. Automatic Backup Schedule & Constraints
                 ExecutingCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("AUTOMATIC BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                        Text("AUTOMATIC BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         CloudToggleRow(
                             title = "Enable Automatic Cloud Backup",
                             subtitle = "Keeps the latest 3 verified snapshots in your hidden Drive appDataFolder (snapshot backup, not live sync).",
@@ -387,7 +387,7 @@ fun AccountCloudBackupScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.EnhancedEncryption, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                            Text("CLOUD ENCRYPTION MODE", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                            Text("CLOUD ENCRYPTION MODE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -449,7 +449,7 @@ fun AccountCloudBackupScreen(
                 // 5. Available Cloud Generations
                 ExecutingCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("AVAILABLE CLOUD GENERATIONS (${generations.size}/3)", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                        Text("AVAILABLE CLOUD GENERATIONS (${generations.size}/3)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         if (generations.isEmpty()) {
                             Text(
                                 "No cloud snapshots recorded yet. Tap Backup Now above to create your first snapshot.",
@@ -496,7 +496,7 @@ fun AccountCloudBackupScreen(
                 // 6. Disconnect / Delete Cloud
                 ExecutingCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("DRIVE & CLOUD DATA CONTROLS", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                        Text("DRIVE & CLOUD DATA CONTROLS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         if (cloud.driveAuthorized) {
                             OutlinedButton(
                                 enabled = !uiState.isBusy,
@@ -524,7 +524,7 @@ fun AccountCloudBackupScreen(
             // 7. Manual Backups & Local Wipe
             ExecutingCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("LOCAL & MANUAL TOOLS", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+                    Text("LOCAL & MANUAL TOOLS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     OutlinedButton(
                         onClick = onOpenManualBackups,
                         modifier = Modifier.fillMaxWidth(),

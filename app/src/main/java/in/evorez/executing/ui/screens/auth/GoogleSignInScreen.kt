@@ -192,7 +192,7 @@ fun GoogleSignInScreen(
                 if (!uiState.errorMessage.isNullOrBlank()) {
                     Surface(
                         color = colors.danger.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(ExecutingRadii.card),
+                        shape = RoundedCornerShape(ExecutingRadii.md),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -259,7 +259,7 @@ fun GoogleSignInScreen(
                             Text(
                                 text = "Developer build notice: Google OAuth Web Client ID is not configured yet (see GOOGLE_AUTH_SETUP.md).",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.textMuted,
+                                color = colors.textTertiary,
                                 textAlign = TextAlign.Center
                             )
                             OutlinedButton(
