@@ -14,7 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -92,10 +91,9 @@ fun BookPageCurlCanvas(
 
     if (effectiveMode != ReaderPageAnimation.PAPER_TURN) {
         // SLIDE, FADE, or NONE with tap zones + optional swipe
-        val scope = rememberCoroutineScope()
         var swipeAccum by remember(currentPageIndex) { mutableFloatStateOf(0f) }
 
-        BoxWithConstraints(
+        Box(
             modifier = modifier
                 .fillMaxSize()
                 .clipToBounds()
@@ -188,7 +186,7 @@ fun BookPageCurlCanvas(
         }
     }
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
