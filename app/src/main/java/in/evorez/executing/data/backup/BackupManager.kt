@@ -1158,9 +1158,9 @@ object BackupManager {
             streakFreezeTokens = body.settings.streakFreezeTokens.coerceIn(0, body.settings.streakFreezeMaxTokens.coerceIn(1, 10)),
             lastCloudSyncAtMillis = 0L,
             lastLocalBackupAtMillis = existingSettings.lastLocalBackupAtMillis
-        ).withReaderPreferences(body.settings.toReaderPreferencesState()).copy(
-            readerBrightnessOverride = -1f
-        )
+        ).withReaderPreferences(body.settings.toReaderPreferencesState()).let { s ->
+            s.copy(readerV1 = s.readerV1.copy(readerBrightnessOverride = -1f))
+        }
     }
 
     /**

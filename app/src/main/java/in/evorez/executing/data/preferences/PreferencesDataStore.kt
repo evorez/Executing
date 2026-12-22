@@ -57,6 +57,26 @@ enum class QuickActionKey(val label: String) {
 }
 
 @Serializable
+data class ReaderExtensionSettings(
+    val readerThemeId: String = "PAPER",
+    val readerCustomThemeJson: String = "",
+    val readerFontFamily: String = "SERIF",
+    val readerFontSizeSp: Float = 18.5f,
+    val readerFontWeight: Int = 400,
+    val readerLineSpacingMultiplier: Float = 1.55f,
+    val readerParagraphSpacingDp: Float = 14f,
+    val readerHorizontalMarginDp: Float = 24f,
+    val readerTextAlign: String = "START",
+    val readerPageAnimation: String = "PAPER_TURN",
+    val readerVerticalScrollMode: Boolean = false,
+    val readerDirectionRtl: Boolean = false,
+    val readerBrightnessOverride: Float = -1f,
+    val readerKeepScreenAwake: Boolean = false,
+    val readerDailyGoalMinutes: Int = 10,
+    val readerDefaultDepth: String = "STANDARD"
+)
+
+@Serializable
 data class GamificationExtensionSettings(
     val localTemporaryEditionPassJson: String = "",
     val lastManualEditionSelectMillis: Long = 0L,
@@ -326,24 +346,25 @@ data class AppSettings(
     val dismissedFeatureDiscoveryIds: Set<String> = emptySet(),
     val lastFeedbackPromptMilestoneCount: Int = 0,
     val feedbackPromptDismissed: Boolean = false,
-    // P1-B10.0.9A: Immersive Book Reader Preferences (independent from global app appearance/typography)
-    val readerThemeId: String = "PAPER",
-    val readerCustomThemeJson: String = "",
-    val readerFontFamily: String = "SERIF",
-    val readerFontSizeSp: Float = 18.5f,
-    val readerFontWeight: Int = 400,
-    val readerLineSpacingMultiplier: Float = 1.55f,
-    val readerParagraphSpacingDp: Float = 14f,
-    val readerHorizontalMarginDp: Float = 24f,
-    val readerTextAlign: String = "START",
-    val readerPageAnimation: String = "PAPER_TURN",
-    val readerVerticalScrollMode: Boolean = false,
-    val readerDirectionRtl: Boolean = false,
-    val readerBrightnessOverride: Float = -1f,
-    val readerKeepScreenAwake: Boolean = false,
-    val readerDailyGoalMinutes: Int = 10,
-    val readerDefaultDepth: String = "STANDARD"
+    // P1-B10.0.9A: Immersive Book Reader Preferences grouped to stay well under JVM 255-slot constructor limit
+    val readerV1: ReaderExtensionSettings = ReaderExtensionSettings()
 ) {
+    val readerThemeId: String get() = readerV1.readerThemeId
+    val readerCustomThemeJson: String get() = readerV1.readerCustomThemeJson
+    val readerFontFamily: String get() = readerV1.readerFontFamily
+    val readerFontSizeSp: Float get() = readerV1.readerFontSizeSp
+    val readerFontWeight: Int get() = readerV1.readerFontWeight
+    val readerLineSpacingMultiplier: Float get() = readerV1.readerLineSpacingMultiplier
+    val readerParagraphSpacingDp: Float get() = readerV1.readerParagraphSpacingDp
+    val readerHorizontalMarginDp: Float get() = readerV1.readerHorizontalMarginDp
+    val readerTextAlign: String get() = readerV1.readerTextAlign
+    val readerPageAnimation: String get() = readerV1.readerPageAnimation
+    val readerVerticalScrollMode: Boolean get() = readerV1.readerVerticalScrollMode
+    val readerDirectionRtl: Boolean get() = readerV1.readerDirectionRtl
+    val readerBrightnessOverride: Float get() = readerV1.readerBrightnessOverride
+    val readerKeepScreenAwake: Boolean get() = readerV1.readerKeepScreenAwake
+    val readerDailyGoalMinutes: Int get() = readerV1.readerDailyGoalMinutes
+    val readerDefaultDepth: String get() = readerV1.readerDefaultDepth
     val localTemporaryEditionPassJson: String get() = gamificationV2.localTemporaryEditionPassJson
     val lastManualEditionSelectMillis: Long get() = gamificationV2.lastManualEditionSelectMillis
     val pendingInitiationCelebrationRankId: String get() = gamificationV2.pendingInitiationCelebrationRankId
@@ -400,25 +421,27 @@ data class AppSettings(
     }
 
     fun withReaderPreferences(state: `in`.evorez.executing.domain.model.ReaderPreferencesState): AppSettings = copy(
-        readerThemeId = state.themeId.name,
-        readerCustomThemeJson = kotlinx.serialization.json.Json.encodeToString(
-            `in`.evorez.executing.domain.model.CustomReaderTheme.serializer(),
-            state.customTheme
-        ),
-        readerFontFamily = state.fontFamily.name,
-        readerFontSizeSp = state.fontSizeSp.coerceIn(13f, 30f),
-        readerFontWeight = if (state.fontWeight in listOf(400, 500, 600)) state.fontWeight else 400,
-        readerLineSpacingMultiplier = state.lineSpacingMultiplier.coerceIn(1.2f, 2.2f),
-        readerParagraphSpacingDp = state.paragraphSpacingDp.coerceIn(6f, 28f),
-        readerHorizontalMarginDp = state.horizontalMarginDp.coerceIn(12f, 48f),
-        readerTextAlign = state.textAlign.name,
-        readerPageAnimation = state.pageAnimation.name,
-        readerVerticalScrollMode = state.verticalScrollMode,
-        readerDirectionRtl = state.directionRtl,
-        readerBrightnessOverride = if (state.brightnessOverride < 0f) -1f else state.brightnessOverride.coerceIn(0.05f, 1f),
-        readerKeepScreenAwake = state.keepScreenAwake,
-        readerDailyGoalMinutes = state.dailyGoalMinutes.coerceIn(5, 180),
-        readerDefaultDepth = state.defaultDepth.name
+        readerV1 = ReaderExtensionSettings(
+            readerThemeId = state.themeId.name,
+            readerCustomThemeJson = kotlinx.serialization.json.Json.encodeToString(
+                `in`.evorez.executing.domain.model.CustomReaderTheme.serializer(),
+                state.customTheme
+            ),
+            readerFontFamily = state.fontFamily.name,
+            readerFontSizeSp = state.fontSizeSp.coerceIn(13f, 30f),
+            readerFontWeight = if (state.fontWeight in listOf(400, 500, 600)) state.fontWeight else 400,
+            readerLineSpacingMultiplier = state.lineSpacingMultiplier.coerceIn(1.2f, 2.2f),
+            readerParagraphSpacingDp = state.paragraphSpacingDp.coerceIn(6f, 28f),
+            readerHorizontalMarginDp = state.horizontalMarginDp.coerceIn(12f, 48f),
+            readerTextAlign = state.textAlign.name,
+            readerPageAnimation = state.pageAnimation.name,
+            readerVerticalScrollMode = state.verticalScrollMode,
+            readerDirectionRtl = state.directionRtl,
+            readerBrightnessOverride = if (state.brightnessOverride < 0f) -1f else state.brightnessOverride.coerceIn(0.05f, 1f),
+            readerKeepScreenAwake = state.keepScreenAwake,
+            readerDailyGoalMinutes = state.dailyGoalMinutes.coerceIn(5, 180),
+            readerDefaultDepth = state.defaultDepth.name
+        )
     )
 }
 
@@ -1054,22 +1077,24 @@ class PreferencesRepository(private val context: Context) {
     }
 
     private fun applyReaderPreferences(base: AppSettings, p: Preferences): AppSettings = base.copy(
-        readerThemeId = prefNonBlankStr(p, Keys.READER_THEME_ID, "PAPER"),
-        readerCustomThemeJson = prefStr(p, Keys.READER_CUSTOM_THEME_JSON),
-        readerFontFamily = prefNonBlankStr(p, Keys.READER_FONT_FAMILY, "SERIF"),
-        readerFontSizeSp = prefFloat(p, Keys.READER_FONT_SIZE_SP, 18.5f).coerceIn(13f, 30f),
-        readerFontWeight = prefInt(p, Keys.READER_FONT_WEIGHT, 400).let { if (it in listOf(400, 500, 600)) it else 400 },
-        readerLineSpacingMultiplier = prefFloat(p, Keys.READER_LINE_SPACING, 1.55f).coerceIn(1.2f, 2.2f),
-        readerParagraphSpacingDp = prefFloat(p, Keys.READER_PARAGRAPH_SPACING, 14f).coerceIn(6f, 28f),
-        readerHorizontalMarginDp = prefFloat(p, Keys.READER_HORIZONTAL_MARGIN, 24f).coerceIn(12f, 48f),
-        readerTextAlign = prefNonBlankStr(p, Keys.READER_TEXT_ALIGN, "START"),
-        readerPageAnimation = prefNonBlankStr(p, Keys.READER_PAGE_ANIMATION, "PAPER_TURN"),
-        readerVerticalScrollMode = prefBool(p, Keys.READER_VERTICAL_SCROLL, false),
-        readerDirectionRtl = prefBool(p, Keys.READER_DIRECTION_RTL, false),
-        readerBrightnessOverride = prefFloat(p, Keys.READER_BRIGHTNESS, -1f).let { if (it < 0f) -1f else it.coerceIn(0.05f, 1f) },
-        readerKeepScreenAwake = prefBool(p, Keys.READER_KEEP_AWAKE, false),
-        readerDailyGoalMinutes = prefInt(p, Keys.READER_DAILY_GOAL_MIN, 10).coerceIn(5, 180),
-        readerDefaultDepth = prefNonBlankStr(p, Keys.READER_DEFAULT_DEPTH, "STANDARD")
+        readerV1 = ReaderExtensionSettings(
+            readerThemeId = prefNonBlankStr(p, Keys.READER_THEME_ID, "PAPER"),
+            readerCustomThemeJson = prefStr(p, Keys.READER_CUSTOM_THEME_JSON),
+            readerFontFamily = prefNonBlankStr(p, Keys.READER_FONT_FAMILY, "SERIF"),
+            readerFontSizeSp = prefFloat(p, Keys.READER_FONT_SIZE_SP, 18.5f).coerceIn(13f, 30f),
+            readerFontWeight = prefInt(p, Keys.READER_FONT_WEIGHT, 400).let { if (it in listOf(400, 500, 600)) it else 400 },
+            readerLineSpacingMultiplier = prefFloat(p, Keys.READER_LINE_SPACING, 1.55f).coerceIn(1.2f, 2.2f),
+            readerParagraphSpacingDp = prefFloat(p, Keys.READER_PARAGRAPH_SPACING, 14f).coerceIn(6f, 28f),
+            readerHorizontalMarginDp = prefFloat(p, Keys.READER_HORIZONTAL_MARGIN, 24f).coerceIn(12f, 48f),
+            readerTextAlign = prefNonBlankStr(p, Keys.READER_TEXT_ALIGN, "START"),
+            readerPageAnimation = prefNonBlankStr(p, Keys.READER_PAGE_ANIMATION, "PAPER_TURN"),
+            readerVerticalScrollMode = prefBool(p, Keys.READER_VERTICAL_SCROLL, false),
+            readerDirectionRtl = prefBool(p, Keys.READER_DIRECTION_RTL, false),
+            readerBrightnessOverride = prefFloat(p, Keys.READER_BRIGHTNESS, -1f).let { if (it < 0f) -1f else it.coerceIn(0.05f, 1f) },
+            readerKeepScreenAwake = prefBool(p, Keys.READER_KEEP_AWAKE, false),
+            readerDailyGoalMinutes = prefInt(p, Keys.READER_DAILY_GOAL_MIN, 10).coerceIn(5, 180),
+            readerDefaultDepth = prefNonBlankStr(p, Keys.READER_DEFAULT_DEPTH, "STANDARD")
+        )
     )
 
     suspend fun recordObservedDateIfHigher(dateIso: String) {
