@@ -348,7 +348,7 @@ data class AppSettings(
     fun canShowJournalPreviews(): Boolean = showJournalPreviews && !appLockEnabled
 
     fun parsedLocalTemporaryEditionPass(): `in`.evorez.executing.domain.engine.TemporaryEditionPassState? =
-        `in`.evorez.executing.domain.engine.TemporaryEditionPassState.decode(localTemporaryEditionPassJson)
+        `in`.evorez.executing.domain.engine.EntitlementResolver.decodeEditionPass(localTemporaryEditionPassJson)
 
     fun toReaderPreferencesState(): `in`.evorez.executing.domain.model.ReaderPreferencesState {
         val custom = if (readerCustomThemeJson.isNotBlank()) {

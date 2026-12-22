@@ -454,12 +454,12 @@ fun RanksAndRewardsScreen(
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "${activePass.grantedEdition.displayName.uppercase()} TRIAL ACTIVE",
+                                        text = "${activePass.grantedEdition.label.uppercase()} TRIAL ACTIVE",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = colors.accent
                                     )
                                     Text(
-                                        text = "Active until ${formatShortDate(activePass.expiresAtMillis)} · Automatically reverts to ${activePass.priorEdition.displayName} when finished.",
+                                        text = "Active until ${formatShortDate(activePass.expiresAtMillis)} · Automatically reverts to ${activePass.priorEdition.label} when finished.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textPrimary
                                     )
@@ -548,7 +548,7 @@ fun RanksAndRewardsScreen(
 
                     // 3. Permanent Collectibles & Earned Alternative Cosmetics
                     val unlockedAltCosmetics = appSettings.unlockedAlternativeCosmeticIds.mapNotNull {
-                        AlternativeRewardCatalog.byId(it)
+                        AlternativeRewardCatalog.findById(it)
                     }
                     if (permanentCollectibles.isNotEmpty() || unlockedAltCosmetics.isNotEmpty()) {
                         item {
@@ -1062,14 +1062,14 @@ fun RanksAndRewardsScreen(
     pendingClaimConfirmation?.let { item ->
         val def = item.definition
         val isTempEdition = def.rewardType == RewardType.TEMPORARY_EDITION
-        val altCosmetic = def.alternativeCosmeticId?.let { AlternativeRewardCatalog.byId(it) }
+        val altCosmetic = def.alternativeCosmeticId?.let { AlternativeRewardCatalog.findById(it) }
         val durationLabel = if (def.durationHours > 0 && def.durationHours != def.durationDays * 24) {
             "${def.durationHours} consecutive hours"
         } else {
             "${def.durationDays} consecutive days"
         }
         val grantLabel = when {
-            isTempEdition -> "${def.grantedEdition?.displayName ?: "Special"} Edition"
+            isTempEdition -> "${def.grantedEdition?.label ?: "Special"} Edition"
             def.entitlementTier == AccessTier.PREMIUM_LITE -> "Premium Lite"
             def.entitlementTier == AccessTier.FULL_PREMIUM -> "Full Premium"
             else -> "Reward Pass"
@@ -1906,7 +1906,7 @@ private fun VaultRewardCard(
     val badgeColors = DisciplineBadgePalette.colorsFor(relatedRank)
     val isLocalTempEdition = def.rewardType == RewardType.TEMPORARY_EDITION
     val canActivateNow = status == RewardLifecycleStatus.CLAIMABLE && (isLocalTempEdition || hasTrustedAuthority)
-    val altCosmetic = def.alternativeCosmeticId?.let { AlternativeRewardCatalog.byId(it) }
+    val altCosmetic = def.alternativeCosmeticId?.let { AlternativeRewardCatalog.findById(it) }
 
     Surface(
         shape = RoundedCornerShape(18.dp),

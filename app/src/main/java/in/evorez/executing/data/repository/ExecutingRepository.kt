@@ -56,6 +56,7 @@ import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.engine.RewardVerificationProvider
 import `in`.evorez.executing.domain.engine.RewardsEngine
 import `in`.evorez.executing.domain.engine.SystemExecutingClock
+import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
@@ -63,6 +64,7 @@ import `in`.evorez.executing.domain.model.InboxItemKind
 import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType

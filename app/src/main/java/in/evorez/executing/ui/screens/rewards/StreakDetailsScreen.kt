@@ -278,10 +278,10 @@ fun StreakDetailsScreen(
 
             // 3B. Earnable Streak Freeze & 48h Recovery
             if (streakFreezeEval != null) {
-                val activeRecoveryChallenges = remember(settings.streakRecoveryChallengesJson) {
-                    StreakRecoveryChallengeEngine.decodeChallenges(settings.streakRecoveryChallengesJson)
-                }
                 item(key = "streak_freeze_card") {
+                    val activeRecoveryChallenges = remember(settings.streakRecoveryChallengesJson) {
+                        StreakRecoveryChallengeEngine.decodeChallenges(settings.streakRecoveryChallengesJson)
+                    }
                     StreakFreezeRecoveryCard(
                         eval = streakFreezeEval,
                         freezeEnabled = settings.streakFreezeEnabled,
@@ -1247,7 +1247,7 @@ private fun StreakFreezeRecoveryCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
-                        recoveryChallenges.filter { !it.completed }.forEach { ch ->
+                        recoveryChallenges.filter { it.status != StreakRecoveryChallenge.STATUS_COMPLETED && it.status != StreakRecoveryChallenge.STATUS_DISMISSED }.forEach { ch ->
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = colors.surfaceRecessed,
@@ -1260,7 +1260,7 @@ private fun StreakFreezeRecoveryCard(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Recovering ${ch.missedDateIso} · ${ch.completedCompletions}/${ch.requiredCompletions} genuine completions",
+                                        text = "Recovering ${ch.missedDateIso} · ${ch.completedSteps}/${ch.targetSteps} genuine completions",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colors.textPrimary,
                                         modifier = Modifier.weight(1f)

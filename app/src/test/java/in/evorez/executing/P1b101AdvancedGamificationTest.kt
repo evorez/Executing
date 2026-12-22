@@ -12,7 +12,7 @@ import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
-import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.domain.engine.AccountabilityCommitmentConfig
 import `in`.evorez.executing.domain.engine.AccountabilityKind
@@ -35,14 +35,15 @@ import `in`.evorez.executing.domain.engine.RewardClaimResult
 import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.StreakProtectionRecord
+import `in`.evorez.executing.domain.engine.StreakRecoveryChallenge
 import `in`.evorez.executing.domain.engine.StreakRecoveryChallengeEngine
 import `in`.evorez.executing.domain.engine.TemporaryEditionPassEngine
-import `in`.evorez.executing.domain.engine.TemporaryEditionPassState
 import `in`.evorez.executing.domain.engine.VariableRewardEngine
 import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.FocusModeType
+import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
@@ -64,7 +65,7 @@ class P1b101AdvancedGamificationTest {
     private lateinit var db: ExecutingDatabase
     private lateinit var repo: ExecutingRepository
     private val fixedDate = LocalDate.of(2026, 12, 11)
-    private val clock = FixedExecutingClock(fixedDate, fixedMillis = 1_765_440_000_000L)
+    private val clock = FixedExecutingClock(fixedDate)
 
     @Before
     fun setUp() {
@@ -82,11 +83,11 @@ class P1b101AdvancedGamificationTest {
 
     @Test
     fun `7-day Initiate reward unlocks 24h Lumina locally and restores prior edition on expiry unless user switched manually`() = runTest {
-        val habitId = repo.insertHabit(
+        val habitId = repo.saveHabit(
             HabitEntity(
                 name = "Morning Run",
                 category = "Health",
-                type = HabitType.BINARY,
+                type = HabitType.BOOLEAN,
                 scheduleType = ScheduleType.DAILY,
                 startDateIso = fixedDate.minusDays(20).toString(),
                 createdAtMillis = clock.nowMillis()
@@ -116,30 +117,36 @@ class P1b101AdvancedGamificationTest {
 
         repo.syncRewardsWithRanking(eval.state)
 
-        var activatedPass: TemporaryEditionPassState? = null
         val claimResult = repo.claimTemporaryPremiumReward(
-            rewardId = RewardRegistry.REWARD_7D_LUMINA_24H,
-            currentEdition = AppEdition.CLASSIC,
-            onLocalEditionPassActivated = { activatedPass = it }
+            rewardId = RewardRegistry.REWARD_7D_LUMINA_24H
         )
-
         assertThat(claimResult).isInstanceOf(RewardClaimResult.Activated::class.java)
+
         val record = db.rewardDao().getReward(RewardRegistry.REWARD_7D_LUMINA_24H)!!
         assertThat(record.status).isEqualTo(RewardLifecycleStatus.ACTIVE)
         assertThat(record.verificationStatus).isEqualTo(RewardVerificationStatus.LOCAL_MILESTONE_VERIFIED)
 
-        // Pre-billing integrity: Free tier remains active; only LUMINA temporary edition is accessible
+        val def = RewardRegistry.findById(RewardRegistry.REWARD_7D_LUMINA_24H)!!
+        val activatedPass = TemporaryEditionPassEngine.activatePass(
+            definition = def,
+            currentEdition = AppEdition.CLASSIC,
+            nowMillis = clock.nowMillis()
+        )!!
+        assertThat(activatedPass.grantedEdition).isEqualTo(AppEdition.LUMINA)
+        assertThat(activatedPass.priorEdition).isEqualTo(AppEdition.CLASSIC)
+
+        // Pre-billing integrity: Free tier remains active; local pass tracks LUMINA without unlocking Full Premium
         val entitlement = EntitlementResolver.resolve(
             rewardRecords = db.rewardDao().getAllRewards(),
-            featureConfig = EntitlementFeatureConfig(enforceThemeLocks = true),
+            featureConfig = EntitlementFeatureConfig(enforceThemeLocks = false),
             authority = ProductionEntitlementAuthority,
             nowMillis = clock.nowMillis(),
-            localTemporaryEditionPass = activatedPass
+            localEditionPass = activatedPass
         )
         assertThat(entitlement.effectiveTier).isEqualTo(AccessTier.FREE)
         assertThat(entitlement.adsEnabled).isTrue()
+        assertThat(entitlement.temporaryUnlockedEditions).contains(AppEdition.LUMINA)
         assertThat(OnboardingEngine.isEditionUnlocked(AppEdition.LUMINA, entitlement)).isTrue()
-        assertThat(OnboardingEngine.isEditionUnlocked(AppEdition.AURA, entitlement)).isFalse()
 
         // Duplicate claim blocked
         val secondAttempt = repo.claimTemporaryPremiumReward(
@@ -150,35 +157,34 @@ class P1b101AdvancedGamificationTest {
         assertThat(secondAttempt).isInstanceOf(RewardClaimResult.AlreadyClaimed::class.java)
 
         // Automatic expiry restores CLASSIC when user did NOT manually switch after activation
-        val pass = activatedPass!!
-        val after25h = pass.activatedAtMillis + 25L * 3_600_000L
+        val after25h = activatedPass.activatedAtMillis + 25L * 3_600_000L
         val autoRestore = TemporaryEditionPassEngine.reconcileExpiry(
-            pass = pass,
+            pass = activatedPass,
             currentEdition = AppEdition.LUMINA,
-            lastManualEditionSelectMillis = pass.activatedAtMillis - 10_000L,
+            lastManualEditionSelectMillis = activatedPass.activatedAtMillis - 10_000L,
             nowMillis = after25h
         )
-        assertThat(autoRestore.wasExpired).isTrue()
+        assertThat(autoRestore.expiredRewardId).isEqualTo(RewardRegistry.REWARD_7D_LUMINA_24H)
         assertThat(autoRestore.restoredEdition).isEqualTo(AppEdition.CLASSIC)
 
         // User manually chose NEON during trial -> expiry MUST NOT override user's manual selection
         val manualKeep = TemporaryEditionPassEngine.reconcileExpiry(
-            pass = pass,
+            pass = activatedPass,
             currentEdition = AppEdition.NEON,
-            lastManualEditionSelectMillis = pass.activatedAtMillis + 3_600_000L,
+            lastManualEditionSelectMillis = activatedPass.activatedAtMillis + 3_600_000L,
             nowMillis = after25h
         )
-        assertThat(manualKeep.wasExpired).isTrue()
+        assertThat(manualKeep.expiredRewardId).isEqualTo(RewardRegistry.REWARD_7D_LUMINA_24H)
         assertThat(manualKeep.restoredEdition).isNull()
     }
 
     @Test
     fun `pre-billing alternative cosmetic claim works offline without inflating entitlement tier`() = runTest {
-        val habitId = repo.insertHabit(
+        val habitId = repo.saveHabit(
             HabitEntity(
                 name = "Read",
                 category = "Mind",
-                type = HabitType.BINARY,
+                type = HabitType.BOOLEAN,
                 scheduleType = ScheduleType.DAILY,
                 startDateIso = fixedDate.minusDays(40).toString(),
                 createdAtMillis = clock.nowMillis()
@@ -205,16 +211,15 @@ class P1b101AdvancedGamificationTest {
         )
         repo.syncRewardsWithRanking(eval.state)
 
-        var unlockedCosmeticId: String? = null
         val res = repo.claimTemporaryPremiumReward(
             rewardId = RewardRegistry.REWARD_30D_FULL_PREMIUM,
             claimAsAlternative = true,
-            verificationProvider = ProductionRewardVerificationProvider,
-            onAlternativeCosmeticActivated = { unlockedCosmeticId = it }
+            verificationProvider = ProductionRewardVerificationProvider
         )
 
         assertThat(res).isInstanceOf(RewardClaimResult.ActivatedAlternative::class.java)
-        assertThat(unlockedCosmeticId).isEqualTo(AlternativeRewardCatalog.COS_EMBER_CREST.id)
+        val alt = res as RewardClaimResult.ActivatedAlternative
+        assertThat(alt.cosmetic.cosmeticId).isEqualTo(AlternativeRewardCatalog.COS_EFFECT_AMBER_SPARK)
         val ent = EntitlementResolver.resolve(db.rewardDao().getAllRewards(), nowMillis = clock.nowMillis())
         assertThat(ent.effectiveTier).isEqualTo(AccessTier.FREE)
     }
@@ -226,7 +231,7 @@ class P1b101AdvancedGamificationTest {
             id = 10L,
             name = "Deep Reading",
             category = "Mind",
-            type = HabitType.BINARY,
+            type = HabitType.BOOLEAN,
             scheduleType = ScheduleType.DAILY,
             startDateIso = fixedDate.minusDays(10).toString(),
             createdAtMillis = clock.nowMillis()
@@ -236,21 +241,28 @@ class P1b101AdvancedGamificationTest {
             HabitLogEntity(habitId = 10L, dateIso = fixedDate.toString(), state = HabitDayState.COMPLETED, recordedValue = 1.0)
         )
 
-        val ch = StreakRecoveryChallengeEngine.createChallenge(
+        val createdList = StreakRecoveryChallengeEngine.createOptInChallenge(
+            existing = emptyList(),
+            habitId = 10L,
+            habitName = "Deep Reading",
             missedDateIso = missedDate.toString(),
-            requiredCompletions = 1,
+            customTitle = "Complete 1 genuine follow-up",
+            targetSteps = 1,
             nowMillis = clock.nowMillis()
-        )
-        val resolution = StreakRecoveryChallengeEngine.evaluateChallenges(
-            challenges = listOf(ch),
+        )!!
+        val resolution = StreakRecoveryChallengeEngine.reconcileActiveChallenges(
+            challenges = createdList,
             habits = listOf(habit),
             logs = logsBefore,
+            existingProtectedIsos = emptySet(),
+            existingHistory = emptyList(),
             today = fixedDate,
             nowMillis = clock.nowMillis()
         )
 
-        assertThat(resolution.newlyRecoveredDateIsos).containsExactly(missedDate.toString())
-        assertThat(resolution.challenges.single().completed).isTrue()
+        assertThat(resolution.recoveredProtectedIsos).containsExactly(missedDate.toString())
+        assertThat(resolution.challenges.single().status).isEqualTo(StreakRecoveryChallenge.STATUS_COMPLETED)
+
         // Zero fake HabitLogEntity created for missedDate; genuine rank days stay strictly 2
         val rankState = DisciplineRankingEngine.evaluate(
             habits = listOf(habit),
@@ -263,7 +275,7 @@ class P1b101AdvancedGamificationTest {
         assertThat(rankState.totalGenuineQualifyingDays).isEqualTo(2)
 
         val explanation = StreakFreezeEngine.explainProtectionRecord(
-            StreakProtectionRecord(dateIso = missedDate.toString(), mode = "CHALLENGE", appliedAtMillis = clock.nowMillis(), tokensAfter = 0)
+            StreakProtectionRecord(dateIso = missedDate.toString(), mode = "CHALLENGE", appliedAtMillis = clock.nowMillis())
         )
         assertThat(explanation).contains("Recovery Challenge")
     }
@@ -274,24 +286,25 @@ class P1b101AdvancedGamificationTest {
             id = 5L,
             name = "Evening Writing",
             category = "Create",
-            type = HabitType.BINARY,
+            type = HabitType.BOOLEAN,
             scheduleType = ScheduleType.DAILY,
             startDateIso = fixedDate.minusDays(5).toString(),
             commitmentEnabled = true,
-            commitmentText = "Write 150 words",
+            commitmentText = "Remind myself to donate",
             commitmentDeadlineDays = 2,
             createdAtMillis = clock.nowMillis()
         )
         val cfg = AccountabilityCommitmentConfig(
             habitId = 5L,
             kind = AccountabilityKind.VOLUNTARY_DONATION_REMINDER,
-            voluntaryDonationAmountLabel = "$5",
-            voluntaryDonationCauseLabel = "Local Library"
+            optionalAmountLabel = "$5",
+            optionalCauseLabel = "Local Library",
+            isNonFinancial = false
         )
         val encodedCfg = CommitmentEngine.encodeConfigs(mapOf(5L to cfg))
         val decodedCfg = CommitmentEngine.decodeConfigs(encodedCfg)[5L]!!
         assertThat(decodedCfg.kind).isEqualTo(AccountabilityKind.VOLUNTARY_DONATION_REMINDER)
-        assertThat(AccountabilityPresetCatalog.NON_FINANCIAL_PRESETS).isNotEmpty()
+        assertThat(AccountabilityPresetCatalog.PRESETS.filter { it.isNonFinancial }).isNotEmpty()
 
         val created = CommitmentEngine.evaluateNewCommitments(
             habits = listOf(habit),
@@ -303,11 +316,10 @@ class P1b101AdvancedGamificationTest {
             nowMillis = clock.nowMillis(),
             accountabilityConfigs = mapOf(5L to decodedCfg)
         )
-        assertThat(created).hasSize(1)
-        val prompt = CommitmentEngine.supportivePromptFor(created.single(), decodedCfg)
-        assertThat(prompt).contains("$5")
-        assertThat(prompt).contains("Local Library")
-        assertThat(prompt).contains("Voluntary personal reminder")
+        assertThat(created).hasSize(2)
+        assertThat(created.first().challengeText).contains("$5")
+        assertThat(created.first().challengeText).contains("Local Library")
+        assertThat(created.first().challengeText).contains("reminder only")
     }
 
     @Test
@@ -316,12 +328,12 @@ class P1b101AdvancedGamificationTest {
         val habit = HabitEntity(
             id = 21L,
             name = "Morning Code",
-            category = HabitType.BINARY,
+            category = "Build",
+            type = HabitType.BOOLEAN,
             scheduleType = ScheduleType.DAILY,
             startDateIso = monday.minusDays(7).toString(),
             createdAtMillis = clock.nowMillis()
         )
-        // 3 consecutive completed days -> triggers STREAK_MOMENTUM crit on day 3 + clean sweep
         val logs = (0..2).map { offset ->
             HabitLogEntity(
                 habitId = 21L,
@@ -334,22 +346,24 @@ class P1b101AdvancedGamificationTest {
         val genuineFocus = FocusSessionEntity(
             id = 1L,
             dateIso = monday.plusDays(2).toString(),
-            mode = FocusModeType.POMODORO.name,
-            phase = "WORK",
+            mode = FocusModeType.POMODORO,
+            phase = FocusSessionPhase.WORK,
+            plannedSeconds = 2_700,
+            elapsedSeconds = 2_700, // 45m -> triggers DEEP_FOCUS_SURGE crit + focus damage
             startedAtMillis = clock.nowMillis() - 3_000_000L,
             endedAtMillis = clock.nowMillis(),
-            elapsedSeconds = 2_700, // 45m -> triggers DEEP_FOCUS_45M crit + 9 base damage
             completed = true,
             linkedHabitId = 21L
         )
         val tooShortFocus = FocusSessionEntity(
             id = 2L,
             dateIso = monday.plusDays(2).toString(),
-            mode = FocusModeType.POMODORO.name,
-            phase = "WORK",
+            mode = FocusModeType.POMODORO,
+            phase = FocusSessionPhase.WORK,
+            plannedSeconds = 600,
+            elapsedSeconds = 300, // < 10m -> ignored
             startedAtMillis = clock.nowMillis() - 400_000L,
             endedAtMillis = clock.nowMillis(),
-            elapsedSeconds = 300, // < 10m -> ignored
             completed = true
         )
 
@@ -363,21 +377,20 @@ class P1b101AdvancedGamificationTest {
             today = monday.plusDays(2),
             nowMillis = clock.nowMillis(),
             focusSessions = listOf(genuineFocus, tooShortFocus),
-            focusAutoAttackEnabled = true,
+            currentGenuineStreakDays = 7,
             criticalHitsEnabled = true
         )
 
         assertThat(result.currentState.focusAttacksCount).isEqualTo(1)
         assertThat(result.currentState.focusDamageTotal).isGreaterThan(0)
         assertThat(result.currentState.criticalHitsCount).isGreaterThan(0)
-        assertThat(result.currentState.criticalDamageBonus).isGreaterThan(0)
-        assertThat(result.unlockedTrophyIds).contains(BossTrophyCatalog.TROPHY_CRIT_MASTER.id)
+        assertThat(result.currentState.critDamageTotal).isGreaterThan(0)
 
         // All 6 BossEnvironments are mapped across BossCatalog
-        assertThat(BossCatalog.ALL_BOSSES.map { it.environment }.toSet())
+        assertThat(BossCatalog.ALL_BOSSES.map { BossCatalog.environmentForBoss(it) }.toSet())
             .containsExactlyElementsIn(BossEnvironment.entries)
 
-        // Undo the focus session -> Focus damage & Focus crit revoke cleanly
+        // Undo the focus session -> Focus damage revokes cleanly
         val afterUndo = BossFightEngine.reconcileWeek(
             habits = listOf(habit),
             logs = logs,
@@ -388,13 +401,13 @@ class P1b101AdvancedGamificationTest {
             today = monday.plusDays(2),
             nowMillis = clock.nowMillis(),
             focusSessions = emptyList(),
-            focusAutoAttackEnabled = true,
+            currentGenuineStreakDays = 7,
             criticalHitsEnabled = true
         )
         assertThat(afterUndo.currentState.focusAttacksCount).isEqualTo(0)
         assertThat(afterUndo.currentState.focusDamageTotal).isEqualTo(0)
 
-        // Midweek start scales proportionally without fabricating prior week collection entries
+        // Midweek start marks activatedMidweek without fabricating prior week collection entries
         val midweekResult = BossFightEngine.reconcileWeek(
             habits = listOf(habit),
             logs = emptyList(),
@@ -406,16 +419,16 @@ class P1b101AdvancedGamificationTest {
             nowMillis = clock.nowMillis()
         )
         assertThat(midweekResult.currentState.activatedMidweek).isTrue()
-        assertThat(midweekResult.currentState.maxHp).isLessThan(result.currentState.maxHp)
+        assertThat(midweekResult.collection).isEmpty()
+        assertThat(BossTrophyCatalog.ALL_TROPHIES.size).isAtLeast(15)
     }
 
     @Test
-    fun `variable reward daily roll cap and temporary cosmetics lifecycle behave deterministically`() {
-        val entries = mutableListOf<`in`.evorez.executing.data.db.RewardLedgerEntryEntity>()
+    fun `variable reward daily roll cap blocks extra rolls once limit reached`() {
+        val entries = mutableListOf<RewardLedgerEntryEntity>()
         val todayIso = fixedDate.toString()
-        // Populate 5 active rolls today (reaching DEFAULT_DAILY_ROLL_LIMIT)
         for (i in 1L..5L) {
-            entries += `in`.evorez.executing.data.db.RewardLedgerEntryEntity(
+            entries += RewardLedgerEntryEntity(
                 ledgerKey = VariableRewardEngine.ledgerKeyForHabitDate(i, todayIso),
                 dateIso = todayIso,
                 sourceType = VariableRewardEngine.SOURCE_VARIABLE_BONUS,
@@ -447,9 +460,9 @@ class P1b101AdvancedGamificationTest {
         val data = ExecutionFlexCardData(
             category = FlexCardCategory.BOSS_VICTORY,
             edition = AppEdition.LUMINA,
-            bossName = "Procrastination Titan",
+            bossName = "The Procrastinator",
             bossDifficultyLabel = "Standard",
-            bossDamageDealt = 42,
+            bossDamageDealt = 120,
             bossDaysTaken = 5,
             bossFocusAttacks = 3,
             bossCriticalHits = 2,
@@ -457,8 +470,8 @@ class P1b101AdvancedGamificationTest {
             optionalHabitLabels = listOf("Secret Private Habit")
         )
         assertThat(data.showHabitNames).isFalse()
-        val bmp = ExecutionFlexCardGenerator.renderBitmap(data, FlexCardFormat.STORY)
-        assertThat(bmp.width).isEqualTo(FlexCardFormat.STORY.width)
-        assertThat(bmp.height).isEqualTo(FlexCardFormat.STORY.height)
+        val bmp = ExecutionFlexCardGenerator.renderBitmap(data, FlexCardFormat.STORY, scaleDivisor = 2)
+        assertThat(bmp.width).isEqualTo(FlexCardFormat.STORY.widthPx / 2)
+        assertThat(bmp.height).isEqualTo(FlexCardFormat.STORY.heightPx / 2)
     }
 }

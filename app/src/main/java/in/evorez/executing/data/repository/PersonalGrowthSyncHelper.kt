@@ -53,35 +53,21 @@ object PersonalGrowthSyncHelper {
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
         // 1. Streak Freeze + Opt-In Streak Recovery Challenge
-        val challengeResolution = StreakRecoveryChallengeEngine.evaluateChallenges(
+        val challengeResolution = StreakRecoveryChallengeEngine.reconcileActiveChallenges(
             challenges = StreakRecoveryChallengeEngine.decodeChallenges(snap.streakRecoveryChallengesJson),
             habits = habits,
             logs = logs,
+            existingProtectedIsos = snap.streakRescuedDateIsos,
+            existingHistory = StreakFreezeEngine.decodeHistory(snap.streakProtectionHistoryJson),
             today = today,
             nowMillis = nowMillis
         )
-        val preChallengeProtected = snap.streakRescuedDateIsos + challengeResolution.newlyRecoveredDateIsos
-        val preChallengeHistory = StreakFreezeEngine.decodeHistory(snap.streakProtectionHistoryJson).toMutableList().apply {
-            challengeResolution.newlyRecoveredDateIsos.forEach { dIso ->
-                if (none { it.dateIso == dIso }) {
-                    add(
-                        StreakProtectionRecord(
-                            dateIso = dIso,
-                            mode = "CHALLENGE",
-                            appliedAtMillis = nowMillis,
-                            tokensAfter = snap.streakFreezeTokens,
-                            reason = "Recovered via Streak Recovery Challenge without fake habit completions"
-                        )
-                    )
-                }
-            }
-        }
         val freezeEval = StreakFreezeEngine.reconcile(
             habits = habits,
             logs = logs,
             tasks = tasks,
-            existingProtectedIsos = preChallengeProtected,
-            existingHistory = preChallengeHistory,
+            existingProtectedIsos = challengeResolution.recoveredProtectedIsos,
+            existingHistory = challengeResolution.updatedHistory,
             currentTokens = snap.streakFreezeTokens,
             earnedMilestones = snap.streakFreezeEarnedMilestones,
             freezeEnabled = snap.streakFreezeEnabled,
@@ -104,10 +90,8 @@ object PersonalGrowthSyncHelper {
             firstDayOfWeek = snap.resolvedFirstDayOfWeek(),
             today = today,
             nowMillis = nowMillis,
-            focusSessions = focusSessions,
-            focusAutoAttackEnabled = snap.bossAutoAttackOnFocusEnabled,
-            criticalHitsEnabled = snap.bossCriticalHitsEnabled,
-            existingTrophyIds = snap.bossUnlockedTrophyIds
+            focusSessions = if (snap.bossAutoAttackOnFocusEnabled) focusSessions else emptyList(),
+            criticalHitsEnabled = snap.bossCriticalHitsEnabled
         )
 
         val bossLedgerKey = VariableRewardEngine.bossLedgerKeyForWeek(bossResult.currentState.weekStartIso)

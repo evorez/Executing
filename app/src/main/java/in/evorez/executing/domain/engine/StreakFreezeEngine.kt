@@ -489,4 +489,77 @@ object StreakRecoveryChallengeEngine {
             it
         }
     }
+
+    /**
+     * Evaluates active opt-in recovery challenges against genuine completed habit logs strictly
+     * AFTER each challenge's missed date (and never before creation).
+     * Never writes fake HabitLogEntity entries or inflates genuine rank qualifying days.
+     */
+    fun reconcileActiveChallenges(
+        challenges: List<StreakRecoveryChallenge>,
+        habits: List<HabitEntity>,
+        logs: List<HabitLogEntity>,
+        existingProtectedIsos: Set<String>,
+        existingHistory: List<StreakProtectionRecord>,
+        today: LocalDate = SystemExecutingClock.today(),
+        nowMillis: Long = SystemExecutingClock.nowMillis()
+    ): StreakRecoveryChallengeResolution {
+        if (challenges.isEmpty()) {
+            return StreakRecoveryChallengeResolution(
+                challenges = emptyList(),
+                recoveredProtectedIsos = existingProtectedIsos,
+                updatedHistory = existingHistory,
+                newlyCompletedChallenge = null
+            )
+        }
+        val activeHabitIds = habits.asSequence().filter { !it.isArchived }.map { it.id }.toSet()
+        val protected = existingProtectedIsos.toMutableSet()
+        val history = existingHistory.toMutableList()
+        var newlyCompleted: StreakRecoveryChallenge? = null
+        val todayIso = today.toString()
+
+        val updated = challenges.map { ch ->
+            if (ch.status != StreakRecoveryChallenge.STATUS_ACTIVE) return@map ch
+            val genuineFollowUpDates = logs
+                .asSequence()
+                .filter { log ->
+                    log.state == HabitDayState.COMPLETED &&
+                        log.habitId in activeHabitIds &&
+                        (ch.habitId <= 0L || log.habitId == ch.habitId) &&
+                        log.dateIso > ch.missedDateIso &&
+                        log.dateIso <= todayIso
+                }
+                .map { it.dateIso }
+                .distinct()
+                .count()
+            val nextSteps = genuineFollowUpDates.coerceIn(ch.completedSteps, ch.targetSteps)
+            val completedNow = nextSteps >= ch.targetSteps
+            val next = ch.copy(
+                completedSteps = nextSteps,
+                status = if (completedNow) StreakRecoveryChallenge.STATUS_COMPLETED else StreakRecoveryChallenge.STATUS_ACTIVE,
+                resolvedAtMillis = if (completedNow) (ch.resolvedAtMillis ?: nowMillis) else null
+            )
+            if (completedNow) {
+                protected += ch.missedDateIso
+                if (history.none { it.dateIso == ch.missedDateIso && it.mode == "CHALLENGE" }) {
+                    history += StreakProtectionRecord(
+                        dateIso = ch.missedDateIso,
+                        mode = "CHALLENGE",
+                        appliedAtMillis = nowMillis,
+                        habitIds = if (ch.habitId > 0L) setOf(ch.habitId) else emptySet(),
+                        reason = "Recovered via opt-in Streak Recovery Challenge without fake habit completions."
+                    )
+                }
+                if (newlyCompleted == null) newlyCompleted = next
+            }
+            next
+        }
+
+        return StreakRecoveryChallengeResolution(
+            challenges = updated,
+            recoveredProtectedIsos = protected,
+            updatedHistory = history.takeLast(120),
+            newlyCompletedChallenge = newlyCompleted
+        )
+    }
 }

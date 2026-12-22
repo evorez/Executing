@@ -158,6 +158,7 @@ fun WeeklyBossSectionCard(
         elevated = true,
         accentBorder = bossState.isDefeated
     ) {
+        val activeEnvironment = BossCatalog.resolveEnvironment(bossDef.id, settings.bossEnvironmentId)
         // Lightweight procedural Compose Canvas environment banner (only rendered when boss fight is active)
         Box(
             modifier = Modifier
@@ -165,7 +166,7 @@ fun WeeklyBossSectionCard(
                 .clip(RoundedCornerShape(ExecutingRadii.md))
         ) {
             BossEnvironmentCanvas(
-                environment = bossDef.environment,
+                environment = activeEnvironment,
                 modifier = Modifier
                     .matchParentSize()
             )
@@ -184,12 +185,12 @@ fun WeeklyBossSectionCard(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = if (bossState.isDefeated) {
-                            "WEEKLY VICTORY · ${bossDef.environment.label.uppercase()}"
+                            "WEEKLY VICTORY · ${activeEnvironment.label.uppercase()}"
                         } else {
-                            "WEEKLY BOSS · ${bossDef.environment.label.uppercase()}"
+                            "WEEKLY BOSS · ${activeEnvironment.label.uppercase()}"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (bossState.isDefeated) Color(bossDef.environment.accentHex) else Color(0xFFE2E8F0)
+                        color = if (bossState.isDefeated) Color(activeEnvironment.accentHex) else Color(0xFFE2E8F0)
                     )
                     Text(
                         text = bossDef.name,
@@ -245,7 +246,7 @@ fun WeeklyBossSectionCard(
                 color = colors.textSecondary
             )
             Text(
-                text = "Critical hits: ${bossState.criticalHitsCount} (+${bossState.criticalDamageBonus})",
+                text = "Critical hits: ${bossState.criticalHitsCount} (+${bossState.critDamageTotal})",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (bossState.criticalHitsCount > 0) colors.accent else colors.textSecondary
             )
@@ -303,8 +304,8 @@ fun WeeklyBossSectionCard(
                 ) {
                     Text(row.dateIso, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     val extra = buildList {
-                        if (row.focusDamage > 0) add("Focus -${row.focusDamage}")
-                        if (row.critDamage > 0) add("Crit -${row.critDamage}")
+                        if (row.focusAttacks > 0) add("Focus ×${row.focusAttacks}")
+                        if (row.criticalHits > 0) add("Crit ×${row.criticalHits}")
                     }.joinToString(" · ")
                     Text(
                         text = if (extra.isNotBlank()) "-${row.damage} HP ($extra)" else "-${row.damage} HP (${row.completions} done)",
@@ -363,7 +364,7 @@ fun WeeklyBossSectionCard(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             BossTrophyCatalog.ALL_TROPHIES.forEach { trophy ->
-                val unlocked = trophy.id in settings.bossUnlockedTrophyIds
+                val unlocked = trophy.trophyId in settings.bossUnlockedTrophyIds
                 Surface(
                     shape = RoundedCornerShape(ExecutingRadii.sm),
                     color = if (unlocked) colors.accentSoft else colors.surfaceRecessed,
@@ -387,7 +388,7 @@ fun WeeklyBossSectionCard(
                                 color = if (unlocked) colors.textPrimary else colors.textTertiary
                             )
                             Text(
-                                text = trophy.description,
+                                text = trophy.subtitle,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 maxLines = 1,
@@ -415,7 +416,7 @@ fun WeeklyBossSectionCard(
                     val def = BossCatalog.byId(rec.bossId)
                     val summaryBits = buildList {
                         add(rec.weekStartIso)
-                        if (rec.totalDamage > 0) add("${rec.totalDamage} dmg")
+                        if (rec.damageDealt > 0) add("${rec.damageDealt} dmg")
                         if (rec.daysTaken > 0) add("${rec.daysTaken}d")
                     }.joinToString(" · ")
                     Surface(

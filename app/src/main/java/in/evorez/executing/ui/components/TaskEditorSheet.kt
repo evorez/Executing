@@ -297,8 +297,8 @@ fun TaskEditorSheet(
             ?: AccountabilityCommitmentConfig(habitId = hid)
     }
     var accountabilityKind by rememberSaveable(initId) { mutableStateOf(initialAccountability.kind) }
-    var voluntaryDonationAmountLabel by rememberSaveable(initId) { mutableStateOf(initialAccountability.voluntaryDonationAmountLabel) }
-    var voluntaryDonationCauseLabel by rememberSaveable(initId) { mutableStateOf(initialAccountability.voluntaryDonationCauseLabel) }
+    var voluntaryDonationAmountLabel by rememberSaveable(initId) { mutableStateOf(initialAccountability.optionalAmountLabel) }
+    var voluntaryDonationCauseLabel by rememberSaveable(initId) { mutableStateOf(initialAccountability.optionalCauseLabel) }
     var type by rememberSaveable(initId) { mutableStateOf(seed.type) }
     var targetStr by rememberSaveable(initId) {
         mutableStateOf(seed.targetStr)
@@ -486,8 +486,9 @@ fun TaskEditorSheet(
                             AccountabilityCommitmentConfig(
                                 habitId = savedId,
                                 kind = accountabilityKind,
-                                voluntaryDonationAmountLabel = voluntaryDonationAmountLabel.trim(),
-                                voluntaryDonationCauseLabel = voluntaryDonationCauseLabel.trim()
+                                optionalAmountLabel = voluntaryDonationAmountLabel.trim(),
+                                optionalCauseLabel = voluntaryDonationCauseLabel.trim(),
+                                isNonFinancial = accountabilityKind != AccountabilityKind.VOLUNTARY_DONATION_REMINDER
                             )
                         )
                     }
@@ -1118,13 +1119,13 @@ fun TaskEditorSheet(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        AccountabilityPresetCatalog.DONATION_REMINDER_PRESETS.forEach { preset ->
+                                        AccountabilityPresetCatalog.PRESETS.filter { !it.isNonFinancial }.forEach { preset ->
                                             ExecutingPillChip(
                                                 label = preset.title,
                                                 selected = false,
                                                 onClick = {
                                                     if (commitmentText.isBlank()) {
-                                                        commitmentText = preset.promptTemplate
+                                                        commitmentText = preset.defaultWording
                                                     }
                                                 }
                                             )
@@ -1153,11 +1154,11 @@ fun TaskEditorSheet(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        AccountabilityPresetCatalog.NON_FINANCIAL_PRESETS.forEach { preset ->
+                                        AccountabilityPresetCatalog.PRESETS.filter { it.isNonFinancial }.forEach { preset ->
                                             ExecutingPillChip(
                                                 label = preset.title,
-                                                selected = commitmentText == preset.promptTemplate,
-                                                onClick = { commitmentText = preset.promptTemplate }
+                                                selected = commitmentText == preset.defaultWording,
+                                                onClick = { commitmentText = preset.defaultWording }
                                             )
                                         }
                                     }

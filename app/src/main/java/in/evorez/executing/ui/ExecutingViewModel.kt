@@ -56,9 +56,9 @@ import `in`.evorez.executing.domain.engine.BossReconcileResult
 import `in`.evorez.executing.domain.engine.BossCollectionRecord
 import `in`.evorez.executing.domain.engine.BossWeeklyState
 import `in`.evorez.executing.domain.engine.ComebackEngine
-import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.AccountabilityCommitmentConfig
 import `in`.evorez.executing.domain.engine.CommitmentEngine
+import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.engine.DisabledStreakRescuePolicy
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
@@ -328,10 +328,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             difficulty = runCatching { BossDifficulty.valueOf(currentSettings.bossDifficulty) }.getOrDefault(BossDifficulty.STANDARD),
             firstDayOfWeek = currentSettings.resolvedFirstDayOfWeek(),
             today = today,
-            focusSessions = sessions,
-            focusAutoAttackEnabled = currentSettings.bossAutoAttackOnFocusEnabled,
-            criticalHitsEnabled = currentSettings.bossCriticalHitsEnabled,
-            existingTrophyIds = currentSettings.bossUnlockedTrophyIds
+            focusSessions = if (currentSettings.bossAutoAttackOnFocusEnabled) sessions else emptyList(),
+            criticalHitsEnabled = currentSettings.bossCriticalHitsEnabled
         )
     }.flowOn(Dispatchers.Default)
         .stateIn(
@@ -509,7 +507,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             ),
             authority = ProductionEntitlementAuthority,
             nowMillis = nowMs,
-            localTemporaryEditionPass = currentSettings.parsedLocalTemporaryEditionPass()
+            localEditionPass = currentSettings.parsedLocalTemporaryEditionPass()
         )
     }.distinctUntilChanged()
         .flowOn(Dispatchers.Default)
@@ -519,11 +517,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         rewardRecords,
         settings,
         _nowMillis
-    ) { records, currentSettings, nowMs ->
+    ) { records, _, nowMs ->
         RewardsEngine.buildSnapshot(
-            rewardRecords = records,
-            nowMillis = nowMs,
-            activeTemporaryEditionPass = currentSettings.parsedLocalTemporaryEditionPass()
+            records = records,
+            nowMillis = nowMs
         )
     }.distinctUntilChanged()
         .flowOn(Dispatchers.Default)
@@ -746,42 +743,44 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     ),
                     entitlementAuthority = ProductionEntitlementAuthority,
                     verificationProvider = ProductionRewardVerificationProvider,
-                    nowMillis = nowMs,
-                    onClaimConsumed = { claimedId -> prefs.recordConsumedRewardClaim(claimedId) },
-                    claimAsAlternative = claimAsAlternative,
-                    currentEdition = snap.appEdition,
                     localEditionPass = snap.parsedLocalTemporaryEditionPass(),
-                    onLocalEditionPassActivated = { pass ->
-                        prefs.update { cur ->
-                            cur.copy(
-                                localTemporaryEditionPassJson = pass.encode(),
-                                appEdition = pass.grantedEdition
-                            )
-                        }
-                        if (snap.launcherIconKey == LauncherIconVariant.MATCH_EDITION.key) {
-                            LauncherIconManager.applyIconVariant(app, snap.launcherIconKey, pass.grantedEdition)
-                        }
-                    },
-                    onAlternativeCosmeticActivated = { cosmeticId ->
-                        prefs.update { cur ->
-                            cur.copy(unlockedAlternativeCosmeticIds = cur.unlockedAlternativeCosmeticIds + cosmeticId)
-                        }
-                    }
+                    claimAsAlternative = claimAsAlternative,
+                    onClaimConsumed = { claimedId -> prefs.recordConsumedRewardClaim(claimedId) }
                 )
             }
             when (result) {
                 is RewardClaimResult.PendingVerification ->
                     _messages.tryEmit("Reward claim submitted and awaiting server verification.")
                 is RewardClaimResult.Activated -> {
-                    val grantedEdition = result.grantedEdition
-                    if (grantedEdition != null) {
-                        _messages.tryEmit("${grantedEdition.displayName} Edition unlocked for ${result.durationHours}h.")
+                    val def = RewardRegistry.findById(rewardId)
+                    val pass = if (def != null && def.grantedEdition != null) {
+                        TemporaryEditionPassEngine.activatePass(
+                            definition = def,
+                            currentEdition = snap.appEdition,
+                            nowMillis = nowMs
+                        )
+                    } else null
+                    if (pass != null) {
+                        prefs.update { cur ->
+                            cur.copy(
+                                localTemporaryEditionPassJson = EntitlementResolver.encodeEditionPass(pass),
+                                appEdition = pass.grantedEdition
+                            )
+                        }
+                        if (snap.launcherIconKey == LauncherIconVariant.MATCH_EDITION.key) {
+                            LauncherIconManager.applyIconVariant(app, snap.launcherIconKey, pass.grantedEdition)
+                        }
+                        _messages.tryEmit("${pass.grantedEdition.label} Edition unlocked for ${def?.durationHours ?: 24}h.")
                     } else {
                         _messages.tryEmit("Temporary Premium reward activated.")
                     }
                 }
-                is RewardClaimResult.ActivatedAlternative ->
+                is RewardClaimResult.ActivatedAlternative -> {
+                    prefs.update { cur ->
+                        cur.copy(unlockedAlternativeCosmeticIds = cur.unlockedAlternativeCosmeticIds + result.cosmetic.cosmeticId)
+                    }
                     _messages.tryEmit("Unlocked ${result.cosmetic.title} in your Rewards Vault.")
+                }
                 is RewardClaimResult.PreservedDueToActiveEntitlement ->
                     _messages.tryEmit("Reward preserved while ${result.activeTier.displayName} is active.")
                 is RewardClaimResult.AlreadyClaimed ->
@@ -804,7 +803,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             lastManualEditionSelectMillis = currentSettings.lastManualEditionSelectMillis,
             nowMillis = nowMs
         )
-        if (outcome.wasExpired) {
+        if (outcome.expiredRewardId != null) {
             val nextEdition = outcome.restoredEdition ?: currentSettings.appEdition
             prefs.update { cur ->
                 cur.copy(
@@ -817,7 +816,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     LauncherIconManager.applyIconVariant(app, currentSettings.launcherIconKey, outcome.restoredEdition)
                 }
                 _messages.tryEmit(
-                    "${pass.grantedEdition.displayName} trial ended — restored ${outcome.restoredEdition.displayName} Edition."
+                    "${pass.grantedEdition.label} trial ended — restored ${outcome.restoredEdition.label} Edition."
                 )
             }
         }
@@ -4014,19 +4013,23 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 return@launch
             }
             val existing = StreakRecoveryChallengeEngine.decodeChallenges(snap.streakRecoveryChallengesJson)
-            if (existing.any { it.missedDateIso == missedDateIso }) {
+            val candidate = currentEval.eligibleManualRecoveryItems.firstOrNull { it.dateIso == missedDateIso }
+            val updated = StreakRecoveryChallengeEngine.createOptInChallenge(
+                existing = existing,
+                habitId = candidate?.habitId ?: 0L,
+                habitName = candidate?.habitName ?: "Daily Execution",
+                missedDateIso = missedDateIso,
+                customTitle = "Complete $requiredCompletions genuine scheduled check-in${if (requiredCompletions == 1) "" else "s"}",
+                targetSteps = requiredCompletions,
+                nowMillis = clock.nowMillis()
+            )
+            if (updated == null) {
                 _messages.tryEmit("Recovery challenge already active for $missedDateIso.")
                 return@launch
             }
-            val created = StreakRecoveryChallengeEngine.createChallenge(
-                missedDateIso = missedDateIso,
-                requiredCompletions = requiredCompletions,
-                nowMillis = clock.nowMillis(),
-                windowHours = snap.streakFreezeRecoveryWindowHours
-            )
             prefs.update { cur ->
                 cur.copy(
-                    streakRecoveryChallengesJson = StreakRecoveryChallengeEngine.encodeChallenges(existing + created)
+                    streakRecoveryChallengesJson = StreakRecoveryChallengeEngine.encodeChallenges(updated)
                 )
             }
             _messages.tryEmit("Recovery challenge started for $missedDateIso — complete your focus goal to restore continuity.")

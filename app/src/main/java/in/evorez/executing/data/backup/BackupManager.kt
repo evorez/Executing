@@ -1106,11 +1106,11 @@ object BackupManager {
             ?.toString()
             ?: ""
         val nowMs = System.currentTimeMillis()
-        val safeTempPassJson = `in`.evorez.executing.domain.engine.TemporaryEditionPassState
-            .decode(body.settings.localTemporaryEditionPassJson)
+        val decodedPass = `in`.evorez.executing.domain.engine.EntitlementResolver
+            .decodeEditionPass(body.settings.localTemporaryEditionPassJson)
             ?.takeIf { it.isActive(nowMs) }
-            ?.encode()
-            ?: ""
+        val safeTempPassJson = `in`.evorez.executing.domain.engine.EntitlementResolver
+            .encodeEditionPass(decodedPass)
         val safeTempVarCosmeticsJson = `in`.evorez.executing.domain.engine.VariableRewardEngine.encodeTemporaryCosmetics(
             `in`.evorez.executing.domain.engine.VariableRewardEngine.activeTemporaryCosmetics(
                 body.settings.variableRewardTempCosmeticsJson,
