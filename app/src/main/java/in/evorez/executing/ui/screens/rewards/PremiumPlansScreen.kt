@@ -375,7 +375,7 @@ fun PremiumPlansScreen(
             item(key = "section_benefits_collapsible") {
                 CollapsiblePremiumPanel(
                     title = "What's included in Premium",
-                    subtitle = "${PremiumPlanCatalog.coreBenefits.size} capabilities across Editions, Diary, Library & Insights",
+                    subtitle = "${PremiumPlanCatalog.includedFeatures.size} capabilities across Editions, Diary, Library & Insights",
                     expanded = benefitsExpanded,
                     onToggle = {
                         haptics.buttonPress()
@@ -383,7 +383,7 @@ fun PremiumPlansScreen(
                     }
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PremiumPlanCatalog.coreBenefits.forEach { benefit ->
+                        PremiumPlanCatalog.includedFeatures.forEach { (title, detail) ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -397,12 +397,12 @@ fun PremiumPlansScreen(
                                 )
                                 Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                     Text(
-                                        text = benefit.title,
+                                        text = title,
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = colors.textPrimary
                                     )
                                     Text(
-                                        text = benefit.detail,
+                                        text = detail,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary
                                     )
