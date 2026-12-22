@@ -133,7 +133,10 @@ class P1b1005TimetableAndSecurityTest {
 
     @Test
     fun `manual timetable editor supports break lunch slots, subject colors, day duplication, and batch update`() = runTest {
+        var keyCounter = 0
+        val nextKey = { "k_${++keyCounter}" }
         val mondayClass = ManualTimetableDraftSlot(
+            key = nextKey(),
             subject = "Algorithms",
             instructor = "Prof. Rao",
             room = "C-201",
@@ -141,23 +144,25 @@ class P1b1005TimetableAndSecurityTest {
             startMinutes = 9 * 60,
             endMinutes = 10 * 60,
             slotKind = TimetableSlotKind.CLASS,
-            colorKey = TimetableSubjectPalette.COBALT.key,
+            colorKey = "COBALT",
             reminderEnabled = true,
             reminderOffsetMinutes = 10
         )
         val mondayLunch = ManualTimetableDraftSlot(
+            key = nextKey(),
             subject = "Lunch Break",
             dayOfWeek = DayOfWeek.MONDAY.value,
             startMinutes = 13 * 60,
             endMinutes = 13 * 60 + 45,
             slotKind = TimetableSlotKind.LUNCH,
-            colorKey = TimetableSubjectPalette.EMERALD.key,
+            colorKey = "EMERALD",
             reminderEnabled = true
         )
 
         val copied = TimetableManualEditorEngine.copyMondayToSelectedDays(
             slots = listOf(mondayClass, mondayLunch),
-            targetDays = setOf(DayOfWeek.WEDNESDAY.value, DayOfWeek.FRIDAY.value)
+            targetDays = setOf(DayOfWeek.WEDNESDAY.value, DayOfWeek.FRIDAY.value),
+            nextKey = nextKey
         )
         assertThat(copied.map { it.dayOfWeek }).containsExactly(
             DayOfWeek.MONDAY.value,
@@ -168,26 +173,27 @@ class P1b1005TimetableAndSecurityTest {
             DayOfWeek.FRIDAY.value
         )
 
-        val entities = copied.map { it.toEntity(effectiveFromDateIso = "2026-12-01") }
+        val entities = copied.mapNotNull {
+            it.toEntryOrNull(batchId = 0L, effectiveFromDateIso = "2026-12-01", effectiveUntilDateIso = null)
+        }
         val fridayLunchEntity = entities.last()
         assertThat(fridayLunchEntity.reminderEnabled).isFalse()
-        assertThat(TimetableSlotKind.parseCategory(fridayLunchEntity.category)).isEqualTo(
-            TimetableSlotKind.LUNCH to TimetableSubjectPalette.EMERALD.key
+        assertThat(TimetableSubjectPalette.parseCategory(fridayLunchEntity.category)).isEqualTo(
+            TimetableSlotKind.LUNCH to "EMERALD"
         )
 
         val saved = repo.importTimetableBatch(
             batch = TimetableBatchEntity(name = "Semester 4", sourceType = TimetableInputSource.MANUAL, startDateIso = "2026-12-01"),
             entries = entities
         )
+        val updatedEntry = mondayClass.copy(dayOfWeek = DayOfWeek.FRIDAY.value, subject = "Distributed Systems")
+            .toEntryOrNull(batchId = saved.batchId, effectiveFromDateIso = "2026-12-01", effectiveUntilDateIso = "2027-04-30")!!
         val updated = repo.replaceTimetableBatch(
             batchId = saved.batchId,
             name = "Semester 4 (Updated)",
             startDateIso = "2026-12-01",
             endDateIso = "2027-04-30",
-            entries = listOf(
-                mondayClass.copy(dayOfWeek = DayOfWeek.FRIDAY.value, subject = "Distributed Systems")
-                    .toEntity(effectiveFromDateIso = "2026-12-01", effectiveUntilDateIso = "2027-04-30")
-            )
+            entries = listOf(updatedEntry)
         )
         assertThat(updated.batchId).isEqualTo(saved.batchId)
         val occurrences = TimetableScheduleResolver.occurrencesForDate(
@@ -198,7 +204,7 @@ class P1b1005TimetableAndSecurityTest {
         )
         assertThat(occurrences).hasSize(1)
         assertThat(occurrences.single().subject).isEqualTo("Distributed Systems")
-        assertThat(occurrences.single().colorKey).isEqualTo(TimetableSubjectPalette.COBALT.key)
+        assertThat(occurrences.single().colorKey).isEqualTo("COBALT")
     }
 
     // --- 2. TimetableScheduleResolver & Edit/Skip/Conflict Semantics ---
