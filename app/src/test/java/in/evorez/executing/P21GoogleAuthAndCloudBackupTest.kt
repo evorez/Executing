@@ -222,7 +222,7 @@ class P21GoogleAuthAndCloudBackupTest {
             accessToken = "tok_1",
             generation = discovery.generations.first(),
             context = context,
-            journalCryptoEngine = SelectiveCryptoEngine(masterKeyProvider = InMemoryKeyProvider())
+            journalCryptoEngine = SelectiveCryptoEngine(keyProvider = InMemoryKeyProvider())
         )
         assertThat(restore).isInstanceOf(CloudRestoreOutcome.Success::class.java)
         assertThat(db.habitDao().getAllHabits().map { it.name }).containsExactly("Deep Work")
@@ -299,7 +299,7 @@ class P21GoogleAuthAndCloudBackupTest {
             accessToken = "tok",
             generation = up.generation,
             passwordChars = "wrong-passphrase".toCharArray(),
-            journalCryptoEngine = SelectiveCryptoEngine(masterKeyProvider = InMemoryKeyProvider())
+            journalCryptoEngine = SelectiveCryptoEngine(keyProvider = InMemoryKeyProvider())
         )
         assertThat(res).isInstanceOf(CloudRestoreOutcome.WrongPassword::class.java)
         assertThat(db.habitDao().getAllHabits().map { it.name })
@@ -329,7 +329,7 @@ class P21GoogleAuthAndCloudBackupTest {
             remoteStorage = remote,
             accessToken = "tok",
             generation = up.generation,
-            journalCryptoEngine = SelectiveCryptoEngine(masterKeyProvider = InMemoryKeyProvider())
+            journalCryptoEngine = SelectiveCryptoEngine(keyProvider = InMemoryKeyProvider())
         )
         assertThat(res).isInstanceOf(CloudRestoreOutcome.Corrupted::class.java)
         assertThat(db.habitDao().getAllHabits().map { it.name }).containsExactly("Safe Habit")
@@ -349,7 +349,7 @@ class P21GoogleAuthAndCloudBackupTest {
             val journalFile = File(context.noBackupFilesDir, "test_p21_restore_journal.json")
             if (journalFile.exists()) journalFile.delete()
 
-            val engine = SelectiveCryptoEngine(masterKeyProvider = InMemoryKeyProvider())
+            val engine = SelectiveCryptoEngine(keyProvider = InMemoryKeyProvider())
 
             // Simulate crash between DB commit and DataStore prefs replacement
             val simulated = BackupManager.restoreFromJson(
@@ -385,7 +385,7 @@ class P21GoogleAuthAndCloudBackupTest {
         val reqDiff = AuthStartupPolicy.checkAccountSwitchIsolation("acct_A", "acct_B")
         assertThat(reqDiff).isEqualTo(AccountSwitchIsolationRequirement.DIFFERENT_ACCOUNT_REQUIRES_ISOLATION)
 
-        val engine = SelectiveCryptoEngine(masterKeyProvider = InMemoryKeyProvider())
+        val engine = SelectiveCryptoEngine(keyProvider = InMemoryKeyProvider())
         CloudBackupCredentialStore.saveWrappedPassword(context, "acct_A", "secretA".toCharArray(), engine)
         assertThat(CloudBackupCredentialStore.hasWrappedPassword(context, "acct_A")).isTrue()
 
@@ -569,7 +569,7 @@ class P21GoogleAuthAndCloudBackupTest {
             accessToken = "tok",
             generation = up.generation,
             context = context,
-            journalCryptoEngine = SelectiveCryptoEngine(masterKeyProvider = InMemoryKeyProvider())
+            journalCryptoEngine = SelectiveCryptoEngine(keyProvider = InMemoryKeyProvider())
         )
         assertThat(restore).isInstanceOf(CloudRestoreOutcome.Success::class.java)
         val restoredAtt = db.voiceJournalDao().getAllAttachments()
@@ -612,7 +612,7 @@ class P21GoogleAuthAndCloudBackupTest {
             accessToken = "tok",
             generation = up.generation,
             context = context,
-            journalCryptoEngine = SelectiveCryptoEngine(masterKeyProvider = InMemoryKeyProvider())
+            journalCryptoEngine = SelectiveCryptoEngine(keyProvider = InMemoryKeyProvider())
         )
         val restoredReward = db.rewardDao().getAllRewards().single()
         assertThat(restoredReward.status).isEqualTo(RewardLifecycleStatus.PENDING_VERIFICATION)
@@ -740,7 +740,7 @@ class P21GoogleAuthAndCloudBackupTest {
         )
         assertThat(CloudBackupChangeObserver.shouldTriggerBackupForSettingsChange(base, cloudMetadataOnly)).isFalse()
 
-        val themeChanged = base.copy(accentPalette = AccentPalette.AMBER)
+        val themeChanged = base.copy(accentPalette = AccentPalette.GOLDEN)
         assertThat(CloudBackupChangeObserver.shouldTriggerBackupForSettingsChange(base, themeChanged)).isTrue()
 
         val privacyChanged = base.copy(hideSensitiveWidgets = true)

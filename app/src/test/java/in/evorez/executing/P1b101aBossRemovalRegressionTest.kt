@@ -18,6 +18,7 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.data.preferences.GamificationExtensionSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper
@@ -114,9 +115,11 @@ class P1b101aBossRemovalRegressionTest {
         prefs.replaceAll(
             AppSettings(
                 onboardingCompleted = true,
-                unlockedAlternativeCosmeticIds = setOf(
-                    AlternativeRewardCatalog.COS_ENV_COSMIC_ABYSS,
-                    AlternativeRewardCatalog.COS_ENV_GOLDEN_SANCTUARY
+                gamificationV2 = GamificationExtensionSettings(
+                    unlockedAlternativeCosmeticIds = setOf(
+                        AlternativeRewardCatalog.COS_ENV_COSMIC_ABYSS,
+                        AlternativeRewardCatalog.COS_ENV_GOLDEN_SANCTUARY
+                    )
                 )
             )
         )
