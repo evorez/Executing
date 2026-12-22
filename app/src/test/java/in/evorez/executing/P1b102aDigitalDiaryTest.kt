@@ -511,13 +511,13 @@ class P1b102aDigitalDiaryTest {
             includeTableOfContents = true,
             backend = testBackend
         )
-        val mdResult = DiaryExportEngine.exportMarkdownOrText(
+        val mdResult = DiaryExportEngine.exportEntryPlainText(
             context = context,
-            notebook = nb,
-            entries = listOf(entry),
-            preserveMarkdown = true
+            notebookTitle = nb.title,
+            entry = entry,
+            asMarkdown = true
         )
-        val pngResult = DiaryExportEngine.exportSingleEntryPng(
+        val pngResult = DiaryExportEngine.exportEntryPngSnapshot(
             context = context,
             notebook = nb,
             entry = entry
