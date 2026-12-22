@@ -25,8 +25,6 @@ import `in`.evorez.executing.data.db.BookReadingStateEntity
 import `in`.evorez.executing.data.db.DatabaseMigrations
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
-import `in`.evorez.executing.data.preferences.toReaderPreferencesState
-import `in`.evorez.executing.data.preferences.withReaderPreferences
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.repository.LibraryCatalogRepository
 import `in`.evorez.executing.domain.engine.ActiveReadingSessionTracker
@@ -487,7 +485,7 @@ class P1b1009aLibraryTest {
                 titleSnapshot = "Deep Work Block"
             )
         )
-        prefs.updateSettings {
+        prefs.update {
             it.withReaderPreferences(
                 ReaderPreferencesState(
                     themeId = ReaderThemeId.OBSIDIAN,
@@ -534,7 +532,7 @@ class P1b1009aLibraryTest {
         }
 
         // Backward compatibility: pre-Library v2 backup body defaults cleanly to empty lists
-        val legacyV2Envelope = BackupEnvelope(data = BackupDataBody())
+        val legacyV2Envelope = BackupEnvelope(checksumSha256 = "legacy-test-sha", data = BackupDataBody())
         assertThat(legacyV2Envelope.data.bookReadingStates).isEmpty()
         assertThat(legacyV2Envelope.data.bookHighlights).isEmpty()
     }

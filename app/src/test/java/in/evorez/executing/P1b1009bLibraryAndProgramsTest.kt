@@ -17,8 +17,6 @@ import `in`.evorez.executing.data.db.BookHighlightEntity
 import `in`.evorez.executing.data.db.DatabaseMigrations
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
-import `in`.evorez.executing.data.preferences.toReaderPreferencesState
-import `in`.evorez.executing.data.preferences.withReaderPreferences
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.repository.LibraryCatalogRepository
 import `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper
@@ -221,7 +219,8 @@ class P1b1009bLibraryAndProgramsTest {
         val existingHabitId = repo.saveHabit(
             `in`.evorez.executing.data.db.HabitEntity(
                 name = "Morning Strategic Reading",
-                category = "Learning"
+                category = "Learning",
+                startDateIso = "2026-12-11"
             )
         )
         val pack = BuiltInTemplates.ENTREPRENEUR_PACK
@@ -325,7 +324,7 @@ class P1b1009bLibraryAndProgramsTest {
                 previewSnippet = "Purposeful mornings"
             )
         )
-        prefs.updateSettings { it.withReaderPreferences(ReaderPreferencesState(themeId = ReaderThemeId.GLOW)) }
+        prefs.update { it.withReaderPreferences(ReaderPreferencesState(themeId = ReaderThemeId.GLOW)) }
 
         val backupJson = BackupManager.createBackupJson(db, prefs)
         assertThat(backupJson).doesNotContain("sevenDayPlan") // Bundled book JSONs must NEVER be duplicated in backups
@@ -357,6 +356,7 @@ class P1b1009bLibraryAndProgramsTest {
             category = BookCategory.DISCIPLINE_AND_HABITS,
             publicationYear = "2026",
             overview = "Edge test",
+            learningOutcomes = listOf("Edge wrap verification"),
             coverSpec = BookCoverSpec("M", 0xFF111111L, 0xFF222222L, 0xFF333333L, 0xFFFFFFFFL),
             rightsStatus = RightsReviewStatus.PUBLIC_DOMAIN_VERIFIED,
             sections = listOf(
@@ -507,7 +507,7 @@ class P1b1009bLibraryAndProgramsTest {
         try {
             val habits = roomV8.habitDao().getActiveHabits()
             assertThat(habits.map { it.name }).contains("Legacy v5 Habit")
-            roomV8.libraryDao().upsertAppliedAction(
+            roomV8.libraryDao().insertAppliedActionIgnore(
                 BookAppliedActionEntity(
                     bookId = "atomic_habits",
                     sectionId = "s04_summary",
@@ -542,7 +542,7 @@ class P1b1009bLibraryAndProgramsTest {
                 colorKey = "BLUE"
             )
         )
-        repo.saveBookAppliedAction(
+        repo.recordAppliedLesson(
             BookAppliedActionEntity(
                 bookId = "deep_work",
                 sectionId = "s12_apply",
@@ -551,7 +551,7 @@ class P1b1009bLibraryAndProgramsTest {
                 titleSnapshot = "90m Deep Block"
             )
         )
-        prefs.updateSettings { it.withReaderPreferences(ReaderPreferencesState(themeId = ReaderThemeId.FOREST)) }
+        prefs.update { it.withReaderPreferences(ReaderPreferencesState(themeId = ReaderThemeId.FOREST)) }
 
         val pw = "StrongAuditPass#2026".toCharArray()
         val encrypted = BackupManager.createEncryptedBackup(db, prefs, pw, iterations = 10_000)
