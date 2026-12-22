@@ -1392,7 +1392,7 @@ fun CalendarScreen(
                                     }
                                     if (onOpenTimetableImport != null) {
                                         Text(
-                                            text = "+ Import",
+                                            text = "+ Manage",
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                             color = colors.accent,
                                             modifier = Modifier
@@ -1406,7 +1406,7 @@ fun CalendarScreen(
                             if (dayTimetableOccurrences.isEmpty()) {
                                 Text(
                                     text = if (timetableBatches.isEmpty()) {
-                                        "Import a class timetable without affecting habit scores or streaks."
+                                        "Add a class timetable manually without affecting habit scores or streaks."
                                     } else {
                                         "No classes scheduled on this day."
                                     },
@@ -1415,6 +1415,8 @@ fun CalendarScreen(
                                 )
                             } else {
                                 dayTimetableOccurrences.forEach { occ ->
+                                    val barColor = `in`.evorez.executing.domain.engine.TimetableSubjectPalette
+                                        .resolveArgb(occ.colorKey)?.let(::Color) ?: colors.accent
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1424,9 +1426,21 @@ fun CalendarScreen(
                                             .padding(horizontal = 12.dp, vertical = 9.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(3.dp)
+                                                .height(28.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(if (occ.isSkippedForDate) colors.textTertiary else barColor)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = if (occ.isSkippedForDate) "${occ.subject} · Skipped" else occ.subject,
+                                                text = buildString {
+                                                    append(occ.subject)
+                                                    if (occ.slotKind.isBreakOrLunch) append(" · ${occ.slotKind.label}")
+                                                    if (occ.isSkippedForDate) append(" · Skipped")
+                                                },
                                                 style = MaterialTheme.typography.bodyMedium.copy(
                                                     fontWeight = FontWeight.Medium,
                                                     textDecoration = if (occ.isSkippedForDate) TextDecoration.LineThrough else null
@@ -1879,7 +1893,7 @@ fun CalendarScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (timetableBatches.isEmpty()) {
-                        Text("No imported timetables.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text("No timetables created yet.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
                         timetableBatches.forEach { batch ->
                             Column(

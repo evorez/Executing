@@ -21,7 +21,7 @@
     <string name="shortcut_inbox_short">Inbox</string>
     <string name="shortcut_inbox_long">Open Brain Dump Inbox</string>
     <string name="shortcut_timetable_short">Timetable</string>
-    <string name="shortcut_timetable_long">Import Student Timetable</string>
+    <string name="shortcut_timetable_long">Manual Class Timetable</string>
     <string name="shortcut_focus_short">Focus</string>
     <string name="shortcut_focus_long">Start Focus Session</string>
 

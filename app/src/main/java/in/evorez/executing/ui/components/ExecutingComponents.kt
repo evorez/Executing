@@ -4,7 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -445,6 +449,52 @@ fun ExecutingSystemBarsEffect(
             }
         }
     }
+}
+
+/**
+ * Configures a full-screen Compose [Dialog] window so edge-to-edge drawing, display-cutout
+ * spans, transparent system bars, and system bar icon contrast work identically to [MainActivity],
+ * instead of mutating the underlying Activity window or leaving opaque/mis-contrasted Dialog bars.
+ */
+@Composable
+fun ConfigureEdgeToEdgeDialogWindow(
+    lightStatusBars: Boolean,
+    lightNavigationBars: Boolean = lightStatusBars
+) {
+    val view = LocalView.current
+    val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+    DisposableEffect(dialogWindow, view) {
+        if (dialogWindow != null) {
+            WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
+            dialogWindow.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            @Suppress("DEPRECATION")
+            dialogWindow.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            dialogWindow.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                dialogWindow.isStatusBarContrastEnforced = false
+                dialogWindow.isNavigationBarContrastEnforced = false
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                dialogWindow.attributes = dialogWindow.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                dialogWindow.attributes = dialogWindow.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        }
+        onDispose { }
+    }
+    ExecutingSystemBarsEffect(
+        lightStatusBars = lightStatusBars,
+        lightNavigationBars = lightNavigationBars,
+        targetWindow = dialogWindow
+    )
 }
 
 /**

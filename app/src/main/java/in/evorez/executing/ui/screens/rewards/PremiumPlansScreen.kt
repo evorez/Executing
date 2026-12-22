@@ -1,23 +1,33 @@
 package `in`.evorez.executing.ui.screens.rewards
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -38,13 +48,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import `in`.evorez.executing.R
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.domain.engine.PremiumPlanId
@@ -53,18 +67,12 @@ import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
 import `in`.evorez.executing.ui.components.premium.EditionPreviewCarousel
-import `in`.evorez.executing.ui.components.premium.ExecutingMonogramMark
 import `in`.evorez.executing.ui.components.premium.ExecutingPremiumTokens
 import `in`.evorez.executing.ui.components.premium.ExpandableComparisonSection
 import `in`.evorez.executing.ui.components.premium.FullScreenEditionPreview
-import `in`.evorez.executing.ui.components.premium.LaunchOfferBanner
-import `in`.evorez.executing.ui.components.premium.PremiumBenefitShowcaseCarousel
 import `in`.evorez.executing.ui.components.premium.PremiumFaqSection
-import `in`.evorez.executing.ui.components.premium.PremiumHeroCenterpiece
 import `in`.evorez.executing.ui.components.premium.PremiumPlanCard
 import `in`.evorez.executing.ui.components.premium.PremiumStatusCard
-import `in`.evorez.executing.ui.components.premium.PremiumTrialSlot
-import `in`.evorez.executing.ui.components.premium.TemporaryAccessCard
 import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
@@ -78,9 +86,9 @@ fun PremiumPlansScreen(
     activeEdition: AppEdition = AppEdition.CLASSIC
 ) {
     val colors = ExecutingTheme.colors
-    val palette = ExecutingPremiumTokens.rememberPalette()
     val haptics = LocalExecutingHaptics.current
     val listState = rememberLazyListState()
+    val safeInsets = rememberSafeAreaInsets()
 
     var selectedPlanKey by rememberSaveable {
         mutableStateOf(PremiumPlanCatalog.initialSuggestedPlanId.name)
@@ -88,6 +96,9 @@ fun PremiumPlansScreen(
     var temporaryPreviewEditionKey by rememberSaveable {
         mutableStateOf<String?>(null)
     }
+    var benefitsExpanded by rememberSaveable { mutableStateOf(false) }
+    var previewsExpanded by rememberSaveable { mutableStateOf(false) }
+    var faqExpanded by rememberSaveable { mutableStateOf(false) }
     var showComingSoonDialog by rememberSaveable { mutableStateOf(false) }
     var showRestoreDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -106,12 +117,10 @@ fun PremiumPlansScreen(
             billingAvailable = false
         )
     }
-    val safeInsets = rememberSafeAreaInsets()
+    val minimalGold = ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.85f)
 
-    // Ensure status bar icons stay crisp light against the dark obsidian Premium header
-    // even when the rest of the app is in Light mode, and restore on exit.
     ExecutingSystemBarsEffect(
-        lightStatusBars = false,
+        lightStatusBars = !colors.isDark,
         lightNavigationBars = !(selectedPlan.isLifetime || colors.isDark)
     )
 
@@ -119,17 +128,16 @@ fun PremiumPlansScreen(
         containerColor = colors.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            // 1. Close / back navigation (safe below status bar & display cutout)
             Surface(
-                color = palette.obsidianHeroTop,
-                border = BorderStroke(ExecutingBorders.hairline, ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.14f))
+                color = colors.surfaceElevated,
+                border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(
                             top = safeInsets.top + 4.dp,
-                            start = safeInsets.start + 8.dp,
+                            start = safeInsets.start + 6.dp,
                             end = safeInsets.end + 8.dp,
                             bottom = 6.dp
                         ),
@@ -138,26 +146,41 @@ fun PremiumPlansScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         IconButton(
                             onClick = {
                                 haptics.buttonPress()
                                 onBack()
                             },
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(44.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                 contentDescription = "Close Executing Premium",
-                                tint = palette.heroTextPrimary
+                                tint = colors.textPrimary
                             )
                         }
-                        ExecutingMonogramMark(size = 26.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF000000)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.executing_logo),
+                                contentDescription = "Executing logo",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                            )
+                        }
                         Text(
                             text = "Executing Premium",
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = palette.heroTextPrimary,
+                            color = colors.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -168,25 +191,24 @@ fun PremiumPlansScreen(
                             haptics.buttonPress()
                             onBack()
                         },
-                        modifier = Modifier.heightIn(min = 48.dp)
+                        modifier = Modifier.heightIn(min = 44.dp)
                     ) {
                         Text(
                             text = "Continue Free",
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.heroTextSecondary
+                            color = colors.textSecondary
                         )
                     }
                 }
             }
         },
         bottomBar = {
-            // 10. Sticky selected-plan CTA area
             Surface(
-                color = if (selectedPlan.isLifetime) palette.obsidianCard else colors.surfaceElevated,
+                color = colors.surfaceElevated,
                 border = BorderStroke(
                     width = ExecutingBorders.hairline,
                     color = if (selectedPlan.isLifetime) {
-                        ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.55f)
+                        minimalGold.copy(alpha = 0.50f)
                     } else {
                         colors.borderSubtle
                     }
@@ -198,7 +220,7 @@ fun PremiumPlansScreen(
                         .padding(
                             start = safeInsets.start + 16.dp,
                             end = safeInsets.end + 16.dp,
-                            top = 12.dp,
+                            top = 10.dp,
                             bottom = safeInsets.bottom + 12.dp
                         ),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -208,33 +230,21 @@ fun PremiumPlansScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(
-                                text = "${selectedPlan.title} · ${selectedPlan.heroPrice} ${selectedPlan.billingUnit}",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFeatureSettings = "tnum"
-                                ),
-                                color = if (selectedPlan.isLifetime) palette.heroTextPrimary else colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = selectedPlan.savingsLabel ?: selectedPlan.billingCadenceLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selectedPlan.isLifetime) {
-                                    ExecutingPremiumTokens.ChampagneGold
-                                } else {
-                                    colors.textSecondary
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
                         Text(
-                            text = "Purchases coming soon",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = palette.champagneGoldText
+                            text = "${selectedPlan.title} · ${selectedPlan.heroPrice} ${selectedPlan.billingUnit}",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            color = colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Text(
+                            text = "Play Billing pending",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textTertiary
                         )
                     }
 
@@ -245,17 +255,18 @@ fun PremiumPlansScreen(
                         },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 50.dp),
+                            .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = ExecutingPremiumTokens.ChampagneGold,
+                            containerColor = minimalGold,
                             contentColor = ExecutingPremiumTokens.ObsidianCore
                         )
                     ) {
                         Text(
-                            text = when (selectedPlan.id) {
-                                PremiumPlanId.LIFETIME -> "Get Lifetime Access · ${selectedPlan.heroPrice}"
-                                else -> "Continue with ${selectedPlan.title} · ${selectedPlan.heroPrice}"
+                            text = if (selectedPlan.id == PremiumPlanId.LIFETIME) {
+                                "Unlock Lifetime · ${selectedPlan.heroPrice}"
+                            } else {
+                                "Continue · ${selectedPlan.heroPrice} ${selectedPlan.billingUnit}"
                             },
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                             maxLines = 1,
@@ -273,37 +284,151 @@ fun PremiumPlansScreen(
                 .padding(innerPadding)
                 .padding(start = safeInsets.start, end = safeInsets.end)
                 .testTag("premium_plans_list"),
-            contentPadding = PaddingValues(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 14.dp,
+                bottom = 24.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 2. Premium emblem and headline
-            item(key = "section_hero") {
-                PremiumHeroCenterpiece()
-            }
-
-            // 3. Authentic 6-Edition interactive Home previews + benefit showcase
-            item(key = "section_edition_previews") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // 1. Compact Heading with original E-check branding
+            item(key = "section_compact_header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF000000)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.executing_logo),
+                            contentDescription = "Executing emblem",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                        )
+                    }
                     Column(
-                        modifier = Modifier.padding(horizontal = 20.dp),
+                        modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "6 CRAFTED EDITIONS · LIVE PREVIEWS",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.0.sp
-                            ),
-                            color = palette.champagneGoldText,
+                            text = "Choose your Executing plan",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = colors.textPrimary,
                             modifier = Modifier.semantics { heading() }
                         )
                         Text(
-                            text = "Swipe to compare each Home dashboard, or tap any edition to explore full screen.",
+                            text = "Simple pricing. Habits, Diary, and Library stay yours.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
                     }
+                }
+            }
 
+            // 2. Immediately visible pricing plans (₹99, ₹249, ₹799, ₹1,499)
+            item(key = "section_pricing") {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val useTwoByTwo = maxWidth >= 600.dp
+                    if (useTwoByTwo) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            plans.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    pair.forEach { plan ->
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            PremiumPlanCard(
+                                                plan = plan,
+                                                selected = plan.id == selectedPlan.id,
+                                                onSelect = { selectedPlanKey = plan.id.name }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            plans.forEach { plan ->
+                                PremiumPlanCard(
+                                    plan = plan,
+                                    selected = plan.id == selectedPlan.id,
+                                    onSelect = { selectedPlanKey = plan.id.name }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 3. Collapsible Benefits
+            item(key = "section_benefits_collapsible") {
+                CollapsiblePremiumPanel(
+                    title = "What's included in Premium",
+                    subtitle = "${PremiumPlanCatalog.coreBenefits.size} capabilities across Editions, Diary, Library & Insights",
+                    expanded = benefitsExpanded,
+                    onToggle = {
+                        haptics.buttonPress()
+                        benefitsExpanded = !benefitsExpanded
+                    }
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PremiumPlanCatalog.coreBenefits.forEach { benefit ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Check,
+                                    contentDescription = null,
+                                    tint = minimalGold,
+                                    modifier = Modifier.size(16.dp).padding(top = 2.dp)
+                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Text(
+                                        text = benefit.title,
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = benefit.detail,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 4. Collapsible Comparison
+            item(key = "section_comparison") {
+                ExpandableComparisonSection(initiallyExpanded = false)
+            }
+
+            // 5. Optional Edition Previews (collapsed by default; full-screen preview on tap)
+            item(key = "section_edition_previews") {
+                CollapsiblePremiumPanel(
+                    title = "Preview all 6 Editions",
+                    subtitle = "Classic, Vertex, Neon, Lumina, Mochi & Aura",
+                    expanded = previewsExpanded,
+                    onToggle = {
+                        haptics.buttonPress()
+                        previewsExpanded = !previewsExpanded
+                    }
+                ) {
                     EditionPreviewCarousel(
                         currentEdition = activeEdition,
                         onOpenFullScreen = { edition ->
@@ -313,105 +438,24 @@ fun PremiumPlansScreen(
                 }
             }
 
-            item(key = "section_benefit_showcase") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = "CRAFTED FOR DAILY EXECUTION",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.0.sp
-                        ),
-                        color = palette.champagneGoldText,
-                        modifier = Modifier
-                            .padding(horizontal = 20.dp)
-                            .semantics { heading() }
-                    )
-
-                    PremiumBenefitShowcaseCarousel(
-                        onPreviewEdition = { editionItem ->
-                            temporaryPreviewEditionKey = editionItem.edition.name
-                        }
-                    )
-                }
-            }
-
-            // 4. Launch offer + 5. Interactive pricing selector
-            item(key = "section_pricing") {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LaunchOfferBanner()
-                    PremiumTrialSlot(trialOffer = PremiumPlanCatalog.inactiveTrialOffer)
-
-                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                        val useTwoByTwo = maxWidth >= 600.dp
-                        if (useTwoByTwo) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                plans.chunked(2).forEach { pair ->
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        pair.forEach { plan ->
-                                            Box(modifier = Modifier.weight(1f)) {
-                                                PremiumPlanCard(
-                                                    plan = plan,
-                                                    selected = plan.id == selectedPlan.id,
-                                                    onSelect = { selectedPlanKey = plan.id.name }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        } else {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                plans.forEach { plan ->
-                                    PremiumPlanCard(
-                                        plan = plan,
-                                        selected = plan.id == selectedPlan.id,
-                                        onSelect = { selectedPlanKey = plan.id.name }
-                                    )
-                                }
-                            }
-                        }
+            // 6. Collapsible FAQ
+            item(key = "section_faq") {
+                CollapsiblePremiumPanel(
+                    title = "Frequently Asked Questions",
+                    subtitle = "Billing, editions, offline access & earned rewards",
+                    expanded = faqExpanded,
+                    onToggle = {
+                        haptics.buttonPress()
+                        faqExpanded = !faqExpanded
                     }
-                }
-            }
-
-            // 6. Expandable feature comparison
-            item(key = "section_comparison") {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HorizontalDivider(thickness = ExecutingBorders.hairline, color = colors.borderSubtle.copy(alpha = 0.7f))
-                    ExpandableComparisonSection(initiallyExpanded = false)
-                }
-            }
-
-            // 7. Frequently asked questions + earned discovery card
-            item(key = "section_faq_and_discovery") {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     PremiumFaqSection()
-
-                    TemporaryAccessCard(
-                        presentation = PremiumPlanCatalog.defaultTemporaryRewardPreview,
-                        onViewRanks = onOpenRanksAndRewards
-                    )
                 }
             }
 
-            // 8. Membership and restoration information + 9. Privacy & terms
-            item(key = "section_membership_and_privacy") {
-                Column(
-                    modifier = Modifier.padding(horizontal = 20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
+            // 7. Membership Status, Restore Purchases, Earned Ranks & Continue Free
+            item(key = "section_footer") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PremiumStatusCard(
                         summary = liveMembershipSummary,
                         actionLabel = "Restore Purchases",
@@ -419,18 +463,39 @@ fun PremiumPlansScreen(
                     )
 
                     Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = onOpenRanksAndRewards) {
+                            Text(
+                                text = "Earn Temporary Passes via Ranks",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.accent
+                            )
+                        }
+                        TextButton(onClick = onBack) {
+                            Text(
+                                text = "Continue Free",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textSecondary
+                            )
+                        }
+                    }
+
+                    Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.Top
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.VerifiedUser,
                             contentDescription = null,
                             tint = colors.textTertiary,
-                            modifier = Modifier.size(16.dp).padding(top = 2.dp)
+                            modifier = Modifier.size(15.dp).padding(top = 2.dp)
                         )
                         Text(
-                            text = "Executing is private and local-first. Purchases are not enabled in this release; when Google Play Billing launches, subscriptions can be managed or cancelled anytime in Google Play.",
+                            text = "Private & local-first. Purchases are not enabled in this build; when Google Play Billing goes live, subscriptions are managed in Google Play.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textTertiary
                         )
@@ -440,7 +505,6 @@ fun PremiumPlansScreen(
         }
     }
 
-    // Non-persistent 6-edition immersive preview dialog
     temporaryPreviewEditionKey?.let { key ->
         val edition = AppEdition.entries.firstOrNull { it.name == key }
         if (edition != null) {
@@ -462,7 +526,7 @@ fun PremiumPlansScreen(
             },
             text = {
                 Text(
-                    text = "${selectedPlan.title} (${selectedPlan.heroPrice} · ${selectedPlan.billingUnit}) is not yet open for purchase in this release. No charge has been made, and all core features remain active on Free.",
+                    text = "${selectedPlan.title} (${selectedPlan.heroPrice} · ${selectedPlan.billingUnit}) is not yet open for purchase in this release. No charge has been made.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -495,5 +559,69 @@ fun PremiumPlansScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun CollapsiblePremiumPanel(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    Surface(
+        color = colors.surfaceElevated,
+        shape = RoundedCornerShape(ExecutingRadii.lg),
+        border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = if (expanded) "Collapse $title" else "Expand $title",
+                    tint = colors.textSecondary
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HorizontalDivider(
+                        thickness = ExecutingBorders.hairline,
+                        color = colors.borderSubtle.copy(alpha = 0.7f)
+                    )
+                    content()
+                }
+            }
+        }
     }
 }

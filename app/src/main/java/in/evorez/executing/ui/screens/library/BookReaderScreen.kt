@@ -23,11 +23,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -425,12 +424,17 @@ fun BookReaderScreen(
 
             val density = LocalDensity.current
             val textMeasurer = rememberTextMeasurer()
+            val safeInsets = rememberSafeAreaInsets()
 
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .padding(
+                        top = safeInsets.top,
+                        bottom = safeInsets.bottom,
+                        start = safeInsets.start,
+                        end = safeInsets.end
+                    )
             ) {
                 val widthPx = with(density) { maxWidth.toPx() }
                 val heightPx = with(density) { maxHeight.toPx() }

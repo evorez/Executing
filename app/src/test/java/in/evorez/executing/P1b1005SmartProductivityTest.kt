@@ -332,7 +332,7 @@ class P1b1005SmartProductivityTest {
         assertThat(shortcutsXml).contains("timetable_import")
 
         val filePathsXml = File(root, "app/src/main/res/xml/file_paths.xml").readText()
-        assertThat(filePathsXml).contains("timetable_tmp/")
+        assertThat(filePathsXml).doesNotContain("timetable_tmp/")
     }
 
     @Test

@@ -58,6 +58,7 @@ import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.StartupDestination
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
 import `in`.evorez.executing.ui.components.executingWordmark
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -71,6 +72,10 @@ fun GoogleSignInScreen(
     onProceedToHome: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    ExecutingSystemBarsEffect(
+        lightStatusBars = !colors.isDark,
+        lightNavigationBars = !colors.isDark
+    )
     val context = LocalContext.current
     val activityContext = context.findActivityOrSelf()
     val cloud = settings.cloudAccountV1

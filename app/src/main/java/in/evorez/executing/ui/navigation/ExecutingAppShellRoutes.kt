@@ -916,9 +916,34 @@ private fun NavGraphBuilder.registerPlannerAndInboxRoutes(s: ExecutingShellNavSc
                 existingBlocks = s.allBlocksState.value,
                 todayIso = s.currentDateState.value.toString(),
                 existingBatches = s.timetableBatchesState.value,
+                existingOverrides = s.timetableOverridesState.value,
                 onBack = { s.navController.popBackStack() },
                 onImportBatch = { name, src, entries, fromIso, untilIso ->
                     s.viewModel.importTimetableBatch(name, src, entries, fromIso, untilIso)
+                },
+                onUpdateBatch = { batchId, name, entries, fromIso, untilIso ->
+                    s.viewModel.updateTimetableBatch(batchId, name, entries, fromIso, untilIso)
+                },
+                onSetBatchPaused = { batchId, paused ->
+                    s.viewModel.setTimetableBatchPaused(batchId, paused)
+                },
+                onSetBatchArchived = { batchId, archived ->
+                    s.viewModel.setTimetableBatchArchived(batchId, archived)
+                },
+                onDeleteBatch = { batchId ->
+                    s.viewModel.deleteTimetableBatch(batchId)
+                },
+                onSkipOccurrenceDate = { entryId, dateIso ->
+                    s.viewModel.skipTimetableOccurrenceForDate(entryId, dateIso)
+                },
+                onUnskipOccurrenceDate = { entryId, dateIso ->
+                    s.viewModel.unskipTimetableOccurrenceForDate(entryId, dateIso)
+                },
+                onEditSingleOccurrence = { entryId, dateIso, subj, rm, inst, st, en ->
+                    s.viewModel.editTimetableSingleOccurrence(entryId, dateIso, subj, rm, inst, st, en)
+                },
+                onEditFutureOccurrence = { entryId, dateIso, subj, rm, inst, st, en, rem, off ->
+                    s.viewModel.editTimetableFutureOccurrences(entryId, dateIso, subj, rm, inst, st, en, rem, off)
                 }
             )
         }

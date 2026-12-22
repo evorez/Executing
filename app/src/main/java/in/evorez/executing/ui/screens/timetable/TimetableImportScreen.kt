@@ -1,18 +1,15 @@
 package `in`.evorez.executing.ui.screens.timetable
 
-import android.graphics.Bitmap
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,20 +17,31 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.CheckBox
-import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Coffee
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.RotateRight
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -50,69 +58,55 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TimetableBatchEntity
 import `in`.evorez.executing.data.db.TimetableEntryEntity
-import `in`.evorez.executing.domain.engine.ParsedTimetableSlot
-import `in`.evorez.executing.domain.engine.TimetableParsingEngine
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
+import `in`.evorez.executing.domain.engine.ManualTimetableDraftSlot
+import `in`.evorez.executing.domain.engine.ResolvedTimetableOccurrence
+import `in`.evorez.executing.domain.engine.TimetableManualEditorEngine
 import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
-import `in`.evorez.executing.domain.engine.TimetableSlotConfidence
+import `in`.evorez.executing.domain.engine.TimetableSlotKind
+import `in`.evorez.executing.domain.engine.TimetableSubjectPalette
 import `in`.evorez.executing.domain.engine.formatTime12Hour
+import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
 import `in`.evorez.executing.domain.model.TimetableInputSource
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
-import `in`.evorez.executing.platform.security.AppLockManager
-import `in`.evorez.executing.platform.timetable.DecodedImageOutcome
-import `in`.evorez.executing.platform.timetable.OcrRecognitionResult
-import `in`.evorez.executing.platform.timetable.OfflineOcrFallbackProvider
-import `in`.evorez.executing.platform.timetable.TimetableCropSpec
-import `in`.evorez.executing.platform.timetable.TimetableImageProcessor
-import `in`.evorez.executing.platform.timetable.TimetableOcrProvider
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingTimePickerDialog
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.formatFriendlyDate
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.File
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.temporal.TemporalAdjusters
 
-private enum class TimetableImportStep {
-    SOURCE,
-    REVIEW
+private enum class TimetableScreenTab {
+    WEEKLY,
+    EDITOR
 }
-
-data class TimetableReviewCandidate(
-    val key: String,
-    val slot: ParsedTimetableSlot,
-    val isSelected: Boolean = true,
-    val reminderEnabled: Boolean = false,
-    val reminderOffsetMinutes: Int = 10
-)
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -121,7 +115,7 @@ fun TimetableImportScreen(
     existingBlocks: List<PlannerBlockEntity>,
     todayIso: String,
     existingBatches: List<TimetableBatchEntity> = emptyList(),
-    ocrProvider: TimetableOcrProvider = OfflineOcrFallbackProvider,
+    existingOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList(),
     onBack: () -> Unit,
     onImportBatch: (
         batchName: String,
@@ -129,141 +123,140 @@ fun TimetableImportScreen(
         entries: List<TimetableEntryEntity>,
         effectiveFromDateIso: String,
         effectiveUntilDateIso: String?
-    ) -> Unit
+    ) -> Unit,
+    onUpdateBatch: (
+        batchId: Long,
+        batchName: String,
+        entries: List<TimetableEntryEntity>,
+        effectiveFromDateIso: String,
+        effectiveUntilDateIso: String?
+    ) -> Unit = { _, _, _, _, _ -> },
+    onSetBatchPaused: (Long, Boolean) -> Unit = { _, _ -> },
+    onSetBatchArchived: (Long, Boolean) -> Unit = { _, _ -> },
+    onDeleteBatch: (Long) -> Unit = {},
+    onSkipOccurrenceDate: (Long, String) -> Unit = { _, _ -> },
+    onUnskipOccurrenceDate: (Long, String) -> Unit = { _, _ -> },
+    onEditSingleOccurrence: (Long, String, String, String, String, Int, Int) -> Unit = { _, _, _, _, _, _, _ -> },
+    onEditFutureOccurrence: (Long, String, String, String, String, Int, Int, Boolean, Int) -> Unit = { _, _, _, _, _, _, _, _, _ -> }
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val bottomClearance = LocalExecutingBottomClearance.current
+    val safeInsets = rememberSafeAreaInsets()
+    val parsedToday = remember(todayIso) { runCatching { LocalDate.parse(todayIso) }.getOrDefault(LocalDate.now()) }
 
-    var step by remember { mutableStateOf(TimetableImportStep.SOURCE) }
-    var batchName by remember { mutableStateOf("Semester Timetable") }
-    var sourceType by remember { mutableStateOf(TimetableInputSource.TEXT_PASTE) }
-    var rawText by remember { mutableStateOf("") }
-    var effectiveFromIso by remember(todayIso) { mutableStateOf(todayIso) }
-    var effectiveUntilIso by remember { mutableStateOf<String?>(null) }
+    var activeTab by rememberSaveable(existingBatches.isEmpty()) {
+        mutableStateOf(if (existingBatches.isEmpty()) TimetableScreenTab.EDITOR else TimetableScreenTab.WEEKLY)
+    }
+
+    // Weekly schedule viewer state
+    var selectedWeekday by rememberSaveable(parsedToday) { mutableIntStateOf(parsedToday.dayOfWeek.value) }
+    var showArchivedBatches by rememberSaveable { mutableStateOf(false) }
+    var editingOccurrence by remember { mutableStateOf<ResolvedTimetableOccurrence?>(null) }
+    var batchPendingDelete by remember { mutableStateOf<TimetableBatchEntity?>(null) }
+
+    // Manual timetable editor state
+    var editingBatchId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var batchName by rememberSaveable { mutableStateOf("Semester Timetable") }
+    var effectiveFromIso by rememberSaveable(todayIso) { mutableStateOf(todayIso) }
+    var effectiveUntilIso by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorDay by rememberSaveable { mutableIntStateOf(DayOfWeek.MONDAY.value) }
+    var nextSlotSeq by rememberSaveable { mutableIntStateOf(1) }
+    var draftSlots by remember {
+        mutableStateOf(
+            listOf(
+                ManualTimetableDraftSlot(
+                    key = "slot_0",
+                    slotKind = TimetableSlotKind.CLASS,
+                    subject = "",
+                    dayOfWeek = DayOfWeek.MONDAY.value,
+                    startMinutes = 9 * 60,
+                    endMinutes = 10 * 60,
+                    colorKey = "COBALT"
+                )
+            )
+        )
+    }
+
     var showFromDatePicker by remember { mutableStateOf(false) }
     var showUntilDatePicker by remember { mutableStateOf(false) }
+    var showDuplicateDayDialog by remember { mutableStateOf(false) }
+    var showCopyMondayDialog by remember { mutableStateOf(false) }
+    var slotEditorTarget by remember { mutableStateOf<ManualTimetableDraftSlot?>(null) }
+    var slotEditorIsNew by remember { mutableStateOf(false) }
 
-    var sourceBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var cropSpec by remember { mutableStateOf(TimetableCropSpec()) }
-    var pendingCameraFile by remember { mutableStateOf<File?>(null) }
-    var ocrBanner by remember { mutableStateOf<String?>(null) }
-    var errorBanner by remember { mutableStateOf<String?>(null) }
-
-    var candidates by remember { mutableStateOf<List<TimetableReviewCandidate>>(emptyList()) }
-    var excludedSlots by remember { mutableStateOf<List<ParsedTimetableSlot>>(emptyList()) }
-    var showSkippedRows by remember { mutableStateOf(false) }
-    var nextCandidateId by remember { mutableIntStateOf(1) }
-
-    var timePickerTarget by remember { mutableStateOf<Pair<Int, Boolean>?>(null) } // index, isStart
-
-    DisposableEffect(Unit) {
-        onDispose {
-            TimetableImageProcessor.clearTempCache(context)
-        }
+    fun startNewTimetableDraft() {
+        editingBatchId = null
+        batchName = "Semester Timetable"
+        effectiveFromIso = todayIso
+        effectiveUntilIso = null
+        editorDay = DayOfWeek.MONDAY.value
+        val key = "slot_${nextSlotSeq++}"
+        draftSlots = listOf(
+            ManualTimetableDraftSlot(
+                key = key,
+                slotKind = TimetableSlotKind.CLASS,
+                subject = "",
+                dayOfWeek = DayOfWeek.MONDAY.value,
+                startMinutes = 9 * 60,
+                endMinutes = 10 * 60,
+                colorKey = "COBALT"
+            )
+        )
+        activeTab = TimetableScreenTab.EDITOR
     }
 
-    val croppedPreviewBitmap = remember(sourceBitmap, cropSpec) {
-        sourceBitmap?.let { bmp ->
-            runCatching { TimetableImageProcessor.applyCropAndRotation(bmp, cropSpec) }.getOrNull()
-        }
-    }
-
-    fun handleImageUri(uri: Uri?, pickedSource: TimetableInputSource, tempFileToClean: File? = null) {
-        if (uri == null) return
-        sourceType = pickedSource
-        errorBanner = null
-        scope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                try {
-                    TimetableImageProcessor.decodeBoundedBitmap(context, uri)
-                } finally {
-                    TimetableImageProcessor.deleteTempFile(tempFileToClean)
-                }
-            }
-            when (outcome) {
-                is DecodedImageOutcome.Failure -> {
-                    errorBanner = outcome.reason
-                }
-                is DecodedImageOutcome.Success -> {
-                    sourceBitmap = outcome.bitmap
-                    cropSpec = TimetableCropSpec()
-                    val ocr = withContext(Dispatchers.Default) {
-                        ocrProvider.recognize(outcome.bitmap)
-                    }
-                    when (ocr) {
-                        is OcrRecognitionResult.Success -> {
-                            val parsed = TimetableParsingEngine.parseSpatialBlocks(ocr.blocks)
-                            candidates = parsed.slots.map { slot ->
-                                TimetableReviewCandidate(
-                                    key = "ocr_${nextCandidateId++}",
-                                    slot = slot
-                                )
-                            }
-                            excludedSlots = parsed.excludedSlots
-                            if (ocr.rawText.isNotBlank()) rawText = ocr.rawText
-                            ocrBanner = "Extracted ${parsed.slots.size} classes from image."
-                        }
-                        is OcrRecognitionResult.Unavailable -> {
-                            ocrBanner = ocr.message
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    val photoPickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        AppLockManager.clearSuppressRelock()
-        handleImageUri(uri, TimetableInputSource.IMAGE_GALLERY)
-    }
-
-    val legacyImageLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.GetContent()
-    ) { uri ->
-        AppLockManager.clearSuppressRelock()
-        handleImageUri(uri, TimetableInputSource.IMAGE_GALLERY)
-    }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicture()
-    ) { saved ->
-        AppLockManager.clearSuppressRelock()
-        val file = pendingCameraFile
-        pendingCameraFile = null
-        if (saved && file != null && file.exists()) {
-            val uri = Uri.fromFile(file)
-            handleImageUri(uri, TimetableInputSource.IMAGE_CAMERA, tempFileToClean = file)
+    fun loadBatchIntoEditor(batch: TimetableBatchEntity) {
+        val batchEntries = existingEntries.filter { it.batchId == batch.id && !it.isArchived }
+        editingBatchId = batch.id
+        batchName = batch.name
+        effectiveFromIso = batch.startDateIso
+        effectiveUntilIso = batch.endDateIso
+        draftSlots = if (batchEntries.isEmpty()) {
+            emptyList()
         } else {
-            TimetableImageProcessor.deleteTempFile(file)
+            batchEntries.map { entry ->
+                TimetableManualEditorEngine.fromExistingEntry(entry, "edit_${nextSlotSeq++}")
+            }
         }
+        editorDay = draftSlots.firstOrNull()?.dayOfWeek ?: DayOfWeek.MONDAY.value
+        activeTab = TimetableScreenTab.EDITOR
     }
 
-    val candidateEntries = remember(candidates, effectiveFromIso, effectiveUntilIso) {
-        candidates.filter { it.isSelected }.mapNotNull { cand ->
-            cand.slot.toEntryOrNull(
-                batchId = 0L,
+    val draftEntries = remember(draftSlots, effectiveFromIso, effectiveUntilIso) {
+        draftSlots.mapNotNull { slot ->
+            slot.toEntryOrNull(
+                batchId = editingBatchId ?: 0L,
                 effectiveFromDateIso = effectiveFromIso,
                 effectiveUntilDateIso = effectiveUntilIso
-            )?.copy(
-                reminderEnabled = cand.reminderEnabled,
-                reminderOffsetMinutes = cand.reminderOffsetMinutes
             )
         }
     }
 
-    val conflicts = remember(candidateEntries, existingEntries, existingBatches, existingBlocks, todayIso) {
-        val parsedToday = runCatching { LocalDate.parse(todayIso) }.getOrDefault(LocalDate.now())
+    val conflicts = remember(draftEntries, existingEntries, existingBatches, existingBlocks, parsedToday, editingBatchId) {
         TimetableScheduleResolver.detectConflicts(
-            candidates = candidateEntries,
+            candidates = draftEntries,
             existingEntries = existingEntries,
             existingBatches = existingBatches,
             existingBlocks = existingBlocks,
-            today = parsedToday
+            today = parsedToday,
+            ignoreBatchId = editingBatchId
+        )
+    }
+
+    val weeklySelectedDate = remember(parsedToday, selectedWeekday) {
+        val monday = parsedToday.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        monday.plusDays((selectedWeekday - 1).toLong())
+    }
+
+    val dayOccurrences = remember(weeklySelectedDate, existingBatches, existingEntries, existingOverrides) {
+        TimetableScheduleResolver.occurrencesForDate(
+            date = weeklySelectedDate,
+            batches = existingBatches,
+            entries = existingEntries,
+            overrides = existingOverrides,
+            includePaused = true,
+            includeSkipped = true
         )
     }
 
@@ -271,305 +264,361 @@ fun TimetableImportScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
+            .imePadding()
     ) {
         ExecutingTopBar(
-            title = if (step == TimetableImportStep.SOURCE) "Import Timetable" else "Review Classes",
-            onBack = {
-                if (step == TimetableImportStep.REVIEW) {
-                    step = TimetableImportStep.SOURCE
-                } else {
-                    onBack()
-                }
-            },
+            title = if (activeTab == TimetableScreenTab.WEEKLY) "Class Timetable" else if (editingBatchId != null) "Edit Timetable" else "Manual Timetable",
+            onBack = onBack,
             actions = {
-                if (step == TimetableImportStep.REVIEW) {
-                    TextButton(
-                        onClick = {
-                            val newId = nextCandidateId++
-                            candidates = candidates + TimetableReviewCandidate(
-                                key = "manual_$newId",
-                                slot = ParsedTimetableSlot(
-                                    id = newId.toLong(),
-                                    dayOfWeek = DayOfWeek.MONDAY.value,
-                                    subject = "New Class",
-                                    startMinutes = 9 * 60,
-                                    endMinutes = 10 * 60,
-                                    confidence = TimetableSlotConfidence.HIGH
-                                ),
-                                isSelected = true
-                            )
-                        }
-                    ) {
-                        Text("+ Add", color = colors.accent)
+                if (activeTab == TimetableScreenTab.WEEKLY) {
+                    TextButton(onClick = { startNewTimetableDraft() }) {
+                        Text("+ New", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                    }
+                } else if (existingBatches.isNotEmpty()) {
+                    TextButton(onClick = { activeTab = TimetableScreenTab.WEEKLY }) {
+                        Text("Weekly", color = colors.accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         )
 
+        // Mode switcher when user already has saved timetables
+        if (existingBatches.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = safeInsets.start + 16.dp,
+                        end = safeInsets.end + 16.dp,
+                        bottom = 8.dp
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    TimetableScreenTab.WEEKLY to "Weekly Schedule",
+                    TimetableScreenTab.EDITOR to if (editingBatchId != null) "Editing Batch" else "Manual Builder"
+                ).forEach { (tab, label) ->
+                    val selected = activeTab == tab
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (selected) colors.accent else colors.surfaceElevated,
+                        border = BorderStroke(ExecutingBorders.standard, if (selected) colors.accent else colors.border),
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 40.dp)
+                            .clickable(role = Role.Tab) {
+                                haptics.tabSelect()
+                                activeTab = tab
+                            }
+                    ) {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 8.dp)) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (selected) colors.onAccent else colors.textPrimary
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = safeInsets.start, end = safeInsets.end),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = 8.dp,
+                top = 6.dp,
                 bottom = bottomClearance + 24.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (step == TimetableImportStep.SOURCE) {
-                item {
+            if (activeTab == TimetableScreenTab.WEEKLY) {
+                item(key = "weekly_day_strip") {
                     ExecutingCard(elevated = true) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "1. Load Image or Paste Schedule",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = "Timetable classes appear on your Schedule & Calendar without altering Discipline Score, Streaks, Ranks, or Top 3 priorities.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        AppLockManager.suppressNextRelockForSystemActivity()
-                                        runCatching {
-                                            photoPickerLauncher.launch(
-                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                            )
-                                        }.onFailure {
-                                            legacyImageLauncher.launch("image/*")
+                                Text(
+                                    text = "WEEKLY TIMETABLE",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textTertiary
+                                )
+                                Text(
+                                    text = formatFriendlyDate(weeklySelectedDate),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                DayOfWeek.entries.forEach { dow ->
+                                    val selected = selectedWeekday == dow.value
+                                    val countForDay = remember(dow, existingBatches, existingEntries, parsedToday) {
+                                        val monday = parsedToday.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+                                        val d = monday.plusDays((dow.value - 1).toLong())
+                                        TimetableScheduleResolver.occurrencesForDate(
+                                            date = d,
+                                            batches = existingBatches,
+                                            entries = existingEntries,
+                                            overrides = existingOverrides,
+                                            includePaused = false,
+                                            includeSkipped = false
+                                        ).size
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                                        color = if (selected) colors.accent else colors.surfaceRecessed,
+                                        border = BorderStroke(
+                                            ExecutingBorders.standard,
+                                            if (selected) colors.accent else colors.borderSubtle
+                                        ),
+                                        modifier = Modifier.clickable(role = Role.Tab) {
+                                            haptics.tabSelect()
+                                            selectedWeekday = dow.value
                                         }
-                                    },
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    border = BorderStroke(ExecutingBorders.standard, colors.border)
-                                ) {
-                                    Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
-                                    Spacer(modifier = Modifier.size(6.dp))
-                                    Text("Pick Image", color = colors.textPrimary)
-                                }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        AppLockManager.suppressNextRelockForSystemActivity()
-                                        runCatching {
-                                            val (uri, file) = TimetableImageProcessor.createCameraCaptureUri(context)
-                                            pendingCameraFile = file
-                                            cameraLauncher.launch(uri)
-                                        }.onFailure {
-                                            AppLockManager.clearSuppressRelock()
-                                            errorBanner = "No camera app available on this device."
-                                        }
-                                    },
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    border = BorderStroke(ExecutingBorders.standard, colors.border)
-                                ) {
-                                    Icon(Icons.Outlined.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
-                                    Spacer(modifier = Modifier.size(6.dp))
-                                    Text("Take Photo", color = colors.textPrimary)
+                                    ) {
+                                        Text(
+                                            text = if (countForDay > 0) "${dow.name.take(3)} ($countForDay)" else dow.name.take(3),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (selected) colors.onAccent else colors.textPrimary,
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                if (croppedPreviewBitmap != null) {
-                    item {
+                if (dayOccurrences.isEmpty()) {
+                    item(key = "weekly_empty_day") {
                         ExecutingCard {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
+                                Text(
+                                    text = "No classes on ${DayOfWeek.of(selectedWeekday).name.lowercase().replaceFirstChar { it.uppercase() }}",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = "Timetable periods appear on your Calendar & Schedule without altering Execution Score, habit streaks, or ranks.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    items(dayOccurrences, key = { "occ_${it.entryId}_${it.dateIso}" }) { occ ->
+                        val accentBarColor = TimetableSubjectPalette.resolveArgb(occ.colorKey)?.let(::Color) ?: colors.accent
+                        ExecutingCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { editingOccurrence = occ },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(4.dp)
+                                        .height(46.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(if (occ.isSkippedForDate || occ.isBatchPaused) colors.textTertiary else accentBarColor)
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = occ.subject,
+                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                textDecoration = if (occ.isSkippedForDate) TextDecoration.LineThrough else null
+                                            ),
+                                            color = if (occ.isSkippedForDate || occ.isBatchPaused) colors.textTertiary else colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (occ.slotKind.isBreakOrLunch) {
+                                            Surface(
+                                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                                color = accentBarColor.copy(alpha = 0.16f)
+                                            ) {
+                                                Text(
+                                                    text = occ.slotKind.label,
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = accentBarColor,
+                                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+                                        if (occ.isBatchPaused) {
+                                            Text("Paused", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                        } else if (occ.isSkippedForDate) {
+                                            Text("Skipped", style = MaterialTheme.typography.labelSmall, color = colors.danger)
+                                        }
+                                    }
+                                    Text(
+                                        text = buildString {
+                                            append(formatTimeRange12Hour(occ.startMinutes, occ.endMinutes))
+                                            if (occ.room.isNotBlank()) append(" · ${occ.room}")
+                                            if (occ.instructor.isNotBlank()) append(" · ${occ.instructor}")
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                        color = colors.textSecondary
+                                    )
+                                }
+                                if (occ.reminderEnabled && !occ.slotKind.isBreakOrLunch) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.NotificationsActive,
+                                        contentDescription = "Class reminder enabled",
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                TextButton(
+                                    onClick = {
+                                        if (occ.isSkippedForDate) {
+                                            onUnskipOccurrenceDate(occ.entryId, occ.dateIso)
+                                        } else {
+                                            onSkipOccurrenceDate(occ.entryId, occ.dateIso)
+                                        }
+                                    }
                                 ) {
                                     Text(
-                                        text = "Reference Image & Crop",
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = colors.textPrimary
+                                        text = if (occ.isSkippedForDate) "Restore" else "Skip",
+                                        color = if (occ.isSkippedForDate) colors.accent else colors.textSecondary
                                     )
-                                    Row {
-                                        IconButton(
-                                            onClick = {
-                                                cropSpec = cropSpec.copy(rotationDegrees = (cropSpec.rotationDegrees + 90) % 360)
-                                            }
-                                        ) {
-                                            Icon(Icons.Outlined.RotateRight, contentDescription = "Rotate 90 degrees", tint = colors.accent)
-                                        }
-                                        TextButton(
-                                            onClick = {
-                                                sourceBitmap = null
-                                                ocrBanner = null
-                                            }
-                                        ) {
-                                            Text("Clear", color = colors.textSecondary)
-                                        }
-                                    }
-                                }
-
-                                Image(
-                                    bitmap = croppedPreviewBitmap.asImageBitmap(),
-                                    contentDescription = "Timetable reference image",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(max = 220.dp)
-                                        .clip(RoundedCornerShape(ExecutingRadii.md))
-                                )
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    val presets = listOf(
-                                        "Full" to TimetableCropSpec(0f, 0f, 1f, 1f, cropSpec.rotationDegrees),
-                                        "Top Half" to TimetableCropSpec(0f, 0f, 1f, 0.55f, cropSpec.rotationDegrees),
-                                        "Bottom Half" to TimetableCropSpec(0f, 0.45f, 1f, 1f, cropSpec.rotationDegrees),
-                                        "Center Grid" to TimetableCropSpec(0.05f, 0.12f, 0.95f, 0.88f, cropSpec.rotationDegrees)
-                                    )
-                                    presets.forEach { (label, preset) ->
-                                        Surface(
-                                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                                            color = colors.surfaceElevated,
-                                            border = BorderStroke(ExecutingBorders.standard, colors.border),
-                                            modifier = Modifier.clickable { cropSpec = preset }
-                                        ) {
-                                            Text(
-                                                text = label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = colors.textPrimary,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                ocrBanner?.let { msg ->
-                    item {
-                        ExecutingCard {
-                            Text(
-                                text = msg,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
+                // Multiple Timetables Management Section
+                item(key = "timetables_manager_header") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "SAVED TIMETABLES (${existingBatches.size})",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.textTertiary
+                        )
+                        if (existingBatches.any { it.isArchived }) {
+                            TextButton(onClick = { showArchivedBatches = !showArchivedBatches }) {
+                                Text(
+                                    text = if (showArchivedBatches) "Hide Archived" else "Show Archived",
+                                    color = colors.accent
+                                )
+                            }
                         }
                     }
                 }
 
-                errorBanner?.let { err ->
-                    item {
-                        Text(err, style = MaterialTheme.typography.bodySmall, color = colors.danger)
-                    }
-                }
-
-                item {
+                val visibleBatches = existingBatches.filter { showArchivedBatches || !it.isArchived }
+                items(visibleBatches, key = { "batch_${it.id}" }) { batch ->
+                    val count = existingEntries.count { it.batchId == batch.id && !it.isArchived }
                     ExecutingCard {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "Paste Timetable Text (Optional)",
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = "Example: Mon 9:00-10:00 Data Structures (Room 204)",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
-                            OutlinedTextField(
-                                value = rawText,
-                                onValueChange = { rawText = it },
-                                placeholder = { Text("Mon 9:00 AM - 10:00 AM Algorithms Room 302\nTue 11:00-12:30 Physics Lab...") },
-                                minLines = 5,
-                                maxLines = 10,
-                                colors = executingTextFieldColors(),
-                                shape = RoundedCornerShape(ExecutingRadii.md),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = batch.name,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append("$count periods · From ${batch.startDateIso}")
+                                            if (!batch.endDateIso.isNullOrBlank()) append(" to ${batch.endDateIso}")
+                                            if (batch.isPaused) append(" · Paused")
+                                            if (batch.isArchived) append(" · Archived")
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary
+                                    )
+                                }
+                                IconButton(onClick = { loadBatchIntoEditor(batch) }) {
+                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit timetable", tint = colors.accent)
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 OutlinedButton(
-                                    onClick = {
-                                        if (candidates.isEmpty()) {
-                                            val nid = nextCandidateId++
-                                            candidates = listOf(
-                                                TimetableReviewCandidate(
-                                                    key = "manual_$nid",
-                                                    slot = ParsedTimetableSlot(
-                                                        id = nid.toLong(),
-                                                        dayOfWeek = DayOfWeek.MONDAY.value,
-                                                        subject = "Morning Class",
-                                                        startMinutes = 9 * 60,
-                                                        endMinutes = 10 * 60,
-                                                        confidence = TimetableSlotConfidence.HIGH
-                                                    )
-                                                )
-                                            )
-                                        }
-                                        sourceType = TimetableInputSource.MANUAL
-                                        step = TimetableImportStep.REVIEW
-                                    },
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    border = BorderStroke(ExecutingBorders.standard, colors.border)
+                                    onClick = { onSetBatchPaused(batch.id, !batch.isPaused) },
+                                    modifier = Modifier.weight(1f).height(38.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
-                                    Text("Enter Manually", color = colors.textPrimary)
-                                }
-
-                                Button(
-                                    onClick = {
-                                        haptics.buttonPress()
-                                        if (rawText.isNotBlank()) {
-                                            val parsed = TimetableParsingEngine.parseTimetableText(rawText)
-                                            candidates = parsed.slots.map { slot ->
-                                                TimetableReviewCandidate(
-                                                    key = "parsed_${nextCandidateId++}",
-                                                    slot = slot
-                                                )
-                                            }
-                                            excludedSlots = parsed.excludedSlots
-                                            if (sourceBitmap == null) {
-                                                sourceType = TimetableInputSource.TEXT_PASTE
-                                            }
-                                        }
-                                        step = TimetableImportStep.REVIEW
-                                    },
-                                    modifier = Modifier.weight(1f).height(48.dp),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.accent,
-                                        contentColor = colors.onAccent
+                                    Icon(
+                                        imageVector = if (batch.isPaused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
                                     )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (batch.isPaused) "Resume" else "Pause", style = MaterialTheme.typography.labelSmall)
+                                }
+                                OutlinedButton(
+                                    onClick = { onSetBatchArchived(batch.id, !batch.isArchived) },
+                                    modifier = Modifier.weight(1f).height(38.dp),
+                                    contentPadding = PaddingValues(horizontal = 8.dp),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
-                                    Text("Review Classes", fontWeight = FontWeight.SemiBold)
+                                    Icon(Icons.Outlined.Archive, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (batch.isArchived) "Unarchive" else "Archive", style = MaterialTheme.typography.labelSmall)
+                                }
+                                OutlinedButton(
+                                    onClick = { batchPendingDelete = batch },
+                                    modifier = Modifier.height(38.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                                ) {
+                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete timetable", tint = colors.danger, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
                     }
                 }
             } else {
-                // VIEW 2: REVIEW & EDIT PARSED CLASSES
-                item {
+                // MANUAL TIMETABLE EDITOR
+                item(key = "manual_metadata") {
                     ExecutingCard(elevated = true) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "Build Your Weekly Timetable",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Weekly recurrence within semester dates. Timetable periods never affect Execution Score, habit streaks, or ranks.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
                             OutlinedTextField(
                                 value = batchName,
                                 onValueChange = { batchName = it.take(80) },
-                                label = { Text("Timetable Name (e.g. Fall Semester)") },
+                                label = { Text("Timetable / Semester Name") },
                                 singleLine = true,
                                 colors = executingTextFieldColors(),
                                 shape = RoundedCornerShape(ExecutingRadii.sm),
@@ -581,122 +630,178 @@ fun TimetableImportScreen(
                             ) {
                                 OutlinedButton(
                                     onClick = { showFromDatePicker = true },
-                                    modifier = Modifier.weight(1f).height(44.dp),
+                                    modifier = Modifier.weight(1f).height(42.dp),
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
                                     val d = runCatching { LocalDate.parse(effectiveFromIso) }.getOrNull()
-                                    Text("From: ${d?.let(::formatFriendlyDate) ?: effectiveFromIso}", color = colors.textPrimary)
+                                    Text("Start: ${d?.let(::formatFriendlyDate) ?: effectiveFromIso}", color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 OutlinedButton(
                                     onClick = { showUntilDatePicker = true },
-                                    modifier = Modifier.weight(1f).height(44.dp),
+                                    modifier = Modifier.weight(1f).height(42.dp),
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
                                     val untilLabel = effectiveUntilIso?.let { iso ->
                                         runCatching { formatFriendlyDate(LocalDate.parse(iso)) }.getOrDefault(iso)
                                     } ?: "Ongoing"
-                                    Text("Until: $untilLabel", color = colors.textPrimary)
+                                    Text("End: $untilLabel", color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            if (effectiveUntilIso != null) {
+                                TextButton(
+                                    onClick = { effectiveUntilIso = null },
+                                    contentPadding = PaddingValues(0.dp)
+                                ) {
+                                    Text("Clear end date (keep ongoing)", style = MaterialTheme.typography.labelSmall, color = colors.accent)
                                 }
                             }
                         }
                     }
                 }
 
-                if (croppedPreviewBitmap != null) {
-                    item {
-                        ExecutingCard {
-                            Image(
-                                bitmap = croppedPreviewBitmap.asImageBitmap(),
-                                contentDescription = "Cropped timetable reference",
-                                contentScale = ContentScale.Fit,
+                // Weekday strip + Duplicate / Copy Monday efficiency tools
+                item(key = "manual_day_controls") {
+                    ExecutingCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(max = 150.dp)
-                                    .clip(RoundedCornerShape(ExecutingRadii.sm))
-                            )
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                DayOfWeek.entries.forEach { dow ->
+                                    val selected = editorDay == dow.value
+                                    val count = draftSlots.count { it.dayOfWeek == dow.value }
+                                    Surface(
+                                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                                        color = if (selected) colors.accent else colors.surfaceRecessed,
+                                        border = BorderStroke(
+                                            ExecutingBorders.standard,
+                                            if (selected) colors.accent else colors.borderSubtle
+                                        ),
+                                        modifier = Modifier.clickable(role = Role.Tab) {
+                                            haptics.tabSelect()
+                                            editorDay = dow.value
+                                        }
+                                    ) {
+                                        Text(
+                                            text = if (count > 0) "${dow.name.take(3)} · $count" else dow.name.take(3),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (selected) colors.onAccent else colors.textPrimary,
+                                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        haptics.buttonPress()
+                                        val lastEnd = draftSlots
+                                            .filter { it.dayOfWeek == editorDay }
+                                            .maxOfOrNull { it.endMinutes }
+                                            ?: (9 * 60)
+                                        val nextStart = lastEnd.coerceAtMost(22 * 60)
+                                        val nextEnd = (nextStart + 60).coerceAtMost(24 * 60)
+                                        slotEditorTarget = ManualTimetableDraftSlot(
+                                            key = "slot_${nextSlotSeq++}",
+                                            slotKind = TimetableSlotKind.CLASS,
+                                            subject = "",
+                                            dayOfWeek = editorDay,
+                                            startMinutes = nextStart,
+                                            endMinutes = nextEnd,
+                                            colorKey = TimetableSubjectPalette.options[draftSlots.size % TimetableSubjectPalette.options.size].key
+                                        )
+                                        slotEditorIsNew = true
+                                    },
+                                    modifier = Modifier.weight(1f).height(42.dp),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                                ) {
+                                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add Class", color = colors.textPrimary)
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        haptics.buttonPress()
+                                        val lastEnd = draftSlots
+                                            .filter { it.dayOfWeek == editorDay }
+                                            .maxOfOrNull { it.endMinutes }
+                                            ?: (12 * 60)
+                                        val nextStart = lastEnd.coerceAtMost(22 * 60)
+                                        val nextEnd = (nextStart + 30).coerceAtMost(24 * 60)
+                                        slotEditorTarget = ManualTimetableDraftSlot(
+                                            key = "brk_${nextSlotSeq++}",
+                                            slotKind = TimetableSlotKind.BREAK,
+                                            subject = "Short Break",
+                                            dayOfWeek = editorDay,
+                                            startMinutes = nextStart,
+                                            endMinutes = nextEnd,
+                                            colorKey = "AMBER"
+                                        )
+                                        slotEditorIsNew = true
+                                    },
+                                    modifier = Modifier.weight(1f).height(42.dp),
+                                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                                ) {
+                                    Icon(Icons.Outlined.Coffee, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Add Break/Lunch", color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                TextButton(
+                                    onClick = { showDuplicateDayDialog = true },
+                                    enabled = draftSlots.any { it.dayOfWeek == editorDay },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Duplicate Day", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                TextButton(
+                                    onClick = { showCopyMondayDialog = true },
+                                    enabled = draftSlots.any { it.dayOfWeek == DayOfWeek.MONDAY.value },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Copy Mon to Days", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
                         }
                     }
                 }
 
                 if (conflicts.isNotEmpty()) {
-                    item {
+                    item(key = "manual_conflicts") {
                         ExecutingCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "${conflicts.size} Potential Overlap${if (conflicts.size == 1) "" else "s"} Detected",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.danger
-                                )
-                                conflicts.take(3).forEach { c ->
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
-                                        text = "${c.candidateSubject} overlaps with ${c.conflictingTitle} (${c.conflictSource})",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.textSecondary
+                                        text = "${conflicts.size} Schedule Conflict${if (conflicts.size == 1) "" else "s"} Detected",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.danger
                                     )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (excludedSlots.isNotEmpty()) {
-                    item {
-                        ExecutingCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable { showSkippedRows = !showSkippedRows },
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "${excludedSlots.size} Break / Free Slot${if (excludedSlots.size == 1) "" else "s"} Excluded",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = colors.textSecondary
-                                    )
-                                    Text(
-                                        text = if (showSkippedRows) "Hide" else "Show & Restore",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = colors.accent
-                                    )
-                                }
-                                if (showSkippedRows) {
-                                    excludedSlots.forEach { sk ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "${sk.rawSourceText.ifBlank { sk.subject }} (${sk.exclusionReason ?: "Excluded"})",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = colors.textSecondary,
-                                                modifier = Modifier.weight(1f)
-                                            )
-                                            TextButton(
-                                                onClick = {
-                                                    val rid = nextCandidateId++
-                                                    candidates = candidates + TimetableReviewCandidate(
-                                                        key = "restored_$rid",
-                                                        slot = sk.copy(
-                                                            id = rid.toLong(),
-                                                            dayOfWeek = sk.dayOfWeek ?: DayOfWeek.MONDAY.value,
-                                                            startMinutes = sk.startMinutes ?: (12 * 60),
-                                                            endMinutes = sk.endMinutes ?: (13 * 60),
-                                                            isExcluded = false,
-                                                            exclusionReason = null,
-                                                            uncertaintyReasons = listOf("Restored from excluded row"),
-                                                            confidence = TimetableSlotConfidence.NEEDS_REVIEW
-                                                        ),
-                                                        isSelected = true
-                                                    )
-                                                    excludedSlots = excludedSlots - sk
-                                                }
-                                            ) {
-                                                Text("Restore", color = colors.accent)
-                                            }
-                                        }
+                                    conflicts.take(3).forEach { c ->
+                                        Text(
+                                            text = "${DayOfWeek.of(c.dayOfWeek).name.take(3)}: ${c.candidateSubject} overlaps with ${c.conflictingTitle} (${c.conflictSource})",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary
+                                        )
                                     }
                                 }
                             }
@@ -704,74 +809,259 @@ fun TimetableImportScreen(
                     }
                 }
 
-                if (candidates.isEmpty()) {
-                    item {
+                val daySlots = draftSlots
+                    .filter { it.dayOfWeek == editorDay }
+                    .sortedWith(compareBy<ManualTimetableDraftSlot> { it.startMinutes }.thenBy { it.endMinutes })
+
+                if (daySlots.isEmpty()) {
+                    item(key = "manual_empty_day") {
                         ExecutingCard {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "No classes parsed yet",
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = "Tap + Add above to enter your classes manually, or go back and paste schedule lines.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
+                            Text(
+                                text = "No periods added for ${DayOfWeek.of(editorDay).name.lowercase().replaceFirstChar { it.uppercase() }}. Tap Add Class or Add Break/Lunch above.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
                         }
                     }
                 } else {
-                    itemsIndexed(candidates, key = { _, item -> item.key }) { idx, cand ->
-                        TimetableCandidateCard(
-                            candidate = cand,
+                    items(daySlots, key = { it.key }) { slot ->
+                        ManualPeriodCard(
+                            slot = slot,
+                            onEdit = {
+                                slotEditorTarget = slot
+                                slotEditorIsNew = false
+                            },
                             onChange = { updated ->
-                                candidates = candidates.toMutableList().apply { set(idx, updated) }
+                                draftSlots = draftSlots.map { if (it.key == updated.key) updated else it }
                             },
                             onRemove = {
-                                candidates = candidates.toMutableList().apply { removeAt(idx) }
-                            },
-                            onPickStart = { timePickerTarget = idx to true },
-                            onPickEnd = { timePickerTarget = idx to false }
+                                draftSlots = draftSlots.filterNot { it.key == slot.key }
+                            }
                         )
                     }
                 }
 
-                item {
-                    Button(
-                        onClick = {
-                            haptics.buttonPress()
-                            onImportBatch(
-                                batchName,
-                                sourceType,
-                                candidateEntries,
-                                effectiveFromIso,
-                                effectiveUntilIso
+                item(key = "manual_save_action") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                haptics.buttonPress()
+                                val targetBatchId = editingBatchId
+                                if (targetBatchId != null) {
+                                    onUpdateBatch(
+                                        targetBatchId,
+                                        batchName,
+                                        draftEntries,
+                                        effectiveFromIso,
+                                        effectiveUntilIso
+                                    )
+                                } else {
+                                    onImportBatch(
+                                        batchName,
+                                        TimetableInputSource.MANUAL,
+                                        draftEntries,
+                                        effectiveFromIso,
+                                        effectiveUntilIso
+                                    )
+                                }
+                                editingBatchId = null
+                                activeTab = TimetableScreenTab.WEEKLY
+                            },
+                            enabled = draftEntries.isNotEmpty(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.accent,
+                                contentColor = colors.onAccent
                             )
-                            onBack()
-                        },
-                        enabled = candidateEntries.isNotEmpty(),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.accent,
-                            contentColor = colors.onAccent
-                        )
-                    ) {
-                        Text(
-                            text = "Save ${candidateEntries.size} Class${if (candidateEntries.size == 1) "" else "es"} to Schedule",
-                            fontWeight = FontWeight.Bold
-                        )
+                        ) {
+                            Text(
+                                text = if (editingBatchId != null) {
+                                    "Update Timetable (${draftEntries.size} periods)"
+                                } else {
+                                    "Save Timetable (${draftEntries.size} periods)"
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        if (editingBatchId != null) {
+                            OutlinedButton(
+                                onClick = { startNewTimetableDraft() },
+                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
+                                Text("Discard Edit & Create New", color = colors.textSecondary)
+                            }
+                        }
                     }
                 }
             }
         }
+    }
+
+    // Period Add / Edit Dialog
+    slotEditorTarget?.let { target ->
+        ManualPeriodEditorDialog(
+            initialSlot = target,
+            isNew = slotEditorIsNew,
+            onDismiss = { slotEditorTarget = null },
+            onSave = { updatedSlot, applyDays ->
+                val targetDays = if (slotEditorIsNew && applyDays.isNotEmpty()) applyDays else setOf(updatedSlot.dayOfWeek)
+                val withoutCurrent = draftSlots.filterNot { it.key == target.key }
+                val additions = targetDays.sorted().mapIndexed { idx, d ->
+                    val k = if (idx == 0 && !slotEditorIsNew) updatedSlot.key else "slot_${nextSlotSeq++}"
+                    updatedSlot.copy(key = k, dayOfWeek = d)
+                }
+                draftSlots = (withoutCurrent + additions).sortedWith(
+                    compareBy<ManualTimetableDraftSlot> { it.dayOfWeek }.thenBy { it.startMinutes }.thenBy { it.endMinutes }
+                )
+                editorDay = targetDays.firstOrNull() ?: editorDay
+                slotEditorTarget = null
+            }
+        )
+    }
+
+    // Duplicate Day Dialog
+    if (showDuplicateDayDialog) {
+        AlertDialog(
+            onDismissRequest = { showDuplicateDayDialog = false },
+            containerColor = colors.surface,
+            title = {
+                Text(
+                    "Duplicate ${DayOfWeek.of(editorDay).name.lowercase().replaceFirstChar { it.uppercase() }}",
+                    color = colors.textPrimary
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Choose a day to copy all periods to:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    DayOfWeek.entries.filter { it.value != editorDay }.forEach { dow ->
+                        OutlinedButton(
+                            onClick = {
+                                draftSlots = TimetableManualEditorEngine.duplicateDaySchedule(
+                                    slots = draftSlots,
+                                    sourceDay = editorDay,
+                                    targetDay = dow.value,
+                                    nextKey = { "dup_${nextSlotSeq++}" }
+                                )
+                                showDuplicateDayDialog = false
+                                editorDay = dow.value
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                        ) {
+                            Text(dow.name.lowercase().replaceFirstChar { it.uppercase() }, color = colors.textPrimary)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDuplicateDayDialog = false }) {
+                    Text("Cancel", color = colors.textSecondary)
+                }
+            }
+        )
+    }
+
+    // Copy Monday to Selected Days Dialog
+    if (showCopyMondayDialog) {
+        var selectedTargets by remember { mutableStateOf(setOf(2, 3, 4, 5)) }
+        AlertDialog(
+            onDismissRequest = { showCopyMondayDialog = false },
+            containerColor = colors.surface,
+            title = { Text("Copy Monday to Days", color = colors.textPrimary) },
+            text = {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DayOfWeek.entries.filter { it.value != DayOfWeek.MONDAY.value }.forEach { dow ->
+                        val active = dow.value in selectedTargets
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = if (active) colors.accent else colors.surfaceRecessed,
+                            border = BorderStroke(1.dp, if (active) colors.accent else colors.border),
+                            modifier = Modifier.clickable {
+                                selectedTargets = if (active) selectedTargets - dow.value else selectedTargets + dow.value
+                            }
+                        ) {
+                            Text(
+                                text = dow.name.take(3),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = if (active) colors.onAccent else colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = selectedTargets.isNotEmpty(),
+                    onClick = {
+                        draftSlots = TimetableManualEditorEngine.copyMondayToSelectedDays(
+                            slots = draftSlots,
+                            targetDays = selectedTargets,
+                            nextKey = { "mon_${nextSlotSeq++}" }
+                        )
+                        showCopyMondayDialog = false
+                    }
+                ) {
+                    Text("Copy Schedule", color = colors.accent, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCopyMondayDialog = false }) {
+                    Text("Cancel", color = colors.textSecondary)
+                }
+            }
+        )
+    }
+
+    // Occurrence edit dialog (This Date / Future Dates / Skip)
+    editingOccurrence?.let { occ ->
+        TimetableWeeklyOccurrenceDialog(
+            occurrence = occ,
+            onDismiss = { editingOccurrence = null },
+            onSkipDate = {
+                onSkipOccurrenceDate(occ.entryId, occ.dateIso)
+                editingOccurrence = null
+            },
+            onSaveSingle = { subj, rm, inst, st, en ->
+                onEditSingleOccurrence(occ.entryId, occ.dateIso, subj, rm, inst, st, en)
+                editingOccurrence = null
+            },
+            onSaveFuture = { subj, rm, inst, st, en, rem, off ->
+                onEditFutureOccurrence(occ.entryId, occ.dateIso, subj, rm, inst, st, en, rem, off)
+                editingOccurrence = null
+            }
+        )
+    }
+
+    // Delete batch confirmation
+    batchPendingDelete?.let { batch ->
+        AlertDialog(
+            onDismissRequest = { batchPendingDelete = null },
+            containerColor = colors.surface,
+            title = { Text("Delete Timetable?", color = colors.textPrimary) },
+            text = { Text("Delete \"${batch.name}\" and all its recurring periods? Habit scores and streaks remain untouched.", color = colors.textSecondary) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteBatch(batch.id)
+                    if (editingBatchId == batch.id) editingBatchId = null
+                    batchPendingDelete = null
+                }) {
+                    Text("Delete", color = colors.danger, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { batchPendingDelete = null }) {
+                    Text("Cancel", color = colors.textSecondary)
+                }
+            }
+        )
     }
 
     if (showFromDatePicker) {
@@ -819,198 +1109,495 @@ fun TimetableImportScreen(
             }
         ) { DatePicker(state = state) }
     }
+}
 
-    timePickerTarget?.let { (idx, isStart) ->
-        val cand = candidates.getOrNull(idx)
-        if (cand != null) {
-            val curStart = cand.slot.startMinutes ?: (9 * 60)
-            val curEnd = cand.slot.endMinutes ?: (10 * 60)
-            ExecutingTimePickerDialog(
-                initialMinutes = if (isStart) curStart else curEnd,
-                onDismiss = { timePickerTarget = null },
-                onConfirm = { h, m ->
-                    val mins = h * 60 + m
-                    val updatedSlot = if (isStart) {
-                        val safeEnd = maxOf(curEnd, mins + 30).coerceAtMost(1440)
-                        cand.slot.copy(
-                            startMinutes = mins,
-                            endMinutes = safeEnd,
-                            isTimeAmbiguous = false,
-                            uncertaintyReasons = emptyList(),
-                            confidence = TimetableSlotConfidence.HIGH
+@Composable
+private fun ManualPeriodCard(
+    slot: ManualTimetableDraftSlot,
+    onEdit: () -> Unit,
+    onChange: (ManualTimetableDraftSlot) -> Unit,
+    onRemove: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val colorBar = TimetableSubjectPalette.resolveArgb(slot.colorKey)?.let(::Color) ?: colors.accent
+    ExecutingCard {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onEdit() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(42.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(colorBar)
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = slot.subject.ifBlank {
+                                when (slot.slotKind) {
+                                    TimetableSlotKind.BREAK -> "Break"
+                                    TimetableSlotKind.LUNCH -> "Lunch Break"
+                                    TimetableSlotKind.CLASS -> "Tap to set subject"
+                                }
+                            },
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = if (slot.subject.isBlank() && slot.slotKind == TimetableSlotKind.CLASS) colors.textTertiary else colors.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                    } else {
-                        val safeEnd = mins.coerceAtLeast(curStart + 15).coerceAtMost(1440)
-                        cand.slot.copy(
-                            startMinutes = curStart,
-                            endMinutes = safeEnd,
-                            isTimeAmbiguous = false,
-                            uncertaintyReasons = emptyList(),
-                            confidence = TimetableSlotConfidence.HIGH
-                        )
+                        if (slot.slotKind.isBreakOrLunch) {
+                            Surface(
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                color = colorBar.copy(alpha = 0.16f)
+                            ) {
+                                Text(
+                                    text = slot.slotKind.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colorBar,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
-                    candidates = candidates.toMutableList().apply {
-                        set(idx, cand.copy(slot = updatedSlot))
-                    }
-                    timePickerTarget = null
+                    Text(
+                        text = buildString {
+                            append(formatTimeRange12Hour(slot.startMinutes, slot.endMinutes))
+                            if (!slot.slotKind.isBreakOrLunch && slot.room.isNotBlank()) append(" · ${slot.room}")
+                            if (!slot.slotKind.isBreakOrLunch && slot.instructor.isNotBlank()) append(" · ${slot.instructor}")
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = colors.textSecondary
+                    )
                 }
-            )
+                if (!slot.slotKind.isBreakOrLunch) {
+                    IconButton(
+                        onClick = { onChange(slot.copy(reminderEnabled = !slot.reminderEnabled)) },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (slot.reminderEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
+                            contentDescription = "Toggle class reminder",
+                            tint = if (slot.reminderEnabled) colors.accent else colors.textTertiary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Edit period", tint = colors.accent, modifier = Modifier.size(18.dp))
+                }
+                IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove period", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                }
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TimetableCandidateCard(
-    candidate: TimetableReviewCandidate,
-    onChange: (TimetableReviewCandidate) -> Unit,
-    onRemove: () -> Unit,
-    onPickStart: () -> Unit,
-    onPickEnd: () -> Unit
+private fun ManualPeriodEditorDialog(
+    initialSlot: ManualTimetableDraftSlot,
+    isNew: Boolean,
+    onDismiss: () -> Unit,
+    onSave: (ManualTimetableDraftSlot, Set<Int>) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val slot = candidate.slot
-    val startMin = slot.startMinutes ?: (9 * 60)
-    val endMin = slot.endMinutes ?: (10 * 60)
+    var slotKind by remember(initialSlot) { mutableStateOf(initialSlot.slotKind) }
+    var subject by remember(initialSlot) { mutableStateOf(initialSlot.subject) }
+    var room by remember(initialSlot) { mutableStateOf(initialSlot.room) }
+    var instructor by remember(initialSlot) { mutableStateOf(initialSlot.instructor) }
+    var selectedDays by remember(initialSlot) { mutableStateOf(setOf(initialSlot.dayOfWeek)) }
+    var startMin by remember(initialSlot) { mutableIntStateOf(initialSlot.startMinutes) }
+    var endMin by remember(initialSlot) { mutableIntStateOf(initialSlot.endMinutes) }
+    var colorKey by remember(initialSlot) { mutableStateOf(initialSlot.colorKey) }
+    var reminderEnabled by remember(initialSlot) { mutableStateOf(initialSlot.reminderEnabled) }
+    var reminderOffset by remember(initialSlot) { mutableIntStateOf(initialSlot.reminderOffsetMinutes) }
+    var timePickerIsStart by remember { mutableStateOf<Boolean?>(null) }
 
-    ExecutingCard(elevated = slot.needsAttention) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = { onChange(candidate.copy(isSelected = !candidate.isSelected)) },
-                    modifier = Modifier.size(40.dp)
+    val canSave = slotKind.isBreakOrLunch || subject.trim().isNotEmpty()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = {
+            Text(
+                text = if (isNew) "Add Period" else "Edit Period",
+                color = colors.textPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Slot Kind: Class / Break / Lunch
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = if (candidate.isSelected) Icons.Outlined.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
-                        contentDescription = null,
-                        tint = if (candidate.isSelected) colors.accent else colors.textSecondary
-                    )
-                }
-                OutlinedTextField(
-                    value = slot.subject,
-                    onValueChange = {
-                        onChange(
-                            candidate.copy(
-                                slot = slot.copy(
-                                    subject = it.take(120),
-                                    confidence = if (it.isNotBlank() && !slot.isTimeAmbiguous) TimetableSlotConfidence.HIGH else slot.confidence
+                    TimetableSlotKind.entries.forEach { kind ->
+                        val active = slotKind == kind
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = if (active) colors.accent else colors.surfaceRecessed,
+                            border = BorderStroke(1.dp, if (active) colors.accent else colors.border),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    slotKind = kind
+                                    if (kind == TimetableSlotKind.BREAK && subject.isBlank()) subject = "Short Break"
+                                    if (kind == TimetableSlotKind.LUNCH && subject.isBlank()) subject = "Lunch Break"
+                                    if (kind.isBreakOrLunch) reminderEnabled = false
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 7.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (kind == TimetableSlotKind.BREAK) {
+                                    Icon(Icons.Outlined.Coffee, contentDescription = null, modifier = Modifier.size(13.dp), tint = if (active) colors.onAccent else colors.textSecondary)
+                                    Spacer(Modifier.width(4.dp))
+                                } else if (kind == TimetableSlotKind.LUNCH) {
+                                    Icon(Icons.Outlined.Restaurant, contentDescription = null, modifier = Modifier.size(13.dp), tint = if (active) colors.onAccent else colors.textSecondary)
+                                    Spacer(Modifier.width(4.dp))
+                                }
+                                Text(
+                                    text = kind.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = if (active) colors.onAccent else colors.textPrimary
                                 )
-                            )
-                        )
-                    },
-                    label = { Text("Subject") },
+                            }
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = subject,
+                    onValueChange = { subject = it.take(120) },
+                    label = { Text(if (slotKind.isBreakOrLunch) "Slot Label" else "Subject *") },
                     singleLine = true,
                     colors = executingTextFieldColors(),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.fillMaxWidth()
                 )
-                IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove class", tint = colors.textSecondary)
-                }
-            }
 
-            if (slot.needsAttention && slot.uncertaintyReasons.isNotEmpty()) {
-                Text(
-                    text = "Check details: ${slot.uncertaintyReasons.joinToString(", ")}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.danger
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                DayOfWeek.entries.forEach { dow ->
-                    val active = slot.dayOfWeek == dow.value
-                    Surface(
-                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                        color = if (active) colors.accentSoft else colors.surfaceElevated,
-                        border = BorderStroke(ExecutingBorders.standard, if (active) colors.accent else colors.border),
-                        modifier = Modifier.clickable(role = Role.RadioButton) {
-                            onChange(candidate.copy(slot = slot.copy(dayOfWeek = dow.value)))
-                        }
-                    ) {
-                        Text(
-                            text = dow.name.take(3),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = if (active) colors.textPrimary else colors.textSecondary,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                if (!slotKind.isBreakOrLunch) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = room,
+                            onValueChange = { room = it.take(40) },
+                            label = { Text("Classroom (opt.)") },
+                            singleLine = true,
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = instructor,
+                            onValueChange = { instructor = it.take(60) },
+                            label = { Text("Teacher (opt.)") },
+                            singleLine = true,
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onPickStart,
-                    modifier = Modifier.weight(1f).height(42.dp),
-                    shape = RoundedCornerShape(ExecutingRadii.pill)
-                ) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.accent)
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text(formatTime12Hour(startMin), color = colors.textPrimary)
-                }
-                OutlinedButton(
-                    onClick = onPickEnd,
-                    modifier = Modifier.weight(1f).height(42.dp),
-                    shape = RoundedCornerShape(ExecutingRadii.pill)
-                ) {
-                    Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.accent)
-                    Spacer(modifier = Modifier.size(4.dp))
-                    Text(formatTime12Hour(endMin), color = colors.textPrimary)
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = slot.room,
-                    onValueChange = { onChange(candidate.copy(slot = slot.copy(room = it.take(40)))) },
-                    label = { Text("Room") },
-                    singleLine = true,
-                    colors = executingTextFieldColors(),
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedTextField(
-                    value = slot.instructor,
-                    onValueChange = { onChange(candidate.copy(slot = slot.copy(instructor = it.take(60)))) },
-                    label = { Text("Instructor") },
-                    singleLine = true,
-                    colors = executingTextFieldColors(),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+                // Weekday selection
                 Text(
-                    text = if (candidate.reminderEnabled) {
-                        "Notify ${candidate.reminderOffsetMinutes}m before class"
-                    } else {
-                        "Class notification off"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
+                    text = if (isNew) "Repeat on Days" else "Weekday",
+                    style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary
                 )
-                Switch(
-                    checked = candidate.reminderEnabled,
-                    onCheckedChange = { onChange(candidate.copy(reminderEnabled = it)) }
-                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DayOfWeek.entries.forEach { dow ->
+                        val active = dow.value in selectedDays
+                        Surface(
+                            shape = RoundedCornerShape(ExecutingRadii.pill),
+                            color = if (active) colors.accentSoft else colors.surfaceRecessed,
+                            border = BorderStroke(1.dp, if (active) colors.accent else colors.border),
+                            modifier = Modifier.clickable {
+                                selectedDays = if (isNew) {
+                                    if (active && selectedDays.size > 1) selectedDays - dow.value else selectedDays + dow.value
+                                } else {
+                                    setOf(dow.value)
+                                }
+                            }
+                        ) {
+                            Text(
+                                text = dow.name.take(3),
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Time pickers
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { timePickerIsStart = true },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                    ) {
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.accent)
+                        Spacer(Modifier.width(4.dp))
+                        Text(formatTime12Hour(startMin), color = colors.textPrimary)
+                    }
+                    OutlinedButton(
+                        onClick = { timePickerIsStart = false },
+                        modifier = Modifier.weight(1f).height(42.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                    ) {
+                        Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.accent)
+                        Spacer(Modifier.width(4.dp))
+                        Text(formatTime12Hour(endMin), color = colors.textPrimary)
+                    }
+                }
+
+                // Subject color picker
+                Text("Color", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TimetableSubjectPalette.options.forEach { opt ->
+                        val selected = colorKey == opt.key
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Color(opt.argbLong))
+                                .border(
+                                    width = if (selected) 2.5.dp else 0.dp,
+                                    color = if (selected) colors.textPrimary else Color.Transparent,
+                                    shape = CircleShape
+                                )
+                                .clickable { colorKey = opt.key },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (selected) {
+                                Icon(Icons.Outlined.Check, contentDescription = opt.label, tint = Color.White, modifier = Modifier.size(15.dp))
+                            }
+                        }
+                    }
+                }
+
+                if (!slotKind.isBreakOrLunch) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (reminderEnabled) "Remind ${reminderOffset}m before" else "Class reminder",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary
+                        )
+                        Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
+                    }
+                    if (reminderEnabled) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(5, 10, 15, 30).forEach { mins ->
+                                val active = reminderOffset == mins
+                                Surface(
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    color = if (active) colors.accentSoft else colors.surfaceRecessed,
+                                    border = BorderStroke(1.dp, if (active) colors.accent else colors.border),
+                                    modifier = Modifier.clickable { reminderOffset = mins }
+                                ) {
+                                    Text(
+                                        text = "${mins}m",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textPrimary,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = canSave,
+                onClick = {
+                    val safeDay = selectedDays.firstOrNull() ?: initialSlot.dayOfWeek
+                    onSave(
+                        initialSlot.copy(
+                            slotKind = slotKind,
+                            subject = subject.trim().ifBlank { slotKind.label },
+                            room = room.trim(),
+                            instructor = instructor.trim(),
+                            dayOfWeek = safeDay,
+                            startMinutes = startMin,
+                            endMinutes = endMin,
+                            colorKey = colorKey,
+                            reminderEnabled = reminderEnabled,
+                            reminderOffsetMinutes = reminderOffset
+                        ),
+                        selectedDays
+                    )
+                }
+            ) {
+                Text("Save", color = if (canSave) colors.accent else colors.textTertiary, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = colors.textSecondary)
             }
         }
+    )
+
+    timePickerIsStart?.let { isStart ->
+        ExecutingTimePickerDialog(
+            initialMinutes = if (isStart) startMin else endMin,
+            title = if (isStart) "Start Time" else "End Time",
+            taskTitle = subject.ifBlank { slotKind.label },
+            onDismiss = { timePickerIsStart = null },
+            onConfirm = { h, m ->
+                val mins = h * 60 + m
+                if (isStart) {
+                    startMin = mins.coerceIn(0, 1430)
+                    if (endMin <= startMin + 5) {
+                        endMin = (startMin + 60).coerceAtMost(1440)
+                    }
+                } else {
+                    endMin = mins.coerceIn(startMin + 5, 1440)
+                }
+                timePickerIsStart = null
+            }
+        )
     }
+}
+
+@Composable
+private fun TimetableWeeklyOccurrenceDialog(
+    occurrence: ResolvedTimetableOccurrence,
+    onDismiss: () -> Unit,
+    onSkipDate: () -> Unit,
+    onSaveSingle: (subject: String, room: String, instructor: String, startMin: Int, endMin: Int) -> Unit,
+    onSaveFuture: (subject: String, room: String, instructor: String, startMin: Int, endMin: Int, reminderEnabled: Boolean, reminderOffset: Int) -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    var subject by remember(occurrence) { mutableStateOf(occurrence.subject) }
+    var room by remember(occurrence) { mutableStateOf(occurrence.room) }
+    var instructor by remember(occurrence) { mutableStateOf(occurrence.instructor) }
+    var startMin by remember(occurrence) { mutableIntStateOf(occurrence.startMinutes) }
+    var endMin by remember(occurrence) { mutableIntStateOf(occurrence.endMinutes) }
+    var applyFuture by remember { mutableStateOf(false) }
+    var reminderEnabled by remember(occurrence) { mutableStateOf(occurrence.reminderEnabled) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = { Text("Edit Period (${occurrence.dateIso})", color = colors.textPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = subject,
+                    onValueChange = { subject = it.take(120) },
+                    label = { Text("Subject / Label") },
+                    singleLine = true,
+                    colors = executingTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (!occurrence.slotKind.isBreakOrLunch) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = room,
+                            onValueChange = { room = it.take(40) },
+                            label = { Text("Classroom") },
+                            singleLine = true,
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = instructor,
+                            onValueChange = { instructor = it.take(60) },
+                            label = { Text("Teacher") },
+                            singleLine = true,
+                            colors = executingTextFieldColors(),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { startMin = (startMin - 15).coerceAtLeast(0) }) {
+                        Text("-15m (${formatTime12Hour(startMin)})", color = colors.accent)
+                    }
+                    TextButton(onClick = { endMin = (endMin + 15).coerceAtMost(1440) }) {
+                        Text("+15m (${formatTime12Hour(endMin)})", color = colors.accent)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (!applyFuture) colors.accentSoft else colors.surfaceElevated,
+                        border = BorderStroke(1.dp, if (!applyFuture) colors.accent else colors.border),
+                        modifier = Modifier.clickable { applyFuture = false }
+                    ) {
+                        Text("This Date Only", style = MaterialTheme.typography.labelSmall, color = colors.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (applyFuture) colors.accentSoft else colors.surfaceElevated,
+                        border = BorderStroke(1.dp, if (applyFuture) colors.accent else colors.border),
+                        modifier = Modifier.clickable { applyFuture = true }
+                    ) {
+                        Text("This & Future", style = MaterialTheme.typography.labelSmall, color = colors.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                    }
+                }
+                if (applyFuture && !occurrence.slotKind.isBreakOrLunch) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Class Reminder", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                        Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
+                    }
+                }
+                TextButton(onClick = onSkipDate) {
+                    Text("Skip ${occurrence.dateIso}", color = colors.danger)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = subject.isNotBlank(),
+                onClick = {
+                    if (applyFuture) {
+                        onSaveFuture(subject, room, instructor, startMin, endMin, reminderEnabled, occurrence.reminderOffsetMinutes)
+                    } else {
+                        onSaveSingle(subject, room, instructor, startMin, endMin)
+                    }
+                }
+            ) {
+                Text("Save", color = colors.accent, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = colors.textSecondary)
+            }
+        }
+    )
 }

@@ -1,7 +1,6 @@
 package `in`.evorez.executing
 
 import android.content.Context
-import android.graphics.Bitmap
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -28,11 +27,13 @@ import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.FixedExecutingClock
-import `in`.evorez.executing.domain.engine.OcrTextBlock
+import `in`.evorez.executing.domain.engine.ManualTimetableDraftSlot
 import `in`.evorez.executing.domain.engine.StreakCalculator
-import `in`.evorez.executing.domain.engine.TimetableBoundingBox
+import `in`.evorez.executing.domain.engine.TimetableManualEditorEngine
 import `in`.evorez.executing.domain.engine.TimetableParsingEngine
 import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
+import `in`.evorez.executing.domain.engine.TimetableSlotKind
+import `in`.evorez.executing.domain.engine.TimetableSubjectPalette
 import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.model.ExecutionScoreWeights
 import `in`.evorez.executing.domain.model.HabitDayState
@@ -42,10 +43,6 @@ import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.domain.model.TimetableInputSource
 import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
 import `in`.evorez.executing.platform.security.SelectiveMasterKeyProvider
-import `in`.evorez.executing.platform.timetable.OcrRecognitionResult
-import `in`.evorez.executing.platform.timetable.OfflineOcrFallbackProvider
-import `in`.evorez.executing.platform.timetable.TimetableCropSpec
-import `in`.evorez.executing.platform.timetable.TimetableImageProcessor
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Before
@@ -135,37 +132,73 @@ class P1b1005TimetableAndSecurityTest {
     }
 
     @Test
-    fun `parseSpatialBlocks handles Days-as-columns and Times-as-rows grid`() {
-        val blocks = listOf(
-            OcrTextBlock("Monday", TimetableBoundingBox(200f, 50f, 300f, 80f)),
-            OcrTextBlock("Tuesday", TimetableBoundingBox(400f, 50f, 500f, 80f)),
-            OcrTextBlock("9:00-10:00", TimetableBoundingBox(20f, 150f, 120f, 180f)),
-            OcrTextBlock("10:00-11:00", TimetableBoundingBox(20f, 250f, 120f, 280f)),
-            OcrTextBlock("Math 101 Room A2", TimetableBoundingBox(205f, 152f, 310f, 185f)),
-            OcrTextBlock("Lunch Break", TimetableBoundingBox(205f, 252f, 310f, 285f)),
-            OcrTextBlock("Chemistry Lab", TimetableBoundingBox(405f, 252f, 510f, 285f))
+    fun `manual timetable editor supports break lunch slots, subject colors, day duplication, and batch update`() = runTest {
+        val mondayClass = ManualTimetableDraftSlot(
+            subject = "Algorithms",
+            instructor = "Prof. Rao",
+            room = "C-201",
+            dayOfWeek = DayOfWeek.MONDAY.value,
+            startMinutes = 9 * 60,
+            endMinutes = 10 * 60,
+            slotKind = TimetableSlotKind.CLASS,
+            colorKey = TimetableSubjectPalette.COBALT.key,
+            reminderEnabled = true,
+            reminderOffsetMinutes = 10
         )
-        val res = TimetableParsingEngine.parseSpatialBlocks(blocks)
-        assertThat(res.slots).hasSize(2)
-        assertThat(res.excludedSlots).hasSize(1)
-        assertThat(res.slots.any { it.dayOfWeek == DayOfWeek.MONDAY.value && it.subject.contains("Math 101") }).isTrue()
-        assertThat(res.slots.any { it.dayOfWeek == DayOfWeek.TUESDAY.value && it.subject.contains("Chemistry") }).isTrue()
-    }
+        val mondayLunch = ManualTimetableDraftSlot(
+            subject = "Lunch Break",
+            dayOfWeek = DayOfWeek.MONDAY.value,
+            startMinutes = 13 * 60,
+            endMinutes = 13 * 60 + 45,
+            slotKind = TimetableSlotKind.LUNCH,
+            colorKey = TimetableSubjectPalette.EMERALD.key,
+            reminderEnabled = true
+        )
 
-    @Test
-    fun `parseSpatialBlocks handles Times-as-columns and Days-as-rows grid`() {
-        val blocks = listOf(
-            OcrTextBlock("09:00-10:00", TimetableBoundingBox(200f, 40f, 320f, 70f)),
-            OcrTextBlock("10:00-11:00", TimetableBoundingBox(400f, 40f, 520f, 70f)),
-            OcrTextBlock("Mon", TimetableBoundingBox(20f, 140f, 100f, 170f)),
-            OcrTextBlock("Tue", TimetableBoundingBox(20f, 240f, 100f, 270f)),
-            OcrTextBlock("Linear Algebra", TimetableBoundingBox(205f, 142f, 325f, 175f)),
-            OcrTextBlock("Compiler Design", TimetableBoundingBox(405f, 242f, 525f, 275f))
+        val copied = TimetableManualEditorEngine.copyMondayToSelectedDays(
+            slots = listOf(mondayClass, mondayLunch),
+            targetDays = setOf(DayOfWeek.WEDNESDAY.value, DayOfWeek.FRIDAY.value)
         )
-        val res = TimetableParsingEngine.parseSpatialBlocks(blocks)
-        assertThat(res.slots).hasSize(2)
-        assertThat(res.slots.any { it.dayOfWeek == DayOfWeek.MONDAY.value && it.startMinutes == 9 * 60 }).isTrue()
-        assertThat(res.slots.any { it.dayOfWeek == DayOfWeek.TUESDAY.value && it.startMinutes == 10 * 60 }).isTrue()
+        assertThat(copied.map { it.dayOfWeek }).containsExactly(
+            DayOfWeek.MONDAY.value,
+            DayOfWeek.MONDAY.value,
+            DayOfWeek.WEDNESDAY.value,
+            DayOfWeek.WEDNESDAY.value,
+            DayOfWeek.FRIDAY.value,
+            DayOfWeek.FRIDAY.value
+        )
+
+        val entities = copied.map { it.toEntity(effectiveFromDateIso = "2026-12-01") }
+        val fridayLunchEntity = entities.last()
+        assertThat(fridayLunchEntity.reminderEnabled).isFalse()
+        assertThat(TimetableSlotKind.parseCategory(fridayLunchEntity.category)).isEqualTo(
+            TimetableSlotKind.LUNCH to TimetableSubjectPalette.EMERALD.key
+        )
+
+        val saved = repo.importTimetableBatch(
+            batch = TimetableBatchEntity(name = "Semester 4", sourceType = TimetableInputSource.MANUAL, startDateIso = "2026-12-01"),
+            entries = entities
+        )
+        val updated = repo.replaceTimetableBatch(
+            batchId = saved.batchId,
+            name = "Semester 4 (Updated)",
+            startDateIso = "2026-12-01",
+            endDateIso = "2027-04-30",
+            entries = listOf(
+                mondayClass.copy(dayOfWeek = DayOfWeek.FRIDAY.value, subject = "Distributed Systems")
+                    .toEntity(effectiveFromDateIso = "2026-12-01", effectiveUntilDateIso = "2027-04-30")
+            )
+        )
+        assertThat(updated.batchId).isEqualTo(saved.batchId)
+        val occurrences = TimetableScheduleResolver.occurrencesForDate(
+            date = LocalDate.of(2026, 12, 11),
+            batches = db.timetableDao().getAllBatches(),
+            entries = db.timetableDao().getAllEntries(),
+            overrides = db.timetableDao().getAllOverrides()
+        )
+        assertThat(occurrences).hasSize(1)
+        assertThat(occurrences.single().subject).isEqualTo("Distributed Systems")
+        assertThat(occurrences.single().colorKey).isEqualTo(TimetableSubjectPalette.COBALT.key)
     }
 
     // --- 2. TimetableScheduleResolver & Edit/Skip/Conflict Semantics ---
@@ -427,11 +460,7 @@ class P1b1005TimetableAndSecurityTest {
         assertThat(validEnc.getOrThrow().preview.timetableBatchCount).isEqualTo(1)
         assertThat(validEnc.getOrThrow().preview.timetableEntryCount).isEqualTo(1)
 
-        val tmpFile = File(File(context.cacheDir, "timetable_tmp").apply { mkdirs() }, "leftover.jpg").apply { writeText("x") }
-        assertThat(tmpFile.exists()).isTrue()
-
         BackupManager.clearAllUserData(db, prefs, context)
-        assertThat(tmpFile.exists()).isFalse()
         assertThat(db.inboxDao().getAllItems()).isEmpty()
         assertThat(db.timetableDao().getAllBatches()).isEmpty()
 
@@ -439,26 +468,5 @@ class P1b1005TimetableAndSecurityTest {
         assertThat(restoreRes.isSuccess).isTrue()
         assertThat(db.inboxDao().getAllItems().single().content).contains("Read research paper")
         assertThat(db.timetableDao().getAllEntries().single().subject).isEqualTo("Networks")
-    }
-
-    // --- 5. Honest OCR Bridge & Image Processor ---
-
-    @Test
-    fun `OfflineOcrFallbackProvider returns honest unavailable code without fabricating classes`() = runTest {
-        val bmp = Bitmap.createBitmap(32, 32, Bitmap.Config.ARGB_8888)
-        val res = OfflineOcrFallbackProvider.recognize(bmp)
-        assertThat(res).isInstanceOf(OcrRecognitionResult.Unavailable::class.java)
-        val unavailable = res as OcrRecognitionResult.Unavailable
-        assertThat(unavailable.reasonCode).isEqualTo(OfflineOcrFallbackProvider.CODE_NOT_BUNDLED)
-    }
-
-    @Test
-    fun `TimetableImageProcessor computes bounded sampleSize and normalizes crop`() {
-        assertThat(TimetableImageProcessor.computeInSampleSize(4096, 2048, 2048)).isEqualTo(2)
-        assertThat(TimetableImageProcessor.computeInSampleSize(1024, 768, 2048)).isEqualTo(1)
-        val normalized = TimetableCropSpec(leftFrac = -0.2f, topFrac = 0.9f, rightFrac = 0.92f, bottomFrac = 0.95f, rotationDegrees = 450).normalized()
-        assertThat(normalized.leftFrac).isEqualTo(0f)
-        assertThat(normalized.rotationDegrees).isEqualTo(90)
-        assertThat(normalized.bottomFrac).isGreaterThan(normalized.topFrac)
     }
 }

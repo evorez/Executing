@@ -4,5 +4,4 @@
     <cache-path name="exports" path="exports/" />
     <cache-path name="diary_exports" path="diary_exports/" />
     <cache-path name="backups" path="backups/" />
-    <cache-path name="timetable_tmp" path="timetable_tmp/" />
 </paths>

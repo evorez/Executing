@@ -20,10 +20,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -304,6 +302,11 @@ fun ExecutingTimePickerDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        ConfigureEdgeToEdgeDialogWindow(
+            lightStatusBars = !palette.isDark,
+            lightNavigationBars = !palette.isDark
+        )
+        val safeInsets = rememberSafeAreaInsets()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -338,8 +341,12 @@ fun ExecutingTimePickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .padding(
+                        top = safeInsets.top,
+                        bottom = safeInsets.bottom,
+                        start = safeInsets.start,
+                        end = safeInsets.end
+                    )
                     .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 14.dp),

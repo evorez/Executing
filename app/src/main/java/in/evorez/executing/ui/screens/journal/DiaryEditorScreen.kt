@@ -22,14 +22,17 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -591,11 +594,14 @@ fun DiaryEditorScreen(
     val isDarkPaper = appearance.effectiveIsDarkPaper()
     val secondaryInk = if (isDarkPaper) Color(0xFFB4BAC6) else Color(0xFF5D626D)
 
+    val safeInsets = rememberSafeAreaInsets()
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             topBar = {
                 if (!isDistractionFree) {
                     TopAppBar(
+                        windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
                         title = {
                             Column(modifier = Modifier.clickable { showEntryDrawer = true }) {
                                 Text(
@@ -976,8 +982,10 @@ fun DiaryEditorScreen(
                                         .fillMaxSize()
                                         .verticalScroll(scrollState)
                                         .padding(
-                                            horizontal = appearance.horizontalMarginDp.dp,
-                                            vertical = 16.dp
+                                            start = appearance.horizontalMarginDp.dp + safeInsets.start,
+                                            end = appearance.horizontalMarginDp.dp + safeInsets.end,
+                                            top = if (isDistractionFree) safeInsets.top + 16.dp else 16.dp,
+                                            bottom = if (isDistractionFree) safeInsets.effectiveBottomWithIme + 16.dp else 16.dp
                                         ),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -1408,7 +1416,7 @@ fun DiaryEditorScreen(
                                     shape = RoundedCornerShape(20.dp),
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .padding(12.dp)
+                                        .padding(top = safeInsets.top + 8.dp, end = safeInsets.end + 12.dp)
                                 ) {
                                     IconButton(onClick = { isDistractionFree = false }) {
                                         Icon(Icons.Rounded.FullscreenExit, contentDescription = "Exit Distraction-Free")
@@ -1427,6 +1435,8 @@ fun DiaryEditorScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .imePadding()
+                                        .padding(bottom = safeInsets.bottom)
                                         .horizontalScroll(rememberScrollState())
                                         .padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,

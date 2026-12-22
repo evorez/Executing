@@ -2592,6 +2592,55 @@ class ExecutingRepository(
         }
     }
 
+    suspend fun replaceTimetableBatch(
+        batchId: Long,
+        name: String,
+        startDateIso: String,
+        endDateIso: String?,
+        entries: List<TimetableEntryEntity>
+    ): TimetableImportOutcome {
+        return db.withTransaction {
+            val rawExisting = timetableDao.getBatch(batchId) ?: return@withTransaction TimetableImportOutcome(0L, emptyList())
+            val existing = fieldProtector.unprotectTimetableBatch(rawExisting)
+            val now = System.currentTimeMillis()
+            val updatedBatch = existing.copy(
+                name = name.trim().ifBlank { existing.name },
+                sourceType = TimetableInputSource.MANUAL,
+                startDateIso = startDateIso,
+                endDateIso = endDateIso,
+                updatedAtMillis = now
+            )
+            timetableDao.updateBatch(
+                if (fieldProtector.isEncryptionEnabled) {
+                    fieldProtector.protectTimetableBatch(updatedBatch, existingRaw = rawExisting)
+                } else {
+                    updatedBatch
+                }
+            )
+            val oldEntries = timetableDao.getEntriesForBatch(batchId)
+            oldEntries.forEach { timetableDao.deleteEntry(it.id) }
+            val entryIds = entries.mapNotNull { entry ->
+                if (entry.subject.isBlank() || entry.endMinutes <= entry.startMinutes) return@mapNotNull null
+                val scoped = entry.copy(
+                    id = 0L,
+                    batchId = batchId,
+                    effectiveFromDateIso = entry.effectiveFromDateIso.ifBlank { startDateIso },
+                    effectiveUntilDateIso = entry.effectiveUntilDateIso ?: endDateIso,
+                    createdAtMillis = now,
+                    updatedAtMillis = now
+                )
+                if (fieldProtector.isEncryptionEnabled) {
+                    val eid = timetableDao.insertEntry(scoped.copy(subject = "", room = "", instructor = "", notes = ""))
+                    timetableDao.updateEntry(fieldProtector.protectTimetableEntry(scoped.copy(id = eid)))
+                    eid
+                } else {
+                    timetableDao.insertEntry(scoped)
+                }
+            }
+            TimetableImportOutcome(batchId = batchId, entryIds = entryIds)
+        }
+    }
+
     suspend fun setTimetableBatchPaused(batchId: Long, paused: Boolean) {
         val existing = timetableDao.getBatch(batchId) ?: return
         timetableDao.updateBatch(existing.copy(isPaused = paused, updatedAtMillis = System.currentTimeMillis()))

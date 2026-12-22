@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -170,9 +172,12 @@ fun LibraryHomeScreen(
 
     val hasAnyFilterActive = searchQuery.isNotBlank() || selectedCategory != null || favouritesOnly || completedOnly
 
+    val safeInsets = rememberSafeAreaInsets()
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
                 title = { Text("EXECUTING Library", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -226,8 +231,9 @@ fun LibraryHomeScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(bottom = 32.dp),
+                .padding(innerPadding)
+                .padding(start = safeInsets.start, end = safeInsets.end),
+            contentPadding = PaddingValues(bottom = safeInsets.bottom + 32.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             // Optional Search Bar

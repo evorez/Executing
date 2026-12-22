@@ -3769,6 +3769,41 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun updateTimetableBatch(
+        batchId: Long,
+        batchName: String,
+        entries: List<TimetableEntryEntity>,
+        effectiveFromDateIso: String = clock.today().toString(),
+        effectiveUntilDateIso: String? = null
+    ) {
+        if (entries.isEmpty()) {
+            _messages.tryEmit("Add at least one period before saving")
+            return
+        }
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val now = System.currentTimeMillis()
+                val normalizedEntries = entries.map {
+                    it.copy(
+                        effectiveFromDateIso = effectiveFromDateIso,
+                        effectiveUntilDateIso = effectiveUntilDateIso,
+                        createdAtMillis = now,
+                        updatedAtMillis = now
+                    )
+                }
+                val outcome = repo.replaceTimetableBatch(
+                    batchId = batchId,
+                    name = batchName.trim().ifBlank { "Semester Timetable" },
+                    startDateIso = effectiveFromDateIso,
+                    endDateIso = effectiveUntilDateIso,
+                    entries = normalizedEntries
+                )
+                enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.PLANNER), rescheduleReminders = true, forceFullReminderReschedule = true))
+                _messages.tryEmit("Updated timetable (${outcome.entryIds.size} periods)")
+            }
+        }
+    }
+
     fun setTimetableBatchPaused(batchId: Long, paused: Boolean) {
         viewModelScope.launch {
             mutationMutex.withLock {

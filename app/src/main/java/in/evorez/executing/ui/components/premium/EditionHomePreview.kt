@@ -87,6 +87,7 @@ import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.ui.components.ConfigureEdgeToEdgeDialogWindow
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
@@ -1699,11 +1700,17 @@ fun FullScreenEditionPreview(
             decorFitsSystemWindows = false
         )
     ) {
-        // Dynamically adapt status & navigation bar icon contrast inside the preview dialog,
-        // automatically restoring the underlying screen's bar appearance on dismiss.
-        ExecutingSystemBarsEffect(
+        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        ConfigureEdgeToEdgeDialogWindow(
             lightStatusBars = !previewIsDark,
             lightNavigationBars = !previewIsDark
+        )
+        // Dynamically adapt status & navigation bar icon contrast inside the preview dialog window,
+        // automatically restoring its bar appearance on dismiss.
+        ExecutingSystemBarsEffect(
+            lightStatusBars = !previewIsDark,
+            lightNavigationBars = !previewIsDark,
+            targetWindow = dialogWindow
         )
         val safeInsets = rememberSafeAreaInsets()
 

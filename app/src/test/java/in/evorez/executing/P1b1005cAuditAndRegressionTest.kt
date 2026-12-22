@@ -1,8 +1,6 @@
 package `in`.evorez.executing
 
 import android.content.Context
-import android.graphics.Bitmap
-import android.net.Uri
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -22,10 +20,6 @@ import `in`.evorez.executing.domain.model.InboxItemKind
 import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
 import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
-import `in`.evorez.executing.platform.timetable.DecodedImageOutcome
-import `in`.evorez.executing.platform.timetable.OcrRecognitionResult
-import `in`.evorez.executing.platform.timetable.OfflineOcrFallbackProvider
-import `in`.evorez.executing.platform.timetable.TimetableImageProcessor
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.encodeToString
@@ -35,7 +29,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.security.MessageDigest
 
@@ -71,46 +64,64 @@ class P1b1005cAuditAndRegressionTest {
     }
 
     @Test
-    fun `pre-OCR architecture has zero Tesseract dependency, JitPack repo, or traineddata assets`() {
+    fun `manual-only timetable architecture has zero Tesseract, OCR bridge, camera, or gallery image scanning`() {
         val root = resolveRepoRoot()
         assertThat(File(root, "app/src/main/assets/tessdata").exists()).isFalse()
+        assertThat(File(root, "app/src/main/java/in/evorez/executing/platform/timetable").exists()).isFalse()
         assertThat(File(root, "app/build.gradle.kts").readText()).doesNotContain("tesseract4android")
         assertThat(File(root, "gradle/libs.versions.toml").readText()).doesNotContain("tesseract4android")
-        assertThat(File(root, "settings.gradle.kts").readText()).doesNotContain("jitpack.io")
+        assertThat(settingsFile(root).readText()).doesNotContain("jitpack.io")
         assertThat(File(root, "app/proguard-rules.pro").readText()).doesNotContain("com.googlecode.tesseract")
-        assertThat(
-            File(root, "app/src/main/java/in/evorez/executing/ui/screens/timetable/TimetableImportScreen.kt").readText()
-        ).contains("OfflineOcrFallbackProvider")
+
+        val timetableScreen = File(
+            root,
+            "app/src/main/java/in/evorez/executing/ui/screens/timetable/TimetableImportScreen.kt"
+        ).readText()
+        assertThat(timetableScreen).doesNotContain("OfflineOcrFallbackProvider")
+        assertThat(timetableScreen).doesNotContain("TimetableImageProcessor")
+        assertThat(timetableScreen).doesNotContain("PickVisualMedia")
+        assertThat(timetableScreen).doesNotContain("TakePicture")
+        assertThat(timetableScreen).contains("ManualTimetableDraftSlot")
+        assertThat(timetableScreen).contains("TimetableSlotKind")
+    }
+
+    private fun settingsFile(root: File): File = File(root, "settings.gradle.kts")
+
+    @Test
+    fun `system bar and edge-to-edge dialog contracts use ConfigureEdgeToEdgeDialogWindow and safe area insets`() {
+        val root = resolveRepoRoot()
+        val mainActivity = File(root, "app/src/main/java/in/evorez/executing/MainActivity.kt").readText()
+        val components = File(root, "app/src/main/java/in/evorez/executing/ui/components/ExecutingComponents.kt").readText()
+        val timePicker = File(root, "app/src/main/java/in/evorez/executing/ui/components/ExecutingTimePickerDialog.kt").readText()
+        val editionPreview = File(root, "app/src/main/java/in/evorez/executing/ui/components/premium/EditionHomePreview.kt").readText()
+
+        assertThat(mainActivity).contains("LAYOUT_IN_DISPLAY_CUTOUT_MODE")
+        assertThat(components).contains("fun ConfigureEdgeToEdgeDialogWindow")
+        assertThat(components).contains("DialogWindowProvider")
+        assertThat(timePicker).contains("ConfigureEdgeToEdgeDialogWindow(")
+        assertThat(timePicker).doesNotContain(".statusBarsPadding()")
+        assertThat(editionPreview).contains("ConfigureEdgeToEdgeDialogWindow(")
     }
 
     @Test
-    fun `OfflineOcrFallbackProvider degrades honestly without fabricating timetable classes`() = runTest {
-        assertThat(OfflineOcrFallbackProvider.isAvailable).isFalse()
-        val bmp = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888)
-        val result = OfflineOcrFallbackProvider.recognize(bmp)
-        assertThat(result).isEqualTo(
-            OcrRecognitionResult.Unavailable(
-                reasonCode = OfflineOcrFallbackProvider.CODE_NOT_BUNDLED,
-                message = "Offline image OCR is not bundled in this APK to stay 100% tracker-free and compact. View your cropped timetable above while pasting schedule text or adding classes in Review."
-            )
-        )
-    }
+    fun `premium screen restores compact pricing-first layout with minimal gold and collapsible sections`() {
+        val root = resolveRepoRoot()
+        val premium = File(
+            root,
+            "app/src/main/java/in/evorez/executing/ui/screens/rewards/PremiumPlansScreen.kt"
+        ).readText()
 
-    @Test
-    fun `camera temporary image file decodes bounded bitmap and cleans up cleanly`() {
-        val tmpFile = File.createTempFile("timetable_ref_", ".png", context.cacheDir)
-        val src = Bitmap.createBitmap(320, 200, Bitmap.Config.ARGB_8888)
-        ByteArrayOutputStream().use { bos ->
-            src.compress(Bitmap.CompressFormat.PNG, 100, bos)
-            tmpFile.writeBytes(bos.toByteArray())
-        }
-        assertThat(tmpFile.exists()).isTrue()
-
-        val outcome = TimetableImageProcessor.decodeBoundedBitmap(context, Uri.fromFile(tmpFile))
-        assertThat(outcome).isInstanceOf(DecodedImageOutcome.Success::class.java)
-
-        TimetableImageProcessor.deleteTempFile(tmpFile)
-        assertThat(tmpFile.exists()).isFalse()
+        assertThat(premium).contains("Choose your Executing plan")
+        assertThat(premium).contains("Continue Free")
+        assertThat(premium).contains("R.drawable.executing_logo")
+        assertThat(premium).contains("EditionPreviewCarousel(")
+        assertThat(premium).contains("FullScreenEditionPreview(")
+        assertThat(premium).contains("ExecutingSystemBarsEffect(")
+        assertThat(premium).doesNotContain("PremiumHeroCenterpiece")
+        assertThat(premium).doesNotContain("LaunchOfferBanner")
+        assertThat(premium).doesNotContain("PremiumTrialSlot")
+        assertThat(premium).doesNotContain(".statusBarsPadding()")
+        assertThat(premium).doesNotContain(".navigationBarsPadding()")
     }
 
     @Test

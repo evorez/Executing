@@ -1764,9 +1764,6 @@ object BackupManager {
             File(context.cacheDir, "backups").takeIf { it.exists() }?.deleteRecursively()
         }
         runCatching {
-            File(context.cacheDir, "timetable_tmp").takeIf { it.exists() }?.deleteRecursively()
-        }
-        runCatching {
             context.cacheDir.listFiles()?.filter { it.isFile && it.name.endsWith(".tmp") }
                 ?.forEach { it.delete() }
         }

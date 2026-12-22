@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -123,9 +125,12 @@ fun DiaryCalendarScreen(
     }
     var selectedDateIso by remember { mutableStateOf(todayIso) }
 
+    val safeInsets = rememberSafeAreaInsets()
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
                 title = { Text("Journal Calendar") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -443,9 +448,12 @@ fun DiarySearchScreen(
         }.sortedByDescending { it.dateIso }
     }
 
+    val safeInsets = rememberSafeAreaInsets()
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
                 title = { Text("Search Diary") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -458,8 +466,9 @@ fun DiarySearchScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+                .padding(innerPadding)
+                .padding(start = safeInsets.start, end = safeInsets.end),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = safeInsets.effectiveBottomWithIme + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -633,9 +642,12 @@ fun DiaryTemplatesScreen(
     var previewTemplate by remember { mutableStateOf<Triple<String, String, JournalStyle>?>(null) }
     val defaultNotebookId = notebooks.firstOrNull { !it.isTrashed }?.id ?: 1L
 
+    val safeInsets = rememberSafeAreaInsets()
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
                 title = { Text("Diary Templates (${DiaryTemplateCatalog.BUILT_IN_TEMPLATES.size + customTemplates.size})") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -655,8 +667,9 @@ fun DiaryTemplatesScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+                .padding(innerPadding)
+                .padding(start = safeInsets.start, end = safeInsets.end),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = safeInsets.bottom + 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (customTemplates.isNotEmpty()) {
