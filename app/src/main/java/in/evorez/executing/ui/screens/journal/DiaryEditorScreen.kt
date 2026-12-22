@@ -710,10 +710,10 @@ fun DiaryEditorScreen(
                         }
                         val clampedPage = currentPageIndex.coerceIn(0, pages.lastIndex.coerceAtLeast(0))
 
-                        val readerTheme = remember(appearance.paperColorHex, appearance.inkColorHex) {
+                        val readerTheme = remember(appearance.paperMaterial, appearance.customPaperHex, appearance.inkColorHex) {
                             BookReaderThemeResolver.fromCustom(
                                 CustomReaderTheme(
-                                    paperBgHex = appearance.paperColorHex,
+                                    paperBgHex = appearance.effectivePaperHex(),
                                     textHex = appearance.inkColorHex,
                                     headingHex = appearance.inkColorHex
                                 )
