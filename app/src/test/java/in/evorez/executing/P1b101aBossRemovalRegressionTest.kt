@@ -267,14 +267,15 @@ class P1b101aBossRemovalRegressionTest {
         )
         assertThat(challenges).hasSize(1)
         assertThat(challenges!!.first().missedDateIso).isEqualTo(missDate)
+        val logsWithMiss = logs.filterNot { it.dateIso == missDate }
         val freezeEval = StreakFreezeEngine.reconcile(
             habits = habits,
-            logs = logs,
+            logs = logsWithMiss,
             tasks = emptyList(),
-            existingProtectedIsos = setOf(missDate),
+            existingProtectedIsos = emptySet(),
             existingHistory = emptyList(),
             currentTokens = 2,
-            earnedMilestones = 1,
+            earnedMilestones = 4,
             freezeEnabled = true,
             autoFreezeEnabled = true,
             maxTokens = 3,
@@ -285,6 +286,7 @@ class P1b101aBossRemovalRegressionTest {
             nowMillis = fixedClock.nowMillis()
         )
         assertThat(freezeEval.protectedDateIsos).contains(missDate)
+        assertThat(freezeEval.tokens).isEqualTo(1)
 
         // Program & Book Challenge completion badges resolve accurately
         val bookProgramId = "${GuidedProgramEngine.BOOK_CHALLENGE_PREFIX}atomic_habits"

@@ -740,7 +740,7 @@ class P21GoogleAuthAndCloudBackupTest {
         )
         assertThat(CloudBackupChangeObserver.shouldTriggerBackupForSettingsChange(base, cloudMetadataOnly)).isFalse()
 
-        val themeChanged = base.copy(accentPalette = AccentPalette.GOLDEN)
+        val themeChanged = base.copy(accentPalette = AccentPalette.EMERALD)
         assertThat(CloudBackupChangeObserver.shouldTriggerBackupForSettingsChange(base, themeChanged)).isTrue()
 
         val privacyChanged = base.copy(hideSensitiveWidgets = true)
