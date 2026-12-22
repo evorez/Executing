@@ -1126,10 +1126,12 @@ object BackupManager {
             celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
             featuredBadgeRankId = validRestoredFeaturedId,
             maxAuraEnabled = if (hasRestoredMaxAura) body.settings.maxAuraEnabled else true,
-            pendingInitiationCelebrationRankId = "",
-            localTemporaryEditionPassJson = safeTempPassJson,
-            variableRewardTempCosmeticsJson = safeTempVarCosmeticsJson,
-            variableRewardDailyRollLimit = body.settings.variableRewardDailyRollLimit.coerceIn(1, 20),
+            gamificationV2 = body.settings.gamificationV2.copy(
+                pendingInitiationCelebrationRankId = "",
+                localTemporaryEditionPassJson = safeTempPassJson,
+                variableRewardTempCosmeticsJson = safeTempVarCosmeticsJson,
+                variableRewardDailyRollLimit = body.settings.variableRewardDailyRollLimit.coerceIn(1, 20)
+            ),
             activeFocusRunning = false,
             activeFocusSessionId = "",
             activeFocusStartEpochMs = 0L,

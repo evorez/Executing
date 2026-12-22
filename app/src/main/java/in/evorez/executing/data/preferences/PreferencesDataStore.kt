@@ -57,6 +57,21 @@ enum class QuickActionKey(val label: String) {
 }
 
 @Serializable
+data class GamificationExtensionSettings(
+    val localTemporaryEditionPassJson: String = "",
+    val lastManualEditionSelectMillis: Long = 0L,
+    val pendingInitiationCelebrationRankId: String = "",
+    val unlockedAlternativeCosmeticIds: Set<String> = emptySet(),
+    val streakRecoveryChallengesJson: String = "[]",
+    val bossAutoAttackOnFocusEnabled: Boolean = true,
+    val bossCriticalHitsEnabled: Boolean = true,
+    val bossUnlockedTrophyIds: Set<String> = emptySet(),
+    val variableRewardTempCosmeticsJson: String = "[]",
+    val variableRewardDailyRollLimit: Int = 5,
+    val commitmentAccountabilityConfigsJson: String = "{}"
+)
+
+@Serializable
 data class AppSettings(
     val onboardingCompleted: Boolean = false,
     // Appearance Studio
@@ -297,18 +312,8 @@ data class AppSettings(
     val variableRewardTotalBonusXp: Int = 0,
     val commitmentsGlobalEnabled: Boolean = true,
     val commitmentReminderEnabled: Boolean = true,
-    // P1-B10.1: Temporary Edition Passes, Alternative Cosmetics, Recovery Challenges, Boss Focus/Crits/Trophies, Temp Variable Cosmetics & Commitment Accountability
-    val localTemporaryEditionPassJson: String = "",
-    val lastManualEditionSelectMillis: Long = 0L,
-    val pendingInitiationCelebrationRankId: String = "",
-    val unlockedAlternativeCosmeticIds: Set<String> = emptySet(),
-    val streakRecoveryChallengesJson: String = "[]",
-    val bossAutoAttackOnFocusEnabled: Boolean = true,
-    val bossCriticalHitsEnabled: Boolean = true,
-    val bossUnlockedTrophyIds: Set<String> = emptySet(),
-    val variableRewardTempCosmeticsJson: String = "[]",
-    val variableRewardDailyRollLimit: Int = 5,
-    val commitmentAccountabilityConfigsJson: String = "{}",
+    // P1-B10.1 grouped settings (keeps AppSettings constructor well under JVM 255-slot limit)
+    val gamificationV2: GamificationExtensionSettings = GamificationExtensionSettings(),
     val launcherIconKey: String = "ORIGINAL",
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
@@ -339,6 +344,18 @@ data class AppSettings(
     val readerDailyGoalMinutes: Int = 10,
     val readerDefaultDepth: String = "STANDARD"
 ) {
+    val localTemporaryEditionPassJson: String get() = gamificationV2.localTemporaryEditionPassJson
+    val lastManualEditionSelectMillis: Long get() = gamificationV2.lastManualEditionSelectMillis
+    val pendingInitiationCelebrationRankId: String get() = gamificationV2.pendingInitiationCelebrationRankId
+    val unlockedAlternativeCosmeticIds: Set<String> get() = gamificationV2.unlockedAlternativeCosmeticIds
+    val streakRecoveryChallengesJson: String get() = gamificationV2.streakRecoveryChallengesJson
+    val bossAutoAttackOnFocusEnabled: Boolean get() = gamificationV2.bossAutoAttackOnFocusEnabled
+    val bossCriticalHitsEnabled: Boolean get() = gamificationV2.bossCriticalHitsEnabled
+    val bossUnlockedTrophyIds: Set<String> get() = gamificationV2.bossUnlockedTrophyIds
+    val variableRewardTempCosmeticsJson: String get() = gamificationV2.variableRewardTempCosmeticsJson
+    val variableRewardDailyRollLimit: Int get() = gamificationV2.variableRewardDailyRollLimit
+    val commitmentAccountabilityConfigsJson: String get() = gamificationV2.commitmentAccountabilityConfigsJson
+
     fun resolvedFirstDayOfWeek(locale: java.util.Locale = java.util.Locale.getDefault()): java.time.DayOfWeek = when (weekStartDay) {
         1 -> java.time.DayOfWeek.MONDAY
         7 -> java.time.DayOfWeek.SUNDAY
@@ -1011,17 +1028,19 @@ class PreferencesRepository(private val context: Context) {
             variableRewardTotalBonusXp = prefInt(p, Keys.VAR_REWARD_TOTAL_XP, 0).coerceAtLeast(0),
             commitmentsGlobalEnabled = prefBool(p, Keys.COMMITMENTS_GLOBAL_ENABLED, true),
             commitmentReminderEnabled = prefBool(p, Keys.COMMITMENT_REMINDER_ENABLED, true),
-            localTemporaryEditionPassJson = prefStr(p, Keys.LOCAL_TEMP_EDITION_PASS_JSON),
-            lastManualEditionSelectMillis = prefLong(p, Keys.LAST_MANUAL_EDITION_SELECT_MS, 0L).coerceAtLeast(0L),
-            pendingInitiationCelebrationRankId = prefStr(p, Keys.PENDING_INITIATION_CELEBRATION_RANK_ID),
-            unlockedAlternativeCosmeticIds = parseStringSet(p[Keys.UNLOCKED_ALT_COSMETIC_IDS]),
-            streakRecoveryChallengesJson = prefStr(p, Keys.STREAK_RECOVERY_CHALLENGES_JSON, "[]"),
-            bossAutoAttackOnFocusEnabled = prefBool(p, Keys.BOSS_AUTO_ATTACK_FOCUS, true),
-            bossCriticalHitsEnabled = prefBool(p, Keys.BOSS_CRITICAL_HITS_ENABLED, true),
-            bossUnlockedTrophyIds = parseStringSet(p[Keys.BOSS_UNLOCKED_TROPHY_IDS]),
-            variableRewardTempCosmeticsJson = prefStr(p, Keys.VAR_REWARD_TEMP_COSMETICS_JSON, "[]"),
-            variableRewardDailyRollLimit = prefInt(p, Keys.VAR_REWARD_DAILY_ROLL_LIMIT, 5).coerceIn(1, 20),
-            commitmentAccountabilityConfigsJson = prefStr(p, Keys.COMMITMENT_ACCOUNTABILITY_CONFIGS_JSON, "{}"),
+            gamificationV2 = GamificationExtensionSettings(
+                localTemporaryEditionPassJson = prefStr(p, Keys.LOCAL_TEMP_EDITION_PASS_JSON),
+                lastManualEditionSelectMillis = prefLong(p, Keys.LAST_MANUAL_EDITION_SELECT_MS, 0L).coerceAtLeast(0L),
+                pendingInitiationCelebrationRankId = prefStr(p, Keys.PENDING_INITIATION_CELEBRATION_RANK_ID),
+                unlockedAlternativeCosmeticIds = parseStringSet(p[Keys.UNLOCKED_ALT_COSMETIC_IDS]),
+                streakRecoveryChallengesJson = prefStr(p, Keys.STREAK_RECOVERY_CHALLENGES_JSON, "[]"),
+                bossAutoAttackOnFocusEnabled = prefBool(p, Keys.BOSS_AUTO_ATTACK_FOCUS, true),
+                bossCriticalHitsEnabled = prefBool(p, Keys.BOSS_CRITICAL_HITS_ENABLED, true),
+                bossUnlockedTrophyIds = parseStringSet(p[Keys.BOSS_UNLOCKED_TROPHY_IDS]),
+                variableRewardTempCosmeticsJson = prefStr(p, Keys.VAR_REWARD_TEMP_COSMETICS_JSON, "[]"),
+                variableRewardDailyRollLimit = prefInt(p, Keys.VAR_REWARD_DAILY_ROLL_LIMIT, 5).coerceIn(1, 20),
+                commitmentAccountabilityConfigsJson = prefStr(p, Keys.COMMITMENT_ACCOUNTABILITY_CONFIGS_JSON, "{}")
+            ),
             cloudSyncEnabled = prefBool(p, Keys.CLOUD_SYNC_ENABLED, false) && cloudUri.isNotBlank(),
             cloudSyncUri = cloudUri,
             lastCloudSyncAtMillis = prefLong(p, Keys.LAST_CLOUD_SYNC_MS, 0L),

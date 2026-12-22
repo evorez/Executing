@@ -657,7 +657,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                             .sortedBy { it.tier }
                         val firstId = uncelebrated.first().id
                         if (currentSettings.pendingInitiationCelebrationRankId != firstId) {
-                            prefs.update { it.copy(pendingInitiationCelebrationRankId = firstId) }
+                            prefs.update {
+                                it.copy(gamificationV2 = it.gamificationV2.copy(pendingInitiationCelebrationRankId = firstId))
+                            }
                         }
                     }
                 }
@@ -684,7 +686,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             prefs.markRanksCelebrated(setOf(rank.id))
             prefs.update { cur ->
                 if (cur.pendingInitiationCelebrationRankId == rank.id) {
-                    cur.copy(pendingInitiationCelebrationRankId = "")
+                    cur.copy(gamificationV2 = cur.gamificationV2.copy(pendingInitiationCelebrationRankId = ""))
                 } else cur
             }
         }
@@ -763,8 +765,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     if (pass != null) {
                         prefs.update { cur ->
                             cur.copy(
-                                localTemporaryEditionPassJson = EntitlementResolver.encodeEditionPass(pass),
-                                appEdition = pass.grantedEdition
+                                appEdition = pass.grantedEdition,
+                                gamificationV2 = cur.gamificationV2.copy(
+                                    localTemporaryEditionPassJson = EntitlementResolver.encodeEditionPass(pass)
+                                )
                             )
                         }
                         if (snap.launcherIconKey == LauncherIconVariant.MATCH_EDITION.key) {
@@ -777,7 +781,11 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 }
                 is RewardClaimResult.ActivatedAlternative -> {
                     prefs.update { cur ->
-                        cur.copy(unlockedAlternativeCosmeticIds = cur.unlockedAlternativeCosmeticIds + result.cosmetic.cosmeticId)
+                        cur.copy(
+                            gamificationV2 = cur.gamificationV2.copy(
+                                unlockedAlternativeCosmeticIds = cur.unlockedAlternativeCosmeticIds + result.cosmetic.cosmeticId
+                            )
+                        )
                     }
                     _messages.tryEmit("Unlocked ${result.cosmetic.title} in your Rewards Vault.")
                 }
@@ -807,8 +815,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             val nextEdition = outcome.restoredEdition ?: currentSettings.appEdition
             prefs.update { cur ->
                 cur.copy(
-                    localTemporaryEditionPassJson = "",
-                    appEdition = nextEdition
+                    appEdition = nextEdition,
+                    gamificationV2 = cur.gamificationV2.copy(localTemporaryEditionPassJson = "")
                 )
             }
             if (outcome.restoredEdition != null) {
@@ -990,7 +998,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 if (transformed.appEdition != cur.appEdition &&
                     transformed.localTemporaryEditionPassJson == cur.localTemporaryEditionPassJson
                 ) {
-                    transformed.copy(lastManualEditionSelectMillis = nowMs)
+                    transformed.copy(gamificationV2 = transformed.gamificationV2.copy(lastManualEditionSelectMillis = nowMs))
                 } else {
                     transformed
                 }
@@ -3911,7 +3919,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         it.copy(
                             variableRewardUnlockedAchievements = nextAch,
                             variableRewardUnlockedCosmetics = nextCos,
-                            variableRewardTempCosmeticsJson = nextTempJson
+                            gamificationV2 = it.gamificationV2.copy(variableRewardTempCosmeticsJson = nextTempJson)
                         )
                     }
                 }
@@ -4029,7 +4037,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             }
             prefs.update { cur ->
                 cur.copy(
-                    streakRecoveryChallengesJson = StreakRecoveryChallengeEngine.encodeChallenges(updated)
+                    gamificationV2 = cur.gamificationV2.copy(
+                        streakRecoveryChallengesJson = StreakRecoveryChallengeEngine.encodeChallenges(updated)
+                    )
                 )
             }
             _messages.tryEmit("Recovery challenge started for $missedDateIso — complete your focus goal to restore continuity.")
@@ -4041,7 +4051,11 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             prefs.update { cur ->
                 val map = CommitmentEngine.decodeConfigs(cur.commitmentAccountabilityConfigsJson).toMutableMap()
                 map[habitId] = config.copy(habitId = habitId)
-                cur.copy(commitmentAccountabilityConfigsJson = CommitmentEngine.encodeConfigs(map))
+                cur.copy(
+                    gamificationV2 = cur.gamificationV2.copy(
+                        commitmentAccountabilityConfigsJson = CommitmentEngine.encodeConfigs(map)
+                    )
+                )
             }
             _messages.tryEmit("Accountability reminder saved.")
         }

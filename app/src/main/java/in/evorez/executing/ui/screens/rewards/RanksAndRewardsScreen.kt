@@ -341,10 +341,14 @@ fun RanksAndRewardsScreen(
                                     onUpdateSettings { it.copy(bossShowOnHome = show) }
                                 },
                                 onToggleFocusAutoAttack = { enabled ->
-                                    onUpdateSettings { it.copy(bossAutoAttackOnFocusEnabled = enabled) }
+                                    onUpdateSettings {
+                                        it.copy(gamificationV2 = it.gamificationV2.copy(bossAutoAttackOnFocusEnabled = enabled))
+                                    }
                                 },
                                 onToggleCriticalHits = { enabled ->
-                                    onUpdateSettings { it.copy(bossCriticalHitsEnabled = enabled) }
+                                    onUpdateSettings {
+                                        it.copy(gamificationV2 = it.gamificationV2.copy(bossCriticalHitsEnabled = enabled))
+                                    }
                                 },
                                 onShareBossVictory = onShareBossVictory
                             )

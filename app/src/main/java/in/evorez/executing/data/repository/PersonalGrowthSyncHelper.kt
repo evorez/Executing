@@ -135,12 +135,14 @@ object PersonalGrowthSyncHelper {
                     streakFreezeEarnedMilestones = freezeEval.earnedMilestones,
                     streakRescuedDateIsos = freezeEval.protectedDateIsos,
                     streakProtectionHistoryJson = encodedFreezeHistory,
-                    streakRecoveryChallengesJson = encodedChallenges,
                     bossWeeklyStateJson = encodedBossState,
                     bossCollectionJson = encodedBossCollection,
                     bossPersonalBestDamage = maxOf(cur.bossPersonalBestDamage, bossResult.personalBestDamage),
                     bossDefeatedCount = bossResult.defeatedCount,
-                    bossUnlockedTrophyIds = bossResult.unlockedTrophyIds
+                    gamificationV2 = cur.gamificationV2.copy(
+                        streakRecoveryChallengesJson = encodedChallenges,
+                        bossUnlockedTrophyIds = bossResult.unlockedTrophyIds
+                    )
                 )
             }
         }
@@ -309,7 +311,9 @@ object PersonalGrowthSyncHelper {
                             it.copy(
                                 variableRewardUnlockedAchievements = nextAch,
                                 variableRewardUnlockedCosmetics = nextCos,
-                                variableRewardTempCosmeticsJson = nextTempJson
+                                gamificationV2 = it.gamificationV2.copy(
+                                    variableRewardTempCosmeticsJson = nextTempJson
+                                )
                             )
                         }
                     }
