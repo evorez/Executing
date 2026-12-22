@@ -335,8 +335,8 @@ class P1b101aBossRemovalRegressionTest {
 
     @Test
     fun `room database version and non-destructive migration list remain intact`() {
-        assertThat(DatabaseMigrations.ALL_MIGRATIONS.size).isAtLeast(6)
-        assertThat(db.openHelper.readableDatabase.version).isEqualTo(8)
+        assertThat(DatabaseMigrations.ALL_MIGRATIONS.size).isAtLeast(8)
+        assertThat(db.openHelper.readableDatabase.version).isEqualTo(9)
     }
 
     private fun injectLegacyBossFieldsAndRehash(rawJson: String): String {

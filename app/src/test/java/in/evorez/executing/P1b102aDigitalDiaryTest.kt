@@ -3,6 +3,8 @@ package `in`.evorez.executing
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.room.Room
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -475,7 +477,30 @@ class P1b102aDigitalDiaryTest {
         )
         val sketch = DiarySketchEntity(id = 1L, journalEntryId = 9L, strokesJson = sketchStrokes)
 
-        val result = DiaryExportEngine.exportNotebookPdf(
+        val recordedPages = mutableListOf<Int>()
+        val testBackend = object : DiaryExportEngine.PdfExportBackend {
+            private var bmp: Bitmap? = null
+            override fun startPage(width: Int, height: Int, pageNumber: Int): Canvas {
+                recordedPages += pageNumber
+                bmp?.recycle()
+                val next = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                bmp = next
+                return Canvas(next)
+            }
+            override fun finishCurrentPage() {
+                bmp?.recycle()
+                bmp = null
+            }
+            override fun writeToFile(file: File) {
+                file.writeText("%PDF-1.4\n%%Pages:${recordedPages.size}\n%%EOF\n")
+            }
+            override fun close() {
+                bmp?.recycle()
+                bmp = null
+            }
+        }
+
+        val result = DiaryExportEngine.exportNotebookPdfWithBackend(
             context = context,
             notebook = nb,
             entries = listOf(entry),
@@ -483,15 +508,34 @@ class P1b102aDigitalDiaryTest {
             attachmentsByEntryId = emptyMap(),
             sketchesByEntryId = mapOf(9L to listOf(sketch)),
             themeMode = DiaryPdfThemeMode.PRINTABLE_INK_SAVING,
-            includeTableOfContents = true
+            includeTableOfContents = true,
+            backend = testBackend
+        )
+        val mdResult = DiaryExportEngine.exportMarkdownOrText(
+            context = context,
+            notebook = nb,
+            entries = listOf(entry),
+            preserveMarkdown = true
+        )
+        val pngResult = DiaryExportEngine.exportSingleEntryPng(
+            context = context,
+            notebook = nb,
+            entry = entry
         )
         try {
             assertThat(result.file.exists()).isTrue()
             assertThat(result.file.length()).isGreaterThan(0L)
-            assertThat(result.pageCount).isAtLeast(3) // Cover + ToC + >=1 entry page
+            assertThat(result.pageCount).isAtLeast(3) // Cover + ToC + entry pages
+            assertThat(recordedPages.first()).isEqualTo(1)
             assertThat(result.contentUri.toString()).contains("fileprovider")
+            assertThat(mdResult.file.readText()).contains("Long Reflection")
+            assertThat(mdResult.contentUri.toString()).contains("fileprovider")
+            assertThat(pngResult.file.length()).isGreaterThan(0L)
+            assertThat(pngResult.contentUri.toString()).contains("fileprovider")
         } finally {
             result.file.delete()
+            mdResult.file.delete()
+            pngResult.file.delete()
         }
     }
 }

@@ -75,6 +75,36 @@ object DiaryExportEngine {
         return dir
     }
 
+    internal interface PdfExportBackend : AutoCloseable {
+        fun startPage(width: Int, height: Int, pageNumber: Int): Canvas
+        fun finishCurrentPage()
+        fun writeToFile(file: File)
+    }
+
+    private class AndroidPdfDocumentBackend : PdfExportBackend {
+        private val pdf = PdfDocument()
+        private var activePage: PdfDocument.Page? = null
+
+        override fun startPage(width: Int, height: Int, pageNumber: Int): Canvas {
+            val page = pdf.startPage(PdfDocument.PageInfo.Builder(width, height, pageNumber).create())
+            activePage = page
+            return page.canvas
+        }
+
+        override fun finishCurrentPage() {
+            activePage?.let { pdf.finishPage(it) }
+            activePage = null
+        }
+
+        override fun writeToFile(file: File) {
+            FileOutputStream(file).use { pdf.writeTo(it) }
+        }
+
+        override fun close() {
+            pdf.close()
+        }
+    }
+
     fun exportNotebookPdf(
         context: Context,
         notebook: DiaryNotebookEntity,
@@ -89,6 +119,38 @@ object DiaryExportEngine {
         includeTableOfContents: Boolean = true,
         startDateIso: String? = null,
         endDateIso: String? = null
+    ): DiaryExportResult = exportNotebookPdfWithBackend(
+        context = context,
+        notebook = notebook,
+        entries = entries,
+        metaByEntryId = metaByEntryId,
+        attachmentsByEntryId = attachmentsByEntryId,
+        sketchesByEntryId = sketchesByEntryId,
+        themeMode = themeMode,
+        includePhotos = includePhotos,
+        includeSketches = includeSketches,
+        includeMoodAndWeather = includeMoodAndWeather,
+        includeTableOfContents = includeTableOfContents,
+        startDateIso = startDateIso,
+        endDateIso = endDateIso,
+        backend = AndroidPdfDocumentBackend()
+    )
+
+    internal fun exportNotebookPdfWithBackend(
+        context: Context,
+        notebook: DiaryNotebookEntity,
+        entries: List<JournalEntryEntity>,
+        metaByEntryId: Map<Long, DiaryEntryMetaEntity>,
+        attachmentsByEntryId: Map<Long, List<DiaryAttachmentEntity>>,
+        sketchesByEntryId: Map<Long, List<DiarySketchEntity>> = emptyMap(),
+        themeMode: DiaryPdfThemeMode = DiaryPdfThemeMode.NOTEBOOK_STYLE,
+        includePhotos: Boolean = true,
+        includeSketches: Boolean = true,
+        includeMoodAndWeather: Boolean = true,
+        includeTableOfContents: Boolean = true,
+        startDateIso: String? = null,
+        endDateIso: String? = null,
+        backend: PdfExportBackend
     ): DiaryExportResult {
         val appearance = parseAppearance(notebook.appearanceJson)
         val coverSpec = DiaryCoverCatalog.findById(notebook.coverId)
@@ -105,15 +167,12 @@ object DiaryExportEngine {
             }
             .sortedBy { it.dateIso }
 
-        val pdf = PdfDocument()
         var pageNumber = 1
 
         try {
             // 1. Cover / Title Page
             run {
-                val pageInfo = PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create()
-                val page = pdf.startPage(pageInfo)
-                val c = page.canvas
+                val c = backend.startPage(PAGE_W, PAGE_H, pageNumber++)
                 if (isPrintable) {
                     c.drawColor(Color.WHITE)
                 } else {
@@ -135,7 +194,7 @@ object DiaryExportEngine {
                     c.drawText(notebook.subtitle, PAGE_W / 2f, PAGE_H * 0.47f, subPaint)
                 }
                 c.drawText("${filteredEntries.size} Entries • Exported from EXECUTING", PAGE_W / 2f, PAGE_H * 0.85f, subPaint)
-                pdf.finishPage(page)
+                backend.finishCurrentPage()
             }
 
             val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -162,8 +221,7 @@ object DiaryExportEngine {
 
             // 2. Optional Table of Contents (bounded to entries list)
             if (includeTableOfContents && filteredEntries.isNotEmpty()) {
-                var tocPage = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
-                var tocCanvas = tocPage.canvas
+                var tocCanvas = backend.startPage(PAGE_W, PAGE_H, pageNumber++)
                 drawPaperBackground(tocCanvas, paperBg, rulePaint, isPrintable)
                 var tocY = MARGIN_TOP.toFloat()
                 tocCanvas.drawText("Table of Contents", MARGIN_X.toFloat(), tocY, headerPaint)
@@ -171,9 +229,8 @@ object DiaryExportEngine {
                 filteredEntries.forEachIndexed { idx, e ->
                     if (tocY > maxBottomY - 18f) {
                         drawPageFooter(tocCanvas, pageNumber - 1, metaPaint)
-                        pdf.finishPage(tocPage)
-                        tocPage = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
-                        tocCanvas = tocPage.canvas
+                        backend.finishCurrentPage()
+                        tocCanvas = backend.startPage(PAGE_W, PAGE_H, pageNumber++)
                         drawPaperBackground(tocCanvas, paperBg, rulePaint, isPrintable)
                         tocY = MARGIN_TOP.toFloat()
                     }
@@ -182,7 +239,7 @@ object DiaryExportEngine {
                     tocY += 18f
                 }
                 drawPageFooter(tocCanvas, pageNumber - 1, metaPaint)
-                pdf.finishPage(tocPage)
+                backend.finishCurrentPage()
             }
 
             // 3. Entry Pages with line-by-line StaticLayout wrapping
@@ -190,8 +247,7 @@ object DiaryExportEngine {
                 val meta = metaByEntryId[entry.id]
                 val weather = DiaryWeatherOption.fromCode(meta?.weatherCode)
 
-                var page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
-                var c = page.canvas
+                var c = backend.startPage(PAGE_W, PAGE_H, pageNumber++)
                 drawPaperBackground(c, paperBg, rulePaint, isPrintable)
 
                 var cursorY = MARGIN_TOP.toFloat()
@@ -222,9 +278,8 @@ object DiaryExportEngine {
                         val lineH = (lineBottom - lineTop).toFloat().coerceAtLeast(14f)
                         if (cursorY + lineH > maxBottomY) {
                             drawPageFooter(c, pageNumber - 1, metaPaint)
-                            pdf.finishPage(page)
-                            page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
-                            c = page.canvas
+                            backend.finishCurrentPage()
+                            c = backend.startPage(PAGE_W, PAGE_H, pageNumber++)
                             drawPaperBackground(c, paperBg, rulePaint, isPrintable)
                             cursorY = MARGIN_TOP.toFloat()
                         }
@@ -248,9 +303,8 @@ object DiaryExportEngine {
                         val boxH = 180f
                         if (cursorY + boxH + 16f > maxBottomY) {
                             drawPageFooter(c, pageNumber - 1, metaPaint)
-                            pdf.finishPage(page)
-                            page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
-                            c = page.canvas
+                            backend.finishCurrentPage()
+                            c = backend.startPage(PAGE_W, PAGE_H, pageNumber++)
                             drawPaperBackground(c, paperBg, rulePaint, isPrintable)
                             cursorY = MARGIN_TOP.toFloat()
                         }
@@ -274,9 +328,8 @@ object DiaryExportEngine {
                         val targetH = (targetW * aspect).coerceIn(90f, 220f)
                         if (cursorY + targetH + 20f > maxBottomY) {
                             drawPageFooter(c, pageNumber - 1, metaPaint)
-                            pdf.finishPage(page)
-                            page = pdf.startPage(PdfDocument.PageInfo.Builder(PAGE_W, PAGE_H, pageNumber++).create())
-                            c = page.canvas
+                            backend.finishCurrentPage()
+                            c = backend.startPage(PAGE_W, PAGE_H, pageNumber++)
                             drawPaperBackground(c, paperBg, rulePaint, isPrintable)
                             cursorY = MARGIN_TOP.toFloat()
                         }
@@ -288,17 +341,17 @@ object DiaryExportEngine {
                 }
 
                 drawPageFooter(c, pageNumber - 1, metaPaint)
-                pdf.finishPage(page)
+                backend.finishCurrentPage()
             }
 
             val outDir = prepareExportDir(context)
             val safeName = notebook.title.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifBlank { "diary" }
             val outFile = File(outDir, "${safeName}_${System.currentTimeMillis()}.pdf")
-            FileOutputStream(outFile).use { pdf.writeTo(it) }
+            backend.writeToFile(outFile)
             val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", outFile)
             return DiaryExportResult(outFile, uri, "application/pdf", pageNumber - 1)
         } finally {
-            pdf.close()
+            backend.close()
         }
     }
 
