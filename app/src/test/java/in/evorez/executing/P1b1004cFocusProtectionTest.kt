@@ -683,7 +683,10 @@ class P1b1004cFocusProtectionTest {
     @Test
     fun manifestAndPrivacyBoundaries_noForbiddenPermissionsOrContentFields() {
         val manifest = File(resolveRepoRoot(), "app/src/main/AndroidManifest.xml").readText()
-        assertFalse("INTERNET must not be added", manifest.contains("android.permission.INTERNET"))
+        // P2.1 authorizes INTERNET strictly for Google Sign-In & optional Drive appDataFolder backup;
+        // invasive/VPN/overlay/tracking permissions remain banned.
+        assertTrue(manifest.contains("android.permission.INTERNET"))
+        assertFalse("AD_ID must not be added", manifest.contains("com.google.android.gms.permission.AD_ID"))
         assertFalse("SYSTEM_ALERT_WINDOW must not be added", manifest.contains("android.permission.SYSTEM_ALERT_WINDOW"))
         assertFalse("BIND_VPN_SERVICE must not be added", manifest.contains("android.permission.BIND_VPN_SERVICE"))
         assertTrue(manifest.contains("android.permission.PACKAGE_USAGE_STATS"))

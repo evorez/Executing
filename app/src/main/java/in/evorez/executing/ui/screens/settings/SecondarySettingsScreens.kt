@@ -308,7 +308,7 @@ fun PrivacySecurityScreen(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "• No accounts, ads, third-party tracking, or analytics.\n• Journal entries never appear in notifications.\n• Journal text previews stay hidden outside the journal unless you enable them below.\n• Google Drive cloud backup is user-controlled in Backup & Restore.",
+                        text = "• Google Sign-In & private Google Drive appDataFolder backup only — zero ads, third-party tracking, telemetry, or analytics.\n• Core features work offline after initial sign-in.\n• Journal entries never appear in notifications or automatic uploads without your cloud-backup consent.\n• Journal text previews stay hidden outside the journal unless you enable them below.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )

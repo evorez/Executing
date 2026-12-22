@@ -318,7 +318,8 @@ class P1b1005SmartProductivityTest {
         val root = resolveRepoRoot()
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
 
-        assertThat(manifest).doesNotContain("android.permission.INTERNET")
+        assertThat(manifest).contains("android.permission.INTERNET")
+        assertThat(manifest).doesNotContain("com.google.android.gms.permission.AD_ID")
         assertThat(manifest).doesNotContain("android.permission.CAMERA")
         assertThat(manifest).contains("ShareReceiverActivity")
         assertThat(manifest).contains("android.intent.action.SEND")

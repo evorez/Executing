@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -3808,6 +3809,9 @@ private fun LuminaProfileTab(
             Spacer(modifier = Modifier.height(6.dp))
             LuminaGlassCard(cornerRadius = 20.dp) {
                 Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                    val luminaCloudAction = LocalPhase4Actions.current?.openAccountCloudBackup
+                    LuminaNavListRow(Icons.Outlined.CloudQueue, "Account & Cloud Backup", "", { luminaCloudAction?.invoke() ?: onOpenBackup() })
+                    HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.Backup, "Backup & Restore", "", onOpenBackup)
                     HorizontalDivider(color = palette.divider, modifier = Modifier.padding(horizontal = 14.dp))
                     LuminaNavListRow(Icons.Outlined.Settings, "All Settings & About", "", onOpenSettings)

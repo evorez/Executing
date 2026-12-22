@@ -300,7 +300,8 @@ object BackupManager {
                 guidedRoutineStateJson = "",
                 missedQuietRemindersJson = "",
                 dailyQuoteRefreshOffset = 0,
-                dailyQuoteRefreshDateIso = ""
+                dailyQuoteRefreshDateIso = "",
+                cloudAccountV1 = `in`.evorez.executing.domain.model.CloudAccountExtensionSettings()
             )
         )
         // Always export readable logical records — never leak device-bound Keystore ciphertext
@@ -1157,7 +1158,8 @@ object BackupManager {
             markdownAutoExportEnabled = false,
             streakFreezeTokens = body.settings.streakFreezeTokens.coerceIn(0, body.settings.streakFreezeMaxTokens.coerceIn(1, 10)),
             lastCloudSyncAtMillis = 0L,
-            lastLocalBackupAtMillis = existingSettings.lastLocalBackupAtMillis
+            lastLocalBackupAtMillis = existingSettings.lastLocalBackupAtMillis,
+            cloudAccountV1 = existingSettings.cloudAccountV1
         ).withReaderPreferences(body.settings.toReaderPreferencesState()).let { s ->
             s.copy(readerV1 = s.readerV1.copy(readerBrightnessOverride = -1f))
         }
@@ -1387,14 +1389,65 @@ object BackupManager {
         }
     }
 
+    suspend fun hasPopulatedDatabase(db: ExecutingDatabase): Boolean {
+        if (db.habitDao().getAllHabits().isNotEmpty()) return true
+        if (db.habitLogDao().getAllLogs().isNotEmpty()) return true
+        if (db.taskDao().getAllTasks().isNotEmpty()) return true
+        if (db.goalDao().getAllGoals().isNotEmpty()) return true
+        if (db.plannerBlockDao().getAllBlocks().isNotEmpty()) return true
+        if (db.journalDao().getAllEntries().isNotEmpty()) return true
+        if (db.personalTrackerDao().getAllTrackerLogs().isNotEmpty()) return true
+        if (db.personalTrackerDao().getAllTrackers().any { !it.isBuiltIn }) return true
+        if (db.focusSessionDao().getAllSessions().isNotEmpty()) return true
+        if (db.routineDao().getAllRoutines().isNotEmpty()) return true
+        if (db.inboxDao().getAllItems().isNotEmpty()) return true
+        if (db.timetableDao().getAllBatches().isNotEmpty()) return true
+        if (db.reviewRecordDao().getAllReviews().isNotEmpty()) return true
+        if (db.voiceJournalDao().getAllAttachments().isNotEmpty()) return true
+        if (db.libraryDao().getAllReadingStates().isNotEmpty()) return true
+        if (db.libraryDao().getAllHighlights().isNotEmpty()) return true
+        if (db.libraryDao().getAllBookmarks().isNotEmpty()) return true
+        return false
+    }
+
+    /**
+     * Computes a deterministic SHA-256 fingerprint of logical user content + durable settings so
+     * automatic cloud backups skip redundant uploads when nothing meaningful changed.
+     */
+    suspend fun computeCanonicalContentFingerprint(
+        db: ExecutingDatabase,
+        prefs: PreferencesRepository,
+        fieldProtector: SelectiveFieldProtector = SelectiveFieldProtector(),
+        includeVoiceAudio: Boolean = false,
+        context: Context? = null
+    ): String {
+        val rawJson = createBackupJson(
+            db = db,
+            prefs = prefs,
+            fieldProtector = fieldProtector,
+            includeVoiceAudio = includeVoiceAudio,
+            context = context
+        )
+        val parsed = json.decodeFromString(BackupEnvelope.serializer(), rawJson)
+        val stableSettings = parsed.data.settings.copy(
+            lastCloudSyncAtMillis = 0L,
+            lastLocalBackupAtMillis = 0L,
+            cloudSyncEnabled = false,
+            cloudSyncUri = "",
+            cloudAccountV1 = `in`.evorez.executing.domain.model.CloudAccountExtensionSettings()
+        )
+        return sha256(canonicalJson.encodeToString(parsed.data.copy(settings = stableSettings)))
+    }
+
     suspend fun clearAllUserData(
         db: ExecutingDatabase,
         prefs: PreferencesRepository,
         context: Context? = null,
-        journalFile: File? = context?.let { defaultRestoreJournalFile(it) }
+        journalFile: File? = context?.let { defaultRestoreJournalFile(it) },
+        preserveCloudAccount: Boolean = false
     ) {
         backupLifecycleMutex.withLock {
-            clearAllUserDataInternal(db, prefs, context, journalFile)
+            clearAllUserDataInternal(db, prefs, context, journalFile, preserveCloudAccount)
         }
     }
 
@@ -1402,7 +1455,8 @@ object BackupManager {
         db: ExecutingDatabase,
         prefs: PreferencesRepository,
         context: Context?,
-        journalFile: File?
+        journalFile: File?,
+        preserveCloudAccount: Boolean = false
     ) {
         val currentSettings = runCatching { prefs.getSnapshot() }.getOrNull()
         val deletionFile = journalFile?.let { pendingDeletionFileFor(it) }
@@ -1423,7 +1477,19 @@ object BackupManager {
             db.clearAllTables()
             ExecutingDatabase.seedBuiltInTrackers(db.personalTrackerDao())
         }
-        prefs.replaceAll(AppSettings(onboardingCompleted = true))
+        val nextSettings = if (preserveCloudAccount && currentSettings != null) {
+            AppSettings(
+                onboardingCompleted = true,
+                cloudAccountV1 = currentSettings.cloudAccountV1.copy(
+                    lastCloudBackupPayloadDigest = "",
+                    lastCloudStatus = `in`.evorez.executing.domain.model.CloudBackupSyncStatus.IDLE.name,
+                    lastCloudStatusMessage = "Local productivity data cleared."
+                )
+            )
+        } else {
+            AppSettings(onboardingCompleted = true)
+        }
+        prefs.replaceAll(nextSettings)
         AppLockManager.clearSuppressRelock()
         AppLockManager.clearOneTimeAlarmGrants()
         AppLockManager.unlock()
@@ -1441,6 +1507,10 @@ object BackupManager {
 
         if (context != null) {
             AvatarImageHelper.deleteStoredAvatars(context, currentSettings?.profilePhotoPath.orEmpty())
+            if (!preserveCloudAccount) {
+                `in`.evorez.executing.data.cloud.ProfileAvatarDownloader.deleteAll(context)
+                `in`.evorez.executing.data.cloud.CloudBackupCredentialStore.clearAll(context)
+            }
             VoiceJournalStorage.deleteAllAudioFiles(context)
             clearAppOwnedTempAndCacheFiles(context)
             runCatching { LauncherWidgetBindingStore.clearSensitiveSelections(context) }

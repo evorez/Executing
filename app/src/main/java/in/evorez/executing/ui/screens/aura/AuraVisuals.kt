@@ -638,6 +638,11 @@ fun AuraTopBrandBar(
                             text = { Text("Appearance Studio", color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenAppearanceStudio() }
                         )
+                        val auraCloudAction = LocalPhase4Actions.current?.openAccountCloudBackup
+                        DropdownMenuItem(
+                            text = { Text("Account & Cloud Backup", color = palette.inkPrimary) },
+                            onClick = { menuExpanded = false; auraCloudAction?.invoke() ?: onOpenBackup() }
+                        )
                         DropdownMenuItem(
                             text = { Text("Backup & Restore", color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenBackup() }

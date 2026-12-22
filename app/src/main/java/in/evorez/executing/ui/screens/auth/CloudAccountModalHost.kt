@@ -1,0 +1,397 @@
+package `in`.evorez.executing.ui.screens.auth
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.data.backup.PasswordStrengthAdvisor
+import `in`.evorez.executing.data.cloud.CloudAccountController
+import `in`.evorez.executing.data.cloud.CloudAccountFlowModal
+import `in`.evorez.executing.data.cloud.CloudAccountUiState
+import `in`.evorez.executing.domain.engine.AccountLinkConflictKind
+import `in`.evorez.executing.platform.security.AppLockManager
+import `in`.evorez.executing.ui.theme.ExecutingRadii
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+fun CloudAccountModalHost(
+    controller: CloudAccountController,
+    uiState: CloudAccountUiState
+) {
+    val colors = ExecutingTheme.colors
+
+    val consentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        AppLockManager.clearSuppressRelock()
+        controller.handleDriveConsentResult(result.data)
+    }
+
+    val modal = uiState.activeModal ?: return
+
+    LaunchedEffect(modal) {
+        if (modal is CloudAccountFlowModal.DriveConsentRequired) {
+            AppLockManager.suppressNextRelockForSystemActivity()
+            runCatching {
+                consentLauncher.launch(
+                    IntentSenderRequest.Builder(modal.pendingIntent.intentSender).build()
+                )
+            }.onFailure {
+                AppLockManager.clearSuppressRelock()
+                controller.dismissModal()
+            }
+        }
+    }
+
+    when (modal) {
+        is CloudAccountFlowModal.DriveConsentRequired -> Unit
+
+        is CloudAccountFlowModal.PasswordPromptForRestore -> {
+            var password by remember(modal) { mutableStateOf("") }
+            var showPwd by remember { mutableStateOf(false) }
+            val dateFmt = remember(modal.generation.displayTimestampMillis) {
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    .format(Date(modal.generation.displayTimestampMillis.coerceAtLeast(0L)))
+            }
+            AlertDialog(
+                onDismissRequest = { controller.dismissModal() },
+                containerColor = colors.surfaceElevated,
+                title = {
+                    Text(
+                        "Decrypt Cloud Backup",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "This cloud backup ($dateFmt) is protected with a password. Enter your backup password to decrypt and restore.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text("Backup Password") },
+                            singleLine = true,
+                            visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                IconButton(onClick = { showPwd = !showPwd }) {
+                                    Icon(
+                                        imageVector = if (showPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                        contentDescription = "Toggle password visibility"
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (!modal.errorMessage.isNullOrBlank()) {
+                            Text(
+                                text = modal.errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.danger
+                            )
+                        }
+                        Text(
+                            "Forgotten passwords cannot be recovered by Google or EVOREZ LABS.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = password.isNotEmpty(),
+                        onClick = {
+                            val chars = password.toCharArray()
+                            password = ""
+                            controller.restoreGeneration(
+                                generation = modal.generation,
+                                passwordChars = chars,
+                                navigateHomeOnSuccess = true
+                            )
+                        },
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    ) {
+                        Text("Decrypt & Restore")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { controller.dismissModal() }) {
+                        Text("Cancel", color = colors.textSecondary)
+                    }
+                }
+            )
+        }
+
+        is CloudAccountFlowModal.PasswordPromptForBackup -> {
+            var password by remember(modal) { mutableStateOf("") }
+            var confirmPassword by remember(modal) { mutableStateOf("") }
+            var showPwd by remember { mutableStateOf(false) }
+            var rememberOnDevice by remember { mutableStateOf(true) }
+            val advisory = remember(password) { PasswordStrengthAdvisor.evaluate(password.toCharArray()) }
+            val mismatch = confirmPassword.isNotEmpty() && password != confirmPassword
+
+            AlertDialog(
+                onDismissRequest = { controller.dismissModal() },
+                containerColor = colors.surfaceElevated,
+                title = {
+                    Text(
+                        if (modal.isSwitchToEncrypted) "Enable Password-Protected Backup" else "Enter Backup Password",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Your backup will be encrypted locally with AES-256-GCM before uploading to Google Drive. You will need this password to restore on a new device.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            label = { Text("Backup Password") },
+                            singleLine = true,
+                            visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            trailingIcon = {
+                                IconButton(onClick = { showPwd = !showPwd }) {
+                                    Icon(
+                                        imageVector = if (showPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                        contentDescription = "Toggle password visibility"
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = confirmPassword,
+                            onValueChange = { confirmPassword = it },
+                            label = { Text("Confirm Password") },
+                            singleLine = true,
+                            visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (password.isNotEmpty()) {
+                            Text(
+                                text = "Strength: ${advisory.label} — ${advisory.guidance}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textMuted
+                            )
+                        }
+                        if (mismatch) {
+                            Text(
+                                text = "Passwords do not match.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.danger
+                            )
+                        }
+                        if (!modal.errorMessage.isNullOrBlank()) {
+                            Text(
+                                text = modal.errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.danger
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        ) {
+                            Checkbox(
+                                checked = rememberOnDevice,
+                                onCheckedChange = { rememberOnDevice = it }
+                            )
+                            Text(
+                                text = "Store wrapped key in Android Keystore on this device for unattended automatic backups",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Text(
+                            text = "Unrecoverable notice: neither Google nor EVOREZ LABS can recover a forgotten password.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textMuted
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = password.isNotEmpty() && password == confirmPassword,
+                        onClick = {
+                            val chars = password.toCharArray()
+                            password = ""
+                            confirmPassword = ""
+                            if (modal.isSwitchToEncrypted) {
+                                controller.enablePasswordProtectedMode(
+                                    passwordChars = chars,
+                                    rememberForAutomaticBackups = rememberOnDevice,
+                                    runImmediateEncryptedBackup = true
+                                )
+                            } else {
+                                controller.backupNow(passwordChars = chars)
+                            }
+                        },
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    ) {
+                        Text("Encrypt & Back Up")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { controller.dismissModal() }) {
+                        Text("Cancel", color = colors.textSecondary)
+                    }
+                }
+            )
+        }
+
+        is CloudAccountFlowModal.ConflictPrompt -> {
+            val latest = modal.generations.firstOrNull()
+            val latestTime = remember(latest?.displayTimestampMillis) {
+                latest?.let {
+                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                        .format(Date(it.displayTimestampMillis.coerceAtLeast(0L)))
+                }
+            }
+            AlertDialog(
+                onDismissRequest = { controller.dismissModal() },
+                containerColor = colors.surfaceElevated,
+                title = {
+                    Text(
+                        when (modal.conflictKind) {
+                            AccountLinkConflictKind.CONFIRM_UPLOAD_LOCAL_TO_NEW_CLOUD ->
+                                "Back Up Existing Local Data?"
+                            else -> "Existing Data & Cloud Backup Detected"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            when (modal.conflictKind) {
+                                AccountLinkConflictKind.CONFIRM_UPLOAD_LOCAL_TO_NEW_CLOUD ->
+                                    "This device already has local Executing data and this Google account has no cloud backup yet. Choose whether to upload your local workspace now or keep it local-only."
+                                else ->
+                                    "Both this device and your Google Drive (${latestTime ?: "snapshot"}) contain Executing data. Nothing has been overwritten. Choose how you want to proceed:"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        if (latest != null) {
+                            Text(
+                                text = "Cloud snapshot: ${latest.habitCount} habits, ${latest.journalCount} journal entries",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                        if (latest != null) {
+                            Button(
+                                onClick = {
+                                    controller.restoreGeneration(latest, navigateHomeOnSuccess = true)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(ExecutingRadii.pill),
+                                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                            ) {
+                                Text("Restore Cloud Backup (Replaces Local)")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                controller.updateCloudBackupPreferences(autoEnabled = true)
+                                controller.backupNow()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                        ) {
+                            Text(
+                                if (latest != null) "Keep Local & Replace Cloud Backup"
+                                else "Upload Local Data to Google Drive"
+                            )
+                        }
+                        TextButton(
+                            onClick = { controller.continueLocalSignedInWithoutDrive() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Keep Local Only (Do Not Upload or Restore)", color = colors.textSecondary)
+                        }
+                    }
+                },
+                confirmButton = {},
+                dismissButton = {}
+            )
+        }
+
+        is CloudAccountFlowModal.AutoRestoreCompleted -> {
+            AlertDialog(
+                onDismissRequest = { controller.dismissModal() },
+                containerColor = colors.surfaceElevated,
+                title = {
+                    Text("Welcome Back", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                },
+                text = {
+                    Text(
+                        "Restored ${modal.preview.habitCount} habits, ${modal.preview.journalCount} journal entries, goals, focus history, and your preferences from Google Drive.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { controller.dismissModal() },
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    ) {
+                        Text("Continue to Dashboard")
+                    }
+                }
+            )
+        }
+    }
+}

@@ -39,7 +39,6 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -123,13 +122,6 @@ enum class FeatureDiscoveryId(
         summary = "Mood tags, text reflections, and encrypted voice notes stored strictly on-device.",
         badge = "Encrypted",
         icon = Icons.Outlined.AutoStories
-    ),
-    WEEKLY_BOSS(
-        storageKey = "weekly_boss",
-        title = "Weekly Boss Fight",
-        summary = "Optional challenge where each completed habit deals real progress damage.",
-        badge = "Optional",
-        icon = Icons.Outlined.Whatshot
     ),
     STREAK_FREEZE(
         storageKey = "streak_freeze",
@@ -650,37 +642,6 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
-                }
-            }
-        }
-
-        FeatureDiscoveryId.WEEKLY_BOSS -> {
-            var bossHp by remember { mutableIntStateOf(72) }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text("Drift Dragon · Weekly Boss", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
-                    Text("$bossHp / 100 HP", style = MaterialTheme.typography.labelMedium, color = colors.accent)
-                }
-                LinearProgressIndicator(
-                    progress = { bossHp / 100f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(999.dp)),
-                    color = colors.accent,
-                    trackColor = colors.border
-                )
-                OutlinedButton(
-                    onClick = {
-                        haptics.habitComplete()
-                        bossHp = if (bossHp <= 18) 100 else bossHp - 18
-                    },
-                    shape = RoundedCornerShape(ExecutingRadii.pill)
-                ) {
-                    Text(if (bossHp <= 18) "Reset Preview Boss" else "Simulate Habit Hit (-18 HP)")
                 }
             }
         }

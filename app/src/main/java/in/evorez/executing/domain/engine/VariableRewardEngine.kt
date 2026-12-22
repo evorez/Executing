@@ -106,7 +106,6 @@ object VariableRewardEngine {
 
     const val SOURCE_BASE_XP = "BASE_XP"
     const val SOURCE_VARIABLE_BONUS = "VARIABLE_BONUS"
-    const val SOURCE_BOSS_VICTORY = "BOSS_VICTORY"
     const val SOURCE_PROGRAM_COMPLETION = "PROGRAM_COMPLETION"
     const val DEFAULT_DAILY_ROLL_LIMIT = 5
 
@@ -129,9 +128,6 @@ object VariableRewardEngine {
     fun ledgerKeyForHabitDate(habitId: Long, dateIso: String): String =
         "var_habit_${habitId}_$dateIso"
 
-    fun bossLedgerKeyForWeek(weekStartIso: String): String =
-        "boss_victory_$weekStartIso"
-
     fun programLedgerKey(programId: String, enrollmentId: Long): String =
         "program_complete_${programId}_$enrollmentId"
 
@@ -140,24 +136,6 @@ object VariableRewardEngine {
 
     fun todayVariableRewardRollCount(entries: List<RewardLedgerEntryEntity>, dateIso: String): Int =
         entries.count { !it.isRevoked && it.sourceType == SOURCE_VARIABLE_BONUS && it.dateIso == dateIso }
-
-    fun createBossVictoryEntry(
-        weekStartIso: String,
-        dateIso: String,
-        nowMillis: Long = SystemExecutingClock.nowMillis()
-    ): RewardLedgerEntryEntity = RewardLedgerEntryEntity(
-        ledgerKey = bossLedgerKeyForWeek(weekStartIso),
-        dateIso = dateIso,
-        sourceType = SOURCE_BOSS_VICTORY,
-        xpDelta = BossFightEngine.BOSS_VICTORY_XP_BONUS,
-        rarityTier = VariableRewardRarity.EPIC.name,
-        bonusQuoteId = null,
-        achievementId = null,
-        cosmeticId = null,
-        isRevoked = false,
-        createdAtMillis = nowMillis,
-        updatedAtMillis = nowMillis
-    )
 
     fun createProgramCompletionEntry(
         programId: String,

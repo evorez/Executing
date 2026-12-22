@@ -27,8 +27,6 @@ import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
-import `in`.evorez.executing.domain.engine.BossCatalog
-import `in`.evorez.executing.domain.engine.BossFightEngine
 import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.FixedExecutingClock
@@ -41,7 +39,6 @@ import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.VariableRewardEngine
 import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.HabitDayState
@@ -344,40 +341,7 @@ class P1b1007PersonalGrowthTest {
     }
 
     @Test
-    fun bossFightAndVariableRewards_authoritativeDamageUndoAndDailyXpCap() {
-        val habits = listOf(
-            HabitEntity(id = 1L, name = "Train", startDateIso = "2026-12-01", scheduleType = ScheduleType.DAILY),
-            HabitEntity(id = 2L, name = "Write", startDateIso = "2026-12-01", scheduleType = ScheduleType.DAILY)
-        )
-        val logs = listOf(
-            HabitLogEntity(habitId = 1L, dateIso = "2026-12-11", state = HabitDayState.COMPLETED, recordedValue = 1.0),
-            HabitLogEntity(habitId = 2L, dateIso = "2026-12-11", state = HabitDayState.COMPLETED, recordedValue = 1.0)
-        )
-
-        val res = BossFightEngine.reconcileWeek(
-            habits = habits,
-            logs = logs,
-            existingState = null,
-            existingCollection = emptyList(),
-            difficulty = BossDifficulty.STANDARD,
-            firstDayOfWeek = DayOfWeek.MONDAY,
-            today = fixedDate
-        )
-        assertThat(BossCatalog.ALL_BOSSES).hasSize(12)
-        assertThat(res.currentState.totalDamage).isEqualTo(BossFightEngine.DAMAGE_PER_HABIT_COMPLETION * 2)
-
-        // Undoing a log removes its boss damage
-        val afterUndo = BossFightEngine.reconcileWeek(
-            habits = habits,
-            logs = logs.take(1),
-            existingState = res.currentState,
-            existingCollection = res.collection,
-            difficulty = BossDifficulty.STANDARD,
-            firstDayOfWeek = DayOfWeek.MONDAY,
-            today = fixedDate
-        )
-        assertThat(afterUndo.currentState.totalDamage).isEqualTo(BossFightEngine.DAMAGE_PER_HABIT_COMPLETION)
-
+    fun variableRewards_dailyXpCapAndDuplicateDeduplication() {
         // Variable rewards honor daily XP cap & deduplicate same habit/date
         val existingEntries = listOf(
             RewardLedgerEntryEntity(
@@ -521,7 +485,6 @@ class P1b1007PersonalGrowthTest {
             it.copy(
                 cardDensity = CardDensity.SPACIOUS,
                 launcherIconKey = "EMERALD",
-                bossDifficulty = BossDifficulty.HEROIC.name,
                 streakFreezeEnabled = true,
                 streakFreezeTokens = 2,
                 markdownIncludeFrontmatter = true
@@ -595,7 +558,6 @@ class P1b1007PersonalGrowthTest {
         val restoredSettings = prefs.settingsFlow.first()
         assertThat(restoredSettings.cardDensity).isEqualTo(CardDensity.SPACIOUS)
         assertThat(restoredSettings.launcherIconKey).isEqualTo("EMERALD")
-        assertThat(restoredSettings.bossDifficulty).isEqualTo(BossDifficulty.HEROIC.name)
         assertThat(restoredSettings.streakFreezeTokens).isEqualTo(2)
 
         assertThat(db.voiceJournalDao().getAllAttachments()).hasSize(1)
@@ -814,13 +776,12 @@ class P1b1007PersonalGrowthTest {
     }
 
     @Test
-    fun personalGrowthSyncHelper_reconcilesFreezeBossCommitmentsAndLinkedProgramCheckIn() = runTest {
+    fun personalGrowthSyncHelper_reconcilesFreezeCommitmentsAndLinkedProgramCheckIn() = runTest {
         val prefs = PreferencesRepository(context)
         prefs.update {
             it.copy(
                 streakFreezeEnabled = true,
                 autoStreakFreezeEnabled = true,
-                bossFightEnabled = true,
                 commitmentsGlobalEnabled = true
             )
         }
@@ -881,7 +842,6 @@ class P1b1007PersonalGrowthTest {
             nowMillis = 6000L,
             sendCommitmentNotification = false
         )
-        assertThat(summary.bossResult.currentState.totalDamage).isGreaterThan(0)
         assertThat(summary.freezeEval.protectedDateIsos).contains("2026-12-10")
         assertThat(summary.freezeEval.protectedDatesByHabit[habitId]).contains("2026-12-10")
     }

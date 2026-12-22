@@ -11,6 +11,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.FocusSessionEntity
@@ -34,7 +35,6 @@ import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.withResetAppearance
-import `in`.evorez.executing.domain.engine.BossReconcileResult
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.EntitlementState
@@ -73,6 +73,7 @@ import `in`.evorez.executing.ui.screens.rewards.PremiumPlansScreen
 import `in`.evorez.executing.ui.screens.rewards.RanksAndRewardsScreen
 import `in`.evorez.executing.ui.screens.rewards.StreakDetailsScreen
 import `in`.evorez.executing.ui.screens.settings.AboutScreen
+import `in`.evorez.executing.ui.screens.settings.AccountCloudBackupScreen
 import `in`.evorez.executing.ui.screens.settings.AppearanceStudioScreen
 import `in`.evorez.executing.ui.screens.settings.BackupRestoreScreen
 import `in`.evorez.executing.ui.screens.settings.FontStudioScreen
@@ -131,7 +132,6 @@ internal class ExecutingShellNavScope(
     val commitmentsState: State<List<CommitmentChallengeEntity>>,
     val programEnrollmentsState: State<List<GuidedProgramEnrollmentEntity>>,
     val rewardLedgerEntriesState: State<List<RewardLedgerEntryEntity>>,
-    val bossFightState: State<BossReconcileResult>,
     val streakFreezeState: State<StreakFreezeEvaluationResult>,
     val lastVariableRewardOutcomeState: State<VariableRewardOutcome?>,
     val focusCallbacksState: State<FocusControllerCallbacks>,
@@ -158,6 +158,31 @@ internal fun NavGraphBuilder.registerExecutingRoutes(s: ExecutingShellNavScope) 
 }
 
 private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNavScope) {
+    composable(Routes.AUTH_GATE) { entry ->
+        ScreenTransitionContainer(
+            this, entry, s.activeEntryState.value, s.visibleEntriesState.value,
+            s.primaryTabRoutes, s.prevCommittedRouteState.value, s.reduceMotionState.value
+        ) {
+            val liveSettings = s.settingsState.value
+            val cloudUiState = s.viewModel.cloudUiState.collectAsStateWithLifecycle().value
+            `in`.evorez.executing.ui.screens.auth.GoogleSignInScreen(
+                settings = liveSettings,
+                controller = s.viewModel.cloudController,
+                uiState = cloudUiState,
+                onProceedToOnboarding = {
+                    s.navController.navigate(Routes.ONBOARDING) {
+                        popUpTo(Routes.AUTH_GATE) { inclusive = true }
+                    }
+                },
+                onProceedToHome = {
+                    s.navController.navigate(PrimaryTab.HOME.route) {
+                        popUpTo(Routes.AUTH_GATE) { inclusive = true }
+                    }
+                }
+            )
+        }
+    }
+
     composable(Routes.ONBOARDING) { entry ->
         ScreenTransitionContainer(
             this, entry, s.activeEntryState.value, s.visibleEntriesState.value,
@@ -472,7 +497,6 @@ private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNav
                     rewardsSnapshot = liveRewardsSnapshot,
                     onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
                     onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
-                    bossState = s.bossFightState.value.currentState,
                     activeCommitments = s.commitmentsState.value,
                     onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
                     onDismissCommitment = { viewModel.dismissCommitmentChallenge(it) },
@@ -1148,16 +1172,10 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
                 maxAuraEnabled = liveSettings.maxAuraEnabled,
                 onToggleMaxAura = { enabled -> viewModel.setMaxAuraEnabled(enabled) },
                 activeEdition = liveSettings.appEdition,
-                bossReconcile = s.bossFightState.value,
                 rewardLedgerEntries = s.rewardLedgerEntriesState.value,
                 onUpdateSettings = { viewModel.updateSettings(it) },
                 onClaimRewardWithAlternative = { rewardId, claimAlt ->
                     viewModel.claimReward(rewardId, claimAsAlternative = claimAlt)
-                },
-                onShareBossVictory = {
-                    phase4Actions?.openFlexCard?.invoke(
-                        `in`.evorez.executing.data.backup.FlexCardCategory.BOSS_VICTORY
-                    )
                 }
             )
         }
@@ -1227,6 +1245,7 @@ private fun NavGraphBuilder.registerSettingsRoutes(s: ExecutingShellNavScope) {
                 onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
                 onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
                 onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) },
+                onOpenAccountCloudBackup = { navController.navigate(Routes.ACCOUNT_CLOUD_BACKUP) },
                 onOpenPrivacySecurity = { navController.navigate(Routes.PRIVACY_SECURITY) },
                 onOpenAbout = { navController.navigate(Routes.ABOUT) },
                 onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
@@ -1343,7 +1362,26 @@ private fun NavGraphBuilder.registerSettingsRoutes(s: ExecutingShellNavScope) {
                     viewModel.clearAllData()
                 },
                 settings = s.settingsState.value,
-                onUpdateSettings = { viewModel.updateSettings(it) }
+                onUpdateSettings = { viewModel.updateSettings(it) },
+                onOpenAccountCloudBackup = { s.navController.navigate(Routes.ACCOUNT_CLOUD_BACKUP) }
+            )
+        }
+    }
+
+    composable(Routes.ACCOUNT_CLOUD_BACKUP) { entry ->
+        ScreenTransitionContainer(
+            this, entry, s.activeEntryState.value, s.visibleEntriesState.value,
+            s.primaryTabRoutes, s.prevCommittedRouteState.value, s.reduceMotionState.value
+        ) {
+            val viewModel = s.viewModel
+            val cloudUiState = viewModel.cloudUiState.collectAsStateWithLifecycle().value
+            AccountCloudBackupScreen(
+                settings = s.settingsState.value,
+                controller = viewModel.cloudController,
+                uiState = cloudUiState,
+                onUpdateSettings = { viewModel.updateSettings(it) },
+                onOpenManualBackups = { s.navController.navigate(Routes.BACKUP_RESTORE) },
+                onBack = { s.navController.popBackStack() }
             )
         }
     }

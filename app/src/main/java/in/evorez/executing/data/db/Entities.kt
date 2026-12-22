@@ -603,7 +603,7 @@ data class GuidedProgramEnrollmentEntity(
 data class RewardLedgerEntryEntity(
     @PrimaryKey val ledgerKey: String,
     val dateIso: String,
-    val sourceType: String, // BASE_XP, VARIABLE_BONUS, BOSS_VICTORY, PROGRAM_COMPLETION
+    val sourceType: String, // BASE_XP, VARIABLE_BONUS, PROGRAM_COMPLETION (plus legacy historical rows)
     val xpDelta: Int = 0,
     val rarityTier: String? = null,
     val bonusQuoteId: Int? = null,

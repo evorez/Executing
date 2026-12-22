@@ -51,6 +51,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
@@ -4561,8 +4562,17 @@ private fun VertexDataBackupScreen(
         }
 
         item {
+            val vertexCloudAction = LocalPhase4Actions.current?.openAccountCloudBackup
             VertexGlassCard {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    VertexActionRow(
+                        icon = Icons.Outlined.CloudQueue,
+                        tint = palette.accent,
+                        title = "Account & Cloud Backup",
+                        subtitle = "Google Sign-In, Drive appDataFolder backup & recovery",
+                        onClick = { vertexCloudAction?.invoke() ?: onOpenBackup() }
+                    )
+                    HorizontalDivider(color = palette.divider, thickness = 0.5.dp, modifier = Modifier.padding(vertical = 4.dp))
                     VertexActionRow(
                         icon = Icons.Outlined.CloudUpload,
                         tint = palette.accent,

@@ -93,6 +93,7 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
+            val startupLocalDataPresent by viewModel.startupLocalDataPresent.collectAsStateWithLifecycle()
             val isUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
 
             DisposableEffect(this@MainActivity) {
@@ -125,7 +126,8 @@ class MainActivity : FragmentActivity() {
             }
 
             val settings = loadedSettings
-            if (settings == null) {
+            val hasInitialLocalData = startupLocalDataPresent
+            if (settings == null || hasInitialLocalData == null) {
                 val systemDark = isSystemInDarkTheme()
                 Box(
                     modifier = Modifier
@@ -266,6 +268,7 @@ class MainActivity : FragmentActivity() {
                     Box(modifier = Modifier.fillMaxSize()) {
                         ExecutingAppShell(
                             viewModel = viewModel,
+                            hasInitialLocalData = hasInitialLocalData,
                             initialDeepLinkRoute = deepLinkRouteState,
                             onConsumeDeepLinkRoute = { deepLinkRouteState = null }
                         )

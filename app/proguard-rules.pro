@@ -3,6 +3,7 @@
 
 # Backup, templates, notifications, and database entities/models
 -keep class in.evorez.executing.data.backup.** { *; }
+-keep class in.evorez.executing.data.cloud.** { *; }
 -keep class in.evorez.executing.data.templates.** { *; }
 -keep class in.evorez.executing.data.db.** { *; }
 -keep class in.evorez.executing.data.preferences.AppSettings { *; }

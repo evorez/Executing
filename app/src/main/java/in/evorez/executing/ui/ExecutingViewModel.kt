@@ -10,6 +10,10 @@ import `in`.evorez.executing.data.backup.BackupInputFormat
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupPreview
 import `in`.evorez.executing.data.backup.BackupValidationResult
+import `in`.evorez.executing.data.cloud.CloudAccountController
+import `in`.evorez.executing.data.cloud.CloudAccountUiState
+import `in`.evorez.executing.data.cloud.CloudBackupChangeObserver
+import `in`.evorez.executing.data.cloud.CloudBackupScheduler
 import `in`.evorez.executing.data.backup.CsvExporter
 import `in`.evorez.executing.data.backup.ExecutionReportData
 import `in`.evorez.executing.data.backup.ReportExporter
@@ -51,10 +55,6 @@ import `in`.evorez.executing.data.repository.SmartPasteBatchOutcome
 import `in`.evorez.executing.data.repository.SmartPasteBulkSettings
 import `in`.evorez.executing.data.repository.SmartPasteImportEntry
 import `in`.evorez.executing.data.repository.TrackerMutationOutcome
-import `in`.evorez.executing.domain.engine.BossFightEngine
-import `in`.evorez.executing.domain.engine.BossReconcileResult
-import `in`.evorez.executing.domain.engine.BossCollectionRecord
-import `in`.evorez.executing.domain.engine.BossWeeklyState
 import `in`.evorez.executing.domain.engine.ComebackEngine
 import `in`.evorez.executing.domain.engine.AccountabilityCommitmentConfig
 import `in`.evorez.executing.domain.engine.CommitmentEngine
@@ -108,7 +108,6 @@ import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
-import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
@@ -312,39 +311,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _bookCatalog = MutableStateFlow<List<BookCatalogItem>>(emptyList())
     val bookCatalog: StateFlow<List<BookCatalogItem>> = _bookCatalog.asStateFlow()
-
-    val bossFightState: StateFlow<BossReconcileResult> = combine(
-        allHabits,
-        allLogs,
-        focusSessions,
-        settings,
-        currentDate
-    ) { habits, logs, sessions, currentSettings, today ->
-        BossFightEngine.reconcileWeek(
-            habits = habits,
-            logs = logs,
-            existingState = BossFightEngine.decodeState(currentSettings.bossWeeklyStateJson),
-            existingCollection = BossFightEngine.decodeCollection(currentSettings.bossCollectionJson),
-            difficulty = runCatching { BossDifficulty.valueOf(currentSettings.bossDifficulty) }.getOrDefault(BossDifficulty.STANDARD),
-            firstDayOfWeek = currentSettings.resolvedFirstDayOfWeek(),
-            today = today,
-            focusSessions = if (currentSettings.bossAutoAttackOnFocusEnabled) sessions else emptyList(),
-            criticalHitsEnabled = currentSettings.bossCriticalHitsEnabled
-        )
-    }.flowOn(Dispatchers.Default)
-        .stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5_000),
-            BossFightEngine.reconcileWeek(
-                habits = emptyList(),
-                logs = emptyList(),
-                existingState = null,
-                existingCollection = emptyList(),
-                difficulty = BossDifficulty.STANDARD,
-                firstDayOfWeek = java.time.DayOfWeek.MONDAY,
-                today = LocalDate.now()
-            )
-        )
 
     val streakFreezeState: StateFlow<StreakFreezeEvaluationResult> = combine(
         allHabits,
@@ -583,6 +549,21 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     private val _restoreEpoch = MutableStateFlow(0L)
     val restoreEpoch: StateFlow<Long> = _restoreEpoch.asStateFlow()
 
+    private val _startupLocalDataPresent = MutableStateFlow<Boolean?>(null)
+    val startupLocalDataPresent: StateFlow<Boolean?> = _startupLocalDataPresent.asStateFlow()
+
+    val cloudController: CloudAccountController = CloudAccountController(
+        appContext = app,
+        db = db,
+        prefs = prefs,
+        scope = viewModelScope,
+        onAfterDataMutated = {
+            suppressCelebrationsAfterRestore()
+            refreshPlatformFull(forceAlarms = true)
+        }
+    )
+    val cloudUiState: StateFlow<CloudAccountUiState> = cloudController.uiState
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
     private val _undoEvents = MutableSharedFlow<PendingUndoAction>(extraBufferCapacity = 4)
@@ -609,6 +590,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
         viewModelScope.launch(Dispatchers.Default) {
             app.pendingRestoreRecovery.await()
+            val hasData = withContext(Dispatchers.IO) {
+                runCatching { BackupManager.hasPopulatedDatabase(db) }.getOrDefault(false)
+            }
+            _startupLocalDataPresent.value = hasData
             reconcileSkippedTaskKeysWithLiveTasks()
             FocusSessionCoordinator.recoverOnStart(app)
             combine(
@@ -1137,7 +1122,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         if (wasDone) {
                             revokeGamificationEvent(gamificationKey)
                         } else {
-                            onCompletionGamificationEvent(gamificationKey, damage = 1)
+                            onCompletionGamificationEvent(gamificationKey)
                         }
                         reconcilePersonalGrowthState()
                         _undoEvents.tryEmit(
@@ -2091,7 +2076,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         if (fresh.isCompleted) {
                             revokeGamificationEvent(gKey)
                         } else {
-                            onCompletionGamificationEvent(gKey, damage = 1)
+                            onCompletionGamificationEvent(gKey)
                         }
                         reconcilePersonalGrowthState()
                         _undoEvents.tryEmit(
@@ -2143,7 +2128,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         prefs.recordObservedDateIfHigher(clock.today().toString())
                         refreshWidgets(WidgetRefreshDomain.TASKS)
                         val gKey = "task_${fresh.id}_${fresh.dateIso}"
-                        onCompletionGamificationEvent(gKey, damage = 1)
+                        onCompletionGamificationEvent(gKey)
                         reconcilePersonalGrowthState()
                         _undoEvents.tryEmit(
                             PendingUndoAction(
@@ -3090,7 +3075,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     )
                 )
                 if (completed) {
-                    onCompletionGamificationEvent("focus_${clock.nowMillis()}_${result.elapsedSeconds}", damage = 2)
+                    onCompletionGamificationEvent("focus_${clock.nowMillis()}_${result.elapsedSeconds}")
                 }
                 _messages.tryEmit(if (completed) "Focus session completed" else "Focus session saved")
             }
@@ -3414,14 +3399,20 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     fun clearAllData() {
         _smartPasteDraft.value = null
         viewModelScope.launch {
+            val prevAccountKey = settings.value.cloudAccountV1.signedInAccountKey
+            if (prevAccountKey.isNotBlank()) {
+                CloudBackupScheduler.cancelAllForAccount(app, prevAccountKey)
+            }
             withContext(Dispatchers.IO) {
                 app.pendingRestoreRecovery.await()
-                BackupManager.clearAllUserData(
-                    db = db,
-                    prefs = prefs,
-                    context = app,
-                    journalFile = BackupManager.defaultRestoreJournalFile(app)
-                )
+                CloudBackupChangeObserver.runSuppressed {
+                    BackupManager.clearAllUserData(
+                        db = db,
+                        prefs = prefs,
+                        context = app,
+                        journalFile = BackupManager.defaultRestoreJournalFile(app)
+                    )
+                }
             }
             refreshPlatformFull(forceAlarms = true)
             _messages.tryEmit("All local data cleared")
@@ -3851,7 +3842,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private suspend fun onCompletionGamificationEvent(eventKey: String, damage: Int) {
+    private suspend fun onCompletionGamificationEvent(eventKey: String) {
         val snap = prefs.getSnapshot()
         val today = clock.today()
         val todayIso = today.toString()

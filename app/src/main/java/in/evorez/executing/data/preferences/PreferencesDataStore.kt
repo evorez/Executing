@@ -83,9 +83,6 @@ data class GamificationExtensionSettings(
     val pendingInitiationCelebrationRankId: String = "",
     val unlockedAlternativeCosmeticIds: Set<String> = emptySet(),
     val streakRecoveryChallengesJson: String = "[]",
-    val bossAutoAttackOnFocusEnabled: Boolean = true,
-    val bossCriticalHitsEnabled: Boolean = true,
-    val bossUnlockedTrophyIds: Set<String> = emptySet(),
     val variableRewardTempCosmeticsJson: String = "[]",
     val variableRewardDailyRollLimit: Int = 5,
     val commitmentAccountabilityConfigsJson: String = "{}"
@@ -297,7 +294,7 @@ data class AppSettings(
     val missedQuietRemindersJson: String = "",
     val dailyQuoteRefreshOffset: Int = 0,
     val dailyQuoteRefreshDateIso: String = "",
-    // P1-B10.0.7: Voice Journal, Markdown Export, Weekly Boss, Streak Freeze, Variable Rewards, Commitments, Launcher Icon
+    // P1-B10.0.7: Voice Journal, Markdown Export, Streak Freeze, Variable Rewards, Commitments, Launcher Icon
     val voiceJournalIncludeInBackup: Boolean = false,
     val voiceJournalEncryptFiles: Boolean = true,
     val markdownExportEnabled: Boolean = false,
@@ -308,13 +305,6 @@ data class AppSettings(
     val markdownIncludeAudioLinks: Boolean = true,
     val markdownManifestJson: String = "{}",
     val lastMarkdownExportMillis: Long = 0L,
-    val bossFightEnabled: Boolean = false,
-    val bossShowOnHome: Boolean = false,
-    val bossDifficulty: String = "STANDARD",
-    val bossWeeklyStateJson: String = "",
-    val bossCollectionJson: String = "[]",
-    val bossPersonalBestDamage: Int = 0,
-    val bossDefeatedCount: Int = 0,
     val streakFreezeEnabled: Boolean = true,
     val autoStreakFreezeEnabled: Boolean = true,
     val streakFreezeTokens: Int = 0,
@@ -347,7 +337,10 @@ data class AppSettings(
     val lastFeedbackPromptMilestoneCount: Int = 0,
     val feedbackPromptDismissed: Boolean = false,
     // P1-B10.0.9A: Immersive Book Reader Preferences grouped to stay well under JVM 255-slot constructor limit
-    val readerV1: ReaderExtensionSettings = ReaderExtensionSettings()
+    val readerV1: ReaderExtensionSettings = ReaderExtensionSettings(),
+    // P2.1: Google Account & Cloud Backup settings grouped in a nested extension block
+    val cloudAccountV1: `in`.evorez.executing.domain.model.CloudAccountExtensionSettings =
+        `in`.evorez.executing.domain.model.CloudAccountExtensionSettings()
 ) {
     val readerThemeId: String get() = readerV1.readerThemeId
     val readerCustomThemeJson: String get() = readerV1.readerCustomThemeJson
@@ -370,9 +363,6 @@ data class AppSettings(
     val pendingInitiationCelebrationRankId: String get() = gamificationV2.pendingInitiationCelebrationRankId
     val unlockedAlternativeCosmeticIds: Set<String> get() = gamificationV2.unlockedAlternativeCosmeticIds
     val streakRecoveryChallengesJson: String get() = gamificationV2.streakRecoveryChallengesJson
-    val bossAutoAttackOnFocusEnabled: Boolean get() = gamificationV2.bossAutoAttackOnFocusEnabled
-    val bossCriticalHitsEnabled: Boolean get() = gamificationV2.bossCriticalHitsEnabled
-    val bossUnlockedTrophyIds: Set<String> get() = gamificationV2.bossUnlockedTrophyIds
     val variableRewardTempCosmeticsJson: String get() = gamificationV2.variableRewardTempCosmeticsJson
     val variableRewardDailyRollLimit: Int get() = gamificationV2.variableRewardDailyRollLimit
     val commitmentAccountabilityConfigsJson: String get() = gamificationV2.commitmentAccountabilityConfigsJson
@@ -692,13 +682,6 @@ class PreferencesRepository(private val context: Context) {
         val MD_INCLUDE_AUDIO_LINKS = booleanPreferencesKey("md_include_audio_links")
         val MD_MANIFEST_JSON = stringPreferencesKey("md_manifest_json")
         val MD_LAST_EXPORT_MS = longPreferencesKey("md_last_export_ms")
-        val BOSS_FIGHT_ENABLED = booleanPreferencesKey("boss_fight_enabled")
-        val BOSS_SHOW_ON_HOME = booleanPreferencesKey("boss_show_on_home")
-        val BOSS_DIFFICULTY = stringPreferencesKey("boss_difficulty")
-        val BOSS_WEEKLY_STATE_JSON = stringPreferencesKey("boss_weekly_state_json")
-        val BOSS_COLLECTION_JSON = stringPreferencesKey("boss_collection_json")
-        val BOSS_PERSONAL_BEST_DMG = intPreferencesKey("boss_personal_best_dmg")
-        val BOSS_DEFEATED_COUNT = intPreferencesKey("boss_defeated_count")
         val FREEZE_ENABLED = booleanPreferencesKey("freeze_enabled")
         val FREEZE_AUTO_ENABLED = booleanPreferencesKey("freeze_auto_enabled")
         val FREEZE_TOKENS = intPreferencesKey("freeze_tokens")
@@ -721,9 +704,6 @@ class PreferencesRepository(private val context: Context) {
         val PENDING_INITIATION_CELEBRATION_RANK_ID = stringPreferencesKey("pending_initiation_celebration_rank_id")
         val UNLOCKED_ALT_COSMETIC_IDS = stringPreferencesKey("unlocked_alt_cosmetic_ids")
         val STREAK_RECOVERY_CHALLENGES_JSON = stringPreferencesKey("streak_recovery_challenges_json")
-        val BOSS_AUTO_ATTACK_FOCUS = booleanPreferencesKey("boss_auto_attack_focus")
-        val BOSS_CRITICAL_HITS_ENABLED = booleanPreferencesKey("boss_critical_hits_enabled")
-        val BOSS_UNLOCKED_TROPHY_IDS = stringPreferencesKey("boss_unlocked_trophy_ids")
         val VAR_REWARD_TEMP_COSMETICS_JSON = stringPreferencesKey("var_reward_temp_cosmetics_json")
         val VAR_REWARD_DAILY_ROLL_LIMIT = intPreferencesKey("var_reward_daily_roll_limit")
         val COMMITMENT_ACCOUNTABILITY_CONFIGS_JSON = stringPreferencesKey("commitment_accountability_configs_json")
@@ -753,6 +733,7 @@ class PreferencesRepository(private val context: Context) {
         val READER_KEEP_AWAKE = booleanPreferencesKey("reader_keep_awake")
         val READER_DAILY_GOAL_MIN = intPreferencesKey("reader_daily_goal_min")
         val READER_DEFAULT_DEPTH = stringPreferencesKey("reader_default_depth")
+        val CLOUD_ACCOUNT_V1_JSON = stringPreferencesKey("cloud_account_v1_json")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -1027,13 +1008,6 @@ class PreferencesRepository(private val context: Context) {
             markdownIncludeAudioLinks = prefBool(p, Keys.MD_INCLUDE_AUDIO_LINKS, true),
             markdownManifestJson = prefStr(p, Keys.MD_MANIFEST_JSON, "{}"),
             lastMarkdownExportMillis = prefLong(p, Keys.MD_LAST_EXPORT_MS, 0L).coerceAtLeast(0L),
-            bossFightEnabled = prefBool(p, Keys.BOSS_FIGHT_ENABLED, false),
-            bossShowOnHome = prefBool(p, Keys.BOSS_SHOW_ON_HOME, false),
-            bossDifficulty = prefNonBlankStr(p, Keys.BOSS_DIFFICULTY, "STANDARD"),
-            bossWeeklyStateJson = prefStr(p, Keys.BOSS_WEEKLY_STATE_JSON),
-            bossCollectionJson = prefStr(p, Keys.BOSS_COLLECTION_JSON, "[]"),
-            bossPersonalBestDamage = prefInt(p, Keys.BOSS_PERSONAL_BEST_DMG, 0).coerceAtLeast(0),
-            bossDefeatedCount = prefInt(p, Keys.BOSS_DEFEATED_COUNT, 0).coerceAtLeast(0),
             streakFreezeEnabled = prefBool(p, Keys.FREEZE_ENABLED, true),
             autoStreakFreezeEnabled = prefBool(p, Keys.FREEZE_AUTO_ENABLED, true),
             streakFreezeTokens = prefInt(p, Keys.FREEZE_TOKENS, 0).coerceIn(0, 10),
@@ -1057,9 +1031,6 @@ class PreferencesRepository(private val context: Context) {
                 pendingInitiationCelebrationRankId = prefStr(p, Keys.PENDING_INITIATION_CELEBRATION_RANK_ID),
                 unlockedAlternativeCosmeticIds = parseStringSet(p[Keys.UNLOCKED_ALT_COSMETIC_IDS]),
                 streakRecoveryChallengesJson = prefStr(p, Keys.STREAK_RECOVERY_CHALLENGES_JSON, "[]"),
-                bossAutoAttackOnFocusEnabled = prefBool(p, Keys.BOSS_AUTO_ATTACK_FOCUS, true),
-                bossCriticalHitsEnabled = prefBool(p, Keys.BOSS_CRITICAL_HITS_ENABLED, true),
-                bossUnlockedTrophyIds = parseStringSet(p[Keys.BOSS_UNLOCKED_TROPHY_IDS]),
                 variableRewardTempCosmeticsJson = prefStr(p, Keys.VAR_REWARD_TEMP_COSMETICS_JSON, "[]"),
                 variableRewardDailyRollLimit = prefInt(p, Keys.VAR_REWARD_DAILY_ROLL_LIMIT, 5).coerceIn(1, 20),
                 commitmentAccountabilityConfigsJson = prefStr(p, Keys.COMMITMENT_ACCOUNTABILITY_CONFIGS_JSON, "{}")
@@ -1076,26 +1047,38 @@ class PreferencesRepository(private val context: Context) {
         )
     }
 
-    private fun applyReaderPreferences(base: AppSettings, p: Preferences): AppSettings = base.copy(
-        readerV1 = ReaderExtensionSettings(
-            readerThemeId = prefNonBlankStr(p, Keys.READER_THEME_ID, "PAPER"),
-            readerCustomThemeJson = prefStr(p, Keys.READER_CUSTOM_THEME_JSON),
-            readerFontFamily = prefNonBlankStr(p, Keys.READER_FONT_FAMILY, "SERIF"),
-            readerFontSizeSp = prefFloat(p, Keys.READER_FONT_SIZE_SP, 18.5f).coerceIn(13f, 30f),
-            readerFontWeight = prefInt(p, Keys.READER_FONT_WEIGHT, 400).let { if (it in listOf(400, 500, 600)) it else 400 },
-            readerLineSpacingMultiplier = prefFloat(p, Keys.READER_LINE_SPACING, 1.55f).coerceIn(1.2f, 2.2f),
-            readerParagraphSpacingDp = prefFloat(p, Keys.READER_PARAGRAPH_SPACING, 14f).coerceIn(6f, 28f),
-            readerHorizontalMarginDp = prefFloat(p, Keys.READER_HORIZONTAL_MARGIN, 24f).coerceIn(12f, 48f),
-            readerTextAlign = prefNonBlankStr(p, Keys.READER_TEXT_ALIGN, "START"),
-            readerPageAnimation = prefNonBlankStr(p, Keys.READER_PAGE_ANIMATION, "PAPER_TURN"),
-            readerVerticalScrollMode = prefBool(p, Keys.READER_VERTICAL_SCROLL, false),
-            readerDirectionRtl = prefBool(p, Keys.READER_DIRECTION_RTL, false),
-            readerBrightnessOverride = prefFloat(p, Keys.READER_BRIGHTNESS, -1f).let { if (it < 0f) -1f else it.coerceIn(0.05f, 1f) },
-            readerKeepScreenAwake = prefBool(p, Keys.READER_KEEP_AWAKE, false),
-            readerDailyGoalMinutes = prefInt(p, Keys.READER_DAILY_GOAL_MIN, 10).coerceIn(5, 180),
-            readerDefaultDepth = prefNonBlankStr(p, Keys.READER_DEFAULT_DEPTH, "STANDARD")
+    private fun applyReaderPreferences(base: AppSettings, p: Preferences): AppSettings {
+        val readerApplied = base.copy(
+            readerV1 = ReaderExtensionSettings(
+                readerThemeId = prefNonBlankStr(p, Keys.READER_THEME_ID, "PAPER"),
+                readerCustomThemeJson = prefStr(p, Keys.READER_CUSTOM_THEME_JSON),
+                readerFontFamily = prefNonBlankStr(p, Keys.READER_FONT_FAMILY, "SERIF"),
+                readerFontSizeSp = prefFloat(p, Keys.READER_FONT_SIZE_SP, 18.5f).coerceIn(13f, 30f),
+                readerFontWeight = prefInt(p, Keys.READER_FONT_WEIGHT, 400).let { if (it in listOf(400, 500, 600)) it else 400 },
+                readerLineSpacingMultiplier = prefFloat(p, Keys.READER_LINE_SPACING, 1.55f).coerceIn(1.2f, 2.2f),
+                readerParagraphSpacingDp = prefFloat(p, Keys.READER_PARAGRAPH_SPACING, 14f).coerceIn(6f, 28f),
+                readerHorizontalMarginDp = prefFloat(p, Keys.READER_HORIZONTAL_MARGIN, 24f).coerceIn(12f, 48f),
+                readerTextAlign = prefNonBlankStr(p, Keys.READER_TEXT_ALIGN, "START"),
+                readerPageAnimation = prefNonBlankStr(p, Keys.READER_PAGE_ANIMATION, "PAPER_TURN"),
+                readerVerticalScrollMode = prefBool(p, Keys.READER_VERTICAL_SCROLL, false),
+                readerDirectionRtl = prefBool(p, Keys.READER_DIRECTION_RTL, false),
+                readerBrightnessOverride = prefFloat(p, Keys.READER_BRIGHTNESS, -1f).let { if (it < 0f) -1f else it.coerceIn(0.05f, 1f) },
+                readerKeepScreenAwake = prefBool(p, Keys.READER_KEEP_AWAKE, false),
+                readerDailyGoalMinutes = prefInt(p, Keys.READER_DAILY_GOAL_MIN, 10).coerceIn(5, 180),
+                readerDefaultDepth = prefNonBlankStr(p, Keys.READER_DEFAULT_DEPTH, "STANDARD")
+            )
         )
-    )
+        val cloudJsonRaw = prefStr(p, Keys.CLOUD_ACCOUNT_V1_JSON)
+        val cloudSettings = if (cloudJsonRaw.isBlank()) {
+            `in`.evorez.executing.domain.model.CloudAccountExtensionSettings()
+        } else {
+            runCatching {
+                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                    .decodeFromString<`in`.evorez.executing.domain.model.CloudAccountExtensionSettings>(cloudJsonRaw)
+            }.getOrDefault(`in`.evorez.executing.domain.model.CloudAccountExtensionSettings())
+        }
+        return readerApplied.copy(cloudAccountV1 = cloudSettings)
+    }
 
     suspend fun recordObservedDateIfHigher(dateIso: String) {
         val candidate = runCatching { java.time.LocalDate.parse(dateIso) }.getOrNull() ?: return
@@ -1350,13 +1333,6 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.MD_INCLUDE_AUDIO_LINKS] = s.markdownIncludeAudioLinks
         p[Keys.MD_MANIFEST_JSON] = s.markdownManifestJson
         p[Keys.MD_LAST_EXPORT_MS] = s.lastMarkdownExportMillis.coerceAtLeast(0L)
-        p[Keys.BOSS_FIGHT_ENABLED] = s.bossFightEnabled
-        p[Keys.BOSS_SHOW_ON_HOME] = s.bossShowOnHome
-        p[Keys.BOSS_DIFFICULTY] = s.bossDifficulty.ifBlank { "STANDARD" }
-        p[Keys.BOSS_WEEKLY_STATE_JSON] = s.bossWeeklyStateJson
-        p[Keys.BOSS_COLLECTION_JSON] = s.bossCollectionJson
-        p[Keys.BOSS_PERSONAL_BEST_DMG] = s.bossPersonalBestDamage.coerceAtLeast(0)
-        p[Keys.BOSS_DEFEATED_COUNT] = s.bossDefeatedCount.coerceAtLeast(0)
         p[Keys.FREEZE_ENABLED] = s.streakFreezeEnabled
         p[Keys.FREEZE_AUTO_ENABLED] = s.autoStreakFreezeEnabled
         p[Keys.FREEZE_TOKENS] = s.streakFreezeTokens.coerceIn(0, s.streakFreezeMaxTokens.coerceIn(1, 10))
@@ -1379,9 +1355,6 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.PENDING_INITIATION_CELEBRATION_RANK_ID] = s.pendingInitiationCelebrationRankId
         p[Keys.UNLOCKED_ALT_COSMETIC_IDS] = s.unlockedAlternativeCosmeticIds.sorted().joinToString(",")
         p[Keys.STREAK_RECOVERY_CHALLENGES_JSON] = s.streakRecoveryChallengesJson
-        p[Keys.BOSS_AUTO_ATTACK_FOCUS] = s.bossAutoAttackOnFocusEnabled
-        p[Keys.BOSS_CRITICAL_HITS_ENABLED] = s.bossCriticalHitsEnabled
-        p[Keys.BOSS_UNLOCKED_TROPHY_IDS] = s.bossUnlockedTrophyIds.sorted().joinToString(",")
         p[Keys.VAR_REWARD_TEMP_COSMETICS_JSON] = s.variableRewardTempCosmeticsJson
         p[Keys.VAR_REWARD_DAILY_ROLL_LIMIT] = s.variableRewardDailyRollLimit.coerceIn(1, 20)
         p[Keys.COMMITMENT_ACCOUNTABILITY_CONFIGS_JSON] = s.commitmentAccountabilityConfigsJson
@@ -1415,6 +1388,12 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.READER_KEEP_AWAKE] = s.readerKeepScreenAwake
         p[Keys.READER_DAILY_GOAL_MIN] = s.readerDailyGoalMinutes.coerceIn(5, 180)
         p[Keys.READER_DEFAULT_DEPTH] = s.readerDefaultDepth.ifBlank { "STANDARD" }
+        p[Keys.CLOUD_ACCOUNT_V1_JSON] = runCatching {
+            kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(
+                `in`.evorez.executing.domain.model.CloudAccountExtensionSettings.serializer(),
+                s.cloudAccountV1
+            )
+        }.getOrDefault("{}")
     }
 
     suspend fun recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) {

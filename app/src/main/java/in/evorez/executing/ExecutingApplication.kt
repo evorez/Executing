@@ -3,6 +3,8 @@ package `in`.evorez.executing
 import android.app.Application
 import android.content.ComponentCallbacks2
 import `in`.evorez.executing.data.backup.BackupManager
+import `in`.evorez.executing.data.cloud.CloudBackupChangeObserver
+import `in`.evorez.executing.data.cloud.CloudBackupScheduler
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
@@ -62,10 +64,12 @@ class ExecutingApplication : Application() {
                 }
             }
             WidgetRefreshScheduler.scheduleNextMidnightRefresh(applicationContext)
+            CloudBackupChangeObserver.install(applicationContext, database, preferences)
             runCatching {
                 val snap = preferences.getSnapshot()
                 LauncherIconManager.reconcileOnStartup(applicationContext, snap.launcherIconKey, snap.appEdition)
                 MarkdownExportWorker.syncSchedule(applicationContext, snap)
+                CloudBackupScheduler.reconcileSchedule(applicationContext, snap)
                 val referencedVoice = database.voiceJournalDao().getAllAttachments().map { it.relativePath }.toSet()
                 VoiceJournalStorage.cleanupTempAndOrphans(applicationContext, referencedVoice)
             }

@@ -4,31 +4,25 @@ import android.content.Context
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
-import `in`.evorez.executing.domain.engine.BossFightEngine
-import `in`.evorez.executing.domain.engine.BossReconcileResult
 import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.GuidedProgramEngine
 import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.StreakFreezeEvaluationResult
-import `in`.evorez.executing.domain.engine.StreakProtectionRecord
 import `in`.evorez.executing.domain.engine.StreakRecoveryChallengeEngine
 import `in`.evorez.executing.domain.engine.VariableRewardEngine
-import `in`.evorez.executing.domain.engine.VariableRewardOutcome
-import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import java.time.LocalDate
 
 data class PersonalGrowthReconcileSummary(
     val freezeEval: StreakFreezeEvaluationResult,
-    val bossResult: BossReconcileResult,
     val newlyAutoProtectedDates: List<String>
 )
 
 /**
- * Single authoritative coordinator for Streak Freeze, Weekly Boss Fight,
- * Boss Victory / Program Completion ledger rewards, Supportive Commitments,
- * and linked Guided Program auto-check-ins across UI, Widgets, and Notifications.
+ * Single authoritative coordinator for Streak Freeze, Streak Recovery Challenges,
+ * Program Completion ledger rewards, Supportive Commitments, and linked Guided Program
+ * auto-check-ins across UI, Widgets, and Notifications.
  */
 object PersonalGrowthSyncHelper {
 
@@ -46,7 +40,6 @@ object PersonalGrowthSyncHelper {
         val habits = repo.getAllHabits().map(protector::unprotectHabit)
         val logs = db.habitLogDao().getAllLogs().map(protector::unprotectHabitLog)
         val tasks = db.taskDao().getAllTasks().map(protector::unprotectTask)
-        val focusSessions = db.focusSessionDao().getAllSessions()
 
         val highest = snap.streakHighestObservedDateIso
             .takeIf { it.isNotBlank() }
@@ -80,54 +73,14 @@ object PersonalGrowthSyncHelper {
             nowMillis = nowMillis
         )
 
-        // 2. Weekly Boss Fight (with Focus Attacks, Critical Hits & Trophies)
-        val bossResult = BossFightEngine.reconcileWeek(
-            habits = habits,
-            logs = logs,
-            existingState = BossFightEngine.decodeState(snap.bossWeeklyStateJson),
-            existingCollection = BossFightEngine.decodeCollection(snap.bossCollectionJson),
-            difficulty = runCatching { BossDifficulty.valueOf(snap.bossDifficulty) }.getOrDefault(BossDifficulty.STANDARD),
-            firstDayOfWeek = snap.resolvedFirstDayOfWeek(),
-            today = today,
-            nowMillis = nowMillis,
-            focusSessions = if (snap.bossAutoAttackOnFocusEnabled) focusSessions else emptyList(),
-            criticalHitsEnabled = snap.bossCriticalHitsEnabled
-        )
-
-        val bossLedgerKey = VariableRewardEngine.bossLedgerKeyForWeek(bossResult.currentState.weekStartIso)
-        if (snap.bossFightEnabled && bossResult.currentState.isDefeated) {
-            val existingBossReward = db.rewardLedgerDao().getEntry(bossLedgerKey)
-            if (existingBossReward == null || existingBossReward.isRevoked) {
-                repo.upsertRewardLedgerEntry(
-                    VariableRewardEngine.createBossVictoryEntry(
-                        weekStartIso = bossResult.currentState.weekStartIso,
-                        dateIso = today.toString(),
-                        nowMillis = nowMillis
-                    )
-                )
-            }
-        } else {
-            val existingBossReward = db.rewardLedgerDao().getEntry(bossLedgerKey)
-            if (existingBossReward != null && !existingBossReward.isRevoked) {
-                repo.revokeRewardLedgerByKey(bossLedgerKey)
-            }
-        }
-
         val encodedChallenges = StreakRecoveryChallengeEngine.encodeChallenges(challengeResolution.challenges)
         val encodedFreezeHistory = StreakFreezeEngine.encodeHistory(freezeEval.history)
-        val encodedBossState = BossFightEngine.encodeState(bossResult.currentState)
-        val encodedBossCollection = BossFightEngine.encodeCollection(bossResult.collection)
 
         if (freezeEval.tokens != snap.streakFreezeTokens ||
             freezeEval.earnedMilestones != snap.streakFreezeEarnedMilestones ||
             freezeEval.protectedDateIsos != snap.streakRescuedDateIsos ||
             encodedFreezeHistory != snap.streakProtectionHistoryJson ||
-            encodedChallenges != snap.streakRecoveryChallengesJson ||
-            encodedBossState != snap.bossWeeklyStateJson ||
-            encodedBossCollection != snap.bossCollectionJson ||
-            bossResult.personalBestDamage != snap.bossPersonalBestDamage ||
-            bossResult.defeatedCount != snap.bossDefeatedCount ||
-            bossResult.unlockedTrophyIds != snap.bossUnlockedTrophyIds
+            encodedChallenges != snap.streakRecoveryChallengesJson
         ) {
             prefs.update { cur ->
                 cur.copy(
@@ -135,19 +88,14 @@ object PersonalGrowthSyncHelper {
                     streakFreezeEarnedMilestones = freezeEval.earnedMilestones,
                     streakRescuedDateIsos = freezeEval.protectedDateIsos,
                     streakProtectionHistoryJson = encodedFreezeHistory,
-                    bossWeeklyStateJson = encodedBossState,
-                    bossCollectionJson = encodedBossCollection,
-                    bossPersonalBestDamage = maxOf(cur.bossPersonalBestDamage, bossResult.personalBestDamage),
-                    bossDefeatedCount = bossResult.defeatedCount,
                     gamificationV2 = cur.gamificationV2.copy(
-                        streakRecoveryChallengesJson = encodedChallenges,
-                        bossUnlockedTrophyIds = bossResult.unlockedTrophyIds
+                        streakRecoveryChallengesJson = encodedChallenges
                     )
                 )
             }
         }
 
-        // 3. Supportive Commitments: auto-resolve completed habits, evaluate new misses, and send 1 reminder
+        // 2. Supportive Commitments: auto-resolve completed habits, evaluate new misses, and send 1 reminder
         if (snap.commitmentsGlobalEnabled) {
             val existingChallenges = repo.getAllCommitments()
             val todayIso = today.toString()
@@ -202,7 +150,6 @@ object PersonalGrowthSyncHelper {
 
         return PersonalGrowthReconcileSummary(
             freezeEval = freezeEval,
-            bossResult = bossResult,
             newlyAutoProtectedDates = freezeEval.newlyAutoProtectedDates
         )
     }

@@ -73,10 +73,11 @@ class P1b1008ExperienceOverhaulTest {
     }
 
     @Test
-    fun featureDiscoveryCatalog_coversTenUniqueFeatures() {
+    fun featureDiscoveryCatalog_coversNineUniqueFeaturesAndExcludesBoss() {
         val entries = FeatureDiscoveryId.entries
-        assertThat(entries).hasSize(10)
-        assertThat(entries.map { it.storageKey }.toSet()).hasSize(10)
+        assertThat(entries).hasSize(9)
+        assertThat(entries.map { it.storageKey }.toSet()).hasSize(9)
+        assertThat(entries.map { it.storageKey }).doesNotContain("weekly_boss")
     }
 
     @Test
@@ -154,7 +155,7 @@ class P1b1008ExperienceOverhaulTest {
     }
 
     @Test
-    fun manifestAndGradle_preserveOfflineIdentityAndProtectedBuildConfig() {
+    fun manifestAndGradle_preserveCloudBoundaryAndProtectedBuildConfig() {
         val manifestFile = File("src/main/AndroidManifest.xml").takeIf { it.exists() }
             ?: File("app/src/main/AndroidManifest.xml")
         val gradleFile = File("build.gradle.kts").takeIf { it.exists() }
@@ -162,7 +163,8 @@ class P1b1008ExperienceOverhaulTest {
 
         if (manifestFile.exists()) {
             val manifestText = manifestFile.readText()
-            assertThat(manifestText).doesNotContain("android.permission.INTERNET")
+            assertThat(manifestText).contains("android.permission.INTERNET")
+            assertThat(manifestText).doesNotContain("com.google.android.gms.permission.AD_ID")
         }
         if (gradleFile.exists()) {
             val gradleText = gradleFile.readText()

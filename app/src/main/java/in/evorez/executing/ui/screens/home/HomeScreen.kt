@@ -106,7 +106,6 @@ import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.withUnifiedDarkMode
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
-import `in`.evorez.executing.domain.engine.BossWeeklyState
 import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
@@ -137,7 +136,6 @@ import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
 import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
-import `in`.evorez.executing.ui.screens.rewards.CompactHomeWeeklyBossCard
 import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
@@ -209,7 +207,6 @@ fun HomeScreen(
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
     onOpenRanksAndRewards: () -> Unit = {},
     onOpenPremiumPlans: () -> Unit = {},
-    bossState: BossWeeklyState? = null,
     activeCommitments: List<CommitmentChallengeEntity> = emptyList(),
     onCompleteCommitment: (CommitmentChallengeEntity) -> Unit = {},
     onDismissCommitment: (CommitmentChallengeEntity) -> Unit = {},
@@ -1756,7 +1753,6 @@ fun HomeScreen(
                 `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(
                     settings = settings,
                     state = `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthState(
-                        bossState = bossState,
                         activeCommitments = activeCommitments,
                         lastVariableRewardOutcome = lastVariableRewardOutcome,
                         onCompleteCommitment = onCompleteCommitment,

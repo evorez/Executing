@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.Widgets
@@ -75,6 +76,7 @@ fun SettingsScreen(
     onOpenFontStudio: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenBackupRestore: () -> Unit,
+    onOpenAccountCloudBackup: () -> Unit = {},
     onOpenPrivacySecurity: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenTemplates: () -> Unit,
@@ -581,9 +583,19 @@ fun SettingsScreen(
             }
 
             item(key = "data_and_backup_group") {
-                SettingsGroupLabel("DATA & BACKUP")
+                SettingsGroupLabel("ACCOUNT, DATA & BACKUP")
                 Spacer(modifier = Modifier.height(6.dp))
                 ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.CloudQueue,
+                        title = "Account & Cloud Backup",
+                        value = settings.cloudAccountV1.signedInEmail.ifBlank { "Sign in" },
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenAccountCloudBackup()
+                        }
+                    )
+                    ExecutingHairlineDivider(indentStart = 34.dp)
                     SettingsNavRow(
                         icon = Icons.Outlined.Backup,
                         title = "Backup & Restore",

@@ -96,8 +96,8 @@ class P1b1008ExperienceInstrumentedTest {
         composeRule.onNodeWithText("Interactive Feature Tour").assertIsDisplayed()
         composeRule.onNodeWithText("Water").assertIsDisplayed()
         composeRule.onNodeWithText("Stretch").performClick()
-        composeRule.onNodeWithText("Weekly Boss Fight").performScrollTo().performClick()
-        composeRule.onNodeWithText("Simulate Habit Hit (-18 HP)").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Streak Freeze").performScrollTo().performClick()
+        composeRule.onNodeWithText("Streak Shield Ready").performScrollTo().assertIsDisplayed()
     }
 
     @Test

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.outlined.Adjust
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -2813,6 +2814,9 @@ private fun MochiProfileTab(
             )
             Spacer(modifier = Modifier.height(6.dp))
             MochiClayCard(cornerRadius = 24.dp, padding = PaddingValues(vertical = 6.dp)) {
+                val mochiCloudAction = LocalPhase4Actions.current?.openAccountCloudBackup
+                MochiNavListRow(Icons.Outlined.CloudQueue, "Account & Cloud Backup", "", { mochiCloudAction?.invoke() ?: onOpenBackup() })
+                HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.Backup, "Data & Backup", "", onOpenBackup)
                 HorizontalDivider(color = palette.divider, thickness = 0.6.dp, modifier = Modifier.padding(horizontal = 16.dp))
                 MochiNavListRow(Icons.Outlined.Settings, "All Settings & About", "", onOpenSettings)

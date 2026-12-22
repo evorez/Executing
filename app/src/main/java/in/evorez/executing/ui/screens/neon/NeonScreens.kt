@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -4131,6 +4132,15 @@ private fun NeonProfileTab(
             Spacer(Modifier.height(6.dp))
             NeonGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val neonCloudAction = LocalPhase4Actions.current?.openAccountCloudBackup
+                    NeonProfileNavRow(
+                        icon = Icons.Outlined.CloudQueue,
+                        accent = palette.cyan,
+                        title = "Account & Cloud Backup",
+                        trailingText = "",
+                        onClick = { neonCloudAction?.invoke() ?: onOpenBackup() }
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     NeonProfileNavRow(
                         icon = Icons.Outlined.Backup,
                         accent = palette.cyan,

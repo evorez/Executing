@@ -203,10 +203,11 @@ class P1b1005cAuditAndRegressionTest {
     }
 
     @Test
-    fun `manifest, ShareReceiver, ViewModel, and QuickInbox widget XML preserve offline privacy and post-OCR fixes`() {
+    fun `manifest, ShareReceiver, ViewModel, and QuickInbox widget XML preserve privacy boundaries and post-OCR fixes`() {
         val root = resolveRepoRoot()
         val manifest = File(root, "app/src/main/AndroidManifest.xml").readText()
-        assertThat(manifest).doesNotContain("android.permission.INTERNET")
+        assertThat(manifest).contains("android.permission.INTERNET")
+        assertThat(manifest).doesNotContain("com.google.android.gms.permission.AD_ID")
         assertThat(manifest).doesNotContain("android.permission.CAMERA")
 
         val baseWidgetXml = File(root, "app/src/main/res/xml/widget_quick_inbox_info.xml").readText()

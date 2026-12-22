@@ -40,7 +40,6 @@ import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
-import `in`.evorez.executing.domain.engine.BossCatalog
 import `in`.evorez.executing.domain.engine.DailyQuoteEngine
 import `in`.evorez.executing.domain.engine.DayClosingEngine
 import `in`.evorez.executing.domain.engine.DisciplineRank
@@ -238,7 +237,6 @@ internal fun ExecutingAppShellOverlays(
 
     flexCardCategory?.let { initialFlexCategory ->
         val isDarkNow = ExecutingTheme.colors.isDark
-        val liveBossReconcile by viewModel.bossFightState.collectAsStateWithLifecycle()
         val flexData = remember(
             initialFlexCategory,
             settings.appEdition,
@@ -253,9 +251,7 @@ internal fun ExecutingAppShellOverlays(
             trackerLogs,
             executionStreak,
             rankingState,
-            currentDate,
-            liveBossReconcile,
-            settings.bossDefeatedCount
+            currentDate
         ) {
             val today = currentDate
             val weekSummary = ExecutionStatsCalculator.summarizeRange(
@@ -306,11 +302,6 @@ internal fun ExecutingAppShellOverlays(
                 refreshOffset = settings.dailyQuoteRefreshOffset,
                 refreshDateIso = settings.dailyQuoteRefreshDateIso
             )
-            val bossState = liveBossReconcile.currentState
-            val bossCollectionHit = liveBossReconcile.collection.lastOrNull { it.defeated }
-                ?: liveBossReconcile.collection.lastOrNull()
-            val bossDef = BossCatalog.byId(bossState.bossId)
-            val bossDays = bossCollectionHit?.daysTaken ?: bossState.dailyBreakdown().size
             ExecutionFlexCardData(
                 category = initialFlexCategory,
                 edition = settings.appEdition,
@@ -331,15 +322,7 @@ internal fun ExecutingAppShellOverlays(
                 totalXp = totalXpEstimate,
                 level = levelEstimate,
                 optionalHabitLabels = activeHabits.take(3).map { it.name },
-                dateIso = today.toString(),
-                bossName = bossDef.name,
-                bossDifficultyLabel = bossState.difficulty.lowercase()
-                    .replaceFirstChar { it.uppercaseChar() },
-                bossDamageDealt = bossState.totalDamage,
-                bossDaysTaken = bossDays,
-                bossFocusAttacks = bossState.focusAttacksCount,
-                bossCriticalHits = bossState.criticalHitsCount,
-                bossDefeatedCount = settings.bossDefeatedCount
+                dateIso = today.toString()
             )
         }
         ExecutionFlexCardSheet(
@@ -674,6 +657,9 @@ internal fun buildShellPhase4Actions(
     openFlexCard = onOpenFlexCard,
     openLibrary = {
         navController.navigate(Routes.LIBRARY) { launchSingleTop = true }
+    },
+    openAccountCloudBackup = {
+        navController.navigate(Routes.ACCOUNT_CLOUD_BACKUP) { launchSingleTop = true }
     },
     saveAccountabilityConfig = { habitId, cfg -> viewModel.setCommitmentAccountabilityConfig(habitId, cfg) },
     inboxCount = liveInboxCount,

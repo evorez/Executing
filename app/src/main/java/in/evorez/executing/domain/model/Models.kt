@@ -191,13 +191,6 @@ enum class CardDensity(val label: String) {
 }
 
 @Serializable
-enum class BossDifficulty(val label: String, val multiplier: Float, val subtitle: String) {
-    CASUAL("Casual", 0.8f, "Relaxed weekly target"),
-    STANDARD("Standard", 1.0f, "Balanced weekly opportunity"),
-    HEROIC("Heroic", 1.25f, "Ambitious full-consistency push")
-}
-
-@Serializable
 enum class MarkdownExportScope(val label: String) {
     SINGLE_ENTRY("Current Journal Entry"),
     DAILY_JOURNAL("Daily Journal"),
@@ -310,7 +303,6 @@ enum class RewardType {
 enum class CosmeticCategory(val label: String) {
     PROFILE_FRAME("Profile Frame"),
     COMPLETION_EFFECT("Completion Effect"),
-    BOSS_ENVIRONMENT("Boss Environment"),
     ACCENT_PALETTE("Accent Palette"),
     AURA("Signature Aura")
 }

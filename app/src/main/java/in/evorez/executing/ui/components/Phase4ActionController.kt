@@ -65,6 +65,7 @@ data class Phase4Actions(
     val hideDailyQuotes: () -> Unit = {},
     val openFlexCard: (`in`.evorez.executing.data.backup.FlexCardCategory) -> Unit = {},
     val openLibrary: () -> Unit = {},
+    val openAccountCloudBackup: () -> Unit = {},
     val saveAccountabilityConfig: (Long, `in`.evorez.executing.domain.engine.AccountabilityCommitmentConfig) -> Unit = { _, _ -> }
 )
 

@@ -121,7 +121,8 @@ fun BackupRestoreScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {},
     onCreateEncryptedBackupWithVoice: (suspend (CharArray, Boolean) -> String)? = null,
     onCreateBackupJsonWithVoice: (suspend (Boolean) -> String)? = null,
-    onOpenMarkdownExport: () -> Unit = {}
+    onOpenMarkdownExport: () -> Unit = {},
+    onOpenAccountCloudBackup: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val context = LocalContext.current
@@ -767,6 +768,36 @@ fun BackupRestoreScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = ExecutingSpacing.navClearance),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item {
+                val cloud = settings.cloudAccountV1
+                ExecutingCard(elevated = true) {
+                    Text(
+                        "GOOGLE ACCOUNT & AUTOMATIC CLOUD BACKUP",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.accent
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = if (cloud.isSignedIn) {
+                            "${cloud.signedInEmail} · ${if (cloud.autoCloudBackupEnabled) "Auto Backup On" else "Connected"}"
+                        } else {
+                            "Sign in with Google for automatic Google Drive appDataFolder backup & seamless recovery."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = onOpenAccountCloudBackup,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+                    ) {
+                        Text(if (cloud.isSignedIn) "Manage Account & Cloud Backup" else "Open Account & Cloud Backup")
+                    }
+                }
+            }
+
             item {
                 val localStamp = remember(settings.lastLocalBackupAtMillis) {
                     if (settings.lastLocalBackupAtMillis > 0L) {

@@ -90,7 +90,6 @@ import `in`.evorez.executing.data.backup.ShareCardFormat
 import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.AlternativeRewardCatalog
-import `in`.evorez.executing.domain.engine.BossReconcileResult
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankRegistry
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
@@ -104,7 +103,6 @@ import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
@@ -149,11 +147,9 @@ fun RanksAndRewardsScreen(
     maxAuraEnabled: Boolean = true,
     onToggleMaxAura: (Boolean) -> Unit = {},
     activeEdition: AppEdition = AppEdition.CLASSIC,
-    bossReconcile: BossReconcileResult? = null,
     rewardLedgerEntries: List<RewardLedgerEntryEntity> = emptyList(),
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {},
-    onClaimRewardWithAlternative: (String, Boolean) -> Unit = { id, _ -> onClaimReward(id) },
-    onShareBossVictory: () -> Unit = {}
+    onClaimRewardWithAlternative: (String, Boolean) -> Unit = { id, _ -> onClaimReward(id) }
 ) {
     val colors = ExecutingTheme.colors
     val appSettings = ExecutingTheme.settings
@@ -328,41 +324,11 @@ fun RanksAndRewardsScreen(
 
             when (activeTab) {
                 RanksHubTab.JOURNEY -> {
-                    if (appSettings.bossFightEnabled && bossReconcile != null) {
-                        item(key = "weekly_boss_card") {
-                            WeeklyBossSectionCard(
-                                settings = appSettings,
-                                bossState = bossReconcile.currentState,
-                                collection = bossReconcile.collection,
-                                onSelectDifficulty = { diff ->
-                                    onUpdateSettings { it.copy(bossDifficulty = diff.name) }
-                                },
-                                onToggleShowOnHome = { show ->
-                                    onUpdateSettings { it.copy(bossShowOnHome = show) }
-                                },
-                                onToggleFocusAutoAttack = { enabled ->
-                                    onUpdateSettings {
-                                        it.copy(gamificationV2 = it.gamificationV2.copy(bossAutoAttackOnFocusEnabled = enabled))
-                                    }
-                                },
-                                onToggleCriticalHits = { enabled ->
-                                    onUpdateSettings {
-                                        it.copy(gamificationV2 = it.gamificationV2.copy(bossCriticalHitsEnabled = enabled))
-                                    }
-                                },
-                                onShareBossVictory = onShareBossVictory
-                            )
-                        }
-                    }
-
                     item(key = "gamification_controls_card") {
                         GamificationControlsAndHistoryCard(
                             settings = appSettings,
                             ledgerEntries = rewardLedgerEntries,
                             todayIso = today.toString(),
-                            onToggleBossFight = { enabled ->
-                                onUpdateSettings { it.copy(bossFightEnabled = enabled) }
-                            },
                             onToggleVariableRewards = { enabled ->
                                 onUpdateSettings { it.copy(variableRewardsEnabled = enabled) }
                             },
@@ -388,8 +354,7 @@ fun RanksAndRewardsScreen(
                                 val idxInMilestones = DisciplineRankRegistry.MILESTONE_RANKS.indexOf(targetRank)
                                 if (idxInMilestones >= 0) {
                                     coroutineScope.launch {
-                                        val extraOffset = if (appSettings.bossFightEnabled && bossReconcile != null) 5 else 4
-                                        val listItemIndex = extraOffset + idxInMilestones
+                                        val listItemIndex = 4 + idxInMilestones
                                         if (reduceMotion) {
                                             listState.scrollToItem(listItemIndex)
                                         } else {

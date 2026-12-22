@@ -18,10 +18,6 @@ import `in`.evorez.executing.domain.engine.AccountabilityCommitmentConfig
 import `in`.evorez.executing.domain.engine.AccountabilityKind
 import `in`.evorez.executing.domain.engine.AccountabilityPresetCatalog
 import `in`.evorez.executing.domain.engine.AlternativeRewardCatalog
-import `in`.evorez.executing.domain.engine.BossCatalog
-import `in`.evorez.executing.domain.engine.BossEnvironment
-import `in`.evorez.executing.domain.engine.BossFightEngine
-import `in`.evorez.executing.domain.engine.BossTrophyCatalog
 import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingEngine
@@ -41,7 +37,6 @@ import `in`.evorez.executing.domain.engine.TemporaryEditionPassEngine
 import `in`.evorez.executing.domain.engine.VariableRewardEngine
 import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
@@ -323,107 +318,6 @@ class P1b101AdvancedGamificationTest {
     }
 
     @Test
-    fun `boss fight supports focus attacks, deterministic critical hits, undo revocation, midweek scaling, and trophies`() {
-        val monday = fixedDate.with(DayOfWeek.MONDAY)
-        val habit = HabitEntity(
-            id = 21L,
-            name = "Morning Code",
-            category = "Build",
-            type = HabitType.BOOLEAN,
-            scheduleType = ScheduleType.DAILY,
-            startDateIso = monday.minusDays(7).toString(),
-            createdAtMillis = clock.nowMillis()
-        )
-        val logs = (0..2).map { offset ->
-            HabitLogEntity(
-                habitId = 21L,
-                dateIso = monday.plusDays(offset.toLong()).toString(),
-                state = HabitDayState.COMPLETED,
-                recordedValue = 1.0,
-                updatedAtMillis = clock.nowMillis()
-            )
-        }
-        val genuineFocus = FocusSessionEntity(
-            id = 1L,
-            dateIso = monday.plusDays(2).toString(),
-            mode = FocusModeType.POMODORO,
-            phase = FocusSessionPhase.WORK,
-            plannedSeconds = 2_700,
-            elapsedSeconds = 2_700, // 45m -> triggers DEEP_FOCUS_SURGE crit + focus damage
-            startedAtMillis = clock.nowMillis() - 3_000_000L,
-            endedAtMillis = clock.nowMillis(),
-            completed = true,
-            linkedHabitId = 21L
-        )
-        val tooShortFocus = FocusSessionEntity(
-            id = 2L,
-            dateIso = monday.plusDays(2).toString(),
-            mode = FocusModeType.POMODORO,
-            phase = FocusSessionPhase.WORK,
-            plannedSeconds = 600,
-            elapsedSeconds = 300, // < 10m -> ignored
-            startedAtMillis = clock.nowMillis() - 400_000L,
-            endedAtMillis = clock.nowMillis(),
-            completed = true
-        )
-
-        val result = BossFightEngine.reconcileWeek(
-            habits = listOf(habit),
-            logs = logs,
-            existingState = null,
-            existingCollection = emptyList(),
-            difficulty = BossDifficulty.STANDARD,
-            firstDayOfWeek = DayOfWeek.MONDAY,
-            today = monday.plusDays(2),
-            nowMillis = clock.nowMillis(),
-            focusSessions = listOf(genuineFocus, tooShortFocus),
-            currentGenuineStreakDays = 7,
-            criticalHitsEnabled = true
-        )
-
-        assertThat(result.currentState.focusAttacksCount).isEqualTo(1)
-        assertThat(result.currentState.focusDamageTotal).isGreaterThan(0)
-        assertThat(result.currentState.criticalHitsCount).isGreaterThan(0)
-        assertThat(result.currentState.critDamageTotal).isGreaterThan(0)
-
-        // All 6 BossEnvironments are mapped across BossCatalog
-        assertThat(BossCatalog.ALL_BOSSES.map { BossCatalog.environmentForBoss(it) }.toSet())
-            .containsExactlyElementsIn(BossEnvironment.entries)
-
-        // Undo the focus session -> Focus damage revokes cleanly
-        val afterUndo = BossFightEngine.reconcileWeek(
-            habits = listOf(habit),
-            logs = logs,
-            existingState = result.currentState,
-            existingCollection = result.collection,
-            difficulty = BossDifficulty.STANDARD,
-            firstDayOfWeek = DayOfWeek.MONDAY,
-            today = monday.plusDays(2),
-            nowMillis = clock.nowMillis(),
-            focusSessions = emptyList(),
-            currentGenuineStreakDays = 7,
-            criticalHitsEnabled = true
-        )
-        assertThat(afterUndo.currentState.focusAttacksCount).isEqualTo(0)
-        assertThat(afterUndo.currentState.focusDamageTotal).isEqualTo(0)
-
-        // Midweek start marks activatedMidweek without fabricating prior week collection entries
-        val midweekResult = BossFightEngine.reconcileWeek(
-            habits = listOf(habit),
-            logs = emptyList(),
-            existingState = null,
-            existingCollection = emptyList(),
-            difficulty = BossDifficulty.STANDARD,
-            firstDayOfWeek = DayOfWeek.MONDAY,
-            today = monday.plusDays(3),
-            nowMillis = clock.nowMillis()
-        )
-        assertThat(midweekResult.currentState.activatedMidweek).isTrue()
-        assertThat(midweekResult.collection).isEmpty()
-        assertThat(BossTrophyCatalog.ALL_TROPHIES.size).isAtLeast(15)
-    }
-
-    @Test
     fun `variable reward daily roll cap blocks extra rolls once limit reached`() {
         val entries = mutableListOf<RewardLedgerEntryEntity>()
         val todayIso = fixedDate.toString()
@@ -456,17 +350,15 @@ class P1b101AdvancedGamificationTest {
     }
 
     @Test
-    fun `boss victory flex card renders across editions and hides habit names by default`() {
+    fun `execution flex card renders across editions without boss fields and hides habit names by default`() {
         val data = ExecutionFlexCardData(
-            category = FlexCardCategory.BOSS_VICTORY,
+            category = FlexCardCategory.RANK_ACHIEVEMENT,
             edition = AppEdition.LUMINA,
-            bossName = "The Procrastinator",
-            bossDifficultyLabel = "Standard",
-            bossDamageDealt = 120,
-            bossDaysTaken = 5,
-            bossFocusAttacks = 3,
-            bossCriticalHits = 2,
-            bossDefeatedCount = 4,
+            rank = DisciplineRank.ELITE,
+            currentStreakDays = 90,
+            bestStreakDays = 90,
+            weeklyRatePercent = 94,
+            monthlyRatePercent = 91,
             optionalHabitLabels = listOf("Secret Private Habit")
         )
         assertThat(data.showHabitNames).isFalse()

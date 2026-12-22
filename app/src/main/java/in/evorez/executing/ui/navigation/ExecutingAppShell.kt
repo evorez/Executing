@@ -272,10 +272,12 @@ internal fun ScreenTransitionContainer(
 @Composable
 fun ExecutingAppShell(
     viewModel: ExecutingViewModel,
+    hasInitialLocalData: Boolean = false,
     initialDeepLinkRoute: String? = null,
     onConsumeDeepLinkRoute: () -> Unit = {}
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val cloudUiState by viewModel.cloudUiState.collectAsStateWithLifecycle()
     val currentDate by viewModel.currentDate.collectAsStateWithLifecycle()
     val activeHabits by viewModel.activeHabits.collectAsStateWithLifecycle()
     val archivedHabits by viewModel.archivedHabits.collectAsStateWithLifecycle()
@@ -311,7 +313,6 @@ fun ExecutingAppShell(
     val commitments by viewModel.commitments.collectAsStateWithLifecycle()
     val programEnrollments by viewModel.programEnrollments.collectAsStateWithLifecycle()
     val rewardLedgerEntries by viewModel.rewardLedgerEntries.collectAsStateWithLifecycle()
-    val bossFightState by viewModel.bossFightState.collectAsStateWithLifecycle()
     val streakFreezeState by viewModel.streakFreezeState.collectAsStateWithLifecycle()
     val lastVariableRewardOutcome by viewModel.lastVariableRewardOutcome.collectAsStateWithLifecycle()
 
@@ -469,12 +470,14 @@ fun ExecutingAppShell(
         setOf(
             Routes.ABOUT,
             Routes.LICENSES,
+            Routes.AUTH_GATE,
             Routes.ONBOARDING,
             Routes.SETTINGS,
             Routes.APPEARANCE_STUDIO,
             Routes.HOMESCREEN_WIDGETS,
             Routes.FONT_STUDIO,
             Routes.NOTIFICATIONS_SETTINGS,
+            Routes.ACCOUNT_CLOUD_BACKUP,
             Routes.PRIVACY_SECURITY
         )
     }
@@ -635,7 +638,6 @@ fun ExecutingAppShell(
     val commitmentsState = rememberUpdatedState(commitments)
     val programEnrollmentsState = rememberUpdatedState(programEnrollments)
     val rewardLedgerEntriesState = rememberUpdatedState(rewardLedgerEntries)
-    val bossFightStateHolder = rememberUpdatedState(bossFightState)
     val streakFreezeStateHolder = rememberUpdatedState(streakFreezeState)
     val lastVariableRewardOutcomeState = rememberUpdatedState(lastVariableRewardOutcome)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
@@ -738,12 +740,22 @@ fun ExecutingAppShell(
                     val liveCommitments = commitmentsState.value
                     val liveProgramEnrollments = programEnrollmentsState.value
                     val liveRewardLedgerEntries = rewardLedgerEntriesState.value
-                    val liveBossFightState = bossFightStateHolder.value
                     val liveStreakFreezeState = streakFreezeStateHolder.value
                     val liveLastVariableRewardOutcome = lastVariableRewardOutcomeState.value
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
-                    val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
+                    val startDest = remember(hasInitialLocalData) {
+                        when (
+                            `in`.evorez.executing.domain.engine.AuthStartupPolicy.resolveStartupDestination(
+                                settings = settingsState.value,
+                                hasPopulatedLocalData = hasInitialLocalData
+                            )
+                        ) {
+                            `in`.evorez.executing.domain.engine.StartupDestination.AUTH_GATE -> Routes.AUTH_GATE
+                            `in`.evorez.executing.domain.engine.StartupDestination.ONBOARDING -> Routes.ONBOARDING
+                            `in`.evorez.executing.domain.engine.StartupDestination.HOME -> PrimaryTab.HOME.route
+                        }
+                    }
 
                     // Track 100% daily task/habit completion transitions across all 5 editions
                     val shellHaptics = LocalExecutingHaptics.current
@@ -1062,7 +1074,6 @@ fun ExecutingAppShell(
                             LocalUniversalWidgetSession provides widgetSession,
                             LocalPhase4Actions provides phase4Actions,
                             LocalHomePersonalGrowthState provides HomePersonalGrowthState(
-                                bossState = liveBossFightState?.currentState,
                                 activeCommitments = liveCommitments,
                                 lastVariableRewardOutcome = liveLastVariableRewardOutcome,
                                 onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
@@ -1121,7 +1132,8 @@ fun ExecutingAppShell(
                                         (to in primaryTabRoutes || to == Routes.FOCUS)
 
                                 fun isOnboardingFlow(from: String?, to: String?): Boolean =
-                                    from == Routes.ONBOARDING || to == Routes.ONBOARDING
+                                    from == Routes.ONBOARDING || to == Routes.ONBOARDING ||
+                                        from == Routes.AUTH_GATE || to == Routes.AUTH_GATE
 
                                 Box(
                                     modifier = Modifier.fillMaxSize()
@@ -1175,7 +1187,6 @@ fun ExecutingAppShell(
                                         commitmentsState = commitmentsState,
                                         programEnrollmentsState = programEnrollmentsState,
                                         rewardLedgerEntriesState = rewardLedgerEntriesState,
-                                        bossFightState = bossFightStateHolder,
                                         streakFreezeState = streakFreezeStateHolder,
                                         lastVariableRewardOutcomeState = lastVariableRewardOutcomeState,
                                         focusCallbacksState = sharedFocusCallbacksState,
@@ -1335,6 +1346,7 @@ fun ExecutingAppShell(
                                 activeRoute == Routes.FOCUS ||
                                 activeRoute == Routes.JOURNAL ||
                                 activeRoute == Routes.DAILY_DEBRIEF ||
+                                activeRoute == Routes.AUTH_GATE ||
                                 activeRoute == Routes.ONBOARDING ||
                                 voiceRecordingActive
                             val displayedRankCelebration = if (!isDeferringRankCelebration) {
@@ -1741,5 +1753,10 @@ fun ExecutingAppShell(
             showMarkdownExportSheet = false
             markdownSingleEntryId = null
         }
+    )
+
+    `in`.evorez.executing.ui.screens.auth.CloudAccountModalHost(
+        controller = viewModel.cloudController,
+        uiState = cloudUiState
     )
 }

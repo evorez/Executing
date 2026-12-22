@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Google Cloud OAuth 2.0 Web Client ID for Android Credential Manager Sign in with Google.
+        Leave blank in unconfigured source builds; see GOOGLE_AUTH_SETUP.md for step-by-step setup.
+        Example format: 123456789012-abcdefghijklmnopqrstuvwxyz123456.apps.googleusercontent.com
+        NEVER commit real OAuth client secrets here (only the public Web Client ID is used).
+    -->
+    <string name="executing_google_web_client_id" translatable="false"></string>
+</resources>

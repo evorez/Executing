@@ -185,6 +185,11 @@ dependencies {
 
     implementation(libs.androidx.biometric)
 
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play-services-auth)
+    implementation(libs.google.identity.googleid)
+    implementation(libs.google.play.services.auth)
+
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 

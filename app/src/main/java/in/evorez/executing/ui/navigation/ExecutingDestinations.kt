@@ -15,6 +15,7 @@ enum class PrimaryTab(
 }
 
 object Routes {
+    const val AUTH_GATE = "auth_gate"
     const val ONBOARDING = "onboarding"
     const val HABIT_DETAIL = "habit_detail/{habitId}"
     fun habitDetail(habitId: Long) = "habit_detail/$habitId"
@@ -60,6 +61,7 @@ object Routes {
     const val FONT_STUDIO = "font_studio"
     const val NOTIFICATIONS_SETTINGS = "notifications_settings"
     const val BACKUP_RESTORE = "backup_restore"
+    const val ACCOUNT_CLOUD_BACKUP = "account_cloud_backup"
     const val PRIVACY_SECURITY = "privacy_security"
     const val ABOUT = "about"
     const val LICENSES = "licenses"

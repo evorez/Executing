@@ -22,13 +22,11 @@ import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
-import `in`.evorez.executing.domain.engine.BossFightEngine
 import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.VariableRewardCatalog
 import `in`.evorez.executing.domain.engine.VariableRewardOutcome
 import `in`.evorez.executing.domain.engine.VariableRewardRarity
 import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.BossDifficulty
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.MarkdownExportScope
 import `in`.evorez.executing.domain.model.ScheduleType
@@ -48,7 +46,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.security.KeyStore
-import java.time.DayOfWeek
 import java.time.LocalDate
 
 @RunWith(AndroidJUnit4::class)
@@ -143,15 +140,6 @@ class P1b1007InstrumentationTest {
 
     @Test
     fun homePersonalGrowthStrip_rendersAndDispatchesAcrossAllSixEditions() {
-        val boss = BossFightEngine.reconcileWeek(
-            habits = emptyList(),
-            logs = emptyList(),
-            existingState = null,
-            existingCollection = emptyList(),
-            difficulty = BossDifficulty.STANDARD,
-            firstDayOfWeek = DayOfWeek.MONDAY,
-            today = LocalDate.of(2026, 12, 11)
-        ).currentState
         val challenge = CommitmentChallengeEntity(
             id = 4L,
             habitId = 1L,
@@ -182,16 +170,11 @@ class P1b1007InstrumentationTest {
         for (edition in AppEdition.entries) {
             var completedClicked = false
             composeRule.setContent {
-                val settings = AppSettings(
-                    appEdition = edition,
-                    bossFightEnabled = true,
-                    bossShowOnHome = true
-                )
+                val settings = AppSettings(appEdition = edition)
                 ExecutingTheme(settings = settings) {
                     HomePersonalGrowthStrip(
                         settings = settings,
                         state = HomePersonalGrowthState(
-                            bossState = boss,
                             activeCommitments = listOf(challenge),
                             lastVariableRewardOutcome = bonus,
                             onCompleteCommitment = { completedClicked = true }

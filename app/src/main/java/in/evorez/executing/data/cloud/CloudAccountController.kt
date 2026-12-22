@@ -1,0 +1,1240 @@
+package `in`.evorez.executing.data.cloud
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import `in`.evorez.executing.data.backup.BackupManager
+import `in`.evorez.executing.data.backup.BackupPreview
+import `in`.evorez.executing.data.db.ExecutingDatabase
+import `in`.evorez.executing.data.preferences.PreferencesRepository
+import `in`.evorez.executing.domain.engine.AccountLinkConflictKind
+import `in`.evorez.executing.domain.engine.AccountSwitchIsolationRequirement
+import `in`.evorez.executing.domain.engine.AuthStartupPolicy
+import `in`.evorez.executing.domain.engine.StartupDestination
+import `in`.evorez.executing.domain.model.CloudBackupEncryptionMode
+import `in`.evorez.executing.domain.model.CloudBackupGenerationSummary
+import `in`.evorez.executing.domain.model.CloudBackupSyncStatus
+import `in`.evorez.executing.domain.model.GoogleAccountProfile
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed class CloudAccountFlowModal {
+    data class DriveConsentRequired(
+        val accountKey: String,
+        val email: String,
+        val pendingIntent: PendingIntent
+    ) : CloudAccountFlowModal()
+
+    data class PasswordPromptForRestore(
+        val generation: CloudBackupGenerationSummary,
+        val errorMessage: String? = null
+    ) : CloudAccountFlowModal()
+
+    data class PasswordPromptForBackup(
+        val isSwitchToEncrypted: Boolean = false,
+        val errorMessage: String? = null
+    ) : CloudAccountFlowModal()
+
+    data class ConflictPrompt(
+        val accountKey: String,
+        val generations: List<CloudBackupGenerationSummary>,
+        val conflictKind: AccountLinkConflictKind
+    ) : CloudAccountFlowModal()
+
+    data class AutoRestoreCompleted(
+        val preview: BackupPreview
+    ) : CloudAccountFlowModal()
+}
+
+data class CloudAccountUiState(
+    val isOAuthConfigured: Boolean = false,
+    val allowUnconfiguredDevBypass: Boolean = GoogleAuthConfig.isDevUnconfiguredBypassAllowed(),
+    val isBusy: Boolean = false,
+    val busyLabel: String = "",
+    val statusMessage: String? = null,
+    val errorMessage: String? = null,
+    val isRetryableError: Boolean = false,
+    val discoveredGenerations: List<CloudBackupGenerationSummary> = emptyList(),
+    val activeModal: CloudAccountFlowModal? = null,
+    val pendingPostAuthNavigation: StartupDestination? = null
+)
+
+class CloudAccountController(
+    private val appContext: Context,
+    private val db: ExecutingDatabase,
+    private val prefs: PreferencesRepository,
+    private val scope: CoroutineScope,
+    private val googleAuthClient: GoogleAuthClient = AndroidGoogleAuthClient(),
+    private val driveAuthClient: DriveAuthorizationClient = AndroidDriveAuthorizationClient(),
+    private val remoteStorage: CloudBackupRemoteStorage = HttpGoogleDriveAppDataClient(),
+    private val onAfterDataMutated: suspend () -> Unit = {}
+) {
+    private val _uiState = MutableStateFlow(
+        CloudAccountUiState(isOAuthConfigured = googleAuthClient.isConfigured(appContext))
+    )
+    val uiState: StateFlow<CloudAccountUiState> = _uiState.asStateFlow()
+
+    private var lastConsentPurposeIsDiscovery: Boolean = true
+    private var lastPendingBackupIncludeVoice: Boolean = false
+
+    fun refreshConfigurationFlag() {
+        _uiState.update {
+            it.copy(
+                isOAuthConfigured = googleAuthClient.isConfigured(appContext),
+                allowUnconfiguredDevBypass = GoogleAuthConfig.isDevUnconfiguredBypassAllowed()
+            )
+        }
+    }
+
+    fun clearPendingNavigation() {
+        _uiState.update { it.copy(pendingPostAuthNavigation = null) }
+    }
+
+    fun dismissModal() {
+        _uiState.update { it.copy(activeModal = null) }
+    }
+
+    fun clearBannerMessages() {
+        _uiState.update { it.copy(statusMessage = null, errorMessage = null, isRetryableError = false) }
+    }
+
+    fun openSwitchToEncryptedPasswordModal() {
+        _uiState.update {
+            it.copy(
+                activeModal = CloudAccountFlowModal.PasswordPromptForBackup(
+                    isSwitchToEncrypted = true,
+                    errorMessage = null
+                )
+            )
+        }
+    }
+
+    fun signInWithGoogle(activityContext: Context, forceAccountChooser: Boolean = false) {
+        scope.launch {
+            _uiState.update {
+                it.copy(
+                    isBusy = true,
+                    busyLabel = "Signing in with Google...",
+                    statusMessage = null,
+                    errorMessage = null,
+                    isRetryableError = false
+                )
+            }
+            val outcome = if (forceAccountChooser) {
+                googleAuthClient.signInWithChooser(activityContext)
+            } else {
+                googleAuthClient.signInWithAuthorizedFallback(activityContext)
+            }
+            handleGoogleSignInOutcome(activityContext, outcome)
+        }
+    }
+
+    private suspend fun handleGoogleSignInOutcome(
+        activityContext: Context,
+        outcome: GoogleSignInOutcome
+    ) {
+        when (outcome) {
+            is GoogleSignInOutcome.Success -> {
+                val profile = outcome.profile
+                val prevSettings = prefs.getSnapshot()
+                val prevKey = prevSettings.cloudAccountV1.signedInAccountKey
+                    .ifBlank { prevSettings.cloudAccountV1.lastBoundAccountKey }
+                val isolation = AuthStartupPolicy.checkAccountSwitchIsolation(prevKey, profile.accountKey)
+                if (isolation == AccountSwitchIsolationRequirement.DIFFERENT_ACCOUNT_REQUIRES_ISOLATION &&
+                    prevKey.isNotBlank()
+                ) {
+                    CloudBackupScheduler.cancelAllForAccount(appContext, prevKey)
+                    CloudBackupCredentialStore.clearForAccount(appContext, prevKey)
+                    driveAuthClient.invalidateToken(prevKey)
+                    ProfileAvatarDownloader.deleteForAccount(appContext, prevKey)
+                }
+
+                prefs.update { cur ->
+                    val resetCloud = if (isolation == AccountSwitchIsolationRequirement.DIFFERENT_ACCOUNT_REQUIRES_ISOLATION) {
+                        cur.cloudAccountV1.clearedAccountMetadata()
+                    } else {
+                        cur.cloudAccountV1
+                    }
+                    cur.copy(
+                        cloudAccountV1 = resetCloud.copy(
+                            signedInAccountKey = profile.accountKey,
+                            signedInEmail = profile.email,
+                            signedInDisplayName = profile.displayName,
+                            signedInGivenName = profile.givenName,
+                            signedInPhotoUrl = profile.photoUrl,
+                            signedInAtMillis = profile.signedInAtMillis,
+                            lastBoundAccountKey = profile.accountKey,
+                            lastCloudStatus = CloudBackupSyncStatus.CHECKING.name,
+                            lastCloudStatusMessage = "Checking Google Drive backups...",
+                            unconfiguredAuthBypassed = false
+                        )
+                    )
+                }
+
+                // Cache profile avatar asynchronously in noBackupFilesDir
+                if (profile.photoUrl.isNotBlank()) {
+                    scope.launch {
+                        val cachedPath = ProfileAvatarDownloader.downloadAndCache(
+                            context = appContext,
+                            accountKey = profile.accountKey,
+                            photoUrl = profile.photoUrl
+                        )
+                        if (!cachedPath.isNullOrBlank()) {
+                            prefs.update { cur ->
+                                if (cur.cloudAccountV1.signedInAccountKey == profile.accountKey) {
+                                    cur.copy(cloudAccountV1 = cur.cloudAccountV1.copy(cachedPhotoPath = cachedPath))
+                                } else cur
+                            }
+                        }
+                    }
+                }
+
+                authorizeDriveAndDiscoverInternal(
+                    context = activityContext,
+                    profile = profile
+                )
+            }
+
+            GoogleSignInOutcome.Cancelled -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        statusMessage = "Google Sign-In cancelled. Tap Sign in with Google whenever you're ready."
+                    )
+                }
+            }
+
+            is GoogleSignInOutcome.NotConfigured -> {
+                _uiState.update {
+                    it.copy(
+                        isOAuthConfigured = false,
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = outcome.message,
+                        isRetryableError = false
+                    )
+                }
+            }
+
+            is GoogleSignInOutcome.NoAccountsAvailable -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = outcome.message,
+                        isRetryableError = true
+                    )
+                }
+            }
+
+            is GoogleSignInOutcome.ProviderUnavailable -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = outcome.message,
+                        isRetryableError = true
+                    )
+                }
+            }
+
+            is GoogleSignInOutcome.Failed -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = outcome.message,
+                        isRetryableError = outcome.isRetryable
+                    )
+                }
+            }
+        }
+    }
+
+    fun bypassUnconfiguredAuthForDev() {
+        if (!GoogleAuthConfig.isDevUnconfiguredBypassAllowed() || googleAuthClient.isConfigured(appContext)) return
+        scope.launch {
+            prefs.update { cur ->
+                cur.copy(
+                    cloudAccountV1 = cur.cloudAccountV1.copy(
+                        unconfiguredAuthBypassed = true,
+                        lastCloudStatus = CloudBackupSyncStatus.NOT_CONFIGURED.name,
+                        lastCloudStatusMessage = "Google Auth not configured in this developer build."
+                    )
+                )
+            }
+            val snap = prefs.getSnapshot()
+            val hasData = withContext(Dispatchers.IO) { BackupManager.hasPopulatedDatabase(db) }
+            val dest = AuthStartupPolicy.resolveStartupDestination(snap, hasData)
+            _uiState.update { it.copy(pendingPostAuthNavigation = dest) }
+        }
+    }
+
+    fun continueLocalSignedInWithoutDrive() {
+        scope.launch {
+            prefs.update { cur ->
+                cur.copy(
+                    cloudAccountV1 = cur.cloudAccountV1.copy(
+                        driveAuthorized = false,
+                        autoCloudBackupEnabled = false,
+                        lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
+                        lastCloudStatusMessage = "Signed in locally. Connect Google Drive anytime in Account & Cloud Backup."
+                    )
+                )
+            }
+            val snap = prefs.getSnapshot()
+            val hasData = withContext(Dispatchers.IO) { BackupManager.hasPopulatedDatabase(db) }
+            val dest = if (snap.onboardingCompleted || hasData) StartupDestination.HOME else StartupDestination.ONBOARDING
+            _uiState.update {
+                it.copy(
+                    isBusy = false,
+                    busyLabel = "",
+                    activeModal = null,
+                    pendingPostAuthNavigation = dest
+                )
+            }
+        }
+    }
+
+    fun requestDriveAuthorizationAndDiscover(context: Context = appContext) {
+        scope.launch {
+            val profile = prefs.getSnapshot().cloudAccountV1.toProfileOrNull() ?: return@launch
+            authorizeDriveAndDiscoverInternal(context, profile)
+        }
+    }
+
+    private suspend fun authorizeDriveAndDiscoverInternal(
+        context: Context,
+        profile: GoogleAccountProfile
+    ) {
+        lastConsentPurposeIsDiscovery = true
+        _uiState.update {
+            it.copy(
+                isBusy = true,
+                busyLabel = "Connecting Google Drive backup...",
+                errorMessage = null,
+                statusMessage = null
+            )
+        }
+        when (
+            val auth = driveAuthClient.authorizeDriveAppData(
+                context = context,
+                email = profile.email,
+                accountKey = profile.accountKey
+            )
+        ) {
+            is DriveAuthOutcome.Authorized -> {
+                val mismatchMsg = verifyTokenAccountMatchesProfile(profile, auth.accessToken)
+                if (mismatchMsg != null) {
+                    handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
+                } else {
+                    runDiscoveryWithToken(profile, auth.accessToken)
+                }
+            }
+            is DriveAuthOutcome.NeedsConsent -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        activeModal = CloudAccountFlowModal.DriveConsentRequired(
+                            accountKey = profile.accountKey,
+                            email = profile.email,
+                            pendingIntent = auth.pendingIntent
+                        )
+                    )
+                }
+            }
+            DriveAuthOutcome.Cancelled -> {
+                prefs.update {
+                    it.copy(
+                        cloudAccountV1 = it.cloudAccountV1.copy(
+                            driveAuthorized = false,
+                            lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
+                            lastCloudStatusMessage = "Google Drive backup permission declined. Core features stay available locally."
+                        )
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        statusMessage = "Google Drive backup was skipped — you can connect it later from Settings."
+                    )
+                }
+            }
+            is DriveAuthOutcome.Failed -> {
+                prefs.update {
+                    it.copy(
+                        cloudAccountV1 = it.cloudAccountV1.copy(
+                            lastCloudStatus = CloudBackupSyncStatus.FAILED.name,
+                            lastCloudStatusMessage = auth.message
+                        )
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = auth.message,
+                        isRetryableError = auth.isRetryable
+                    )
+                }
+            }
+        }
+    }
+
+    fun handleDriveConsentResult(data: Intent?) {
+        scope.launch {
+            val snap = prefs.getSnapshot()
+            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
+            _uiState.update { it.copy(activeModal = null, isBusy = true, busyLabel = "Verifying Google Drive access...") }
+            when (val outcome = driveAuthClient.parseConsentActivityResult(appContext, profile.accountKey, data)) {
+                is DriveAuthOutcome.Authorized -> {
+                    val mismatchMsg = verifyTokenAccountMatchesProfile(profile, outcome.accessToken)
+                    if (mismatchMsg != null) {
+                        handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
+                        return@launch
+                    }
+                    prefs.update {
+                        it.copy(
+                            cloudAccountV1 = it.cloudAccountV1.copy(
+                                driveAuthorized = true,
+                                lastCloudStatus = CloudBackupSyncStatus.IDLE.name,
+                                lastCloudStatusMessage = "Google Drive appDataFolder connected."
+                            )
+                        )
+                    }
+                    if (lastConsentPurposeIsDiscovery) {
+                        runDiscoveryWithToken(profile, outcome.accessToken)
+                    } else {
+                        performBackupWithToken(
+                            accountKey = profile.accountKey,
+                            accessToken = outcome.accessToken,
+                            passwordChars = null,
+                            includeVoiceAudio = lastPendingBackupIncludeVoice,
+                            force = true
+                        )
+                    }
+                }
+                DriveAuthOutcome.Cancelled -> {
+                    prefs.update {
+                        it.copy(
+                            cloudAccountV1 = it.cloudAccountV1.copy(
+                                driveAuthorized = false,
+                                lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
+                                lastCloudStatusMessage = "Google Drive permission was not granted."
+                            )
+                        )
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            statusMessage = "Google Drive permission cancelled. Local data remains intact."
+                        )
+                    }
+                }
+                is DriveAuthOutcome.Failed -> {
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            errorMessage = outcome.message,
+                            isRetryableError = outcome.isRetryable
+                        )
+                    }
+                }
+                is DriveAuthOutcome.NeedsConsent -> {
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            activeModal = CloudAccountFlowModal.DriveConsentRequired(
+                                accountKey = profile.accountKey,
+                                email = profile.email,
+                                pendingIntent = outcome.pendingIntent
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun runDiscoveryWithToken(
+        profile: GoogleAccountProfile,
+        accessToken: String
+    ) {
+        _uiState.update { it.copy(isBusy = true, busyLabel = "Checking for existing cloud backups...") }
+        var discovery = CloudBackupCoordinator.discoverBackups(accessToken, profile.accountKey, remoteStorage)
+        if (discovery is CloudDiscoveryOutcome.Failed && discovery.error is RemoteCloudError.Unauthorized) {
+            driveAuthClient.invalidateToken(profile.accountKey)
+            val refreshed = driveAuthClient.authorizeDriveAppData(
+                context = appContext,
+                email = profile.email,
+                accountKey = profile.accountKey,
+                forceRefresh = true
+            )
+            if (refreshed is DriveAuthOutcome.Authorized) {
+                discovery = CloudBackupCoordinator.discoverBackups(refreshed.accessToken, profile.accountKey, remoteStorage)
+            }
+        }
+
+        val snap = prefs.getSnapshot()
+        val hasLocalData = withContext(Dispatchers.IO) { BackupManager.hasPopulatedDatabase(db) }
+        val isFreshInstall = !snap.onboardingCompleted && !hasLocalData
+
+        when (discovery) {
+            is CloudDiscoveryOutcome.Failed -> {
+                val decision = AuthStartupPolicy.resolvePostDiscoveryDecision(
+                    hasPopulatedLocalData = hasLocalData,
+                    discoverySucceeded = false,
+                    remoteBackups = emptyList(),
+                    isFreshInstallFlow = isFreshInstall
+                )
+                val msg = remoteErrorMessage(discovery.error)
+                prefs.update { cur ->
+                    cur.copy(
+                        cloudAccountV1 = cur.cloudAccountV1.copy(
+                            driveAuthorized = discovery.error !is RemoteCloudError.InsufficientDriveConsent,
+                            lastCloudStatus = if (discovery.error is RemoteCloudError.NetworkOrTransient) {
+                                CloudBackupSyncStatus.WAITING_NETWORK.name
+                            } else {
+                                CloudBackupSyncStatus.FAILED.name
+                            },
+                            lastCloudStatusMessage = msg
+                        )
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = if (decision == AccountLinkConflictKind.RETRY_DISCOVERY_EMPTY_LOCAL) {
+                            "$msg We could not verify whether cloud backups exist yet — retry before starting fresh."
+                        } else {
+                            msg
+                        },
+                        isRetryableError = true
+                    )
+                }
+            }
+
+            CloudDiscoveryOutcome.Empty -> {
+                prefs.update { cur ->
+                    cur.copy(
+                        cloudAccountV1 = cur.cloudAccountV1.copy(
+                            driveAuthorized = true,
+                            autoCloudBackupEnabled = if (!hasLocalData) true else cur.cloudAccountV1.autoCloudBackupEnabled,
+                            lastCloudStatus = CloudBackupSyncStatus.IDLE.name,
+                            lastCloudStatusMessage = "No prior cloud backup found for this account."
+                        ).withGenerations(emptyList())
+                    )
+                }
+                val decision = AuthStartupPolicy.resolvePostDiscoveryDecision(
+                    hasPopulatedLocalData = hasLocalData,
+                    discoverySucceeded = true,
+                    remoteBackups = emptyList(),
+                    isFreshInstallFlow = isFreshInstall
+                )
+                if (decision == AccountLinkConflictKind.PROCEED_EMPTY_NO_BACKUP) {
+                    CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            discoveredGenerations = emptyList(),
+                            pendingPostAuthNavigation = StartupDestination.ONBOARDING
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            discoveredGenerations = emptyList(),
+                            activeModal = CloudAccountFlowModal.ConflictPrompt(
+                                accountKey = profile.accountKey,
+                                generations = emptyList(),
+                                conflictKind = decision
+                            )
+                        )
+                    }
+                }
+            }
+
+            is CloudDiscoveryOutcome.Found -> {
+                val gens = discovery.generations
+                prefs.update { cur ->
+                    cur.copy(
+                        cloudAccountV1 = cur.cloudAccountV1.copy(
+                            driveAuthorized = true,
+                            lastCloudStatus = CloudBackupSyncStatus.IDLE.name,
+                            lastCloudStatusMessage = "Found ${gens.size} cloud backup snapshot(s)."
+                        ).withGenerations(gens)
+                    )
+                }
+                val decision = AuthStartupPolicy.resolvePostDiscoveryDecision(
+                    hasPopulatedLocalData = hasLocalData,
+                    discoverySucceeded = true,
+                    remoteBackups = gens,
+                    isFreshInstallFlow = isFreshInstall
+                )
+                if (decision == AccountLinkConflictKind.AUTO_RESTORE_EMPTY_LOCAL) {
+                    val latest = gens.first()
+                    if (latest.encryptionMode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED) {
+                        _uiState.update {
+                            it.copy(
+                                isBusy = false,
+                                busyLabel = "",
+                                discoveredGenerations = gens,
+                                activeModal = CloudAccountFlowModal.PasswordPromptForRestore(latest)
+                            )
+                        }
+                    } else {
+                        performRestoreWithToken(
+                            profile = profile,
+                            accessToken = accessToken,
+                            generation = latest,
+                            passwordChars = null,
+                            navigateHomeOnSuccess = true
+                        )
+                    }
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            discoveredGenerations = gens,
+                            activeModal = CloudAccountFlowModal.ConflictPrompt(
+                                accountKey = profile.accountKey,
+                                generations = gens,
+                                conflictKind = decision
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun backupNow(
+        context: Context = appContext,
+        passwordChars: CharArray? = null,
+        includeVoiceAudio: Boolean? = null
+    ) {
+        scope.launch {
+            val snap = prefs.getSnapshot()
+            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
+            val mode = snap.cloudAccountV1.encryptionModeEnum()
+            val withVoice = includeVoiceAudio ?: snap.voiceJournalIncludeInBackup
+
+            var resolvedPassword = passwordChars?.copyOf()
+            if (mode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED && (resolvedPassword == null || resolvedPassword.isEmpty())) {
+                resolvedPassword = if (snap.cloudAccountV1.unattendedPasswordConsentGranted) {
+                    CloudBackupCredentialStore.loadUnwrappedPassword(appContext, profile.accountKey)
+                } else null
+                if (resolvedPassword == null || resolvedPassword.isEmpty()) {
+                    _uiState.update {
+                        it.copy(activeModal = CloudAccountFlowModal.PasswordPromptForBackup())
+                    }
+                    return@launch
+                }
+            }
+
+            lastConsentPurposeIsDiscovery = false
+            lastPendingBackupIncludeVoice = withVoice
+            _uiState.update {
+                it.copy(
+                    isBusy = true,
+                    busyLabel = "Backing up to Google Drive...",
+                    activeModal = null,
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
+            when (val auth = driveAuthClient.authorizeDriveAppData(context, profile.email, profile.accountKey)) {
+                is DriveAuthOutcome.Authorized -> {
+                    val mismatchMsg = verifyTokenAccountMatchesProfile(profile, auth.accessToken)
+                    if (mismatchMsg != null) {
+                        resolvedPassword?.fill('\u0000')
+                        handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
+                    } else {
+                        performBackupWithToken(
+                            accountKey = profile.accountKey,
+                            accessToken = auth.accessToken,
+                            passwordChars = resolvedPassword,
+                            includeVoiceAudio = withVoice,
+                            force = true
+                        )
+                    }
+                }
+                is DriveAuthOutcome.NeedsConsent -> {
+                    resolvedPassword?.fill('\u0000')
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            activeModal = CloudAccountFlowModal.DriveConsentRequired(
+                                accountKey = profile.accountKey,
+                                email = profile.email,
+                                pendingIntent = auth.pendingIntent
+                            )
+                        )
+                    }
+                }
+                DriveAuthOutcome.Cancelled -> {
+                    resolvedPassword?.fill('\u0000')
+                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = "Drive authorization cancelled.") }
+                }
+                is DriveAuthOutcome.Failed -> {
+                    resolvedPassword?.fill('\u0000')
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            errorMessage = auth.message,
+                            isRetryableError = auth.isRetryable
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun performBackupWithToken(
+        accountKey: String,
+        accessToken: String,
+        passwordChars: CharArray?,
+        includeVoiceAudio: Boolean,
+        force: Boolean
+    ) {
+        val snap = prefs.getSnapshot()
+        val mode = snap.cloudAccountV1.encryptionModeEnum()
+        val outcome = CloudBackupCoordinator.performBackup(
+            db = db,
+            prefs = prefs,
+            remoteStorage = remoteStorage,
+            accessToken = accessToken,
+            accountKey = accountKey,
+            mode = mode,
+            passwordChars = passwordChars,
+            includeVoiceAudio = includeVoiceAudio,
+            force = force,
+            context = appContext
+        )
+        when (outcome) {
+            is CloudBackupOutcome.Uploaded -> {
+                CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        discoveredGenerations = outcome.activeGenerations,
+                        statusMessage = "Cloud backup saved & verified (${outcome.activeGenerations.size} snapshot(s) kept)."
+                    )
+                }
+            }
+            is CloudBackupOutcome.SkippedDuplicate -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        statusMessage = "Cloud backup is already up to date."
+                    )
+                }
+            }
+            CloudBackupOutcome.BlockedEmptyDatabase -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = "Empty database protection: create a habit, task, or journal entry before uploading so existing cloud backups are never overwritten with an empty workspace.",
+                        isRetryableError = false
+                    )
+                }
+            }
+            CloudBackupOutcome.PasswordRequiredForEncryptedMode -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        activeModal = CloudAccountFlowModal.PasswordPromptForBackup()
+                    )
+                }
+            }
+            is CloudBackupOutcome.Failed -> {
+                val msg = remoteErrorMessage(outcome.error)
+                prefs.update {
+                    it.copy(
+                        cloudAccountV1 = it.cloudAccountV1.copy(
+                            lastCloudStatus = CloudBackupSyncStatus.FAILED.name,
+                            lastCloudStatusMessage = msg
+                        )
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = msg,
+                        isRetryableError = outcome.error is RemoteCloudError.NetworkOrTransient ||
+                            outcome.error is RemoteCloudError.Unauthorized
+                    )
+                }
+            }
+        }
+    }
+
+    fun restoreGeneration(
+        generation: CloudBackupGenerationSummary,
+        passwordChars: CharArray? = null,
+        navigateHomeOnSuccess: Boolean = false
+    ) {
+        scope.launch {
+            val snap = prefs.getSnapshot()
+            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
+            if (generation.encryptionMode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED &&
+                (passwordChars == null || passwordChars.isEmpty())
+            ) {
+                _uiState.update {
+                    it.copy(activeModal = CloudAccountFlowModal.PasswordPromptForRestore(generation))
+                }
+                return@launch
+            }
+            _uiState.update {
+                it.copy(
+                    isBusy = true,
+                    busyLabel = "Restoring cloud backup...",
+                    activeModal = null,
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
+            when (val auth = driveAuthClient.authorizeDriveAppData(appContext, profile.email, profile.accountKey)) {
+                is DriveAuthOutcome.Authorized -> {
+                    val mismatchMsg = verifyTokenAccountMatchesProfile(profile, auth.accessToken)
+                    if (mismatchMsg != null) {
+                        passwordChars?.fill('\u0000')
+                        handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
+                    } else {
+                        performRestoreWithToken(profile, auth.accessToken, generation, passwordChars, navigateHomeOnSuccess)
+                    }
+                }
+                is DriveAuthOutcome.NeedsConsent -> {
+                    passwordChars?.fill('\u0000')
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            activeModal = CloudAccountFlowModal.DriveConsentRequired(
+                                accountKey = profile.accountKey,
+                                email = profile.email,
+                                pendingIntent = auth.pendingIntent
+                            )
+                        )
+                    }
+                }
+                DriveAuthOutcome.Cancelled -> {
+                    passwordChars?.fill('\u0000')
+                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = "Drive authorization cancelled.") }
+                }
+                is DriveAuthOutcome.Failed -> {
+                    passwordChars?.fill('\u0000')
+                    _uiState.update {
+                        it.copy(isBusy = false, busyLabel = "", errorMessage = auth.message, isRetryableError = auth.isRetryable)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun performRestoreWithToken(
+        profile: GoogleAccountProfile,
+        accessToken: String,
+        generation: CloudBackupGenerationSummary,
+        passwordChars: CharArray?,
+        navigateHomeOnSuccess: Boolean
+    ) {
+        val outcome = CloudBackupCoordinator.restoreFromCloud(
+            db = db,
+            prefs = prefs,
+            remoteStorage = remoteStorage,
+            accessToken = accessToken,
+            generation = generation,
+            passwordChars = passwordChars,
+            context = appContext
+        )
+        when (outcome) {
+            is CloudRestoreOutcome.Success -> {
+                onAfterDataMutated()
+                CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        activeModal = if (navigateHomeOnSuccess) CloudAccountFlowModal.AutoRestoreCompleted(outcome.preview) else null,
+                        statusMessage = "Restored ${outcome.preview.habitCount} habits, ${outcome.preview.journalCount} journal entries & settings.",
+                        pendingPostAuthNavigation = if (navigateHomeOnSuccess) StartupDestination.HOME else null
+                    )
+                }
+            }
+            is CloudRestoreOutcome.PasswordRequired -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        activeModal = CloudAccountFlowModal.PasswordPromptForRestore(outcome.generation)
+                    )
+                }
+            }
+            is CloudRestoreOutcome.WrongPassword -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        activeModal = CloudAccountFlowModal.PasswordPromptForRestore(
+                            generation = generation,
+                            errorMessage = outcome.message
+                        )
+                    )
+                }
+            }
+            is CloudRestoreOutcome.Corrupted -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = outcome.message,
+                        isRetryableError = false
+                    )
+                }
+            }
+            is CloudRestoreOutcome.Failed -> {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        busyLabel = "",
+                        errorMessage = remoteErrorMessage(outcome.error),
+                        isRetryableError = outcome.error is RemoteCloudError.NetworkOrTransient
+                    )
+                }
+            }
+        }
+    }
+
+    fun enablePasswordProtectedMode(
+        passwordChars: CharArray,
+        rememberForAutomaticBackups: Boolean,
+        runImmediateEncryptedBackup: Boolean = true
+    ) {
+        scope.launch {
+            val snap = prefs.getSnapshot()
+            val accountKey = snap.cloudAccountV1.signedInAccountKey
+            if (accountKey.isBlank()) {
+                passwordChars.fill('\u0000')
+                return@launch
+            }
+            if (passwordChars.isEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        activeModal = CloudAccountFlowModal.PasswordPromptForBackup(
+                            isSwitchToEncrypted = true,
+                            errorMessage = "Enter a non-empty backup password."
+                        )
+                    )
+                }
+                return@launch
+            }
+
+            if (rememberForAutomaticBackups) {
+                val saveRes = withContext(Dispatchers.IO) {
+                    CloudBackupCredentialStore.saveWrappedPassword(
+                        context = appContext,
+                        accountKey = accountKey,
+                        passwordChars = passwordChars.copyOf()
+                    )
+                }
+                if (saveRes.isFailure) {
+                    passwordChars.fill('\u0000')
+                    _uiState.update {
+                        it.copy(
+                            errorMessage = "Android Keystore unavailable on this device for unattended encryption. You can still use manual password-protected backups without saving the key."
+                        )
+                    }
+                    return@launch
+                }
+            } else {
+                CloudBackupCredentialStore.clearForAccount(appContext, accountKey)
+            }
+
+            prefs.update { cur ->
+                cur.copy(
+                    cloudAccountV1 = cur.cloudAccountV1.copy(
+                        encryptionMode = CloudBackupEncryptionMode.PASSWORD_ENCRYPTED.name,
+                        unattendedPasswordConsentGranted = rememberForAutomaticBackups,
+                        lastCloudStatusMessage = if (rememberForAutomaticBackups) {
+                            "Mode B active: password-encrypted cloud backups (Keystore-wrapped locally)."
+                        } else {
+                            "Mode B active: password-encrypted cloud backups (manual prompt each backup)."
+                        }
+                    )
+                )
+            }
+            CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
+            _uiState.update { it.copy(activeModal = null) }
+
+            if (runImmediateEncryptedBackup && snap.cloudAccountV1.driveAuthorized) {
+                backupNow(passwordChars = passwordChars)
+            } else {
+                passwordChars.fill('\u0000')
+            }
+        }
+    }
+
+    fun switchToStandardEncryptionMode() {
+        scope.launch {
+            val snap = prefs.getSnapshot()
+            val accountKey = snap.cloudAccountV1.signedInAccountKey
+            if (accountKey.isNotBlank()) {
+                CloudBackupCredentialStore.clearForAccount(appContext, accountKey)
+            }
+            prefs.update { cur ->
+                cur.copy(
+                    cloudAccountV1 = cur.cloudAccountV1.copy(
+                        encryptionMode = CloudBackupEncryptionMode.STANDARD.name,
+                        unattendedPasswordConsentGranted = false,
+                        lastCloudStatusMessage = "Mode A active: standard Google-account-protected Drive backup."
+                    )
+                )
+            }
+            CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
+            _uiState.update {
+                it.copy(statusMessage = "Switched to Standard Drive Backup (no extra user-password layer).")
+            }
+        }
+    }
+
+    fun updateCloudBackupPreferences(
+        autoEnabled: Boolean? = null,
+        dailyEnabled: Boolean? = null,
+        changeTriggeredEnabled: Boolean? = null,
+        wifiOnly: Boolean? = null
+    ) {
+        scope.launch {
+            prefs.update { cur ->
+                val c = cur.cloudAccountV1
+                cur.copy(
+                    cloudAccountV1 = c.copy(
+                        autoCloudBackupEnabled = autoEnabled ?: c.autoCloudBackupEnabled,
+                        dailyScheduleEnabled = dailyEnabled ?: c.dailyScheduleEnabled,
+                        changeTriggeredBackupEnabled = changeTriggeredEnabled ?: c.changeTriggeredBackupEnabled,
+                        wifiOnlyBackup = wifiOnly ?: c.wifiOnlyBackup
+                    )
+                )
+            }
+            CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
+        }
+    }
+
+    fun disconnectDrive() {
+        scope.launch {
+            val snap = prefs.getSnapshot()
+            val cloud = snap.cloudAccountV1
+            if (cloud.signedInAccountKey.isNotBlank()) {
+                CloudBackupScheduler.cancelAllForAccount(appContext, cloud.signedInAccountKey)
+                driveAuthClient.disconnectAndRevoke(appContext, cloud.signedInAccountKey, cloud.signedInEmail)
+            }
+            prefs.update { cur ->
+                cur.copy(
+                    cloudAccountV1 = cur.cloudAccountV1.copy(
+                        driveAuthorized = false,
+                        autoCloudBackupEnabled = false,
+                        lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
+                        lastCloudStatusMessage = "Google Drive disconnected. Local data and existing cloud snapshots remain intact."
+                    )
+                )
+            }
+            _uiState.update {
+                it.copy(statusMessage = "Google Drive backup disconnected. Your local data is untouched.")
+            }
+        }
+    }
+
+    fun deleteAllCloudBackups() {
+        scope.launch {
+            val snap = prefs.getSnapshot()
+            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
+            _uiState.update { it.copy(isBusy = true, busyLabel = "Deleting cloud backups...", errorMessage = null) }
+            when (val auth = driveAuthClient.authorizeDriveAppData(appContext, profile.email, profile.accountKey)) {
+                is DriveAuthOutcome.Authorized -> {
+                    val mismatchMsg = verifyTokenAccountMatchesProfile(profile, auth.accessToken)
+                    if (mismatchMsg != null) {
+                        handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
+                        return@launch
+                    }
+                    when (val res = CloudBackupCoordinator.deleteAllCloudBackups(prefs, remoteStorage, auth.accessToken, profile.accountKey)) {
+                        is RemoteCloudResult.Success -> {
+                            _uiState.update {
+                                it.copy(
+                                    isBusy = false,
+                                    busyLabel = "",
+                                    discoveredGenerations = emptyList(),
+                                    statusMessage = "Deleted ${res.value} cloud snapshot(s) from Google Drive."
+                                )
+                            }
+                        }
+                        is RemoteCloudResult.Failure -> {
+                            _uiState.update {
+                                it.copy(
+                                    isBusy = false,
+                                    busyLabel = "",
+                                    errorMessage = remoteErrorMessage(res.error),
+                                    isRetryableError = res.error is RemoteCloudError.NetworkOrTransient
+                                )
+                            }
+                        }
+                    }
+                }
+                is DriveAuthOutcome.NeedsConsent -> {
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            busyLabel = "",
+                            activeModal = CloudAccountFlowModal.DriveConsentRequired(
+                                accountKey = profile.accountKey,
+                                email = profile.email,
+                                pendingIntent = auth.pendingIntent
+                            )
+                        )
+                    }
+                }
+                DriveAuthOutcome.Cancelled -> {
+                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = "Cancelled.") }
+                }
+                is DriveAuthOutcome.Failed -> {
+                    _uiState.update { it.copy(isBusy = false, busyLabel = "", errorMessage = auth.message) }
+                }
+            }
+        }
+    }
+
+    fun signOut() {
+        scope.launch {
+            val snap = prefs.getSnapshot()
+            val accountKey = snap.cloudAccountV1.signedInAccountKey
+            if (accountKey.isNotBlank()) {
+                CloudBackupScheduler.cancelAllForAccount(appContext, accountKey)
+                CloudBackupCredentialStore.clearForAccount(appContext, accountKey)
+                driveAuthClient.invalidateToken(accountKey)
+                ProfileAvatarDownloader.deleteForAccount(appContext, accountKey)
+            }
+            googleAuthClient.signOut(appContext)
+            prefs.update { cur ->
+                cur.copy(
+                    cloudAccountV1 = cur.cloudAccountV1.clearedAccountMetadata()
+                )
+            }
+            _uiState.update {
+                it.copy(
+                    isBusy = false,
+                    busyLabel = "",
+                    discoveredGenerations = emptyList(),
+                    activeModal = null,
+                    statusMessage = "Signed out. Your local data on this device remains intact."
+                )
+            }
+        }
+    }
+
+    fun deleteLocalDataOnly(alsoSignOut: Boolean = false) {
+        scope.launch {
+            _uiState.update { it.copy(isBusy = true, busyLabel = "Deleting local workspace...") }
+            val snap = prefs.getSnapshot()
+            val accountKey = snap.cloudAccountV1.signedInAccountKey
+            if (alsoSignOut && accountKey.isNotBlank()) {
+                CloudBackupScheduler.cancelAllForAccount(appContext, accountKey)
+                driveAuthClient.invalidateToken(accountKey)
+                googleAuthClient.signOut(appContext)
+            }
+            withContext(Dispatchers.IO) {
+                CloudBackupChangeObserver.runSuppressed {
+                    BackupManager.clearAllUserData(
+                        db = db,
+                        prefs = prefs,
+                        context = appContext,
+                        journalFile = BackupManager.defaultRestoreJournalFile(appContext),
+                        preserveCloudAccount = !alsoSignOut
+                    )
+                }
+            }
+            onAfterDataMutated()
+            _uiState.update {
+                it.copy(
+                    isBusy = false,
+                    busyLabel = "",
+                    activeModal = null,
+                    statusMessage = if (alsoSignOut) {
+                        "Local data cleared and Google account signed out."
+                    } else {
+                        "Local data cleared. Cloud backups in your Google Drive were left untouched."
+                    }
+                )
+            }
+        }
+    }
+
+    private suspend fun verifyTokenAccountMatchesProfile(
+        profile: GoogleAccountProfile,
+        accessToken: String
+    ): String? {
+        return when (val res = remoteStorage.verifyAccountEmail(accessToken)) {
+            is RemoteCloudResult.Success -> {
+                val actualEmail = res.value?.trim().orEmpty()
+                if (actualEmail.isNotBlank() && !actualEmail.equals(profile.email.trim(), ignoreCase = true)) {
+                    "Google Drive permission was granted for $actualEmail instead of ${profile.email}. Please authorize ${profile.email}."
+                } else {
+                    null
+                }
+            }
+            is RemoteCloudResult.Failure -> remoteErrorMessage(res.error)
+        }
+    }
+
+    private suspend fun handleDriveAccountMismatch(accountKey: String, message: String) {
+        driveAuthClient.invalidateToken(accountKey)
+        prefs.update { cur ->
+            cur.copy(
+                cloudAccountV1 = cur.cloudAccountV1.copy(
+                    driveAuthorized = false,
+                    lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
+                    lastCloudStatusMessage = message
+                )
+            )
+        }
+        _uiState.update {
+            it.copy(
+                isBusy = false,
+                busyLabel = "",
+                errorMessage = message,
+                isRetryableError = true
+            )
+        }
+    }
+
+    private fun remoteErrorMessage(err: RemoteCloudError): String = when (err) {
+        is RemoteCloudError.Unauthorized -> err.message
+        is RemoteCloudError.InsufficientDriveConsent -> err.message
+        is RemoteCloudError.QuotaExceeded -> err.message
+        is RemoteCloudError.NotFound -> err.message
+        is RemoteCloudError.NetworkOrTransient -> err.message
+        is RemoteCloudError.Rejected -> err.message
+    }
+}

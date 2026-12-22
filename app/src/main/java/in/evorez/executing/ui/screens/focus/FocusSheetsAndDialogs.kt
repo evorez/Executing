@@ -862,7 +862,7 @@ fun FocusProtectionConsoleSheet(
             CapabilityRowCard(
                 title = "Website Protection",
                 status = caps.websiteProtectionStatus,
-                detail = "Executing intentionally operates 100% offline with NO INTERNET or VpnService permission, so network/DNS/VPN filtering is not claimed."
+                detail = "Executing uses NO VpnService permission and never inspects network traffic (internet access is strictly limited to Google Sign-In and user-authorized Drive backup), so network/DNS/VPN filtering is not claimed."
             )
 
             Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

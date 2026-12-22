@@ -39,8 +39,7 @@ data class AlternativeCosmeticDefinition(
     val description: String,
     val category: CosmeticCategory,
     val previewColorHex: Long,
-    val secondaryColorHex: Long = previewColorHex,
-    val bossEnvironmentId: String? = null
+    val secondaryColorHex: Long = previewColorHex
 )
 
 /**
@@ -93,12 +92,11 @@ object AlternativeRewardCatalog {
         ),
         AlternativeCosmeticDefinition(
             cosmeticId = COS_ENV_COSMIC_ABYSS,
-            title = "Cosmic Abyss Arena",
-            description = "Unlockable deep-space nebula backdrop for Weekly Boss Battles.",
-            category = CosmeticCategory.BOSS_ENVIRONMENT,
+            title = "Cosmic Abyss Aura",
+            description = "Deep-space nebula aura highlight on your profile rank badge and Flex cards.",
+            category = CosmeticCategory.AURA,
             previewColorHex = 0xFF8B5CF6,
-            secondaryColorHex = 0xFF312E81,
-            bossEnvironmentId = "cosmic_abyss"
+            secondaryColorHex = 0xFF312E81
         ),
         AlternativeCosmeticDefinition(
             cosmeticId = COS_FRAME_SOVEREIGN_ROYAL,
@@ -118,12 +116,11 @@ object AlternativeRewardCatalog {
         ),
         AlternativeCosmeticDefinition(
             cosmeticId = COS_ENV_GOLDEN_SANCTUARY,
-            title = "Golden Sanctuary Arena",
-            description = "Radiant temple skyline backdrop for Weekly Boss Battles.",
-            category = CosmeticCategory.BOSS_ENVIRONMENT,
+            title = "Golden Sanctuary Crest",
+            description = "Radiant temple gold ceremonial crest frame for your profile rank badge.",
+            category = CosmeticCategory.PROFILE_FRAME,
             previewColorHex = 0xFFF59E0B,
-            secondaryColorHex = 0xFF450A0A,
-            bossEnvironmentId = "golden_sanctuary"
+            secondaryColorHex = 0xFF450A0A
         )
     )
 
