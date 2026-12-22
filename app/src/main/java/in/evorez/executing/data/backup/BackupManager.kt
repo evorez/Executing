@@ -100,6 +100,15 @@ data class BackupDataBody(
     val bookBookmarks: List<`in`.evorez.executing.data.db.BookBookmarkEntity> = emptyList(),
     val bookReadingSessions: List<`in`.evorez.executing.data.db.BookReadingSessionEntity> = emptyList(),
     val bookAppliedActions: List<`in`.evorez.executing.data.db.BookAppliedActionEntity> = emptyList(),
+    val diaryNotebooks: List<`in`.evorez.executing.data.db.DiaryNotebookEntity> = emptyList(),
+    val diaryEntryMeta: List<`in`.evorez.executing.data.db.DiaryEntryMetaEntity> = emptyList(),
+    val diaryAttachments: List<`in`.evorez.executing.data.db.DiaryAttachmentEntity> = emptyList(),
+    val diaryDecorations: List<`in`.evorez.executing.data.db.DiaryDecorationEntity> = emptyList(),
+    val diarySketches: List<`in`.evorez.executing.data.db.DiarySketchEntity> = emptyList(),
+    val diaryBookmarks: List<`in`.evorez.executing.data.db.DiaryBookmarkEntity> = emptyList(),
+    val diaryTemplates: List<`in`.evorez.executing.data.db.DiaryTemplateEntity> = emptyList(),
+    val diaryDrafts: List<`in`.evorez.executing.data.db.DiaryDraftEntity> = emptyList(),
+    val diaryMediaAssets: Map<String, String> = emptyMap(),
     val voiceAudioAssets: Map<String, String> = emptyMap(),
     val settings: AppSettings = AppSettings()
 )
@@ -138,6 +147,11 @@ data class BackupPreview(
     val bookReadingStateCount: Int = 0,
     val bookHighlightCount: Int = 0,
     val bookBookmarkCount: Int = 0,
+    val diaryNotebookCount: Int = 0,
+    val diaryPhotoCount: Int = 0,
+    val diarySketchCount: Int = 0,
+    val diaryMediaAssetCount: Int = 0,
+    val diaryMediaBytes: Long = 0L,
     val isLegacyV1Migration: Boolean = false,
     val warnings: List<String> = emptyList(),
     val isEncryptedPortable: Boolean = false,
@@ -246,8 +260,11 @@ object BackupManager {
         includeVoiceAudio: Boolean = false,
         context: Context? = null
     ): String {
+        val currentSettings = prefs.getSnapshot()
+        val diaryCfg = currentSettings.diaryV1
         val attachments = db.voiceJournalDao().getAllAttachments()
-        val voiceAssets = if (includeVoiceAudio && context != null) {
+        val effectiveIncludeVoice = includeVoiceAudio || diaryCfg.includeVoiceInBackup
+        val voiceAssets = if (effectiveIncludeVoice && context != null) {
             val map = linkedMapOf<String, String>()
             var totalAudioBytes = 0L
             for (att in attachments) {
@@ -261,6 +278,54 @@ object BackupManager {
         } else {
             emptyMap()
         }
+
+        val diaryNotebooks = db.diaryDao().getAllNotebooks()
+        val diaryEntryMeta = db.diaryDao().getAllEntryMeta()
+        val diaryAttachments = db.diaryDao().getAllAttachments()
+        val diaryDecorations = db.diaryDao().getAllDecorations()
+        val diarySketches = if (diaryCfg.includeSketchesInBackup) db.diaryDao().getAllSketches() else emptyList()
+        val diaryBookmarks = if (diaryCfg.includeJournalTextInBackup) db.diaryDao().getAllBookmarks() else emptyList()
+        val diaryTemplates = db.diaryDao().getAllTemplates()
+        val diaryDrafts = if (diaryCfg.includeJournalTextInBackup) db.diaryDao().getAllDrafts() else emptyList()
+
+        val diaryMediaAssets = if (context != null && (diaryCfg.includePhotosInBackup || diaryCfg.includeCustomCoversInBackup)) {
+            val map = linkedMapOf<String, String>()
+            var totalMediaBytes = 0L
+            if (diaryCfg.includeCustomCoversInBackup) {
+                for (nb in diaryNotebooks) {
+                    val rel = nb.customCoverPath
+                    if (`in`.evorez.executing.platform.journal.DiaryMediaStorage.isSafeRelativePath(rel)) {
+                        val b64 = `in`.evorez.executing.platform.journal.DiaryMediaStorage.exportMediaForBackupBase64(context, rel) ?: continue
+                        val approx = (b64.length.toLong() * 3L) / 4L
+                        if (totalMediaBytes + approx <= `in`.evorez.executing.platform.journal.DiaryMediaStorage.MAX_BACKUP_MEDIA_TOTAL_BYTES) {
+                            totalMediaBytes += approx
+                            map[rel] = b64
+                        }
+                    }
+                }
+            }
+            if (diaryCfg.includePhotosInBackup) {
+                for (att in diaryAttachments) {
+                    val rel = att.relativePath
+                    if (`in`.evorez.executing.platform.journal.DiaryMediaStorage.isSafeRelativePath(rel)) {
+                        val b64 = `in`.evorez.executing.platform.journal.DiaryMediaStorage.exportMediaForBackupBase64(
+                            context = context,
+                            relativePath = rel,
+                            isEncryptedFile = att.isEncryptedFile
+                        ) ?: continue
+                        val approx = (b64.length.toLong() * 3L) / 4L
+                        if (totalMediaBytes + approx <= `in`.evorez.executing.platform.journal.DiaryMediaStorage.MAX_BACKUP_MEDIA_TOTAL_BYTES) {
+                            totalMediaBytes += approx
+                            map[rel] = b64
+                        }
+                    }
+                }
+            }
+            map
+        } else {
+            emptyMap()
+        }
+
         val rawBody = BackupDataBody(
             goals = db.goalDao().getAllGoals(),
             milestones = db.goalDao().getAllMilestones(),
@@ -270,7 +335,7 @@ object BackupManager {
             routineCrossRefs = db.routineDao().getAllCrossRefs(),
             tasks = db.taskDao().getAllTasks(),
             plannerBlocks = db.plannerBlockDao().getAllBlocks(),
-            journalEntries = db.journalDao().getAllEntries(),
+            journalEntries = if (diaryCfg.includeJournalTextInBackup) db.journalDao().getAllEntries() else emptyList(),
             personalTrackers = db.personalTrackerDao().getAllTrackers(),
             trackerLogs = db.personalTrackerDao().getAllTrackerLogs(),
             focusSessions = db.focusSessionDao().getAllSessions(),
@@ -290,8 +355,17 @@ object BackupManager {
             bookBookmarks = db.libraryDao().getAllBookmarks(),
             bookReadingSessions = db.libraryDao().getAllReadingSessions(),
             bookAppliedActions = db.libraryDao().getAllAppliedActions(),
+            diaryNotebooks = diaryNotebooks,
+            diaryEntryMeta = if (diaryCfg.includeJournalTextInBackup) diaryEntryMeta else emptyList(),
+            diaryAttachments = diaryAttachments,
+            diaryDecorations = diaryDecorations,
+            diarySketches = diarySketches,
+            diaryBookmarks = diaryBookmarks,
+            diaryTemplates = diaryTemplates,
+            diaryDrafts = diaryDrafts,
+            diaryMediaAssets = diaryMediaAssets,
             voiceAudioAssets = voiceAssets,
-            settings = prefs.getSnapshot().copy(
+            settings = currentSettings.copy(
                 profilePhotoPath = "",
                 cloudSyncUri = "",
                 markdownExportUri = "",
@@ -579,6 +653,28 @@ object BackupManager {
         if (estimatedVoiceAudioBytes > MAX_VOICE_BACKUP_BYTES + 1024L) {
             return BackupValidationResult.Invalid("Bundled voice audio exceeds the ${MAX_VOICE_BACKUP_BYTES / (1024L * 1024L)} MB safety cap. Existing data was left untouched.")
         }
+        if (hasDuplicateNonZeroIds(d.diaryNotebooks.map { it.id }) ||
+            hasDuplicateNonZeroIds(d.diaryAttachments.map { it.id }) ||
+            hasDuplicateNonZeroIds(d.diaryDecorations.map { it.id }) ||
+            hasDuplicateNonZeroIds(d.diarySketches.map { it.id }) ||
+            hasDuplicateNonZeroIds(d.diaryBookmarks.map { it.id })
+        ) {
+            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate diary record IDs). Existing data was left untouched.")
+        }
+        if (d.diaryAttachments.any { !`in`.evorez.executing.platform.journal.DiaryMediaStorage.isSafeRelativePath(it.relativePath) }) {
+            return BackupValidationResult.Invalid("Backup data contains an unsafe diary photo path. Existing data was left untouched.")
+        }
+        if (d.diaryMediaAssets.any { (relPath, encoded) ->
+                !`in`.evorez.executing.platform.journal.DiaryMediaStorage.isSafeRelativePath(relPath) ||
+                    encoded.length > ((`in`.evorez.executing.platform.journal.DiaryMediaStorage.MAX_SINGLE_MEDIA_BYTES * 4L) / 3L) + 1024L
+            }
+        ) {
+            return BackupValidationResult.Invalid("Backup diary media asset exceeds safety bounds or uses an invalid path. Existing data was left untouched.")
+        }
+        val estimatedDiaryMediaBytes = d.diaryMediaAssets.values.sumOf { ((it.length.toLong() * 3L) / 4L) }
+        if (estimatedDiaryMediaBytes > `in`.evorez.executing.platform.journal.DiaryMediaStorage.MAX_BACKUP_MEDIA_TOTAL_BYTES + 4096L) {
+            return BackupValidationResult.Invalid("Bundled diary media exceeds the safety cap. Existing data was left untouched.")
+        }
         if (d.habitLogs.any { !isValidIsoDate(it.dateIso) } ||
             d.trackerLogs.any { !isValidIsoDate(it.dateIso) } ||
             d.tasks.any { !isValidIsoDate(it.dateIso) } ||
@@ -619,6 +715,7 @@ object BackupManager {
             return BackupValidationResult.Invalid("Backup data is corrupted (invalid numeric value). Existing data was left untouched.")
         }
 
+        val estimatedDiaryMediaBytes = d.diaryMediaAssets.values.sumOf { ((it.length.toLong() * 3L) / 4L) }
         val isLegacyV1 = detectLegacyRoomV1Backup(envelope.schemaVersion, d, rootDataObj)
         val warnings = collectPreviewWarnings(d, isLegacyV1)
 
@@ -644,6 +741,11 @@ object BackupManager {
                 bookReadingStateCount = d.bookReadingStates.size,
                 bookHighlightCount = d.bookHighlights.size,
                 bookBookmarkCount = d.bookBookmarks.size,
+                diaryNotebookCount = d.diaryNotebooks.size,
+                diaryPhotoCount = d.diaryAttachments.size,
+                diarySketchCount = d.diarySketches.size,
+                diaryMediaAssetCount = d.diaryMediaAssets.size,
+                diaryMediaBytes = estimatedDiaryMediaBytes,
                 isLegacyV1Migration = isLegacyV1,
                 warnings = warnings
             )
@@ -751,6 +853,14 @@ object BackupManager {
                 bookBookmarks = db.libraryDao().getAllBookmarks(),
                 bookReadingSessions = db.libraryDao().getAllReadingSessions(),
                 bookAppliedActions = db.libraryDao().getAllAppliedActions(),
+                diaryNotebooks = db.diaryDao().getAllNotebooks(),
+                diaryEntryMeta = db.diaryDao().getAllEntryMeta(),
+                diaryAttachments = db.diaryDao().getAllAttachments(),
+                diaryDecorations = db.diaryDao().getAllDecorations(),
+                diarySketches = db.diaryDao().getAllSketches(),
+                diaryBookmarks = db.diaryDao().getAllBookmarks(),
+                diaryTemplates = db.diaryDao().getAllTemplates(),
+                diaryDrafts = db.diaryDao().getAllDrafts(),
                 settings = existingSettings
             )
             val sanitizedSettings = sanitizeRestoredSettings(
@@ -984,6 +1094,98 @@ object BackupManager {
                 if (body.bookBookmarks.isNotEmpty()) db.libraryDao().insertAllBookmarks(body.bookBookmarks)
                 if (body.bookReadingSessions.isNotEmpty()) db.libraryDao().insertAllReadingSessions(body.bookReadingSessions)
                 if (body.bookAppliedActions.isNotEmpty()) db.libraryDao().insertAllAppliedActions(body.bookAppliedActions)
+
+                // Digital Diary tables (with graceful legacy backup fallback & missing-media tolerance)
+                val encryptRestoredMedia = sanitizedSettings.appLockEnabled
+                val restoredNotebooks = if (body.diaryNotebooks.isNotEmpty()) {
+                    body.diaryNotebooks.map { nb ->
+                        val rel = nb.customCoverPath
+                        val b64 = if (rel.isNotBlank()) body.diaryMediaAssets[rel] else null
+                        if (rel.isNotBlank() && b64 != null && context != null) {
+                            val ok = `in`.evorez.executing.platform.journal.DiaryMediaStorage.restoreMediaFromBackupBase64(
+                                context = context,
+                                relativePath = rel,
+                                payloadBase64 = b64,
+                                encryptAtRest = encryptRestoredMedia
+                            )
+                            if (ok) nb else nb.copy(customCoverPath = "")
+                        } else if (rel.isNotBlank() && context != null && `in`.evorez.executing.platform.journal.DiaryMediaStorage.resolveMediaFile(context, rel)?.exists() != true) {
+                            nb.copy(customCoverPath = "")
+                        } else {
+                            nb
+                        }
+                    }
+                } else {
+                    val now = System.currentTimeMillis()
+                    listOf(
+                        `in`.evorez.executing.data.db.DiaryNotebookEntity(
+                            id = 1L,
+                            slug = "my_diary",
+                            title = "My Diary",
+                            subtitle = "Personal daily reflections & memories",
+                            createdAtMillis = now,
+                            updatedAtMillis = now,
+                            lastActivityAtMillis = now
+                        )
+                    )
+                }
+                db.diaryDao().insertAllNotebooks(restoredNotebooks)
+                val validNotebookIds = db.diaryDao().getAllNotebooks().map { it.id }.toSet()
+                val defaultNbId = validNotebookIds.firstOrNull() ?: 1L
+
+                val metaMap = body.diaryEntryMeta.associateBy { it.journalEntryId }
+                val synthesizedMeta = validJournalIds.map { entryId ->
+                    val m = metaMap[entryId]
+                    if (m != null) {
+                        m.copy(notebookId = m.notebookId.takeIf { it in validNotebookIds } ?: defaultNbId)
+                    } else {
+                        `in`.evorez.executing.data.db.DiaryEntryMetaEntity(
+                            journalEntryId = entryId,
+                            notebookId = defaultNbId
+                        )
+                    }
+                }
+                if (synthesizedMeta.isNotEmpty()) db.diaryDao().insertAllEntryMeta(synthesizedMeta)
+
+                val restoredDiaryAttachments = body.diaryAttachments
+                    .filter { it.journalEntryId in validJournalIds && `in`.evorez.executing.platform.journal.DiaryMediaStorage.isSafeRelativePath(it.relativePath) }
+                    .map { att ->
+                        val b64 = body.diaryMediaAssets[att.relativePath]
+                        if (b64 != null && context != null) {
+                            val ok = `in`.evorez.executing.platform.journal.DiaryMediaStorage.restoreMediaFromBackupBase64(
+                                context = context,
+                                relativePath = att.relativePath,
+                                payloadBase64 = b64,
+                                encryptAtRest = encryptRestoredMedia
+                            )
+                            if (ok) att.copy(isEncryptedFile = encryptRestoredMedia) else att.copy(sizeBytes = 0L, isEncryptedFile = false)
+                        } else if (context == null || `in`.evorez.executing.platform.journal.DiaryMediaStorage.resolveMediaFile(context, att.relativePath)?.exists() == true) {
+                            att
+                        } else {
+                            // Missing media tolerance: retain caption/metadata gracefully without failing restore
+                            att.copy(sizeBytes = 0L, isEncryptedFile = false)
+                        }
+                    }
+                if (restoredDiaryAttachments.isNotEmpty()) db.diaryDao().insertAllAttachments(restoredDiaryAttachments)
+                if (context != null) {
+                    val referencedMedia = buildSet {
+                        restoredNotebooks.forEach { if (it.customCoverPath.isNotBlank()) add(it.customCoverPath) }
+                        restoredDiaryAttachments.forEach { add(it.relativePath) }
+                    }
+                    `in`.evorez.executing.platform.journal.DiaryMediaStorage.cleanupOrphans(context, referencedMedia)
+                }
+
+                val validDecorations = body.diaryDecorations.filter { it.journalEntryId in validJournalIds }
+                if (validDecorations.isNotEmpty()) db.diaryDao().insertAllDecorations(validDecorations)
+
+                val validSketches = body.diarySketches.filter { it.journalEntryId in validJournalIds }
+                if (validSketches.isNotEmpty()) db.diaryDao().insertAllSketches(validSketches)
+
+                val validBookmarks = body.diaryBookmarks.filter { it.journalEntryId in validJournalIds && it.notebookId in validNotebookIds }
+                if (validBookmarks.isNotEmpty()) db.diaryDao().insertAllBookmarks(validBookmarks)
+
+                if (body.diaryTemplates.isNotEmpty()) db.diaryDao().insertAllTemplates(body.diaryTemplates)
+                if (body.diaryDrafts.isNotEmpty()) db.diaryDao().insertAllDrafts(body.diaryDrafts)
             }
             val finalSanitizedSettings = sanitizedSettings.copy(
                 skippedTaskKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.sanitize(
@@ -1252,6 +1454,14 @@ object BackupManager {
             if (snapshot.bookBookmarks.isNotEmpty()) db.libraryDao().insertAllBookmarks(snapshot.bookBookmarks)
             if (snapshot.bookReadingSessions.isNotEmpty()) db.libraryDao().insertAllReadingSessions(snapshot.bookReadingSessions)
             if (snapshot.bookAppliedActions.isNotEmpty()) db.libraryDao().insertAllAppliedActions(snapshot.bookAppliedActions)
+            if (snapshot.diaryNotebooks.isNotEmpty()) db.diaryDao().insertAllNotebooks(snapshot.diaryNotebooks)
+            if (snapshot.diaryEntryMeta.isNotEmpty()) db.diaryDao().insertAllEntryMeta(snapshot.diaryEntryMeta)
+            if (snapshot.diaryAttachments.isNotEmpty()) db.diaryDao().insertAllAttachments(snapshot.diaryAttachments)
+            if (snapshot.diaryDecorations.isNotEmpty()) db.diaryDao().insertAllDecorations(snapshot.diaryDecorations)
+            if (snapshot.diarySketches.isNotEmpty()) db.diaryDao().insertAllSketches(snapshot.diarySketches)
+            if (snapshot.diaryBookmarks.isNotEmpty()) db.diaryDao().insertAllBookmarks(snapshot.diaryBookmarks)
+            if (snapshot.diaryTemplates.isNotEmpty()) db.diaryDao().insertAllTemplates(snapshot.diaryTemplates)
+            if (snapshot.diaryDrafts.isNotEmpty()) db.diaryDao().insertAllDrafts(snapshot.diaryDrafts)
         }
     }
 
@@ -1407,6 +1617,10 @@ object BackupManager {
         if (db.libraryDao().getAllReadingStates().isNotEmpty()) return true
         if (db.libraryDao().getAllHighlights().isNotEmpty()) return true
         if (db.libraryDao().getAllBookmarks().isNotEmpty()) return true
+        if (db.diaryDao().getAllEntryMeta().isNotEmpty()) return true
+        if (db.diaryDao().getAllAttachments().isNotEmpty()) return true
+        if (db.diaryDao().getAllSketches().isNotEmpty()) return true
+        if (db.diaryDao().getAllDrafts().isNotEmpty()) return true
         return false
     }
 
@@ -1512,6 +1726,8 @@ object BackupManager {
                 `in`.evorez.executing.data.cloud.CloudBackupCredentialStore.clearAll(context)
             }
             VoiceJournalStorage.deleteAllAudioFiles(context)
+            `in`.evorez.executing.platform.journal.DiaryMediaStorage.deleteAllDiaryMedia(context)
+            runCatching { File(context.cacheDir, "diary_exports").takeIf { it.exists() }?.deleteRecursively() }
             clearAppOwnedTempAndCacheFiles(context)
             runCatching { LauncherWidgetBindingStore.clearSensitiveSelections(context) }
             runCatching { LauncherWidgetVisualRenderer.clearBitmapCache() }

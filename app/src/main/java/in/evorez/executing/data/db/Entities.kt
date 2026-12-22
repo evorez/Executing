@@ -707,4 +707,238 @@ data class BookAppliedActionEntity(
     val createdAtMillis: Long = System.currentTimeMillis()
 )
 
+// --- P1-B10.2A Digital Diary & Stationery Entities (Room v9) ---
+
+@Serializable
+@Entity(
+    tableName = "diary_notebooks",
+    indices = [
+        Index("slug"),
+        Index("isFavorite"),
+        Index("isPinned"),
+        Index("isArchived"),
+        Index("isTrashed"),
+        Index("lastActivityAtMillis")
+    ]
+)
+data class DiaryNotebookEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val slug: String = "",
+    val title: String,
+    val subtitle: String = "",
+    val coverId: String = "cover_01_classic_black_leather",
+    val customCoverPath: String = "",
+    val customCoverConfigJson: String = "{}",
+    val appearanceJson: String = "{}",
+    val ribbonColorHex: Long = 0xFF9F1D2E,
+    val isFavorite: Boolean = false,
+    val isPinned: Boolean = false,
+    val sortOrder: Int = 0,
+    val isArchived: Boolean = false,
+    val isTrashed: Boolean = false,
+    val trashedAtMillis: Long? = null,
+    val isLocked: Boolean = false,
+    val autoRelockMinutes: Int = 5,
+    val lastOpenedEntryId: Long? = null,
+    val lastOpenedCharOffset: Int = 0,
+    val lastActivityAtMillis: Long = System.currentTimeMillis(),
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "diary_entry_meta",
+    foreignKeys = [
+        ForeignKey(
+            entity = JournalEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["journalEntryId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [
+        Index("notebookId"),
+        Index("isFavorite"),
+        Index("isBookmarked"),
+        Index("isPinned"),
+        Index("isArchived"),
+        Index("isTrashed")
+    ]
+)
+data class DiaryEntryMetaEntity(
+    @PrimaryKey val journalEntryId: Long,
+    val notebookId: Long = 1L,
+    val weatherCode: String = "",
+    val moodIntensity: Int? = null,
+    val isFavorite: Boolean = false,
+    val isBookmarked: Boolean = false,
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    val isTrashed: Boolean = false,
+    val trashedAtMillis: Long? = null,
+    val writingGoalWords: Int = 0,
+    val templateId: String = "",
+    val sourceBookId: String = "",
+    val sourceBookTitle: String = "",
+    val sourceHighlightText: String = "",
+    val linkedHabitId: Long? = null,
+    val linkedTaskId: Long? = null,
+    val linkedGoalId: Long? = null,
+    val linkedFocusSessionId: Long? = null,
+    val linkedRoutineId: Long? = null,
+    val linkedProgramId: String = "",
+    val lastCursorOffset: Int = 0,
+    val lastReadPageAnchorOffset: Int = 0,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "diary_attachments",
+    foreignKeys = [
+        ForeignKey(
+            entity = JournalEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["journalEntryId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("journalEntryId"), Index("sortOrder"), Index("createdAtMillis")]
+)
+data class DiaryAttachmentEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val journalEntryId: Long,
+    val kind: String = "PHOTO", // "PHOTO" or "POLAROID"
+    val relativePath: String,
+    val caption: String = "",
+    val rotationDegrees: Float = 0f,
+    val cropJson: String = "{}",
+    val sortOrder: Int = 0,
+    val sizeBytes: Long = 0L,
+    val isEncryptedFile: Boolean = false,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "diary_decorations",
+    foreignKeys = [
+        ForeignKey(
+            entity = JournalEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["journalEntryId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("journalEntryId"), Index("decorationType")]
+)
+data class DiaryDecorationEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val journalEntryId: Long,
+    val decorationType: String, // STICKER, WASHI_TAPE, STICKY_NOTE, PAPER_CLIP, CORNER, DATE_STAMP
+    val assetKey: String,
+    val textContent: String = "",
+    val posXFraction: Float = 0.5f,
+    val posYFraction: Float = 0.15f,
+    val scale: Float = 1.0f,
+    val rotationDegrees: Float = 0f,
+    val zIndex: Int = 0,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "diary_sketches",
+    foreignKeys = [
+        ForeignKey(
+            entity = JournalEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["journalEntryId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("journalEntryId"), Index("pageIndex")]
+)
+data class DiarySketchEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val journalEntryId: Long,
+    val title: String = "Sketch Page",
+    val pageIndex: Int = 0,
+    val strokesJson: String = "[]",
+    val canvasAspectRatio: Float = 0.75f,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "diary_bookmarks",
+    foreignKeys = [
+        ForeignKey(
+            entity = DiaryNotebookEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["notebookId"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = JournalEntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["journalEntryId"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("notebookId"), Index("journalEntryId")]
+)
+data class DiaryBookmarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val notebookId: Long,
+    val journalEntryId: Long,
+    val label: String = "",
+    val charOffset: Int = 0,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "diary_templates",
+    indices = [Index("category"), Index("notebookId")]
+)
+data class DiaryTemplateEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val subtitle: String = "",
+    val category: String = "CUSTOM",
+    val promptsJson: String = "[]",
+    val bodyTemplate: String = "",
+    val defaultStyleName: String = "FREE_WRITING",
+    val isBuiltIn: Boolean = false,
+    val isPremium: Boolean = false,
+    val notebookId: Long? = null,
+    val createdAtMillis: Long = System.currentTimeMillis(),
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
+@Serializable
+@Entity(
+    tableName = "diary_drafts",
+    indices = [Index("journalEntryId"), Index("notebookId"), Index("updatedAtMillis")]
+)
+data class DiaryDraftEntity(
+    @PrimaryKey val draftKey: String,
+    val journalEntryId: Long = 0L,
+    val notebookId: Long = 1L,
+    val dateIso: String,
+    val title: String = "",
+    val content: String = "",
+    val tagsCsv: String = "",
+    val moodLevel: Int? = null,
+    val moodIntensity: Int? = null,
+    val weatherCode: String = "",
+    val styleName: String = "FREE_WRITING",
+    val cursorOffset: Int = 0,
+    val updatedAtMillis: Long = System.currentTimeMillis()
+)
+
 

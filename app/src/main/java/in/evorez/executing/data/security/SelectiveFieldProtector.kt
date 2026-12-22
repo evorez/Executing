@@ -58,6 +58,21 @@ class SelectiveFieldProtector(
         val CTX_BOOK_HL_NOTE = SelectiveCryptoContext("book_highlights", "note")
         val CTX_BOOK_BM_TITLE = SelectiveCryptoContext("book_bookmarks", "title")
         val CTX_BOOK_BM_SNIPPET = SelectiveCryptoContext("book_bookmarks", "previewSnippet")
+        val CTX_DIARY_NB_TITLE = SelectiveCryptoContext("diary_notebooks", "title")
+        val CTX_DIARY_NB_SUBTITLE = SelectiveCryptoContext("diary_notebooks", "subtitle")
+        val CTX_DIARY_META_HL = SelectiveCryptoContext("diary_entry_meta", "sourceHighlightText")
+        val CTX_DIARY_ATT_CAPTION = SelectiveCryptoContext("diary_attachments", "caption")
+        val CTX_DIARY_DEC_TEXT = SelectiveCryptoContext("diary_decorations", "textContent")
+        val CTX_DIARY_SKETCH_TITLE = SelectiveCryptoContext("diary_sketches", "title")
+        val CTX_DIARY_SKETCH_STROKES = SelectiveCryptoContext("diary_sketches", "strokesJson")
+        val CTX_DIARY_BM_LABEL = SelectiveCryptoContext("diary_bookmarks", "label")
+        val CTX_DIARY_TPL_NAME = SelectiveCryptoContext("diary_templates", "name")
+        val CTX_DIARY_TPL_SUB = SelectiveCryptoContext("diary_templates", "subtitle")
+        val CTX_DIARY_TPL_PROMPTS = SelectiveCryptoContext("diary_templates", "promptsJson")
+        val CTX_DIARY_TPL_BODY = SelectiveCryptoContext("diary_templates", "bodyTemplate")
+        val CTX_DIARY_DRAFT_TITLE = SelectiveCryptoContext("diary_drafts", "title")
+        val CTX_DIARY_DRAFT_CONTENT = SelectiveCryptoContext("diary_drafts", "content")
+        val CTX_DIARY_DRAFT_TAGS = SelectiveCryptoContext("diary_drafts", "tagsCsv")
         val CTX_TASK_NOTES = SelectiveCryptoContext("tasks", "notes")
         val CTX_GOAL_NOTES = SelectiveCryptoContext("goals", "notes")
         val CTX_GOAL_DESC = SelectiveCryptoContext("goals", "description")
@@ -89,6 +104,14 @@ class SelectiveFieldProtector(
         fun commitmentKey(c: CommitmentChallengeEntity): String = "id=${c.id}|h=${c.habitId}|d=${c.missedDateIso}"
         fun bookHighlightKey(h: `in`.evorez.executing.data.db.BookHighlightEntity): String = "id=${h.id}|b=${h.bookId}|c=${h.createdAtMillis}"
         fun bookBookmarkKey(b: `in`.evorez.executing.data.db.BookBookmarkEntity): String = "id=${b.id}|b=${b.bookId}|c=${b.createdAtMillis}"
+        fun diaryNotebookKey(n: `in`.evorez.executing.data.db.DiaryNotebookEntity): String = "id=${n.id}|c=${n.createdAtMillis}"
+        fun diaryEntryMetaKey(m: `in`.evorez.executing.data.db.DiaryEntryMetaEntity): String = "e=${m.journalEntryId}"
+        fun diaryAttachmentKey(a: `in`.evorez.executing.data.db.DiaryAttachmentEntity): String = "id=${a.id}|c=${a.createdAtMillis}"
+        fun diaryDecorationKey(d: `in`.evorez.executing.data.db.DiaryDecorationEntity): String = "id=${d.id}|e=${d.journalEntryId}"
+        fun diarySketchKey(s: `in`.evorez.executing.data.db.DiarySketchEntity): String = "id=${s.id}|c=${s.createdAtMillis}"
+        fun diaryBookmarkKey(b: `in`.evorez.executing.data.db.DiaryBookmarkEntity): String = "id=${b.id}|c=${b.createdAtMillis}"
+        fun diaryTemplateKey(t: `in`.evorez.executing.data.db.DiaryTemplateEntity): String = "id=${t.id}|c=${t.createdAtMillis}"
+        fun diaryDraftKey(d: `in`.evorez.executing.data.db.DiaryDraftEntity): String = "k=${d.draftKey}"
     }
 
     val isEncryptionEnabled: Boolean
@@ -665,6 +688,217 @@ class SelectiveFieldProtector(
         )
     }
 
+    // --- P1-B10.2A Digital Diary Entities ---
+
+    fun protectDiaryNotebook(
+        item: `in`.evorez.executing.data.db.DiaryNotebookEntity,
+        existingRaw: `in`.evorez.executing.data.db.DiaryNotebookEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.DiaryNotebookEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("diary_notebooks", item.id)) {
+            return item.copy(title = existingRaw.title, subtitle = existingRaw.subtitle)
+        }
+        val key = diaryNotebookKey(item)
+        return item.copy(
+            title = protectString(item.title, CTX_DIARY_NB_TITLE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.title),
+            subtitle = protectString(item.subtitle, CTX_DIARY_NB_SUBTITLE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.subtitle)
+        )
+    }
+
+    fun unprotectDiaryNotebook(item: `in`.evorez.executing.data.db.DiaryNotebookEntity): `in`.evorez.executing.data.db.DiaryNotebookEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(item.title) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.subtitle)
+        if (!hasAny) return item
+        clearUnreadable("diary_notebooks", item.id)
+        val key = diaryNotebookKey(item)
+        return item.copy(
+            title = unprotectString(item.title, CTX_DIARY_NB_TITLE.copy(recordKey = key), "diary_notebooks", item.id),
+            subtitle = unprotectString(item.subtitle, CTX_DIARY_NB_SUBTITLE.copy(recordKey = key), "diary_notebooks", item.id)
+        )
+    }
+
+    fun protectDiaryEntryMeta(
+        item: `in`.evorez.executing.data.db.DiaryEntryMetaEntity,
+        existingRaw: `in`.evorez.executing.data.db.DiaryEntryMetaEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.DiaryEntryMetaEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("diary_entry_meta", item.journalEntryId)) {
+            return item.copy(sourceHighlightText = existingRaw.sourceHighlightText)
+        }
+        val key = diaryEntryMetaKey(item)
+        return item.copy(
+            sourceHighlightText = protectString(item.sourceHighlightText, CTX_DIARY_META_HL.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.sourceHighlightText)
+        )
+    }
+
+    fun unprotectDiaryEntryMeta(item: `in`.evorez.executing.data.db.DiaryEntryMetaEntity): `in`.evorez.executing.data.db.DiaryEntryMetaEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(item.sourceHighlightText)) return item
+        clearUnreadable("diary_entry_meta", item.journalEntryId)
+        val key = diaryEntryMetaKey(item)
+        return item.copy(
+            sourceHighlightText = unprotectString(item.sourceHighlightText, CTX_DIARY_META_HL.copy(recordKey = key), "diary_entry_meta", item.journalEntryId)
+        )
+    }
+
+    fun protectDiaryAttachment(
+        item: `in`.evorez.executing.data.db.DiaryAttachmentEntity,
+        existingRaw: `in`.evorez.executing.data.db.DiaryAttachmentEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.DiaryAttachmentEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("diary_attachments", item.id)) {
+            return item.copy(caption = existingRaw.caption)
+        }
+        val key = diaryAttachmentKey(item)
+        return item.copy(
+            caption = protectString(item.caption, CTX_DIARY_ATT_CAPTION.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.caption)
+        )
+    }
+
+    fun unprotectDiaryAttachment(item: `in`.evorez.executing.data.db.DiaryAttachmentEntity): `in`.evorez.executing.data.db.DiaryAttachmentEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(item.caption)) return item
+        clearUnreadable("diary_attachments", item.id)
+        val key = diaryAttachmentKey(item)
+        return item.copy(
+            caption = unprotectString(item.caption, CTX_DIARY_ATT_CAPTION.copy(recordKey = key), "diary_attachments", item.id)
+        )
+    }
+
+    fun protectDiaryDecoration(
+        item: `in`.evorez.executing.data.db.DiaryDecorationEntity,
+        existingRaw: `in`.evorez.executing.data.db.DiaryDecorationEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.DiaryDecorationEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("diary_decorations", item.id)) {
+            return item.copy(textContent = existingRaw.textContent)
+        }
+        val key = diaryDecorationKey(item)
+        return item.copy(
+            textContent = protectString(item.textContent, CTX_DIARY_DEC_TEXT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.textContent)
+        )
+    }
+
+    fun unprotectDiaryDecoration(item: `in`.evorez.executing.data.db.DiaryDecorationEntity): `in`.evorez.executing.data.db.DiaryDecorationEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(item.textContent)) return item
+        clearUnreadable("diary_decorations", item.id)
+        val key = diaryDecorationKey(item)
+        return item.copy(
+            textContent = unprotectString(item.textContent, CTX_DIARY_DEC_TEXT.copy(recordKey = key), "diary_decorations", item.id)
+        )
+    }
+
+    fun protectDiarySketch(
+        item: `in`.evorez.executing.data.db.DiarySketchEntity,
+        existingRaw: `in`.evorez.executing.data.db.DiarySketchEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.DiarySketchEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("diary_sketches", item.id)) {
+            return item.copy(title = existingRaw.title, strokesJson = existingRaw.strokesJson)
+        }
+        val key = diarySketchKey(item)
+        return item.copy(
+            title = protectString(item.title, CTX_DIARY_SKETCH_TITLE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.title),
+            strokesJson = protectString(item.strokesJson, CTX_DIARY_SKETCH_STROKES.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.strokesJson)
+        )
+    }
+
+    fun unprotectDiarySketch(item: `in`.evorez.executing.data.db.DiarySketchEntity): `in`.evorez.executing.data.db.DiarySketchEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(item.title) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.strokesJson)
+        if (!hasAny) return item
+        clearUnreadable("diary_sketches", item.id)
+        val key = diarySketchKey(item)
+        return item.copy(
+            title = unprotectString(item.title, CTX_DIARY_SKETCH_TITLE.copy(recordKey = key), "diary_sketches", item.id),
+            strokesJson = unprotectString(item.strokesJson, CTX_DIARY_SKETCH_STROKES.copy(recordKey = key), "diary_sketches", item.id)
+        )
+    }
+
+    fun protectDiaryBookmark(
+        item: `in`.evorez.executing.data.db.DiaryBookmarkEntity,
+        existingRaw: `in`.evorez.executing.data.db.DiaryBookmarkEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.DiaryBookmarkEntity {
+        if (!isEncryptionEnabled) return item
+        if (existingRaw != null && isRecordMarkedUnreadable("diary_bookmarks", item.id)) {
+            return item.copy(label = existingRaw.label)
+        }
+        val key = diaryBookmarkKey(item)
+        return item.copy(
+            label = protectString(item.label, CTX_DIARY_BM_LABEL.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.label)
+        )
+    }
+
+    fun unprotectDiaryBookmark(item: `in`.evorez.executing.data.db.DiaryBookmarkEntity): `in`.evorez.executing.data.db.DiaryBookmarkEntity {
+        if (!SelectiveCryptoEngine.isEncryptedPayload(item.label)) return item
+        clearUnreadable("diary_bookmarks", item.id)
+        val key = diaryBookmarkKey(item)
+        return item.copy(
+            label = unprotectString(item.label, CTX_DIARY_BM_LABEL.copy(recordKey = key), "diary_bookmarks", item.id)
+        )
+    }
+
+    fun protectDiaryTemplate(
+        item: `in`.evorez.executing.data.db.DiaryTemplateEntity,
+        existingRaw: `in`.evorez.executing.data.db.DiaryTemplateEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.DiaryTemplateEntity {
+        if (!isEncryptionEnabled) return item
+        val key = diaryTemplateKey(item)
+        return item.copy(
+            name = protectString(item.name, CTX_DIARY_TPL_NAME.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.name),
+            subtitle = protectString(item.subtitle, CTX_DIARY_TPL_SUB.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.subtitle),
+            promptsJson = protectString(item.promptsJson, CTX_DIARY_TPL_PROMPTS.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.promptsJson),
+            bodyTemplate = protectString(item.bodyTemplate, CTX_DIARY_TPL_BODY.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.bodyTemplate)
+        )
+    }
+
+    fun unprotectDiaryTemplate(item: `in`.evorez.executing.data.db.DiaryTemplateEntity): `in`.evorez.executing.data.db.DiaryTemplateEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(item.name) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.subtitle) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.promptsJson) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.bodyTemplate)
+        if (!hasAny) return item
+        val key = diaryTemplateKey(item)
+        return item.copy(
+            name = unprotectString(item.name, CTX_DIARY_TPL_NAME.copy(recordKey = key)),
+            subtitle = unprotectString(item.subtitle, CTX_DIARY_TPL_SUB.copy(recordKey = key)),
+            promptsJson = unprotectString(item.promptsJson, CTX_DIARY_TPL_PROMPTS.copy(recordKey = key)),
+            bodyTemplate = unprotectString(item.bodyTemplate, CTX_DIARY_TPL_BODY.copy(recordKey = key))
+        )
+    }
+
+    fun protectDiaryDraft(
+        item: `in`.evorez.executing.data.db.DiaryDraftEntity,
+        existingRaw: `in`.evorez.executing.data.db.DiaryDraftEntity? = null,
+        hasExistingEncryptedData: Boolean = false
+    ): `in`.evorez.executing.data.db.DiaryDraftEntity {
+        if (!isEncryptionEnabled) return item
+        val key = diaryDraftKey(item)
+        return item.copy(
+            title = protectString(item.title, CTX_DIARY_DRAFT_TITLE.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.title),
+            content = protectString(item.content, CTX_DIARY_DRAFT_CONTENT.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.content),
+            tagsCsv = protectString(item.tagsCsv, CTX_DIARY_DRAFT_TAGS.copy(recordKey = key), hasExistingEncryptedData, existingRaw?.tagsCsv)
+        )
+    }
+
+    fun unprotectDiaryDraft(item: `in`.evorez.executing.data.db.DiaryDraftEntity): `in`.evorez.executing.data.db.DiaryDraftEntity {
+        val hasAny = SelectiveCryptoEngine.isEncryptedPayload(item.title) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.content) ||
+            SelectiveCryptoEngine.isEncryptedPayload(item.tagsCsv)
+        if (!hasAny) return item
+        val key = diaryDraftKey(item)
+        return item.copy(
+            title = unprotectString(item.title, CTX_DIARY_DRAFT_TITLE.copy(recordKey = key)),
+            content = unprotectString(item.content, CTX_DIARY_DRAFT_CONTENT.copy(recordKey = key)),
+            tagsCsv = unprotectString(item.tagsCsv, CTX_DIARY_DRAFT_TAGS.copy(recordKey = key))
+        )
+    }
+
     // --- Portable Backup Export / Destination Re-Encryption ---
 
     /**
@@ -775,6 +1009,61 @@ class SelectiveFieldProtector(
                     title = strictUnprotectString(b.title, CTX_BOOK_BM_TITLE.copy(recordKey = key)),
                     previewSnippet = strictUnprotectString(b.previewSnippet, CTX_BOOK_BM_SNIPPET.copy(recordKey = key))
                 )
+            },
+            diaryNotebooks = body.diaryNotebooks.map { n ->
+                val key = diaryNotebookKey(n)
+                n.copy(
+                    title = strictUnprotectString(n.title, CTX_DIARY_NB_TITLE.copy(recordKey = key)),
+                    subtitle = strictUnprotectString(n.subtitle, CTX_DIARY_NB_SUBTITLE.copy(recordKey = key))
+                )
+            },
+            diaryEntryMeta = body.diaryEntryMeta.map { m ->
+                val key = diaryEntryMetaKey(m)
+                m.copy(
+                    sourceHighlightText = strictUnprotectString(m.sourceHighlightText, CTX_DIARY_META_HL.copy(recordKey = key))
+                )
+            },
+            diaryAttachments = body.diaryAttachments.map { a ->
+                val key = diaryAttachmentKey(a)
+                a.copy(
+                    caption = strictUnprotectString(a.caption, CTX_DIARY_ATT_CAPTION.copy(recordKey = key))
+                )
+            },
+            diaryDecorations = body.diaryDecorations.map { d ->
+                val key = diaryDecorationKey(d)
+                d.copy(
+                    textContent = strictUnprotectString(d.textContent, CTX_DIARY_DEC_TEXT.copy(recordKey = key))
+                )
+            },
+            diarySketches = body.diarySketches.map { s ->
+                val key = diarySketchKey(s)
+                s.copy(
+                    title = strictUnprotectString(s.title, CTX_DIARY_SKETCH_TITLE.copy(recordKey = key)),
+                    strokesJson = strictUnprotectString(s.strokesJson, CTX_DIARY_SKETCH_STROKES.copy(recordKey = key))
+                )
+            },
+            diaryBookmarks = body.diaryBookmarks.map { b ->
+                val key = diaryBookmarkKey(b)
+                b.copy(
+                    label = strictUnprotectString(b.label, CTX_DIARY_BM_LABEL.copy(recordKey = key))
+                )
+            },
+            diaryTemplates = body.diaryTemplates.map { t ->
+                val key = diaryTemplateKey(t)
+                t.copy(
+                    name = strictUnprotectString(t.name, CTX_DIARY_TPL_NAME.copy(recordKey = key)),
+                    subtitle = strictUnprotectString(t.subtitle, CTX_DIARY_TPL_SUB.copy(recordKey = key)),
+                    promptsJson = strictUnprotectString(t.promptsJson, CTX_DIARY_TPL_PROMPTS.copy(recordKey = key)),
+                    bodyTemplate = strictUnprotectString(t.bodyTemplate, CTX_DIARY_TPL_BODY.copy(recordKey = key))
+                )
+            },
+            diaryDrafts = body.diaryDrafts.map { d ->
+                val key = diaryDraftKey(d)
+                d.copy(
+                    title = strictUnprotectString(d.title, CTX_DIARY_DRAFT_TITLE.copy(recordKey = key)),
+                    content = strictUnprotectString(d.content, CTX_DIARY_DRAFT_CONTENT.copy(recordKey = key)),
+                    tagsCsv = strictUnprotectString(d.tagsCsv, CTX_DIARY_DRAFT_TAGS.copy(recordKey = key))
+                )
             }
         )
     }
@@ -804,7 +1093,15 @@ class SelectiveFieldProtector(
             voiceJournalAttachments = body.voiceJournalAttachments.map { protectVoiceAttachment(it, hasExistingEncryptedData = hasExistingEncryptedData) },
             commitmentChallenges = body.commitmentChallenges.map { protectCommitmentChallenge(it, hasExistingEncryptedData = hasExistingEncryptedData) },
             bookHighlights = body.bookHighlights.map { protectBookHighlight(it, hasExistingEncryptedData = hasExistingEncryptedData) },
-            bookBookmarks = body.bookBookmarks.map { protectBookBookmark(it, hasExistingEncryptedData = hasExistingEncryptedData) }
+            bookBookmarks = body.bookBookmarks.map { protectBookBookmark(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            diaryNotebooks = body.diaryNotebooks.map { protectDiaryNotebook(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            diaryEntryMeta = body.diaryEntryMeta.map { protectDiaryEntryMeta(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            diaryAttachments = body.diaryAttachments.map { protectDiaryAttachment(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            diaryDecorations = body.diaryDecorations.map { protectDiaryDecoration(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            diarySketches = body.diarySketches.map { protectDiarySketch(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            diaryBookmarks = body.diaryBookmarks.map { protectDiaryBookmark(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            diaryTemplates = body.diaryTemplates.map { protectDiaryTemplate(it, hasExistingEncryptedData = hasExistingEncryptedData) },
+            diaryDrafts = body.diaryDrafts.map { protectDiaryDraft(it, hasExistingEncryptedData = hasExistingEncryptedData) }
         )
     }
 }

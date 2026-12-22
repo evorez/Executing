@@ -74,6 +74,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
 data class HabitMutationOutcome(
@@ -176,7 +177,9 @@ class ExecutingRepository(
     private val guidedProgramDao = db.guidedProgramDao()
     private val rewardLedgerDao = db.rewardLedgerDao()
     private val libraryDao = db.libraryDao()
+    private val diaryDao = db.diaryDao()
     private val rewardTransactionMutex = Mutex()
+    private val diaryDefaultNotebookMutex = Mutex()
 
     // --- Habits ---
     fun observeActiveHabits(): Flow<List<HabitEntity>> = habitDao.observeActiveHabits()
@@ -2990,4 +2993,250 @@ class ExecutingRepository(
 
     suspend fun recordAppliedLesson(action: BookAppliedActionEntity): Long =
         libraryDao.insertAppliedActionIgnore(action)
+
+    // --- P1-B10.2A Digital Diary & Stationery ---
+
+    fun observeAllDiaryNotebooks(): Flow<List<DiaryNotebookEntity>> =
+        diaryDao.observeAllNotebooks()
+            .map { list -> list.map(fieldProtector::unprotectDiaryNotebook) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryEntryMeta(): Flow<List<DiaryEntryMetaEntity>> =
+        diaryDao.observeAllEntryMeta()
+            .map { list -> list.map(fieldProtector::unprotectDiaryEntryMeta) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryAttachments(): Flow<List<DiaryAttachmentEntity>> =
+        diaryDao.observeAllAttachments()
+            .map { list -> list.map(fieldProtector::unprotectDiaryAttachment) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryDecorations(): Flow<List<DiaryDecorationEntity>> =
+        diaryDao.observeAllDecorations()
+            .map { list -> list.map(fieldProtector::unprotectDiaryDecoration) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiarySketches(): Flow<List<DiarySketchEntity>> =
+        diaryDao.observeAllSketches()
+            .map { list -> list.map(fieldProtector::unprotectDiarySketch) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryBookmarks(): Flow<List<DiaryBookmarkEntity>> =
+        diaryDao.observeAllBookmarks()
+            .map { list -> list.map(fieldProtector::unprotectDiaryBookmark) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryTemplates(): Flow<List<DiaryTemplateEntity>> =
+        diaryDao.observeAllTemplates()
+            .map { list -> list.map(fieldProtector::unprotectDiaryTemplate) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryDrafts(): Flow<List<DiaryDraftEntity>> =
+        diaryDao.observeAllDrafts()
+            .map { list -> list.map(fieldProtector::unprotectDiaryDraft) }
+            .flowOn(Dispatchers.Default)
+
+    suspend fun ensureDefaultDiaryNotebook(): DiaryNotebookEntity = diaryDefaultNotebookMutex.withLock {
+        db.withTransaction {
+            val existing = diaryDao.getAllNotebooks()
+            val bySlug = existing.firstOrNull { it.slug == `in`.evorez.executing.domain.model.DiaryDefaultNotebookPreset.MY_DIARY.slug }
+            val chosen = bySlug ?: existing.firstOrNull()
+            if (chosen != null) {
+                return@withTransaction fieldProtector.unprotectDiaryNotebook(chosen)
+            }
+            val now = clock.nowMillis()
+            val preset = `in`.evorez.executing.domain.model.DiaryDefaultNotebookPreset.MY_DIARY
+            val entity = DiaryNotebookEntity(
+                slug = preset.slug,
+                title = preset.title,
+                subtitle = preset.subtitle,
+                coverId = preset.coverId,
+                ribbonColorHex = `in`.evorez.executing.domain.model.DiaryCoverCatalog.findById(preset.coverId).defaultRibbonHex,
+                lastActivityAtMillis = now,
+                createdAtMillis = now,
+                updatedAtMillis = now
+            )
+            val id = saveDiaryNotebook(entity)
+            entity.copy(id = id)
+        }
+    }
+
+    suspend fun saveDiaryNotebook(notebook: DiaryNotebookEntity): Long {
+        val now = clock.nowMillis()
+        val updated = notebook.copy(updatedAtMillis = now)
+        return if (updated.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertNotebook(updated)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertNotebook(updated.copy(title = "", subtitle = ""))
+                    diaryDao.updateNotebook(fieldProtector.protectDiaryNotebook(updated.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getNotebook(updated.id)
+            diaryDao.upsertNotebook(fieldProtector.protectDiaryNotebook(updated, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiaryNotebook(
+        notebookId: Long,
+        moveEntriesToNotebookId: Long? = null
+    ) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val metas = diaryDao.getAllEntryMeta().filter { it.notebookId == notebookId }
+            if (moveEntriesToNotebookId != null && moveEntriesToNotebookId != notebookId) {
+                diaryDao.reassignEntriesNotebook(notebookId, moveEntriesToNotebookId, now)
+            } else {
+                metas.forEach { m ->
+                    journalDao.delete(m.journalEntryId)
+                }
+            }
+            diaryDao.deleteNotebook(notebookId)
+        }
+    }
+
+    suspend fun saveDiaryEntryWithMeta(
+        entry: JournalEntryEntity,
+        meta: DiaryEntryMetaEntity
+    ): Long {
+        val now = clock.nowMillis()
+        return db.withTransaction {
+            val savedId = saveJournalEntry(entry)
+            val resolvedMeta = meta.copy(
+                journalEntryId = savedId,
+                updatedAtMillis = now
+            )
+            val existingMetaRaw = diaryDao.getEntryMeta(savedId)
+            diaryDao.upsertEntryMeta(fieldProtector.protectDiaryEntryMeta(resolvedMeta, existingRaw = existingMetaRaw))
+            val notebook = diaryDao.getNotebook(resolvedMeta.notebookId)
+            if (notebook != null) {
+                diaryDao.updateNotebook(
+                    notebook.copy(
+                        lastOpenedEntryId = savedId,
+                        lastActivityAtMillis = now,
+                        updatedAtMillis = now
+                    )
+                )
+            }
+            savedId
+        }
+    }
+
+    suspend fun saveDiaryEntryMeta(meta: DiaryEntryMetaEntity) {
+        val updated = meta.copy(updatedAtMillis = clock.nowMillis())
+        val existingRaw = diaryDao.getEntryMeta(updated.journalEntryId)
+        diaryDao.upsertEntryMeta(fieldProtector.protectDiaryEntryMeta(updated, existingRaw = existingRaw))
+    }
+
+    suspend fun moveDiaryEntryToNotebook(entryId: Long, targetNotebookId: Long) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = diaryDao.getEntryMeta(entryId)?.let(fieldProtector::unprotectDiaryEntryMeta)
+                ?: DiaryEntryMetaEntity(journalEntryId = entryId, notebookId = targetNotebookId)
+            saveDiaryEntryMeta(existing.copy(notebookId = targetNotebookId, updatedAtMillis = now))
+            val targetNb = diaryDao.getNotebook(targetNotebookId)
+            if (targetNb != null) {
+                diaryDao.updateNotebook(targetNb.copy(lastActivityAtMillis = now, updatedAtMillis = now))
+            }
+        }
+    }
+
+    suspend fun saveDiaryAttachment(attachment: DiaryAttachmentEntity): Long {
+        val now = clock.nowMillis()
+        val updated = attachment.copy(updatedAtMillis = now)
+        return if (updated.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertAttachment(updated)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertAttachment(updated.copy(caption = ""))
+                    diaryDao.updateAttachment(fieldProtector.protectDiaryAttachment(updated.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getAttachment(updated.id)
+            diaryDao.upsertAttachment(fieldProtector.protectDiaryAttachment(updated, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiaryAttachment(id: Long) = diaryDao.deleteAttachment(id)
+
+    suspend fun saveDiaryDecoration(decoration: DiaryDecorationEntity): Long {
+        val now = clock.nowMillis()
+        val updated = decoration.copy(updatedAtMillis = now)
+        return if (updated.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertDecoration(updated)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertDecoration(updated.copy(textContent = ""))
+                    diaryDao.updateDecoration(fieldProtector.protectDiaryDecoration(updated.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getDecoration(updated.id)
+            diaryDao.upsertDecoration(fieldProtector.protectDiaryDecoration(updated, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiaryDecoration(id: Long) = diaryDao.deleteDecoration(id)
+
+    suspend fun saveDiarySketch(sketch: DiarySketchEntity): Long {
+        val now = clock.nowMillis()
+        val updated = sketch.copy(updatedAtMillis = now)
+        return if (updated.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertSketch(updated)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertSketch(updated.copy(title = "", strokesJson = "[]"))
+                    diaryDao.updateSketch(fieldProtector.protectDiarySketch(updated.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getSketch(updated.id)
+            diaryDao.upsertSketch(fieldProtector.protectDiarySketch(updated, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiarySketch(id: Long) = diaryDao.deleteSketch(id)
+
+    suspend fun saveDiaryBookmark(bookmark: DiaryBookmarkEntity): Long {
+        return if (bookmark.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertBookmark(bookmark)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertBookmark(bookmark.copy(label = ""))
+                    diaryDao.updateBookmark(fieldProtector.protectDiaryBookmark(bookmark.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getBookmark(bookmark.id)
+            diaryDao.upsertBookmark(fieldProtector.protectDiaryBookmark(bookmark, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiaryBookmark(id: Long) = diaryDao.deleteBookmark(id)
+
+    suspend fun saveDiaryTemplate(template: DiaryTemplateEntity) {
+        val updated = template.copy(updatedAtMillis = clock.nowMillis())
+        diaryDao.upsertTemplate(fieldProtector.protectDiaryTemplate(updated))
+    }
+
+    suspend fun deleteDiaryTemplate(id: String) = diaryDao.deleteTemplate(id)
+
+    suspend fun saveDiaryDraft(draft: DiaryDraftEntity) {
+        val updated = draft.copy(updatedAtMillis = clock.nowMillis())
+        diaryDao.upsertDraft(fieldProtector.protectDiaryDraft(updated))
+    }
+
+    suspend fun deleteDiaryDraft(draftKey: String) = diaryDao.deleteDraft(draftKey)
 }

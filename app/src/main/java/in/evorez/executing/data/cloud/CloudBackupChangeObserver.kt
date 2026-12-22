@@ -57,7 +57,14 @@ object CloudBackupChangeObserver {
         "book_highlights",
         "book_bookmarks",
         "book_reading_sessions",
-        "book_applied_actions"
+        "book_applied_actions",
+        "diary_notebooks",
+        "diary_entry_meta",
+        "diary_attachments",
+        "diary_decorations",
+        "diary_sketches",
+        "diary_bookmarks",
+        "diary_templates"
     )
 
     fun install(context: Context, db: ExecutingDatabase, prefs: PreferencesRepository) {

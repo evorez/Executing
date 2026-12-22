@@ -340,7 +340,10 @@ data class AppSettings(
     val readerV1: ReaderExtensionSettings = ReaderExtensionSettings(),
     // P2.1: Google Account & Cloud Backup settings grouped in a nested extension block
     val cloudAccountV1: `in`.evorez.executing.domain.model.CloudAccountExtensionSettings =
-        `in`.evorez.executing.domain.model.CloudAccountExtensionSettings()
+        `in`.evorez.executing.domain.model.CloudAccountExtensionSettings(),
+    // P1-B10.2A: Digital Diary & Stationery settings grouped in a nested extension block
+    val diaryV1: `in`.evorez.executing.domain.model.DiaryExtensionSettings =
+        `in`.evorez.executing.domain.model.DiaryExtensionSettings()
 ) {
     val readerThemeId: String get() = readerV1.readerThemeId
     val readerCustomThemeJson: String get() = readerV1.readerCustomThemeJson
@@ -734,6 +737,7 @@ class PreferencesRepository(private val context: Context) {
         val READER_DAILY_GOAL_MIN = intPreferencesKey("reader_daily_goal_min")
         val READER_DEFAULT_DEPTH = stringPreferencesKey("reader_default_depth")
         val CLOUD_ACCOUNT_V1_JSON = stringPreferencesKey("cloud_account_v1_json")
+        val DIARY_V1_JSON = stringPreferencesKey("diary_v1_json")
     }
 
     val settingsFlow: Flow<AppSettings> = context.executingDataStore.data.map { mapPreferences(it) }
@@ -1077,7 +1081,16 @@ class PreferencesRepository(private val context: Context) {
                     .decodeFromString<`in`.evorez.executing.domain.model.CloudAccountExtensionSettings>(cloudJsonRaw)
             }.getOrDefault(`in`.evorez.executing.domain.model.CloudAccountExtensionSettings())
         }
-        return readerApplied.copy(cloudAccountV1 = cloudSettings)
+        val diaryJsonRaw = prefStr(p, Keys.DIARY_V1_JSON)
+        val diarySettings = if (diaryJsonRaw.isBlank()) {
+            `in`.evorez.executing.domain.model.DiaryExtensionSettings()
+        } else {
+            runCatching {
+                kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+                    .decodeFromString<`in`.evorez.executing.domain.model.DiaryExtensionSettings>(diaryJsonRaw)
+            }.getOrDefault(`in`.evorez.executing.domain.model.DiaryExtensionSettings())
+        }
+        return readerApplied.copy(cloudAccountV1 = cloudSettings, diaryV1 = diarySettings)
     }
 
     suspend fun recordObservedDateIfHigher(dateIso: String) {
@@ -1392,6 +1405,12 @@ class PreferencesRepository(private val context: Context) {
             kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(
                 `in`.evorez.executing.domain.model.CloudAccountExtensionSettings.serializer(),
                 s.cloudAccountV1
+            )
+        }.getOrDefault("{}")
+        p[Keys.DIARY_V1_JSON] = runCatching {
+            kotlinx.serialization.json.Json { encodeDefaults = true }.encodeToString(
+                `in`.evorez.executing.domain.model.DiaryExtensionSettings.serializer(),
+                s.diaryV1
             )
         }.getOrDefault("{}")
     }

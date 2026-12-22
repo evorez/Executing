@@ -24,6 +24,14 @@ import `in`.evorez.executing.data.db.BookReadingSessionEntity
 import `in`.evorez.executing.data.db.BookReadingStateEntity
 import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
+import `in`.evorez.executing.data.db.DiaryAttachmentEntity
+import `in`.evorez.executing.data.db.DiaryBookmarkEntity
+import `in`.evorez.executing.data.db.DiaryDecorationEntity
+import `in`.evorez.executing.data.db.DiaryDraftEntity
+import `in`.evorez.executing.data.db.DiaryEntryMetaEntity
+import `in`.evorez.executing.data.db.DiaryNotebookEntity
+import `in`.evorez.executing.data.db.DiarySketchEntity
+import `in`.evorez.executing.data.db.DiaryTemplateEntity
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
@@ -168,6 +176,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
@@ -308,6 +317,34 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     val bookAppliedActions: StateFlow<List<BookAppliedActionEntity>> = repo.observeBookAppliedActions()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    // --- P1-B10.2A Digital Diary & Stationery ---
+    val diaryNotebooks: StateFlow<List<DiaryNotebookEntity>> = repo.observeAllDiaryNotebooks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val diaryEntryMeta: StateFlow<List<DiaryEntryMetaEntity>> = repo.observeAllDiaryEntryMeta()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val diaryAttachments: StateFlow<List<DiaryAttachmentEntity>> = repo.observeAllDiaryAttachments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val diaryDecorations: StateFlow<List<DiaryDecorationEntity>> = repo.observeAllDiaryDecorations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val diarySketches: StateFlow<List<DiarySketchEntity>> = repo.observeAllDiarySketches()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val diaryBookmarks: StateFlow<List<DiaryBookmarkEntity>> = repo.observeAllDiaryBookmarks()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val diaryTemplates: StateFlow<List<DiaryTemplateEntity>> = repo.observeAllDiaryTemplates()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val diaryDrafts: StateFlow<List<DiaryDraftEntity>> = repo.observeAllDiaryDrafts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _unlockedNotebookAtMs = MutableStateFlow<Map<Long, Long>>(emptyMap())
+    val unlockedNotebookAtMs: StateFlow<Map<Long, Long>> = _unlockedNotebookAtMs.asStateFlow()
 
     private val _bookCatalog = MutableStateFlow<List<BookCatalogItem>>(emptyList())
     val bookCatalog: StateFlow<List<BookCatalogItem>> = _bookCatalog.asStateFlow()
@@ -578,6 +615,15 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     private var refreshDrainJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            settings
+                .map { it.cloudAccountV1.signedInAccountKey to it.appLockEnabled }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    _unlockedNotebookAtMs.value = emptyMap()
+                }
+        }
         viewModelScope.launch {
             while (isActive) {
                 refreshCurrentDate()
@@ -2412,6 +2458,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             val attachments = repo.getVoiceAttachmentsForJournal(id)
             attachments.forEach { att ->
                 VoiceJournalStorage.deleteAttachmentFile(app, att.relativePath)
+            }
+            diaryAttachments.value.filter { it.journalEntryId == id }.forEach { att ->
+                `in`.evorez.executing.platform.journal.DiaryMediaStorage.deleteRelativeFile(app, att.relativePath)
             }
             repo.deleteJournalEntry(id)
             _messages.tryEmit("Journal entry deleted")
@@ -4459,13 +4508,22 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             }
             BookApplyActionType.JOURNAL -> {
                 withContext(Dispatchers.IO) {
-                    repo.saveJournalEntry(
-                        JournalEntryEntity(
+                    val nb = repo.ensureDefaultDiaryNotebook()
+                    repo.saveDiaryEntryWithMeta(
+                        entry = JournalEntryEntity(
                             dateIso = todayIso,
                             title = cleanTitle,
                             content = notes.trim().ifBlank { "Reflection inspired by $bookTitle." },
                             style = JournalStyle.LEARNING_NOTES,
                             promptUsed = bookTitle
+                        ),
+                        meta = DiaryEntryMetaEntity(
+                            journalEntryId = 0L,
+                            notebookId = nb.id,
+                            templateId = "reading_journal",
+                            sourceBookId = bookId,
+                            sourceBookTitle = bookTitle,
+                            sourceHighlightText = notes.trim()
                         )
                     )
                 }
@@ -4547,6 +4605,300 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             )
             repo.upsertProgramEnrollment(enrollment)
             _messages.tryEmit("Started 7-Day Challenge: ${book.title}")
+        }
+    }
+
+    // --- P1-B10.2A Digital Diary & Stationery Actions ---
+
+    fun ensureDefaultDiaryNotebook() {
+        viewModelScope.launch {
+            repo.ensureDefaultDiaryNotebook()
+        }
+    }
+
+    fun emitDiaryMessage(message: String) {
+        _messages.tryEmit(message)
+    }
+
+    fun isNotebookUnlocked(notebook: DiaryNotebookEntity): Boolean {
+        if (!notebook.isLocked) return true
+        val unlockedAt = _unlockedNotebookAtMs.value[notebook.id] ?: return false
+        val relockMinutes = notebook.autoRelockMinutes.coerceAtLeast(0)
+        if (relockMinutes == 0) return true
+        val elapsedMs = SystemClock.elapsedRealtime() - unlockedAt
+        return elapsedMs <= relockMinutes * 60_000L
+    }
+
+    fun markNotebookUnlocked(notebookId: Long) {
+        _unlockedNotebookAtMs.value = _unlockedNotebookAtMs.value + (notebookId to SystemClock.elapsedRealtime())
+    }
+
+    fun lockNotebookSession(notebookId: Long) {
+        _unlockedNotebookAtMs.value = _unlockedNotebookAtMs.value - notebookId
+    }
+
+    fun lockAllLockedNotebooksOnBackground() {
+        if (settings.value.diaryV1.lockNotebooksOnBackground) {
+            _unlockedNotebookAtMs.value = emptyMap()
+        }
+    }
+
+    fun updateDiarySettings(transform: (`in`.evorez.executing.domain.model.DiaryExtensionSettings) -> `in`.evorez.executing.domain.model.DiaryExtensionSettings) {
+        viewModelScope.launch {
+            val current = settings.value
+            val next = transform(current.diaryV1)
+            prefs.updateSettings(current.copy(diaryV1 = next))
+        }
+    }
+
+    suspend fun saveDiaryNotebookImmediate(notebook: DiaryNotebookEntity): Long {
+        return repo.saveDiaryNotebook(notebook)
+    }
+
+    fun saveDiaryNotebook(notebook: DiaryNotebookEntity, onSaved: (Long) -> Unit = {}) {
+        viewModelScope.launch {
+            val id = repo.saveDiaryNotebook(notebook)
+            onSaved(id)
+        }
+    }
+
+    fun trashDiaryNotebook(notebookId: Long) {
+        viewModelScope.launch {
+            val current = diaryNotebooks.value.firstOrNull { it.id == notebookId } ?: return@launch
+            repo.saveDiaryNotebook(
+                current.copy(
+                    isTrashed = true,
+                    trashedAtMillis = clock.nowMillis()
+                )
+            )
+            _messages.tryEmit("Moved \"${current.title}\" to Recently Deleted")
+        }
+    }
+
+    fun restoreDiaryNotebook(notebookId: Long) {
+        viewModelScope.launch {
+            val current = diaryNotebooks.value.firstOrNull { it.id == notebookId } ?: return@launch
+            repo.saveDiaryNotebook(
+                current.copy(
+                    isTrashed = false,
+                    trashedAtMillis = null
+                )
+            )
+            _messages.tryEmit("Restored \"${current.title}\"")
+        }
+    }
+
+    fun duplicateDiaryNotebookStructure(source: DiaryNotebookEntity) {
+        viewModelScope.launch {
+            val now = clock.nowMillis()
+            val maxSort = diaryNotebooks.value.maxOfOrNull { it.sortOrder } ?: 0
+            val copyTitle = "${source.title} (Copy)".take(60)
+            val duplicated = source.copy(
+                id = 0L,
+                slug = "",
+                title = copyTitle,
+                customCoverPath = "",
+                isFavorite = false,
+                isPinned = false,
+                sortOrder = maxSort + 1,
+                isArchived = false,
+                isTrashed = false,
+                trashedAtMillis = null,
+                isLocked = false,
+                lastOpenedEntryId = null,
+                lastOpenedCharOffset = 0,
+                lastActivityAtMillis = now,
+                createdAtMillis = now,
+                updatedAtMillis = now
+            )
+            repo.saveDiaryNotebook(duplicated)
+            _messages.tryEmit("Duplicated notebook design \"$copyTitle\"")
+        }
+    }
+
+    fun permanentlyDeleteDiaryNotebook(notebookId: Long, moveEntriesToNotebookId: Long? = null) {
+        viewModelScope.launch {
+            val targetNotebook = diaryNotebooks.value.firstOrNull { it.id == notebookId }
+            val metas = diaryEntryMeta.value.filter { it.notebookId == notebookId }
+            val voicePaths = if (moveEntriesToNotebookId == null) {
+                metas.flatMap { meta ->
+                    voiceAttachments.value.filter { it.journalEntryId == meta.journalEntryId }.map { it.relativePath }
+                }
+            } else emptyList()
+            val mediaPaths = if (moveEntriesToNotebookId == null) {
+                metas.flatMap { meta ->
+                    diaryAttachments.value.filter { it.journalEntryId == meta.journalEntryId }.map { it.relativePath }
+                }
+            } else emptyList()
+            repo.deleteDiaryNotebook(notebookId, moveEntriesToNotebookId)
+            voicePaths.forEach { rel -> VoiceJournalStorage.deleteAttachmentFile(app, rel) }
+            mediaPaths.forEach { rel -> `in`.evorez.executing.platform.journal.DiaryMediaStorage.deleteRelativeFile(app, rel) }
+            if (targetNotebook?.customCoverPath?.isNotBlank() == true) {
+                `in`.evorez.executing.platform.journal.DiaryMediaStorage.deleteRelativeFile(app, targetNotebook.customCoverPath)
+            }
+            _unlockedNotebookAtMs.value = _unlockedNotebookAtMs.value - notebookId
+            _messages.tryEmit("Notebook permanently deleted")
+        }
+    }
+
+    suspend fun saveDiaryEntryImmediate(
+        entry: JournalEntryEntity,
+        meta: DiaryEntryMetaEntity
+    ): Long = repo.saveDiaryEntryWithMeta(entry, meta)
+
+    fun saveDiaryEntryMeta(meta: DiaryEntryMetaEntity) {
+        viewModelScope.launch { repo.saveDiaryEntryMeta(meta) }
+    }
+
+    fun trashDiaryEntry(entryId: Long) {
+        viewModelScope.launch {
+            val existing = diaryEntryMeta.value.firstOrNull { it.journalEntryId == entryId }
+                ?: DiaryEntryMetaEntity(journalEntryId = entryId, notebookId = 1L)
+            repo.saveDiaryEntryMeta(
+                existing.copy(
+                    isTrashed = true,
+                    trashedAtMillis = clock.nowMillis()
+                )
+            )
+            diaryDrafts.value.filter { it.journalEntryId == entryId }.forEach { draft ->
+                repo.deleteDiaryDraft(draft.draftKey)
+            }
+            _messages.tryEmit("Page moved to Recently Deleted")
+        }
+    }
+
+    fun restoreDiaryEntry(entryId: Long) {
+        viewModelScope.launch {
+            val existing = diaryEntryMeta.value.firstOrNull { it.journalEntryId == entryId } ?: return@launch
+            repo.saveDiaryEntryMeta(existing.copy(isTrashed = false, trashedAtMillis = null))
+            _messages.tryEmit("Page restored")
+        }
+    }
+
+    fun moveDiaryEntryToNotebook(entryId: Long, targetNotebookId: Long) {
+        viewModelScope.launch {
+            repo.moveDiaryEntryToNotebook(entryId, targetNotebookId)
+            _messages.tryEmit("Page moved to notebook")
+        }
+    }
+
+    suspend fun saveDiaryAttachmentImmediate(attachment: DiaryAttachmentEntity): Long =
+        repo.saveDiaryAttachment(attachment)
+
+    fun saveDiaryAttachment(attachment: DiaryAttachmentEntity) {
+        viewModelScope.launch { repo.saveDiaryAttachment(attachment) }
+    }
+
+    fun deleteDiaryAttachment(attachment: DiaryAttachmentEntity) {
+        viewModelScope.launch {
+            `in`.evorez.executing.platform.journal.DiaryMediaStorage.deleteRelativeFile(app, attachment.relativePath)
+            repo.deleteDiaryAttachment(attachment.id)
+        }
+    }
+
+    fun saveDiaryDecoration(decoration: DiaryDecorationEntity) {
+        viewModelScope.launch { repo.saveDiaryDecoration(decoration) }
+    }
+
+    fun deleteDiaryDecoration(id: Long) {
+        viewModelScope.launch { repo.deleteDiaryDecoration(id) }
+    }
+
+    suspend fun saveDiarySketchImmediate(sketch: DiarySketchEntity): Long =
+        repo.saveDiarySketch(sketch)
+
+    fun saveDiarySketch(sketch: DiarySketchEntity) {
+        viewModelScope.launch { repo.saveDiarySketch(sketch) }
+    }
+
+    fun deleteDiarySketch(id: Long) {
+        viewModelScope.launch { repo.deleteDiarySketch(id) }
+    }
+
+    fun saveDiaryBookmark(bookmark: DiaryBookmarkEntity) {
+        viewModelScope.launch { repo.saveDiaryBookmark(bookmark) }
+    }
+
+    fun deleteDiaryBookmark(id: Long) {
+        viewModelScope.launch { repo.deleteDiaryBookmark(id) }
+    }
+
+    fun saveDiaryTemplate(template: DiaryTemplateEntity) {
+        viewModelScope.launch { repo.saveDiaryTemplate(template) }
+    }
+
+    fun deleteDiaryTemplate(id: String) {
+        viewModelScope.launch { repo.deleteDiaryTemplate(id) }
+    }
+
+    fun saveDiaryDraft(draft: DiaryDraftEntity) {
+        viewModelScope.launch { repo.saveDiaryDraft(draft) }
+    }
+
+    fun deleteDiaryDraft(draftKey: String) {
+        viewModelScope.launch { repo.deleteDiaryDraft(draftKey) }
+    }
+
+    fun applyDiaryReflectionAsTask(title: String, sourceEntryId: Long?) {
+        val clean = title.trim().ifBlank { return }
+        viewModelScope.launch {
+            val todayIso = clock.today().toString()
+            val taskId = repo.saveTask(
+                TaskEntity(
+                    title = clean,
+                    dateIso = todayIso,
+                    notes = "Created from Digital Diary reflection"
+                )
+            )
+            if (sourceEntryId != null && sourceEntryId > 0L) {
+                val existing = diaryEntryMeta.value.firstOrNull { it.journalEntryId == sourceEntryId }
+                    ?: DiaryEntryMetaEntity(journalEntryId = sourceEntryId, notebookId = 1L)
+                repo.saveDiaryEntryMeta(existing.copy(linkedTaskId = taskId))
+            }
+            _messages.tryEmit("Added task \"$clean\" to Today")
+        }
+    }
+
+    fun applyDiaryReflectionAsHabit(title: String, sourceEntryId: Long?) {
+        val clean = title.trim().ifBlank { return }
+        viewModelScope.launch {
+            val todayIso = clock.today().toString()
+            val res = saveHabitGuarded(
+                HabitEntity(
+                    name = clean,
+                    description = "Habit created from Digital Diary reflection",
+                    category = "Personal Growth",
+                    emoji = "✍️",
+                    scheduleType = ScheduleType.DAILY,
+                    startDateIso = todayIso,
+                    durationMinutes = 10
+                )
+            )
+            val habitId = res.getOrNull()
+            if (habitId != null && sourceEntryId != null && sourceEntryId > 0L) {
+                val existing = diaryEntryMeta.value.firstOrNull { it.journalEntryId == sourceEntryId }
+                    ?: DiaryEntryMetaEntity(journalEntryId = sourceEntryId, notebookId = 1L)
+                repo.saveDiaryEntryMeta(existing.copy(linkedHabitId = habitId))
+            }
+            _messages.tryEmit("Created habit \"$clean\"")
+        }
+    }
+
+    fun applyDiaryReflectionAsGoal(title: String, sourceEntryId: Long?) {
+        val clean = title.trim().ifBlank { return }
+        viewModelScope.launch {
+            val goalId = repo.saveGoal(
+                GoalEntity(
+                    title = clean,
+                    description = "Goal created from Digital Diary reflection"
+                )
+            )
+            if (sourceEntryId != null && sourceEntryId > 0L) {
+                val existing = diaryEntryMeta.value.firstOrNull { it.journalEntryId == sourceEntryId }
+                    ?: DiaryEntryMetaEntity(journalEntryId = sourceEntryId, notebookId = 1L)
+                repo.saveDiaryEntryMeta(existing.copy(linkedGoalId = goalId))
+            }
+            _messages.tryEmit("Created goal \"$clean\"")
         }
     }
 }

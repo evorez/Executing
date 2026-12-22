@@ -376,7 +376,52 @@ fun AccountCloudBackupScreen(
                             checked = settings.voiceJournalIncludeInBackup,
                             enabled = true,
                             onCheckedChange = { checked ->
-                                onUpdateSettings { it.copy(voiceJournalIncludeInBackup = checked) }
+                                onUpdateSettings {
+                                    it.copy(
+                                        voiceJournalIncludeInBackup = checked,
+                                        diaryV1 = it.diaryV1.copy(includeVoiceInBackup = checked)
+                                    )
+                                }
+                            }
+                        )
+                        val mediaSummary = remember(settings.diaryV1) {
+                            `in`.evorez.executing.platform.journal.DiaryMediaStorage.summarizeStorage(context)
+                        }
+                        val mediaSizeKb = (mediaSummary.totalBytes / 1024L).coerceAtLeast(0L)
+                        CloudToggleRow(
+                            title = "Include Diary Journal Entries",
+                            subtitle = "Include notebooks, written pages, metadata & bookmarks.",
+                            checked = settings.diaryV1.includeJournalTextInBackup,
+                            enabled = true,
+                            onCheckedChange = { checked ->
+                                onUpdateSettings { it.copy(diaryV1 = it.diaryV1.copy(includeJournalTextInBackup = checked)) }
+                            }
+                        )
+                        CloudToggleRow(
+                            title = "Include Diary Photos (${mediaSummary.photoCount} • ${mediaSizeKb} KB)",
+                            subtitle = "Include embedded notebook photos up to 24 MB total.",
+                            checked = settings.diaryV1.includePhotosInBackup,
+                            enabled = true,
+                            onCheckedChange = { checked ->
+                                onUpdateSettings { it.copy(diaryV1 = it.diaryV1.copy(includePhotosInBackup = checked)) }
+                            }
+                        )
+                        CloudToggleRow(
+                            title = "Include Custom Notebook Covers (${mediaSummary.coverCount})",
+                            subtitle = "Include user-chosen custom cover photos in backups.",
+                            checked = settings.diaryV1.includeCustomCoversInBackup,
+                            enabled = true,
+                            onCheckedChange = { checked ->
+                                onUpdateSettings { it.copy(diaryV1 = it.diaryV1.copy(includeCustomCoversInBackup = checked)) }
+                            }
+                        )
+                        CloudToggleRow(
+                            title = "Include Diary Sketches",
+                            subtitle = "Include vector handwriting & sketch stroke data.",
+                            checked = settings.diaryV1.includeSketchesInBackup,
+                            enabled = true,
+                            onCheckedChange = { checked ->
+                                onUpdateSettings { it.copy(diaryV1 = it.diaryV1.copy(includeSketchesInBackup = checked)) }
                             }
                         )
                     }

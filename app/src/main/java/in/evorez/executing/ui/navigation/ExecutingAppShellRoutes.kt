@@ -58,7 +58,7 @@ import `in`.evorez.executing.ui.screens.habits.RoutinesScreen
 import `in`.evorez.executing.ui.screens.home.HomeScreen
 import `in`.evorez.executing.ui.screens.inbox.InboxScreen
 import `in`.evorez.executing.ui.screens.journal.DailyDebriefScreen
-import `in`.evorez.executing.ui.screens.journal.JournalScreen
+import `in`.evorez.executing.ui.screens.journal.DigitalDiaryHostScreen
 import `in`.evorez.executing.ui.screens.library.BookDetailsScreen
 import `in`.evorez.executing.ui.screens.library.BookReaderScreen
 import `in`.evorez.executing.ui.screens.library.LibraryHomeScreen
@@ -959,16 +959,57 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
             s.primaryTabRoutes, s.prevCommittedRouteState.value, s.reduceMotionState.value
         ) {
             val viewModel = s.viewModel
-            JournalScreen(
+            val liveSettings = s.settingsState.value
+            val diaryNotebooks = viewModel.diaryNotebooks.collectAsStateWithLifecycle().value
+            val diaryEntryMeta = viewModel.diaryEntryMeta.collectAsStateWithLifecycle().value
+            val diaryAttachments = viewModel.diaryAttachments.collectAsStateWithLifecycle().value
+            val diaryDecorations = viewModel.diaryDecorations.collectAsStateWithLifecycle().value
+            val diarySketches = viewModel.diarySketches.collectAsStateWithLifecycle().value
+            val diaryBookmarks = viewModel.diaryBookmarks.collectAsStateWithLifecycle().value
+            val diaryTemplates = viewModel.diaryTemplates.collectAsStateWithLifecycle().value
+            val diaryDrafts = viewModel.diaryDrafts.collectAsStateWithLifecycle().value
+            val unlockedMap = viewModel.unlockedNotebookAtMs.collectAsStateWithLifecycle().value
+            `in`.evorez.executing.ui.screens.journal.DigitalDiaryHostScreen(
+                notebooks = diaryNotebooks,
                 entries = s.journalEntriesState.value,
-                onBack = { s.navController.popBackStack() },
-                onSaveEntryImmediate = { viewModel.saveJournalEntryImmediate(it) },
-                onDeleteEntry = { viewModel.deleteJournalEntry(it) },
-                onOpenDebrief = { s.navController.navigate(Routes.DAILY_DEBRIEF) },
-                onUpdateJournalFont = { font ->
-                    viewModel.updateSettings { st -> st.copy(journalFont = font) }
-                },
+                entryMetaList = diaryEntryMeta,
+                attachments = diaryAttachments,
+                decorations = diaryDecorations,
+                sketches = diarySketches,
+                bookmarks = diaryBookmarks,
                 voiceAttachments = s.voiceAttachmentsState.value,
+                drafts = diaryDrafts,
+                customTemplates = diaryTemplates,
+                diarySettings = liveSettings.diaryV1,
+                entitlementState = s.entitlementState.value,
+                unlockedNotebookAtMs = unlockedMap,
+                todayIso = s.currentDateState.value.toString(),
+                reduceMotion = s.reduceMotionState.value,
+                liteMode = liveSettings.liteMode,
+                encryptAtRest = liveSettings.voiceJournalEncryptFiles || liveSettings.appLockEnabled,
+                appLockEnabled = liveSettings.appLockEnabled,
+                onEnsureDefaultNotebook = { viewModel.ensureDefaultDiaryNotebook() },
+                onMarkNotebookUnlocked = { viewModel.markNotebookUnlocked(it) },
+                onLockNotebookSession = { viewModel.lockNotebookSession(it) },
+                onSaveNotebook = { viewModel.saveDiaryNotebook(it) },
+                onDuplicateNotebookStructure = { viewModel.duplicateDiaryNotebookStructure(it) },
+                onTrashNotebook = { viewModel.trashDiaryNotebook(it) },
+                onRestoreNotebook = { viewModel.restoreDiaryNotebook(it) },
+                onPermanentDeleteNotebook = { id, moveTarget -> viewModel.permanentlyDeleteDiaryNotebook(id, moveTarget) },
+                onSaveEntryImmediate = { e, m -> viewModel.saveDiaryEntryImmediate(e, m) },
+                onMoveEntryToNotebook = { entryId, targetNb -> viewModel.moveDiaryEntryToNotebook(entryId, targetNb) },
+                onTrashEntry = { viewModel.trashDiaryEntry(it) },
+                onSaveAttachment = { viewModel.saveDiaryAttachment(it) },
+                onDeleteAttachment = { viewModel.deleteDiaryAttachment(it) },
+                onSaveDecoration = { viewModel.saveDiaryDecoration(it) },
+                onDeleteDecoration = { viewModel.deleteDiaryDecoration(it) },
+                onSaveSketch = { viewModel.saveDiarySketch(it) },
+                onDeleteSketch = { viewModel.deleteDiarySketch(it) },
+                onSaveBookmark = { viewModel.saveDiaryBookmark(it) },
+                onSaveTemplate = { viewModel.saveDiaryTemplate(it) },
+                onDeleteTemplate = { viewModel.deleteDiaryTemplate(it) },
+                onSaveDraft = { viewModel.saveDiaryDraft(it) },
+                onDeleteDraft = { viewModel.deleteDiaryDraft(it) },
                 onSaveVoiceAttachment = { entryId, dateIso, tempFile, dur, title ->
                     viewModel.saveVoiceAttachmentFromTempFile(entryId, dateIso, tempFile, dur, title)
                 },
@@ -977,10 +1018,12 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
                 },
                 onDeleteVoiceAttachment = { viewModel.deleteVoiceAttachment(it) },
                 onUndoDeleteVoiceAttachment = { viewModel.undoDeleteVoiceAttachment(it) },
-                onOpenMarkdownExport = { entryId ->
-                    val scope = if (entryId != null) MarkdownExportScope.SINGLE_ENTRY else MarkdownExportScope.ALL_JOURNALS
-                    s.onOpenMarkdownExport(scope, entryId)
-                }
+                onApplyReflectionAsTask = { t, eid -> viewModel.applyDiaryReflectionAsTask(t, eid) },
+                onApplyReflectionAsHabit = { t, eid -> viewModel.applyDiaryReflectionAsHabit(t, eid) },
+                onApplyReflectionAsGoal = { t, eid -> viewModel.applyDiaryReflectionAsGoal(t, eid) },
+                onOpenFocusFromEntry = { s.navController.navigate(Routes.FOCUS) },
+                onUpdateDiarySettings = { viewModel.updateDiarySettings(it) },
+                onShowMessage = { viewModel.emitDiaryMessage(it) }
             )
         }
     }

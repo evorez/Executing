@@ -595,6 +595,8 @@ fun ExecutingAppShell(
                 if (`in`.evorez.executing.platform.security.AppLockManager.isUnlocked.value) {
                     viewModel.onGenuineForegroundVisit(isUnlocked = true)
                 }
+            } else if (event == Lifecycle.Event.ON_STOP) {
+                viewModel.lockAllLockedNotebooksOnBackground()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

@@ -36,7 +36,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BookHighlightEntity::class,
         BookBookmarkEntity::class,
         BookReadingSessionEntity::class,
-        BookAppliedActionEntity::class
+        BookAppliedActionEntity::class,
+        DiaryNotebookEntity::class,
+        DiaryEntryMetaEntity::class,
+        DiaryAttachmentEntity::class,
+        DiaryDecorationEntity::class,
+        DiarySketchEntity::class,
+        DiaryBookmarkEntity::class,
+        DiaryTemplateEntity::class,
+        DiaryDraftEntity::class
     ],
     version = ExecutingDatabase.CURRENT_VERSION,
     exportSchema = true
@@ -62,10 +70,11 @@ abstract class ExecutingDatabase : RoomDatabase() {
     abstract fun guidedProgramDao(): GuidedProgramDao
     abstract fun rewardLedgerDao(): RewardLedgerDao
     abstract fun libraryDao(): LibraryDao
+    abstract fun diaryDao(): DiaryDao
 
     companion object {
         const val DATABASE_NAME = "executing.db"
-        const val CURRENT_VERSION = 8
+        const val CURRENT_VERSION = 9
 
         @Volatile
         private var INSTANCE: ExecutingDatabase? = null
@@ -88,9 +97,29 @@ abstract class ExecutingDatabase : RoomDatabase() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
                         seedBuiltInTrackersSync(db)
+                        ensureDefaultDiaryNotebookSync(db)
                     }
                 })
                 .build()
+        }
+
+        private fun ensureDefaultDiaryNotebookSync(db: SupportSQLiteDatabase) {
+            val now = System.currentTimeMillis()
+            db.execSQL(
+                """
+                INSERT INTO diary_notebooks (
+                    id, slug, title, subtitle, coverId, customCoverPath, customCoverConfigJson,
+                    appearanceJson, ribbonColorHex, isFavorite, isPinned, sortOrder, isArchived,
+                    isTrashed, trashedAtMillis, isLocked, autoRelockMinutes, lastOpenedEntryId,
+                    lastOpenedCharOffset, lastActivityAtMillis, createdAtMillis, updatedAtMillis
+                )
+                SELECT 1, 'my_diary', 'My Diary', 'Personal daily reflections & memories',
+                    'cover_01_classic_black_leather', '', '{}', '{}', -6349522,
+                    0, 0, 0, 0, 0, NULL, 0, 5, NULL, 0, ?, ?, ?
+                WHERE NOT EXISTS (SELECT 1 FROM diary_notebooks)
+                """.trimIndent(),
+                arrayOf<Any>(now, now, now)
+            )
         }
 
         private fun seedBuiltInTrackersSync(db: SupportSQLiteDatabase) {

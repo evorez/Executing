@@ -561,6 +561,252 @@ object DatabaseMigrations {
         }
     }
 
+    val MIGRATION_8_9 = object : Migration(8, 9) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `diary_notebooks` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `slug` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `subtitle` TEXT NOT NULL,
+                    `coverId` TEXT NOT NULL,
+                    `customCoverPath` TEXT NOT NULL,
+                    `customCoverConfigJson` TEXT NOT NULL,
+                    `appearanceJson` TEXT NOT NULL,
+                    `ribbonColorHex` INTEGER NOT NULL,
+                    `isFavorite` INTEGER NOT NULL,
+                    `isPinned` INTEGER NOT NULL,
+                    `sortOrder` INTEGER NOT NULL,
+                    `isArchived` INTEGER NOT NULL,
+                    `isTrashed` INTEGER NOT NULL,
+                    `trashedAtMillis` INTEGER,
+                    `isLocked` INTEGER NOT NULL,
+                    `autoRelockMinutes` INTEGER NOT NULL,
+                    `lastOpenedEntryId` INTEGER,
+                    `lastOpenedCharOffset` INTEGER NOT NULL,
+                    `lastActivityAtMillis` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_notebooks_slug` ON `diary_notebooks` (`slug`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_notebooks_isFavorite` ON `diary_notebooks` (`isFavorite`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_notebooks_isPinned` ON `diary_notebooks` (`isPinned`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_notebooks_isArchived` ON `diary_notebooks` (`isArchived`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_notebooks_isTrashed` ON `diary_notebooks` (`isTrashed`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_notebooks_lastActivityAtMillis` ON `diary_notebooks` (`lastActivityAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `diary_entry_meta` (
+                    `journalEntryId` INTEGER NOT NULL,
+                    `notebookId` INTEGER NOT NULL,
+                    `weatherCode` TEXT NOT NULL,
+                    `moodIntensity` INTEGER,
+                    `isFavorite` INTEGER NOT NULL,
+                    `isBookmarked` INTEGER NOT NULL,
+                    `isPinned` INTEGER NOT NULL,
+                    `isArchived` INTEGER NOT NULL,
+                    `isTrashed` INTEGER NOT NULL,
+                    `trashedAtMillis` INTEGER,
+                    `writingGoalWords` INTEGER NOT NULL,
+                    `templateId` TEXT NOT NULL,
+                    `sourceBookId` TEXT NOT NULL,
+                    `sourceBookTitle` TEXT NOT NULL,
+                    `sourceHighlightText` TEXT NOT NULL,
+                    `linkedHabitId` INTEGER,
+                    `linkedTaskId` INTEGER,
+                    `linkedGoalId` INTEGER,
+                    `linkedFocusSessionId` INTEGER,
+                    `linkedRoutineId` INTEGER,
+                    `linkedProgramId` TEXT NOT NULL,
+                    `lastCursorOffset` INTEGER NOT NULL,
+                    `lastReadPageAnchorOffset` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`journalEntryId`),
+                    FOREIGN KEY(`journalEntryId`) REFERENCES `journal_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_entry_meta_notebookId` ON `diary_entry_meta` (`notebookId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_entry_meta_isFavorite` ON `diary_entry_meta` (`isFavorite`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_entry_meta_isBookmarked` ON `diary_entry_meta` (`isBookmarked`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_entry_meta_isPinned` ON `diary_entry_meta` (`isPinned`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_entry_meta_isArchived` ON `diary_entry_meta` (`isArchived`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_entry_meta_isTrashed` ON `diary_entry_meta` (`isTrashed`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `diary_attachments` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `journalEntryId` INTEGER NOT NULL,
+                    `kind` TEXT NOT NULL,
+                    `relativePath` TEXT NOT NULL,
+                    `caption` TEXT NOT NULL,
+                    `rotationDegrees` REAL NOT NULL,
+                    `cropJson` TEXT NOT NULL,
+                    `sortOrder` INTEGER NOT NULL,
+                    `sizeBytes` INTEGER NOT NULL,
+                    `isEncryptedFile` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    FOREIGN KEY(`journalEntryId`) REFERENCES `journal_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_attachments_journalEntryId` ON `diary_attachments` (`journalEntryId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_attachments_sortOrder` ON `diary_attachments` (`sortOrder`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_attachments_createdAtMillis` ON `diary_attachments` (`createdAtMillis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `diary_decorations` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `journalEntryId` INTEGER NOT NULL,
+                    `decorationType` TEXT NOT NULL,
+                    `assetKey` TEXT NOT NULL,
+                    `textContent` TEXT NOT NULL,
+                    `posXFraction` REAL NOT NULL,
+                    `posYFraction` REAL NOT NULL,
+                    `scale` REAL NOT NULL,
+                    `rotationDegrees` REAL NOT NULL,
+                    `zIndex` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    FOREIGN KEY(`journalEntryId`) REFERENCES `journal_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_decorations_journalEntryId` ON `diary_decorations` (`journalEntryId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_decorations_decorationType` ON `diary_decorations` (`decorationType`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `diary_sketches` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `journalEntryId` INTEGER NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `pageIndex` INTEGER NOT NULL,
+                    `strokesJson` TEXT NOT NULL,
+                    `canvasAspectRatio` REAL NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    FOREIGN KEY(`journalEntryId`) REFERENCES `journal_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_sketches_journalEntryId` ON `diary_sketches` (`journalEntryId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_sketches_pageIndex` ON `diary_sketches` (`pageIndex`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `diary_bookmarks` (
+                    `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `notebookId` INTEGER NOT NULL,
+                    `journalEntryId` INTEGER NOT NULL,
+                    `label` TEXT NOT NULL,
+                    `charOffset` INTEGER NOT NULL,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    FOREIGN KEY(`notebookId`) REFERENCES `diary_notebooks`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`journalEntryId`) REFERENCES `journal_entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_bookmarks_notebookId` ON `diary_bookmarks` (`notebookId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_bookmarks_journalEntryId` ON `diary_bookmarks` (`journalEntryId`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `diary_templates` (
+                    `id` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `subtitle` TEXT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `promptsJson` TEXT NOT NULL,
+                    `bodyTemplate` TEXT NOT NULL,
+                    `defaultStyleName` TEXT NOT NULL,
+                    `isBuiltIn` INTEGER NOT NULL,
+                    `isPremium` INTEGER NOT NULL,
+                    `notebookId` INTEGER,
+                    `createdAtMillis` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_templates_category` ON `diary_templates` (`category`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_templates_notebookId` ON `diary_templates` (`notebookId`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `diary_drafts` (
+                    `draftKey` TEXT NOT NULL,
+                    `journalEntryId` INTEGER NOT NULL,
+                    `notebookId` INTEGER NOT NULL,
+                    `dateIso` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `content` TEXT NOT NULL,
+                    `tagsCsv` TEXT NOT NULL,
+                    `moodLevel` INTEGER,
+                    `moodIntensity` INTEGER,
+                    `weatherCode` TEXT NOT NULL,
+                    `styleName` TEXT NOT NULL,
+                    `cursorOffset` INTEGER NOT NULL,
+                    `updatedAtMillis` INTEGER NOT NULL,
+                    PRIMARY KEY(`draftKey`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_drafts_journalEntryId` ON `diary_drafts` (`journalEntryId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_drafts_notebookId` ON `diary_drafts` (`notebookId`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_diary_drafts_updatedAtMillis` ON `diary_drafts` (`updatedAtMillis`)")
+
+            val now = System.currentTimeMillis()
+            // Create default "My Diary" notebook only if no notebooks exist yet
+            db.execSQL(
+                """
+                INSERT INTO `diary_notebooks` (
+                    `id`, `slug`, `title`, `subtitle`, `coverId`, `customCoverPath`, `customCoverConfigJson`,
+                    `appearanceJson`, `ribbonColorHex`, `isFavorite`, `isPinned`, `sortOrder`, `isArchived`,
+                    `isTrashed`, `trashedAtMillis`, `isLocked`, `autoRelockMinutes`, `lastOpenedEntryId`,
+                    `lastOpenedCharOffset`, `lastActivityAtMillis`, `createdAtMillis`, `updatedAtMillis`
+                )
+                SELECT 1, 'my_diary', 'My Diary', 'Personal daily reflections & memories',
+                    'cover_01_classic_black_leather', '', '{}', '{}', -6349522,
+                    0, 0, 0, 0, 0, NULL, 0, 5, NULL, 0, ?, ?, ?
+                WHERE NOT EXISTS (SELECT 1 FROM `diary_notebooks`)
+                """.trimIndent(),
+                arrayOf<Any>(now, now, now)
+            )
+
+            // Migrate all existing journal_entries safely into My Diary without duplicating or deleting any rows
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO `diary_entry_meta` (
+                    `journalEntryId`, `notebookId`, `weatherCode`, `moodIntensity`,
+                    `isFavorite`, `isBookmarked`, `isPinned`, `isArchived`, `isTrashed`,
+                    `trashedAtMillis`, `writingGoalWords`, `templateId`, `sourceBookId`,
+                    `sourceBookTitle`, `sourceHighlightText`, `linkedHabitId`, `linkedTaskId`,
+                    `linkedGoalId`, `linkedFocusSessionId`, `linkedRoutineId`, `linkedProgramId`,
+                    `lastCursorOffset`, `lastReadPageAnchorOffset`, `updatedAtMillis`
+                )
+                SELECT
+                    `id`,
+                    COALESCE((SELECT `id` FROM `diary_notebooks` ORDER BY `id` ASC LIMIT 1), 1),
+                    '',
+                    NULL,
+                    0, 0, 0, 0, 0,
+                    NULL, 0, '', '',
+                    '', '', NULL, NULL,
+                    NULL, NULL, NULL, '',
+                    0, 0, `updatedAtMillis`
+                FROM `journal_entries`
+                """.trimIndent()
+            )
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -568,6 +814,7 @@ object DatabaseMigrations {
         MIGRATION_4_5,
         MIGRATION_5_6,
         MIGRATION_6_7,
-        MIGRATION_7_8
+        MIGRATION_7_8,
+        MIGRATION_8_9
     )
 }
