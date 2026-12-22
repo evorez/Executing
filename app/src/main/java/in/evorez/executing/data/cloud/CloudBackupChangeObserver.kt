@@ -67,6 +67,8 @@ object CloudBackupChangeObserver {
         "diary_templates"
     )
 
+    internal fun observedTableNames(): List<String> = observedTables.toList()
+
     fun install(context: Context, db: ExecutingDatabase, prefs: PreferencesRepository) {
         if (!installed.compareAndSet(false, true)) return
         val appContext = context.applicationContext
