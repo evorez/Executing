@@ -75,7 +75,10 @@ class RankBadgeAndRewardsAccessTest {
         val initiate = RankCelebrationDisplayModel.from(DisciplineRank.INITIATE)
         assertThat(initiate.headerLabel).isEqualTo("RANK I · INITIATE")
         assertThat(initiate.milestoneLabel).isEqualTo("7-Day Genuine Execution Milestone")
-        assertThat(initiate.earnedRewards.map { it.rewardId }).containsExactly(RewardRegistry.REWARD_7D_INITIATE_BADGE)
+        assertThat(initiate.earnedRewards.map { it.rewardId }).containsExactly(
+            RewardRegistry.REWARD_7D_INITIATE_BADGE,
+            RewardRegistry.REWARD_7D_LUMINA_24H
+        )
 
         val executor = RankCelebrationDisplayModel.from(DisciplineRank.THE_EXECUTOR)
         assertThat(executor.headerLabel).isEqualTo("RANK VIII · THE EXECUTOR")

@@ -2,9 +2,13 @@ package `in`.evorez.executing.domain.engine
 
 import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.domain.model.AccessTier
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Configurable feature capability policy for the three access tiers.
@@ -32,8 +36,30 @@ data class EntitlementGrant(
     val isLifetime: Boolean = false,
     val startsAtMillis: Long = 0L,
     val expiresAtMillis: Long? = null,
-    val verificationProofId: String? = null
+    val verificationProofId: String? = null,
+    val grantedEdition: AppEdition? = null
 )
+
+@Serializable
+data class TemporaryEditionPassState(
+    val rewardId: String,
+    val grantedEdition: AppEdition,
+    val priorEdition: AppEdition,
+    val activatedAtMillis: Long,
+    val expiresAtMillis: Long,
+    val priorEditionIsRestorable: Boolean = true
+) {
+    fun isActive(nowMillis: Long): Boolean =
+        expiresAtMillis > activatedAtMillis &&
+            nowMillis >= activatedAtMillis &&
+            nowMillis < expiresAtMillis
+
+    fun isExpired(nowMillis: Long): Boolean =
+        expiresAtMillis <= activatedAtMillis || nowMillis >= expiresAtMillis
+
+    fun remainingMillis(nowMillis: Long): Long =
+        if (!isActive(nowMillis)) 0L else (expiresAtMillis - nowMillis).coerceAtLeast(0L)
+}
 
 /**
  * Read-only billing entitlement input for future Google Play Billing integration.
@@ -58,8 +84,25 @@ data class EntitlementState(
     val activeGrants: List<EntitlementGrant> = emptyList(),
     val activeTemporaryRewardId: String? = null,
     val activeTemporaryRewardExpiresAtMillis: Long? = null,
-    val hasTrustedEntitlementAuthority: Boolean = false
-)
+    val hasTrustedEntitlementAuthority: Boolean = false,
+    val temporaryUnlockedEditions: Set<AppEdition> = emptySet(),
+    val activeTemporaryEditionPass: TemporaryEditionPassState? = null
+) {
+    fun isEditionAccessible(edition: AppEdition): Boolean {
+        if (!enforceThemeLocks || edition == AppEdition.CLASSIC) return true
+        if (effectiveTier == AccessTier.FULL_PREMIUM) return true
+        if (edition in temporaryUnlockedEditions) return true
+        if (effectiveTier == AccessTier.PREMIUM_LITE && unlockedSpecialEditionsLimit > 0) return true
+        return false
+    }
+
+    fun hasEquivalentEditionAccess(edition: AppEdition): Boolean {
+        if (edition == AppEdition.CLASSIC) return true
+        if (effectiveTier == AccessTier.FULL_PREMIUM) return true
+        if (edition in temporaryUnlockedEditions) return true
+        return false
+    }
+}
 
 /**
  * Security boundary separating persisted local reward records from trusted runtime
@@ -100,13 +143,25 @@ object ProductionEntitlementAuthority : EntitlementAuthority {
 
 object EntitlementResolver {
 
+    const val MILLIS_PER_HOUR: Long = 3_600_000L
     const val MILLIS_PER_DAY: Long = 86_400_000L
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    fun encodeEditionPass(pass: TemporaryEditionPassState?): String =
+        if (pass == null) "" else json.encodeToString(pass)
+
+    fun decodeEditionPass(raw: String): TemporaryEditionPassState? {
+        if (raw.isBlank()) return null
+        return runCatching { json.decodeFromString<TemporaryEditionPassState>(raw) }.getOrNull()
+    }
 
     fun isTemporaryRewardRecordActive(
         record: RewardRecordEntity,
         nowMillis: Long
     ): Boolean {
-        if (record.rewardType != RewardType.TEMPORARY_PREMIUM) return false
+        if (record.rewardType != RewardType.TEMPORARY_PREMIUM &&
+            record.rewardType != RewardType.TEMPORARY_EDITION
+        ) return false
         if (record.status != RewardLifecycleStatus.ACTIVE) return false
         if (record.verificationStatus != RewardVerificationStatus.TRUSTED_VERIFIED) return false
         if (record.verificationProofId.isNullOrBlank()) return false
@@ -122,7 +177,9 @@ object EntitlementResolver {
         record: RewardRecordEntity,
         nowMillis: Long
     ): Boolean {
-        if (record.rewardType != RewardType.TEMPORARY_PREMIUM) return false
+        if (record.rewardType != RewardType.TEMPORARY_PREMIUM &&
+            record.rewardType != RewardType.TEMPORARY_EDITION
+        ) return false
         if (record.status == RewardLifecycleStatus.EXPIRED) return true
         if (record.status != RewardLifecycleStatus.ACTIVE) return false
         val activated = record.activatedAtMillis ?: return true
@@ -136,7 +193,8 @@ object EntitlementResolver {
         billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
         featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
         authority: EntitlementAuthority = ProductionEntitlementAuthority,
-        nowMillis: Long = SystemExecutingClock.nowMillis()
+        nowMillis: Long = SystemExecutingClock.nowMillis(),
+        localEditionPass: TemporaryEditionPassState? = null
     ): EntitlementState {
         val authorizedGrants = mutableListOf<EntitlementGrant>()
 
@@ -152,16 +210,35 @@ object EntitlementResolver {
 
         var activeTempRewardId: String? = null
         var activeTempExpiry: Long? = null
+        val temporaryUnlockedEditions = linkedSetOf<AppEdition>()
         rewardRecords.forEach { record ->
             if (isTemporaryRewardRecordActive(record, nowMillis)) {
                 val authorized = authority.authorizeTemporaryRewardGrant(record, nowMillis)
                 if (authorized != null) {
-                    authorizedGrants += authorized
+                    if (record.rewardType == RewardType.TEMPORARY_EDITION) {
+                        val edition = authorized.grantedEdition ?: RewardRegistry.findById(record.rewardId)?.grantedEdition
+                        if (edition != null) {
+                            temporaryUnlockedEditions += edition
+                        }
+                    } else {
+                        authorizedGrants += authorized
+                    }
                     if (activeTempExpiry == null || (authorized.expiresAtMillis ?: 0L) > activeTempExpiry!!) {
                         activeTempRewardId = record.rewardId
                         activeTempExpiry = authorized.expiresAtMillis
                     }
                 }
+            }
+        }
+
+        val activeLocalPass = localEditionPass?.takeIf { it.isActive(nowMillis) }
+        if (activeLocalPass != null && !featureConfig.enforceThemeLocks) {
+            // In pre-billing local mode (enforceThemeLocks == false), the local Edition Discovery Pass
+            // tracks the active 24h edition trial cleanly without elevating AccessTier or disabling ads.
+            temporaryUnlockedEditions += activeLocalPass.grantedEdition
+            if (activeTempRewardId == null) {
+                activeTempRewardId = activeLocalPass.rewardId
+                activeTempExpiry = activeLocalPass.expiresAtMillis
             }
         }
 
@@ -211,7 +288,9 @@ object EntitlementResolver {
             activeGrants = authorizedGrants,
             activeTemporaryRewardId = activeTempRewardId,
             activeTemporaryRewardExpiresAtMillis = activeTempExpiry,
-            hasTrustedEntitlementAuthority = authority.isTrustedAuthorityAvailable
+            hasTrustedEntitlementAuthority = authority.isTrustedAuthorityAvailable,
+            temporaryUnlockedEditions = temporaryUnlockedEditions,
+            activeTemporaryEditionPass = activeLocalPass
         )
     }
 
@@ -221,8 +300,17 @@ object EntitlementResolver {
      */
     fun shouldPreserveUnactivatedReward(
         rewardTier: AccessTier?,
-        activeEntitlementState: EntitlementState
+        activeEntitlementState: EntitlementState,
+        grantedEdition: AppEdition? = null
     ): Boolean {
+        if (grantedEdition != null) {
+            if (activeEntitlementState.activeTemporaryEditionPass != null) return true
+            if (grantedEdition in activeEntitlementState.temporaryUnlockedEditions) return true
+            if (activeEntitlementState.enforceThemeLocks &&
+                activeEntitlementState.hasEquivalentEditionAccess(grantedEdition)
+            ) return true
+            return false
+        }
         if (rewardTier == null) return false
         if (activeEntitlementState.isLifetime) return true
         return activeEntitlementState.effectiveTier.isAtLeast(rewardTier)

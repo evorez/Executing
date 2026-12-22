@@ -444,6 +444,8 @@ fun RankUnlockCelebrationOverlay(
                                         val tag = when (reward.rewardType) {
                                             RewardType.BADGE -> "Badge"
                                             RewardType.TEMPORARY_PREMIUM -> "Ready to Claim"
+                                            RewardType.TEMPORARY_EDITION -> "${reward.durationHours}h Trial"
+                                            RewardType.TEMPORARY_COSMETIC -> "Temporary Cosmetic"
                                             RewardType.PERMANENT_COSMETIC -> "Exclusive"
                                         }
                                         Row(

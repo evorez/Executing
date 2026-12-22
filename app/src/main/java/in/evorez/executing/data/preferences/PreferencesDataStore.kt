@@ -297,6 +297,18 @@ data class AppSettings(
     val variableRewardTotalBonusXp: Int = 0,
     val commitmentsGlobalEnabled: Boolean = true,
     val commitmentReminderEnabled: Boolean = true,
+    // P1-B10.1: Temporary Edition Passes, Alternative Cosmetics, Recovery Challenges, Boss Focus/Crits/Trophies, Temp Variable Cosmetics & Commitment Accountability
+    val localTemporaryEditionPassJson: String = "",
+    val lastManualEditionSelectMillis: Long = 0L,
+    val pendingInitiationCelebrationRankId: String = "",
+    val unlockedAlternativeCosmeticIds: Set<String> = emptySet(),
+    val streakRecoveryChallengesJson: String = "[]",
+    val bossAutoAttackOnFocusEnabled: Boolean = true,
+    val bossCriticalHitsEnabled: Boolean = true,
+    val bossUnlockedTrophyIds: Set<String> = emptySet(),
+    val variableRewardTempCosmeticsJson: String = "[]",
+    val variableRewardDailyRollLimit: Int = 5,
+    val commitmentAccountabilityConfigsJson: String = "{}",
     val launcherIconKey: String = "ORIGINAL",
     // Google Drive Manual Export / Sync
     val cloudSyncEnabled: Boolean = false,
@@ -334,6 +346,9 @@ data class AppSettings(
     }
 
     fun canShowJournalPreviews(): Boolean = showJournalPreviews && !appLockEnabled
+
+    fun parsedLocalTemporaryEditionPass(): `in`.evorez.executing.domain.engine.TemporaryEditionPassState? =
+        `in`.evorez.executing.domain.engine.TemporaryEditionPassState.decode(localTemporaryEditionPassJson)
 
     fun toReaderPreferencesState(): `in`.evorez.executing.domain.model.ReaderPreferencesState {
         val custom = if (readerCustomThemeJson.isNotBlank()) {
@@ -661,6 +676,17 @@ class PreferencesRepository(private val context: Context) {
         val VAR_REWARD_TOTAL_XP = intPreferencesKey("var_reward_total_xp")
         val COMMITMENTS_GLOBAL_ENABLED = booleanPreferencesKey("commitments_global_enabled")
         val COMMITMENT_REMINDER_ENABLED = booleanPreferencesKey("commitment_reminder_enabled")
+        val LOCAL_TEMP_EDITION_PASS_JSON = stringPreferencesKey("local_temp_edition_pass_json")
+        val LAST_MANUAL_EDITION_SELECT_MS = longPreferencesKey("last_manual_edition_select_ms")
+        val PENDING_INITIATION_CELEBRATION_RANK_ID = stringPreferencesKey("pending_initiation_celebration_rank_id")
+        val UNLOCKED_ALT_COSMETIC_IDS = stringPreferencesKey("unlocked_alt_cosmetic_ids")
+        val STREAK_RECOVERY_CHALLENGES_JSON = stringPreferencesKey("streak_recovery_challenges_json")
+        val BOSS_AUTO_ATTACK_FOCUS = booleanPreferencesKey("boss_auto_attack_focus")
+        val BOSS_CRITICAL_HITS_ENABLED = booleanPreferencesKey("boss_critical_hits_enabled")
+        val BOSS_UNLOCKED_TROPHY_IDS = stringPreferencesKey("boss_unlocked_trophy_ids")
+        val VAR_REWARD_TEMP_COSMETICS_JSON = stringPreferencesKey("var_reward_temp_cosmetics_json")
+        val VAR_REWARD_DAILY_ROLL_LIMIT = intPreferencesKey("var_reward_daily_roll_limit")
+        val COMMITMENT_ACCOUNTABILITY_CONFIGS_JSON = stringPreferencesKey("commitment_accountability_configs_json")
         val LAUNCHER_ICON_KEY = stringPreferencesKey("launcher_icon_key")
         val CLOUD_SYNC_ENABLED = booleanPreferencesKey("cloud_sync_enabled")
         val CLOUD_SYNC_URI = stringPreferencesKey("cloud_sync_uri")
@@ -985,6 +1011,17 @@ class PreferencesRepository(private val context: Context) {
             variableRewardTotalBonusXp = prefInt(p, Keys.VAR_REWARD_TOTAL_XP, 0).coerceAtLeast(0),
             commitmentsGlobalEnabled = prefBool(p, Keys.COMMITMENTS_GLOBAL_ENABLED, true),
             commitmentReminderEnabled = prefBool(p, Keys.COMMITMENT_REMINDER_ENABLED, true),
+            localTemporaryEditionPassJson = prefStr(p, Keys.LOCAL_TEMP_EDITION_PASS_JSON),
+            lastManualEditionSelectMillis = prefLong(p, Keys.LAST_MANUAL_EDITION_SELECT_MS, 0L).coerceAtLeast(0L),
+            pendingInitiationCelebrationRankId = prefStr(p, Keys.PENDING_INITIATION_CELEBRATION_RANK_ID),
+            unlockedAlternativeCosmeticIds = parseStringSet(p[Keys.UNLOCKED_ALT_COSMETIC_IDS]),
+            streakRecoveryChallengesJson = prefStr(p, Keys.STREAK_RECOVERY_CHALLENGES_JSON, "[]"),
+            bossAutoAttackOnFocusEnabled = prefBool(p, Keys.BOSS_AUTO_ATTACK_FOCUS, true),
+            bossCriticalHitsEnabled = prefBool(p, Keys.BOSS_CRITICAL_HITS_ENABLED, true),
+            bossUnlockedTrophyIds = parseStringSet(p[Keys.BOSS_UNLOCKED_TROPHY_IDS]),
+            variableRewardTempCosmeticsJson = prefStr(p, Keys.VAR_REWARD_TEMP_COSMETICS_JSON, "[]"),
+            variableRewardDailyRollLimit = prefInt(p, Keys.VAR_REWARD_DAILY_ROLL_LIMIT, 5).coerceIn(1, 20),
+            commitmentAccountabilityConfigsJson = prefStr(p, Keys.COMMITMENT_ACCOUNTABILITY_CONFIGS_JSON, "{}"),
             cloudSyncEnabled = prefBool(p, Keys.CLOUD_SYNC_ENABLED, false) && cloudUri.isNotBlank(),
             cloudSyncUri = cloudUri,
             lastCloudSyncAtMillis = prefLong(p, Keys.LAST_CLOUD_SYNC_MS, 0L),
@@ -1293,6 +1330,17 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.VAR_REWARD_TOTAL_XP] = s.variableRewardTotalBonusXp.coerceAtLeast(0)
         p[Keys.COMMITMENTS_GLOBAL_ENABLED] = s.commitmentsGlobalEnabled
         p[Keys.COMMITMENT_REMINDER_ENABLED] = s.commitmentReminderEnabled
+        p[Keys.LOCAL_TEMP_EDITION_PASS_JSON] = s.localTemporaryEditionPassJson
+        p[Keys.LAST_MANUAL_EDITION_SELECT_MS] = s.lastManualEditionSelectMillis.coerceAtLeast(0L)
+        p[Keys.PENDING_INITIATION_CELEBRATION_RANK_ID] = s.pendingInitiationCelebrationRankId
+        p[Keys.UNLOCKED_ALT_COSMETIC_IDS] = s.unlockedAlternativeCosmeticIds.sorted().joinToString(",")
+        p[Keys.STREAK_RECOVERY_CHALLENGES_JSON] = s.streakRecoveryChallengesJson
+        p[Keys.BOSS_AUTO_ATTACK_FOCUS] = s.bossAutoAttackOnFocusEnabled
+        p[Keys.BOSS_CRITICAL_HITS_ENABLED] = s.bossCriticalHitsEnabled
+        p[Keys.BOSS_UNLOCKED_TROPHY_IDS] = s.bossUnlockedTrophyIds.sorted().joinToString(",")
+        p[Keys.VAR_REWARD_TEMP_COSMETICS_JSON] = s.variableRewardTempCosmeticsJson
+        p[Keys.VAR_REWARD_DAILY_ROLL_LIMIT] = s.variableRewardDailyRollLimit.coerceIn(1, 20)
+        p[Keys.COMMITMENT_ACCOUNTABILITY_CONFIGS_JSON] = s.commitmentAccountabilityConfigsJson
         p[Keys.LAUNCHER_ICON_KEY] = s.launcherIconKey.ifBlank { "ORIGINAL" }
         p[Keys.CLOUD_SYNC_ENABLED] = s.cloudSyncEnabled
         p[Keys.CLOUD_SYNC_URI] = s.cloudSyncUri

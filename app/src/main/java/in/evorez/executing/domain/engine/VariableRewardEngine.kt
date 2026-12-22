@@ -1,13 +1,16 @@
 package `in`.evorez.executing.domain.engine
 
 import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.security.MessageDigest
 
-enum class VariableRewardRarity(val label: String, val bonusXp: Int) {
-    COMMON("Momentum Boost", 5),
-    UNCOMMON("Insight Spark", 10),
-    RARE("Execution Surge", 15),
-    EPIC("Breakthrough Cache", 20)
+enum class VariableRewardRarity(val label: String, val bonusXp: Int, val effectName: String) {
+    COMMON("Momentum Boost", 5, "Warm Spark"),
+    UNCOMMON("Insight Spark", 10, "Pulse Ring"),
+    RARE("Execution Surge", 15, "Starburst Ripple"),
+    EPIC("Breakthrough Cache", 20, "Celestial Sweep")
 }
 
 data class VariableAchievementDef(
@@ -19,8 +22,21 @@ data class VariableAchievementDef(
 data class VariableCosmeticDef(
     val id: String,
     val title: String,
-    val description: String
+    val description: String,
+    val isTemporary: Boolean = false,
+    val durationHours: Int = 0
 )
+
+@Serializable
+data class TemporaryVariableCosmeticGrant(
+    val cosmeticId: String,
+    val title: String,
+    val activatedAtMillis: Long,
+    val expiresAtMillis: Long
+) {
+    fun isActive(nowMillis: Long): Boolean =
+        expiresAtMillis > activatedAtMillis && nowMillis >= activatedAtMillis && nowMillis < expiresAtMillis
+}
 
 object VariableRewardCatalog {
     val ACHIEVEMENTS: List<VariableAchievementDef> = listOf(
@@ -39,8 +55,33 @@ object VariableRewardCatalog {
         VariableCosmeticDef("cos_dawn_ribbon", "Dawn Ribbon", "Collector's discipline ribbon in your vault.")
     )
 
+    val TEMPORARY_COSMETICS: List<VariableCosmeticDef> = listOf(
+        VariableCosmeticDef(
+            id = "temp_cos_solar_flare",
+            title = "24h Solar Flare Glow",
+            description = "Temporary 24-hour golden card shimmer on your Ranks & Rewards header.",
+            isTemporary = true,
+            durationHours = 24
+        ),
+        VariableCosmeticDef(
+            id = "temp_cos_aurora_trail",
+            title = "24h Aurora Trail",
+            description = "Temporary 24-hour cyan-violet highlight ribbon.",
+            isTemporary = true,
+            durationHours = 24
+        ),
+        VariableCosmeticDef(
+            id = "temp_cos_crimson_pulse",
+            title = "24h Crimson Pulse",
+            description = "Temporary 24-hour high-contrast crimson completion spark.",
+            isTemporary = true,
+            durationHours = 24
+        )
+    )
+
     fun achievementById(id: String): VariableAchievementDef? = ACHIEVEMENTS.firstOrNull { it.id == id }
-    fun cosmeticById(id: String): VariableCosmeticDef? = COSMETICS.firstOrNull { it.id == id }
+    fun cosmeticById(id: String): VariableCosmeticDef? =
+        COSMETICS.firstOrNull { it.id == id } ?: TEMPORARY_COSMETICS.firstOrNull { it.id == id }
 }
 
 data class VariableRewardOutcome(
@@ -50,15 +91,16 @@ data class VariableRewardOutcome(
     val quote: DailyQuote? = null,
     val unlockedAchievement: VariableAchievementDef? = null,
     val unlockedCosmetic: VariableCosmeticDef? = null,
+    val temporaryCosmeticGrant: TemporaryVariableCosmeticGrant? = null,
     val cappedByDailyLimit: Boolean = false
 )
 
 /**
  * Deterministic, bounded, auditable Variable Rewards engine.
  * - Preserves all base rewards.
- * - Uses deterministic ledger keys (`var_habit_<habitId>_<dateIso>`) to prevent check-uncheck farming.
- * - Enforces configurable daily bonus XP cap.
- * - Supports clean revocation on Undo.
+ * - Uses deterministic ledger keys (`var_habit_<habitId>_<dateIso>`, `var_focus_<session>_<dateIso>`) to prevent farming.
+ * - Enforces configurable daily bonus XP cap and daily surprise roll limit.
+ * - Supports temporary 24h cosmetic grants, history audit, optional disable, and clean revocation on Undo.
  */
 object VariableRewardEngine {
 
@@ -66,6 +108,23 @@ object VariableRewardEngine {
     const val SOURCE_VARIABLE_BONUS = "VARIABLE_BONUS"
     const val SOURCE_BOSS_VICTORY = "BOSS_VICTORY"
     const val SOURCE_PROGRAM_COMPLETION = "PROGRAM_COMPLETION"
+    const val DEFAULT_DAILY_ROLL_LIMIT = 5
+
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    fun encodeTemporaryCosmetics(list: List<TemporaryVariableCosmeticGrant>): String =
+        json.encodeToString(list.takeLast(32))
+
+    fun decodeTemporaryCosmetics(raw: String): List<TemporaryVariableCosmeticGrant> {
+        if (raw.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<TemporaryVariableCosmeticGrant>>(raw) }.getOrDefault(emptyList())
+    }
+
+    fun activeTemporaryCosmetics(
+        raw: String,
+        nowMillis: Long = SystemExecutingClock.nowMillis()
+    ): List<TemporaryVariableCosmeticGrant> =
+        decodeTemporaryCosmetics(raw).filter { it.isActive(nowMillis) }
 
     fun ledgerKeyForHabitDate(habitId: Long, dateIso: String): String =
         "var_habit_${habitId}_$dateIso"
@@ -78,6 +137,9 @@ object VariableRewardEngine {
 
     fun ledgerKeyForFocusSession(sessionToken: String, dateIso: String): String =
         "var_focus_${sessionToken}_$dateIso"
+
+    fun todayVariableRewardRollCount(entries: List<RewardLedgerEntryEntity>, dateIso: String): Int =
+        entries.count { !it.isRevoked && it.sourceType == SOURCE_VARIABLE_BONUS && it.dateIso == dateIso }
 
     fun createBossVictoryEntry(
         weekStartIso: String,
@@ -123,10 +185,12 @@ object VariableRewardEngine {
         unlockedAchievements: Set<String>,
         unlockedCosmetics: Set<String>,
         dailyXpCap: Int = 50,
-        nowMillis: Long = SystemExecutingClock.nowMillis()
+        nowMillis: Long = SystemExecutingClock.nowMillis(),
+        dailyRollLimit: Int = DEFAULT_DAILY_ROLL_LIMIT
     ): VariableRewardOutcome? {
         val key = ledgerKeyForFocusSession(sessionToken, dateIso)
         if (existingEntries.any { it.ledgerKey == key && !it.isRevoked }) return null
+        if (todayVariableRewardRollCount(existingEntries, dateIso) >= dailyRollLimit.coerceAtLeast(1)) return null
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("$sessionToken|$dateIso|executing_focus_var_v1".toByteArray(Charsets.UTF_8))
         val roll = (digest[0].toInt() and 0xFF)
@@ -150,7 +214,18 @@ object VariableRewardEngine {
         val cosmetic = if (rarity == VariableRewardRarity.EPIC) {
             VariableRewardCatalog.COSMETICS.firstOrNull { it.id !in unlockedCosmetics }
         } else null
-        if (grantedXp == 0 && quote == null && achievement == null && cosmetic == null) return null
+        val tempCosmeticDef = if (cosmetic == null && (rarity == VariableRewardRarity.RARE || rarity == VariableRewardRarity.EPIC)) {
+            VariableRewardCatalog.TEMPORARY_COSMETICS[(digest[2].toInt() and 0xFF) % VariableRewardCatalog.TEMPORARY_COSMETICS.size]
+        } else null
+        val tempGrant = tempCosmeticDef?.let {
+            TemporaryVariableCosmeticGrant(
+                cosmeticId = it.id,
+                title = it.title,
+                activatedAtMillis = nowMillis,
+                expiresAtMillis = nowMillis + it.durationHours.toLong() * EntitlementResolver.MILLIS_PER_HOUR
+            )
+        }
+        if (grantedXp == 0 && quote == null && achievement == null && cosmetic == null && tempGrant == null) return null
         val entry = RewardLedgerEntryEntity(
             ledgerKey = key,
             dateIso = dateIso,
@@ -159,7 +234,7 @@ object VariableRewardEngine {
             rarityTier = rarity.name,
             bonusQuoteId = quote?.id,
             achievementId = achievement?.id,
-            cosmeticId = cosmetic?.id,
+            cosmeticId = cosmetic?.id ?: tempCosmeticDef?.id,
             isRevoked = false,
             createdAtMillis = nowMillis,
             updatedAtMillis = nowMillis
@@ -170,7 +245,8 @@ object VariableRewardEngine {
             bonusXp = grantedXp,
             quote = quote,
             unlockedAchievement = achievement,
-            unlockedCosmetic = cosmetic,
+            unlockedCosmetic = cosmetic ?: tempCosmeticDef,
+            temporaryCosmeticGrant = tempGrant,
             cappedByDailyLimit = grantedXp < rarity.bonusXp
         )
     }
@@ -192,11 +268,15 @@ object VariableRewardEngine {
         unlockedAchievements: Set<String>,
         unlockedCosmetics: Set<String>,
         dailyXpCap: Int = 50,
-        nowMillis: Long = SystemExecutingClock.nowMillis()
+        nowMillis: Long = SystemExecutingClock.nowMillis(),
+        dailyRollLimit: Int = DEFAULT_DAILY_ROLL_LIMIT
     ): VariableRewardOutcome? {
         val key = ledgerKeyForHabitDate(habitId, dateIso)
         // Never duplicate an already active reward for the same habit + date
         if (existingEntries.any { it.ledgerKey == key && !it.isRevoked }) {
+            return null
+        }
+        if (todayVariableRewardRollCount(existingEntries, dateIso) >= dailyRollLimit.coerceAtLeast(1)) {
             return null
         }
 
@@ -232,7 +312,19 @@ object VariableRewardEngine {
             VariableRewardCatalog.COSMETICS.firstOrNull { it.id !in unlockedCosmetics }
         } else null
 
-        if (grantedXp == 0 && quote == null && achievement == null && cosmetic == null) {
+        val tempCosmeticDef = if (cosmetic == null && (rarity == VariableRewardRarity.RARE || rarity == VariableRewardRarity.EPIC)) {
+            VariableRewardCatalog.TEMPORARY_COSMETICS[(digest[2].toInt() and 0xFF) % VariableRewardCatalog.TEMPORARY_COSMETICS.size]
+        } else null
+        val tempGrant = tempCosmeticDef?.let {
+            TemporaryVariableCosmeticGrant(
+                cosmeticId = it.id,
+                title = it.title,
+                activatedAtMillis = nowMillis,
+                expiresAtMillis = nowMillis + it.durationHours.toLong() * EntitlementResolver.MILLIS_PER_HOUR
+            )
+        }
+
+        if (grantedXp == 0 && quote == null && achievement == null && cosmetic == null && tempGrant == null) {
             return null
         }
 
@@ -244,7 +336,7 @@ object VariableRewardEngine {
             rarityTier = rarity.name,
             bonusQuoteId = quote?.id,
             achievementId = achievement?.id,
-            cosmeticId = cosmetic?.id,
+            cosmeticId = cosmetic?.id ?: tempCosmeticDef?.id,
             isRevoked = false,
             createdAtMillis = nowMillis,
             updatedAtMillis = nowMillis
@@ -255,7 +347,8 @@ object VariableRewardEngine {
             bonusXp = grantedXp,
             quote = quote,
             unlockedAchievement = achievement,
-            unlockedCosmetic = cosmetic,
+            unlockedCosmetic = cosmetic ?: tempCosmeticDef,
+            temporaryCosmeticGrant = tempGrant,
             cappedByDailyLimit = grantedXp < rarity.bonusXp
         )
     }

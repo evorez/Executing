@@ -1328,8 +1328,28 @@ fun ExecutingAppShell(
                                 onDismiss = { showCompletionCelebration = false }
                             )
 
+                            val voiceRecordingActive by `in`.evorez.executing.platform.journal.VoiceRecordingSessionTracker
+                                .isRecordingActive.collectAsStateWithLifecycle()
+                            val isDeferringRankCelebration = showCompletionCelebration ||
+                                liveSettings.activeFocusRunning ||
+                                activeRoute == Routes.FOCUS ||
+                                activeRoute == Routes.JOURNAL ||
+                                activeRoute == Routes.DAILY_DEBRIEF ||
+                                activeRoute == Routes.ONBOARDING ||
+                                voiceRecordingActive
+                            val displayedRankCelebration = if (!isDeferringRankCelebration) {
+                                livePendingRankCelebration
+                            } else {
+                                null
+                            }
+                            LaunchedEffect(displayedRankCelebration?.id) {
+                                if (displayedRankCelebration != null) {
+                                    viewModel.markRankCelebrationPresented(displayedRankCelebration)
+                                }
+                            }
+
                             RankUnlockCelebrationOverlay(
-                                unlockedRank = if (!showCompletionCelebration) livePendingRankCelebration else null,
+                                unlockedRank = displayedRankCelebration,
                                 liteMode = liveSettings.liteMode,
                                 reducedMotion = liveReduceMotion,
                                 remainingQueuedCount = (livePendingRankCelebrationQueue.size - 1).coerceAtLeast(0),

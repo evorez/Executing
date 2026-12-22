@@ -301,7 +301,18 @@ fun todayIso(): String = LocalDate.now().toString()
 enum class RewardType {
     BADGE,
     TEMPORARY_PREMIUM,
-    PERMANENT_COSMETIC
+    PERMANENT_COSMETIC,
+    TEMPORARY_EDITION,
+    TEMPORARY_COSMETIC
+}
+
+@Serializable
+enum class CosmeticCategory(val label: String) {
+    PROFILE_FRAME("Profile Frame"),
+    COMPLETION_EFFECT("Completion Effect"),
+    BOSS_ENVIRONMENT("Boss Environment"),
+    ACCENT_PALETTE("Accent Palette"),
+    AURA("Signature Aura")
 }
 
 @Serializable

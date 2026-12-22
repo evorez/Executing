@@ -55,7 +55,8 @@ enum class FlexCardCategory(
     VS_PAST_YOU("Vs Past You", "PERSONAL BEST DELTA", "Outperforming Past Self"),
     FOCUS_MILESTONE("Focus Milestone", "DEEP FOCUS", "Locked-In Hours"),
     RANK_ACHIEVEMENT("Rank Milestone", "DISCIPLINE RANK", "Earned Progression"),
-    PERFECT_DAY("Perfect Day", "100% EXECUTION", "Clean Sweep Today")
+    PERFECT_DAY("Perfect Day", "100% EXECUTION", "Clean Sweep Today"),
+    BOSS_VICTORY("Boss Victory", "WEEKLY BOSS DEFEATED", "Conquered the Week")
 }
 
 enum class FlexThemeMode(val label: String) {
@@ -94,7 +95,14 @@ data class ExecutionFlexCardData(
     val totalXp: Int = 0,
     val level: Int = 1,
     val optionalHabitLabels: List<String> = emptyList(),
-    val dateIso: String = LocalDate.now().toString()
+    val dateIso: String = LocalDate.now().toString(),
+    val bossName: String = "",
+    val bossDifficultyLabel: String = "",
+    val bossDamageDealt: Int = 0,
+    val bossDaysTaken: Int = 0,
+    val bossFocusAttacks: Int = 0,
+    val bossCriticalHits: Int = 0,
+    val bossDefeatedCount: Int = 0
 )
 
 private data class FlexVisualPalette(
@@ -207,6 +215,7 @@ object ExecutionFlexCardGenerator {
             FlexCardCategory.FOCUS_MILESTONE -> "${data.totalFocusMinutes}m focused execution$brandSuffix"
             FlexCardCategory.RANK_ACHIEVEMENT -> "Rank ${data.rank.romanNumeral} · ${data.rank.title}$brandSuffix"
             FlexCardCategory.PERFECT_DAY -> "100% daily execution complete$brandSuffix"
+            FlexCardCategory.BOSS_VICTORY -> "Defeated ${data.bossName.ifBlank { "Weekly Boss" }}$brandSuffix"
         }
         return Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
@@ -1037,6 +1046,7 @@ object ExecutionFlexCardGenerator {
             return when (data.category) {
                 FlexCardCategory.PERFECT_DAY -> "100%"
                 FlexCardCategory.RANK_ACHIEVEMENT -> data.rank.title
+                FlexCardCategory.BOSS_VICTORY -> "VICTORY"
                 else -> "ACTIVE"
             }
         }
@@ -1048,6 +1058,7 @@ object ExecutionFlexCardGenerator {
             FlexCardCategory.FOCUS_MILESTONE -> if (data.totalFocusMinutes >= 60) "${data.totalFocusMinutes / 60}h ${data.totalFocusMinutes % 60}m" else "${data.totalFocusMinutes}m"
             FlexCardCategory.RANK_ACHIEVEMENT -> if (data.rank == DisciplineRank.UNRANKED) "LVL ${data.level}" else "RANK ${data.rank.romanNumeral}"
             FlexCardCategory.PERFECT_DAY -> "${data.todayCompletedCount}/${data.todayScheduledCount.coerceAtLeast(data.todayCompletedCount)}"
+            FlexCardCategory.BOSS_VICTORY -> "${data.bossDamageDealt} DMG"
         }
     }
 
@@ -1060,10 +1071,23 @@ object ExecutionFlexCardGenerator {
             FlexCardCategory.FOCUS_MILESTONE -> "DEEP FOCUS TIME"
             FlexCardCategory.RANK_ACHIEVEMENT -> data.rank.title.uppercase(Locale.US)
             FlexCardCategory.PERFECT_DAY -> "TODAY'S EXECUTION"
+            FlexCardCategory.BOSS_VICTORY -> data.bossName.ifBlank { "WEEKLY BOSS DEFEATED" }.uppercase(Locale.US)
         }
     }
 
     private fun buildStatGrid(data: ExecutionFlexCardData): List<Pair<String, String>> {
+        if (data.category == FlexCardCategory.BOSS_VICTORY) {
+            val diff = data.bossDifficultyLabel.ifBlank { "Standard" }
+            val days = if (data.showExactCounts && data.bossDaysTaken > 0) "${data.bossDaysTaken}d" else "Won"
+            val focus = if (data.showExactCounts) "${data.bossFocusAttacks} hits" else "Active"
+            val crits = if (data.showExactCounts) "${data.bossCriticalHits} crits" else "${data.bossDefeatedCount} total"
+            return listOf(
+                "DIFFICULTY" to diff,
+                "DAYS TAKEN" to days,
+                "FOCUS ATTACKS" to focus,
+                "CRIT HITS" to crits
+            )
+        }
         val streakVal = if (data.showExactCounts) "${data.currentStreakDays}d" else "Active"
         val bestVal = if (data.showExactCounts) "${data.bestStreakDays}d" else "—"
         val weekVal = if (data.showExactCounts) "${data.weeklyRatePercent}%" else "On Track"

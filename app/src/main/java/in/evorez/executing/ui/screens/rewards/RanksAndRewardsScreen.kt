@@ -89,6 +89,7 @@ import `in`.evorez.executing.data.backup.AchievementShareCardGenerator
 import `in`.evorez.executing.data.backup.ShareCardFormat
 import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.engine.AlternativeRewardCatalog
 import `in`.evorez.executing.domain.engine.BossReconcileResult
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankRegistry
@@ -150,7 +151,9 @@ fun RanksAndRewardsScreen(
     activeEdition: AppEdition = AppEdition.CLASSIC,
     bossReconcile: BossReconcileResult? = null,
     rewardLedgerEntries: List<RewardLedgerEntryEntity> = emptyList(),
-    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {}
+    onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit = {},
+    onClaimRewardWithAlternative: (String, Boolean) -> Unit = { id, _ -> onClaimReward(id) },
+    onShareBossVictory: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val appSettings = ExecutingTheme.settings
@@ -336,7 +339,14 @@ fun RanksAndRewardsScreen(
                                 },
                                 onToggleShowOnHome = { show ->
                                     onUpdateSettings { it.copy(bossShowOnHome = show) }
-                                }
+                                },
+                                onToggleFocusAutoAttack = { enabled ->
+                                    onUpdateSettings { it.copy(bossAutoAttackOnFocusEnabled = enabled) }
+                                },
+                                onToggleCriticalHits = { enabled ->
+                                    onUpdateSettings { it.copy(bossCriticalHitsEnabled = enabled) }
+                                },
+                                onShareBossVictory = onShareBossVictory
                             )
                         }
                     }
@@ -430,14 +440,42 @@ fun RanksAndRewardsScreen(
                         )
                     }
 
+                    // Active Temporary Edition Pass Banner
+                    entitlementState.activeTemporaryEditionPass?.let { activePass ->
+                        item {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = colors.accentSoft,
+                                border = BorderStroke(1.dp, colors.accentBorder),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "${activePass.grantedEdition.displayName.uppercase()} TRIAL ACTIVE",
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colors.accent
+                                    )
+                                    Text(
+                                        text = "Active until ${formatShortDate(activePass.expiresAtMillis)} · Automatically reverts to ${activePass.priorEdition.displayName} when finished.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Honest communication when verification authority is unavailable
-                    val hasPendingOrClaimablePasses = readyToClaim.isNotEmpty() ||
-                        pendingVerificationItems.isNotEmpty() ||
-                        rewardsSnapshot.pendingVerificationCount > 0
+                    val hasPendingOrClaimablePasses = readyToClaim.any {
+                        it.definition.rewardType == RewardType.TEMPORARY_PREMIUM
+                    } || pendingVerificationItems.isNotEmpty() || rewardsSnapshot.pendingVerificationCount > 0
                     if (!entitlementState.hasTrustedEntitlementAuthority && hasPendingOrClaimablePasses) {
                         item {
                             VerificationNoticeBanner(
-                                message = "Reward verification is currently unavailable on this device. Your earned badges remain unlocked locally, and temporary Premium passes stay safely saved without being consumed or falsely activating Premium until verification is available."
+                                message = "Premium billing verification is unavailable offline. Earned Premium passes stay safely saved without expiring, or you can claim a non-expiring cosmetic alternative where offered. Local 24h Edition Trials can be activated immediately."
                             )
                         }
                     }
@@ -481,6 +519,10 @@ fun RanksAndRewardsScreen(
                                 onActivateClick = {
                                     haptics.buttonPress()
                                     pendingClaimRewardId = item.definition.rewardId
+                                },
+                                onClaimAlternativeClick = {
+                                    haptics.habitComplete()
+                                    onClaimRewardWithAlternative(item.definition.rewardId, true)
                                 }
                             )
                         }
@@ -504,13 +546,39 @@ fun RanksAndRewardsScreen(
                         }
                     }
 
-                    // 3. Permanent Collectibles
-                    if (permanentCollectibles.isNotEmpty()) {
+                    // 3. Permanent Collectibles & Earned Alternative Cosmetics
+                    val unlockedAltCosmetics = appSettings.unlockedAlternativeCosmeticIds.mapNotNull {
+                        AlternativeRewardCatalog.byId(it)
+                    }
+                    if (permanentCollectibles.isNotEmpty() || unlockedAltCosmetics.isNotEmpty()) {
                         item {
                             VaultSectionHeader(
                                 title = "Permanent Collectibles",
-                                subtitle = "${permanentCollectibles.size} earned permanently"
+                                subtitle = "${permanentCollectibles.size + unlockedAltCosmetics.size} earned permanently"
                             )
+                        }
+                        if (unlockedAltCosmetics.isNotEmpty()) {
+                            item {
+                                ExecutingCard(modifier = Modifier.fillMaxWidth()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        unlockedAltCosmetics.forEachIndexed { idx, cos ->
+                                            if (idx > 0) ExecutingHairlineDivider()
+                                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    text = cos.title,
+                                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = colors.textPrimary
+                                                )
+                                                Text(
+                                                    text = cos.description,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = colors.textSecondary
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                         items(permanentCollectibles.size, key = { "perm_${permanentCollectibles[it].definition.rewardId}" }) { idx ->
                             VaultRewardCard(
@@ -990,11 +1058,20 @@ fun RanksAndRewardsScreen(
         }
     }
 
-    // 5E: Explicit Manual Activation Confirmation Dialog for Temporary Premium Passes
+    // 5E: Explicit Manual Activation Confirmation Dialog for Temporary Passes
     pendingClaimConfirmation?.let { item ->
-        val tierLabel = when (item.definition.entitlementTier) {
-            AccessTier.PREMIUM_LITE -> "Premium Lite"
-            AccessTier.FULL_PREMIUM -> "Full Premium"
+        val def = item.definition
+        val isTempEdition = def.rewardType == RewardType.TEMPORARY_EDITION
+        val altCosmetic = def.alternativeCosmeticId?.let { AlternativeRewardCatalog.byId(it) }
+        val durationLabel = if (def.durationHours > 0 && def.durationHours != def.durationDays * 24) {
+            "${def.durationHours} consecutive hours"
+        } else {
+            "${def.durationDays} consecutive days"
+        }
+        val grantLabel = when {
+            isTempEdition -> "${def.grantedEdition?.displayName ?: "Special"} Edition"
+            def.entitlementTier == AccessTier.PREMIUM_LITE -> "Premium Lite"
+            def.entitlementTier == AccessTier.FULL_PREMIUM -> "Full Premium"
             else -> "Reward Pass"
         }
         AlertDialog(
@@ -1002,7 +1079,7 @@ fun RanksAndRewardsScreen(
             containerColor = colors.surface,
             title = {
                 Text(
-                    text = "Activate ${item.definition.title}?",
+                    text = "Activate ${def.title}?",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary
                 )
@@ -1010,36 +1087,65 @@ fun RanksAndRewardsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Activating this milestone reward grants $tierLabel for ${item.definition.durationDays} consecutive days.",
+                        text = if (isTempEdition) {
+                            "Activating this milestone reward locally unlocks $grantLabel for $durationLabel."
+                        } else {
+                            "Activating this milestone reward grants $grantLabel for $durationLabel."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textPrimary
                     )
                     Text(
-                        text = "• One-time manual activation (duplicate claims prevented).\n• Automatically expires after ${item.definition.durationDays} days.\n• If verification is offline or unavailable, your pass stays safely saved without being spent or falsely activating Premium.",
+                        text = if (isTempEdition) {
+                            "• One-time manual activation (duplicate claims prevented).\n• Switches immediately to $grantLabel and restores your previous edition when expired."
+                        } else {
+                            "• One-time manual activation (duplicate claims prevented).\n• Automatically expires after $durationLabel.\n• If verification is offline or unavailable, your pass stays safely saved without being spent or falsely activating Premium."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
+                    if (!isTempEdition && altCosmetic != null) {
+                        Text(
+                            text = "Cosmetic alternative: ${altCosmetic.title} — ${altCosmetic.description}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.accent
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         haptics.habitComplete()
-                        val rewardId = item.definition.rewardId
+                        val rewardId = def.rewardId
                         pendingClaimRewardId = null
-                        onClaimReward(rewardId)
+                        onClaimRewardWithAlternative(rewardId, false)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.accent,
                         contentColor = colors.onAccent
                     )
                 ) {
-                    Text("Activate Now", fontWeight = FontWeight.Bold)
+                    Text(if (isTempEdition) "Activate Trial" else "Activate Now", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingClaimRewardId = null }) {
-                    Text("Keep for Later", color = colors.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (!isTempEdition && altCosmetic != null && !entitlementState.hasTrustedEntitlementAuthority) {
+                        TextButton(
+                            onClick = {
+                                haptics.habitComplete()
+                                val rewardId = def.rewardId
+                                pendingClaimRewardId = null
+                                onClaimRewardWithAlternative(rewardId, true)
+                            }
+                        ) {
+                            Text("Claim Cosmetic", color = colors.accent)
+                        }
+                    }
+                    TextButton(onClick = { pendingClaimRewardId = null }) {
+                        Text("Keep for Later", color = colors.textSecondary)
+                    }
                 }
             }
         )
@@ -1790,14 +1896,17 @@ private fun VaultRewardCard(
     currentGenuineDays: Int,
     hasTrustedAuthority: Boolean,
     onActivateClick: () -> Unit,
-    onInspectBadge: ((DisciplineRank) -> Unit)? = null
+    onInspectBadge: ((DisciplineRank) -> Unit)? = null,
+    onClaimAlternativeClick: (() -> Unit)? = null
 ) {
     val colors = ExecutingTheme.colors
     val def = item.definition
     val status = item.record.status
     val relatedRank = def.relatedRank ?: DisciplineRank.UNRANKED
     val badgeColors = DisciplineBadgePalette.colorsFor(relatedRank)
-    val canActivateNow = status == RewardLifecycleStatus.CLAIMABLE && hasTrustedAuthority
+    val isLocalTempEdition = def.rewardType == RewardType.TEMPORARY_EDITION
+    val canActivateNow = status == RewardLifecycleStatus.CLAIMABLE && (isLocalTempEdition || hasTrustedAuthority)
+    val altCosmetic = def.alternativeCosmeticId?.let { AlternativeRewardCatalog.byId(it) }
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -1853,9 +1962,14 @@ private fun VaultRewardCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val durationShort = if (def.durationHours > 0 && def.durationHours != def.durationDays * 24) {
+                    "${def.durationHours}h trial"
+                } else {
+                    "${def.durationDays}-day pass"
+                }
                 val statusText = when (status) {
-                    RewardLifecycleStatus.CLAIMABLE -> if (hasTrustedAuthority) {
-                        "Ready · ${def.durationDays}-day pass"
+                    RewardLifecycleStatus.CLAIMABLE -> if (isLocalTempEdition || hasTrustedAuthority) {
+                        "Ready · $durationShort"
                     } else {
                         "Saved locally · Verification unavailable offline"
                     }
@@ -1894,20 +2008,31 @@ private fun VaultRewardCard(
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                     ) {
-                        Text("Activate Pass", fontWeight = FontWeight.Bold)
+                        Text(if (isLocalTempEdition) "Activate Trial" else "Activate Pass", fontWeight = FontWeight.Bold)
                     }
                 } else if (status == RewardLifecycleStatus.CLAIMABLE) {
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.surfaceElevated,
-                        border = BorderStroke(1.dp, colors.borderSubtle)
-                    ) {
-                        Text(
-                            text = "Offline",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.textTertiary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (altCosmetic != null && onClaimAlternativeClick != null) {
+                            OutlinedButton(
+                                onClick = onClaimAlternativeClick,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text("Cosmetic Alt", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = colors.surfaceElevated,
+                            border = BorderStroke(1.dp, colors.borderSubtle)
+                        ) {
+                            Text(
+                                text = "Offline",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textTertiary,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1929,7 +2054,7 @@ private fun RewardHistoryRow(item: ResolvedRewardItem) {
         RewardVerificationStatus.UNVERIFIED -> " · Local"
         RewardVerificationStatus.PENDING_SERVER_VERIFICATION -> " · Verifying"
         RewardVerificationStatus.TRUSTED_VERIFIED -> " · Verified"
-        RewardVerificationStatus.LOCAL_MILESTONE_VERIFIED -> ""
+        RewardVerificationStatus.LOCAL_MILESTONE_VERIFIED -> " · Local Trial"
         RewardVerificationStatus.REJECTED -> " · Rejected"
     }
     val dateText = (item.record.claimedAtMillis ?: item.record.earnedAtMillis)

@@ -64,7 +64,8 @@ data class Phase4Actions(
     val refreshDailyQuote: () -> Unit = {},
     val hideDailyQuotes: () -> Unit = {},
     val openFlexCard: (`in`.evorez.executing.data.backup.FlexCardCategory) -> Unit = {},
-    val openLibrary: () -> Unit = {}
+    val openLibrary: () -> Unit = {},
+    val saveAccountabilityConfig: (Long, `in`.evorez.executing.domain.engine.AccountabilityCommitmentConfig) -> Unit = { _, _ -> }
 )
 
 val LocalPhase4Actions = staticCompositionLocalOf<Phase4Actions?> { null }

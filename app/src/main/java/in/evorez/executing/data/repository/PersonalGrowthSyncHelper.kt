@@ -10,6 +10,8 @@ import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.GuidedProgramEngine
 import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.StreakFreezeEvaluationResult
+import `in`.evorez.executing.domain.engine.StreakProtectionRecord
+import `in`.evorez.executing.domain.engine.StreakRecoveryChallengeEngine
 import `in`.evorez.executing.domain.engine.VariableRewardEngine
 import `in`.evorez.executing.domain.engine.VariableRewardOutcome
 import `in`.evorez.executing.domain.model.BossDifficulty
@@ -44,18 +46,42 @@ object PersonalGrowthSyncHelper {
         val habits = repo.getAllHabits().map(protector::unprotectHabit)
         val logs = db.habitLogDao().getAllLogs().map(protector::unprotectHabitLog)
         val tasks = db.taskDao().getAllTasks().map(protector::unprotectTask)
+        val focusSessions = db.focusSessionDao().getAllSessions()
 
         val highest = snap.streakHighestObservedDateIso
             .takeIf { it.isNotBlank() }
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
-        // 1. Streak Freeze
+        // 1. Streak Freeze + Opt-In Streak Recovery Challenge
+        val challengeResolution = StreakRecoveryChallengeEngine.evaluateChallenges(
+            challenges = StreakRecoveryChallengeEngine.decodeChallenges(snap.streakRecoveryChallengesJson),
+            habits = habits,
+            logs = logs,
+            today = today,
+            nowMillis = nowMillis
+        )
+        val preChallengeProtected = snap.streakRescuedDateIsos + challengeResolution.newlyRecoveredDateIsos
+        val preChallengeHistory = StreakFreezeEngine.decodeHistory(snap.streakProtectionHistoryJson).toMutableList().apply {
+            challengeResolution.newlyRecoveredDateIsos.forEach { dIso ->
+                if (none { it.dateIso == dIso }) {
+                    add(
+                        StreakProtectionRecord(
+                            dateIso = dIso,
+                            mode = "CHALLENGE",
+                            appliedAtMillis = nowMillis,
+                            tokensAfter = snap.streakFreezeTokens,
+                            reason = "Recovered via Streak Recovery Challenge without fake habit completions"
+                        )
+                    )
+                }
+            }
+        }
         val freezeEval = StreakFreezeEngine.reconcile(
             habits = habits,
             logs = logs,
             tasks = tasks,
-            existingProtectedIsos = snap.streakRescuedDateIsos,
-            existingHistory = StreakFreezeEngine.decodeHistory(snap.streakProtectionHistoryJson),
+            existingProtectedIsos = preChallengeProtected,
+            existingHistory = preChallengeHistory,
             currentTokens = snap.streakFreezeTokens,
             earnedMilestones = snap.streakFreezeEarnedMilestones,
             freezeEnabled = snap.streakFreezeEnabled,
@@ -68,7 +94,7 @@ object PersonalGrowthSyncHelper {
             nowMillis = nowMillis
         )
 
-        // 2. Weekly Boss Fight
+        // 2. Weekly Boss Fight (with Focus Attacks, Critical Hits & Trophies)
         val bossResult = BossFightEngine.reconcileWeek(
             habits = habits,
             logs = logs,
@@ -77,7 +103,11 @@ object PersonalGrowthSyncHelper {
             difficulty = runCatching { BossDifficulty.valueOf(snap.bossDifficulty) }.getOrDefault(BossDifficulty.STANDARD),
             firstDayOfWeek = snap.resolvedFirstDayOfWeek(),
             today = today,
-            nowMillis = nowMillis
+            nowMillis = nowMillis,
+            focusSessions = focusSessions,
+            focusAutoAttackEnabled = snap.bossAutoAttackOnFocusEnabled,
+            criticalHitsEnabled = snap.bossCriticalHitsEnabled,
+            existingTrophyIds = snap.bossUnlockedTrophyIds
         )
 
         val bossLedgerKey = VariableRewardEngine.bossLedgerKeyForWeek(bossResult.currentState.weekStartIso)
@@ -99,6 +129,7 @@ object PersonalGrowthSyncHelper {
             }
         }
 
+        val encodedChallenges = StreakRecoveryChallengeEngine.encodeChallenges(challengeResolution.challenges)
         val encodedFreezeHistory = StreakFreezeEngine.encodeHistory(freezeEval.history)
         val encodedBossState = BossFightEngine.encodeState(bossResult.currentState)
         val encodedBossCollection = BossFightEngine.encodeCollection(bossResult.collection)
@@ -107,10 +138,12 @@ object PersonalGrowthSyncHelper {
             freezeEval.earnedMilestones != snap.streakFreezeEarnedMilestones ||
             freezeEval.protectedDateIsos != snap.streakRescuedDateIsos ||
             encodedFreezeHistory != snap.streakProtectionHistoryJson ||
+            encodedChallenges != snap.streakRecoveryChallengesJson ||
             encodedBossState != snap.bossWeeklyStateJson ||
             encodedBossCollection != snap.bossCollectionJson ||
             bossResult.personalBestDamage != snap.bossPersonalBestDamage ||
-            bossResult.defeatedCount != snap.bossDefeatedCount
+            bossResult.defeatedCount != snap.bossDefeatedCount ||
+            bossResult.unlockedTrophyIds != snap.bossUnlockedTrophyIds
         ) {
             prefs.update { cur ->
                 cur.copy(
@@ -118,10 +151,12 @@ object PersonalGrowthSyncHelper {
                     streakFreezeEarnedMilestones = freezeEval.earnedMilestones,
                     streakRescuedDateIsos = freezeEval.protectedDateIsos,
                     streakProtectionHistoryJson = encodedFreezeHistory,
+                    streakRecoveryChallengesJson = encodedChallenges,
                     bossWeeklyStateJson = encodedBossState,
                     bossCollectionJson = encodedBossCollection,
                     bossPersonalBestDamage = maxOf(cur.bossPersonalBestDamage, bossResult.personalBestDamage),
-                    bossDefeatedCount = bossResult.defeatedCount
+                    bossDefeatedCount = bossResult.defeatedCount,
+                    bossUnlockedTrophyIds = bossResult.unlockedTrophyIds
                 )
             }
         }
@@ -145,6 +180,7 @@ object PersonalGrowthSyncHelper {
                 }
 
             val updatedChallenges = repo.getAllCommitments()
+            val accountabilityConfigs = CommitmentEngine.decodeConfigs(snap.commitmentAccountabilityConfigsJson)
             val newChallenges = CommitmentEngine.evaluateNewCommitments(
                 habits = habits,
                 logs = logs,
@@ -153,7 +189,8 @@ object PersonalGrowthSyncHelper {
                 commitmentsGlobalEnabled = true,
                 today = today,
                 nowMillis = nowMillis,
-                protectedDatesByHabit = freezeEval.protectedDatesByHabit
+                protectedDatesByHabit = freezeEval.protectedDatesByHabit,
+                accountabilityConfigs = accountabilityConfigs
             )
             if (newChallenges.isNotEmpty()) {
                 repo.insertNewCommitments(newChallenges)
@@ -264,19 +301,31 @@ object PersonalGrowthSyncHelper {
                     unlockedAchievements = snap.variableRewardUnlockedAchievements,
                     unlockedCosmetics = snap.variableRewardUnlockedCosmetics,
                     dailyXpCap = snap.variableRewardDailyXpCap,
-                    nowMillis = nowMillis
+                    nowMillis = nowMillis,
+                    dailyRollLimit = snap.variableRewardDailyRollLimit
                 )
                 if (outcome != null) {
                     repo.upsertRewardLedgerEntry(outcome.ledgerEntry)
                     val nextAch = outcome.unlockedAchievement?.id?.let { snap.variableRewardUnlockedAchievements + it }
                         ?: snap.variableRewardUnlockedAchievements
-                    val nextCos = outcome.unlockedCosmetic?.id?.let { snap.variableRewardUnlockedCosmetics + it }
-                        ?: snap.variableRewardUnlockedCosmetics
-                    if (nextAch != snap.variableRewardUnlockedAchievements || nextCos != snap.variableRewardUnlockedCosmetics) {
+                    val nextCos = if (outcome.temporaryCosmeticGrant == null) {
+                        outcome.unlockedCosmetic?.id?.let { snap.variableRewardUnlockedCosmetics + it }
+                            ?: snap.variableRewardUnlockedCosmetics
+                    } else snap.variableRewardUnlockedCosmetics
+                    val tempGrant = outcome.temporaryCosmeticGrant
+                    val existingTemp = VariableRewardEngine.activeTemporaryCosmetics(snap.variableRewardTempCosmeticsJson, nowMillis)
+                    val nextTempJson = if (tempGrant != null) {
+                        VariableRewardEngine.encodeTemporaryCosmetics((existingTemp + tempGrant).distinctBy { it.cosmeticId })
+                    } else snap.variableRewardTempCosmeticsJson
+                    if (nextAch != snap.variableRewardUnlockedAchievements ||
+                        nextCos != snap.variableRewardUnlockedCosmetics ||
+                        nextTempJson != snap.variableRewardTempCosmeticsJson
+                    ) {
                         prefs.update {
                             it.copy(
                                 variableRewardUnlockedAchievements = nextAch,
-                                variableRewardUnlockedCosmetics = nextCos
+                                variableRewardUnlockedCosmetics = nextCos,
+                                variableRewardTempCosmeticsJson = nextTempJson
                             )
                         }
                     }

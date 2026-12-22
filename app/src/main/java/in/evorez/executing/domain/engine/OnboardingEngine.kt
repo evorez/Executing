@@ -96,15 +96,7 @@ object OnboardingEngine {
     }
 
     fun isEditionUnlocked(edition: AppEdition, entitlementState: EntitlementState): Boolean {
-        if (!entitlementState.enforceThemeLocks || edition == AppEdition.CLASSIC) return true
-        val specialIndex = listOf(
-            AppEdition.VERTEX,
-            AppEdition.NEON,
-            AppEdition.LUMINA,
-            AppEdition.MOCHI,
-            AppEdition.AURA
-        ).indexOf(edition)
-        return specialIndex >= 0 && specialIndex < entitlementState.unlockedSpecialEditionsLimit
+        return entitlementState.isEditionAccessible(edition)
     }
 
     fun editionCatalog(entitlementState: EntitlementState = EntitlementState()): List<OnboardingEditionSpec> {

@@ -13,10 +13,34 @@ import java.time.LocalDate
 @Serializable
 data class StreakProtectionRecord(
     val dateIso: String,
-    val mode: String, // "AUTO" or "MANUAL"
+    val mode: String, // "AUTO", "MANUAL", or "CHALLENGE"
     val appliedAtMillis: Long,
-    val habitIds: Set<Long> = emptySet()
+    val habitIds: Set<Long> = emptySet(),
+    val reason: String = ""
 )
+
+@Serializable
+data class StreakRecoveryChallenge(
+    val challengeId: String,
+    val habitId: Long,
+    val habitName: String,
+    val missedDateIso: String,
+    val title: String,
+    val targetSteps: Int = 2,
+    val completedSteps: Int = 0,
+    val status: String = STATUS_ACTIVE,
+    val createdAtMillis: Long = 0L,
+    val resolvedAtMillis: Long? = null
+) {
+    companion object {
+        const val STATUS_ACTIVE = "ACTIVE"
+        const val STATUS_COMPLETED = "COMPLETED"
+        const val STATUS_DISMISSED = "DISMISSED"
+    }
+
+    val progressFraction: Float
+        get() = (completedSteps.toFloat() / targetSteps.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+}
 
 data class StreakFreezeRecoveryCandidate(
     val habitId: Long,
@@ -321,9 +345,148 @@ object StreakFreezeEngine {
             dateIso = targetDateIso,
             mode = "MANUAL",
             appliedAtMillis = nowMillis,
-            habitIds = resolvedHabitId?.let { setOf(it) } ?: emptySet()
+            habitIds = resolvedHabitId?.let { setOf(it) } ?: emptySet(),
+            reason = "Manually recovered with Streak Freeze token within 48h window."
         )
         val nextHistory = (existingHistory + record).takeLast(120)
         return Triple(currentTokens - 1, nextProtected, nextHistory)
+    }
+
+    fun explainProtectionRecord(
+        record: StreakProtectionRecord,
+        habitNameById: Map<Long, String> = emptyMap()
+    ): String {
+        val targetHabits = record.habitIds
+            .mapNotNull { habitNameById[it] }
+            .takeIf { it.isNotEmpty() }
+            ?.joinToString(", ")
+        val scope = if (targetHabits != null) " ($targetHabits)" else ""
+        if (record.reason.isNotBlank()) return "${record.dateIso}$scope · ${record.reason}"
+        return when (record.mode) {
+            "AUTO" -> "${record.dateIso}$scope · Auto-protected by Streak Freeze token within 48h. Preserves streak continuity without counting as a genuine rank day."
+            "CHALLENGE" -> "${record.dateIso}$scope · Recovered via opt-in Streak Recovery Challenge. Preserves streak continuity without counting as a genuine rank day."
+            else -> "${record.dateIso}$scope · Manually recovered via Streak Freeze token. Preserves streak continuity without counting as a genuine rank day."
+        }
+    }
+}
+
+data class StreakRecoveryChallengeResolution(
+    val challenges: List<StreakRecoveryChallenge>,
+    val recoveredProtectedIsos: Set<String>,
+    val updatedHistory: List<StreakProtectionRecord>,
+    val newlyCompletedChallenge: StreakRecoveryChallenge? = null
+)
+
+object StreakRecoveryChallengeEngine {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    val PRESET_CHALLENGES: List<Pair<String, Int>> = listOf(
+        "Complete 2 consecutive scheduled check-ins" to 2,
+        "Finish a 15-minute Focus session + check-in" to 2,
+        "Complete 3 mindful reset steps" to 3
+    )
+
+    fun encodeChallenges(list: List<StreakRecoveryChallenge>): String =
+        json.encodeToString(list.takeLast(80))
+
+    fun decodeChallenges(raw: String): List<StreakRecoveryChallenge> {
+        if (raw.isBlank()) return emptyList()
+        return runCatching { json.decodeFromString<List<StreakRecoveryChallenge>>(raw) }.getOrDefault(emptyList())
+    }
+
+    fun createOptInChallenge(
+        existing: List<StreakRecoveryChallenge>,
+        habitId: Long,
+        habitName: String,
+        missedDateIso: String,
+        customTitle: String,
+        targetSteps: Int,
+        nowMillis: Long = SystemExecutingClock.nowMillis()
+    ): List<StreakRecoveryChallenge>? {
+        val cleanTitle = customTitle.trim()
+        if (cleanTitle.isEmpty()) return null
+        val alreadyActive = existing.any {
+            it.habitId == habitId &&
+                it.missedDateIso == missedDateIso &&
+                it.status == StreakRecoveryChallenge.STATUS_ACTIVE
+        }
+        if (alreadyActive) return null
+
+        val newItem = StreakRecoveryChallenge(
+            challengeId = "rec_${habitId}_${missedDateIso}_$nowMillis",
+            habitId = habitId,
+            habitName = habitName,
+            missedDateIso = missedDateIso,
+            title = cleanTitle.take(120),
+            targetSteps = targetSteps.coerceIn(1, 7),
+            completedSteps = 0,
+            status = StreakRecoveryChallenge.STATUS_ACTIVE,
+            createdAtMillis = nowMillis,
+            resolvedAtMillis = null
+        )
+        return (existing + newItem).takeLast(80)
+    }
+
+    fun advanceChallengeStep(
+        challengeId: String,
+        existingChallenges: List<StreakRecoveryChallenge>,
+        existingProtectedIsos: Set<String>,
+        existingHistory: List<StreakProtectionRecord>,
+        nowMillis: Long = SystemExecutingClock.nowMillis()
+    ): StreakRecoveryChallengeResolution? {
+        val target = existingChallenges.firstOrNull { it.challengeId == challengeId } ?: return null
+        if (target.status != StreakRecoveryChallenge.STATUS_ACTIVE) return null
+
+        val nextSteps = (target.completedSteps + 1).coerceAtMost(target.targetSteps)
+        val completedNow = nextSteps >= target.targetSteps
+        val updatedChallenge = target.copy(
+            completedSteps = nextSteps,
+            status = if (completedNow) StreakRecoveryChallenge.STATUS_COMPLETED else StreakRecoveryChallenge.STATUS_ACTIVE,
+            resolvedAtMillis = if (completedNow) nowMillis else null
+        )
+        val nextChallenges = existingChallenges.map {
+            if (it.challengeId == challengeId) updatedChallenge else it
+        }
+
+        if (!completedNow) {
+            return StreakRecoveryChallengeResolution(
+                challenges = nextChallenges,
+                recoveredProtectedIsos = existingProtectedIsos,
+                updatedHistory = existingHistory,
+                newlyCompletedChallenge = null
+            )
+        }
+
+        // Recovery challenges protect continuity ONLY — never silently log missed habit as genuinely completed.
+        val nextProtected = existingProtectedIsos + target.missedDateIso
+        val record = StreakProtectionRecord(
+            dateIso = target.missedDateIso,
+            mode = "CHALLENGE",
+            appliedAtMillis = nowMillis,
+            habitIds = setOf(target.habitId),
+            reason = "Recovered via opt-in challenge: ${target.title}"
+        )
+        val nextHistory = (existingHistory + record).takeLast(120)
+        return StreakRecoveryChallengeResolution(
+            challenges = nextChallenges,
+            recoveredProtectedIsos = nextProtected,
+            updatedHistory = nextHistory,
+            newlyCompletedChallenge = updatedChallenge
+        )
+    }
+
+    fun dismissChallenge(
+        challengeId: String,
+        existingChallenges: List<StreakRecoveryChallenge>,
+        nowMillis: Long = SystemExecutingClock.nowMillis()
+    ): List<StreakRecoveryChallenge> = existingChallenges.map {
+        if (it.challengeId == challengeId && it.status == StreakRecoveryChallenge.STATUS_ACTIVE) {
+            it.copy(
+                status = StreakRecoveryChallenge.STATUS_DISMISSED,
+                resolvedAtMillis = nowMillis
+            )
+        } else {
+            it
+        }
     }
 }

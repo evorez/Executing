@@ -7,7 +7,19 @@ import android.media.AudioManager
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.SystemClock
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+
+object VoiceRecordingSessionTracker {
+    private val _isRecordingActive = MutableStateFlow(false)
+    val isRecordingActive: StateFlow<Boolean> = _isRecordingActive.asStateFlow()
+
+    internal fun update(phase: VoiceRecorderPhase) {
+        _isRecordingActive.value = (phase == VoiceRecorderPhase.RECORDING || phase == VoiceRecorderPhase.PAUSED)
+    }
+}
 
 enum class VoiceRecorderPhase {
     IDLE,
@@ -275,6 +287,7 @@ class VoiceJournalRecorder(private val context: Context) {
 
     private fun emitState(next: VoiceRecorderUiState) {
         state = next
+        VoiceRecordingSessionTracker.update(next.phase)
         onStateChanged?.invoke(next)
     }
 }

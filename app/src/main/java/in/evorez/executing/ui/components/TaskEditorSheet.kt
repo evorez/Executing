@@ -90,6 +90,10 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.domain.engine.AccountabilityCommitmentConfig
+import `in`.evorez.executing.domain.engine.AccountabilityKind
+import `in`.evorez.executing.domain.engine.AccountabilityPresetCatalog
+import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.LinkConflictSummary
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
@@ -286,6 +290,15 @@ fun TaskEditorSheet(
     var commitmentEnabled by rememberSaveable(initId) { mutableStateOf(seed.commitmentEnabled) }
     var commitmentText by rememberSaveable(initId) { mutableStateOf(seed.commitmentText) }
     var commitmentDeadlineDays by rememberSaveable(initId) { mutableStateOf(seed.commitmentDeadlineDays) }
+    val appSettings = ExecutingTheme.settings
+    val initialAccountability = remember(initId, appSettings.commitmentAccountabilityConfigsJson) {
+        val hid = initId ?: -1L
+        CommitmentEngine.decodeConfigs(appSettings.commitmentAccountabilityConfigsJson)[hid]
+            ?: AccountabilityCommitmentConfig(habitId = hid)
+    }
+    var accountabilityKind by rememberSaveable(initId) { mutableStateOf(initialAccountability.kind) }
+    var voluntaryDonationAmountLabel by rememberSaveable(initId) { mutableStateOf(initialAccountability.voluntaryDonationAmountLabel) }
+    var voluntaryDonationCauseLabel by rememberSaveable(initId) { mutableStateOf(initialAccountability.voluntaryDonationCauseLabel) }
     var type by rememberSaveable(initId) { mutableStateOf(seed.type) }
     var targetStr by rememberSaveable(initId) {
         mutableStateOf(seed.targetStr)
@@ -465,7 +478,20 @@ fun TaskEditorSheet(
                 phase4Actions = phase4Actions,
                 candidate = candidateHabit,
                 alreadySavedHabitId = persistedHabitId,
-                onRecordPersistedHabitId = { persistedHabitId = it },
+                onRecordPersistedHabitId = { savedId ->
+                    persistedHabitId = savedId
+                    if (commitmentEnabled && savedId > 0L) {
+                        phase4Actions?.saveAccountabilityConfig(
+                            savedId,
+                            AccountabilityCommitmentConfig(
+                                habitId = savedId,
+                                kind = accountabilityKind,
+                                voluntaryDonationAmountLabel = voluntaryDonationAmountLabel.trim(),
+                                voluntaryDonationCauseLabel = voluntaryDonationCauseLabel.trim()
+                            )
+                        )
+                    }
+                },
                 onEnsureRemindersEnabled = onEnsureRemindersEnabled,
                 haptics = haptics,
                 onFallbackSyncSave = onSave,
@@ -1065,6 +1091,77 @@ fun TaskEditorSheet(
                                 )
                             }
                             if (commitmentEnabled) {
+                                Text(
+                                    text = "ACCOUNTABILITY STYLE (NO PENALTIES OR PAYMENTS)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    AccountabilityKind.entries.forEach { kind ->
+                                        ExecutingPillChip(
+                                            label = kind.label,
+                                            selected = accountabilityKind == kind,
+                                            onClick = { accountabilityKind = kind }
+                                        )
+                                    }
+                                }
+                                if (accountabilityKind == AccountabilityKind.VOLUNTARY_DONATION_REMINDER) {
+                                    Text(
+                                        text = "Voluntary reminder only — Executing never charges money, holds funds, or enforces financial penalties.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textSecondary
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        AccountabilityPresetCatalog.DONATION_REMINDER_PRESETS.forEach { preset ->
+                                            ExecutingPillChip(
+                                                label = preset.title,
+                                                selected = false,
+                                                onClick = {
+                                                    if (commitmentText.isBlank()) {
+                                                        commitmentText = preset.promptTemplate
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                    OutlinedTextField(
+                                        value = voluntaryDonationAmountLabel,
+                                        onValueChange = { voluntaryDonationAmountLabel = it },
+                                        label = { Text("Optional personal pledge note (e.g. $5)") },
+                                        singleLine = true,
+                                        colors = executingTextFieldColors(),
+                                        shape = RoundedCornerShape(ExecutingRadii.sm),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    OutlinedTextField(
+                                        value = voluntaryDonationCauseLabel,
+                                        onValueChange = { voluntaryDonationCauseLabel = it },
+                                        label = { Text("Optional charity or cause reminder") },
+                                        singleLine = true,
+                                        colors = executingTextFieldColors(),
+                                        shape = RoundedCornerShape(ExecutingRadii.sm),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                } else {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        AccountabilityPresetCatalog.NON_FINANCIAL_PRESETS.forEach { preset ->
+                                            ExecutingPillChip(
+                                                label = preset.title,
+                                                selected = commitmentText == preset.promptTemplate,
+                                                onClick = { commitmentText = preset.promptTemplate }
+                                            )
+                                        }
+                                    }
+                                }
                                 OutlinedTextField(
                                     value = commitmentText,
                                     onValueChange = { commitmentText = it },

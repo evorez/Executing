@@ -2034,7 +2034,8 @@ class ExecutingRepository(
         consumedRewardClaims: Set<String> = emptySet(),
         billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
         featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
-        entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority
+        entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority,
+        localEditionPass: `in`.evorez.executing.domain.engine.TemporaryEditionPassState? = null
     ): List<RewardRecordEntity> = rewardTransactionMutex.withLock {
         val nowMillis = clock.nowMillis()
         db.withTransaction {
@@ -2044,7 +2045,8 @@ class ExecutingRepository(
                 billingSnapshot = billingSnapshot,
                 featureConfig = featureConfig,
                 authority = entitlementAuthority,
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
+                localEditionPass = localEditionPass
             )
             val reconciled = RewardsEngine.reconcileRecords(
                 existingRecords = current,
@@ -2067,6 +2069,9 @@ class ExecutingRepository(
         featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
         entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority,
         verificationProvider: RewardVerificationProvider = ProductionRewardVerificationProvider,
+        localEditionPass: `in`.evorez.executing.domain.engine.TemporaryEditionPassState? = null,
+        claimAsAlternative: Boolean = false,
+        durationHourOverrides: Map<String, Int> = emptyMap(),
         onClaimConsumed: suspend (String) -> Unit = {}
     ): RewardClaimResult = rewardTransactionMutex.withLock {
         val definition = RewardRegistry.findById(rewardId)
@@ -2075,7 +2080,9 @@ class ExecutingRepository(
             return@withLock RewardClaimResult.AutoUnlockedNotManuallyClaimable(rewardId)
         }
         val requestedTier = definition.entitlementTier
-            ?: return@withLock RewardClaimResult.Rejected(rewardId, "Reward has no entitlement tier")
+        if (requestedTier == null && definition.grantedEdition == null) {
+            return@withLock RewardClaimResult.Rejected(rewardId, "Reward has no entitlement tier")
+        }
 
         val nowMillis = clock.nowMillis()
         db.withTransaction {
@@ -2104,14 +2111,44 @@ class ExecutingRepository(
                 )
             }
 
+            if (claimAsAlternative) {
+                val cosmetic = `in`.evorez.executing.domain.engine.AlternativeRewardCatalog
+                    .findById(definition.alternativeCosmeticId)
+                    ?: return@withTransaction RewardClaimResult.Rejected(
+                        rewardId,
+                        "No alternative cosmetic available for this reward"
+                    )
+                val completedRecord = existing.copy(
+                    status = RewardLifecycleStatus.COMPLETED,
+                    claimedAtMillis = nowMillis,
+                    activatedAtMillis = nowMillis,
+                    expiresAtMillis = null,
+                    verificationStatus = RewardVerificationStatus.LOCAL_MILESTONE_VERIFIED,
+                    verificationProofId = null,
+                    updatedAtMillis = nowMillis
+                )
+                rewardDao.upsert(completedRecord)
+                onClaimConsumed(rewardId)
+                return@withTransaction RewardClaimResult.ActivatedAlternative(
+                    record = completedRecord,
+                    cosmetic = cosmetic
+                )
+            }
+
             val currentEntitlement = EntitlementResolver.resolve(
                 rewardRecords = allRecords,
                 billingSnapshot = billingSnapshot,
                 featureConfig = featureConfig,
                 authority = entitlementAuthority,
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
+                localEditionPass = localEditionPass
             )
-            if (EntitlementResolver.shouldPreserveUnactivatedReward(requestedTier, currentEntitlement)) {
+            if (EntitlementResolver.shouldPreserveUnactivatedReward(
+                    rewardTier = requestedTier,
+                    activeEntitlementState = currentEntitlement,
+                    grantedEdition = definition.grantedEdition
+                )
+            ) {
                 if (existing.status != RewardLifecycleStatus.EARNED) {
                     rewardDao.upsert(
                         existing.copy(
@@ -2126,12 +2163,35 @@ class ExecutingRepository(
                 )
             }
 
+            // Local Edition Discovery Passes (e.g. 24h Lumina) in pre-billing mode activate locally
+            // without granting AccessTier.FULL_PREMIUM or bypassing Play Billing verification.
+            if (definition.rewardType == RewardType.TEMPORARY_EDITION &&
+                !entitlementAuthority.isTrustedAuthorityAvailable
+            ) {
+                val durationMs = RewardRegistry.durationMillisFor(definition, durationHourOverrides)
+                if (durationMs <= 0L) {
+                    return@withTransaction RewardClaimResult.Rejected(rewardId, "Invalid pass duration")
+                }
+                val activeRecord = existing.copy(
+                    status = RewardLifecycleStatus.ACTIVE,
+                    claimedAtMillis = nowMillis,
+                    activatedAtMillis = nowMillis,
+                    expiresAtMillis = nowMillis + durationMs,
+                    verificationStatus = RewardVerificationStatus.LOCAL_MILESTONE_VERIFIED,
+                    verificationProofId = null,
+                    updatedAtMillis = nowMillis
+                )
+                rewardDao.upsert(activeRecord)
+                onClaimConsumed(rewardId)
+                return@withTransaction RewardClaimResult.Activated(activeRecord)
+            }
+
             val verificationOutcome = verificationProvider.verifyRewardClaim(
                 RewardClaimVerificationRequest(
                     rewardId = rewardId,
                     milestoneId = definition.milestoneId,
-                    requestedTier = requestedTier,
-                    durationDays = definition.durationDays,
+                    requestedTier = requestedTier ?: AccessTier.PREMIUM_LITE,
+                    durationDays = definition.durationDays.coerceAtLeast(1),
                     earnedAtMillis = existing.earnedAtMillis ?: nowMillis,
                     requestedAtMillis = nowMillis
                 )
@@ -2155,7 +2215,8 @@ class ExecutingRepository(
 
                 is RewardClaimVerificationOutcome.Verified -> {
                     val activatedAt = verificationOutcome.verifiedAtMillis.coerceAtLeast(nowMillis)
-                    val expiresAt = activatedAt + (definition.durationDays.toLong() * EntitlementResolver.MILLIS_PER_DAY)
+                    val durationMs = RewardRegistry.durationMillisFor(definition, durationHourOverrides)
+                    val expiresAt = activatedAt + durationMs
                     val activeRecord = existing.copy(
                         status = RewardLifecycleStatus.ACTIVE,
                         claimedAtMillis = nowMillis,

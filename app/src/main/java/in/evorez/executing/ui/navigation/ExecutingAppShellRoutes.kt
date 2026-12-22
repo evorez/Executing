@@ -1129,6 +1129,7 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
             val liveSettings = s.settingsState.value
             val viewModel = s.viewModel
             val navController = s.navController
+            val phase4Actions = `in`.evorez.executing.ui.components.LocalPhase4Actions.current
             RanksAndRewardsScreen(
                 executionStreak = s.executionStreakState.value,
                 rankingState = s.rankingState.value,
@@ -1149,7 +1150,15 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
                 activeEdition = liveSettings.appEdition,
                 bossReconcile = s.bossFightState.value,
                 rewardLedgerEntries = s.rewardLedgerEntriesState.value,
-                onUpdateSettings = { viewModel.updateSettings(it) }
+                onUpdateSettings = { viewModel.updateSettings(it) },
+                onClaimRewardWithAlternative = { rewardId, claimAlt ->
+                    viewModel.claimReward(rewardId, claimAsAlternative = claimAlt)
+                },
+                onShareBossVictory = {
+                    phase4Actions?.openFlexCard?.invoke(
+                        `in`.evorez.executing.data.backup.FlexCardCategory.BOSS_VICTORY
+                    )
+                }
             )
         }
     }
@@ -1181,6 +1190,9 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
                 },
                 onApplyManualFreezeHabit = { dateIso, habitId ->
                     viewModel.applyManualStreakFreeze(dateIso, habitId)
+                },
+                onStartRecoveryChallenge = { dateIso ->
+                    viewModel.startStreakRecoveryChallenge(dateIso)
                 }
             )
         }

@@ -1021,8 +1021,10 @@ object BackupManager {
         existingRewards: List<RewardRecordEntity>,
         existingConsumedClaims: Set<String>
     ): List<RewardRecordEntity> = bodyRewards.map { record ->
+        val isClaimablePass = record.rewardType == RewardType.TEMPORARY_PREMIUM ||
+            record.rewardType == RewardType.TEMPORARY_EDITION
         when {
-            record.rewardType == RewardType.TEMPORARY_PREMIUM &&
+            isClaimablePass &&
                 record.rewardId in existingConsumedClaims &&
                 record.status in setOf(
                     RewardLifecycleStatus.LOCKED,
@@ -1048,6 +1050,19 @@ object BackupManager {
                 (record.verificationStatus != RewardVerificationStatus.TRUSTED_VERIFIED || record.verificationProofId.isNullOrBlank()) -> {
                 record.copy(
                     status = RewardLifecycleStatus.PENDING_VERIFICATION,
+                    activatedAtMillis = null,
+                    expiresAtMillis = null,
+                    verificationStatus = RewardVerificationStatus.UNVERIFIED,
+                    verificationProofId = null
+                )
+            }
+
+            record.rewardType == RewardType.TEMPORARY_EDITION &&
+                record.status == RewardLifecycleStatus.ACTIVE &&
+                record.verificationStatus != RewardVerificationStatus.TRUSTED_VERIFIED &&
+                record.verificationStatus != RewardVerificationStatus.LOCAL_MILESTONE_VERIFIED -> {
+                record.copy(
+                    status = RewardLifecycleStatus.EXPIRED,
                     activatedAtMillis = null,
                     expiresAtMillis = null,
                     verificationStatus = RewardVerificationStatus.UNVERIFIED,
@@ -1090,6 +1105,18 @@ object BackupManager {
             .maxOrNull()
             ?.toString()
             ?: ""
+        val nowMs = System.currentTimeMillis()
+        val safeTempPassJson = `in`.evorez.executing.domain.engine.TemporaryEditionPassState
+            .decode(body.settings.localTemporaryEditionPassJson)
+            ?.takeIf { it.isActive(nowMs) }
+            ?.encode()
+            ?: ""
+        val safeTempVarCosmeticsJson = `in`.evorez.executing.domain.engine.VariableRewardEngine.encodeTemporaryCosmetics(
+            `in`.evorez.executing.domain.engine.VariableRewardEngine.activeTemporaryCosmetics(
+                body.settings.variableRewardTempCosmeticsJson,
+                nowMs
+            )
+        )
         return body.settings.copy(
             appLockEnabled = existingSettings.appLockEnabled,
             profilePhotoPath = "",
@@ -1099,6 +1126,10 @@ object BackupManager {
             celebratedRankIds = body.settings.celebratedRankIds + existingSettings.celebratedRankIds,
             featuredBadgeRankId = validRestoredFeaturedId,
             maxAuraEnabled = if (hasRestoredMaxAura) body.settings.maxAuraEnabled else true,
+            pendingInitiationCelebrationRankId = "",
+            localTemporaryEditionPassJson = safeTempPassJson,
+            variableRewardTempCosmeticsJson = safeTempVarCosmeticsJson,
+            variableRewardDailyRollLimit = body.settings.variableRewardDailyRollLimit.coerceIn(1, 20),
             activeFocusRunning = false,
             activeFocusSessionId = "",
             activeFocusStartEpochMs = 0L,

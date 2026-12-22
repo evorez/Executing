@@ -63,9 +63,12 @@ import `in`.evorez.executing.domain.engine.MonthlyStreakCalendarData
 import `in`.evorez.executing.domain.engine.StreakCalendarDay
 import `in`.evorez.executing.domain.engine.StreakDateRange
 import `in`.evorez.executing.domain.engine.StreakDayStatus
+import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.StreakFreezeEvaluationResult
 import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
 import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
+import `in`.evorez.executing.domain.engine.StreakRecoveryChallenge
+import `in`.evorez.executing.domain.engine.StreakRecoveryChallengeEngine
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.DisciplineBadgePalette
 import `in`.evorez.executing.ui.components.DisciplineRankBadge
@@ -90,7 +93,8 @@ fun StreakDetailsScreen(
     onToggleStreakFreezeEnabled: (Boolean) -> Unit = {},
     onToggleAutoFreeze: (Boolean) -> Unit = {},
     onApplyManualFreeze: (String) -> Unit = {},
-    onApplyManualFreezeHabit: (String, Long?) -> Unit = { dateIso, _ -> onApplyManualFreeze(dateIso) }
+    onApplyManualFreezeHabit: (String, Long?) -> Unit = { dateIso, _ -> onApplyManualFreeze(dateIso) },
+    onStartRecoveryChallenge: (String) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
@@ -274,6 +278,9 @@ fun StreakDetailsScreen(
 
             // 3B. Earnable Streak Freeze & 48h Recovery
             if (streakFreezeEval != null) {
+                val activeRecoveryChallenges = remember(settings.streakRecoveryChallengesJson) {
+                    StreakRecoveryChallengeEngine.decodeChallenges(settings.streakRecoveryChallengesJson)
+                }
                 item(key = "streak_freeze_card") {
                     StreakFreezeRecoveryCard(
                         eval = streakFreezeEval,
@@ -282,10 +289,12 @@ fun StreakDetailsScreen(
                         maxTokens = settings.streakFreezeMaxTokens,
                         genuineTotalDays = rankingState.totalGenuineQualifyingDays,
                         liteMode = liteMode,
+                        recoveryChallenges = activeRecoveryChallenges,
                         onToggleFreezeEnabled = onToggleStreakFreezeEnabled,
                         onToggleAutoFreeze = onToggleAutoFreeze,
                         onApplyManualFreeze = onApplyManualFreeze,
-                        onApplyManualFreezeHabit = onApplyManualFreezeHabit
+                        onApplyManualFreezeHabit = onApplyManualFreezeHabit,
+                        onStartRecoveryChallenge = onStartRecoveryChallenge
                     )
                 }
             }
@@ -1112,10 +1121,12 @@ private fun StreakFreezeRecoveryCard(
     maxTokens: Int,
     genuineTotalDays: Int,
     liteMode: Boolean,
+    recoveryChallenges: List<StreakRecoveryChallenge> = emptyList(),
     onToggleFreezeEnabled: (Boolean) -> Unit,
     onToggleAutoFreeze: (Boolean) -> Unit,
     onApplyManualFreeze: (String) -> Unit,
-    onApplyManualFreezeHabit: (String, Long?) -> Unit = { dateIso, _ -> onApplyManualFreeze(dateIso) }
+    onApplyManualFreezeHabit: (String, Long?) -> Unit = { dateIso, _ -> onApplyManualFreeze(dateIso) },
+    onStartRecoveryChallenge: (String) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val tokenProgress = if (eval.earnIntervalDays <= 0) 0f
@@ -1222,6 +1233,59 @@ private fun StreakFreezeRecoveryCard(
                     }
                 }
 
+                if (eval.eligibleManualRecoveryDates.isNotEmpty()) {
+                    val activeDates = recoveryChallenges.map { it.missedDateIso }.toSet()
+                    val availableChallengeDates = eval.eligibleManualRecoveryDates.filter { it !in activeDates }
+                    if (recoveryChallenges.isNotEmpty() || availableChallengeDates.isNotEmpty()) {
+                        Text(
+                            text = "OPT-IN RECOVERY CHALLENGE (NO FAKE LOGS)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent
+                        )
+                        Text(
+                            text = "Recover streak continuity by completing genuine today/tomorrow actions instead of spending a token. Never generates fake habit logs or rank days.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textSecondary
+                        )
+                        recoveryChallenges.filter { !it.completed }.forEach { ch ->
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = colors.surfaceRecessed,
+                                border = BorderStroke(1.dp, colors.borderSubtle),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Recovering ${ch.missedDateIso} · ${ch.completedCompletions}/${ch.requiredCompletions} genuine completions",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.textPrimary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                        if (availableChallengeDates.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                availableChallengeDates.forEach { dIso ->
+                                    OutlinedButton(
+                                        onClick = { onStartRecoveryChallenge(dIso) },
+                                        shape = RoundedCornerShape(999.dp)
+                                    ) {
+                                        Text("Start Challenge for $dIso", color = colors.accent)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 if (eval.history.isNotEmpty()) {
                     Text(
                         text = "PROTECTION HISTORY",
@@ -1229,19 +1293,33 @@ private fun StreakFreezeRecoveryCard(
                         color = colors.textTertiary
                     )
                     eval.history.takeLast(5).reversed().forEach { rec ->
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = rec.dateIso,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textPrimary
+                                )
+                                Text(
+                                    text = when (rec.mode) {
+                                        "AUTO" -> "Auto-Freeze"
+                                        "CHALLENGE" -> "Recovery Challenge"
+                                        else -> "Manual Recovery"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accent
+                                )
+                            }
                             Text(
-                                text = rec.dateIso,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textPrimary
-                            )
-                            Text(
-                                text = if (rec.mode == "AUTO") "Auto-Freeze" else "Manual Recovery",
+                                text = StreakFreezeEngine.explainProtectionRecord(rec),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = colors.accent
+                                color = colors.textSecondary
                             )
                         }
                     }
