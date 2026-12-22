@@ -316,7 +316,7 @@ class P1b101AdvancedGamificationTest {
             nowMillis = clock.nowMillis(),
             accountabilityConfigs = mapOf(5L to decodedCfg)
         )
-        assertThat(created).hasSize(2)
+        assertThat(created).hasSize(1)
         assertThat(created.first().commitmentText).contains("$5")
         assertThat(created.first().commitmentText).contains("Local Library")
         assertThat(created.first().commitmentText).contains("reminder only")

@@ -92,8 +92,15 @@ data class EntitlementState(
         if (!enforceThemeLocks || edition == AppEdition.CLASSIC) return true
         if (effectiveTier == AccessTier.FULL_PREMIUM) return true
         if (edition in temporaryUnlockedEditions) return true
-        if (effectiveTier == AccessTier.PREMIUM_LITE && unlockedSpecialEditionsLimit > 0) return true
-        return false
+        val requiredSlot = when (edition) {
+            AppEdition.CLASSIC -> 0
+            AppEdition.VERTEX -> 1
+            AppEdition.NEON -> 2
+            AppEdition.LUMINA -> 3
+            AppEdition.MOCHI -> 4
+            AppEdition.AURA -> 5
+        }
+        return unlockedSpecialEditionsLimit >= requiredSlot
     }
 
     fun hasEquivalentEditionAccess(edition: AppEdition): Boolean {
