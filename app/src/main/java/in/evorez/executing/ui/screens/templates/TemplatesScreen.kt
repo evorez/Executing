@@ -697,14 +697,14 @@ private fun TemplatePreviewSheet(
                 val linkedHabit = linkedHabitsByIdx[idx]?.let { lid -> activeHabits.firstOrNull { it.id == lid } }
                 val alreadyExists = item.name.trim().lowercase() in existingHabitNames
                 val resolvedColor = remember(item.colorKey, colors.accent, colors.isDark) {
-                    HabitCustomizationCatalog.resolveAccent(
+                    HabitCustomizationCatalog.resolveHabitColor(
                         colorKey = item.colorKey,
                         customColorHex = null,
                         iconKey = item.iconKey,
                         category = item.category,
-                        habitName = item.name,
+                        isDark = colors.isDark,
                         themeAccent = colors.accent,
-                        isDark = colors.isDark
+                        habitName = item.name
                     )
                 }
                 Column(

@@ -4221,7 +4221,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         description = notes.trim(),
                         category = category.ifBlank { "Learning" },
                         emoji = emoji.ifBlank { "📖" },
-                        type = if (targetValue > 1.0 && unit.isNotBlank()) HabitType.NUMERIC else HabitType.BOOLEAN,
+                        type = if (targetValue > 1.0 && unit.isNotBlank()) HabitType.NUMERICAL else HabitType.BOOLEAN,
                         targetValue = targetValue.coerceAtLeast(1.0),
                         unit = unit.trim(),
                         scheduleType = ScheduleType.DAILY,
@@ -4248,13 +4248,13 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             BookApplyActionType.FOCUS -> {
                 val mins = suggestedMinutes.coerceIn(5, 180)
                 startOrResumeFocus(
-                    mode = FocusModeType.CUSTOM,
+                    mode = FocusModeType.COUNTDOWN,
                     phase = FocusSessionPhase.WORK,
                     plannedSeconds = mins * 60,
                     linkedHabitId = null,
                     linkedTaskId = null,
                     linkedGoalId = null,
-                    customLabel = cleanTitle
+                    label = cleanTitle
                 )
                 now
             }
@@ -4289,7 +4289,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                             dateIso = todayIso,
                             title = cleanTitle,
                             content = notes.trim().ifBlank { "Reflection inspired by $bookTitle." },
-                            style = JournalStyle.GUIDED_PROMPTS,
+                            style = JournalStyle.LEARNING_NOTES,
                             promptUsed = bookTitle
                         )
                     )
@@ -4301,7 +4301,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         GoalEntity(
                             title = cleanTitle,
                             description = notes.trim().ifBlank { "Applied from $bookTitle" },
-                            horizon = GoalHorizon.QUARTERLY,
+                            horizon = GoalHorizon.MONTHLY,
                             targetValue = targetValue.takeIf { it > 0.0 },
                             unit = unit.trim()
                         ),

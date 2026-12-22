@@ -205,7 +205,7 @@ object OnboardingV2Catalog {
             title = "Mindfulness",
             icon = Icons.Outlined.SelfImprovement,
             packId = "mindfulness",
-            priorityId = OnboardingPriorityArea.MENTAL_CLARITY.id
+            priorityId = OnboardingPriorityArea.MENTAL_WELLBEING.id
         ),
         OnboardingPersonaGoal(
             id = "self_improvement",

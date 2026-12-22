@@ -1,6 +1,11 @@
 package `in`.evorez.executing.data.repository
 
 import androidx.room.withTransaction
+import `in`.evorez.executing.data.db.BookAppliedActionEntity
+import `in`.evorez.executing.data.db.BookBookmarkEntity
+import `in`.evorez.executing.data.db.BookHighlightEntity
+import `in`.evorez.executing.data.db.BookReadingSessionEntity
+import `in`.evorez.executing.data.db.BookReadingStateEntity
 import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase

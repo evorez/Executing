@@ -1043,7 +1043,7 @@ private fun NavGraphBuilder.registerJournalAndGrowthRoutes(s: ExecutingShellNavS
                     s.navController.navigate(Routes.libraryBookDetail(bookId)) { launchSingleTop = true }
                 },
                 onOpenReader = { bookId, secId, para, offset ->
-                    s.navController.navigate(Routes.libraryReader(bookId, secId, para, offset)) { launchSingleTop = true }
+                    s.navController.navigate(Routes.libraryReader(bookId, secId, para ?: 0, offset ?: 0)) { launchSingleTop = true }
                 }
             )
         }

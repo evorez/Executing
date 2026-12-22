@@ -701,5 +701,5 @@ private fun BookContent.toFallbackCatalogItem(wordCount: Int) =
         deeperWordCount = wordCount,
         coverSpec = coverSpec,
         rightsStatus = rightsStatus,
-        isIntroFreeTierCandidate = isIntroFreeTierCandidate
+        isIntroFreeTierCandidate = false
     )

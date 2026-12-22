@@ -269,7 +269,7 @@ fun BookReaderScreen(
             val now = System.currentTimeMillis()
             val screenOn = pm?.isInteractive ?: true
             val keyguardLocked = km?.isKeyguardLocked ?: false
-            val appLocked = AppLockManager.isLocked(context)
+            val appLocked = settings.appLockEnabled && !AppLockManager.isUnlocked.value
             sessionTracker.updateEnvironment(
                 resumed = isLifecycleResumed,
                 appLocked = appLocked || keyguardLocked,
@@ -740,7 +740,7 @@ fun BookReaderScreen(
                         pageCount = pages.size.coerceAtLeast(1),
                         animationMode = readerPrefs.pageAnimation,
                         directionRtl = readerPrefs.directionRtl,
-                        reduceMotion = settings.reduceMotion,
+                        reduceMotion = settings.reducedMotion,
                         liteMode = settings.liteMode,
                         selectionActive = onPageSelection != null || selectionTarget != null,
                         theme = theme,
@@ -1123,7 +1123,7 @@ fun BookReaderScreen(
     if (showAaSheet) {
         ReaderAaSettingsSheet(
             prefs = readerPrefs,
-            reduceMotion = settings.reduceMotion,
+            reduceMotion = settings.reducedMotion,
             liteMode = settings.liteMode,
             onUpdatePrefs = { transform -> viewModel.updateReaderPreferences(transform) },
             onDismiss = { showAaSheet = false }
