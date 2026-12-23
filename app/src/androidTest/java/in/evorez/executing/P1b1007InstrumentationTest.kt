@@ -194,7 +194,7 @@ class P1b1007InstrumentationTest {
                 currentEdition = edition
             }
             composeRule.waitForIdle()
-            composeRule.onNodeWithText("RARE BONUS · +12 XP").assertIsDisplayed()
+            composeRule.onNodeWithText("EXECUTION SURGE BONUS · +12 XP").assertIsDisplayed()
             composeRule.onNodeWithText("RESET STEP").assertIsDisplayed()
             composeRule.onNodeWithText("Done").performClick()
             assertThat(completedClicked).isTrue()

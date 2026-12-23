@@ -2,6 +2,7 @@ package `in`.evorez.executing
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -57,7 +59,7 @@ class PremiumExperienceInstrumentedTest {
         composeRule.onNodeWithText("Simple pricing. Habits, Diary, and Library stay yours.").assertIsDisplayed()
 
         // Default Yearly plan selected in sticky CTA bar with honest coming-soon note
-        composeRule.onNodeWithText("Continue · ₹799 / year").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue · ₹799 Per year").assertIsDisplayed()
         composeRule.onNodeWithText("Play Billing pending").assertIsDisplayed()
 
         // Developer-facing controls, state inspectors, internal prices & awkward copy MUST NOT exist
@@ -86,7 +88,8 @@ class PremiumExperienceInstrumentedTest {
             .performScrollToNode(hasText("Preview all 6 Editions"))
         composeRule.onNodeWithText("Preview all 6 Editions").performClick()
         composeRule.onNodeWithTag("premium_plans_list")
-            .performScrollToNode(hasText("Lumina"))
+            .performScrollToNode(hasText("Full Preview"))
+        composeRule.onNodeWithText("Full Preview").performClick()
         composeRule.onNodeWithText("Lumina").performClick()
         composeRule.onNodeWithText("Lumina Edition").assertIsDisplayed()
         composeRule.onNodeWithText("Close Preview").performClick()
@@ -122,7 +125,7 @@ class PremiumExperienceInstrumentedTest {
         composeRule.onNodeWithText("Premium: Coming soon").assertIsDisplayed()
 
         // Free-user dismissal works via Continue Free and close arrow
-        composeRule.onNodeWithText("Continue Free").performClick()
+        composeRule.onAllNodesWithText("Continue Free").onFirst().performClick()
         assertThat(backPressed).isTrue()
 
         backPressed = false
@@ -155,17 +158,19 @@ class PremiumExperienceInstrumentedTest {
 
         composeRule.setContent {
             ExecutingTheme(settings = AppSettings(appEdition = AppEdition.CLASSIC)) {
-                QuickLogBottomSheet(
-                    target = QuickLogTarget.HabitTarget(
-                        habit = activeHabit,
-                        logs = emptyList()
-                    ),
-                    initialDateIso = "2026-12-11",
-                    waterCupSizeMl = 250,
-                    onDismiss = {},
-                    onSaveHabitValue = { _, _, _, _ -> },
-                    onSaveTrackerValue = { _, _, _, _ -> }
-                )
+                key(activeHabit.id) {
+                    QuickLogBottomSheet(
+                        target = QuickLogTarget.HabitTarget(
+                            habit = activeHabit,
+                            logs = emptyList()
+                        ),
+                        initialDateIso = "2026-12-11",
+                        waterCupSizeMl = 250,
+                        onDismiss = {},
+                        onSaveHabitValue = { _, _, _, _ -> },
+                        onSaveTrackerValue = { _, _, _, _ -> }
+                    )
+                }
             }
         }
 

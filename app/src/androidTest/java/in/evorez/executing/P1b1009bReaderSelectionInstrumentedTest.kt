@@ -171,8 +171,8 @@ class P1b1009bReaderSelectionInstrumentedTest {
 
         composeRule.onNodeWithText("Badges").performClick()
         composeRule.waitForIdle()
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Program & Challenge Badges"))
-        composeRule.onNodeWithText("Program & Challenge Badges").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("PROGRAM & CHALLENGE BADGES"))
+        composeRule.onNodeWithText("PROGRAM & CHALLENGE BADGES").assertIsDisplayed()
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Digital Autonomy"))
         composeRule.onNodeWithText("Digital Autonomy").assertIsDisplayed()
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("90-Day Executor"))

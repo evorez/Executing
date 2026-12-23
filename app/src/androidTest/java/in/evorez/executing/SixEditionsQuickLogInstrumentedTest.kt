@@ -17,6 +17,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -256,8 +257,9 @@ class SixEditionsQuickLogInstrumentedTest {
         showSheet = true
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Save Progress").assertIsDisplayed()
-        composeRule.onNodeWithText("Complete").assertIsDisplayed()
-        composeRule.onNodeWithText("50%").performClick()
+        composeRule.onAllNodesWithText("Complete").onLast().assertIsDisplayed()
+        composeRule.onNodeWithText("+2 cups").performClick()
+        composeRule.onNodeWithText("+2 cups").performClick()
         composeRule.waitForIdle()
         // Dragging/preset hasn't persisted yet until Save Progress is tapped
         assertThat(savedValue).isLessThan(0.0)

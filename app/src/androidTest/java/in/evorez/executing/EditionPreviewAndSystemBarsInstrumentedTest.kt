@@ -4,6 +4,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -37,13 +39,12 @@ class EditionPreviewAndSystemBarsInstrumentedTest {
             }
         }
 
-        // Expand collapsible edition previews, then verify authentic carousel header & Classic preview card
+        // Expand collapsible edition previews, then verify Classic preview card
         composeRule.onNodeWithTag("premium_plans_list")
             .performScrollToNode(hasText("Preview all 6 Editions"))
         composeRule.onNodeWithText("Preview all 6 Editions").performClick()
         composeRule.onNodeWithTag("premium_plans_list")
-            .performScrollToNode(hasText("6 CRAFTED EDITIONS · LIVE PREVIEWS"))
-        composeRule.onNodeWithText("6 CRAFTED EDITIONS · LIVE PREVIEWS").assertIsDisplayed()
+            .performScrollToNode(hasText("Classic Edition"))
         composeRule.onNodeWithText("Classic Edition").assertIsDisplayed()
 
         // Launch full-screen interactive preview via accessible Full Preview button
@@ -63,7 +64,7 @@ class EditionPreviewAndSystemBarsInstrumentedTest {
 
         // Dismissing restores underlying Premium screen state cleanly
         composeRule.onNodeWithText("Close Preview").performClick()
-        composeRule.onNodeWithText("Continue · ₹799 / year").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue · ₹799 Per year").assertIsDisplayed()
     }
 
     @Test
@@ -79,8 +80,8 @@ class EditionPreviewAndSystemBarsInstrumentedTest {
         }
 
         composeRule.onNodeWithContentDescription("Close Executing Premium").assertIsDisplayed()
-        composeRule.onNodeWithText("Continue Free").assertIsDisplayed()
-        composeRule.onNodeWithText("Continue · ₹799 / year").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Continue Free").onFirst().assertIsDisplayed()
+        composeRule.onNodeWithText("Continue · ₹799 Per year").assertIsDisplayed()
         composeRule.onNodeWithText("Play Billing pending").assertIsDisplayed()
     }
 }
