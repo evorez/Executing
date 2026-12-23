@@ -62,6 +62,7 @@ import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.domain.engine.AccountLinkConflictKind
 import `in`.evorez.executing.domain.engine.AccountSwitchIsolationRequirement
 import `in`.evorez.executing.domain.engine.AuthStartupPolicy
+import `in`.evorez.executing.domain.engine.DailyQuoteCatalog
 import `in`.evorez.executing.domain.engine.StartupDestination
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.CloudAccountExtensionSettings
@@ -845,7 +846,7 @@ class P21GoogleAuthAndCloudBackupTest {
 
     @Test
     fun `22 official web oauth client id is configured in resources without client secrets`() {
-        val configuredId = GoogleAuthConfig.resolveWebClientId(context)
+        val configuredId = GoogleAuthConfig.webClientId(context)
         assertThat(configuredId)
             .isEqualTo("584920958681-74m4o49vpe1n718cgs6vhjnt1qpjoluv.apps.googleusercontent.com")
         // Android OAuth Client ID must never be passed to Credential Manager setServerClientId().
@@ -962,7 +963,7 @@ class P21GoogleAuthAndCloudBackupTest {
             val profile = GoogleAccountProfile("sub_local", "local@example.com", "Local User", "Local", "")
             fakeAuth.outcome = GoogleSignInOutcome.Success(profile)
             fakeDrive.outcome = DriveAuthOutcome.Cancelled
-            db.habitDao().insert(HabitEntity(name = "Existing Local Habit"))
+            db.habitDao().insert(HabitEntity(name = "Existing Local Habit", startDateIso = "2026-12-11"))
 
             controller.signInWithGoogle(context)
             awaitUntil { prefs.getSnapshot().cloudAccountV1.isSignedIn && !controller.uiState.value.isBusy }
@@ -987,7 +988,7 @@ class P21GoogleAuthAndCloudBackupTest {
             val fakeAuth = FakeGoogleAuthClient(outcome = GoogleSignInOutcome.Success(alice))
             val fakeDrive = FakeDriveAuthorizationClient(DriveAuthOutcome.Authorized("tok-bob"))
             remote.verifiedEmailOverride = RemoteCloudResult.Success("bob@example.com")
-            db.habitDao().insert(HabitEntity(name = "Alice Local Data"))
+            db.habitDao().insert(HabitEntity(name = "Alice Local Data", startDateIso = "2026-12-11"))
 
             val controller = CloudAccountController(
                 appContext = context,
@@ -1021,7 +1022,7 @@ class P21GoogleAuthAndCloudBackupTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val alice = GoogleAccountProfile("sub_mode_b", "modeb@example.com", "Mode B", "Mode", "")
-            db.habitDao().insert(HabitEntity(name = "Encrypted Cloud Habit"))
+            db.habitDao().insert(HabitEntity(name = "Encrypted Cloud Habit", startDateIso = "2026-12-11"))
             prefs.update {
                 it.copy(
                     onboardingCompleted = true,
@@ -1045,7 +1046,7 @@ class P21GoogleAuthAndCloudBackupTest {
                 passwordChars = "CorrectPass!2026".toCharArray(),
                 includeVoiceAudio = false
             )
-            assertThat(uploaded).isInstanceOf(CloudBackupOutcome.Success::class.java)
+            assertThat(uploaded).isInstanceOf(CloudBackupOutcome.Uploaded::class.java)
 
             // Simulate fresh device install
             BackupManager.clearAllUserData(db, prefs, context, preserveCloudAccount = false)
@@ -1104,7 +1105,7 @@ class P21GoogleAuthAndCloudBackupTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
             val alice = GoogleAccountProfile("sub_conflict", "conflict@example.com", "Alice", "Alice", "")
-            db.habitDao().insert(HabitEntity(name = "Cloud Only Habit"))
+            db.habitDao().insert(HabitEntity(name = "Cloud Only Habit", startDateIso = "2026-12-11"))
             prefs.update {
                 it.copy(
                     onboardingCompleted = true,
@@ -1128,7 +1129,7 @@ class P21GoogleAuthAndCloudBackupTest {
 
             // Now simulate a local user who already had different local data before signing in
             BackupManager.clearAllUserData(db, prefs, context, preserveCloudAccount = false)
-            db.habitDao().insert(HabitEntity(name = "Local Pre-Auth Habit"))
+            db.habitDao().insert(HabitEntity(name = "Local Pre-Auth Habit", startDateIso = "2026-12-11"))
 
             val fakeAuth = FakeGoogleAuthClient(outcome = GoogleSignInOutcome.Success(alice))
             val fakeDrive = FakeDriveAuthorizationClient(DriveAuthOutcome.Authorized("tok-c2"))
@@ -1149,7 +1150,7 @@ class P21GoogleAuthAndCloudBackupTest {
             val modal = controller.uiState.value.activeModal
             assertThat(modal).isInstanceOf(CloudAccountFlowModal.ConflictPrompt::class.java)
             assertThat((modal as CloudAccountFlowModal.ConflictPrompt).conflictKind)
-                .isEqualTo(AccountLinkConflictKind.CHOOSE_CLOUD_OR_LOCAL)
+                .isEqualTo(AccountLinkConflictKind.RESOLVE_LOCAL_VS_CLOUD_CONFLICT)
             // Local data must remain intact while waiting for explicit user choice
             assertThat(db.habitDao().getAllHabits().map { it.name }).containsExactly("Local Pre-Auth Habit")
 
@@ -1176,7 +1177,7 @@ class P21GoogleAuthAndCloudBackupTest {
             listOf(TrackerLogEntity(trackerId = trackerId, dateIso = "2026-12-10", value = 9.0))
         )
         val habitId = db.habitDao().insert(
-            HabitEntity(name = "Deep Work", linkedGoalId = goalId, linkedTrackerId = trackerId)
+            HabitEntity(name = "Deep Work", startDateIso = "2026-12-11", linkedGoalId = goalId, linkedTrackerId = trackerId)
         )
         val routineId = db.routineDao().insertRoutine(RoutineEntity(name = "Morning Flow"))
         db.routineDao().insertCrossRefs(listOf(RoutineHabitCrossRef(routineId = routineId, habitId = habitId)))
@@ -1250,7 +1251,7 @@ class P21GoogleAuthAndCloudBackupTest {
                 dateIso = "2026-12-11",
                 title = "Diary Page",
                 content = "Full cloud backup test",
-                style = JournalStyle.NOTEBOOK
+                style = JournalStyle.FREE_WRITING
             )
         )
         val coverRel = DiaryMediaStorage.createNewRelativePath("cov", "jpg")
@@ -1298,11 +1299,12 @@ class P21GoogleAuthAndCloudBackupTest {
         db.diaryDao().insertAllTemplates(
             listOf(DiaryTemplateEntity(id = "tpl_custom_1", name = "Evening Reset", bodyTemplate = "What went well?"))
         )
+        val sampleQuoteIds = DailyQuoteCatalog.ALL_QUOTES.take(2).map { it.id }.toSet()
         prefs.update {
             it.copy(
                 onboardingCompleted = true,
-                favoriteQuoteIds = setOf("q_stoic_1", "q_focus_2"),
-                rankUnlockRecords = mapOf("rank_1_initiate" to 123456L),
+                favoriteQuoteIds = sampleQuoteIds,
+                rankUnlockRecords = mapOf("rank_1_initiate" to "2026-12-11"),
                 streakFreezeTokens = 2,
                 notificationsEnabled = true
             )
@@ -1335,7 +1337,7 @@ class P21GoogleAuthAndCloudBackupTest {
         assertThat(db.diaryDao().getAllTemplates().map { it.id }).contains("tpl_custom_1")
 
         val restoredSettings = prefs.getSnapshot()
-        assertThat(restoredSettings.favoriteQuoteIds).containsAtLeast("q_stoic_1", "q_focus_2")
+        assertThat(restoredSettings.favoriteQuoteIds).containsExactlyElementsIn(sampleQuoteIds)
         assertThat(restoredSettings.rankUnlockRecords).containsKey("rank_1_initiate")
         assertThat(restoredSettings.streakFreezeTokens).isEqualTo(2)
         assertThat(restoredSettings.notificationsEnabled).isTrue()
