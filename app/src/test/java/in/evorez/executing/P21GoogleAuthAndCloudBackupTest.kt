@@ -1010,7 +1010,7 @@ class P21GoogleAuthAndCloudBackupTest {
             assertThat(fakeDrive.invalidatedKeys).contains("sub_alice")
             assertThat(snap.cloudAccountV1.driveAuthorized).isFalse()
             assertThat(snap.cloudAccountV1.lastCloudStatus).isEqualTo(CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name)
-            assertThat(controller.uiState.value.errorMessage).contains("different Google account")
+            assertThat(controller.uiState.value.errorMessage).contains("instead of alice@example.com")
             assertThat(db.habitDao().getAllHabits()).hasSize(1)
         } finally {
             scope.cancel()
