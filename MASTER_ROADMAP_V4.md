@@ -3,8 +3,8 @@
 
 **Product:** EXECUTING | **Company:** EVOREZ LABS | **Package:** `in.evorez.executing`  
 **Platform:** Native Android (Kotlin + Jetpack Compose, Room v9, Min SDK 26, Target SDK 35)  
-**Branch:** `arena/bce92a81-executing` | **Current Code HEAD:** `620bebe` (P1-B10.2C implementation)  
-**Last Verified CI Baseline:** `8fd60e2` / `7bc458b` (Run `51152172500`: Debug `497/497`, Release `497/497`, Lint `0` errors / `145` warnings)  
+**Branch:** `arena/bce92a81-executing` | **Current Code HEAD:** `c899612` (P1-B10.2C implementation + test alignment)  
+**Latest Verified CI Baseline:** `c899612` (Run `51167496276`: Debug `494/494`, Release `494/494`, Lint `0` errors / `145` warnings; Security Suites `Phase8` 12/12, `Phase9` 8/8, `Phase10` 7/7, `Phase11` 10/10; prior P1-B10.2B Diary baseline `8fd60e2`/`7bc458b` Run `51152172500`: `497/497`, `0` Lint errors / `145` warnings)  
 **Protected Config:** `applicationId = in.evorez.executing` | `versionName = 1.0.0.3` | `versionCode = 19` | `minSdk = 26` | Max Universal APK: `50,000,000 bytes` (QA APK baseline: `7,156,602 bytes`)
 
 > **Companion Audit Documents:**  
@@ -58,7 +58,7 @@
 ### 02 — Planner and Calendar
 - [x] Weekly calendar, Monthly calendar, Daily timeline, Time blocks (`CalendarScreen.kt`)
 - [x] Conflict detection, Rescheduling, Deadline management, Goal integration, Today shortcut (`OverlapDetector.kt`, `GoalsScreen.kt`)
-- [?] Class timetable & Calendar notifications — Rebuilt as manual-only in `620bebe` (see `P1-B10.2C`); requires physical device verification (`TimetableImportScreen.kt`, `CalendarScreen.kt`, `ReminderScheduler.kt`)
+- [?] Class timetable & Calendar notifications — Rebuilt as manual-only in `97a8ccc` / `c899612` (see `P1-B10.2C`); unit-tested & requires physical device verification (`TimetableImportScreen.kt`, `CalendarScreen.kt`, `ReminderScheduler.kt`)
 
 ### 03 — Goals
 - [x] Goal creation, Milestones, Numeric targets, Progress visualization, Linked habits, Linked tasks, Goal deadlines, Focus integration (`GoalsScreen.kt`, `ExecutingRepository.kt`)
@@ -84,7 +84,7 @@
 
 ---
 
-## Phase P1-B10.2C — Current Corrections (Implemented in `620bebe`, `[?]` Pending Device QA)
+## Phase P1-B10.2C — Current Corrections (Implemented & CI-Unit-Verified in `c899612`, `[?]` Pending Device QA)
 
 ### Manual Timetable (Owner-Mandated Simplification)
 - [-] Camera option, Gallery option, Scanner UI, and Legacy OCR fallback removed (`TimetableImageProcessor.kt`, `TimetableOcrBridge.kt`, `platform/timetable/`, `timetable_tmp` deleted)
@@ -281,7 +281,7 @@
     3. `KI-004` (`P0`): Website-level domain blocking missing.
     4. `KI-003` (`P0`): `qaRelease`/`release` fresh installs blocked at `AUTH_GATE` due to empty `executing_google_web_client_id`.
 14. **Recommended Development Execution Order:**
-    1. Owner verification of P1-B10.2C QA APK (`620bebe` manual timetable, system bars, minimal Premium).
+    1. Owner verification of P1-B10.2C QA APK (`c899612` manual timetable, system bars, minimal Premium).
     2. **Phase P1-B10.2D (Focus System 2.0)** — Fix ambient audio (12 real sounds), fix IG Reels / YT Shorts selective blocking, implement consent-based browser website blocking.
     3. **Phase P2.1C (Owner OAuth Setup + Verification)** — Supply Web Client ID + SHA-1s, test live Google Sign-In & Drive restore on QA APK.
     4. **Phase P1-B10.3 -> P1-B10.4 -> P1-B10.5** — Fitness & Workout, Virtual Pets, Unified Profile & Cosmetics.
@@ -292,4 +292,4 @@
 15. **Mandatory Launch Checklist:** Listed in `RELEASE_READINESS.md` §4 (Focus 2.0 fixes, OAuth config, Play Billing + server entitlements, Play Integrity, B11 UI freeze, P1-C device QA, P4 Play Console/legal/IP).
 16. **Recommended Pre-Launch Checklist:** Listed in `RELEASE_READINESS.md` §4 (Workout module, Virtual Pets, Unified Profile/Cosmetics, optional AdMob, `evorez.in` & store assets).
 17. **Optional Post-Launch Checklist:** Listed in `RELEASE_READINESS.md` §4 (Leaderboards backend, Diary audio trim/transcription extras, animated Flex Cards, ASO/growth).
-18. **Exact Next Recommended Phase:** **Phase P1-B10.2D — Focus System 2.0** (immediately after owner smoke-tests the `620bebe` QA APK for P1-B10.2C).
+18. **Exact Next Recommended Phase:** **Phase P1-B10.2D — Focus System 2.0** (immediately after owner smoke-tests the `c899612` QA APK for P1-B10.2C).

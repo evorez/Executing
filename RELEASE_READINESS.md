@@ -5,7 +5,7 @@
 **Baseline QA APK Size:** `7,156,602 bytes` (~6.83 MiB, 85.7% headroom below 50 MB ceiling)
 
 > **Executive Verdict: NOT READY FOR PRODUCTION LAUNCH.**  
-> Core offline productivity (Habits, Tasks, Planner, Trackers, Insights, Diary, Library, Quotes, Programs, Ranks, Local Security) is substantially built and unit-tested (`497/497` on `8fd60e2`; P1-B10.2C CI running on `620bebe`). However, **production launch is blocked** by P0 functional defects in Focus System 2.0 (ambient sounds & selective Reels/Shorts/website blocking), unconfigured Google Cloud OAuth (`P2.1C`), missing Google Play Billing (`P3`) & server entitlement validation (`P2.3`), uncompleted physical-device QA (`P1-C`), and Play Store legal/policy readiness (`P4`).
+> Core offline productivity (Habits, Tasks, Planner, Trackers, Insights, Diary, Library, Quotes, Programs, Ranks, Local Security) is substantially built and unit-tested (`494/494` Debug & Release on `c899612`, Run `51167496276`, `0` lint errors / `145` warnings; prior P1-B10.2B `8fd60e2` `497/497`). However, **production launch is blocked** by P0 functional defects in Focus System 2.0 (ambient sounds & selective Reels/Shorts/website blocking), unconfigured Google Cloud OAuth (`P2.1C`), missing Google Play Billing (`P3`) & server entitlement validation (`P2.3`), uncompleted physical-device QA (`P1-C`), and Play Store legal/policy readiness (`P4`).
 
 ---
 
@@ -13,8 +13,8 @@
 
 | Gate | Phase | Current State | Blocker Details |
 |---|---|---|---|
-| **Build & Unit CI** | Phase 0 / P1 | `~` Pending `620bebe` CI | Prior `8fd60e2` green (`497/497` Debug & Release, `0` lint errors, `145` warnings). `620bebe` CI verification queued/running. |
-| **Manual Timetable / Insets / Premium** | P1-B10.2C | `[?]` Unverified on device | Implemented in `620bebe`; requires owner physical-phone check via QA APK. |
+| **Build & Unit CI** | Phase 0 / P1 | `[x]` Verified (`c899612`) | Run `51167496276` green (`494/494` Debug & Release, `0` lint errors, `145` warnings; Security Suites `Phase8` 12/12, `Phase9` 8/8, `Phase10` 7/7, `Phase11` 10/10). Official Unsigned Release APK (`51173036646`) built on `c899612`. |
+| **Manual Timetable / Insets / Premium** | P1-B10.2C | `[?]` Unverified on device | Implemented & CI-verified in `c899612`; requires owner physical-phone check via QA APK. |
 | **Focus Ambient & Selective Blocking** | P1-B10.2D | `[!]` **BLOCKER (P0)** | Ambient sounds broken (`AudioTrack` static loop); IG Reels & YT Shorts selective guard fails; website domain blocking missing. |
 | **Google Sign-In & Drive Recovery** | P2.1C | `[B]` **BLOCKER (P0)** | `executing_google_web_client_id` is `""`; `qaRelease`/`release` fresh installs cannot pass `AUTH_GATE`. |
 | **Security & Anti-Cheat** | P2.2 | `[~]` Local ready / Server pending | Local AES-GCM, Keystore, App Lock, clock-skew guard ready; server time & Play Integrity pending. |

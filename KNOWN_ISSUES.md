@@ -1,7 +1,7 @@
 # EXECUTING — KNOWN ISSUES, DEFECTS & RISK REGISTER (V4)
 
 **Product:** EXECUTING | **Company:** EVOREZ LABS | **Package:** `in.evorez.executing`  
-**Audited HEAD:** `620bebe` | **Last Verified CI:** `8fd60e2` / `7bc458b` (Run `51152172500`; `620bebe` CI pending)
+**Audited HEAD:** `c899612` | **Latest Verified CI:** `c899612` (Run `51167496276`: Debug `494/494`, Release `494/494`, Lint `0` errors / `145` warnings; prior `8fd60e2` Run `51152172500`: `497/497`)
 
 ---
 
@@ -40,9 +40,9 @@
 
 | ID | Area | Status | What Changed / Why Unverified | Verification Needed |
 |---|---|---|---|---|
-| KI-005 | Manual Timetable (`620bebe`) | `[?]` | Deleted camera/gallery/crop/OCR (`TimetableImageProcessor`, `TimetableOcrBridge`); added manual slot editor (`CLASS`/`BREAK`/`LUNCH`), colors, copy-day, batch editing. | Physical QA: create/edit/duplicate weekly schedules, verify Calendar colors & class reminders. |
-| KI-006 | System Bars & Edge-to-Edge (`620bebe`) | `[?]` | Added `ConfigureEdgeToEdgeDialogWindow` for `FullScreenEditionPreview` & `ExecutingTimePickerDialog`; bypassed `EditionFloatingPillShell` `WindowInsetsCompat.CONSUMED` in Diary/Library/Cloud `Scaffold`/`TopAppBar`s via `rememberSafeAreaInsets()`; added distraction-free safe top padding; configured display cutout modes. | Physical QA on notched/punch-hole phones, gesture nav, 3-button nav, landscape, keyboard open, all 6 editions. |
-| KI-007 | Premium Minimal Restoration (`620bebe`) | `[?]` | Replaced bloated hero/banners with compact E-check heading, immediate ₹99/₹249/₹799/₹1,499 cards, minimal gold, collapsible benefits/comparison/previews/FAQ, and safe bottom CTA. | Physical QA on small (360dp) & tall screens to verify above-the-fold pricing and bottom bar spacing. |
+| KI-005 | Manual Timetable (`c899612`) | `[?]` | Deleted camera/gallery/crop/OCR (`TimetableImageProcessor`, `TimetableOcrBridge`); added manual slot editor (`CLASS`/`BREAK`/`LUNCH`), colors, copy-day, batch editing. | Physical QA: create/edit/duplicate weekly schedules, verify Calendar colors & class reminders. |
+| KI-006 | System Bars & Edge-to-Edge (`c899612`) | `[?]` | Added `ConfigureEdgeToEdgeDialogWindow` for `FullScreenEditionPreview` & `ExecutingTimePickerDialog`; bypassed `EditionFloatingPillShell` `WindowInsetsCompat.CONSUMED` in Diary/Library/Cloud `Scaffold`/`TopAppBar`s via `rememberSafeAreaInsets()`; added distraction-free safe top padding; configured display cutout modes. | Physical QA on notched/punch-hole phones, gesture nav, 3-button nav, landscape, keyboard open, all 6 editions. |
+| KI-007 | Premium Minimal Restoration (`c899612`) | `[?]` | Replaced bloated hero/banners with compact E-check heading, immediate ₹99/₹249/₹799/₹1,499 cards, minimal gold, collapsible benefits/comparison/previews/FAQ, and safe bottom CTA. | Physical QA on small (360dp) & tall screens to verify above-the-fold pricing and bottom bar spacing. |
 | KI-008 | Digital Diary Media & Export (`8fd60e2`) | `[?]` | P1-B10.2B hardened PDF/PNG/TXT/MD export, FileProvider, URI read checks, and attachment encryption in unit tests. | Physical QA: voice recording (`RECORD_AUDIO`), stylus sketching, large photo/voice backups, RAM usage under heavy media. |
 | KI-009 | Guided Routine Ambient & Reboot | `[?]` | Shares audio reliability concerns with KI-001; reboot recovery (`RECEIVE_BOOT_COMPLETED`) & exact alarms (`ReminderScheduler`) untested across OEM battery killers. | Physical QA on MIUI/OneUI/ColorOS/Pixel across reboot & Doze. |
 
