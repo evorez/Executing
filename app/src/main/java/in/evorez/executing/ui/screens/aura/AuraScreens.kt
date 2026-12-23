@@ -2446,7 +2446,7 @@ private fun AuraPlannerTab(
                                             if (isSkipped && canCompleteSelectedDate && phase4Actions != null) {
                                                 Surface(
                                                     shape = RoundedCornerShape(999.dp),
-                                                    color = palette.mintSoft,
+                                                    color = palette.mintInk.copy(alpha = 0.14f),
                                                     modifier = Modifier.clickable { phase4Actions.unskipTask(task) }
                                                 ) {
                                                     Text(

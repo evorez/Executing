@@ -964,7 +964,7 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
 private fun LazyListScope.tasksScreenDayItems(
     props: TasksScreenProps,
     colors: `in`.evorez.executing.ui.theme.ExecutingColors,
-    haptics: `in`.evorez.executing.platform.haptics.ExecutingHaptics,
+    haptics: `in`.evorez.executing.platform.haptics.ExecutingHapticsController,
     reducedMotion: Boolean,
     today: LocalDate,
     selectedDate: LocalDate,
@@ -1687,7 +1687,7 @@ private fun LazyListScope.tasksScreenDayItems(
 private fun TasksScreenModals(
     props: TasksScreenProps,
     colors: `in`.evorez.executing.ui.theme.ExecutingColors,
-    haptics: `in`.evorez.executing.platform.haptics.ExecutingHaptics,
+    haptics: `in`.evorez.executing.platform.haptics.ExecutingHapticsController,
     today: LocalDate,
     selectedDate: LocalDate,
     selectedIso: String,
@@ -1695,7 +1695,7 @@ private fun TasksScreenModals(
     dayTasks: List<HabitEntity>,
     timedTasks: List<HabitEntity>,
     pastIncompleteOnceTasks: List<HabitEntity>,
-    tasksWidgetLayout: `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayout,
+    tasksWidgetLayout: List<`in`.evorez.executing.ui.components.widgets.UniversalWidgetInstance>,
     tasksBoardData: UniversalWidgetBoardData,
     showTaskSheet: Boolean,
     editingTask: HabitEntity?,
