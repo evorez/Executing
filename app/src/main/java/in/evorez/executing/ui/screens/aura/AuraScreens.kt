@@ -1594,7 +1594,8 @@ private fun AuraHabitMatrixCard(
         liteMode = appSettings.liteMode,
         reduceMotion = reduceMotion,
         onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, selectedIso) },
-        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, selectedIso) }
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, selectedIso) },
+        onSwipeUnskip = { phase4Actions?.unskipHabit?.invoke(habit, selectedIso) }
     ) {
         AuraCard(cornerRadius = 20.dp) {
             Row(
@@ -1661,7 +1662,23 @@ private fun AuraHabitMatrixCard(
                     val selIso = selectedDate.toString()
                     val selLog = logsByDateAndHabit[selIso]?.get(habit.id)
                     val selDone = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) == HabitDayState.COMPLETED
-                    if (!selDone && p4 != null &&
+                    if (isSelectedSkipped && canCompleteSelected && p4 != null) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = palette.accent.copy(alpha = 0.14f),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .clickable { p4.unskipHabit(habit, selIso) }
+                        ) {
+                            Text(
+                                text = "Restore",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = palette.accent,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    } else if (!selDone && p4 != null &&
                         HabitScheduleEngine.isCompletionAllowedForDate(selectedDate, today) &&
                         (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
                     ) {
