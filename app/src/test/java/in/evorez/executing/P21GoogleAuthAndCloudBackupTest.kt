@@ -1367,6 +1367,21 @@ class P21GoogleAuthAndCloudBackupTest {
         assertThat((cooldown as GoogleSignInOutcome.Failed).diagnosticCode)
             .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.GMS_RATE_LIMITED_OR_COOLDOWN)
 
+        val blocked28436 = `in`.evorez.executing.data.cloud.GoogleCredentialErrorClassifier.classifyCancellation(
+            rawType = "android.credentials.GetCredentialException.TYPE_USER_CANCELED",
+            rawMessage = "[28436] Caller has been temporarily blocked due to too many canceled sign-in prompts."
+        )
+        assertThat(blocked28436).isInstanceOf(GoogleSignInOutcome.Failed::class.java)
+        assertThat((blocked28436 as GoogleSignInOutcome.Failed).diagnosticCode)
+            .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.GMS_RATE_LIMITED_OR_COOLDOWN)
+
+        val sanitized = `in`.evorez.executing.data.cloud.GoogleCredentialErrorClassifier.sanitizeNonPiiDetail(
+            "[28444] Developer console is not set up correctly for user@example.com token eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxMjMifQ.sig"
+        )
+        assertThat(sanitized).contains("[28444]")
+        assertThat(sanitized).doesNotContain("user@example.com")
+        assertThat(sanitized).doesNotContain("eyJhbGciOiJSUzI1NiJ9")
+
         val network = `in`.evorez.executing.data.cloud.GoogleCredentialErrorClassifier.classifyCancellation(
             rawType = "TYPE_USER_CANCELED",
             rawMessage = "7: Network timeout"

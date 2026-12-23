@@ -112,14 +112,43 @@ object GoogleIdJwtDecoder {
  * failures without leaking PII. Pure helper for direct unit testing.
  */
 internal object GoogleCredentialErrorClassifier {
+    private val emailRegex = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
+    private val jwtRegex = Regex("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)?")
+
+    fun sanitizeNonPiiDetail(rawMessage: String?, maxLength: Int = 160): String {
+        val cleaned = rawMessage.orEmpty()
+            .replace(emailRegex, "<redacted>")
+            .replace(jwtRegex, "<token>")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (cleaned.isEmpty()) return ""
+        return if (cleaned.length <= maxLength) cleaned else cleaned.take(maxLength - 3) + "..."
+    }
+
     fun classifyCancellation(rawType: String?, rawMessage: String?): GoogleSignInOutcome {
         val msg = rawMessage.orEmpty().trim()
         val lower = "${rawType.orEmpty()} $msg".lowercase()
+
+        val isBlockedCooldown = lower.contains("cooldown") ||
+            lower.contains("too many") ||
+            lower.contains("temporarily blocked") ||
+            lower.contains("backoff") ||
+            lower.contains("28432") ||
+            (lower.contains("28436") && (lower.contains("blocked") || lower.contains("cancel")))
+
+        if (isBlockedCooldown) {
+            return GoogleSignInOutcome.Failed(
+                message = "Google Sign-In prompt was temporarily rate-limited by Play Services. Please wait a moment and tap Sign in with Google again.",
+                isRetryable = true,
+                diagnosticCode = AuthDiagnosticCode.GMS_RATE_LIMITED_OR_COOLDOWN
+            )
+        }
 
         val isTechnicalFailure = lower.contains("28444") ||
             lower.contains("28436") ||
             lower.contains("10:") ||
             lower.contains("developer_error") ||
+            lower.contains("developer console") ||
             lower.contains("sha") ||
             lower.contains("signature") ||
             lower.contains("mismatch") ||
@@ -146,14 +175,6 @@ internal object GoogleCredentialErrorClassifier {
                 message = "Network connection required to complete Google Sign-In.",
                 isRetryable = true,
                 diagnosticCode = AuthDiagnosticCode.NETWORK_ERROR
-            )
-        }
-
-        if (lower.contains("cooldown") || lower.contains("too many") || lower.contains("backoff") || lower.contains("28432")) {
-            return GoogleSignInOutcome.Failed(
-                message = "Google Sign-In prompt was temporarily rate-limited by Play Services. Please tap Sign in with Google again.",
-                isRetryable = true,
-                diagnosticCode = AuthDiagnosticCode.GMS_RATE_LIMITED_OR_COOLDOWN
             )
         }
 
@@ -361,7 +382,13 @@ class AndroidGoogleAuthClient(
                 is GoogleSignInOutcome.ProviderUnavailable -> classified.diagnosticCode ?: AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED
                 else -> AuthDiagnosticCode.USER_CANCELLED
             }
-            recordDiagnostic(code, "GetCredentialCancellationException (${e.type})", psStatus)
+            val safeMsg = GoogleCredentialErrorClassifier.sanitizeNonPiiDetail(e.message)
+            val detail = if (safeMsg.isNotEmpty()) {
+                "GetCredentialCancellationException (${e.type}): $safeMsg"
+            } else {
+                "GetCredentialCancellationException (${e.type})"
+            }
+            recordDiagnostic(code, detail, psStatus)
             classified
         } catch (_: NoCredentialException) {
             recordDiagnostic(AuthDiagnosticCode.NO_ACCOUNTS_AVAILABLE, "NoCredentialException", psStatus)
@@ -370,7 +397,13 @@ class AndroidGoogleAuthClient(
                 diagnosticCode = AuthDiagnosticCode.NO_ACCOUNTS_AVAILABLE
             )
         } catch (e: GetCredentialProviderConfigurationException) {
-            recordDiagnostic(AuthDiagnosticCode.PROVIDER_UNAVAILABLE, "ProviderConfigException (${e.type})", psStatus)
+            val safeMsg = GoogleCredentialErrorClassifier.sanitizeNonPiiDetail(e.message)
+            val detail = if (safeMsg.isNotEmpty()) {
+                "ProviderConfigException (${e.type}): $safeMsg"
+            } else {
+                "ProviderConfigException (${e.type})"
+            }
+            recordDiagnostic(AuthDiagnosticCode.PROVIDER_UNAVAILABLE, detail, psStatus)
             GoogleSignInOutcome.ProviderUnavailable(
                 "Google Credential Manager provider is unavailable on this device. Check Google Play Services.",
                 diagnosticCode = AuthDiagnosticCode.PROVIDER_UNAVAILABLE
@@ -398,7 +431,13 @@ class AndroidGoogleAuthClient(
         } catch (e: GetCredentialCustomException) {
             val classified = GoogleCredentialErrorClassifier.classifyGenericCredentialException(e.type, e.message)
             val code = (classified as? GoogleSignInOutcome.Failed)?.diagnosticCode ?: AuthDiagnosticCode.UNKNOWN_ERROR
-            recordDiagnostic(code, "CustomException (${e.type})", psStatus)
+            val safeMsg = GoogleCredentialErrorClassifier.sanitizeNonPiiDetail(e.message)
+            val detail = if (safeMsg.isNotEmpty()) {
+                "CustomException (${e.type}): $safeMsg"
+            } else {
+                "CustomException (${e.type})"
+            }
+            recordDiagnostic(code, detail, psStatus)
             classified
         } catch (e: GetCredentialException) {
             val classified = GoogleCredentialErrorClassifier.classifyGenericCredentialException(e.type, e.message)
@@ -407,7 +446,13 @@ class AndroidGoogleAuthClient(
                 is GoogleSignInOutcome.ProviderUnavailable -> classified.diagnosticCode ?: AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED
                 else -> AuthDiagnosticCode.UNKNOWN_ERROR
             }
-            recordDiagnostic(code, "GetCredentialException (${e.type})", psStatus)
+            val safeMsg = GoogleCredentialErrorClassifier.sanitizeNonPiiDetail(e.message)
+            val detail = if (safeMsg.isNotEmpty()) {
+                "GetCredentialException (${e.type}): $safeMsg"
+            } else {
+                "GetCredentialException (${e.type})"
+            }
+            recordDiagnostic(code, detail, psStatus)
             classified
         } catch (_: TransactionTooLargeException) {
             // Known Android 14+ Credential Manager bug on GetGoogleIdOption with many accounts -> retry via chooser if needed
