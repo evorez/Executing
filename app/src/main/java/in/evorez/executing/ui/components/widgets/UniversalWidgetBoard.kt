@@ -946,7 +946,7 @@ private fun UniversalWidgetBoardGridCard(
     canCustomizeWidgets: Boolean,
     isBeingDragged: Boolean,
     anyDragging: Boolean,
-    session: UniversalWidgetSessionState?,
+    session: UniversalWidgetEditSession?,
     latestLayoutProvider: () -> List<UniversalWidgetInstance>,
     boardOriginProvider: () -> Offset,
     slotBounds: MutableMap<String, Rect>,
@@ -1300,7 +1300,7 @@ private fun UniversalWidgetCardContextMenu(
     hostEdition: AppEdition,
     placement: UniversalWidgetPlacement,
     cardTokens: WidgetSurfaceTokens,
-    session: UniversalWidgetSessionState?,
+    session: UniversalWidgetEditSession?,
     latestLayoutProvider: () -> List<UniversalWidgetInstance>,
     onCommitEditChange: (List<UniversalWidgetInstance>) -> Unit,
     onOpenReplaceHere: (String) -> Unit
