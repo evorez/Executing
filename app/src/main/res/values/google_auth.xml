@@ -2,9 +2,8 @@
 <resources>
     <!--
         Google Cloud OAuth 2.0 Web Client ID for Android Credential Manager Sign in with Google.
-        Leave blank in unconfigured source builds; see GOOGLE_AUTH_SETUP.md for step-by-step setup.
-        Example format: 123456789012-abcdefghijklmnopqrstuvwxyz123456.apps.googleusercontent.com
-        NEVER commit real OAuth client secrets here (only the public Web Client ID is used).
+        Public OAuth identifier only — NEVER place OAuth client secrets or private keys here.
+        Android OAuth Client (in.evorez.executing + release SHA-1) is registered in Google Cloud Console.
     -->
-    <string name="executing_google_web_client_id" translatable="false"></string>
+    <string name="executing_google_web_client_id" translatable="false">584920958681-74m4o49vpe1n718cgs6vhjnt1qpjoluv.apps.googleusercontent.com</string>
 </resources>

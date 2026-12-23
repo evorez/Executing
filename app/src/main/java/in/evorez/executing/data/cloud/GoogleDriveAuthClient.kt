@@ -114,8 +114,14 @@ class AndroidDriveAuthorizationClient : DriveAuthorizationClient {
                 CommonStatusCodes.CANCELED -> DriveAuthOutcome.Cancelled
                 CommonStatusCodes.NETWORK_ERROR ->
                     DriveAuthOutcome.Failed("Network unavailable while verifying Google Drive access.", isRetryable = true)
+                CommonStatusCodes.TIMEOUT ->
+                    DriveAuthOutcome.Failed("Google Drive request timed out. Please check your connection and try again.", isRetryable = true)
                 CommonStatusCodes.SIGN_IN_REQUIRED ->
                     DriveAuthOutcome.Failed("Please sign in with Google again to reconnect Drive.", isRetryable = true)
+                CommonStatusCodes.SERVICE_VERSION_UPDATE_REQUIRED,
+                CommonStatusCodes.SERVICE_DISABLED,
+                CommonStatusCodes.API_NOT_CONNECTED ->
+                    DriveAuthOutcome.Failed("Please install or update Google Play Services to connect Google Drive.", isRetryable = true)
                 else ->
                     DriveAuthOutcome.Failed("Unable to authorize Google Drive app storage.", isRetryable = true)
             }

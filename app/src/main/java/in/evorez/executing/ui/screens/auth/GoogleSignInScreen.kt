@@ -235,6 +235,27 @@ fun GoogleSignInScreen(
                     ) {
                         Text("Continue Locally Without Drive")
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(
+                            enabled = !uiState.isBusy,
+                            onClick = {
+                                AppLockManager.suppressNextRelockForSystemActivity()
+                                controller.signInWithGoogle(activityContext, forceAccountChooser = true)
+                            }
+                        ) {
+                            Text("Switch Account", color = colors.textSecondary)
+                        }
+                        TextButton(
+                            enabled = !uiState.isBusy,
+                            onClick = { controller.signOut() }
+                        ) {
+                            Text("Sign Out", color = colors.textSecondary)
+                        }
+                    }
                 } else {
                     OfficialGoogleSignInButton(
                         enabled = !uiState.isBusy && uiState.isOAuthConfigured,

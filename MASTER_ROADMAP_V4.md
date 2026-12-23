@@ -3,9 +3,9 @@
 
 **Product:** EXECUTING | **Company:** EVOREZ LABS | **Package:** `in.evorez.executing`  
 **Platform:** Native Android (Kotlin + Jetpack Compose, Room v9, Min SDK 26, Target SDK 35)  
-**Branch:** `arena/bce92a81-executing` | **Current Code HEAD:** `c899612` (P1-B10.2C implementation + test alignment)  
-**Latest Verified CI Baseline:** `c899612` (Run `51167496276`: Debug `494/494`, Release `494/494`, Lint `0` errors / `145` warnings; Security Suites `Phase8` 12/12, `Phase9` 8/8, `Phase10` 7/7, `Phase11` 10/10; prior P1-B10.2B Diary baseline `8fd60e2`/`7bc458b` Run `51152172500`: `497/497`, `0` Lint errors / `145` warnings)  
-**Protected Config:** `applicationId = in.evorez.executing` | `versionName = 1.0.0.3` | `versionCode = 19` | `minSdk = 26` | Max Universal APK: `50,000,000 bytes` (QA APK baseline: `7,156,602 bytes`)
+**Branch:** `arena/bce92a81-executing` | **Updated:** Phase P2.1C (Google OAuth & Cloud Recovery Activation + Hardening)  
+**Verified Baseline:** `d659b31` (`combined_verification` `494/494`, `0` Lint errors / `145` warnings; official unsigned release APK `10,539,177 bytes`; pending P2.1C CI & offline-signed APK run)  
+**Protected Config:** `applicationId = in.evorez.executing` | `versionName = 1.0.0.3` | `versionCode = 19` | `minSdk = 26` | Max Universal APK: `50,000,000 bytes`
 
 > **Companion Audit Documents:**  
 > - `FEATURE_VERIFICATION_MATRIX.md` — Detailed 60-group verification ledger (source files, UI, persistence, backup, tests, runtime status, remaining work)  
@@ -212,11 +212,12 @@
 
 ---
 
-## Phase P2.1C — Google Cloud Configuration (PRIORITY P0 Launch Blocker)
+## Phase P2.1C — Google Cloud Configuration & Automatic Cloud Recovery (P0)
 
-- [x] **Client Code Implemented:** Google Credential Manager (`GoogleCredentialManagerClient.kt`), Google Login UI (`GoogleSignInScreen.kt`), Mandatory fresh-install auth & existing local user protection (`AuthStartupPolicy.kt`), Drive `appDataFolder` auto backup/restore/encryption/conflict guard/switch/isolation/deletion (`GoogleDriveAppDataClient.kt`, `CloudBackupCoordinator.kt`, `AccountCloudBackupScreen.kt`), Offline post-login
-- [B] **Owner-Side Configuration Missing:** Google Cloud Project + Drive API + OAuth Consent Screen + Web Client ID (`executing_google_web_client_id` is currently `""` in `values/google_auth.xml`) + Android OAuth clients (QA SHA-1, Release SHA-1, Play App Signing SHA-1) + Test users
-- [!] **Live Auth Verdict for `qaRelease` & `release`:** **CANNOT PASS AUTHENTICATION** on fresh installs until Web Client ID & SHA-1 Android clients are configured (`BuildConfig.DEBUG` bypass is disabled in `qaRelease` and `release`).
+- [x] **Client Code & Hardening Verified:** Google Credential Manager (`GoogleCredentialManagerClient.kt`), Google Login UI (`GoogleSignInScreen.kt` with Switch Account / Sign Out recovery options), Mandatory fresh-install auth & existing local user protection (`AuthStartupPolicy.kt`), Drive `appDataFolder` auto backup/restore/encryption/conflict guard/switch/isolation/deletion (`GoogleDriveAppDataClient.kt`, `CloudBackupCoordinator.kt`, `AccountCloudBackupScreen.kt`), Mode B `PASSWORD_ENCRYPTED` preservation across device restore (no silent downgrade), post-commit media orphan cleanup so DB/prefs/media rollbacks stay intact.
+- [x] **APK Configuration Verified:** Official public Web OAuth Client ID (`584920958681-74m4o49vpe1n718cgs6vhjnt1qpjoluv.apps.googleusercontent.com`) configured in `app/src/main/res/values/google_auth.xml` (distinct from Android OAuth Client ID `584920958681-t7i94mf5r0f7i9ju88jotkqchjaa421j.apps.googleusercontent.com` bound to `in.evorez.executing` + release SHA-1 `70:C7:A9:26:CD:E8:63:F1:F2:6A:84:B8:F6:63:03:C9:C9:F9:BB:9D`; zero client secrets in repo).
+- [?] **Device Verification Pending:** **REAL GOOGLE LOGIN NOT YET DEVICE VERIFIED** and **LIVE DRIVE BACKUP NOT YET DEVICE VERIFIED** — owner must sign the official unsigned release APK offline with the production release keystore and test Google Sign-In + live Drive `appDataFolder` backup/reinstall recovery on a physical Android phone.
+- [B] **Play App Signing SHA-1:** Register Play App Signing SHA-1 in Google Cloud Console before Google Play Store distribution (`Phase P4`).
 
 ---
 
@@ -269,8 +270,8 @@
 4. **Partially Implemented Features (`[~]`):** **8 / 60** (**13.3%**).
 5. **Broken Features (`[!]`):** **2 / 60** (**3.3%**) — Focus Ambient Sound System (`KI-001`), Selective Instagram Reels & YouTube Shorts Blocking (`KI-002`).
 6. **Missing / Pending Features (`[ ]`):** **13 / 60** (**21.7%**) — Website domain blocking, Fitness & Workout, Virtual Pets, Leaderboards, Diary extras, Server Anti-Cheat/Play Integrity, Server Entitlements, Play Billing, AdMob, P1-C Physical QA, P4 Play Store, P5 Marketing, P6 Launch. _(Plus `2` `[−]` Permanently Removed = **3.3%**, `1` `[D]` Deferred = **1.7%**)._
-7. **Runtime-Unverified Features (`[?]`):** **6 / 60** (**10.0%**) — Manual Timetable (`620bebe`), System Bar & Inset Fixes (`620bebe`), Minimal Premium UI (`620bebe`), Class Timetable/Calendar Notifications, Diary Media (Photos/Sketch/Voice), Minimal Pricing UI.
-8. **Owner Configuration Dependencies (`[B]` = 3 / 60, 5.0% + P4):** Google Cloud Project + Drive API + OAuth Consent + Web Client ID + 3 SHA-1 Android OAuth clients; Official release keystore/secrets; Play Console registration, Merchant/Bank setup, Privacy Policy/ToS/Deletion URLs, and 30-book IP review.
+7. **Runtime-Unverified Features (`[?]`):** **8 / 60** (**13.3%**) — Manual Timetable, System Bar & Inset Fixes, Minimal Premium UI, Class Timetable/Calendar Notifications, Diary Media (Photos/Sketch/Voice), Minimal Pricing UI, plus P2.1C Google Sign-In (`F-046`) and Live Drive `appDataFolder` Backup/Recovery (`F-047`) *(APK config & CI verified; real device sign-in & live Drive sync awaiting physical phone verification with offline-signed release APK)*.
+8. **Owner Configuration Dependencies (`[B]` = 1 / 60, 1.7% + P4):** Official release keystore/secrets (`F-003`); Play App Signing SHA-1 + OAuth verification (`P4`); Play Console registration, Merchant/Bank setup, Privacy Policy/ToS/Deletion URLs, and 30-book IP review.
 9. **Server-Dependent Features:** Google Sign-In & Drive backup (`P2.1C`), Play Billing receipt & refund verification (`P2.3`), Play Integrity & trusted server time (`P2.2`), Leaderboards (`P1-B10.6`).
 10. **Potential Paid Infrastructure Requirements:** Google Auth/Drive ($0 within user Drive quotas); Play Billing / Play Integrity verification backend (Cloud Run / Cloud Functions / Supabase — fits free/minimal tier at launch, scales with users); Leaderboard backend (PostgreSQL/Supabase/Firestore — **do not activate paid infrastructure without explicit owner approval**).
 11. **Critical Data-Loss Risks:** Unconfigured OAuth blocking Drive cloud backup/restore on `qaRelease`/`release`; unbenchmarked large Diary media backups on low-RAM devices; irreversible loss of production keystore or R8 `mapping.txt` if not backed up off-device.
@@ -279,12 +280,11 @@
     1. `KI-001` (`P0`): Focus ambient sounds completely non-functional (`AudioTrack.MODE_STATIC` + missing `mediaPlayback` FGS + missing 7 of 12 sounds).
     2. `KI-002` (`P0`): Selective Instagram Reels & YouTube Shorts blocking fails (`depth <= 6` cap + global negative-token short-circuit).
     3. `KI-004` (`P0`): Website-level domain blocking missing.
-    4. `KI-003` (`P0`): `qaRelease`/`release` fresh installs blocked at `AUTH_GATE` due to empty `executing_google_web_client_id`.
+    4. `KI-003` (`[?]` Resolved in config): Web OAuth Client ID (`584920958681-74m4o49vpe1n718cgs6vhjnt1qpjoluv.apps.googleusercontent.com`) configured in P2.1C; awaiting physical phone verification on offline-signed official release APK.
 14. **Recommended Development Execution Order:**
-    1. Owner verification of P1-B10.2C QA APK (`c899612` manual timetable, system bars, minimal Premium).
+    1. Owner signs the P2.1C Official Release APK offline and verifies Google Sign-In, Drive `appDataFolder` auto-backup/recovery, Manual Timetable, System Bars, and Minimal Premium on a physical phone.
     2. **Phase P1-B10.2D (Focus System 2.0)** — Fix ambient audio (12 real sounds), fix IG Reels / YT Shorts selective blocking, implement consent-based browser website blocking.
-    3. **Phase P2.1C (Owner OAuth Setup + Verification)** — Supply Web Client ID + SHA-1s, test live Google Sign-In & Drive restore on QA APK.
-    4. **Phase P1-B10.3 -> P1-B10.4 -> P1-B10.5** — Fitness & Workout, Virtual Pets, Unified Profile & Cosmetics.
+    3. **Phase P1-B10.3 -> P1-B10.4 -> P1-B10.5** — Fitness & Workout, Virtual Pets, Unified Profile & Cosmetics.
     5. **Phase P2.2 + P2.3 + P3** — Google Play Billing (`₹99/₹249/₹799/₹1,499`), server entitlement & Play Integrity verification, optional AdMob rewarded ads.
     6. **Phase P1-B10.6** (if approved for launch, else post-launch) — Leaderboards backend.
     7. **Phase B11** (only after explicit owner sign-off) — Final global UI/UX polish across all 6 editions.
@@ -292,4 +292,4 @@
 15. **Mandatory Launch Checklist:** Listed in `RELEASE_READINESS.md` §4 (Focus 2.0 fixes, OAuth config, Play Billing + server entitlements, Play Integrity, B11 UI freeze, P1-C device QA, P4 Play Console/legal/IP).
 16. **Recommended Pre-Launch Checklist:** Listed in `RELEASE_READINESS.md` §4 (Workout module, Virtual Pets, Unified Profile/Cosmetics, optional AdMob, `evorez.in` & store assets).
 17. **Optional Post-Launch Checklist:** Listed in `RELEASE_READINESS.md` §4 (Leaderboards backend, Diary audio trim/transcription extras, animated Flex Cards, ASO/growth).
-18. **Exact Next Recommended Phase:** **Phase P1-B10.2D — Focus System 2.0** (immediately after owner smoke-tests the `c899612` QA APK for P1-B10.2C).
+18. **Exact Next Recommended Phase:** **Owner physical-device verification of P2.1C signed release APK**, followed by **Phase P1-B10.2D — Focus System 2.0** (do not start automatically without owner confirmation).

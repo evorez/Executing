@@ -2,10 +2,10 @@
 
 **Product:** EXECUTING | **Company:** EVOREZ LABS | **Package:** `in.evorez.executing`  
 **Protected Config:** `versionName = "1.0.0.3"` | `versionCode = 19` | `minSdk = 26` | `targetSdk = 35` | **Max Universal APK:** `50,000,000 bytes`  
-**Baseline QA APK Size:** `7,156,602 bytes` (~6.83 MiB, 85.7% headroom below 50 MB ceiling)
+**Verified Official Unsigned Release APK Baseline (`d659b31`):** `10,539,177 bytes` (~10.05 MiB, 78.9% headroom below 50 MB ceiling)
 
 > **Executive Verdict: NOT READY FOR PRODUCTION LAUNCH.**  
-> Core offline productivity (Habits, Tasks, Planner, Trackers, Insights, Diary, Library, Quotes, Programs, Ranks, Local Security) is substantially built and unit-tested (`494/494` Debug & Release on `c899612`, Run `51167496276`, `0` lint errors / `145` warnings; prior P1-B10.2B `8fd60e2` `497/497`). However, **production launch is blocked** by P0 functional defects in Focus System 2.0 (ambient sounds & selective Reels/Shorts/website blocking), unconfigured Google Cloud OAuth (`P2.1C`), missing Google Play Billing (`P3`) & server entitlement validation (`P2.3`), uncompleted physical-device QA (`P1-C`), and Play Store legal/policy readiness (`P4`).
+> Core offline productivity (Habits, Tasks, Planner, Trackers, Insights, Diary, Library, Quotes, Programs, Ranks, Local Security) is substantially built and unit-tested (`494/494` Debug & Release on `c899612`/`d659b31`, `0` lint errors / `145` warnings; prior P1-B10.2B `8fd60e2` `497/497`). In Phase P2.1C, the official Web OAuth Client ID is configured and auth/Drive backup recovery tests are hardened, pending physical device verification on the offline-signed official release APK. **Production launch remains blocked** by P0 functional defects in Focus System 2.0 (ambient sounds & selective Reels/Shorts/website blocking), physical device verification of P2.1C Google Sign-In/Drive recovery, missing Google Play Billing (`P3`) & server entitlement validation (`P2.3`), uncompleted physical-device QA (`P1-C`), and Play Store legal/policy readiness (`P4`).
 
 ---
 
@@ -13,10 +13,10 @@
 
 | Gate | Phase | Current State | Blocker Details |
 |---|---|---|---|
-| **Build & Unit CI** | Phase 0 / P1 | `[x]` Verified (`c899612`) | Run `51167496276` green (`494/494` Debug & Release, `0` lint errors, `145` warnings; Security Suites `Phase8` 12/12, `Phase9` 8/8, `Phase10` 7/7, `Phase11` 10/10). Official Unsigned Release APK (`51173036646`) built on `c899612`. |
-| **Manual Timetable / Insets / Premium** | P1-B10.2C | `[?]` Unverified on device | Implemented & CI-verified in `c899612`; requires owner physical-phone check via QA APK. |
+| **Build & Unit CI** | Phase 0 / P1 | `[x]` Verified (`d659b31`) | Run `51246108254` green (`494/494` Debug & Release, `0` lint errors, `145` warnings; Security Suites `Phase8` 12/12, `Phase9` 8/8, `Phase10` 7/7, `Phase11` 10/10). Official Unsigned Release APK (`10,539,177 bytes`) built cleanly. |
+| **Manual Timetable / Insets / Premium** | P1-B10.2C | `[?]` Unverified on device | Implemented & CI-verified; requires owner physical-phone check. |
 | **Focus Ambient & Selective Blocking** | P1-B10.2D | `[!]` **BLOCKER (P0)** | Ambient sounds broken (`AudioTrack` static loop); IG Reels & YT Shorts selective guard fails; website domain blocking missing. |
-| **Google Sign-In & Drive Recovery** | P2.1C | `[B]` **BLOCKER (P0)** | `executing_google_web_client_id` is `""`; `qaRelease`/`release` fresh installs cannot pass `AUTH_GATE`. |
+| **Google Sign-In & Drive Recovery** | P2.1C | `[?]` **Config & CI Verified / Device Pending** | Web Client ID configured in `google_auth.xml`; **REAL GOOGLE LOGIN NOT YET DEVICE VERIFIED** & **LIVE DRIVE BACKUP NOT YET DEVICE VERIFIED** (sign official release APK offline & test on physical phone). |
 | **Security & Anti-Cheat** | P2.2 | `[~]` Local ready / Server pending | Local AES-GCM, Keystore, App Lock, clock-skew guard ready; server time & Play Integrity pending. |
 | **Billing & Entitlements** | P2.3 / P3 | `[ ]` **BLOCKER (P1)** | Pricing catalog (`₹99/₹249/₹799/₹1,499`) ready; Google Play `BillingClient` & server receipt validation missing. |
 | **Rewarded Ads (AdMob)** | P3 | `[ ]` Optional/P2 | AdMob SDK + UMP consent not integrated; Streak Shield works locally without ads. |

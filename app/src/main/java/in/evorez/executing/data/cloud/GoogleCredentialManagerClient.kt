@@ -8,7 +8,9 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.GetCredentialInterruptedException
 import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
+import androidx.credentials.exceptions.GetCredentialUnsupportedException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -201,10 +203,22 @@ class AndroidGoogleAuthClient : GoogleAuthClient {
             GoogleSignInOutcome.ProviderUnavailable(
                 "Google Credential Manager provider is unavailable on this device. Check Google Play Services."
             )
+        } catch (_: GetCredentialUnsupportedException) {
+            GoogleSignInOutcome.ProviderUnavailable(
+                "Google Sign-In is unavailable on this device. Please install or update Google Play Services."
+            )
+        } catch (_: GetCredentialInterruptedException) {
+            GoogleSignInOutcome.Failed(
+                "Google Sign-In was interrupted. Please check your connection and try again.",
+                isRetryable = true
+            )
         } catch (e: GetCredentialException) {
+            val typeAndMsg = "${e.type} ${e.message.orEmpty()}".lowercase()
             val safeReason = when {
-                e.type.contains("NETWORK", ignoreCase = true) ->
+                typeAndMsg.contains("network") || typeAndMsg.contains("timeout") ->
                     "Network connection required to complete Google Sign-In."
+                typeAndMsg.contains("play services") || typeAndMsg.contains("service_missing") || typeAndMsg.contains("service_version") ->
+                    "Google Play Services needs to be updated to complete Google Sign-In."
                 else -> "Google Sign-In could not be completed. Please try again."
             }
             GoogleSignInOutcome.Failed(safeReason, isRetryable = true)

@@ -415,13 +415,21 @@ object CloudBackupCoordinator {
         generation: CloudBackupGenerationSummary,
         preview: BackupPreview
     ) {
+        val isPasswordEncrypted = generation.encryptionMode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED
         prefs.update { cur ->
             cur.copy(
                 onboardingCompleted = true,
                 cloudAccountV1 = cur.cloudAccountV1.copy(
+                    encryptionMode = generation.encryptionMode.name,
+                    unattendedPasswordConsentGranted = if (isPasswordEncrypted) {
+                        false
+                    } else {
+                        cur.cloudAccountV1.unattendedPasswordConsentGranted
+                    },
                     lastCloudBackupAtMillis = generation.displayTimestampMillis,
                     lastCloudBackupSizeBytes = generation.sizeBytes,
                     lastCloudBackupFileId = generation.fileId,
+                    lastCloudBackupPayloadDigest = "",
                     lastCloudBackupModeUsed = generation.encryptionMode.name,
                     lastCloudStatus = CloudBackupSyncStatus.SYNCED.name,
                     lastCloudStatusMessage = "Restored ${preview.habitCount} habits & ${preview.journalCount} journal entries."

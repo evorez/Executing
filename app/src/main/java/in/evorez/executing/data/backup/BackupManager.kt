@@ -882,6 +882,8 @@ object BackupManager {
             }
 
             var restoredTaskMapForSkipKeys: Map<Long, Pair<String, Boolean>> = emptyMap()
+            var referencedVoicePathsForCleanup: Set<String> = emptySet()
+            var referencedDiaryMediaForCleanup: Set<String> = emptySet()
             db.withTransaction {
                 db.clearAllTables()
 
@@ -1077,12 +1079,7 @@ object BackupManager {
                         }
                     }
                 restoredVoiceAttachments.forEach { db.voiceJournalDao().upsert(it) }
-                if (context != null) {
-                    VoiceJournalStorage.cleanupTempAndOrphans(
-                        context = context,
-                        referencedRelativePaths = restoredVoiceAttachments.map { it.relativePath }.toSet()
-                    )
-                }
+                referencedVoicePathsForCleanup = restoredVoiceAttachments.map { it.relativePath }.toSet()
 
                 val validCommitments = body.commitmentChallenges.filter { it.habitId in finalHabitIds }
                 validCommitments.forEach { db.commitmentChallengeDao().upsert(it) }
@@ -1166,12 +1163,9 @@ object BackupManager {
                         }
                     }
                 if (restoredDiaryAttachments.isNotEmpty()) db.diaryDao().insertAllAttachments(restoredDiaryAttachments)
-                if (context != null) {
-                    val referencedMedia = buildSet {
-                        restoredNotebooks.forEach { if (it.customCoverPath.isNotBlank()) add(it.customCoverPath) }
-                        restoredDiaryAttachments.forEach { add(it.relativePath) }
-                    }
-                    `in`.evorez.executing.platform.journal.DiaryMediaStorage.cleanupOrphans(context, referencedMedia)
+                referencedDiaryMediaForCleanup = buildSet {
+                    restoredNotebooks.forEach { if (it.customCoverPath.isNotBlank()) add(it.customCoverPath) }
+                    restoredDiaryAttachments.forEach { add(it.relativePath) }
                 }
 
                 val validDecorations = body.diaryDecorations.filter { it.journalEntryId in validJournalIds }
@@ -1208,6 +1202,20 @@ object BackupManager {
             try {
                 onReplaceSettings(finalSanitizedSettings)
                 journalFile?.delete()
+                if (context != null) {
+                    runCatching {
+                        VoiceJournalStorage.cleanupTempAndOrphans(
+                            context = context,
+                            referencedRelativePaths = referencedVoicePathsForCleanup
+                        )
+                    }
+                    runCatching {
+                        `in`.evorez.executing.platform.journal.DiaryMediaStorage.cleanupOrphans(
+                            context = context,
+                            referencedRelativePaths = referencedDiaryMediaForCleanup
+                        )
+                    }
+                }
             } catch (prefsErr: Throwable) {
                 runCatching { restoreSnapshotToDb(db, preRestoreSnapshot) }
                 journalFile?.delete()

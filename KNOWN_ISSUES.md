@@ -24,12 +24,11 @@
   3. **Missing Browser Website Blocking:** Zero browser URL-bar inspection or domain blocklist exists (`Chrome`, `Brave`, `Firefox`, `Edge`).
 - **Required Fix (Phase P1-B10.2D):** Redesign inspection to target active visible bounds (`isVisibleToUser`), version-resilient structural/view-ID matching scoped to active player viewport, Facebook Reels evaluation, and opt-in browser URL-bar domain blocking without reading messages, passwords, typed text, or browsing history.
 
-### KI-003 `[B]` Fresh-Install `qaRelease` & `release` Blocked at Mandatory Google Sign-In (P0 Launch Blocker)
-- **Verified Root Cause (`app/src/main/res/values/google_auth.xml:9`, `GoogleAuthConfig.kt`):**
-  - `executing_google_web_client_id` is empty (`""`).
-  - `GoogleAuthConfig.isDevUnconfiguredBypassAllowed()` returns `BuildConfig.DEBUG` (`false` in `qaRelease` and `release`).
-  - Fresh installs resolve to `StartupDestination.AUTH_GATE` (`GoogleSignInScreen`), where the Google Sign-In button is disabled (`!uiState.isOAuthConfigured`) and no dev bypass renders (`!uiState.allowUnconfiguredDevBypass`).
-- **Owner Action Required (Phase P2.1C):** Create/configure Google Cloud project + Drive API + OAuth consent screen + Android OAuth clients (QA SHA-1, Release SHA-1, Play App Signing SHA-1) + Web Client ID in `google_auth.xml`.
+### KI-003 `[?]` Fresh-Install Google Sign-In Configuration Applied — Device Verification Pending (P0)
+- **Status Update (Phase P2.1C):**
+  - `executing_google_web_client_id` in `app/src/main/res/values/google_auth.xml` is now configured with the official public Web OAuth Client ID (`584920958681-74m4o49vpe1n718cgs6vhjnt1qpjoluv.apps.googleusercontent.com`), matching the owner's Google Cloud Android OAuth client (`in.evorez.executing` + release SHA-1 `70:C7:A9:26:CD:E8:63:F1:F2:6A:84:B8:F6:63:03:C9:C9:F9:BB:9D`).
+  - Credential Manager error handling, Drive consent/timeout mapping, `GoogleSignInScreen` Switch Account/Sign Out recovery, Mode B `PASSWORD_ENCRYPTED` preservation across restore, and post-commit media rollback cleanup are hardened and CI-tested.
+- **Verification Needed:** **REAL GOOGLE LOGIN NOT YET DEVICE VERIFIED** and **LIVE DRIVE BACKUP NOT YET DEVICE VERIFIED** — owner must sign the official unsigned release APK offline with the release keystore and test Google Sign-In, Drive consent, auto-backup, and reinstall recovery on a physical phone. Note: `.qa` builds or Play App Signing require their own registered Android SHA-1 OAuth clients in Google Cloud Console.
 
 ### KI-004 `[ ]` Website-Level Domain Blocking Not Implemented (P0)
 - **Status:** Missing completely. Requires consent-based Accessibility URL-bar reading for Chrome, Brave, Firefox, and Edge without VPN, custom DNS, TLS interception, or browsing-history storage, plus Google Play Accessibility policy review.
@@ -51,7 +50,7 @@
 ## 3. Critical Data-Loss, Privacy, Security & Legal Risks
 
 ### Data-Loss Risks
-1. **Unverified OAuth Blocks Cloud Recovery (`P2.1C`):** Until Google OAuth Web Client ID & SHA-1 clients are configured, `appDataFolder` auto-backup and reinstall recovery cannot operate in `qaRelease`/`release` builds.
+1. **Unverified Live Device Drive Recovery (`P2.1C`):** Web OAuth Client ID is now configured and client backup/restore logic is unit-tested, but live `appDataFolder` round-trips, reinstall recovery, and Mode B password restoration have not yet been executed on a physical Android phone.
 2. **Large Diary Media Backup Memory Pressure:** Diary photos, sketches, and voice notes are stored as encrypted app-private files included in backup manifests; backups exceeding tens of MB have not yet been stress-benchmarked on 2–3 GB RAM phones (`P1-C`).
 3. **Production Keystore & R8 Mapping Loss:** Losing the official `in.evorez.executing` upload/release keystore or R8 `mapping.txt` permanently blocks Play Store updates or crash deobfuscation (`Phase 0`).
 
@@ -61,6 +60,6 @@
 3. **30-Book Library Commercial Copyright / IP Risk (`F-040` / `P4`):** Although summaries in `app/src/main/assets/library/books/*.json` are written as original educational syntheses (`LibraryRightsRegistry.kt`), reproducing 30 named commercial book titles & authors (e.g., *Atomic Habits*) for a commercial app carries trademark/copyright/nominative-fair-use review obligations prior to Play Store publication.
 
 ### Configuration & Infrastructure Blockers
-1. **Empty `executing_google_web_client_id`** in `app/src/main/res/values/google_auth.xml`.
+1. **Missing Play App Signing SHA-1 (`P4`):** Production release SHA-1 (`70:C7:A9:26:CD:E8:63:F1:F2:6A:84:B8:F6:63:03:C9:C9:F9:BB:9D`) is registered for offline-signed release builds; Play App Signing SHA-1 must also be added before Play Store publication.
 2. **Missing GitHub Production Signing Secrets** (`ANDROID_RELEASE_KEYSTORE_BASE64`, etc.) — `production_release` workflow fails closed by design; owner signs offline via `release-unsigned-offline.yml` or supplies secrets securely.
 3. **No Server Infrastructure Provisioned** — Leaderboards (`P1-B10.6`), server-verified entitlements (`P2.3`), and server anti-cheat (`P2.2`) require backend hosting (Firebase/Supabase/Cloud Run) and explicit owner cost approval before activation.
