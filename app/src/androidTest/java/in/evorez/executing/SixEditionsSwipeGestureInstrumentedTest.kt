@@ -4,12 +4,15 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
@@ -192,6 +195,7 @@ class SixEditionsSwipeGestureInstrumentedTest {
 
         // 1. Navigate to the edition's Tasks / Planner tab containing standalone TaskEntity rows
         navigateEditionTab(edition, taskTabLabel)
+        scrollToTextIfPossible(taskTitle)
 
         // Ensure standalone task row is visible
         composeRule.waitUntil(timeoutMillis = 5_000) {
@@ -209,7 +213,10 @@ class SixEditionsSwipeGestureInstrumentedTest {
         assertThat(runBlocking { db.taskDao().getTask(taskId)?.isCompleted }).isFalse()
 
         // 2. Physical Swipe RIGHT -> Complete standalone TaskEntity & persist
-        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput { swipeRight() }
+        scrollToTextIfPossible(taskTitle)
+        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput {
+            swipeRight(startX = left + width * 0.1f, endX = left + width * 0.92f)
+        }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.taskDao().getTask(taskId)?.isCompleted == true }
         }
@@ -224,10 +231,13 @@ class SixEditionsSwipeGestureInstrumentedTest {
         }
 
         // 4. Second swipe after recomposition -> Complete again, then Undo back to pending
+        scrollToTextIfPossible(taskTitle)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(taskTitle).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput { swipeRight() }
+        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput {
+            swipeRight(startX = left + width * 0.1f, endX = left + width * 0.92f)
+        }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.taskDao().getTask(taskId)?.isCompleted == true }
         }
@@ -240,20 +250,24 @@ class SixEditionsSwipeGestureInstrumentedTest {
         }
 
         // 5. Physical Swipe LEFT -> Skip standalone TaskEntity & persist
+        scrollToTextIfPossible(taskTitle)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(taskTitle).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput { swipeLeft() }
+        composeRule.onAllNodesWithText(taskTitle).onFirst().performTouchInput {
+            swipeLeft(startX = left + width * 0.9f, endX = left + width * 0.08f)
+        }
         val skipKey = taskSkipKey(taskId, todayIso)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { skipKey in prefs.getSnapshot().skippedTaskKeys }
         }
 
         // 6. Perform Restore -> Task returns to pending state cleanly
+        scrollToTextIfPossible("Restore", substring = true)
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Restore").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Restore", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText("Restore").onFirst().performClick()
+        composeRule.onAllNodesWithText("Restore", substring = true).onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking {
                 skipKey !in prefs.getSnapshot().skippedTaskKeys &&
@@ -265,6 +279,7 @@ class SixEditionsSwipeGestureInstrumentedTest {
         if (habitTabLabel != taskTabLabel) {
             navigateEditionTab(edition, habitTabLabel)
         }
+        scrollToTextIfPossible(habitName)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(habitName).fetchSemanticsNodes().isNotEmpty()
         }
@@ -279,10 +294,13 @@ class SixEditionsSwipeGestureInstrumentedTest {
             .isNotEqualTo(HabitDayState.COMPLETED)
 
         // Physical Swipe RIGHT on HabitEntity -> persisted COMPLETED
+        scrollToTextIfPossible(habitName)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(habitName).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText(habitName).onFirst().performTouchInput { swipeRight() }
+        composeRule.onAllNodesWithText(habitName).onFirst().performTouchInput {
+            swipeRight(startX = left + width * 0.1f, endX = left + width * 0.92f)
+        }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.habitLogDao().getLog(habitId, todayIso)?.state == HabitDayState.COMPLETED }
         }
@@ -297,29 +315,35 @@ class SixEditionsSwipeGestureInstrumentedTest {
         }
 
         // Physical Swipe LEFT on HabitEntity -> persisted INTENTIONALLY_SKIPPED
+        scrollToTextIfPossible(habitName)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(habitName).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText(habitName).onFirst().performTouchInput { swipeLeft() }
+        composeRule.onAllNodesWithText(habitName).onFirst().performTouchInput {
+            swipeLeft(startX = left + width * 0.9f, endX = left + width * 0.08f)
+        }
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.habitLogDao().getLog(habitId, todayIso)?.state == HabitDayState.INTENTIONALLY_SKIPPED }
         }
 
         // Expand Skipped section if collapsed, then Restore
+        scrollToTextIfPossible("Skipped (1)")
         val skippedHeaders = composeRule.onAllNodesWithText("Skipped (1)").fetchSemanticsNodes()
         if (skippedHeaders.isNotEmpty()) {
             composeRule.onAllNodesWithText("Skipped (1)").onFirst().performClick()
             composeRule.waitForIdle()
         }
+        scrollToTextIfPossible("Restore", substring = true)
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Restore").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Restore", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onAllNodesWithText("Restore").onFirst().performClick()
+        composeRule.onAllNodesWithText("Restore", substring = true).onFirst().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             runBlocking { db.habitLogDao().getLog(habitId, todayIso)?.state != HabitDayState.INTENTIONALLY_SKIPPED }
         }
 
         // Child / card tap still opens Habit Detail cleanly without triggering swipe
+        scrollToTextIfPossible(habitName)
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText(habitName).fetchSemanticsNodes().isNotEmpty()
         }
@@ -327,6 +351,22 @@ class SixEditionsSwipeGestureInstrumentedTest {
         composeRule.waitForIdle()
         assertThat(runBlocking { db.habitLogDao().getLog(habitId, todayIso)?.state })
             .isNotEqualTo(HabitDayState.COMPLETED)
+    }
+
+    private fun scrollToTextIfPossible(text: String, substring: Boolean = false) {
+        runCatching {
+            val scrollables = composeRule.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes()
+            for (idx in scrollables.indices) {
+                val scrolled = runCatching {
+                    composeRule.onAllNodes(hasScrollToNodeAction())[idx]
+                        .performScrollToNode(hasText(text, substring = substring))
+                }.isSuccess
+                if (scrolled) {
+                    composeRule.waitForIdle()
+                    break
+                }
+            }
+        }
     }
 
     private fun navigateEditionTab(edition: AppEdition, tabLabel: String) {

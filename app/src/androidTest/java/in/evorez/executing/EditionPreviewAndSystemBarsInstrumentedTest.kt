@@ -2,7 +2,9 @@ package `in`.evorez.executing
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -52,11 +54,12 @@ class EditionPreviewAndSystemBarsInstrumentedTest {
             .performScrollToNode(hasText("Full Preview"))
         composeRule.onNodeWithText("Full Preview").performClick()
         composeRule.onNodeWithText("Read-only sample preview").assertIsDisplayed()
-        composeRule.onNodeWithText("Hydration").assertIsDisplayed()
+        val dialogHydrationMatcher = hasText("Hydration") and hasAnyAncestor(isDialog())
+        composeRule.onAllNodes(dialogHydrationMatcher).onFirst().assertIsDisplayed()
 
         // Temporary UI-only interaction updates sample state without persisting
-        composeRule.onNodeWithText("Hydration").performClick()
-        composeRule.onNodeWithText("5 of 6 Complete").assertIsDisplayed()
+        composeRule.onAllNodes(dialogHydrationMatcher).onFirst().performClick()
+        composeRule.onAllNodes(hasText("5 of 6 Complete") and hasAnyAncestor(isDialog())).onFirst().assertIsDisplayed()
 
         // Horizontal edition switching inside FullScreenEditionPreview works cleanly
         composeRule.onNodeWithText("Mochi").performClick()

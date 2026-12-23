@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -61,6 +62,14 @@ class PremiumExperienceInstrumentedTest {
         // Default Yearly plan selected in sticky CTA bar with honest coming-soon note
         composeRule.onNodeWithText("Continue · ₹799 Per year").assertIsDisplayed()
         composeRule.onNodeWithText("Play Billing pending").assertIsDisplayed()
+
+        // Top-bar Free-user dismissal works via Continue Free and close arrow
+        composeRule.onNodeWithText("Continue Free").performClick()
+        assertThat(backPressed).isTrue()
+        backPressed = false
+        composeRule.onNodeWithContentDescription("Close Executing Premium").performClick()
+        assertThat(backPressed).isTrue()
+        backPressed = false
 
         // Developer-facing controls, state inspectors, internal prices & awkward copy MUST NOT exist
         val forbiddenStrings = listOf(
@@ -124,12 +133,10 @@ class PremiumExperienceInstrumentedTest {
         composeRule.onNodeWithText("Current plan: Free").assertIsDisplayed()
         composeRule.onNodeWithText("Premium: Coming soon").assertIsDisplayed()
 
-        // Free-user dismissal works via Continue Free and close arrow
-        composeRule.onAllNodesWithText("Continue Free").onFirst().performClick()
-        assertThat(backPressed).isTrue()
-
-        backPressed = false
-        composeRule.onNodeWithContentDescription("Close Executing Premium").performClick()
+        // Footer Continue Free action also triggers dismissal when scrolled into view
+        composeRule.onNodeWithTag("premium_plans_list")
+            .performScrollToNode(hasText("Earn Temporary Passes via Ranks"))
+        composeRule.onAllNodesWithText("Continue Free").onLast().performClick()
         assertThat(backPressed).isTrue()
     }
 

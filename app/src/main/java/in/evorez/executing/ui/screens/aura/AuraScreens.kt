@@ -2410,7 +2410,8 @@ private fun AuraPlannerTab(
                                         liteMode = appSettings.liteMode,
                                         reduceMotion = reduceMotion,
                                         onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) },
-                                        onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) }
+                                        onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) },
+                                        onSwipeUnskip = { phase4Actions?.unskipTask?.invoke(task) }
                                     ) {
                                         Row(
                                             modifier = Modifier
@@ -2439,8 +2440,23 @@ private fun AuraPlannerTab(
                                                 text = if (isSkipped) "${task.title} · Skipped" else task.title,
                                                 color = if (task.isCompleted || isSkipped) palette.inkMuted else palette.inkPrimary,
                                                 textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None,
-                                                fontSize = 14.sp
+                                                fontSize = 14.sp,
+                                                modifier = Modifier.weight(1f)
                                             )
+                                            if (isSkipped && canCompleteSelectedDate && phase4Actions != null) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    color = palette.mintSoft,
+                                                    modifier = Modifier.clickable { phase4Actions.unskipTask(task) }
+                                                ) {
+                                                    Text(
+                                                        text = "Restore",
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                        color = palette.mintInk,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
