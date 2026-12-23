@@ -1,0 +1,936 @@
+name: Official Signed Release APK (Protected Main + Private Release Delivery)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: "Exact 40-char commit SHA from arena/bce92a81-executing to build and sign"
+        required: true
+        type: string
+      confirm_release_signing:
+        description: "Type SIGN_OFFICIAL_RELEASE to confirm official signing workflow execution"
+        required: true
+        default: "NO"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build_unsigned_apk:
+    name: Build Unsigned Release APK (Untrusted Source Isolated)
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.confirm_release_signing == 'SIGN_OFFICIAL_RELEASE'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      apk_sha256: ${{ steps.validate_unsigned.outputs.apk_sha256 }}
+      apk_bytes: ${{ steps.validate_unsigned.outputs.apk_bytes }}
+      apk_version_code: ${{ steps.validate_unsigned.outputs.apk_version_code }}
+      apk_version_name: ${{ steps.validate_unsigned.outputs.apk_version_name }}
+      apk_filename: ${{ steps.validate_unsigned.outputs.apk_filename }}
+      artifact_name: ${{ steps.validate_unsigned.outputs.artifact_name }}
+      verified_source_commit: ${{ steps.verify_source.outputs.verified_commit }}
+
+    steps:
+      - name: Enforce Protected Main Execution Context & Validate Commit Input
+        id: verify_source
+        env:
+          INPUT_COMMIT: ${{ inputs.source_commit }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "SECURITY GATE FAILED: This workflow must execute from protected branch 'main' (got '$GITHUB_REF')."
+            exit 1
+          fi
+          COMMIT_TRIMMED=$(printf '%s' "$INPUT_COMMIT" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')
+          if [ "${#COMMIT_TRIMMED}" -ne 40 ] || [ -n "${COMMIT_TRIMMED//[0-9a-f]/}" ]; then
+            echo "INPUT VALIDATION FAILED: source_commit must be an exact 40-character hexadecimal SHA."
+            exit 1
+          fi
+          echo "verified_commit=$COMMIT_TRIMMED" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout Exact Pinned Source Commit (No Credential Persistence)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ steps.verify_source.outputs.verified_commit }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify Pinned Commit Belongs to Development Source Branch
+        env:
+          VERIFIED_COMMIT: ${{ steps.verify_source.outputs.verified_commit }}
+        run: |
+          set -euo pipefail
+          ACTUAL_HEAD=$(git rev-parse HEAD)
+          if [ "$ACTUAL_HEAD" != "$VERIFIED_COMMIT" ]; then
+            echo "SECURITY GATE FAILED: Checked-out HEAD ($ACTUAL_HEAD) != pinned commit ($VERIFIED_COMMIT)."
+            exit 1
+          fi
+          git fetch --no-tags origin refs/heads/arena/bce92a81-executing:refs/remotes/origin/arena/bce92a81-executing
+          if ! git merge-base --is-ancestor "$VERIFIED_COMMIT" refs/remotes/origin/arena/bce92a81-executing; then
+            echo "SECURITY GATE FAILED: Commit $VERIFIED_COMMIT is not on origin/arena/bce92a81-executing."
+            exit 1
+          fi
+          echo "Verified pinned commit $VERIFIED_COMMIT on origin/arena/bce92a81-executing."
+
+      - name: Verify Clean Unsigned Build Environment (Zero Signing or Delivery Secrets)
+        run: |
+          set -euo pipefail
+          for v in ANDROID_RELEASE_KEYSTORE_BASE64 ANDROID_RELEASE_KEYSTORE_PASSWORD ANDROID_RELEASE_KEY_ALIAS ANDROID_RELEASE_KEY_PASSWORD PRIVATE_RELEASE_TOKEN EXECUTING_RELEASE_STORE_FILE EXECUTING_RELEASE_STORE_PASSWORD EXECUTING_RELEASE_KEY_ALIAS EXECUTING_RELEASE_KEY_PASSWORD; do
+            if [ -n "${!v:-}" ]; then
+              echo "SECURITY GATE FAILED: Secret/variable '$v' exposed in untrusted build job."
+              exit 1
+            fi
+          done
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK Licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Assemble Unsigned R8 Release APK
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_unsigned_build.log
+
+      - name: Validate, Align, and Hash Unsigned Release APK
+        id: validate_unsigned
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+
+          RAW_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$RAW_APK" ]; then
+            echo "ERROR: Expected unsigned APK missing at $RAW_APK"
+            exit 1
+          fi
+          if [ -f "app/build/outputs/apk/release/app-release.apk" ]; then
+            echo "SECURITY GATE FAILED: Unexpected pre-signed APK found."
+            exit 1
+          fi
+
+          STAGE_DIR="$RUNNER_TEMP/unsigned-handoff"
+          rm -rf "$STAGE_DIR"
+          mkdir -p "$STAGE_DIR"
+
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$RAW_APK" > "$RUNNER_TEMP/badging.txt"
+          BADGING_META=$(BADGING_PATH="$RUNNER_TEMP/badging.txt" RAW_APK="$RAW_APK" python3 - <<'PY'
+          import os, shlex, zipfile
+
+          raw_apk = os.environ["RAW_APK"]
+          badging = open(os.environ["BADGING_PATH"], encoding="utf-8", errors="ignore").read()
+          lines = badging.splitlines()
+
+          with zipfile.ZipFile(raw_apk, "r") as zf:
+              sig_files = [
+                  n for n in zf.namelist()
+                  if n.startswith("META-INF/") and n.upper().endswith((".RSA", ".DSA", ".EC", ".SF"))
+              ]
+              if sig_files:
+                  raise SystemExit(f"SECURITY GATE FAILED: signature entries present: {sig_files}")
+
+          pkg_lines = [ln for ln in lines if ln.startswith("package:")]
+          if len(pkg_lines) != 1:
+              raise SystemExit(f"SECURITY GATE FAILED: expected single package line, found {len(pkg_lines)}")
+          pkg_fields = dict(tok.split("=", 1) for tok in shlex.split(pkg_lines[0][len("package:"):]) if "=" in tok)
+          if pkg_fields.get("name") != "in.evorez.executing":
+              raise SystemExit(f"Unexpected package name: {pkg_fields.get('name')!r}")
+
+          vc = pkg_fields.get("versionCode", "")
+          vn = pkg_fields.get("versionName", "")
+          if not vc.isdigit() or int(vc) < 19:
+              raise SystemExit(f"Unexpected versionCode: {vc!r}")
+          if not vn or not all(c.isalnum() or c in "._-" for c in vn):
+              raise SystemExit(f"Invalid versionName: {vn!r}")
+
+          sdk_lines = [ln for ln in lines if ln.startswith("sdkVersion:") or ln.startswith("minSdkVersion:")]
+          if not sdk_lines or sdk_lines[0] not in ("sdkVersion:'26'", "minSdkVersion:'26'"):
+              raise SystemExit(f"Unexpected minSdk: {sdk_lines!r}")
+
+          if "application-debuggable" in lines:
+              raise SystemExit("Debuggable release APK rejected!")
+
+          apk_bytes = os.path.getsize(raw_apk)
+          if not (0 < apk_bytes <= 50_000_000):
+              raise SystemExit(f"APK size out of bounds: {apk_bytes}")
+          print(f"{vc}|{vn}")
+          PY
+          )
+          APK_VERSION_CODE="${BADGING_META%%|*}"
+          APK_VERSION_NAME="${BADGING_META#*|}"
+          APK_FILENAME="Executing-${APK_VERSION_NAME}-release-unsigned.apk"
+          ARTIFACT_NAME="executing-official-unsigned-handoff-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          OUT_APK="$STAGE_DIR/$APK_FILENAME"
+          cp "$RAW_APK" "$OUT_APK"
+
+          if ! "$BUILD_TOOLS_DIR/zipalign" -c -p 4 "$OUT_APK" >/dev/null 2>&1; then
+            "$BUILD_TOOLS_DIR/zipalign" -f -p 4 "$OUT_APK" "$OUT_APK.aligned"
+            mv "$OUT_APK.aligned" "$OUT_APK"
+          fi
+          "$BUILD_TOOLS_DIR/zipalign" -c -p 4 "$OUT_APK"
+          unzip -tq "$OUT_APK" >/dev/null
+
+          if "$BUILD_TOOLS_DIR/apksigner" verify "$OUT_APK" >/dev/null 2>&1; then
+            echo "SECURITY GATE FAILED: Handoff APK unexpectedly passed apksigner verification."
+            exit 1
+          fi
+
+          mapping_file="app/build/outputs/mapping/release/mapping.txt"
+          test -s "$mapping_file"
+
+          (cd "$STAGE_DIR" && sha256sum "$APK_FILENAME" > SHA256SUMS.txt)
+          APK_SHA256=$(awk '{print $1}' "$STAGE_DIR/SHA256SUMS.txt")
+          APK_BYTES=$(stat -c%s "$OUT_APK")
+
+          echo "apk_sha256=$APK_SHA256" >> "$GITHUB_OUTPUT"
+          echo "apk_bytes=$APK_BYTES" >> "$GITHUB_OUTPUT"
+          echo "apk_version_code=$APK_VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "apk_version_name=$APK_VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_filename=$APK_FILENAME" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Intermediate Unsigned APK Handoff Artifact (Never Signed)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.validate_unsigned.outputs.artifact_name }}
+          path: |
+            ${{ runner.temp }}/unsigned-handoff/${{ steps.validate_unsigned.outputs.apk_filename }}
+            ${{ runner.temp }}/unsigned-handoff/SHA256SUMS.txt
+          retention-days: 1
+          if-no-files-found: error
+
+  sign_official_release:
+    name: Sign Official Release APK & Deliver to Private Repo (Owner Approval Required)
+    needs: build_unsigned_apk
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      inputs.confirm_release_signing == 'SIGN_OFFICIAL_RELEASE'
+    runs-on: ubuntu-latest
+    environment: production-signing
+    permissions:
+      contents: read
+
+    steps:
+      - name: Verify Privileged Signing Context (Protected Main Only — Zero Dev Code Checkout)
+        env:
+          ARTIFACT_NAME: ${{ needs.build_unsigned_apk.outputs.artifact_name }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "SECURITY GATE FAILED: Signing job must only run on protected branch 'main'."
+            exit 1
+          fi
+          if [ -z "${ARTIFACT_NAME:-}" ]; then
+            echo "SECURITY GATE FAILED: Missing handoff artifact_name output from build_unsigned_apk."
+            exit 1
+          fi
+          EXPECTED_PREFIX="executing-official-unsigned-handoff-${GITHUB_RUN_ID}-"
+          ATTEMPT_SUFFIX="${ARTIFACT_NAME#"$EXPECTED_PREFIX"}"
+          if [ "$ATTEMPT_SUFFIX" = "$ARTIFACT_NAME" ] || [ -z "$ATTEMPT_SUFFIX" ] || [ -n "${ATTEMPT_SUFFIX//[0-9]/}" ]; then
+            echo "SECURITY GATE FAILED: Handoff artifact name '$ARTIFACT_NAME' is not bound to run $GITHUB_RUN_ID."
+            exit 1
+          fi
+          if [ "$ATTEMPT_SUFFIX" -lt 1 ] || [ "$ATTEMPT_SUFFIX" -gt "$GITHUB_RUN_ATTEMPT" ]; then
+            echo "SECURITY GATE FAILED: Handoff artifact attempt '$ATTEMPT_SUFFIX' is invalid for run attempt '$GITHUB_RUN_ATTEMPT'."
+            exit 1
+          fi
+          echo "Isolated signing context active on refs/heads/main for commit ${{ needs.build_unsigned_apk.outputs.verified_source_commit }} (handoff artifact=$ARTIFACT_NAME, current run_attempt=$GITHUB_RUN_ATTEMPT)."
+
+      - name: Download Verified Unsigned APK Artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build_unsigned_apk.outputs.artifact_name }}
+          path: ${{ runner.temp }}/signing-input
+
+      - name: Verify Unsigned APK Integrity Before Accessing Secrets
+        env:
+          EXPECTED_SHA256: ${{ needs.build_unsigned_apk.outputs.apk_sha256 }}
+          EXPECTED_BYTES: ${{ needs.build_unsigned_apk.outputs.apk_bytes }}
+          EXPECTED_VC: ${{ needs.build_unsigned_apk.outputs.apk_version_code }}
+          EXPECTED_VN: ${{ needs.build_unsigned_apk.outputs.apk_version_name }}
+          APK_FILENAME: ${{ needs.build_unsigned_apk.outputs.apk_filename }}
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+
+          INPUT_DIR="$RUNNER_TEMP/signing-input"
+          UNSIGNED_APK="$INPUT_DIR/$APK_FILENAME"
+          test -s "$UNSIGNED_APK"
+          test -s "$INPUT_DIR/SHA256SUMS.txt"
+
+          (cd "$INPUT_DIR" && sha256sum -c SHA256SUMS.txt)
+          ACTUAL_SHA256=$(sha256sum "$UNSIGNED_APK" | awk '{print $1}')
+          ACTUAL_BYTES=$(stat -c%s "$UNSIGNED_APK")
+          if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
+            echo "INTEGRITY CHECK FAILED: Handoff APK SHA-256 mismatch ($ACTUAL_SHA256 != $EXPECTED_SHA256)."
+            exit 1
+          fi
+          if [ "$ACTUAL_BYTES" != "$EXPECTED_BYTES" ]; then
+            echo "INTEGRITY CHECK FAILED: Handoff APK byte size mismatch ($ACTUAL_BYTES != $EXPECTED_BYTES)."
+            exit 1
+          fi
+
+          unzip -tq "$UNSIGNED_APK" >/dev/null
+          "$BUILD_TOOLS_DIR/zipalign" -c -p 4 "$UNSIGNED_APK"
+
+          if "$BUILD_TOOLS_DIR/apksigner" verify "$UNSIGNED_APK" >/dev/null 2>&1; then
+            echo "SECURITY GATE FAILED: Input APK is already signed."
+            exit 1
+          fi
+
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$UNSIGNED_APK" > "$RUNNER_TEMP/unsigned_badging.txt"
+          python3 - <<'PY'
+          import os, shlex, zipfile
+
+          e = os.environ
+          exp_vc = e["EXPECTED_VC"]
+          exp_vn = e["EXPECTED_VN"]
+          apk_filename = e["APK_FILENAME"]
+          if not exp_vc.isdigit() or int(exp_vc) < 19:
+              raise SystemExit(f"SECURITY GATE FAILED: Invalid versionCode metadata {exp_vc!r}")
+          if not exp_vn or not all(c.isalnum() or c in "._-" for c in exp_vn):
+              raise SystemExit(f"SECURITY GATE FAILED: Invalid versionName metadata {exp_vn!r}")
+          if apk_filename != f"Executing-{exp_vn}-release-unsigned.apk":
+              raise SystemExit(f"SECURITY GATE FAILED: Unexpected handoff filename {apk_filename!r}")
+
+          unsigned_apk = os.path.join(e["RUNNER_TEMP"], "signing-input", apk_filename)
+          with zipfile.ZipFile(unsigned_apk, "r") as zf:
+              sig_files = [
+                  n for n in zf.namelist()
+                  if n.startswith("META-INF/") and n.upper().endswith((".RSA", ".DSA", ".EC", ".SF"))
+              ]
+              if sig_files:
+                  raise SystemExit(f"SECURITY GATE FAILED: signature entries present in unsigned APK: {sig_files}")
+
+          lines = open(os.path.join(e["RUNNER_TEMP"], "unsigned_badging.txt"), encoding="utf-8", errors="ignore").read().splitlines()
+          pkg_lines = [ln for ln in lines if ln.startswith("package:")]
+          if len(pkg_lines) != 1:
+              raise SystemExit(f"SECURITY GATE FAILED: expected single package line, found {len(pkg_lines)}")
+          pkg_fields = dict(tok.split("=", 1) for tok in shlex.split(pkg_lines[0][len("package:"):]) if "=" in tok)
+          if pkg_fields.get("name") != "in.evorez.executing":
+              raise SystemExit(f"SECURITY GATE FAILED: Unexpected package name {pkg_fields.get('name')!r}")
+          if pkg_fields.get("versionCode") != exp_vc:
+              raise SystemExit(f"SECURITY GATE FAILED: versionCode mismatch ({pkg_fields.get('versionCode')!r} != {exp_vc!r})")
+          if pkg_fields.get("versionName") != exp_vn:
+              raise SystemExit(f"SECURITY GATE FAILED: versionName mismatch ({pkg_fields.get('versionName')!r} != {exp_vn!r})")
+
+          sdk_lines = [ln for ln in lines if ln.startswith("sdkVersion:") or ln.startswith("minSdkVersion:")]
+          if not sdk_lines or sdk_lines[0] not in ("sdkVersion:'26'", "minSdkVersion:'26'"):
+              raise SystemExit(f"SECURITY GATE FAILED: Unexpected minSdk {sdk_lines!r}")
+          if "application-debuggable" in lines:
+              raise SystemExit("SECURITY GATE FAILED: Debuggable APK cannot be signed.")
+          PY
+          echo "Pre-sign APK integrity, alignment, exact package identity, and checksum verified."
+
+      - name: Pre-flight Verify Private Delivery Destination (evorez/Executing-)
+        env:
+          PRIVATE_RELEASE_TOKEN: ${{ secrets.PRIVATE_RELEASE_TOKEN }}
+          DEST_REPO: "evorez/Executing-"
+        run: |
+          set -euo pipefail
+          if [ -z "${PRIVATE_RELEASE_TOKEN:-}" ]; then
+            echo "DELIVERY CONFIGURATION BLOCKER: Missing required environment secret 'PRIVATE_RELEASE_TOKEN' in 'production-signing'."
+            exit 1
+          fi
+          echo "::add-mask::$PRIVATE_RELEASE_TOKEN"
+
+          python3 - <<'PY'
+          import json, os, urllib.error, urllib.parse, urllib.request
+
+          tok = os.environ["PRIVATE_RELEASE_TOKEN"]
+          dest = os.environ["DEST_REPO"]
+          ALLOWED_API_HOSTS = {"api.github.com"}
+
+          def validate_https_url(url, allowed_hosts):
+              p = urllib.parse.urlparse(url)
+              if p.scheme != "https" or p.hostname not in allowed_hosts or p.username or p.password:
+                  raise SystemExit(f"SECURITY GATE FAILED: Disallowed URL destination {p.scheme}://{p.hostname}")
+              return url
+
+          class ValidatedRedirectHandler(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  validate_https_url(newurl, ALLOWED_API_HOSTS)
+                  new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+                  if new_req is not None:
+                      new_req.headers.pop("Authorization", None)
+                      new_req.unredirected_hdrs.pop("Authorization", None)
+                  return new_req
+
+          opener = urllib.request.build_opener(ValidatedRedirectHandler)
+
+          def gh_get(url):
+              validate_https_url(url, ALLOWED_API_HOSTS)
+              req = urllib.request.Request(
+                  url,
+                  headers={
+                      "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                      "User-Agent": "Executing-Official-Signing-Workflow",
+                  },
+                  method="GET",
+              )
+              req.add_unredirected_header("Authorization", f"Bearer {tok}")
+              try:
+                  with opener.open(req, timeout=20) as resp:
+                      return resp.status, json.loads(resp.read().decode("utf-8"))
+              except urllib.error.HTTPError as exc:
+                  err_txt = exc.read().decode("utf-8", errors="ignore")
+                  try:
+                      msg = json.loads(err_txt).get("message", f"HTTP {exc.code}")
+                  except Exception:
+                      msg = f"HTTP {exc.code}"
+                  raise SystemExit(f"DELIVERY PRE-FLIGHT FAILED ({exc.code}): {msg}")
+              except urllib.error.URLError as exc:
+                  raise SystemExit(f"DELIVERY PRE-FLIGHT NETWORK ERROR: {exc.reason}")
+
+          _, repo_info = gh_get(f"https://api.github.com/repos/{dest}")
+          if repo_info.get("full_name", "").lower() != dest.lower():
+              raise SystemExit(f"SECURITY GATE FAILED: Destination mismatch ({repo_info.get('full_name')}).")
+          if repo_info.get("private") is not True:
+              raise SystemExit(f"SECURITY GATE FAILED: Destination repository '{dest}' is NOT private (private={repo_info.get('private')}). Refusing signed delivery.")
+          perms = repo_info.get("permissions")
+          if isinstance(perms, dict) and perms.get("push") is False:
+              raise SystemExit(f"DELIVERY CONFIGURATION BLOCKER: PRIVATE_RELEASE_TOKEN lacks write/push contents permission on '{dest}'.")
+
+          default_branch = repo_info.get("default_branch") or "main"
+          _, branch_info = gh_get(f"https://api.github.com/repos/{dest}/git/ref/heads/{default_branch}")
+          if not branch_info.get("object", {}).get("sha"):
+              raise SystemExit(f"DELIVERY PRE-FLIGHT FAILED: Destination '{dest}' branch '{default_branch}' has no commits; initialize repo with at least one commit before creating releases.")
+
+          print(f"Verified private destination repository '{repo_info['full_name']}' (private=True, default_branch={default_branch}).")
+          PY
+
+      - name: Sign Official Release APK with apksigner and Verify Certificate SHA-1
+        id: sign_apk
+        env:
+          KS_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_RELEASE_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_RELEASE_KEY_PASSWORD }}
+          EXPECTED_VC: ${{ needs.build_unsigned_apk.outputs.apk_version_code }}
+          EXPECTED_VN: ${{ needs.build_unsigned_apk.outputs.apk_version_name }}
+          APK_FILENAME: ${{ needs.build_unsigned_apk.outputs.apk_filename }}
+          EXPECTED_CERT_SHA1: "70:C7:A9:26:CD:E8:63:F1:F2:6A:84:B8:F6:63:03:C9:C9:F9:BB:9D"
+        run: |
+          set -euo pipefail
+          for req in KS_B64 KS_PASS KEY_ALIAS KEY_PASS; do
+            if [ -z "${!req:-}" ]; then
+              echo "SIGNING BLOCKER: Missing required environment secret in 'production-signing'."
+              exit 1
+            fi
+          done
+          while IFS= read -r b64_line; do
+            [ -n "$b64_line" ] && echo "::add-mask::$b64_line"
+          done <<< "$KS_B64"
+          KS_B64_CLEAN=$(printf '%s' "$KS_B64" | tr -d '[:space:]')
+          echo "::add-mask::$KS_B64_CLEAN"
+          echo "::add-mask::$KS_PASS"
+          echo "::add-mask::$KEY_ALIAS"
+          echo "::add-mask::$KEY_PASS"
+
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+
+          VAULT_DIR="$RUNNER_TEMP/signing-vault"
+          OUTPUT_DIR="$RUNNER_TEMP/signing-output"
+          rm -rf "$VAULT_DIR" "$OUTPUT_DIR"
+          mkdir -p "$VAULT_DIR" "$OUTPUT_DIR"
+          chmod 700 "$VAULT_DIR" "$OUTPUT_DIR"
+
+          KS_FILE="$VAULT_DIR/release.jks"
+          printf '%s' "$KS_B64_CLEAN" | base64 --decode > "$KS_FILE"
+          chmod 600 "$KS_FILE"
+
+          UNSIGNED_APK="$RUNNER_TEMP/signing-input/$APK_FILENAME"
+          SIGNED_FILENAME="Executing-${EXPECTED_VN}-release-signed.apk"
+          SIGNED_APK="$OUTPUT_DIR/$SIGNED_FILENAME"
+
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks "$KS_FILE" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KS_PASS \
+            --key-pass env:KEY_PASS \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$SIGNED_APK" \
+            "$UNSIGNED_APK"
+
+          # Immediately shred keystore after apksigner completes
+          if command -v shred >/dev/null 2>&1; then
+            shred -u "$KS_FILE" || rm -f "$KS_FILE"
+          else
+            rm -f "$KS_FILE"
+          fi
+          rm -rf "$VAULT_DIR"
+
+          # Verify signature, archive integrity, alignment, exact badging, and exact SHA-1 certificate
+          unzip -tq "$SIGNED_APK" >/dev/null
+          "$BUILD_TOOLS_DIR/zipalign" -c -p 4 "$SIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose --print-certs "$SIGNED_APK" > "$RUNNER_TEMP/apksigner_signed_verify.txt"
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$SIGNED_APK" > "$RUNNER_TEMP/signed_badging.txt"
+
+          ACTUAL_SHA1_NORM=$(python3 - <<'PY'
+          import os, shlex
+
+          rt = os.environ["RUNNER_TEMP"]
+          exp_vc = os.environ["EXPECTED_VC"]
+          exp_vn = os.environ["EXPECTED_VN"]
+          with open(os.path.join(rt, "apksigner_signed_verify.txt"), encoding="utf-8", errors="ignore") as fh:
+              verify_lines = fh.read().splitlines()
+          stripped_verify_lines = [ln.strip() for ln in verify_lines]
+          with open(os.path.join(rt, "signed_badging.txt"), encoding="utf-8", errors="ignore") as fh:
+              badging_lines = fh.read().splitlines()
+
+          pkg_lines = [ln for ln in badging_lines if ln.startswith("package:")]
+          if len(pkg_lines) != 1:
+              raise SystemExit(f"SECURITY GATE FAILED: expected single package line, found {len(pkg_lines)}")
+          pkg_fields = dict(tok.split("=", 1) for tok in shlex.split(pkg_lines[0][len("package:"):]) if "=" in tok)
+          if pkg_fields.get("name") != "in.evorez.executing":
+              raise SystemExit(f"Unexpected signed package: {pkg_fields.get('name')!r}")
+          if pkg_fields.get("versionCode") != exp_vc:
+              raise SystemExit(f"Unexpected signed versionCode: {pkg_fields.get('versionCode')!r}")
+          if pkg_fields.get("versionName") != exp_vn:
+              raise SystemExit(f"Unexpected signed versionName: {pkg_fields.get('versionName')!r}")
+
+          sdk_lines = [ln for ln in badging_lines if ln.startswith("sdkVersion:") or ln.startswith("minSdkVersion:")]
+          if not sdk_lines or sdk_lines[0] not in ("sdkVersion:'26'", "minSdkVersion:'26'"):
+              raise SystemExit(f"Unexpected signed minSdk: {sdk_lines!r}")
+          if "application-debuggable" in badging_lines:
+              raise SystemExit("Debuggable signed APK rejected!")
+
+          if "Number of signers: 1" not in stripped_verify_lines:
+              raise SystemExit("CERTIFICATE VERIFICATION FAILED: Signed APK must have exactly 1 signer.")
+          if "Verified using v2 scheme (APK Signature Scheme v2): true" not in stripped_verify_lines:
+              raise SystemExit("CERTIFICATE VERIFICATION FAILED: APK Signature Scheme v2 verification did not succeed.")
+          if "Verified using v3 scheme (APK Signature Scheme v3): true" not in stripped_verify_lines:
+              raise SystemExit("CERTIFICATE VERIFICATION FAILED: APK Signature Scheme v3 verification did not succeed.")
+
+          for s in stripped_verify_lines:
+              if s.startswith("Signer #") and not s.startswith("Signer #1 "):
+                  raise SystemExit(f"CERTIFICATE VERIFICATION FAILED: Unexpected extra signer line ({s!r}).")
+
+          expected_norm = os.environ["EXPECTED_CERT_SHA1"].replace(":", "").replace(" ", "").upper()
+          marker = "certificate SHA-1 digest:"
+          signer_v1_v2_digests = []
+          signer_v3_digests = []
+          for s in stripped_verify_lines:
+              if marker not in s:
+                  continue
+              left, right = s.split(marker, 1)
+              label = left.strip()
+              if "Source Stamp" in label:
+                  continue
+              raw_hex = right.strip().replace(":", "").replace(" ", "").upper()
+              if len(raw_hex) != 40 or not all(c in "0123456789ABCDEF" for c in raw_hex):
+                  raise SystemExit(f"CERTIFICATE VERIFICATION FAILED: Invalid SHA-1 format ({right.strip()!r}).")
+              norm_fp = ":".join(raw_hex[i:i+2] for i in range(0, 40, 2))
+              if label == "Signer #1":
+                  signer_v1_v2_digests.append(norm_fp)
+              elif label == "V3.0 Signer:":
+                  signer_v3_digests.append(norm_fp)
+              else:
+                  raise SystemExit(f"CERTIFICATE VERIFICATION FAILED: Unsupported/extra signer label ({label!r}).")
+
+          if len(signer_v1_v2_digests) > 1 or len(signer_v3_digests) > 1:
+              raise SystemExit("CERTIFICATE VERIFICATION FAILED: Multiple SHA-1 digest lines detected for signer.")
+          all_digests = signer_v1_v2_digests + signer_v3_digests
+          if not all_digests:
+              raise SystemExit("CERTIFICATE VERIFICATION FAILED: No Signer #1 or V3.0 Signer SHA-1 digest found.")
+          if len(set(all_digests)) != 1 or all_digests[0].replace(":", "") != expected_norm:
+              raise SystemExit(f"CERTIFICATE VERIFICATION FAILED: Signed certificate fingerprint mismatch ({all_digests!r}).")
+          print(all_digests[0])
+          PY
+          )
+          if [ "$ACTUAL_SHA1_NORM" != "$EXPECTED_CERT_SHA1" ]; then
+            echo "CERTIFICATE VERIFICATION FAILED: Signed SHA-1 ($ACTUAL_SHA1_NORM) != expected ($EXPECTED_CERT_SHA1)."
+            exit 1
+          fi
+
+          (cd "$OUTPUT_DIR" && sha256sum "$SIGNED_FILENAME" > SHA256SUMS.txt)
+          SIGNED_SHA256=$(awk '{print $1}' "$OUTPUT_DIR/SHA256SUMS.txt")
+          SIGNED_BYTES=$(stat -c%s "$SIGNED_APK")
+          if [ "$SIGNED_BYTES" -le 0 ] || [ "$SIGNED_BYTES" -gt 50000000 ]; then
+            echo "SECURITY GATE FAILED: Final signed APK size ($SIGNED_BYTES bytes) exceeds 50,000,000-byte limit or is empty."
+            exit 1
+          fi
+          echo "signed_sha256=$SIGNED_SHA256" >> "$GITHUB_OUTPUT"
+          echo "signed_bytes=$SIGNED_BYTES" >> "$GITHUB_OUTPUT"
+          echo "signed_filename=$SIGNED_FILENAME" >> "$GITHUB_OUTPUT"
+          echo "verified_cert_sha1=$ACTUAL_SHA1_NORM" >> "$GITHUB_OUTPUT"
+          echo "Signed APK verified: $SIGNED_BYTES bytes, SHA-256=$SIGNED_SHA256, Cert SHA-1=$ACTUAL_SHA1_NORM"
+
+      - name: Deliver Signed APK to Private GitHub Release (evorez/Executing-)
+        id: deliver_private_release
+        env:
+          PRIVATE_RELEASE_TOKEN: ${{ secrets.PRIVATE_RELEASE_TOKEN }}
+          DEST_REPO: "evorez/Executing-"
+          PINNED_COMMIT: ${{ needs.build_unsigned_apk.outputs.verified_source_commit }}
+          EXPECTED_VC: ${{ needs.build_unsigned_apk.outputs.apk_version_code }}
+          EXPECTED_VN: ${{ needs.build_unsigned_apk.outputs.apk_version_name }}
+          SIGNED_FILENAME: ${{ steps.sign_apk.outputs.signed_filename }}
+          SIGNED_BYTES: ${{ steps.sign_apk.outputs.signed_bytes }}
+          SIGNED_SHA256: ${{ steps.sign_apk.outputs.signed_sha256 }}
+          CERT_SHA1: ${{ steps.sign_apk.outputs.verified_cert_sha1 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${PRIVATE_RELEASE_TOKEN:-}" ]; then
+            echo "DELIVERY CONFIGURATION BLOCKER: Missing required environment secret 'PRIVATE_RELEASE_TOKEN'."
+            exit 1
+          fi
+          echo "::add-mask::$PRIVATE_RELEASE_TOKEN"
+
+          python3 - <<'PY'
+          import hashlib, json, os, urllib.error, urllib.parse, urllib.request
+
+          e = os.environ
+          tok = e["PRIVATE_RELEASE_TOKEN"]
+          dest = e["DEST_REPO"]
+          pinned = e["PINNED_COMMIT"]
+          short_sha = pinned[:7]
+          vn = e["EXPECTED_VN"]
+          vc = e["EXPECTED_VC"]
+          signed_filename = e["SIGNED_FILENAME"]
+          signed_bytes = int(e["SIGNED_BYTES"])
+          signed_sha256 = e["SIGNED_SHA256"]
+          cert_sha1 = e["CERT_SHA1"]
+          run_id = e["GITHUB_RUN_ID"]
+          run_attempt = e["GITHUB_RUN_ATTEMPT"]
+          if not run_attempt.isdigit() or int(run_attempt) < 1:
+              raise SystemExit(f"DELIVERY BLOCKER: Invalid GITHUB_RUN_ATTEMPT ({run_attempt!r}).")
+
+          output_dir = os.path.join(e["RUNNER_TEMP"], "signing-output")
+          apk_path = os.path.join(output_dir, signed_filename)
+          sha_path = os.path.join(output_dir, "SHA256SUMS.txt")
+
+          if not (0 < signed_bytes <= 50_000_000):
+              raise SystemExit(f"SECURITY GATE FAILED: Final signed APK size ({signed_bytes} bytes) violates 50,000,000-byte limit.")
+          if not os.path.isfile(apk_path) or os.path.getsize(apk_path) != signed_bytes:
+              raise SystemExit("DELIVERY BLOCKER: Verified signed APK missing or size mismatch before upload.")
+          if not os.path.isfile(sha_path) or os.path.getsize(sha_path) <= 0:
+              raise SystemExit("DELIVERY BLOCKER: SHA256SUMS.txt missing before upload.")
+          expected_sha_file = open(sha_path, "rb").read()
+
+          ALLOWED_API_HOSTS = {"api.github.com"}
+          ALLOWED_UPLOAD_HOSTS = {"uploads.github.com"}
+          ALLOWED_ASSET_DL_HOSTS = {
+              "api.github.com",
+              "objects.githubusercontent.com",
+              "release-assets.githubusercontent.com",
+              "github-releases.githubusercontent.com",
+          }
+
+          def validate_https_url(url, allowed_hosts):
+              p = urllib.parse.urlparse(url)
+              if p.scheme != "https" or p.hostname not in allowed_hosts or p.username or p.password:
+                  raise RuntimeError(f"SECURITY GATE FAILED: Disallowed URL destination {p.scheme}://{p.hostname}")
+              return url
+
+          def make_opener(allowed_redirect_hosts):
+              class ValidatedRedirectHandler(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self, req, fp, code, msg, headers, newurl):
+                      validate_https_url(newurl, allowed_redirect_hosts)
+                      new_req = super().redirect_request(req, fp, code, msg, headers, newurl)
+                      if new_req is not None:
+                          new_req.headers.pop("Authorization", None)
+                          new_req.unredirected_hdrs.pop("Authorization", None)
+                      return new_req
+              return urllib.request.build_opener(ValidatedRedirectHandler)
+
+          api_opener = make_opener(ALLOWED_API_HOSTS)
+          upload_opener = make_opener(ALLOWED_UPLOAD_HOSTS)
+          download_opener = make_opener(ALLOWED_ASSET_DL_HOSTS)
+
+          base_headers = {
+              "Accept": "application/vnd.github+json",
+              "X-GitHub-Api-Version": "2022-11-28",
+              "User-Agent": "Executing-Official-Signing-Workflow",
+          }
+
+          class GhApiError(RuntimeError):
+              def __init__(self, status_code, message):
+                  self.status_code = status_code
+                  super().__init__(message)
+
+          def gh_json(method, url, payload=None):
+              validate_https_url(url, ALLOWED_API_HOSTS)
+              data = json.dumps(payload).encode("utf-8") if payload is not None else None
+              hdrs = dict(base_headers)
+              if data is not None:
+                  hdrs["Content-Type"] = "application/json"
+              req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+              req.add_unredirected_header("Authorization", f"Bearer {tok}")
+              try:
+                  with api_opener.open(req, timeout=30) as resp:
+                      body = resp.read().decode("utf-8")
+                      return resp.status, (json.loads(body) if body else {})
+              except urllib.error.HTTPError as exc:
+                  err_txt = exc.read().decode("utf-8", errors="ignore")
+                  try:
+                      msg = json.loads(err_txt).get("message", f"HTTP {exc.code}")
+                  except Exception:
+                      msg = f"HTTP {exc.code}"
+                  raise GhApiError(exc.code, f"GITHUB API ERROR ({method} -> {exc.code}): {msg}")
+              except urllib.error.URLError as exc:
+                  raise GhApiError(0, f"GITHUB API NETWORK ERROR: {exc.reason}")
+
+          def gh_upload(upload_base_url, file_path, asset_name, content_type):
+              validate_https_url(upload_base_url, ALLOWED_UPLOAD_HOSTS)
+              q = urllib.parse.urlencode({"name": asset_name})
+              url = validate_https_url(f"{upload_base_url}?{q}", ALLOWED_UPLOAD_HOSTS)
+              with open(file_path, "rb") as fh:
+                  blob = fh.read()
+              hdrs = dict(base_headers)
+              hdrs["Content-Type"] = content_type
+              hdrs["Content-Length"] = str(len(blob))
+              req = urllib.request.Request(url, data=blob, headers=hdrs, method="POST")
+              req.add_unredirected_header("Authorization", f"Bearer {tok}")
+              try:
+                  with upload_opener.open(req, timeout=120) as resp:
+                      return json.loads(resp.read().decode("utf-8"))
+              except urllib.error.HTTPError as exc:
+                  err_txt = exc.read().decode("utf-8", errors="ignore")
+                  try:
+                      msg = json.loads(err_txt).get("message", f"HTTP {exc.code}")
+                  except Exception:
+                      msg = f"HTTP {exc.code}"
+                  raise RuntimeError(f"ASSET UPLOAD ERROR ({asset_name} -> {exc.code}): {msg}")
+              except urllib.error.URLError as exc:
+                  raise RuntimeError(f"ASSET UPLOAD NETWORK ERROR ({asset_name}): {exc.reason}")
+
+          def gh_download_and_hash(asset_api_url):
+              validate_https_url(asset_api_url, ALLOWED_API_HOSTS)
+              hdrs = dict(base_headers)
+              hdrs["Accept"] = "application/octet-stream"
+              req = urllib.request.Request(asset_api_url, headers=hdrs, method="GET")
+              req.add_unredirected_header("Authorization", f"Bearer {tok}")
+              h = hashlib.sha256()
+              total = 0
+              chunks = []
+              try:
+                  with download_opener.open(req, timeout=120) as resp:
+                      while True:
+                          buf = resp.read(65536)
+                          if not buf:
+                              break
+                          total += len(buf)
+                          if total > 50_000_000:
+                              raise RuntimeError("Downloaded verification asset exceeded 50,000,000-byte limit")
+                          h.update(buf)
+                          if total <= 1048576:
+                              chunks.append(buf)
+                      return total, h.hexdigest(), (b"".join(chunks) if total <= 1048576 else None)
+              except urllib.error.HTTPError as exc:
+                  err_txt = exc.read().decode("utf-8", errors="ignore")
+                  try:
+                      msg = json.loads(err_txt).get("message", f"HTTP {exc.code}")
+                  except Exception:
+                      msg = f"HTTP {exc.code}"
+                  raise RuntimeError(f"ASSET VERIFICATION DOWNLOAD ERROR ({exc.code}): {msg}")
+              except urllib.error.URLError as exc:
+                  raise RuntimeError(f"ASSET VERIFICATION NETWORK ERROR: {exc.reason}")
+
+          # Re-verify destination repository is private immediately before creating draft release
+          _, repo_info = gh_json("GET", f"https://api.github.com/repos/{dest}")
+          if repo_info.get("full_name", "").lower() != dest.lower() or repo_info.get("private") is not True:
+              raise SystemExit(f"SECURITY GATE FAILED: Refusing upload; '{dest}' is not verified private.")
+
+          tag_name = f"v{vn}-vc{vc}-{short_sha}-r{run_id}-a{run_attempt}"
+          encoded_tag = urllib.parse.quote(tag_name, safe="")
+
+          # Ensure tag and release do not pre-exist so rollback can never delete a pre-existing tag
+          try:
+              gh_json("GET", f"https://api.github.com/repos/{dest}/git/ref/tags/{encoded_tag}")
+              raise SystemExit(f"TAG COLLISION BLOCKER: Tag '{tag_name}' already exists in '{dest}'; refusing to overwrite or delete pre-existing tag.")
+          except GhApiError as exc:
+              if exc.status_code != 404:
+                  raise SystemExit(f"PRE-CHECK FAILED checking tag '{tag_name}': {exc}")
+          try:
+              gh_json("GET", f"https://api.github.com/repos/{dest}/releases/tags/{encoded_tag}")
+              raise SystemExit(f"RELEASE COLLISION BLOCKER: Release for tag '{tag_name}' already exists in '{dest}'.")
+          except GhApiError as exc:
+              if exc.status_code != 404:
+                  raise SystemExit(f"PRE-CHECK FAILED checking release tag '{tag_name}': {exc}")
+          tag_existed_before_run = False
+
+          release_notes = (
+              f"Official signed release build for **in.evorez.executing** (`{vn}`, `versionCode={vc}`).\n\n"
+              f"- Source Repository: `{e['GITHUB_REPOSITORY']}`\n"
+              f"- Pinned Source Commit (`arena/bce92a81-executing`): `{pinned}`\n"
+              f"- Signed APK Filename: `{signed_filename}`\n"
+              f"- Signed APK Bytes: `{signed_bytes}`\n"
+              f"- Signed APK SHA-256: `{signed_sha256}`\n"
+              f"- Signing Certificate SHA-1: `{cert_sha1}`\n"
+              f"- Source Workflow Run ID: `{run_id}` (Attempt `{run_attempt}`)\n"
+          )
+
+          # Step 1: Create draft release first
+          _, rel = gh_json(
+              "POST",
+              f"https://api.github.com/repos/{dest}/releases",
+              {
+                  "tag_name": tag_name,
+                  "name": f"EXECUTING {vn} (vc{vc} · {short_sha})",
+                  "body": release_notes,
+                  "draft": True,
+                  "prerelease": False,
+              },
+          )
+          release_id = rel["id"]
+          upload_base = validate_https_url(rel["upload_url"].split("{", 1)[0], ALLOWED_UPLOAD_HOSTS)
+
+          try:
+              # Step 2: Upload both assets into the draft release
+              apk_asset = gh_upload(upload_base, apk_path, signed_filename, "application/vnd.android.package-archive")
+              sha_asset = gh_upload(upload_base, sha_path, "SHA256SUMS.txt", "text/plain; charset=utf-8")
+
+              # Step 3: Verify uploaded APK metadata, size, and exact SHA-256 (plus SHA256SUMS.txt)
+              if apk_asset.get("state") != "uploaded" or apk_asset.get("name") != signed_filename:
+                  raise RuntimeError(f"APK asset metadata invalid: state={apk_asset.get('state')}, name={apk_asset.get('name')}")
+              if apk_asset.get("size") != signed_bytes:
+                  raise RuntimeError(f"Uploaded APK asset size mismatch ({apk_asset.get('size')} != {signed_bytes})")
+              if apk_asset.get("digest") and apk_asset.get("digest") != f"sha256:{signed_sha256}":
+                  raise RuntimeError(f"Uploaded APK asset digest mismatch ({apk_asset.get('digest')} != sha256:{signed_sha256})")
+
+              dl_apk_bytes, dl_apk_sha256, _ = gh_download_and_hash(apk_asset["url"])
+              if dl_apk_bytes != signed_bytes or dl_apk_sha256 != signed_sha256:
+                  raise RuntimeError(
+                      f"Downloaded APK verification failed (bytes={dl_apk_bytes}/{signed_bytes}, sha256={dl_apk_sha256}/{signed_sha256})"
+                  )
+
+              if sha_asset.get("state") != "uploaded" or sha_asset.get("name") != "SHA256SUMS.txt":
+                  raise RuntimeError(f"SHA256SUMS.txt metadata invalid: state={sha_asset.get('state')}")
+              if sha_asset.get("size") != len(expected_sha_file):
+                  raise RuntimeError(f"Uploaded SHA256SUMS.txt size mismatch ({sha_asset.get('size')} != {len(expected_sha_file)})")
+              dl_sha_bytes, _, dl_sha_blob = gh_download_and_hash(sha_asset["url"])
+              if dl_sha_bytes != len(expected_sha_file) or dl_sha_blob != expected_sha_file:
+                  raise RuntimeError("Downloaded SHA256SUMS.txt content verification failed")
+
+              # Step 4: Publish the draft release only after both assets are uploaded and verified
+              _, pub_rel = gh_json(
+                  "PATCH",
+                  f"https://api.github.com/repos/{dest}/releases/{release_id}",
+                  {"draft": False},
+              )
+              if pub_rel.get("draft") is not False:
+                  raise RuntimeError(f"Release {release_id} remained in draft state after publish")
+          except Exception as exc:
+              rollback_errors = []
+              # Delete release and verify HTTP 404
+              try:
+                  gh_json("DELETE", f"https://api.github.com/repos/{dest}/releases/{release_id}")
+                  try:
+                      gh_json("GET", f"https://api.github.com/repos/{dest}/releases/{release_id}")
+                      rollback_errors.append(f"release {release_id} still exists after DELETE")
+                  except GhApiError as verify_exc:
+                      if verify_exc.status_code != 404:
+                          rollback_errors.append(f"release verify returned {verify_exc}")
+              except Exception as rb_exc:
+                  rollback_errors.append(f"release delete failed: {rb_exc}")
+
+              # Only delete the tag if this run verified it did NOT pre-exist AND it actually exists now; never treat 422 as deleted
+              if not tag_existed_before_run:
+                  try:
+                      gh_json("GET", f"https://api.github.com/repos/{dest}/git/ref/tags/{encoded_tag}")
+                      tag_present = True
+                  except GhApiError as get_tag_exc:
+                      if get_tag_exc.status_code == 404:
+                          tag_present = False
+                      else:
+                          tag_present = False
+                          rollback_errors.append(f"tag existence check failed: {get_tag_exc}")
+                  if tag_present:
+                      try:
+                          gh_json("DELETE", f"https://api.github.com/repos/{dest}/git/refs/tags/{encoded_tag}")
+                          try:
+                              gh_json("GET", f"https://api.github.com/repos/{dest}/git/ref/tags/{encoded_tag}")
+                              rollback_errors.append(f"tag {tag_name} still exists after DELETE")
+                          except GhApiError as verify_tag_exc:
+                              if verify_tag_exc.status_code != 404:
+                                  rollback_errors.append(f"tag verify returned {verify_tag_exc}")
+                      except Exception as rb_exc:
+                          rollback_errors.append(f"tag delete failed: {rb_exc}")
+
+              if rollback_errors:
+                  raise SystemExit(
+                      f"PRIVATE DELIVERY FAILED and ROLLBACK INCOMPLETE for release {release_id}: {exc} | "
+                      f"Rollback errors: {'; '.join(rollback_errors)}"
+                  )
+              raise SystemExit(f"PRIVATE DELIVERY FAILED (verified rollback of release {release_id} succeeded): {exc}")
+
+          pub_assets = {a.get("name"): a for a in pub_rel.get("assets", [])}
+          pub_apk_asset = pub_assets.get(signed_filename) or apk_asset
+          release_html_url = pub_rel["html_url"]
+          apk_download_url = pub_apk_asset["browser_download_url"]
+          apk_asset_api_url = pub_apk_asset["url"]
+
+          with open(e["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"release_tag={tag_name}\n")
+              fh.write(f"release_url={release_html_url}\n")
+              fh.write(f"apk_download_url={apk_download_url}\n")
+              fh.write(f"apk_asset_api_url={apk_asset_api_url}\n")
+
+          print(f"Published private release: {release_html_url}")
+          print(f"Verified uploaded APK ({dl_apk_bytes} bytes, sha256={dl_apk_sha256})")
+          print(f"Direct private APK download link: {apk_download_url}")
+          PY
+
+      - name: Clean Up All Temporary Signing Files & Staging Artifacts
+        if: always()
+        run: |
+          if [ -d "$RUNNER_TEMP/signing-vault" ]; then
+            find "$RUNNER_TEMP/signing-vault" -type f -exec sh -c 'if command -v shred >/dev/null 2>&1; then shred -u "$1" || rm -f "$1"; else rm -f "$1"; fi' _ {} \;
+          fi
+          rm -rf "$RUNNER_TEMP/signing-vault" "$RUNNER_TEMP/signing-input" "$RUNNER_TEMP/signing-output"
+          rm -f "$RUNNER_TEMP"/*.jks "$RUNNER_TEMP"/*.keystore "$RUNNER_TEMP"/*.p12 "$RUNNER_TEMP"/*.apk "$RUNNER_TEMP/apksigner_signed_verify.txt" "$RUNNER_TEMP/signed_badging.txt" "$RUNNER_TEMP/unsigned_badging.txt" || true
+
+      - name: Write Official Signing & Private Delivery Summary
+        if: always()
+        env:
+          PINNED_COMMIT: ${{ needs.build_unsigned_apk.outputs.verified_source_commit }}
+          S_BYTES: ${{ steps.sign_apk.outputs.signed_bytes }}
+          S_SHA256: ${{ steps.sign_apk.outputs.signed_sha256 }}
+          S_CERT_SHA1: ${{ steps.sign_apk.outputs.verified_cert_sha1 }}
+          REL_TAG: ${{ steps.deliver_private_release.outputs.release_tag }}
+          REL_URL: ${{ steps.deliver_private_release.outputs.release_url }}
+          APK_DL_URL: ${{ steps.deliver_private_release.outputs.apk_download_url }}
+          APK_API_URL: ${{ steps.deliver_private_release.outputs.apk_asset_api_url }}
+        run: |
+          python3 - <<'PY'
+          import os
+          e = os.environ
+          summary = (
+              f"### Official Signed Release & Private Delivery Verification\n"
+              f"- Source Workflow Ref: `{e.get('GITHUB_REF', '')}`\n"
+              f"- Pinned Source Commit (`arena/bce92a81-executing`): `{e.get('PINNED_COMMIT', '')}`\n"
+              f"- Signed APK Bytes: **{e.get('S_BYTES') or 'failed'}**\n"
+              f"- Signed APK SHA-256: `{e.get('S_SHA256') or 'unavailable'}`\n"
+              f"- Verified Signing Certificate SHA-1: `{e.get('S_CERT_SHA1') or 'unavailable'}`\n"
+              f"- Public Artifact Upload of Signed APK: **Disabled (never uploaded to public artifacts)**\n"
+              f"- Private Destination Release (`evorez/Executing-`): `{e.get('REL_TAG') or 'not created'}`\n"
+              f"- Private Release Page: {e.get('REL_URL') or 'unavailable'}\n"
+              f"- Direct Private APK Download Link (requires `evorez/Executing-` access): {e.get('APK_DL_URL') or 'unavailable'}\n"
+              f"- Private Release Asset API URL: `{e.get('APK_API_URL') or 'unavailable'}`\n"
+          )
+          print(summary)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(summary)
+          PY
