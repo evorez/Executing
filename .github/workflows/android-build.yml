@@ -436,7 +436,8 @@ jobs:
       - name: Build Optimized QA Release APK (KSP, Compile, Lint, R8 Assembly)
         run: |
           set -o pipefail
-          gradle kspQaReleaseKotlin compileQaReleaseKotlin lintQaRelease assembleQaRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_qa_build.log
+          gradle kspQaReleaseKotlin compileQaReleaseKotlin lintQaRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_qa_build.log
+          gradle assembleQaRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee -a gradle_qa_build.log
 
       - name: Clean Up Temporary QA Signing Keystore & Sensitive Env
         if: always()
@@ -630,7 +631,8 @@ jobs:
       - name: Build Production Release APK (KSP, Compile, Lint, R8 Assembly)
         run: |
           set -o pipefail
-          gradle kspReleaseKotlin compileReleaseKotlin lintRelease assembleRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_prod_build.log
+          gradle kspReleaseKotlin compileReleaseKotlin lintRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_prod_build.log
+          gradle assembleRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee -a gradle_prod_build.log
 
       - name: Clean Up Temporary Production Signing Keystore
         if: always()
