@@ -181,11 +181,19 @@ class SixEditionsQuickLogInstrumentedTest {
         }
 
         lateinit var viewModel: ExecutingViewModel
+        composeRule.runOnUiThread {
+            viewModel = ExecutingViewModel(app)
+        }
+        runBlocking {
+            val deadline = System.currentTimeMillis() + 3_000L
+            while (viewModel.loadedSettings.value == null && System.currentTimeMillis() < deadline) {
+                kotlinx.coroutines.delay(15L)
+            }
+        }
         var showSheet by mutableStateOf(false)
         var savedValue = -1.0
 
         composeRule.setContent {
-            viewModel = remember { ExecutingViewModel(app) }
             ExecutingTheme(settings = AppSettings(appEdition = edition, reducedMotion = true)) {
                 ExecutingAppShell(viewModel = viewModel)
                 if (showSheet) {

@@ -69,7 +69,6 @@ import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.CloudBackupEncryptionMode
 import `in`.evorez.executing.domain.model.CloudBackupGenerationSummary
 import `in`.evorez.executing.domain.model.CloudBackupSyncStatus
-import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.screens.auth.OfficialGoogleSignInButton
 import `in`.evorez.executing.ui.screens.auth.findActivityOrSelf
@@ -218,7 +217,6 @@ fun AccountCloudBackupScreen(
                             OutlinedButton(
                                 enabled = !uiState.isBusy,
                                 onClick = {
-                                    AppLockManager.suppressNextRelockForSystemActivity()
                                     controller.signInWithGoogle(activityContext, forceAccountChooser = true)
                                 },
                                 modifier = Modifier.weight(1f),
@@ -244,9 +242,9 @@ fun AccountCloudBackupScreen(
                         OfficialGoogleSignInButton(
                             enabled = !uiState.isBusy && uiState.isOAuthConfigured,
                             isDarkTheme = colors.isDark,
+                            label = if (uiState.isBusy) "Signing in..." else "Sign in with Google",
                             onClick = {
-                                AppLockManager.suppressNextRelockForSystemActivity()
-                                controller.signInWithGoogle(activityContext, forceAccountChooser = false)
+                                controller.signInWithGoogle(activityContext, forceAccountChooser = true)
                             }
                         )
                         if (!uiState.isOAuthConfigured) {

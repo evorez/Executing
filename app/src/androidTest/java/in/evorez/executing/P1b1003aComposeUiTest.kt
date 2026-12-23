@@ -2,9 +2,12 @@ package `in`.evorez.executing
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
@@ -111,7 +114,9 @@ class P1b1003aComposeUiTest {
                 )
             }
         }
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("ACCENT COLOR"))
         composeRule.onNodeWithText("ACCENT COLOR").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("AMOLED GLOW"))
         composeRule.onNodeWithText("AMOLED GLOW").assertIsDisplayed()
     }
 }

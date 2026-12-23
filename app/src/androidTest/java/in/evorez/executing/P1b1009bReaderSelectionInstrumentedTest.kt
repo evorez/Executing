@@ -2,15 +2,22 @@ package `in`.evorez.executing
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
@@ -110,10 +117,10 @@ class P1b1009bReaderSelectionInstrumentedTest {
         assertThat(activeSelection!!.selectedExcerpt).isNotEmpty()
         composeRule.onNodeWithText("Adjust / Note").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Clear selection").assertIsDisplayed()
-        composeRule.onNodeWithText("Copy").assertIsDisplayed()
-        composeRule.onNodeWithText("Lookup").assertIsDisplayed()
-        composeRule.onNodeWithText("Apply").assertIsDisplayed()
-        composeRule.onNodeWithText("Share").assertIsDisplayed()
+        composeRule.onNodeWithText("Copy").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Lookup").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Apply Lesson").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Share").performScrollTo().assertIsDisplayed()
         assertThat(savedColor).isNull()
     }
 
@@ -121,21 +128,23 @@ class P1b1009bReaderSelectionInstrumentedTest {
     fun guidedProgramsSection_displaysDigitalDetoxAndExecutor90AndOpensInspectionSheet() {
         composeRule.setContent {
             ExecutingTheme(settings = AppSettings(appEdition = AppEdition.CLASSIC)) {
-                GuidedProgramsSection(
-                    activeHabits = emptyList(),
-                    enrollments = emptyList(),
-                    onStartProgram = { _, _, _, _, _ -> },
-                    onUpdateEnrollment = {}
-                )
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    GuidedProgramsSection(
+                        activeHabits = emptyList(),
+                        enrollments = emptyList(),
+                        onStartProgram = { _, _, _, _, _ -> },
+                        onUpdateEnrollment = {}
+                    )
+                }
             }
         }
 
-        composeRule.onNodeWithText("21-Day Digital Detox").assertIsDisplayed()
-        composeRule.onNodeWithText("90-Day Executor Challenge").assertIsDisplayed()
+        composeRule.onNodeWithText("21-Day Digital Detox").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("90-Day Executor Challenge").performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithText("90-Day Executor Challenge").performClick()
+        composeRule.onNodeWithText("90-Day Executor Challenge").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Start 90-Day Program").assertIsDisplayed()
+        composeRule.onNodeWithText("Start 90-Day Program").performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -162,9 +171,13 @@ class P1b1009bReaderSelectionInstrumentedTest {
 
         composeRule.onNodeWithText("Badges").performClick()
         composeRule.waitForIdle()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Program & Challenge Badges"))
         composeRule.onNodeWithText("Program & Challenge Badges").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Digital Autonomy"))
         composeRule.onNodeWithText("Digital Autonomy").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("90-Day Executor"))
         composeRule.onNodeWithText("90-Day Executor").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Unlocked · 2026-12-11"))
         composeRule.onNodeWithText("Unlocked · 2026-12-11").assertIsDisplayed()
     }
 }

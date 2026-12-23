@@ -15,8 +15,10 @@ import `in`.evorez.executing.domain.model.CloudBackupEncryptionMode
 import `in`.evorez.executing.domain.model.CloudBackupGenerationSummary
 import `in`.evorez.executing.domain.model.CloudBackupSyncStatus
 import `in`.evorez.executing.domain.model.GoogleAccountProfile
+import `in`.evorez.executing.platform.security.AppLockManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,6 +62,8 @@ data class CloudAccountUiState(
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val isRetryableError: Boolean = false,
+    val consecutiveCancelCount: Int = 0,
+    val lastDiagnostic: AuthDiagnosticSnapshot? = null,
     val discoveredGenerations: List<CloudBackupGenerationSummary> = emptyList(),
     val activeModal: CloudAccountFlowModal? = null,
     val pendingPostAuthNavigation: StartupDestination? = null
@@ -80,6 +84,8 @@ class CloudAccountController(
     )
     val uiState: StateFlow<CloudAccountUiState> = _uiState.asStateFlow()
 
+    private val authGuardLock = Any()
+    private var activeAuthJob: Job? = null
     private var lastConsentPurposeIsDiscovery: Boolean = true
     private var lastPendingBackupIncludeVoice: Boolean = false
 
@@ -115,8 +121,9 @@ class CloudAccountController(
         }
     }
 
-    fun signInWithGoogle(activityContext: Context, forceAccountChooser: Boolean = false) {
-        scope.launch {
+    fun signInWithGoogle(activityContext: Context, forceAccountChooser: Boolean = true) {
+        synchronized(authGuardLock) {
+            if (activeAuthJob?.isActive == true || _uiState.value.isBusy) return
             _uiState.update {
                 it.copy(
                     isBusy = true,
@@ -126,12 +133,19 @@ class CloudAccountController(
                     isRetryableError = false
                 )
             }
-            val outcome = if (forceAccountChooser) {
-                googleAuthClient.signInWithChooser(activityContext)
-            } else {
-                googleAuthClient.signInWithAuthorizedFallback(activityContext)
+            activeAuthJob = scope.launch {
+                AppLockManager.beginExternalAuthFlow()
+                val outcome = try {
+                    if (forceAccountChooser) {
+                        googleAuthClient.signInWithChooser(activityContext)
+                    } else {
+                        googleAuthClient.signInWithAuthorizedFallback(activityContext)
+                    }
+                } finally {
+                    AppLockManager.endExternalAuthFlow()
+                }
+                handleGoogleSignInOutcome(activityContext, outcome)
             }
-            handleGoogleSignInOutcome(activityContext, outcome)
         }
     }
 
@@ -195,6 +209,13 @@ class CloudAccountController(
                     }
                 }
 
+                _uiState.update {
+                    it.copy(
+                        consecutiveCancelCount = 0,
+                        lastDiagnostic = googleAuthClient.lastDiagnostic()
+                    )
+                }
+
                 authorizeDriveAndDiscoverInternal(
                     context = activityContext,
                     profile = profile
@@ -202,21 +223,37 @@ class CloudAccountController(
             }
 
             GoogleSignInOutcome.Cancelled -> {
-                _uiState.update {
-                    it.copy(
+                val diag = googleAuthClient.lastDiagnostic() ?: AuthDiagnosticSnapshot(
+                    code = AuthDiagnosticCode.USER_CANCELLED,
+                    detail = "Sign-in prompt dismissed or cancelled before token issuance"
+                )
+                _uiState.update { cur ->
+                    val nextCancels = cur.consecutiveCancelCount + 1
+                    cur.copy(
                         isBusy = false,
                         busyLabel = "",
-                        statusMessage = "Google Sign-In cancelled. Tap Sign in with Google whenever you're ready."
+                        consecutiveCancelCount = nextCancels,
+                        lastDiagnostic = diag,
+                        statusMessage = if (nextCancels >= 2) {
+                            "Google Sign-In cancelled. If you already selected an account and it still closed, expand \"Trouble signing in?\" below to check Play Services and build configuration."
+                        } else {
+                            "Google Sign-In cancelled. Tap Sign in with Google whenever you're ready."
+                        }
                     )
                 }
             }
 
             is GoogleSignInOutcome.NotConfigured -> {
+                val diag = googleAuthClient.lastDiagnostic() ?: AuthDiagnosticSnapshot(
+                    code = AuthDiagnosticCode.NOT_CONFIGURED,
+                    detail = outcome.message
+                )
                 _uiState.update {
                     it.copy(
                         isOAuthConfigured = false,
                         isBusy = false,
                         busyLabel = "",
+                        lastDiagnostic = diag,
                         errorMessage = outcome.message,
                         isRetryableError = false
                     )
@@ -224,10 +261,15 @@ class CloudAccountController(
             }
 
             is GoogleSignInOutcome.NoAccountsAvailable -> {
+                val diag = googleAuthClient.lastDiagnostic() ?: AuthDiagnosticSnapshot(
+                    code = outcome.diagnosticCode ?: AuthDiagnosticCode.NO_ACCOUNTS_AVAILABLE,
+                    detail = outcome.message
+                )
                 _uiState.update {
                     it.copy(
                         isBusy = false,
                         busyLabel = "",
+                        lastDiagnostic = diag,
                         errorMessage = outcome.message,
                         isRetryableError = true
                     )
@@ -235,10 +277,15 @@ class CloudAccountController(
             }
 
             is GoogleSignInOutcome.ProviderUnavailable -> {
+                val diag = googleAuthClient.lastDiagnostic() ?: AuthDiagnosticSnapshot(
+                    code = outcome.diagnosticCode ?: AuthDiagnosticCode.PROVIDER_UNAVAILABLE,
+                    detail = outcome.message
+                )
                 _uiState.update {
                     it.copy(
                         isBusy = false,
                         busyLabel = "",
+                        lastDiagnostic = diag,
                         errorMessage = outcome.message,
                         isRetryableError = true
                     )
@@ -246,10 +293,15 @@ class CloudAccountController(
             }
 
             is GoogleSignInOutcome.Failed -> {
+                val diag = googleAuthClient.lastDiagnostic() ?: AuthDiagnosticSnapshot(
+                    code = outcome.diagnosticCode ?: AuthDiagnosticCode.UNKNOWN_ERROR,
+                    detail = outcome.message
+                )
                 _uiState.update {
                     it.copy(
                         isBusy = false,
                         busyLabel = "",
+                        lastDiagnostic = diag,
                         errorMessage = outcome.message,
                         isRetryableError = outcome.isRetryable
                     )
@@ -304,9 +356,24 @@ class CloudAccountController(
     }
 
     fun requestDriveAuthorizationAndDiscover(context: Context = appContext) {
-        scope.launch {
-            val profile = prefs.getSnapshot().cloudAccountV1.toProfileOrNull() ?: return@launch
-            authorizeDriveAndDiscoverInternal(context, profile)
+        synchronized(authGuardLock) {
+            if (activeAuthJob?.isActive == true || _uiState.value.isBusy) return
+            _uiState.update {
+                it.copy(
+                    isBusy = true,
+                    busyLabel = "Connecting Google Drive backup...",
+                    errorMessage = null,
+                    statusMessage = null
+                )
+            }
+            activeAuthJob = scope.launch {
+                val profile = prefs.getSnapshot().cloudAccountV1.toProfileOrNull()
+                if (profile == null) {
+                    _uiState.update { it.copy(isBusy = false, busyLabel = "") }
+                    return@launch
+                }
+                authorizeDriveAndDiscoverInternal(context, profile)
+            }
         }
     }
 
@@ -625,6 +692,20 @@ class CloudAccountController(
         }
     }
 
+    fun keepLocalAndSyncNow(context: Context = appContext) {
+        scope.launch {
+            prefs.update { cur ->
+                cur.copy(
+                    cloudAccountV1 = cur.cloudAccountV1.copy(
+                        autoCloudBackupEnabled = true
+                    )
+                )
+            }
+            CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
+            backupNow(context = context)
+        }
+    }
+
     fun backupNow(
         context: Context = appContext,
         passwordChars: CharArray? = null,
@@ -718,7 +799,8 @@ class CloudAccountController(
     ) {
         val snap = prefs.getSnapshot()
         val mode = snap.cloudAccountV1.encryptionModeEnum()
-        val outcome = CloudBackupCoordinator.performBackup(
+        val pwCopyForRetry = passwordChars?.copyOf()
+        var outcome = CloudBackupCoordinator.performBackup(
             db = db,
             prefs = prefs,
             remoteStorage = remoteStorage,
@@ -730,6 +812,36 @@ class CloudAccountController(
             force = force,
             context = appContext
         )
+        if (outcome is CloudBackupOutcome.Failed && outcome.error is RemoteCloudError.Unauthorized) {
+            val email = snap.cloudAccountV1.signedInEmail
+            driveAuthClient.invalidateToken(accountKey)
+            val refreshed = if (email.isNotBlank()) {
+                driveAuthClient.authorizeDriveAppData(
+                    context = appContext,
+                    email = email,
+                    accountKey = accountKey,
+                    forceRefresh = true
+                )
+            } else null
+            if (refreshed is DriveAuthOutcome.Authorized) {
+                outcome = CloudBackupCoordinator.performBackup(
+                    db = db,
+                    prefs = prefs,
+                    remoteStorage = remoteStorage,
+                    accessToken = refreshed.accessToken,
+                    accountKey = accountKey,
+                    mode = mode,
+                    passwordChars = pwCopyForRetry,
+                    includeVoiceAudio = includeVoiceAudio,
+                    force = force,
+                    context = appContext
+                )
+            } else {
+                pwCopyForRetry?.fill('\u0000')
+            }
+        } else {
+            pwCopyForRetry?.fill('\u0000')
+        }
         when (outcome) {
             is CloudBackupOutcome.Uploaded -> {
                 CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
@@ -863,7 +975,8 @@ class CloudAccountController(
         passwordChars: CharArray?,
         navigateHomeOnSuccess: Boolean
     ) {
-        val outcome = CloudBackupCoordinator.restoreFromCloud(
+        val pwCopyForRetry = passwordChars?.copyOf()
+        var outcome = CloudBackupCoordinator.restoreFromCloud(
             db = db,
             prefs = prefs,
             remoteStorage = remoteStorage,
@@ -872,6 +985,30 @@ class CloudAccountController(
             passwordChars = passwordChars,
             context = appContext
         )
+        if (outcome is CloudRestoreOutcome.Failed && outcome.error is RemoteCloudError.Unauthorized) {
+            driveAuthClient.invalidateToken(profile.accountKey)
+            val refreshed = driveAuthClient.authorizeDriveAppData(
+                context = appContext,
+                email = profile.email,
+                accountKey = profile.accountKey,
+                forceRefresh = true
+            )
+            if (refreshed is DriveAuthOutcome.Authorized) {
+                outcome = CloudBackupCoordinator.restoreFromCloud(
+                    db = db,
+                    prefs = prefs,
+                    remoteStorage = remoteStorage,
+                    accessToken = refreshed.accessToken,
+                    generation = generation,
+                    passwordChars = pwCopyForRetry,
+                    context = appContext
+                )
+            } else {
+                pwCopyForRetry?.fill('\u0000')
+            }
+        } else {
+            pwCopyForRetry?.fill('\u0000')
+        }
         when (outcome) {
             is CloudRestoreOutcome.Success -> {
                 onAfterDataMutated()
@@ -1080,7 +1217,20 @@ class CloudAccountController(
                         handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
                         return@launch
                     }
-                    when (val res = CloudBackupCoordinator.deleteAllCloudBackups(prefs, remoteStorage, auth.accessToken, profile.accountKey)) {
+                    var res = CloudBackupCoordinator.deleteAllCloudBackups(prefs, remoteStorage, auth.accessToken, profile.accountKey)
+                    if (res is RemoteCloudResult.Failure && res.error is RemoteCloudError.Unauthorized) {
+                        driveAuthClient.invalidateToken(profile.accountKey)
+                        val refreshed = driveAuthClient.authorizeDriveAppData(
+                            context = appContext,
+                            email = profile.email,
+                            accountKey = profile.accountKey,
+                            forceRefresh = true
+                        )
+                        if (refreshed is DriveAuthOutcome.Authorized) {
+                            res = CloudBackupCoordinator.deleteAllCloudBackups(prefs, remoteStorage, refreshed.accessToken, profile.accountKey)
+                        }
+                    }
+                    when (res) {
                         is RemoteCloudResult.Success -> {
                             _uiState.update {
                                 it.copy(
@@ -1161,6 +1311,8 @@ class CloudAccountController(
             val accountKey = snap.cloudAccountV1.signedInAccountKey
             if (alsoSignOut && accountKey.isNotBlank()) {
                 CloudBackupScheduler.cancelAllForAccount(appContext, accountKey)
+                CloudBackupCredentialStore.clearForAccount(appContext, accountKey)
+                ProfileAvatarDownloader.deleteForAccount(appContext, accountKey)
                 driveAuthClient.invalidateToken(accountKey)
                 googleAuthClient.signOut(appContext)
             }

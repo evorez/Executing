@@ -1,12 +1,15 @@
 package `in`.evorez.executing.data.cloud
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.os.TransactionTooLargeException
 import android.util.Base64
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialCustomException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialInterruptedException
 import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
@@ -15,6 +18,7 @@ import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import `in`.evorez.executing.domain.model.GoogleAccountProfile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -25,10 +29,20 @@ import java.security.SecureRandom
 sealed class GoogleSignInOutcome {
     data class Success(val profile: GoogleAccountProfile) : GoogleSignInOutcome()
     data object Cancelled : GoogleSignInOutcome()
-    data class NoAccountsAvailable(val message: String) : GoogleSignInOutcome()
+    data class NoAccountsAvailable(
+        val message: String,
+        val diagnosticCode: AuthDiagnosticCode? = null
+    ) : GoogleSignInOutcome()
     data class NotConfigured(val message: String) : GoogleSignInOutcome()
-    data class ProviderUnavailable(val message: String) : GoogleSignInOutcome()
-    data class Failed(val message: String, val isRetryable: Boolean = true) : GoogleSignInOutcome()
+    data class ProviderUnavailable(
+        val message: String,
+        val diagnosticCode: AuthDiagnosticCode? = null
+    ) : GoogleSignInOutcome()
+    data class Failed(
+        val message: String,
+        val isRetryable: Boolean = true,
+        val diagnosticCode: AuthDiagnosticCode? = null
+    ) : GoogleSignInOutcome()
 }
 
 interface GoogleAuthClient {
@@ -36,6 +50,7 @@ interface GoogleAuthClient {
     suspend fun signInWithAuthorizedFallback(activityContext: Context): GoogleSignInOutcome
     suspend fun signInWithChooser(activityContext: Context): GoogleSignInOutcome
     suspend fun signOut(context: Context)
+    fun lastDiagnostic(): AuthDiagnosticSnapshot? = null
 }
 
 object GoogleIdJwtDecoder {
@@ -92,19 +107,118 @@ object GoogleIdJwtDecoder {
     }
 }
 
-class AndroidGoogleAuthClient : GoogleAuthClient {
+/**
+ * Classifies Credential Manager cancellation vs GMS-wrapped configuration/cooldown/network
+ * failures without leaking PII. Pure helper for direct unit testing.
+ */
+internal object GoogleCredentialErrorClassifier {
+    fun classifyCancellation(rawType: String?, rawMessage: String?): GoogleSignInOutcome {
+        val msg = rawMessage.orEmpty().trim()
+        val lower = "${rawType.orEmpty()} $msg".lowercase()
+
+        val isTechnicalFailure = lower.contains("28444") ||
+            lower.contains("28436") ||
+            lower.contains("10:") ||
+            lower.contains("developer_error") ||
+            lower.contains("sha") ||
+            lower.contains("signature") ||
+            lower.contains("mismatch") ||
+            lower.contains("reauth") ||
+            lower.contains("cannot find") ||
+            lower.contains("client id") ||
+            lower.contains("not configured") ||
+            lower.contains("access_denied") ||
+            lower.contains("unverified") ||
+            lower.contains("test user") ||
+            lower.contains("internal error") ||
+            lower.contains("8:")
+
+        if (isTechnicalFailure) {
+            return GoogleSignInOutcome.Failed(
+                message = "Google Sign-In could not verify this app configuration or account access. Check Play Services and Google Cloud OAuth SHA-1 / Test Users for ${GoogleAuthConfig.activePackageId()}.",
+                isRetryable = true,
+                diagnosticCode = AuthDiagnosticCode.GMS_CONFIGURATION_OR_SHA_MISMATCH
+            )
+        }
+
+        if (lower.contains("network") || lower.contains("timeout") || lower.contains("7:")) {
+            return GoogleSignInOutcome.Failed(
+                message = "Network connection required to complete Google Sign-In.",
+                isRetryable = true,
+                diagnosticCode = AuthDiagnosticCode.NETWORK_ERROR
+            )
+        }
+
+        if (lower.contains("cooldown") || lower.contains("too many") || lower.contains("backoff") || lower.contains("28432")) {
+            return GoogleSignInOutcome.Failed(
+                message = "Google Sign-In prompt was temporarily rate-limited by Play Services. Please tap Sign in with Google again.",
+                isRetryable = true,
+                diagnosticCode = AuthDiagnosticCode.GMS_RATE_LIMITED_OR_COOLDOWN
+            )
+        }
+
+        if (lower.contains("play services") || lower.contains("service_missing") || lower.contains("service_version") || lower.contains("service_disabled")) {
+            return GoogleSignInOutcome.ProviderUnavailable(
+                message = "Google Play Services needs to be installed or updated to complete Google Sign-In.",
+                diagnosticCode = AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED
+            )
+        }
+
+        return GoogleSignInOutcome.Cancelled
+    }
+
+    fun classifyGenericCredentialException(rawType: String?, rawMessage: String?): GoogleSignInOutcome {
+        val typeAndMsg = "${rawType.orEmpty()} ${rawMessage.orEmpty()}".lowercase()
+        return when {
+            typeAndMsg.contains("network") || typeAndMsg.contains("timeout") || typeAndMsg.contains("7:") ->
+                GoogleSignInOutcome.Failed(
+                    message = "Network connection required to complete Google Sign-In.",
+                    isRetryable = true,
+                    diagnosticCode = AuthDiagnosticCode.NETWORK_ERROR
+                )
+            typeAndMsg.contains("play services") || typeAndMsg.contains("service_missing") ||
+                typeAndMsg.contains("service_version") || typeAndMsg.contains("service_disabled") ->
+                GoogleSignInOutcome.ProviderUnavailable(
+                    message = "Google Play Services needs to be updated to complete Google Sign-In.",
+                    diagnosticCode = AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED
+                )
+            typeAndMsg.contains("28444") || typeAndMsg.contains("28436") || typeAndMsg.contains("10:") ||
+                typeAndMsg.contains("developer") || typeAndMsg.contains("sha") || typeAndMsg.contains("mismatch") ->
+                GoogleSignInOutcome.Failed(
+                    message = "Google Sign-In could not verify this build's OAuth configuration (${GoogleAuthConfig.activePackageId()}).",
+                    isRetryable = true,
+                    diagnosticCode = AuthDiagnosticCode.GMS_CONFIGURATION_OR_SHA_MISMATCH
+                )
+            else ->
+                GoogleSignInOutcome.Failed(
+                    message = "Google Sign-In could not be completed. Please try again.",
+                    isRetryable = true,
+                    diagnosticCode = AuthDiagnosticCode.UNKNOWN_ERROR
+                )
+        }
+    }
+}
+
+class AndroidGoogleAuthClient(
+    private val playServicesChecker: PlayServicesAvailabilityChecker = AndroidPlayServicesAvailabilityChecker
+) : GoogleAuthClient {
+
+    @Volatile
+    private var latestDiagnostic: AuthDiagnosticSnapshot? = null
 
     override fun isConfigured(context: Context): Boolean = GoogleAuthConfig.isConfigured(context)
 
+    override fun lastDiagnostic(): AuthDiagnosticSnapshot? = latestDiagnostic
+
     override suspend fun signInWithAuthorizedFallback(activityContext: Context): GoogleSignInOutcome {
+        val preflight = runPreflightChecks(activityContext)
+        if (preflight != null) return preflight
+
         val webClientId = GoogleAuthConfig.webClientId(activityContext)
-        if (!GoogleAuthConfig.isValidWebClientId(webClientId)) {
-            return GoogleSignInOutcome.NotConfigured(
-                "Google Sign-In is not configured for this build yet. See GOOGLE_AUTH_SETUP.md."
-            )
-        }
-        val credentialManager = CredentialManager.create(activityContext)
-        // 1. Try previously authorized Google account first (fast returning-user experience)
+        val uiContext = activityContext.findActivityOrNull() ?: activityContext
+        val credentialManager = CredentialManager.create(uiContext)
+
+        // 1. Try previously authorized Google account first (returning-user convenience)
         val authorizedRequest = GetCredentialRequest.Builder()
             .addCredentialOption(
                 GetGoogleIdOption.Builder()
@@ -115,7 +229,7 @@ class AndroidGoogleAuthClient : GoogleAuthClient {
                     .build()
             )
             .build()
-        val firstTry = executeCredentialRequest(credentialManager, activityContext, authorizedRequest)
+        val firstTry = executeCredentialRequest(credentialManager, uiContext, authorizedRequest)
         if (firstTry !is GoogleSignInOutcome.NoAccountsAvailable) {
             return firstTry
         }
@@ -130,23 +244,22 @@ class AndroidGoogleAuthClient : GoogleAuthClient {
                     .build()
             )
             .build()
-        val secondTry = executeCredentialRequest(credentialManager, activityContext, allAccountsRequest)
+        val secondTry = executeCredentialRequest(credentialManager, uiContext, allAccountsRequest)
         if (secondTry !is GoogleSignInOutcome.NoAccountsAvailable) {
             return secondTry
         }
 
         // 3. Explicit Sign in with Google bottom sheet button flow
-        return signInWithChooser(activityContext)
+        return signInWithChooser(uiContext)
     }
 
     override suspend fun signInWithChooser(activityContext: Context): GoogleSignInOutcome {
+        val preflight = runPreflightChecks(activityContext)
+        if (preflight != null) return preflight
+
         val webClientId = GoogleAuthConfig.webClientId(activityContext)
-        if (!GoogleAuthConfig.isValidWebClientId(webClientId)) {
-            return GoogleSignInOutcome.NotConfigured(
-                "Google Sign-In is not configured for this build yet. See GOOGLE_AUTH_SETUP.md."
-            )
-        }
-        val credentialManager = CredentialManager.create(activityContext)
+        val uiContext = activityContext.findActivityOrNull() ?: activityContext
+        val credentialManager = CredentialManager.create(uiContext)
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(
                 GetSignInWithGoogleOption.Builder(webClientId)
@@ -154,13 +267,51 @@ class AndroidGoogleAuthClient : GoogleAuthClient {
                     .build()
             )
             .build()
-        return executeCredentialRequest(credentialManager, activityContext, request)
+        return executeCredentialRequest(credentialManager, uiContext, request)
     }
 
     override suspend fun signOut(context: Context) {
         runCatching {
-            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+            CredentialManager.create(context.applicationContext).clearCredentialState(ClearCredentialStateRequest())
         }
+    }
+
+    private fun runPreflightChecks(activityContext: Context): GoogleSignInOutcome? {
+        val webClientId = GoogleAuthConfig.webClientId(activityContext)
+        if (!GoogleAuthConfig.isValidWebClientId(webClientId)) {
+            val ps = playServicesChecker.check(activityContext)
+            recordDiagnostic(AuthDiagnosticCode.NOT_CONFIGURED, "Invalid or empty executing_google_web_client_id", ps)
+            return GoogleSignInOutcome.NotConfigured(
+                "Google Sign-In is not configured for this build yet. See GOOGLE_AUTH_SETUP.md."
+            )
+        }
+        val psStatus = playServicesChecker.check(activityContext)
+        when (psStatus) {
+            PlayServicesStatus.UNAVAILABLE -> {
+                recordDiagnostic(AuthDiagnosticCode.PLAY_SERVICES_UNAVAILABLE, "Google Play Services unavailable/disabled", psStatus)
+                return GoogleSignInOutcome.ProviderUnavailable(
+                    "Google Play Services is unavailable or disabled on this device. Install or enable Google Play Services to sign in.",
+                    diagnosticCode = AuthDiagnosticCode.PLAY_SERVICES_UNAVAILABLE
+                )
+            }
+            PlayServicesStatus.UPDATE_REQUIRED -> {
+                recordDiagnostic(AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED, "Google Play Services update required", psStatus)
+                return GoogleSignInOutcome.ProviderUnavailable(
+                    "Google Play Services needs to be updated before signing in with Google.",
+                    diagnosticCode = AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED
+                )
+            }
+            PlayServicesStatus.AVAILABLE -> Unit
+        }
+        if (activityContext.findActivityOrNull() == null) {
+            recordDiagnostic(AuthDiagnosticCode.INVALID_ACTIVITY_CONTEXT, "Context is not an Activity", psStatus)
+            return GoogleSignInOutcome.Failed(
+                "Unable to open Google Sign-In prompt from this window. Please try again from the active screen.",
+                isRetryable = true,
+                diagnosticCode = AuthDiagnosticCode.INVALID_ACTIVITY_CONTEXT
+            )
+        }
+        return null
     }
 
     private suspend fun executeCredentialRequest(
@@ -168,6 +319,7 @@ class AndroidGoogleAuthClient : GoogleAuthClient {
         activityContext: Context,
         request: GetCredentialRequest
     ): GoogleSignInOutcome {
+        val psStatus = playServicesChecker.check(activityContext)
         return try {
             val result = credentialManager.getCredential(
                 request = request,
@@ -186,45 +338,116 @@ class AndroidGoogleAuthClient : GoogleAuthClient {
                     fallbackPictureUrl = googleCred.profilePictureUri?.toString()
                 )
                 if (profile != null) {
+                    recordDiagnostic(AuthDiagnosticCode.OK, "ID token credential verified locally", psStatus)
                     GoogleSignInOutcome.Success(profile)
                 } else {
-                    GoogleSignInOutcome.Failed("Google returned an incomplete account profile.")
+                    recordDiagnostic(AuthDiagnosticCode.TOKEN_PARSE_FAILED, "JWT missing email/sub claims", psStatus)
+                    GoogleSignInOutcome.Failed(
+                        "Google returned an incomplete account profile.",
+                        diagnosticCode = AuthDiagnosticCode.TOKEN_PARSE_FAILED
+                    )
                 }
             } else {
-                GoogleSignInOutcome.Failed("Unsupported credential type returned by Google Play Services.")
+                recordDiagnostic(AuthDiagnosticCode.UNKNOWN_ERROR, "Unsupported credential type: ${credential.type}", psStatus)
+                GoogleSignInOutcome.Failed(
+                    "Unsupported credential type returned by Google Play Services.",
+                    diagnosticCode = AuthDiagnosticCode.UNKNOWN_ERROR
+                )
             }
-        } catch (_: GetCredentialCancellationException) {
-            GoogleSignInOutcome.Cancelled
+        } catch (e: GetCredentialCancellationException) {
+            val classified = GoogleCredentialErrorClassifier.classifyCancellation(e.type, e.message)
+            val code = when (classified) {
+                is GoogleSignInOutcome.Failed -> classified.diagnosticCode ?: AuthDiagnosticCode.USER_CANCELLED
+                is GoogleSignInOutcome.ProviderUnavailable -> classified.diagnosticCode ?: AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED
+                else -> AuthDiagnosticCode.USER_CANCELLED
+            }
+            recordDiagnostic(code, "GetCredentialCancellationException (${e.type})", psStatus)
+            classified
         } catch (_: NoCredentialException) {
+            recordDiagnostic(AuthDiagnosticCode.NO_ACCOUNTS_AVAILABLE, "NoCredentialException", psStatus)
             GoogleSignInOutcome.NoAccountsAvailable(
-                "No Google account was available on this device. Add a Google account in device settings and try again."
+                "No Google account was available on this device. Add a Google account in device settings and try again.",
+                diagnosticCode = AuthDiagnosticCode.NO_ACCOUNTS_AVAILABLE
             )
-        } catch (_: GetCredentialProviderConfigurationException) {
+        } catch (e: GetCredentialProviderConfigurationException) {
+            recordDiagnostic(AuthDiagnosticCode.PROVIDER_UNAVAILABLE, "ProviderConfigException (${e.type})", psStatus)
             GoogleSignInOutcome.ProviderUnavailable(
-                "Google Credential Manager provider is unavailable on this device. Check Google Play Services."
+                "Google Credential Manager provider is unavailable on this device. Check Google Play Services.",
+                diagnosticCode = AuthDiagnosticCode.PROVIDER_UNAVAILABLE
             )
-        } catch (_: GetCredentialUnsupportedException) {
+        } catch (e: GetCredentialUnsupportedException) {
+            recordDiagnostic(AuthDiagnosticCode.PROVIDER_UNAVAILABLE, "UnsupportedException (${e.type})", psStatus)
             GoogleSignInOutcome.ProviderUnavailable(
-                "Google Sign-In is unavailable on this device. Please install or update Google Play Services."
+                "Google Sign-In is unavailable on this device. Please install or update Google Play Services.",
+                diagnosticCode = AuthDiagnosticCode.PROVIDER_UNAVAILABLE
             )
         } catch (_: GetCredentialInterruptedException) {
+            recordDiagnostic(AuthDiagnosticCode.INTERRUPTED, "GetCredentialInterruptedException", psStatus)
             GoogleSignInOutcome.Failed(
                 "Google Sign-In was interrupted. Please check your connection and try again.",
-                isRetryable = true
+                isRetryable = true,
+                diagnosticCode = AuthDiagnosticCode.INTERRUPTED
             )
+        } catch (_: GoogleIdTokenParsingException) {
+            recordDiagnostic(AuthDiagnosticCode.TOKEN_PARSE_FAILED, "GoogleIdTokenParsingException", psStatus)
+            GoogleSignInOutcome.Failed(
+                "Could not parse Google Sign-In response. Please update Google Play Services and try again.",
+                isRetryable = true,
+                diagnosticCode = AuthDiagnosticCode.TOKEN_PARSE_FAILED
+            )
+        } catch (e: GetCredentialCustomException) {
+            val classified = GoogleCredentialErrorClassifier.classifyGenericCredentialException(e.type, e.message)
+            val code = (classified as? GoogleSignInOutcome.Failed)?.diagnosticCode ?: AuthDiagnosticCode.UNKNOWN_ERROR
+            recordDiagnostic(code, "CustomException (${e.type})", psStatus)
+            classified
         } catch (e: GetCredentialException) {
-            val typeAndMsg = "${e.type} ${e.message.orEmpty()}".lowercase()
-            val safeReason = when {
-                typeAndMsg.contains("network") || typeAndMsg.contains("timeout") ->
-                    "Network connection required to complete Google Sign-In."
-                typeAndMsg.contains("play services") || typeAndMsg.contains("service_missing") || typeAndMsg.contains("service_version") ->
-                    "Google Play Services needs to be updated to complete Google Sign-In."
-                else -> "Google Sign-In could not be completed. Please try again."
+            val classified = GoogleCredentialErrorClassifier.classifyGenericCredentialException(e.type, e.message)
+            val code = when (classified) {
+                is GoogleSignInOutcome.Failed -> classified.diagnosticCode ?: AuthDiagnosticCode.UNKNOWN_ERROR
+                is GoogleSignInOutcome.ProviderUnavailable -> classified.diagnosticCode ?: AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED
+                else -> AuthDiagnosticCode.UNKNOWN_ERROR
             }
-            GoogleSignInOutcome.Failed(safeReason, isRetryable = true)
-        } catch (_: Throwable) {
-            GoogleSignInOutcome.Failed("Google Sign-In failed unexpectedly. Please try again.")
+            recordDiagnostic(code, "GetCredentialException (${e.type})", psStatus)
+            classified
+        } catch (_: TransactionTooLargeException) {
+            // Known Android 14+ Credential Manager bug on GetGoogleIdOption with many accounts -> retry via chooser if needed
+            recordDiagnostic(AuthDiagnosticCode.PROVIDER_UNAVAILABLE, "TransactionTooLargeException", psStatus)
+            GoogleSignInOutcome.NoAccountsAvailable(
+                "Too many accounts for One Tap; switching to Google Account chooser.",
+                diagnosticCode = AuthDiagnosticCode.PROVIDER_UNAVAILABLE
+            )
+        } catch (_: ActivityNotFoundException) {
+            recordDiagnostic(AuthDiagnosticCode.PROVIDER_UNAVAILABLE, "ActivityNotFoundException", psStatus)
+            GoogleSignInOutcome.ProviderUnavailable(
+                "No Google Sign-In handler was found on this device. Please check Google Play Services.",
+                diagnosticCode = AuthDiagnosticCode.PROVIDER_UNAVAILABLE
+            )
+        } catch (_: SecurityException) {
+            recordDiagnostic(AuthDiagnosticCode.GMS_CONFIGURATION_OR_SHA_MISMATCH, "SecurityException", psStatus)
+            GoogleSignInOutcome.Failed(
+                "Google Sign-In was blocked by system security policy for ${GoogleAuthConfig.activePackageId()}.",
+                isRetryable = true,
+                diagnosticCode = AuthDiagnosticCode.GMS_CONFIGURATION_OR_SHA_MISMATCH
+            )
+        } catch (t: Throwable) {
+            recordDiagnostic(AuthDiagnosticCode.UNKNOWN_ERROR, t::class.java.simpleName, psStatus)
+            GoogleSignInOutcome.Failed(
+                "Google Sign-In failed unexpectedly. Please try again.",
+                diagnosticCode = AuthDiagnosticCode.UNKNOWN_ERROR
+            )
         }
+    }
+
+    private fun recordDiagnostic(
+        code: AuthDiagnosticCode,
+        detail: String,
+        playServicesStatus: PlayServicesStatus
+    ) {
+        latestDiagnostic = AuthDiagnosticSnapshot(
+            code = code,
+            detail = detail,
+            playServicesStatus = playServicesStatus
+        )
     }
 
     private fun generateHashedNonce(): String {

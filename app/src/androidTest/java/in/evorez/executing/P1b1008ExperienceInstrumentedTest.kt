@@ -67,7 +67,7 @@ class P1b1008ExperienceInstrumentedTest {
         // Screen 3: Personalization
         composeRule.onNodeWithText("What are you working towards?").assertIsDisplayed()
         composeRule.onNodeWithText("Fitness").performScrollTo().performClick()
-        composeRule.onNodeWithText("Continue").performScrollTo().performClick()
+        composeRule.onNodeWithText("Build My Starter Plan").performScrollTo().performClick()
 
         // Screen 4: Choose Your Style
         composeRule.onNodeWithText("Make it yours.").assertIsDisplayed()

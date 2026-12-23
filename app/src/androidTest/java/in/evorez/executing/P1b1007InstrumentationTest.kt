@@ -2,12 +2,16 @@ package `in`.evorez.executing
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -167,21 +171,29 @@ class P1b1007InstrumentationTest {
             cappedByDailyLimit = false
         )
 
-        for (edition in AppEdition.entries) {
-            var completedClicked = false
-            composeRule.setContent {
-                val settings = AppSettings(appEdition = edition)
-                ExecutingTheme(settings = settings) {
-                    HomePersonalGrowthStrip(
-                        settings = settings,
-                        state = HomePersonalGrowthState(
-                            activeCommitments = listOf(challenge),
-                            lastVariableRewardOutcome = bonus,
-                            onCompleteCommitment = { completedClicked = true }
-                        )
+        var currentEdition by mutableStateOf(AppEdition.CLASSIC)
+        var completedClicked by mutableStateOf(false)
+
+        composeRule.setContent {
+            val settings = AppSettings(appEdition = currentEdition)
+            ExecutingTheme(settings = settings) {
+                HomePersonalGrowthStrip(
+                    settings = settings,
+                    state = HomePersonalGrowthState(
+                        activeCommitments = listOf(challenge),
+                        lastVariableRewardOutcome = bonus,
+                        onCompleteCommitment = { completedClicked = true }
                     )
-                }
+                )
             }
+        }
+
+        for (edition in AppEdition.entries) {
+            composeRule.runOnUiThread {
+                completedClicked = false
+                currentEdition = edition
+            }
+            composeRule.waitForIdle()
             composeRule.onNodeWithText("RARE BONUS · +12 XP").assertIsDisplayed()
             composeRule.onNodeWithText("RESET STEP").assertIsDisplayed()
             composeRule.onNodeWithText("Done").performClick()
@@ -272,9 +284,9 @@ class P1b1007InstrumentationTest {
                 )
             }
         }
-        composeRule.onNodeWithText("timing may adjust for battery optimization", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("exported .md files are readable plaintext", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("Link Folder").performClick()
+        composeRule.onNodeWithText("timing may adjust for battery optimization", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("exported .md files are readable plaintext", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Link Folder").performScrollTo().performClick()
         composeRule.onNodeWithText("Plaintext Markdown Notice").assertIsDisplayed()
     }
 }

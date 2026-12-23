@@ -60,7 +60,7 @@ fun CloudAccountModalHost(
     val consentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
-        AppLockManager.clearSuppressRelock()
+        AppLockManager.endExternalAuthFlow()
         controller.handleDriveConsentResult(result.data)
     }
 
@@ -68,13 +68,13 @@ fun CloudAccountModalHost(
 
     LaunchedEffect(modal) {
         if (modal is CloudAccountFlowModal.DriveConsentRequired) {
-            AppLockManager.suppressNextRelockForSystemActivity()
+            AppLockManager.beginExternalAuthFlow()
             runCatching {
                 consentLauncher.launch(
                     IntentSenderRequest.Builder(modal.pendingIntent.intentSender).build()
                 )
             }.onFailure {
-                AppLockManager.clearSuppressRelock()
+                AppLockManager.endExternalAuthFlow()
                 controller.dismissModal()
             }
         }
@@ -344,8 +344,7 @@ fun CloudAccountModalHost(
                         }
                         OutlinedButton(
                             onClick = {
-                                controller.updateCloudBackupPreferences(autoEnabled = true)
-                                controller.backupNow()
+                                controller.keepLocalAndSyncNow()
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(ExecutingRadii.pill)

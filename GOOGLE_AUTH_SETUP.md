@@ -148,6 +148,27 @@ If `executing_google_web_client_id` is empty:
 - The build still compiles cleanly.
 - No fake authentication success is ever generated.
 - **Debug builds (`BuildConfig.DEBUG == true`)** display **"Developer build notice: Google OAuth Web Client ID is not configured yet"** and offer **"Continue (Unconfigured Dev Build)"** so local productivity features remain testable.
+
+---
+
+## 10. Physical Device & Build-Variant Verification Checklist (P2.1D)
+
+If tapping **Sign in with Google** opens the account chooser and returns a cancellation or configuration error on a physical Android phone, check every item below in **Google Cloud Console** (`Project 584920958681`):
+
+1. **Exact Package Name per Build Variant (`app/build.gradle.kts`):**
+   - **Official Release APK:** `in.evorez.executing`
+   - **QA APK (`qaRelease`):** `in.evorez.executing.qa`
+   - **Debug APK (`debug`):** `in.evorez.executing.debug`
+   - Every APK you install on a phone **must** have an **Android OAuth Client ID** in Google Cloud Console matching **both** its exact package name (`in.evorez.executing`, `in.evorez.executing.qa`, or `in.evorez.executing.debug`) **and** the exact **SHA-1 fingerprint** of the keystore that signed that APK (`apksigner verify --print-certs your.apk`).
+2. **Official Web OAuth Client ID (`app/src/main/res/values/google_auth.xml`):**
+   - `executing_google_web_client_id` must be the **Web application** Client ID (`584920958681-74m4o49vpe1n718cgs6vhjnt1qpjoluv.apps.googleusercontent.com`), **never** an Android Client ID.
+   - Keep zero client secrets in the repo.
+3. **OAuth Consent Screen Publishing Status & Test Users:**
+   - While Publishing status is **Testing**, Google Play Services immediately aborts sign-in after account selection for any Gmail address not listed under **Audience -> Test users**.
+   - Add every tester Gmail address (or publish to **In production** once your Privacy Policy & Drive `appDataFolder` verification are complete).
+4. **Google Play Services & Device Accounts:**
+   - Verify the phone has **Google Play Services** installed, enabled, and up to date, and at least one active Google account signed in under Android Settings.
+   - Use **Trouble signing in? -> Copy Support Info (No PII)** on the sign-in screen to inspect the active `Package`, `Play Services` status, and non-PII `Code`.
 - **Release builds (`BuildConfig.DEBUG == false`)** strictly disable the dev bypass button and require a valid `executing_google_web_client_id`.
 
 ---

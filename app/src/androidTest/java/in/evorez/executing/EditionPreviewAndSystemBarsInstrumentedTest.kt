@@ -37,13 +37,18 @@ class EditionPreviewAndSystemBarsInstrumentedTest {
             }
         }
 
-        // Authentic carousel header and Classic preview card are reachable
+        // Expand collapsible edition previews, then verify authentic carousel header & Classic preview card
+        composeRule.onNodeWithTag("premium_plans_list")
+            .performScrollToNode(hasText("Preview all 6 Editions"))
+        composeRule.onNodeWithText("Preview all 6 Editions").performClick()
         composeRule.onNodeWithTag("premium_plans_list")
             .performScrollToNode(hasText("6 CRAFTED EDITIONS · LIVE PREVIEWS"))
         composeRule.onNodeWithText("6 CRAFTED EDITIONS · LIVE PREVIEWS").assertIsDisplayed()
         composeRule.onNodeWithText("Classic Edition").assertIsDisplayed()
 
         // Launch full-screen interactive preview via accessible Full Preview button
+        composeRule.onNodeWithTag("premium_plans_list")
+            .performScrollToNode(hasText("Full Preview"))
         composeRule.onNodeWithText("Full Preview").performClick()
         composeRule.onNodeWithText("Read-only sample preview").assertIsDisplayed()
         composeRule.onNodeWithText("Hydration").assertIsDisplayed()
@@ -58,7 +63,7 @@ class EditionPreviewAndSystemBarsInstrumentedTest {
 
         // Dismissing restores underlying Premium screen state cleanly
         composeRule.onNodeWithText("Close Preview").performClick()
-        composeRule.onNodeWithText("Continue with Yearly · ₹799").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue · ₹799 / year").assertIsDisplayed()
     }
 
     @Test
@@ -75,7 +80,7 @@ class EditionPreviewAndSystemBarsInstrumentedTest {
 
         composeRule.onNodeWithContentDescription("Close Executing Premium").assertIsDisplayed()
         composeRule.onNodeWithText("Continue Free").assertIsDisplayed()
-        composeRule.onNodeWithText("Continue with Yearly · ₹799").assertIsDisplayed()
-        composeRule.onNodeWithText("Purchases coming soon").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue · ₹799 / year").assertIsDisplayed()
+        composeRule.onNodeWithText("Play Billing pending").assertIsDisplayed()
     }
 }

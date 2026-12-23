@@ -127,6 +127,7 @@ fun MarkdownExportSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surfaceElevated
     ) {
         Column(

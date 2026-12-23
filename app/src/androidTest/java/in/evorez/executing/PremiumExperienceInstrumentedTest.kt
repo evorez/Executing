@@ -53,14 +53,12 @@ class PremiumExperienceInstrumentedTest {
         }
 
         // Consumer hero copy is displayed cleanly
-        composeRule.onNodeWithText("EXECUTING PREMIUM").assertIsDisplayed()
-        composeRule.onNodeWithText("Discipline deserves more.").assertIsDisplayed()
-        composeRule.onNodeWithText("Make Executing truly yours.").assertIsDisplayed()
-        composeRule.onNodeWithText("by Evorez Labs").assertIsDisplayed()
+        composeRule.onNodeWithText("Choose your Executing plan").assertIsDisplayed()
+        composeRule.onNodeWithText("Simple pricing. Habits, Diary, and Library stay yours.").assertIsDisplayed()
 
         // Default Yearly plan selected in sticky CTA bar with honest coming-soon note
-        composeRule.onNodeWithText("Continue with Yearly · ₹799").assertIsDisplayed()
-        composeRule.onNodeWithText("Purchases coming soon").assertIsDisplayed()
+        composeRule.onNodeWithText("Continue · ₹799 / year").assertIsDisplayed()
+        composeRule.onNodeWithText("Play Billing pending").assertIsDisplayed()
 
         // Developer-facing controls, state inspectors, internal prices & awkward copy MUST NOT exist
         val forbiddenStrings = listOf(
@@ -83,7 +81,10 @@ class PremiumExperienceInstrumentedTest {
                 .isEmpty()
         }
 
-        // Benefit showcase & edition preview work cleanly without persisting changes
+        // Collapsible edition preview works cleanly without persisting changes
+        composeRule.onNodeWithTag("premium_plans_list")
+            .performScrollToNode(hasText("Preview all 6 Editions"))
+        composeRule.onNodeWithText("Preview all 6 Editions").performClick()
         composeRule.onNodeWithTag("premium_plans_list")
             .performScrollToNode(hasText("Lumina"))
         composeRule.onNodeWithText("Lumina").performClick()
@@ -99,11 +100,11 @@ class PremiumExperienceInstrumentedTest {
         composeRule.onNodeWithText("₹83/mo · Save 16% vs monthly").assertIsDisplayed()
         composeRule.onNodeWithText("₹66.58/mo · Save 33% vs monthly").assertIsDisplayed()
         composeRule.onNodeWithText("Lifetime").performClick()
-        composeRule.onNodeWithText("Get Lifetime Access · ₹1,499").assertIsDisplayed()
+        composeRule.onNodeWithText("Unlock Lifetime · ₹1,499").assertIsDisplayed()
         composeRule.onNodeWithText("No renewals · Yours to keep.", substring = true).assertIsDisplayed()
 
         // Tapping sticky CTA shows honest "Purchases coming soon" dialog without granting entitlements
-        composeRule.onNodeWithText("Get Lifetime Access · ₹1,499").performClick()
+        composeRule.onNodeWithText("Unlock Lifetime · ₹1,499").performClick()
         composeRule.onNodeWithText("is not yet open for purchase in this release", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("OK").performClick()
 
@@ -176,7 +177,9 @@ class PremiumExperienceInstrumentedTest {
 
         // Switch to 1.0 single-count session habit -> shows "0 · Not Done" / "1 · Target Met"
         composeRule.runOnUiThread { activeHabit = integerUnitHabit }
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("0 · Not Done").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("0 · Not Done").assertIsDisplayed()
         composeRule.onNodeWithText("1 · Target Met").assertIsDisplayed()
     }

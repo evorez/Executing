@@ -730,56 +730,14 @@ fun UniversalWidgetBoardSection(
         }
 
         if (slotItems.isEmpty()) {
-            // Eligible empty area: long-press enters Edit Mode; in Edit Mode tap opens Gallery
-            Surface(
-                shape = RoundedCornerShape(22.dp),
-                color = if (effectiveEditMode) hostTokens.accentSoft.copy(alpha = 0.45f) else hostTokens.surface.copy(alpha = 0.5f),
-                border = BorderStroke(1.dp, if (effectiveEditMode) hostTokens.accent.copy(alpha = 0.5f) else hostTokens.border),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (canCustomizeWidgets) {
-                            Modifier.combinedClickable(
-                                onClick = {
-                                    if (effectiveEditMode) openGalleryHere()
-                                },
-                                onLongClick = { triggerEnterEdit() }
-                            )
-                        } else {
-                            Modifier
-                        }
-                    )
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = if (effectiveEditMode) "Drop or add widget to ${placement.shortLabel}" else "Dashboard widgets",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = hostTokens.inkPrimary
-                        )
-                        Text(
-                            text = if (effectiveEditMode) "Tap to add a widget here, or move any widget via •••" else "Long-press to customize widgets",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = hostTokens.inkSecondary
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
-                            .background(hostTokens.accentSoft),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Add widget", tint = hostTokens.accent, modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
+            UniversalWidgetEmptySlotCard(
+                placement = placement,
+                effectiveEditMode = effectiveEditMode,
+                canCustomizeWidgets = canCustomizeWidgets,
+                hostTokens = hostTokens,
+                onOpenGalleryHere = openGalleryHere,
+                onTriggerEnterEdit = triggerEnterEdit
+            )
             return
         }
 
@@ -827,505 +785,67 @@ fun UniversalWidgetBoardSection(
                         packedRow.widgets.forEachIndexed { colIdx, widget ->
                             val flatIndex = packedRow.startIndexInPlacement + colIdx
                             key(widget.id) {
-                                val isBeingDragged = draggingId == widget.id
-                                val renderEdition = if (widget.useOriginStyle) widget.kind.origin.edition else hostEdition
-                                val cardTokens = resolveThemeSurfaceTokens(renderEdition, widget.style.accentIntensity)
-                                var showContextMenu by remember(widget.id) { mutableStateOf(false) }
-                                var showMoveSubmenu by remember(widget.id) { mutableStateOf(false) }
-                                var showResizeSubmenu by remember(widget.id) { mutableStateOf(false) }
-                                var resizePreviewSize by remember(widget.id) { mutableStateOf<UniversalWidgetSize?>(null) }
-
-                                val jiggleDeg = if (effectiveEditMode && !isBeingDragged && !resolved.reducedMotion && !resolved.liteMode) {
-                                    val inf = rememberInfiniteTransition(label = "uw_jiggle_${widget.id}")
-                                    inf.animateFloat(
-                                        initialValue = if (flatIndex % 2 == 0) -0.75f else 0.75f,
-                                        targetValue = if (flatIndex % 2 == 0) 0.75f else -0.75f,
-                                        animationSpec = infiniteRepeatable(
-                                            animation = tween(210, easing = FastOutSlowInEasing),
-                                            repeatMode = RepeatMode.Reverse
-                                        ),
-                                        label = "uw_jiggle_deg"
-                                    ).value
-                                } else 0f
-
-                                val displaySize = resizePreviewSize ?: widget.size
-                                val effectiveHeight = when (widget.mode) {
-                                    UniversalWidgetMode.COMPACT -> (displaySize.minHeightDp - 20).coerceAtLeast(88).dp
-                                    UniversalWidgetMode.EXPANDED -> displaySize.minHeightDp.dp
-                                }
-
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .then(
-                                            if (canCustomizeWidgets) {
-                                                Modifier.onGloballyPositioned { coords ->
-                                                    slotBounds[widget.id] = coords.boundsInRoot()
-                                                }
-                                            } else {
-                                                Modifier
+                                Box(modifier = Modifier.weight(1f)) {
+                                    UniversalWidgetBoardGridCard(
+                                        widget = widget,
+                                        flatIndex = flatIndex,
+                                        slotCount = slotItems.size,
+                                        hostEdition = hostEdition,
+                                        placement = placement,
+                                        data = data,
+                                        metrics = metrics,
+                                        effectiveEditMode = effectiveEditMode,
+                                        canCustomizeWidgets = canCustomizeWidgets,
+                                        isBeingDragged = draggingId == widget.id,
+                                        anyDragging = draggingId != null,
+                                        session = session,
+                                        latestLayoutProvider = { latestLayout },
+                                        boardOriginProvider = { boardOriginInRoot },
+                                        slotBounds = slotBounds,
+                                        onStartDrag = { id, startOffset, cardSize, boundsTopLeft ->
+                                            preDragLayoutSnapshot = latestLayout
+                                            draggingId = id
+                                            dragTouchOffsetInCard = startOffset
+                                            draggedCardSizePx = cardSize
+                                            dragPointerRoot = boundsTopLeft + startOffset
+                                        },
+                                        onDragDelta = { id, delta ->
+                                            dragPointerRoot += delta
+                                            tryLiveReorder(id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
+                                        },
+                                        onEndDrag = {
+                                            val snap = preDragLayoutSnapshot
+                                            if (snap != null && session != null && session.isEditing) {
+                                                session.commitLiveReorder(snap)
                                             }
-                                        )
-                                        .graphicsLayer {
-                                            rotationZ = jiggleDeg
-                                            clip = false
-                                        }
-                                        .then(
-                                            if (canCustomizeWidgets) {
-                                                Modifier.pointerInput(widget.id, effectiveEditMode, slotItems.size) {
-                                                    if (effectiveEditMode) {
-                                                        detectDragGestures(
-                                                            onDragStart = { startOffset ->
-                                                                val bounds = slotBounds[widget.id]
-                                                                preDragLayoutSnapshot = latestLayout
-                                                                draggingId = widget.id
-                                                                dragTouchOffsetInCard = startOffset
-                                                                draggedCardSizePx = size
-                                                                dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
-                                                                haptics.buttonPress()
-                                                            },
-                                                            onDragEnd = {
-                                                                val snap = preDragLayoutSnapshot
-                                                                if (snap != null && session != null && session.isEditing) {
-                                                                    session.commitLiveReorder(snap)
-                                                                }
-                                                                preDragLayoutSnapshot = null
-                                                                draggingId = null
-                                                            },
-                                                            onDragCancel = {
-                                                                val snap = preDragLayoutSnapshot
-                                                                if (snap != null) {
-                                                                    if (session != null && session.isEditing) {
-                                                                        session.cancelLiveReorder(snap)
-                                                                    } else {
-                                                                        latestOnUpdate(snap)
-                                                                    }
-                                                                }
-                                                                preDragLayoutSnapshot = null
-                                                                draggingId = null
-                                                            },
-                                                            onDrag = { change, dragAmount ->
-                                                                change.consume()
-                                                                dragPointerRoot += dragAmount
-                                                                tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
-                                                            }
-                                                        )
-                                                    } else {
-                                                        detectDragGesturesAfterLongPress(
-                                                            onDragStart = { startOffset ->
-                                                                val bounds = slotBounds[widget.id]
-                                                                triggerEnterEdit()
-                                                                preDragLayoutSnapshot = latestLayout
-                                                                draggingId = widget.id
-                                                                dragTouchOffsetInCard = startOffset
-                                                                draggedCardSizePx = size
-                                                                dragPointerRoot = (bounds?.topLeft ?: boardOriginInRoot) + startOffset
-                                                            },
-                                                            onDragEnd = {
-                                                                val snap = preDragLayoutSnapshot
-                                                                if (snap != null && session != null && session.isEditing) {
-                                                                    session.commitLiveReorder(snap)
-                                                                }
-                                                                preDragLayoutSnapshot = null
-                                                                draggingId = null
-                                                            },
-                                                            onDragCancel = {
-                                                                val snap = preDragLayoutSnapshot
-                                                                if (snap != null) {
-                                                                    if (session != null && session.isEditing) {
-                                                                        session.cancelLiveReorder(snap)
-                                                                    } else {
-                                                                        latestOnUpdate(snap)
-                                                                    }
-                                                                }
-                                                                preDragLayoutSnapshot = null
-                                                                draggingId = null
-                                                            },
-                                                            onDrag = { change, dragAmount ->
-                                                                change.consume()
-                                                                dragPointerRoot += dragAmount
-                                                                tryLiveReorder(widget.id, dragPointerRoot, dragTouchOffsetInCard, draggedCardSizePx)
-                                                            }
-                                                        )
-                                                    }
-                                                }
-                                            } else {
-                                                Modifier
-                                            }
-                                        )
-                                ) {
-                                    if (isBeingDragged) {
-                                        // Live dashed destination placeholder
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .heightIn(min = effectiveHeight)
-                                                .clip(RoundedCornerShape(widget.style.cornerRadiusDp.dp))
-                                                .background(cardTokens.accentSoft.copy(alpha = 0.32f)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Canvas(modifier = Modifier.matchParentSize()) {
-                                                val radius = widget.style.cornerRadiusDp.dp.toPx()
-                                                drawRoundRect(
-                                                    color = cardTokens.accent.copy(alpha = 0.65f),
-                                                    cornerRadius = CornerRadius(radius, radius),
-                                                    style = Stroke(
-                                                        width = 2.dp.toPx(),
-                                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
-                                                    )
-                                                )
-                                            }
-                                            Text(
-                                                text = "Drop here",
-                                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                color = cardTokens.accent
-                                            )
-                                        }
-                                    } else {
-                                        Box(modifier = Modifier.fillMaxWidth()) {
-                                            UniversalWidgetCardHost(
-                                                renderEdition = renderEdition,
-                                                styleConfig = widget.style,
-                                                selectedBorder = effectiveEditMode,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .heightIn(min = effectiveHeight),
-                                                onClick = if (effectiveEditMode) {
-                                                    {
-                                                        haptics.segmentSwitch()
-                                                        showContextMenu = true
-                                                    }
-                                                } else if (draggingId == null) {
-                                                    {
-                                                        when (widget.kind) {
-                                                            UniversalWidgetKind.MOCHI_QUICK_FOCUS,
-                                                            UniversalWidgetKind.AURA_FOCUS_DISCIPLINE -> onOpenFocus()
-                                                            UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> onLogHydration()
-                                                            UniversalWidgetKind.GOALS_PROGRESS -> onOpenGoals()
-                                                            UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
-                                                            UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
-                                                            UniversalWidgetKind.MOCHI_STREAK_FLAME,
-                                                            UniversalWidgetKind.LUMINA_ENERGY_CURVE,
-                                                            UniversalWidgetKind.LUMINA_BEST_TIME,
-                                                            UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
-                                                            UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY,
-                                                            UniversalWidgetKind.STREAK_REWARDS_BADGE,
-                                                            UniversalWidgetKind.DISCIPLINE_HEATMAP,
-                                                            UniversalWidgetKind.VS_PAST_YOU -> onOpenInsights()
-                                                            UniversalWidgetKind.AURA_TOP_PRIORITIES,
-                                                            UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
-                                                            UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE,
-                                                            UniversalWidgetKind.MOCHI_TOP_PRIORITIES,
-                                                            UniversalWidgetKind.MOCHI_DAILY_PROGRESS,
-                                                            UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> onOpenHabits()
-                                                            UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> onOpenGoals()
-                                                            else -> {}
-                                                        }
-                                                    }
-                                                } else null
-                                            ) {
-                                                UniversalWidgetContent(
-                                                    widget = widget.copy(size = displaySize),
-                                                    renderEdition = renderEdition,
-                                                    tokens = cardTokens,
-                                                    data = data,
-                                                    metrics = metrics,
-                                                    swipeEnabled = !effectiveEditMode,
-                                                    onToggleHabitToday = onToggleHabitToday,
-                                                    onToggleTask = onToggleTask,
-                                                    onOpenHabitDetail = onOpenHabitDetail,
-                                                    onOpenFocus = onOpenFocus,
-                                                    onLogHydration = onLogHydration,
-                                                    onToggleDiscipline = onToggleDiscipline,
-                                                    onOpenHabits = onOpenHabits,
-                                                    onOpenGoals = onOpenGoals
-                                                )
-                                            }
-
-                                            // Edit-mode minimal controls: top-right contextual menu (•••), top-left drag grip, bottom-right interactive resize handle
-                                            if (effectiveEditMode) {
-                                                // Top-left subtle drag handle indicator
-                                                Box(
-                                                    modifier = Modifier
-                                                        .align(Alignment.TopStart)
-                                                        .padding(6.dp)
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .background(cardTokens.surface.copy(alpha = 0.85f))
-                                                        .padding(horizontal = 5.dp, vertical = 3.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.DragIndicator,
-                                                        contentDescription = "Drag to reorder",
-                                                        tint = cardTokens.inkSecondary,
-                                                        modifier = Modifier.size(13.dp)
-                                                    )
-                                                }
-
-                                                // Top-right contextual menu anchor (•••)
-                                                Box(
-                                                    modifier = Modifier
-                                                        .align(Alignment.TopEnd)
-                                                        .padding(6.dp)
-                                                ) {
-                                                    Surface(
-                                                        shape = CircleShape,
-                                                        color = cardTokens.surface.copy(alpha = 0.92f),
-                                                        border = BorderStroke(1.dp, cardTokens.accent.copy(alpha = 0.35f)),
-                                                        modifier = Modifier
-                                                            .size(28.dp)
-                                                            .clickable {
-                                                                haptics.segmentSwitch()
-                                                                showContextMenu = true
-                                                            }
-                                                    ) {
-                                                        Box(contentAlignment = Alignment.Center) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.MoreHoriz,
-                                                                contentDescription = "Widget options",
-                                                                tint = cardTokens.inkPrimary,
-                                                                modifier = Modifier.size(16.dp)
-                                                            )
-                                                        }
-                                                    }
-
-                                                    DropdownMenu(
-                                                        expanded = showContextMenu,
-                                                        onDismissRequest = {
-                                                            showContextMenu = false
-                                                            showMoveSubmenu = false
-                                                            showResizeSubmenu = false
-                                                        }
-                                                    ) {
-                                                        DropdownMenuItem(
-                                                            text = { Text("Edit Widget", fontWeight = FontWeight.SemiBold) },
-                                                            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                            onClick = {
-                                                                showContextMenu = false
-                                                                session?.openPersonalize(widget.id)
-                                                            }
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text("Resize (${widget.size.shortBadge})") },
-                                                            leadingIcon = { Icon(Icons.Outlined.AspectRatio, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                            trailingIcon = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                                            onClick = {
-                                                                showResizeSubmenu = !showResizeSubmenu
-                                                                showMoveSubmenu = false
-                                                            }
-                                                        )
-                                                        if (showResizeSubmenu) {
-                                                            widget.kind.supportedSizes.forEach { allowedSize ->
-                                                                DropdownMenuItem(
-                                                                    text = {
-                                                                        Text(
-                                                                            text = if (allowedSize == widget.size) "✓ ${allowedSize.label}" else "   ${allowedSize.label}",
-                                                                            fontWeight = if (allowedSize == widget.size) FontWeight.Bold else FontWeight.Normal
-                                                                        )
-                                                                    },
-                                                                    onClick = {
-                                                                        showContextMenu = false
-                                                                        showResizeSubmenu = false
-                                                                        haptics.segmentSwitch()
-                                                                        commitEditChange(UniversalWidgetLayoutStore.resize(latestLayout, widget.id, allowedSize))
-                                                                    }
-                                                                )
-                                                            }
-                                                        }
-                                                        DropdownMenuItem(
-                                                            text = { Text("Move To…") },
-                                                            leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                            trailingIcon = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                                            onClick = {
-                                                                showMoveSubmenu = !showMoveSubmenu
-                                                                showResizeSubmenu = false
-                                                            }
-                                                        )
-                                                        if (showMoveSubmenu) {
-                                                            if (flatIndex > 0) {
-                                                                DropdownMenuItem(
-                                                                    text = { Text("↑ Move Earlier on Tab") },
-                                                                    leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                                                    onClick = {
-                                                                        showContextMenu = false
-                                                                        showMoveSubmenu = false
-                                                                        haptics.segmentSwitch()
-                                                                        commitEditChange(
-                                                                            UniversalWidgetLayoutStore.reorderWithinPlacement(latestLayout, placement, flatIndex, flatIndex - 1)
-                                                                        )
-                                                                    }
-                                                                )
-                                                            }
-                                                            if (flatIndex < slotItems.lastIndex) {
-                                                                DropdownMenuItem(
-                                                                    text = { Text("↓ Move Later on Tab") },
-                                                                    leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                                                                    onClick = {
-                                                                        showContextMenu = false
-                                                                        showMoveSubmenu = false
-                                                                        haptics.segmentSwitch()
-                                                                        commitEditChange(
-                                                                            UniversalWidgetLayoutStore.reorderWithinPlacement(latestLayout, placement, flatIndex, flatIndex + 1)
-                                                                        )
-                                                                    }
-                                                                )
-                                                            }
-                                                            UniversalWidgetPlacement.entries.forEach { targetSlot ->
-                                                                DropdownMenuItem(
-                                                                    text = {
-                                                                        Text(
-                                                                            text = if (targetSlot == widget.placement) "✓ ${targetSlot.label}" else "   ${targetSlot.label}",
-                                                                            fontWeight = if (targetSlot == widget.placement) FontWeight.Bold else FontWeight.Normal
-                                                                        )
-                                                                    },
-                                                                    onClick = {
-                                                                        showContextMenu = false
-                                                                        showMoveSubmenu = false
-                                                                        haptics.buttonPress()
-                                                                        commitEditChange(
-                                                                            UniversalWidgetLayoutStore.setPlacement(latestLayout, widget.id, targetSlot)
-                                                                        )
-                                                                    }
-                                                                )
-                                                            }
-                                                        }
-                                                        if (widget.kind.origin.edition != hostEdition) {
-                                                            DropdownMenuItem(
-                                                                text = {
-                                                                    Text(
-                                                                        if (widget.useOriginStyle) "Style: Follow Edition"
-                                                                        else "Style: Preserve ${widget.kind.origin.label}"
-                                                                    )
-                                                                },
-                                                                leadingIcon = { Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                                onClick = {
-                                                                    showContextMenu = false
-                                                                    haptics.segmentSwitch()
-                                                                    commitEditChange(UniversalWidgetLayoutStore.toggleOriginStyle(latestLayout, widget.id))
-                                                                }
-                                                            )
-                                                        }
-                                                        DropdownMenuItem(
-                                                            text = { Text("Replace") },
-                                                            leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                            onClick = {
-                                                                showContextMenu = false
-                                                                openReplaceHere(widget.id)
-                                                            }
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text("Duplicate") },
-                                                            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                            onClick = {
-                                                                showContextMenu = false
-                                                                haptics.buttonPress()
-                                                                commitEditChange(UniversalWidgetLayoutStore.duplicateWidget(latestLayout, widget.id))
-                                                            }
-                                                        )
-                                                        DropdownMenuItem(
-                                                            text = { Text("Reset Style") },
-                                                            leadingIcon = { Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                                            onClick = {
-                                                                showContextMenu = false
-                                                                haptics.segmentSwitch()
-                                                                commitEditChange(UniversalWidgetLayoutStore.resetStyle(latestLayout, widget.id))
-                                                            }
-                                                        )
-                                                        HorizontalDivider()
-                                                        DropdownMenuItem(
-                                                            text = { Text("Remove", color = cardTokens.danger, fontWeight = FontWeight.SemiBold) },
-                                                            leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, tint = cardTokens.danger, modifier = Modifier.size(18.dp)) },
-                                                            onClick = {
-                                                                showContextMenu = false
-                                                                haptics.buttonPress()
-                                                                if (session != null && session.isEditing && session.editingEdition == hostEdition) {
-                                                                    session.removeWithUndoBanner(widget.id)
-                                                                } else {
-                                                                    commitEditChange(UniversalWidgetLayoutStore.removeWidget(latestLayout, widget.id))
-                                                                }
-                                                            }
-                                                        )
-                                                    }
-                                                }
-
-                                                // Interactive bottom-right corner resize handle
-                                                if (widget.kind.supportedSizes.size > 1) {
-                                                    var accumDrag by remember(widget.id) { mutableStateOf(Offset.Zero) }
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .align(Alignment.BottomEnd)
-                                                            .padding(5.dp)
-                                                            .size(28.dp)
-                                                            .clip(RoundedCornerShape(10.dp))
-                                                            .background(cardTokens.accentSoft.copy(alpha = 0.92f))
-                                                            .border(1.dp, cardTokens.accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                                            .pointerInput(widget.id, widget.size) {
-                                                                detectDragGestures(
-                                                                    onDragStart = {
-                                                                        accumDrag = Offset.Zero
-                                                                        resizePreviewSize = widget.size
-                                                                        haptics.buttonPress()
-                                                                    },
-                                                                    onDragEnd = {
-                                                                        val finalSize = resizePreviewSize
-                                                                        resizePreviewSize = null
-                                                                        if (finalSize != null && finalSize != widget.size) {
-                                                                            haptics.segmentSwitch()
-                                                                            commitEditChange(
-                                                                                UniversalWidgetLayoutStore.resize(latestLayout, widget.id, finalSize)
-                                                                            )
-                                                                        }
-                                                                    },
-                                                                    onDragCancel = {
-                                                                        resizePreviewSize = null
-                                                                        accumDrag = Offset.Zero
-                                                                    },
-                                                                    onDrag = { change, dragAmount ->
-                                                                        change.consume()
-                                                                        accumDrag += dragAmount
-                                                                        val snapped = snapResizeFromDelta(
-                                                                            current = widget.size,
-                                                                            supported = widget.kind.supportedSizes,
-                                                                            deltaPx = accumDrag,
-                                                                            thresholdPx = with(density) { 42.dp.toPx() }
-                                                                        )
-                                                                        if (snapped != resizePreviewSize) {
-                                                                            resizePreviewSize = snapped
-                                                                            haptics.segmentSwitch()
-                                                                        }
-                                                                    }
-                                                                )
-                                                            },
-                                                        contentAlignment = Alignment.Center
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Outlined.OpenInFull,
-                                                            contentDescription = "Drag to resize",
-                                                            tint = cardTokens.accent,
-                                                            modifier = Modifier.size(14.dp)
-                                                        )
-                                                    }
-
-                                                    // Live snap size indicator while dragging resize handle
-                                                    if (resizePreviewSize != null) {
-                                                        Surface(
-                                                            shape = RoundedCornerShape(999.dp),
-                                                            color = cardTokens.accent,
-                                                            modifier = Modifier
-                                                                .align(Alignment.BottomCenter)
-                                                                .padding(bottom = 8.dp)
-                                                        ) {
-                                                            Text(
-                                                                text = resizePreviewSize!!.label,
-                                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                                color = Color.White,
-                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                                            )
-                                                        }
-                                                    }
+                                            preDragLayoutSnapshot = null
+                                            draggingId = null
+                                        },
+                                        onCancelDrag = {
+                                            val snap = preDragLayoutSnapshot
+                                            if (snap != null) {
+                                                if (session != null && session.isEditing) {
+                                                    session.cancelLiveReorder(snap)
+                                                } else {
+                                                    latestOnUpdate(snap)
                                                 }
                                             }
-                                        }
-                                    }
+                                            preDragLayoutSnapshot = null
+                                            draggingId = null
+                                        },
+                                        onTriggerEnterEdit = triggerEnterEdit,
+                                        onCommitEditChange = commitEditChange,
+                                        onOpenReplaceHere = openReplaceHere,
+                                        onToggleHabitToday = onToggleHabitToday,
+                                        onToggleTask = onToggleTask,
+                                        onOpenHabitDetail = onOpenHabitDetail,
+                                        onOpenFocus = onOpenFocus,
+                                        onOpenHabits = onOpenHabits,
+                                        onOpenInsights = onOpenInsights,
+                                        onOpenGoals = onOpenGoals,
+                                        onLogHydration = onLogHydration,
+                                        onToggleDiscipline = onToggleDiscipline
+                                    )
                                 }
                             }
                         }
@@ -1336,57 +856,677 @@ fun UniversalWidgetBoardSection(
                 }
             }
 
-            // Floating lifted card overlay — follows finger smoothly with zero DB writes
             val activeDragWidget = draggingId?.let { id -> activeLayout.firstOrNull { it.id == id } }
             if (activeDragWidget != null && draggedCardSizePx.width > 0) {
-                val relOffset = dragPointerRoot - boardOriginInRoot - dragTouchOffsetInCard
-                val maxRelX = (boardSizePx.width - draggedCardSizePx.width).coerceAtLeast(0).toFloat()
-                val clampedX = relOffset.x.coerceIn(0f, maxRelX)
-                val dragEdition = if (activeDragWidget.useOriginStyle) activeDragWidget.kind.origin.edition else hostEdition
-                val dragTokens = resolveThemeSurfaceTokens(dragEdition, activeDragWidget.style.accentIntensity)
-                val liftScale by animateFloatAsState(
-                    targetValue = if (resolved.reducedMotion) 1f else 1.04f,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
-                    label = "floatingWidgetLift"
+                UniversalWidgetFloatingDragOverlay(
+                    activeDragWidget = activeDragWidget,
+                    hostEdition = hostEdition,
+                    data = data,
+                    metrics = metrics,
+                    dragPointerRoot = dragPointerRoot,
+                    boardOriginInRoot = boardOriginInRoot,
+                    dragTouchOffsetInCard = dragTouchOffsetInCard,
+                    boardSizePx = boardSizePx,
+                    draggedCardSizePx = draggedCardSizePx
                 )
-                val widthDp = with(density) { draggedCardSizePx.width.toDp() }
+            }
+        }
+    }
+}
 
-                Box(
-                    modifier = Modifier
-                        .zIndex(100f)
-                        .offset { IntOffset(clampedX.roundToInt(), relOffset.y.roundToInt()) }
-                        .requiredWidth(widthDp)
-                        .graphicsLayer {
-                            scaleX = liftScale
-                            scaleY = liftScale
-                            shadowElevation = if (resolved.liteMode) 4f else 22f
-                            clip = false
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun UniversalWidgetEmptySlotCard(
+    placement: UniversalWidgetPlacement,
+    effectiveEditMode: Boolean,
+    canCustomizeWidgets: Boolean,
+    hostTokens: WidgetSurfaceTokens,
+    onOpenGalleryHere: () -> Unit,
+    onTriggerEnterEdit: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = if (effectiveEditMode) hostTokens.accentSoft.copy(alpha = 0.45f) else hostTokens.surface.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, if (effectiveEditMode) hostTokens.accent.copy(alpha = 0.5f) else hostTokens.border),
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (canCustomizeWidgets) {
+                    Modifier.combinedClickable(
+                        onClick = { if (effectiveEditMode) onOpenGalleryHere() },
+                        onLongClick = onTriggerEnterEdit
+                    )
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (effectiveEditMode) "Drop or add widget to ${placement.shortLabel}" else "Dashboard widgets",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = hostTokens.inkPrimary
+                )
+                Text(
+                    text = if (effectiveEditMode) "Tap to add a widget here, or move any widget via •••" else "Long-press to customize widgets",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = hostTokens.inkSecondary
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(hostTokens.accentSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = "Add widget", tint = hostTokens.accent, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun UniversalWidgetBoardGridCard(
+    widget: UniversalWidgetInstance,
+    flatIndex: Int,
+    slotCount: Int,
+    hostEdition: AppEdition,
+    placement: UniversalWidgetPlacement,
+    data: UniversalWidgetBoardData,
+    metrics: ComputedBoardMetrics,
+    effectiveEditMode: Boolean,
+    canCustomizeWidgets: Boolean,
+    isBeingDragged: Boolean,
+    anyDragging: Boolean,
+    session: UniversalWidgetSessionState?,
+    latestLayoutProvider: () -> List<UniversalWidgetInstance>,
+    boardOriginProvider: () -> Offset,
+    slotBounds: MutableMap<String, Rect>,
+    onStartDrag: (id: String, startOffset: Offset, size: IntSize, boundsTopLeft: Offset) -> Unit,
+    onDragDelta: (id: String, delta: Offset) -> Unit,
+    onEndDrag: () -> Unit,
+    onCancelDrag: () -> Unit,
+    onTriggerEnterEdit: () -> Unit,
+    onCommitEditChange: (List<UniversalWidgetInstance>) -> Unit,
+    onOpenReplaceHere: (String) -> Unit,
+    onToggleHabitToday: (HabitEntity) -> Unit,
+    onToggleTask: (TaskEntity) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
+    onOpenFocus: () -> Unit,
+    onOpenHabits: () -> Unit,
+    onOpenInsights: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onLogHydration: () -> Unit,
+    onToggleDiscipline: () -> Unit
+) {
+    val haptics = LocalExecutingHaptics.current
+    val resolved = ExecutingTheme.resolved
+    val density = LocalDensity.current
+    val renderEdition = if (widget.useOriginStyle) widget.kind.origin.edition else hostEdition
+    val cardTokens = resolveThemeSurfaceTokens(renderEdition, widget.style.accentIntensity)
+    var showContextMenu by remember(widget.id) { mutableStateOf(false) }
+    var resizePreviewSize by remember(widget.id) { mutableStateOf<UniversalWidgetSize?>(null) }
+
+    val jiggleDeg = if (effectiveEditMode && !isBeingDragged && !resolved.reducedMotion && !resolved.liteMode) {
+        val inf = rememberInfiniteTransition(label = "uw_jiggle_${widget.id}")
+        inf.animateFloat(
+            initialValue = if (flatIndex % 2 == 0) -0.75f else 0.75f,
+            targetValue = if (flatIndex % 2 == 0) 0.75f else -0.75f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(210, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "uw_jiggle_deg"
+        ).value
+    } else 0f
+
+    val displaySize = resizePreviewSize ?: widget.size
+    val effectiveHeight = when (widget.mode) {
+        UniversalWidgetMode.COMPACT -> (displaySize.minHeightDp - 20).coerceAtLeast(88).dp
+        UniversalWidgetMode.EXPANDED -> displaySize.minHeightDp.dp
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (canCustomizeWidgets) {
+                    Modifier.onGloballyPositioned { coords ->
+                        slotBounds[widget.id] = coords.boundsInRoot()
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .graphicsLayer {
+                rotationZ = jiggleDeg
+                clip = false
+            }
+            .then(
+                if (canCustomizeWidgets) {
+                    Modifier.pointerInput(widget.id, effectiveEditMode, slotCount) {
+                        if (effectiveEditMode) {
+                            detectDragGestures(
+                                onDragStart = { startOffset ->
+                                    onStartDrag(widget.id, startOffset, size, slotBounds[widget.id]?.topLeft ?: boardOriginProvider())
+                                    haptics.buttonPress()
+                                },
+                                onDragEnd = onEndDrag,
+                                onDragCancel = onCancelDrag,
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    onDragDelta(widget.id, dragAmount)
+                                }
+                            )
+                        } else {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { startOffset ->
+                                    onTriggerEnterEdit()
+                                    onStartDrag(widget.id, startOffset, size, slotBounds[widget.id]?.topLeft ?: boardOriginProvider())
+                                },
+                                onDragEnd = onEndDrag,
+                                onDragCancel = onCancelDrag,
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    onDragDelta(widget.id, dragAmount)
+                                }
+                            )
                         }
-                ) {
-                    UniversalWidgetCardHost(
-                        renderEdition = dragEdition,
-                        styleConfig = activeDragWidget.style,
-                        selectedBorder = true,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        UniversalWidgetContent(
-                            widget = activeDragWidget,
-                            renderEdition = dragEdition,
-                            tokens = dragTokens,
-                            data = data,
-                            metrics = metrics,
-                            onToggleHabitToday = {},
-                            onToggleTask = {},
-                            onOpenHabitDetail = {},
-                            onOpenFocus = {},
-                            onLogHydration = {},
-                            onToggleDiscipline = {},
-                            onOpenHabits = {},
-                            onOpenGoals = {}
+                    }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        if (isBeingDragged) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = effectiveHeight)
+                    .clip(RoundedCornerShape(widget.style.cornerRadiusDp.dp))
+                    .background(cardTokens.accentSoft.copy(alpha = 0.32f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val radius = widget.style.cornerRadiusDp.dp.toPx()
+                    drawRoundRect(
+                        color = cardTokens.accent.copy(alpha = 0.65f),
+                        cornerRadius = CornerRadius(radius, radius),
+                        style = Stroke(
+                            width = 2.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
                         )
+                    )
+                }
+                Text(
+                    text = "Drop here",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = cardTokens.accent
+                )
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                UniversalWidgetCardHost(
+                    renderEdition = renderEdition,
+                    styleConfig = widget.style,
+                    selectedBorder = effectiveEditMode,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = effectiveHeight),
+                    onClick = if (effectiveEditMode) {
+                        {
+                            haptics.segmentSwitch()
+                            showContextMenu = true
+                        }
+                    } else if (!anyDragging) {
+                        {
+                            dispatchWidgetCardTap(
+                                kind = widget.kind,
+                                onOpenFocus = onOpenFocus,
+                                onLogHydration = onLogHydration,
+                                onOpenGoals = onOpenGoals,
+                                onOpenInsights = onOpenInsights,
+                                onOpenHabits = onOpenHabits
+                            )
+                        }
+                    } else null
+                ) {
+                    UniversalWidgetContent(
+                        widget = widget.copy(size = displaySize),
+                        renderEdition = renderEdition,
+                        tokens = cardTokens,
+                        data = data,
+                        metrics = metrics,
+                        swipeEnabled = !effectiveEditMode,
+                        onToggleHabitToday = onToggleHabitToday,
+                        onToggleTask = onToggleTask,
+                        onOpenHabitDetail = onOpenHabitDetail,
+                        onOpenFocus = onOpenFocus,
+                        onLogHydration = onLogHydration,
+                        onToggleDiscipline = onToggleDiscipline,
+                        onOpenHabits = onOpenHabits,
+                        onOpenGoals = onOpenGoals
+                    )
+                }
+
+                if (effectiveEditMode) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(6.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(cardTokens.surface.copy(alpha = 0.85f))
+                            .padding(horizontal = 5.dp, vertical = 3.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DragIndicator,
+                            contentDescription = "Drag to reorder",
+                            tint = cardTokens.inkSecondary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = cardTokens.surface.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, cardTokens.accent.copy(alpha = 0.35f)),
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clickable {
+                                    haptics.segmentSwitch()
+                                    showContextMenu = true
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.MoreHoriz,
+                                    contentDescription = "Widget options",
+                                    tint = cardTokens.inkPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+
+                        UniversalWidgetCardContextMenu(
+                            expanded = showContextMenu,
+                            onDismiss = { showContextMenu = false },
+                            widget = widget,
+                            flatIndex = flatIndex,
+                            slotCount = slotCount,
+                            hostEdition = hostEdition,
+                            placement = placement,
+                            cardTokens = cardTokens,
+                            session = session,
+                            latestLayoutProvider = latestLayoutProvider,
+                            onCommitEditChange = onCommitEditChange,
+                            onOpenReplaceHere = onOpenReplaceHere
+                        )
+                    }
+
+                    if (widget.kind.supportedSizes.size > 1) {
+                        var accumDrag by remember(widget.id) { mutableStateOf(Offset.Zero) }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(5.dp)
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(cardTokens.accentSoft.copy(alpha = 0.92f))
+                                .border(1.dp, cardTokens.accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+                                .pointerInput(widget.id, widget.size) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            accumDrag = Offset.Zero
+                                            resizePreviewSize = widget.size
+                                            haptics.buttonPress()
+                                        },
+                                        onDragEnd = {
+                                            val finalSize = resizePreviewSize
+                                            resizePreviewSize = null
+                                            if (finalSize != null && finalSize != widget.size) {
+                                                haptics.segmentSwitch()
+                                                onCommitEditChange(
+                                                    UniversalWidgetLayoutStore.resize(latestLayoutProvider(), widget.id, finalSize)
+                                                )
+                                            }
+                                        },
+                                        onDragCancel = {
+                                            resizePreviewSize = null
+                                            accumDrag = Offset.Zero
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            accumDrag += dragAmount
+                                            val snapped = snapResizeFromDelta(
+                                                current = widget.size,
+                                                supported = widget.kind.supportedSizes,
+                                                deltaPx = accumDrag,
+                                                thresholdPx = with(density) { 42.dp.toPx() }
+                                            )
+                                            if (snapped != resizePreviewSize) {
+                                                resizePreviewSize = snapped
+                                                haptics.segmentSwitch()
+                                            }
+                                        }
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.OpenInFull,
+                                contentDescription = "Drag to resize",
+                                tint = cardTokens.accent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+
+                        if (resizePreviewSize != null) {
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = cardTokens.accent,
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(bottom = 8.dp)
+                            ) {
+                                Text(
+                                    text = resizePreviewSize!!.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+private fun dispatchWidgetCardTap(
+    kind: UniversalWidgetKind,
+    onOpenFocus: () -> Unit,
+    onLogHydration: () -> Unit,
+    onOpenGoals: () -> Unit,
+    onOpenInsights: () -> Unit,
+    onOpenHabits: () -> Unit
+) {
+    when (kind) {
+        UniversalWidgetKind.MOCHI_QUICK_FOCUS,
+        UniversalWidgetKind.AURA_FOCUS_DISCIPLINE -> onOpenFocus()
+        UniversalWidgetKind.MOCHI_HYDRATION_PULSE -> onLogHydration()
+        UniversalWidgetKind.GOALS_PROGRESS -> onOpenGoals()
+        UniversalWidgetKind.MOCHI_CONSISTENCY_RING,
+        UniversalWidgetKind.MOCHI_WEEKLY_ACTIVITY,
+        UniversalWidgetKind.MOCHI_STREAK_FLAME,
+        UniversalWidgetKind.LUMINA_ENERGY_CURVE,
+        UniversalWidgetKind.LUMINA_BEST_TIME,
+        UniversalWidgetKind.VERTEX_EXECUTION_SCORE,
+        UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY,
+        UniversalWidgetKind.STREAK_REWARDS_BADGE,
+        UniversalWidgetKind.DISCIPLINE_HEATMAP,
+        UniversalWidgetKind.VS_PAST_YOU -> onOpenInsights()
+        UniversalWidgetKind.AURA_TOP_PRIORITIES,
+        UniversalWidgetKind.AURA_MULTI_DAY_TIMELINE,
+        UniversalWidgetKind.AURA_HOURLY_PLANNER_TIMELINE,
+        UniversalWidgetKind.MOCHI_TOP_PRIORITIES,
+        UniversalWidgetKind.MOCHI_DAILY_PROGRESS,
+        UniversalWidgetKind.MOCHI_UPCOMING_REMINDERS -> onOpenHabits()
+        UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> onOpenGoals()
+        else -> {}
+    }
+}
+
+@Composable
+private fun UniversalWidgetCardContextMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    widget: UniversalWidgetInstance,
+    flatIndex: Int,
+    slotCount: Int,
+    hostEdition: AppEdition,
+    placement: UniversalWidgetPlacement,
+    cardTokens: WidgetSurfaceTokens,
+    session: UniversalWidgetSessionState?,
+    latestLayoutProvider: () -> List<UniversalWidgetInstance>,
+    onCommitEditChange: (List<UniversalWidgetInstance>) -> Unit,
+    onOpenReplaceHere: (String) -> Unit
+) {
+    val haptics = LocalExecutingHaptics.current
+    var showMoveSubmenu by remember(widget.id) { mutableStateOf(false) }
+    var showResizeSubmenu by remember(widget.id) { mutableStateOf(false) }
+
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = {
+            onDismiss()
+            showMoveSubmenu = false
+            showResizeSubmenu = false
+        }
+    ) {
+        DropdownMenuItem(
+            text = { Text("Edit Widget", fontWeight = FontWeight.SemiBold) },
+            leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            onClick = {
+                onDismiss()
+                session?.openPersonalize(widget.id)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text("Resize (${widget.size.shortBadge})") },
+            leadingIcon = { Icon(Icons.Outlined.AspectRatio, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            onClick = {
+                showResizeSubmenu = !showResizeSubmenu
+                showMoveSubmenu = false
+            }
+        )
+        if (showResizeSubmenu) {
+            widget.kind.supportedSizes.forEach { allowedSize ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = if (allowedSize == widget.size) "✓ ${allowedSize.label}" else "   ${allowedSize.label}",
+                            fontWeight = if (allowedSize == widget.size) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    onClick = {
+                        onDismiss()
+                        showResizeSubmenu = false
+                        haptics.segmentSwitch()
+                        onCommitEditChange(UniversalWidgetLayoutStore.resize(latestLayoutProvider(), widget.id, allowedSize))
+                    }
+                )
+            }
+        }
+        DropdownMenuItem(
+            text = { Text("Move To…") },
+            leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            trailingIcon = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp)) },
+            onClick = {
+                showMoveSubmenu = !showMoveSubmenu
+                showResizeSubmenu = false
+            }
+        )
+        if (showMoveSubmenu) {
+            if (flatIndex > 0) {
+                DropdownMenuItem(
+                    text = { Text("↑ Move Earlier on Tab") },
+                    leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    onClick = {
+                        onDismiss()
+                        showMoveSubmenu = false
+                        haptics.segmentSwitch()
+                        onCommitEditChange(
+                            UniversalWidgetLayoutStore.reorderWithinPlacement(latestLayoutProvider(), placement, flatIndex, flatIndex - 1)
+                        )
+                    }
+                )
+            }
+            if (flatIndex < slotCount - 1) {
+                DropdownMenuItem(
+                    text = { Text("↓ Move Later on Tab") },
+                    leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    onClick = {
+                        onDismiss()
+                        showMoveSubmenu = false
+                        haptics.segmentSwitch()
+                        onCommitEditChange(
+                            UniversalWidgetLayoutStore.reorderWithinPlacement(latestLayoutProvider(), placement, flatIndex, flatIndex + 1)
+                        )
+                    }
+                )
+            }
+            UniversalWidgetPlacement.entries.forEach { targetSlot ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = if (targetSlot == widget.placement) "✓ ${targetSlot.label}" else "   ${targetSlot.label}",
+                            fontWeight = if (targetSlot == widget.placement) FontWeight.Bold else FontWeight.Normal
+                        )
+                    },
+                    onClick = {
+                        onDismiss()
+                        showMoveSubmenu = false
+                        haptics.buttonPress()
+                        onCommitEditChange(
+                            UniversalWidgetLayoutStore.setPlacement(latestLayoutProvider(), widget.id, targetSlot)
+                        )
+                    }
+                )
+            }
+        }
+        if (widget.kind.origin.edition != hostEdition) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        if (widget.useOriginStyle) "Style: Follow Edition"
+                        else "Style: Preserve ${widget.kind.origin.label}"
+                    )
+                },
+                leadingIcon = { Icon(Icons.Outlined.Palette, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = {
+                    onDismiss()
+                    haptics.segmentSwitch()
+                    onCommitEditChange(UniversalWidgetLayoutStore.toggleOriginStyle(latestLayoutProvider(), widget.id))
+                }
+            )
+        }
+        DropdownMenuItem(
+            text = { Text("Replace") },
+            leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            onClick = {
+                onDismiss()
+                onOpenReplaceHere(widget.id)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text("Duplicate") },
+            leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            onClick = {
+                onDismiss()
+                haptics.buttonPress()
+                onCommitEditChange(UniversalWidgetLayoutStore.duplicateWidget(latestLayoutProvider(), widget.id))
+            }
+        )
+        DropdownMenuItem(
+            text = { Text("Reset Style") },
+            leadingIcon = { Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            onClick = {
+                onDismiss()
+                haptics.segmentSwitch()
+                onCommitEditChange(UniversalWidgetLayoutStore.resetStyle(latestLayoutProvider(), widget.id))
+            }
+        )
+        HorizontalDivider()
+        DropdownMenuItem(
+            text = { Text("Remove", color = cardTokens.danger, fontWeight = FontWeight.SemiBold) },
+            leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, tint = cardTokens.danger, modifier = Modifier.size(18.dp)) },
+            onClick = {
+                onDismiss()
+                haptics.buttonPress()
+                if (session != null && session.isEditing && session.editingEdition == hostEdition) {
+                    session.removeWithUndoBanner(widget.id)
+                } else {
+                    onCommitEditChange(UniversalWidgetLayoutStore.removeWidget(latestLayoutProvider(), widget.id))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun UniversalWidgetFloatingDragOverlay(
+    activeDragWidget: UniversalWidgetInstance,
+    hostEdition: AppEdition,
+    data: UniversalWidgetBoardData,
+    metrics: ComputedBoardMetrics,
+    dragPointerRoot: Offset,
+    boardOriginInRoot: Offset,
+    dragTouchOffsetInCard: Offset,
+    boardSizePx: IntSize,
+    draggedCardSizePx: IntSize
+) {
+    val resolved = ExecutingTheme.resolved
+    val density = LocalDensity.current
+    val relOffset = dragPointerRoot - boardOriginInRoot - dragTouchOffsetInCard
+    val maxRelX = (boardSizePx.width - draggedCardSizePx.width).coerceAtLeast(0).toFloat()
+    val clampedX = relOffset.x.coerceIn(0f, maxRelX)
+    val dragEdition = if (activeDragWidget.useOriginStyle) activeDragWidget.kind.origin.edition else hostEdition
+    val dragTokens = resolveThemeSurfaceTokens(dragEdition, activeDragWidget.style.accentIntensity)
+    val liftScale by animateFloatAsState(
+        targetValue = if (resolved.reducedMotion) 1f else 1.04f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "floatingWidgetLift"
+    )
+    val widthDp = with(density) { draggedCardSizePx.width.toDp() }
+
+    Box(
+        modifier = Modifier
+            .zIndex(100f)
+            .offset { IntOffset(clampedX.roundToInt(), relOffset.y.roundToInt()) }
+            .requiredWidth(widthDp)
+            .graphicsLayer {
+                scaleX = liftScale
+                scaleY = liftScale
+                shadowElevation = if (resolved.liteMode) 4f else 22f
+                clip = false
+            }
+    ) {
+        UniversalWidgetCardHost(
+            renderEdition = dragEdition,
+            styleConfig = activeDragWidget.style,
+            selectedBorder = true,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            UniversalWidgetContent(
+                widget = activeDragWidget,
+                renderEdition = dragEdition,
+                tokens = dragTokens,
+                data = data,
+                metrics = metrics,
+                onToggleHabitToday = {},
+                onToggleTask = {},
+                onOpenHabitDetail = {},
+                onOpenFocus = {},
+                onLogHydration = {},
+                onToggleDiscipline = {},
+                onOpenHabits = {},
+                onOpenGoals = {}
+            )
         }
     }
 }

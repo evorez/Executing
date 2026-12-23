@@ -1343,6 +1343,193 @@ class P21GoogleAuthAndCloudBackupTest {
         assertThat(restoredSettings.notificationsEnabled).isTrue()
     }
 
+    @Test
+    fun `28 p21d error classifier separates true user cancellation from gms config, cooldown, and network errors without PII`() {
+        val pureCancel = `in`.evorez.executing.data.cloud.GoogleCredentialErrorClassifier.classifyCancellation(
+            rawType = "android.credentials.GetCredentialException.TYPE_USER_CANCELED",
+            rawMessage = "Activity is cancelled by the user."
+        )
+        assertThat(pureCancel).isEqualTo(GoogleSignInOutcome.Cancelled)
+
+        val shaMismatch = `in`.evorez.executing.data.cloud.GoogleCredentialErrorClassifier.classifyCancellation(
+            rawType = "android.credentials.GetCredentialException.TYPE_USER_CANCELED",
+            rawMessage = "Caller not whitelisted / [28444] developer_error SHA-1 mismatch"
+        )
+        assertThat(shaMismatch).isInstanceOf(GoogleSignInOutcome.Failed::class.java)
+        assertThat((shaMismatch as GoogleSignInOutcome.Failed).diagnosticCode)
+            .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.GMS_CONFIGURATION_OR_SHA_MISMATCH)
+
+        val cooldown = `in`.evorez.executing.data.cloud.GoogleCredentialErrorClassifier.classifyCancellation(
+            rawType = "TYPE_USER_CANCELED",
+            rawMessage = "Prompt suppressed due to cooldown [28432]"
+        )
+        assertThat(cooldown).isInstanceOf(GoogleSignInOutcome.Failed::class.java)
+        assertThat((cooldown as GoogleSignInOutcome.Failed).diagnosticCode)
+            .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.GMS_RATE_LIMITED_OR_COOLDOWN)
+
+        val network = `in`.evorez.executing.data.cloud.GoogleCredentialErrorClassifier.classifyCancellation(
+            rawType = "TYPE_USER_CANCELED",
+            rawMessage = "7: Network timeout"
+        )
+        assertThat(network).isInstanceOf(GoogleSignInOutcome.Failed::class.java)
+        assertThat((network as GoogleSignInOutcome.Failed).diagnosticCode)
+            .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.NETWORK_ERROR)
+
+        val diag = `in`.evorez.executing.data.cloud.AuthDiagnosticSnapshot(
+            code = `in`.evorez.executing.data.cloud.AuthDiagnosticCode.GMS_CONFIGURATION_OR_SHA_MISMATCH,
+            detail = "GetCredentialCancellationException"
+        )
+        val summary = diag.toCopyableNonPiiSummary()
+        assertThat(summary).contains("GMS_CONFIG_OR_TEST_USER")
+        assertThat(summary).doesNotContain("@")
+    }
+
+    @Test
+    fun `29 p21d preflight play services check surfaces unavailable and update required cleanly`() = runTest {
+        val unavailableClient = `in`.evorez.executing.data.cloud.AndroidGoogleAuthClient(
+            playServicesChecker = object : `in`.evorez.executing.data.cloud.PlayServicesAvailabilityChecker {
+                override fun check(context: Context) = `in`.evorez.executing.data.cloud.PlayServicesStatus.UNAVAILABLE
+            }
+        )
+        val resUnavailable = unavailableClient.signInWithChooser(context)
+        assertThat(resUnavailable).isInstanceOf(GoogleSignInOutcome.ProviderUnavailable::class.java)
+        assertThat((resUnavailable as GoogleSignInOutcome.ProviderUnavailable).diagnosticCode)
+            .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.PLAY_SERVICES_UNAVAILABLE)
+
+        val updateClient = `in`.evorez.executing.data.cloud.AndroidGoogleAuthClient(
+            playServicesChecker = object : `in`.evorez.executing.data.cloud.PlayServicesAvailabilityChecker {
+                override fun check(context: Context) = `in`.evorez.executing.data.cloud.PlayServicesStatus.UPDATE_REQUIRED
+            }
+        )
+        val resUpdate = updateClient.signInWithChooser(context)
+        assertThat(resUpdate).isInstanceOf(GoogleSignInOutcome.ProviderUnavailable::class.java)
+        assertThat((resUpdate as GoogleSignInOutcome.ProviderUnavailable).diagnosticCode)
+            .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.PLAY_SERVICES_UPDATE_REQUIRED)
+    }
+
+    @Test
+    fun `30 p21d single flight guard deduplicates rapid double tap signInWithGoogle and uses explicit chooser`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            var chooserCalls = 0
+            val slowAuth = object : GoogleAuthClient {
+                override fun isConfigured(context: Context): Boolean = true
+                override suspend fun signInWithAuthorizedFallback(activityContext: Context): GoogleSignInOutcome =
+                    GoogleSignInOutcome.Failed("Unexpected fallback call")
+                override suspend fun signInWithChooser(activityContext: Context): GoogleSignInOutcome {
+                    chooserCalls++
+                    delay(120)
+                    return GoogleSignInOutcome.Cancelled
+                }
+                override suspend fun signOut(context: Context) = Unit
+            }
+            val controller = CloudAccountController(
+                appContext = context,
+                db = db,
+                prefs = prefs,
+                scope = scope,
+                googleAuthClient = slowAuth,
+                driveAuthClient = FakeDriveAuthorizationClient(),
+                remoteStorage = remote
+            )
+
+            controller.signInWithGoogle(context)
+            controller.signInWithGoogle(context)
+            controller.signInWithGoogle(context)
+            awaitUntil { !controller.uiState.value.isBusy }
+
+            assertThat(chooserCalls).isEqualTo(1)
+            assertThat(controller.uiState.value.consecutiveCancelCount).isEqualTo(1)
+            assertThat(controller.uiState.value.lastDiagnostic?.code)
+                .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.USER_CANCELLED)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `31 p21d controller retries expired token on Unauthorized during backup and cleans credentials on signOut delete`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val alice = GoogleAccountProfile("sub_retry", "retry@example.com", "Retry", "Retry", "")
+            db.habitDao().insert(HabitEntity(name = "Retry Habit", startDateIso = "2026-12-11"))
+            prefs.update {
+                it.copy(
+                    onboardingCompleted = true,
+                    cloudAccountV1 = CloudAccountExtensionSettings(
+                        signedInAccountKey = alice.accountKey,
+                        signedInEmail = alice.email,
+                        driveAuthorized = true
+                    )
+                )
+            }
+            val engine = SelectiveCryptoEngine(keyProvider = InMemoryKeyProvider())
+            CloudBackupCredentialStore.saveWrappedPassword(context, alice.accountKey, "pw123".toCharArray(), engine)
+
+            var refreshCalls = 0
+            val refreshingDrive = object : DriveAuthorizationClient {
+                override suspend fun authorizeDriveAppData(
+                    context: Context,
+                    email: String,
+                    accountKey: String,
+                    forceRefresh: Boolean
+                ): DriveAuthOutcome {
+                    if (forceRefresh) {
+                        refreshCalls++
+                        remote.uploadError = null
+                        return DriveAuthOutcome.Authorized("tok-fresh")
+                    }
+                    return DriveAuthOutcome.Authorized("tok-stale")
+                }
+
+                override fun parseConsentActivityResult(context: Context, accountKey: String, data: Intent?) =
+                    DriveAuthOutcome.Cancelled
+                override fun invalidateToken(accountKey: String) = Unit
+                override suspend fun disconnectAndRevoke(context: Context, accountKey: String, email: String) = Unit
+            }
+
+            remote.verifiedEmailOverride = RemoteCloudResult.Success(alice.email)
+            remote.uploadError = RemoteCloudError.Unauthorized("Expired")
+
+            val controller = CloudAccountController(
+                appContext = context,
+                db = db,
+                prefs = prefs,
+                scope = scope,
+                googleAuthClient = FakeGoogleAuthClient(outcome = GoogleSignInOutcome.Success(alice)),
+                driveAuthClient = refreshingDrive,
+                remoteStorage = remote
+            )
+
+            controller.backupNow()
+            awaitUntil { remote.uploadCount == 1 && !controller.uiState.value.isBusy }
+            assertThat(refreshCalls).isEqualTo(1)
+            assertThat(controller.uiState.value.statusMessage).contains("verified")
+
+            controller.deleteLocalDataOnly(alsoSignOut = true)
+            awaitUntil { !prefs.getSnapshot().cloudAccountV1.isSignedIn && !controller.uiState.value.isBusy }
+            assertThat(CloudBackupCredentialStore.hasWrappedPassword(context, alice.accountKey)).isFalse()
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `32 p21d external auth flow protects AppLock suppression across transient focus bounces`() {
+        val appLock = `in`.evorez.executing.platform.security.AppLockManager
+        appLock.clearSuppressRelock()
+        appLock.unlock()
+
+        appLock.beginExternalAuthFlow()
+        appLock.onActivityWindowFocusGained()
+        appLock.onActivityStopped(isChangingConfigurations = false, appLockEnabled = true)
+        assertThat(appLock.isUnlocked.value).isTrue()
+
+        appLock.endExternalAuthFlow()
+        appLock.onActivityStopped(isChangingConfigurations = false, appLockEnabled = true)
+        assertThat(appLock.isUnlocked.value).isFalse()
+    }
+
     private fun resolveRepoRoot(): File {
         var cur = File(System.getProperty("user.dir") ?: ".")
         repeat(5) {

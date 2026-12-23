@@ -1757,6 +1757,15 @@ fun ExecutingAppShell(
         }
     )
 
+    LaunchedEffect(settings.onboardingCompleted, currentRoute) {
+        if (currentRoute == Routes.AUTH_GATE && settings.onboardingCompleted) {
+            navController.navigate(PrimaryTab.HOME.route) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
     LaunchedEffect(cloudUiState.pendingPostAuthNavigation, currentRoute) {
         val pending = cloudUiState.pendingPostAuthNavigation ?: return@LaunchedEffect
         if (currentRoute == Routes.AUTH_GATE) return@LaunchedEffect

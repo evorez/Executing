@@ -3,10 +3,12 @@ package `in`.evorez.executing.ui.screens.auth
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +22,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudQueue
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
@@ -37,6 +44,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,17 +58,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.R
+import `in`.evorez.executing.data.cloud.AndroidPlayServicesAvailabilityChecker
+import `in`.evorez.executing.data.cloud.AuthDiagnosticCode
+import `in`.evorez.executing.data.cloud.AuthDiagnosticSnapshot
 import `in`.evorez.executing.data.cloud.CloudAccountController
 import `in`.evorez.executing.data.cloud.CloudAccountUiState
+import `in`.evorez.executing.data.cloud.GoogleAuthConfig
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.StartupDestination
-import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
 import `in`.evorez.executing.ui.components.executingWordmark
@@ -103,7 +120,8 @@ fun GoogleSignInScreen(
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize(),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -243,7 +261,6 @@ fun GoogleSignInScreen(
                         TextButton(
                             enabled = !uiState.isBusy,
                             onClick = {
-                                AppLockManager.suppressNextRelockForSystemActivity()
                                 controller.signInWithGoogle(activityContext, forceAccountChooser = true)
                             }
                         ) {
@@ -260,9 +277,9 @@ fun GoogleSignInScreen(
                     OfficialGoogleSignInButton(
                         enabled = !uiState.isBusy && uiState.isOAuthConfigured,
                         isDarkTheme = colors.isDark,
+                        label = if (uiState.isBusy) "Signing in..." else "Sign in with Google",
                         onClick = {
-                            AppLockManager.suppressNextRelockForSystemActivity()
-                            controller.signInWithGoogle(activityContext, forceAccountChooser = false)
+                            controller.signInWithGoogle(activityContext, forceAccountChooser = true)
                         }
                     )
 
@@ -270,7 +287,6 @@ fun GoogleSignInScreen(
                         OutlinedButton(
                             enabled = !uiState.isBusy,
                             onClick = {
-                                AppLockManager.suppressNextRelockForSystemActivity()
                                 controller.signInWithGoogle(activityContext, forceAccountChooser = true)
                             },
                             modifier = Modifier.fillMaxWidth().height(46.dp),
@@ -304,6 +320,81 @@ fun GoogleSignInScreen(
                                 textAlign = TextAlign.Center
                             )
                         }
+                    }
+
+                    if (uiState.errorMessage != null || uiState.consecutiveCancelCount >= 1) {
+                        val fallbackDiag = uiState.lastDiagnostic ?: AuthDiagnosticSnapshot(
+                            code = AuthDiagnosticCode.USER_CANCELLED,
+                            detail = uiState.errorMessage ?: uiState.statusMessage ?: "Sign-in did not complete",
+                            playServicesStatus = AndroidPlayServicesAvailabilityChecker.check(context)
+                        )
+                        SignInDiagnosticsHelpCard(diagnostic = fallbackDiag)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignInDiagnosticsHelpCard(
+    diagnostic: AuthDiagnosticSnapshot
+) {
+    val colors = ExecutingTheme.colors
+    val clipboard = LocalClipboardManager.current
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var copied by remember { mutableStateOf(false) }
+
+    ExecutingCard(modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Trouble signing in?",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textPrimary
+                )
+                Icon(
+                    imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                    contentDescription = if (expanded) "Hide sign-in help" else "Show sign-in help",
+                    tint = colors.textSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "• Build package: ${diagnostic.packageName} (v${diagnostic.appVersion})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        text = "• Google Play Services: ${diagnostic.playServicesStatus.label} (${diagnostic.code.code})",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Text(
+                        text = "• Ensure a Google account is signed in under Android Settings, Play Services is up to date, and this APK's package + SHA-1 fingerprint (plus your Gmail if OAuth is in Testing) are registered in Google Cloud Console.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    TextButton(
+                        onClick = {
+                            clipboard.setText(AnnotatedString(diagnostic.toCopyableNonPiiSummary()))
+                            copied = true
+                        }
+                    ) {
+                        Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (copied) "Non-PII diagnostics copied" else "Copy Support Info (No PII)",
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 }
             }

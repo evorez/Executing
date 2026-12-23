@@ -75,7 +75,9 @@ object DriveSessionTokenStore {
     }
 }
 
-class AndroidDriveAuthorizationClient : DriveAuthorizationClient {
+class AndroidDriveAuthorizationClient(
+    private val playServicesChecker: PlayServicesAvailabilityChecker = AndroidPlayServicesAvailabilityChecker
+) : DriveAuthorizationClient {
 
     override suspend fun authorizeDriveAppData(
         context: Context,
@@ -85,6 +87,13 @@ class AndroidDriveAuthorizationClient : DriveAuthorizationClient {
     ): DriveAuthOutcome {
         if (email.isBlank() || accountKey.isBlank()) {
             return DriveAuthOutcome.Failed("Sign in with Google before authorizing Drive backup.", isRetryable = false)
+        }
+        when (playServicesChecker.check(context)) {
+            PlayServicesStatus.UNAVAILABLE ->
+                return DriveAuthOutcome.Failed("Google Play Services is unavailable or disabled on this device.", isRetryable = true)
+            PlayServicesStatus.UPDATE_REQUIRED ->
+                return DriveAuthOutcome.Failed("Please update Google Play Services to connect Google Drive backup.", isRetryable = true)
+            PlayServicesStatus.AVAILABLE -> Unit
         }
         if (forceRefresh) {
             val stale = DriveSessionTokenStore.remove(accountKey)
@@ -104,8 +113,9 @@ class AndroidDriveAuthorizationClient : DriveAuthorizationClient {
             .setAccount(Account(email, "com.google"))
             .build()
 
+        val clientContext = context.findActivityOrNull() ?: context
         return try {
-            val result = Identity.getAuthorizationClient(context)
+            val result = Identity.getAuthorizationClient(clientContext)
                 .authorize(request)
                 .awaitResult()
             mapAuthorizationResult(accountKey, result)
