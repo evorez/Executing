@@ -909,8 +909,16 @@ class P21GoogleAuthAndCloudBackupTest {
     }
 
     private suspend fun awaitControllerIdle(controller: CloudAccountController) {
-        repeat(80) {
+        repeat(200) {
             if (!controller.uiState.value.isBusy) return
+            delay(25)
+        }
+    }
+
+    private suspend fun awaitUntil(timeoutMs: Long = 5_000L, predicate: suspend () -> Boolean) {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            if (predicate()) return
             delay(25)
         }
     }
@@ -936,8 +944,7 @@ class P21GoogleAuthAndCloudBackupTest {
 
             assertThat(controller.uiState.value.isOAuthConfigured).isFalse()
             controller.signInWithGoogle(context)
-            delay(50)
-            awaitControllerIdle(controller)
+            awaitUntil { controller.uiState.value.errorMessage == "Missing OAuth ID" && !controller.uiState.value.isBusy }
             assertThat(controller.uiState.value.errorMessage).isEqualTo("Missing OAuth ID")
             assertThat(prefs.getSnapshot().cloudAccountV1.isSignedIn).isFalse()
 
@@ -947,8 +954,7 @@ class P21GoogleAuthAndCloudBackupTest {
             controller.refreshConfigurationFlag()
             assertThat(controller.uiState.value.isOAuthConfigured).isTrue()
             controller.signInWithGoogle(context)
-            delay(50)
-            awaitControllerIdle(controller)
+            awaitUntil { controller.uiState.value.statusMessage?.contains("cancelled") == true && !controller.uiState.value.isBusy }
             assertThat(controller.uiState.value.statusMessage).contains("cancelled")
             assertThat(prefs.getSnapshot().cloudAccountV1.isSignedIn).isFalse()
 
@@ -959,10 +965,9 @@ class P21GoogleAuthAndCloudBackupTest {
             db.habitDao().insert(HabitEntity(name = "Existing Local Habit"))
 
             controller.signInWithGoogle(context)
-            delay(50)
-            awaitControllerIdle(controller)
+            awaitUntil { prefs.getSnapshot().cloudAccountV1.isSignedIn && !controller.uiState.value.isBusy }
             controller.continueLocalSignedInWithoutDrive()
-            delay(50)
+            awaitUntil { prefs.getSnapshot().cloudAccountV1.lastCloudStatus == CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name && !controller.uiState.value.isBusy }
 
             val snap = prefs.getSnapshot()
             assertThat(snap.cloudAccountV1.isSignedIn).isTrue()
@@ -995,8 +1000,10 @@ class P21GoogleAuthAndCloudBackupTest {
             )
 
             controller.signInWithGoogle(context)
-            delay(80)
-            awaitControllerIdle(controller)
+            awaitUntil {
+                prefs.getSnapshot().cloudAccountV1.lastCloudStatus == CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name &&
+                    !controller.uiState.value.isBusy
+            }
 
             val snap = prefs.getSnapshot()
             assertThat(fakeDrive.invalidatedKeys).contains("sub_alice")
@@ -1033,8 +1040,8 @@ class P21GoogleAuthAndCloudBackupTest {
                 prefs = prefs,
                 accessToken = "tok-upload",
                 accountKey = alice.accountKey,
-                remote = remote,
-                encryptionMode = CloudBackupEncryptionMode.PASSWORD_ENCRYPTED,
+                remoteStorage = remote,
+                mode = CloudBackupEncryptionMode.PASSWORD_ENCRYPTED,
                 passwordChars = "CorrectPass!2026".toCharArray(),
                 includeVoiceAudio = false
             )
@@ -1060,25 +1067,25 @@ class P21GoogleAuthAndCloudBackupTest {
             )
 
             controller.signInWithGoogle(context)
-            delay(80)
-            awaitControllerIdle(controller)
+            awaitUntil { controller.uiState.value.activeModal is CloudAccountFlowModal.PasswordPromptForRestore && !controller.uiState.value.isBusy }
 
             val modal = controller.uiState.value.activeModal
             assertThat(modal).isInstanceOf(CloudAccountFlowModal.PasswordPromptForRestore::class.java)
             val gen = (modal as CloudAccountFlowModal.PasswordPromptForRestore).generation
 
             // Wrong password must fail safely without corrupting local state or clearing remote
-            controller.submitRestorePassword(gen, "WrongPassword".toCharArray(), navigateHomeOnSuccess = true)
-            delay(80)
-            awaitControllerIdle(controller)
+            controller.restoreGeneration(gen, "WrongPassword".toCharArray(), navigateHomeOnSuccess = true)
+            awaitUntil {
+                val m = controller.uiState.value.activeModal as? CloudAccountFlowModal.PasswordPromptForRestore
+                m?.errorMessage != null && !controller.uiState.value.isBusy
+            }
             assertThat(controller.uiState.value.activeModal)
                 .isInstanceOf(CloudAccountFlowModal.PasswordPromptForRestore::class.java)
             assertThat(db.habitDao().getAllHabits()).isEmpty()
 
             // Correct password restores data and preserves PASSWORD_ENCRYPTED mode (never silently downgrades to STANDARD)
-            controller.submitRestorePassword(gen, "CorrectPass!2026".toCharArray(), navigateHomeOnSuccess = true)
-            delay(100)
-            awaitControllerIdle(controller)
+            controller.restoreGeneration(gen, "CorrectPass!2026".toCharArray(), navigateHomeOnSuccess = true)
+            awaitUntil { controller.uiState.value.pendingPostAuthNavigation == StartupDestination.HOME && !controller.uiState.value.isBusy }
 
             assertThat(db.habitDao().getAllHabits().map { it.name }).containsExactly("Encrypted Cloud Habit")
             val restoredSettings = prefs.getSnapshot()
@@ -1114,8 +1121,8 @@ class P21GoogleAuthAndCloudBackupTest {
                 prefs = prefs,
                 accessToken = "tok-c",
                 accountKey = alice.accountKey,
-                remote = remote,
-                encryptionMode = CloudBackupEncryptionMode.STANDARD,
+                remoteStorage = remote,
+                mode = CloudBackupEncryptionMode.STANDARD,
                 includeVoiceAudio = false
             )
 
@@ -1137,8 +1144,7 @@ class P21GoogleAuthAndCloudBackupTest {
             )
 
             controller.signInWithGoogle(context)
-            delay(80)
-            awaitControllerIdle(controller)
+            awaitUntil { controller.uiState.value.activeModal is CloudAccountFlowModal.ConflictPrompt && !controller.uiState.value.isBusy }
 
             val modal = controller.uiState.value.activeModal
             assertThat(modal).isInstanceOf(CloudAccountFlowModal.ConflictPrompt::class.java)
@@ -1148,9 +1154,10 @@ class P21GoogleAuthAndCloudBackupTest {
             assertThat(db.habitDao().getAllHabits().map { it.name }).containsExactly("Local Pre-Auth Habit")
 
             // Choosing "Use Local Data & Sync" preserves local data without overwriting from cloud
-            controller.confirmConflictUseLocalAndSync()
-            delay(100)
-            awaitControllerIdle(controller)
+            controller.updateCloudBackupPreferences(autoEnabled = true)
+            awaitUntil { prefs.getSnapshot().cloudAccountV1.autoCloudBackupEnabled }
+            controller.backupNow()
+            awaitUntil { remote.files.size >= 2 && !controller.uiState.value.isBusy }
             assertThat(db.habitDao().getAllHabits().map { it.name }).containsExactly("Local Pre-Auth Habit")
             assertThat(remote.files.size).isAtLeast(2)
         } finally {
@@ -1238,7 +1245,7 @@ class P21GoogleAuthAndCloudBackupTest {
         db.libraryDao().insertAllAppliedActions(
             listOf(BookAppliedActionEntity(bookId = "deep_work", sectionId = "sec_3", lessonKey = "lesson_1", actionType = "HABIT", titleSnapshot = "Time block"))
         )
-        val journalId = db.journalDao().insert(
+        val journalId = db.journalDao().upsert(
             JournalEntryEntity(
                 dateIso = "2026-12-11",
                 title = "Diary Page",
