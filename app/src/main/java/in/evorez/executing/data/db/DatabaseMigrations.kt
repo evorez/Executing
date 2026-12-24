@@ -11,6 +11,89 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 object DatabaseMigrations {
 
+    /**
+     * Sprint 1 - v9 -> v10: row-level account scoping.
+     *
+     * Every table gains a NOT NULL `accountId` column plus a lookup index. Pre-existing rows are
+     * stamped UNCLAIMED_LOCAL rather than being assigned to whoever signs in next; the owner
+     * promotes them explicitly through the first-login import prompt.
+     *
+     * Written to be re-runnable: the column is only added when absent and indexes use
+     * IF NOT EXISTS, so an interrupted migration can never leave the database unopenable.
+     * No table is dropped, renamed or recreated, and no row is deleted.
+     */
+    val MIGRATION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            ACCOUNT_SCOPED_TABLES.forEach { table ->
+                if (!columnExists(db, table, "accountId")) {
+                    db.execSQL(
+                        "ALTER TABLE `$table` ADD COLUMN `accountId` TEXT NOT NULL " +
+                            "DEFAULT 'UNCLAIMED_LOCAL'"
+                    )
+                }
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_${table}_accountId` ON `$table` (`accountId`)"
+                )
+            }
+        }
+
+        private fun columnExists(db: SupportSQLiteDatabase, table: String, column: String): Boolean {
+            val cursor = db.query("PRAGMA table_info(`$table`)")
+            return cursor.use { c ->
+                val nameIndex = c.getColumnIndex("name")
+                var found = false
+                while (c.moveToNext()) {
+                    if (c.getString(nameIndex) == column) {
+                        found = true
+                        break
+                    }
+                }
+                found
+            }
+        }
+    }
+
+    /** Every Room table promoted to account scoping in v10. */
+    val ACCOUNT_SCOPED_TABLES = listOf(
+        "goals",
+        "milestones",
+        "habits",
+        "habit_logs",
+        "routines",
+        "routine_habit_cross_ref",
+        "tasks",
+        "planner_blocks",
+        "journal_entries",
+        "personal_trackers",
+        "tracker_logs",
+        "focus_sessions",
+        "custom_templates",
+        "review_records",
+        "reward_records",
+        "inbox_items",
+        "timetable_batches",
+        "timetable_entries",
+        "timetable_occurrence_overrides",
+        "voice_journal_attachments",
+        "commitment_challenges",
+        "guided_program_enrollments",
+        "reward_ledger",
+        "book_reading_states",
+        "book_highlights",
+        "book_bookmarks",
+        "book_reading_sessions",
+        "book_applied_actions",
+        "diary_notebooks",
+        "diary_entry_meta",
+        "diary_attachments",
+        "diary_decorations",
+        "diary_sketches",
+        "diary_bookmarks",
+        "diary_templates",
+        "diary_drafts"
+    )
+
+
     val MIGRATION_1_2 = object : Migration(1, 2) {
         override fun migrate(db: SupportSQLiteDatabase) {
             db.execSQL("ALTER TABLE habits ADD COLUMN startTimeMinutes INTEGER")
@@ -815,6 +898,7 @@ object DatabaseMigrations {
         MIGRATION_5_6,
         MIGRATION_6_7,
         MIGRATION_7_8,
-        MIGRATION_8_9
+        MIGRATION_8_9,
+        MIGRATION_9_10
     )
 }

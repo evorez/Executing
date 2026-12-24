@@ -1,12 +1,14 @@
 package `in`.evorez.executing.data.db
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Database
 import androidx.room.Room
 import `in`.evorez.executing.data.workspace.AccountWorkspace
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.io.File
 
 @Database(
     entities = [
@@ -75,7 +77,7 @@ abstract class ExecutingDatabase : RoomDatabase() {
 
     companion object {
         const val DATABASE_NAME = "executing.db"
-        const val CURRENT_VERSION = 9
+        const val CURRENT_VERSION = 10
 
         /**
          * Sprint 1: one Room instance per workspace file.
@@ -111,6 +113,7 @@ abstract class ExecutingDatabase : RoomDatabase() {
         }
 
         private fun buildDatabase(context: Context, name: String): ExecutingDatabase {
+            snapshotBeforeSchemaUpgrade(context, name)
             return Room.databaseBuilder(
                 context,
                 ExecutingDatabase::class.java,
@@ -126,6 +129,33 @@ abstract class ExecutingDatabase : RoomDatabase() {
                     }
                 })
                 .build()
+        }
+
+        /**
+         * Sprint 1 safety net: keep a one-time copy of the database file before Room opens (and
+         * therefore migrates) it. If a migration ever fails, the user's records still exist on disk
+         * in `<db>.pre_v10_snapshot` instead of being lost. Best effort: never blocks startup and
+         * never overwrites an existing snapshot.
+         */
+        private fun snapshotBeforeSchemaUpgrade(context: Context, name: String) {
+            runCatching {
+                val dbFile = context.getDatabasePath(name)
+                if (!dbFile.exists() || dbFile.length() == 0L) return
+                val snapshot = File(dbFile.absolutePath + ".pre_v10_snapshot")
+                if (snapshot.exists()) return
+                val version = SQLiteDatabase.openDatabase(
+                    dbFile.absolutePath,
+                    null,
+                    SQLiteDatabase.OPEN_READONLY
+                ).use { it.version }
+                if (version < CURRENT_VERSION) {
+                    dbFile.copyTo(snapshot, overwrite = false)
+                    val wal = File(dbFile.absolutePath + "-wal")
+                    if (wal.exists()) {
+                        runCatching { wal.copyTo(File(snapshot.absolutePath + "-wal"), overwrite = true) }
+                    }
+                }
+            }
         }
 
         private fun ensureDefaultDiaryNotebookSync(db: SupportSQLiteDatabase) {

@@ -1,0 +1,70 @@
+name: Debug APK (in.evorez.executing.debug)
+
+# Produces an installable, debug-signed APK for physical-device testing.
+# Separate package id (`in.evorez.executing.debug`), separate storage: it installs alongside the
+# official app and can never touch production data. Additive workflow — no release workflow is
+# modified, and nothing is published to Play or to the official release track.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - "arena/**"
+    paths:
+      - ".github/workflows/build-debug-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  debug_apk:
+    name: assemble_debug
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Assemble debug APK
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_debug_build.log
+
+      - name: Verify debug package identity and signing
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          BUILD_TOOLS_DIR=$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n 1)
+          echo "APK: $APK"
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK" | grep -E "^package:|^application-label:"
+          "$BUILD_TOOLS_DIR/apksigner" verify --print-certs "$APK" | head -n 5
+          "$BUILD_TOOLS_DIR/aapt2" dump badging "$APK" | grep -q "package: name='in.evorez.executing.debug'" \
+            || { echo "::error::Debug APK is not in.evorez.executing.debug"; exit 1; }
+          sha256sum "$APK"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: executing-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30

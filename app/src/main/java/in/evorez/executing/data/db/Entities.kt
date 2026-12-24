@@ -24,10 +24,19 @@ import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.domain.model.TimetableInputSource
 import kotlinx.serialization.Serializable
 
+/**
+ * Sprint 1 — row-level account isolation (schema groundwork).
+ *
+ * Every row carries the stable account key of the Google account that owns it. Rows that predate
+ * account scoping (or that were created before a user claimed the device) keep [UNCLAIMED_LOCAL]
+ * until the owner explicitly imports them on first login.
+ */
+const val UNCLAIMED_ACCOUNT_ID = "UNCLAIMED_LOCAL"
+
 @Serializable
 @Entity(
     tableName = "goals",
-    indices = [Index("isCompleted"), Index("isArchived")]
+    indices = [Index(value = ["accountId"]), Index("isCompleted"), Index("isArchived")]
 )
 data class GoalEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -42,7 +51,10 @@ data class GoalEntity(
     val isCompleted: Boolean = false,
     val completedAtMillis: Long? = null,
     val isArchived: Boolean = false,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -56,14 +68,17 @@ data class GoalEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("goalId")]
+    indices = [Index(value = ["accountId"]), Index("goalId")]
 )
 data class MilestoneEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val goalId: Long,
     val title: String,
     val isCompleted: Boolean = false,
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -83,7 +98,7 @@ data class MilestoneEntity(
             onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("linkedGoalId"), Index("linkedTrackerId"), Index("isArchived"), Index("sortOrder")]
+    indices = [Index(value = ["accountId"]), Index("linkedGoalId"), Index("linkedTrackerId"), Index("isArchived"), Index("sortOrder")]
 )
 data class HabitEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -122,7 +137,10 @@ data class HabitEntity(
     val streakProtectionEnabled: Boolean = true,
     val commitmentEnabled: Boolean = false,
     val commitmentText: String = "",
-    val commitmentDeadlineDays: Int = 1
+    val commitmentDeadlineDays: Int = 1,
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -136,7 +154,7 @@ data class HabitEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [
+    indices = [Index(value = ["accountId"]), 
         Index(value = ["habitId", "dateIso"], unique = true),
         Index(value = ["dateIso"])
     ]
@@ -148,11 +166,14 @@ data class HabitLogEntity(
     val state: HabitDayState,
     val recordedValue: Double = 0.0,
     val note: String = "",
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
-@Entity(tableName = "routines")
+@Entity(tableName = "routines", indices = [Index(value = ["accountId"])])
 data class RoutineEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -166,7 +187,10 @@ data class RoutineEntity(
     val autoNextStep: Boolean = true,
     val transitionCountdownSeconds: Int = 3,
     val stepSoundEnabled: Boolean = true,
-    val stepHapticsEnabled: Boolean = true
+    val stepHapticsEnabled: Boolean = true,
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -187,14 +211,17 @@ data class RoutineEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("habitId")]
+    indices = [Index(value = ["accountId"]), Index("habitId")]
 )
 data class RoutineHabitCrossRef(
     val routineId: Long,
     val habitId: Long,
     val orderIndex: Int = 0,
     val stepDurationSeconds: Int? = null,
-    val isTimedStep: Boolean = false
+    val isTimedStep: Boolean = false,
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 data class RoutineWithHabits(
@@ -237,7 +264,7 @@ data class GoalWithMilestones(
             onDelete = ForeignKey.SET_NULL
         )
     ],
-    indices = [Index("dateIso"), Index("isTopThree"), Index("linkedHabitId"), Index("linkedGoalId")]
+    indices = [Index(value = ["accountId"]), Index("dateIso"), Index("isTopThree"), Index("linkedHabitId"), Index("linkedGoalId")]
 )
 data class TaskEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -251,13 +278,16 @@ data class TaskEntity(
     val completedAtMillis: Long? = null,
     val linkedHabitId: Long? = null,
     val linkedGoalId: Long? = null,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "planner_blocks",
-    indices = [Index("dateIso"), Index("startMinutes")]
+    indices = [Index(value = ["accountId"]), Index("dateIso"), Index("startMinutes")]
 )
 data class PlannerBlockEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -274,13 +304,16 @@ data class PlannerBlockEntity(
     val linkedTaskId: Long? = null,
     val linkedGoalId: Long? = null,
     val isCompleted: Boolean = false,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "journal_entries",
-    indices = [Index("dateIso"), Index("isDailyDebrief")]
+    indices = [Index(value = ["accountId"]), Index("dateIso"), Index("isDailyDebrief")]
 )
 data class JournalEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -293,13 +326,16 @@ data class JournalEntryEntity(
     val promptUsed: String? = null,
     val isDailyDebrief: Boolean = false,
     val updatedAtMillis: Long = System.currentTimeMillis(),
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "personal_trackers",
-    indices = [Index("key", unique = true)]
+    indices = [Index(value = ["accountId"]), Index("key", unique = true)]
 )
 data class PersonalTrackerEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -312,7 +348,10 @@ data class PersonalTrackerEntity(
     val step: Double = 1.0,
     val isBuiltIn: Boolean = false,
     val isEnabled: Boolean = true,
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -326,7 +365,7 @@ data class PersonalTrackerEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [
+    indices = [Index(value = ["accountId"]), 
         Index(value = ["trackerId", "dateIso"], unique = true),
         Index(value = ["dateIso"])
     ]
@@ -337,13 +376,16 @@ data class TrackerLogEntity(
     val dateIso: String,
     val value: Double,
     val note: String = "",
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "focus_sessions",
-    indices = [Index("dateIso"), Index("linkedHabitId"), Index("linkedGoalId")]
+    indices = [Index(value = ["accountId"]), Index("dateIso"), Index("linkedHabitId"), Index("linkedGoalId")]
 )
 data class FocusSessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -359,11 +401,14 @@ data class FocusSessionEntity(
     val linkedTaskId: Long? = null,
     val linkedGoalId: Long? = null,
     val linkedBlockId: Long? = null,
-    val label: String = ""
+    val label: String = "",
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
-@Entity(tableName = "custom_templates")
+@Entity(tableName = "custom_templates", indices = [Index(value = ["accountId"])])
 data class CustomTemplateEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
@@ -371,13 +416,16 @@ data class CustomTemplateEntity(
     val category: String,
     val payloadJson: String,
     val isBuiltInOverride: Boolean = false,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "review_records",
-    indices = [Index(value = ["periodKey", "reviewType"], unique = true)]
+    indices = [Index(value = ["accountId"]), Index(value = ["periodKey", "reviewType"], unique = true)]
 )
 data class ReviewRecordEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -387,13 +435,16 @@ data class ReviewRecordEntity(
     val reflectionText: String = "",
     val nextPrioritiesText: String = "",
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "reward_records",
-    indices = [
+    indices = [Index(value = ["accountId"]), 
         Index(value = ["milestoneId"]),
         Index(value = ["status"])
     ]
@@ -411,13 +462,16 @@ data class RewardRecordEntity(
     val expiresAtMillis: Long? = null,
     val verificationStatus: RewardVerificationStatus = RewardVerificationStatus.UNVERIFIED,
     val verificationProofId: String? = null,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "inbox_items",
-    indices = [Index("isPinned"), Index("itemKind"), Index("createdAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("isPinned"), Index("itemKind"), Index("createdAtMillis")]
 )
 data class InboxItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -428,13 +482,16 @@ data class InboxItemEntity(
     val itemKind: InboxItemKind = InboxItemKind.THOUGHT,
     val isPinned: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "timetable_batches",
-    indices = [Index("isArchived"), Index("isPaused"), Index("createdAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("isArchived"), Index("isPaused"), Index("createdAtMillis")]
 )
 data class TimetableBatchEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -446,7 +503,10 @@ data class TimetableBatchEntity(
     val isPaused: Boolean = false,
     val isArchived: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -460,7 +520,7 @@ data class TimetableBatchEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("batchId"), Index("dayOfWeek"), Index("startMinutes"), Index("isArchived")]
+    indices = [Index(value = ["accountId"]), Index("batchId"), Index("dayOfWeek"), Index("startMinutes"), Index("isArchived")]
 )
 data class TimetableEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -481,7 +541,10 @@ data class TimetableEntryEntity(
     val isArchived: Boolean = false,
     val confidenceScore: Float = 1.0f,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -495,7 +558,7 @@ data class TimetableEntryEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [
+    indices = [Index(value = ["accountId"]), 
         Index(value = ["entryId", "dateIso"], unique = true),
         Index(value = ["dateIso"])
     ]
@@ -510,7 +573,10 @@ data class TimetableOccurrenceOverrideEntity(
     val overrideInstructor: String? = null,
     val overrideStartMinutes: Int? = null,
     val overrideEndMinutes: Int? = null,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -524,7 +590,7 @@ data class TimetableOccurrenceOverrideEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("journalEntryId"), Index("dateIso"), Index("createdAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("journalEntryId"), Index("dateIso"), Index("createdAtMillis")]
 )
 data class VoiceJournalAttachmentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -537,7 +603,10 @@ data class VoiceJournalAttachmentEntity(
     val sizeBytes: Long = 0L,
     val isEncryptedFile: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -551,7 +620,7 @@ data class VoiceJournalAttachmentEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [
+    indices = [Index(value = ["accountId"]), 
         Index(value = ["habitId", "missedDateIso"], unique = true),
         Index("status"),
         Index("missedDateIso")
@@ -568,13 +637,16 @@ data class CommitmentChallengeEntity(
     val reminderSent: Boolean = false,
     val triggeredAtMillis: Long = System.currentTimeMillis(),
     val resolvedAtMillis: Long? = null,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "guided_program_enrollments",
-    indices = [Index("programId"), Index("status"), Index("startedAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("programId"), Index("status"), Index("startedAtMillis")]
 )
 data class GuidedProgramEnrollmentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -592,13 +664,16 @@ data class GuidedProgramEnrollmentEntity(
     val startedAtMillis: Long = System.currentTimeMillis(),
     val pausedAtMillis: Long? = null,
     val completedAtMillis: Long? = null,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "reward_ledger",
-    indices = [Index("dateIso"), Index("sourceType"), Index("isRevoked")]
+    indices = [Index(value = ["accountId"]), Index("dateIso"), Index("sourceType"), Index("isRevoked")]
 )
 data class RewardLedgerEntryEntity(
     @PrimaryKey val ledgerKey: String,
@@ -611,13 +686,16 @@ data class RewardLedgerEntryEntity(
     val cosmeticId: String? = null,
     val isRevoked: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "book_reading_states",
-    indices = [Index("isFavourite"), Index("isCompleted"), Index("lastOpenedAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("isFavourite"), Index("isCompleted"), Index("lastOpenedAtMillis")]
 )
 data class BookReadingStateEntity(
     @PrimaryKey val bookId: String,
@@ -632,13 +710,16 @@ data class BookReadingStateEntity(
     val progressPercent: Float = 0f,
     val totalReadingSeconds: Long = 0L,
     val lastContentVersion: Int = 1,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "book_highlights",
-    indices = [Index("bookId"), Index("createdAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("bookId"), Index("createdAtMillis")]
 )
 data class BookHighlightEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -653,13 +734,16 @@ data class BookHighlightEntity(
     val colorKey: String = "YELLOW",
     val isAnchoredValid: Boolean = true,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "book_bookmarks",
-    indices = [Index("bookId"), Index("createdAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("bookId"), Index("createdAtMillis")]
 )
 data class BookBookmarkEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -670,13 +754,16 @@ data class BookBookmarkEntity(
     val charOffset: Int = 0,
     val title: String = "",
     val previewSnippet: String = "",
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "book_reading_sessions",
-    indices = [Index("bookId"), Index("dateIso"), Index("startedAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("bookId"), Index("dateIso"), Index("startedAtMillis")]
 )
 data class BookReadingSessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -684,13 +771,16 @@ data class BookReadingSessionEntity(
     val dateIso: String,
     val durationSeconds: Long,
     val startedAtMillis: Long,
-    val endedAtMillis: Long
+    val endedAtMillis: Long,
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "book_applied_actions",
-    indices = [
+    indices = [Index(value = ["accountId"]), 
         Index(value = ["bookId", "lessonKey"], unique = true),
         Index("bookId"),
         Index("createdAtMillis")
@@ -704,7 +794,10 @@ data class BookAppliedActionEntity(
     val actionType: String,
     val targetEntityId: Long? = null,
     val titleSnapshot: String,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 // --- P1-B10.2A Digital Diary & Stationery Entities (Room v9) ---
@@ -712,7 +805,7 @@ data class BookAppliedActionEntity(
 @Serializable
 @Entity(
     tableName = "diary_notebooks",
-    indices = [
+    indices = [Index(value = ["accountId"]), 
         Index("slug"),
         Index("isFavorite"),
         Index("isPinned"),
@@ -743,7 +836,10 @@ data class DiaryNotebookEntity(
     val lastOpenedCharOffset: Int = 0,
     val lastActivityAtMillis: Long = System.currentTimeMillis(),
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -757,7 +853,7 @@ data class DiaryNotebookEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [
+    indices = [Index(value = ["accountId"]), 
         Index("notebookId"),
         Index("isFavorite"),
         Index("isBookmarked"),
@@ -790,7 +886,10 @@ data class DiaryEntryMetaEntity(
     val linkedProgramId: String = "",
     val lastCursorOffset: Int = 0,
     val lastReadPageAnchorOffset: Int = 0,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -804,7 +903,7 @@ data class DiaryEntryMetaEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("journalEntryId"), Index("sortOrder"), Index("createdAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("journalEntryId"), Index("sortOrder"), Index("createdAtMillis")]
 )
 data class DiaryAttachmentEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -818,7 +917,10 @@ data class DiaryAttachmentEntity(
     val sizeBytes: Long = 0L,
     val isEncryptedFile: Boolean = false,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -832,7 +934,7 @@ data class DiaryAttachmentEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("journalEntryId"), Index("decorationType")]
+    indices = [Index(value = ["accountId"]), Index("journalEntryId"), Index("decorationType")]
 )
 data class DiaryDecorationEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -845,7 +947,10 @@ data class DiaryDecorationEntity(
     val scale: Float = 1.0f,
     val rotationDegrees: Float = 0f,
     val zIndex: Int = 0,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -859,7 +964,7 @@ data class DiaryDecorationEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("journalEntryId"), Index("pageIndex")]
+    indices = [Index(value = ["accountId"]), Index("journalEntryId"), Index("pageIndex")]
 )
 data class DiarySketchEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -869,7 +974,10 @@ data class DiarySketchEntity(
     val strokesJson: String = "[]",
     val canvasAspectRatio: Float = 0.75f,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
@@ -889,7 +997,7 @@ data class DiarySketchEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("notebookId"), Index("journalEntryId")]
+    indices = [Index(value = ["accountId"]), Index("notebookId"), Index("journalEntryId")]
 )
 data class DiaryBookmarkEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -897,13 +1005,16 @@ data class DiaryBookmarkEntity(
     val journalEntryId: Long,
     val label: String = "",
     val charOffset: Int = 0,
-    val createdAtMillis: Long = System.currentTimeMillis()
+    val createdAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "diary_templates",
-    indices = [Index("category"), Index("notebookId")]
+    indices = [Index(value = ["accountId"]), Index("category"), Index("notebookId")]
 )
 data class DiaryTemplateEntity(
     @PrimaryKey val id: String,
@@ -917,13 +1028,16 @@ data class DiaryTemplateEntity(
     val isPremium: Boolean = false,
     val notebookId: Long? = null,
     val createdAtMillis: Long = System.currentTimeMillis(),
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 @Serializable
 @Entity(
     tableName = "diary_drafts",
-    indices = [Index("journalEntryId"), Index("notebookId"), Index("updatedAtMillis")]
+    indices = [Index(value = ["accountId"]), Index("journalEntryId"), Index("notebookId"), Index("updatedAtMillis")]
 )
 data class DiaryDraftEntity(
     @PrimaryKey val draftKey: String,
@@ -938,7 +1052,10 @@ data class DiaryDraftEntity(
     val weatherCode: String = "",
     val styleName: String = "FREE_WRITING",
     val cursorOffset: Int = 0,
-    val updatedAtMillis: Long = System.currentTimeMillis()
+    val updatedAtMillis: Long = System.currentTimeMillis(),
+
+    @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    val accountId: String = UNCLAIMED_ACCOUNT_ID
 )
 
 
