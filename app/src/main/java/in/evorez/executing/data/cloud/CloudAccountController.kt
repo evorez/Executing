@@ -343,7 +343,10 @@ class CloudAccountController(
             }
             val snap = prefs.getSnapshot()
             val hasData = withContext(Dispatchers.IO) { BackupManager.hasPopulatedDatabase(db) }
-            val dest = if (snap.onboardingCompleted || hasData) StartupDestination.HOME else StartupDestination.ONBOARDING
+            // Sprint 1: never leave the sign-in gate while signed out. This entry point is only
+            // offered to an already authenticated session, so the policy resolves HOME/ONBOARDING
+            // for it; an unauthenticated caller is sent back to AUTH_GATE instead of the dashboard.
+            val dest = AuthStartupPolicy.resolveStartupDestination(snap, hasData)
             _uiState.update {
                 it.copy(
                     isBusy = false,

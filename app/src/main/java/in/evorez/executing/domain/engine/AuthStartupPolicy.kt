@@ -34,22 +34,37 @@ enum class AccountSwitchIsolationRequirement {
 object AuthStartupPolicy {
 
     /**
-     * Resolves the initial navigation destination without ever locking out upgrading users who
-     * already have completed onboarding or populated local Room data.
+     * Resolves the initial navigation destination.
+     *
+     * Sprint 1 rule: Google Sign-In is mandatory and is the *first* gate. A signed-out install
+     * never resolves to HOME or ONBOARDING, regardless of how much local data it already holds —
+     * otherwise users could reach the dashboard without authenticating (previously the case here
+     * because `onboardingCompleted || hasPopulatedLocalData` was checked before the account check).
+     *
+     * Existing local data is preserved while the user sits on the sign-in screen: it is only
+     * *visibility* that is gated, never data deletion. After a successful sign-in the user is
+     * routed to HOME (data already present) or ONBOARDING (fresh install).
+     *
+     * [allowUnconfiguredDevBypass] is honoured only by `unconfiguredAuthBypassed`, which is
+     * settable exclusively from debug builds (`GoogleAuthConfig.isDevUnconfiguredBypassAllowed`)
+     * and never in a release build.
      */
     fun resolveStartupDestination(
         settings: AppSettings,
         hasPopulatedLocalData: Boolean,
         allowUnconfiguredDevBypass: Boolean = BuildConfig.DEBUG
     ): StartupDestination {
-        if (settings.onboardingCompleted || hasPopulatedLocalData) {
-            return StartupDestination.HOME
-        }
         val cloud = settings.cloudAccountV1
-        if (cloud.isSignedIn || (allowUnconfiguredDevBypass && cloud.unconfiguredAuthBypassed)) {
-            return StartupDestination.ONBOARDING
+        val authenticated = cloud.isSignedIn ||
+            (allowUnconfiguredDevBypass && cloud.unconfiguredAuthBypassed)
+        if (!authenticated) {
+            return StartupDestination.AUTH_GATE
         }
-        return StartupDestination.AUTH_GATE
+        return if (settings.onboardingCompleted || hasPopulatedLocalData) {
+            StartupDestination.HOME
+        } else {
+            StartupDestination.ONBOARDING
+        }
     }
 
     /**

@@ -214,16 +214,8 @@ fun AccountCloudBackupScreen(
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                            OutlinedButton(
-                                enabled = !uiState.isBusy,
-                                onClick = {
-                                    controller.signInWithGoogle(activityContext, forceAccountChooser = true)
-                                },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(ExecutingRadii.pill)
-                            ) {
-                                Text("Switch Account")
-                            }
+                            // Sprint 1: no in-app account switching. Sign out completely, then
+                            // sign in again to link a different Google account.
                             OutlinedButton(
                                 enabled = !uiState.isBusy,
                                 onClick = { showSignOutConfirm = true },

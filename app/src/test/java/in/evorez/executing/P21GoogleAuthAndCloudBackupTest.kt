@@ -296,13 +296,29 @@ class P21GoogleAuthAndCloudBackupTest {
     }
 
     @Test
-    fun `4 existing populated database never gets overwritten and upgrading user is never locked out`() {
+    fun `4 existing populated database is preserved but sign-in is mandatory before the dashboard`() {
+        // Sprint 1: an upgrading (populated, not yet signed in) install must authenticate before it
+        // can reach HOME. Its data is preserved, never migrated away or deleted, and the very same
+        // account reaches HOME immediately after a successful sign-in.
         val upgradingUnsigned = AppSettings(
             onboardingCompleted = false,
             cloudAccountV1 = CloudAccountExtensionSettings()
         )
         assertThat(AuthStartupPolicy.resolveStartupDestination(upgradingUnsigned, hasPopulatedLocalData = true))
+            .isEqualTo(StartupDestination.AUTH_GATE)
+
+        val upgradingSignedIn = upgradingUnsigned.copy(
+            cloudAccountV1 = upgradingUnsigned.cloudAccountV1.copy(
+                signedInAccountKey = "acct_upgrade_01",
+                signedInEmail = "user@example.com"
+            )
+        )
+        assertThat(AuthStartupPolicy.resolveStartupDestination(upgradingSignedIn, hasPopulatedLocalData = true))
             .isEqualTo(StartupDestination.HOME)
+
+        // A signed-in install that has not onboarded still goes through onboarding, not HOME.
+        assertThat(AuthStartupPolicy.resolveStartupDestination(upgradingSignedIn, hasPopulatedLocalData = false))
+            .isEqualTo(StartupDestination.ONBOARDING)
 
         val existingGen = CloudBackupGenerationSummary(fileId = "f1", fileName = "b1.json", accountKey = "acct")
         val decision = AuthStartupPolicy.resolvePostDiscoveryDecision(

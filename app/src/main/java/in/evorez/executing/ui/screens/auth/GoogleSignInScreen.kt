@@ -258,14 +258,9 @@ fun GoogleSignInScreen(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(
-                            enabled = !uiState.isBusy,
-                            onClick = {
-                                controller.signInWithGoogle(activityContext, forceAccountChooser = true)
-                            }
-                        ) {
-                            Text("Switch Account", color = colors.textSecondary)
-                        }
+                        // Sprint 1: exactly one active Google account. There is deliberately no
+                        // in-app "Switch Account" action — to use another account the user must
+                        // fully sign out first, then sign in through Android's native chooser.
                         TextButton(
                             enabled = !uiState.isBusy,
                             onClick = { controller.signOut() }
