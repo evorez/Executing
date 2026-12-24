@@ -1757,9 +1757,27 @@ fun ExecutingAppShell(
         }
     )
 
-    LaunchedEffect(settings.onboardingCompleted, currentRoute) {
-        if (currentRoute == Routes.AUTH_GATE && settings.onboardingCompleted) {
+    // Sprint 1: Google Sign-In is the only way into the authenticated area. The dev-only
+    // "unconfigured OAuth" escape hatch is honoured exclusively in debug builds.
+    val sessionAuthenticated = settings.cloudAccountV1.isSignedIn ||
+        (`in`.evorez.executing.BuildConfig.DEBUG && settings.cloudAccountV1.unconfiguredAuthBypassed)
+
+    LaunchedEffect(settings.onboardingCompleted, sessionAuthenticated, currentRoute) {
+        // Previously this ignored authentication entirely, so a signed-out upgrade could be pushed
+        // from the sign-in screen straight into HOME (a login bypass).
+        if (sessionAuthenticated && currentRoute == Routes.AUTH_GATE && settings.onboardingCompleted) {
             navController.navigate(PrimaryTab.HOME.route) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    LaunchedEffect(sessionAuthenticated, currentRoute) {
+        // An explicit sign-out must leave the authenticated area immediately: clear the whole back
+        // stack so Android Back can never return to the previous dashboard.
+        if (!sessionAuthenticated && currentRoute != null && currentRoute != Routes.AUTH_GATE) {
+            navController.navigate(Routes.AUTH_GATE) {
                 popUpTo(navController.graph.startDestinationId) { inclusive = true }
                 launchSingleTop = true
             }
