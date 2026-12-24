@@ -1,0 +1,176 @@
+name: Pre-Release Gate (lint + unit tests, parallel)
+
+# Fast, bounded quality gate used before signing an official release.
+# lintRelease, testDebugUnitTest and testReleaseUnitTest run as three independent jobs so the wall
+# clock is the slowest task instead of their sum. Failures are re-emitted as check-run annotations
+# (the agent sandbox cannot download job logs). Additive: no signing, no delivery, no publishing.
+
+on:
+  push:
+    branches:
+      - "arena/**"
+    paths:
+      - "app/src/**"
+      - "app/build.gradle*"
+      - "gradle/**"
+      - "build.gradle*"
+      - "settings.gradle*"
+      - "gradle.properties"
+      - ".github/workflows/pre-release-gate.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+
+concurrency:
+  group: pre-release-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lintRelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Run lintRelease
+        run: |
+          set +e
+          gradle :app:lintRelease --no-daemon --max-workers=2 --console=plain > lint.log 2>&1
+          code=$?
+          echo "gradle exit: $code"
+          grep -hE "^e: |Lint found [0-9]+ error|Execution failed for task|Could not resolve" lint.log | head -25 | while IFS= read -r line; do
+            echo "::error title=Lint::${line}"
+          done
+          grep -hE "^.*: (Error|Warning): " lint.log | head -25 | while IFS= read -r line; do
+            echo "::error title=Lint::${line}"
+          done
+          tail -25 lint.log
+          exit $code
+
+  unit_tests_debug:
+    name: testDebugUnitTest
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Run testDebugUnitTest
+        run: |
+          set +e
+          gradle :app:testDebugUnitTest --no-daemon --max-workers=2 --console=plain > tests.log 2>&1
+          code=$?
+          echo "gradle exit: $code"
+          grep -hE "^e: |Execution failed for task|Could not resolve" tests.log | head -25 | while IFS= read -r line; do
+            echo "::error title=Compile::${line}"
+          done
+          grep -hoE "^[A-Za-z0-9_.]+ > [^ ]+ FAILED" tests.log | head -40 | while IFS= read -r line; do
+            echo "::error title=Test FAILED::${line}"
+          done
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = fail = err = skip = 0
+          failed = []
+          for f in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              r = ET.parse(f).getroot()
+              total += int(r.get("tests", 0)); fail += int(r.get("failures", 0))
+              err += int(r.get("errors", 0)); skip += int(r.get("skipped", 0))
+              for tc in r.iter("testcase"):
+                  if tc.find("failure") is not None or tc.find("error") is not None:
+                      failed.append(f"{tc.get('classname')}.{tc.get('name')}")
+          print(f"UNIT TESTS (debug): total={total} failures={fail} errors={err} skipped={skip}")
+          for name in failed[:40]:
+              print(f"::error title=Failed test::{name}")
+          with open("summary.md", "w") as out:
+              out.write(f"testDebugUnitTest: total={total} failures={fail} errors={err} skipped={skip}\n")
+          PY
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          tail -25 tests.log
+          exit $code
+
+  unit_tests_release:
+    name: testReleaseUnitTest
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+      - name: Run testReleaseUnitTest
+        run: |
+          set +e
+          gradle :app:testReleaseUnitTest --no-daemon --max-workers=2 --console=plain > tests.log 2>&1
+          code=$?
+          echo "gradle exit: $code"
+          grep -hE "^e: |Execution failed for task|Could not resolve" tests.log | head -25 | while IFS= read -r line; do
+            echo "::error title=Compile::${line}"
+          done
+          grep -hoE "^[A-Za-z0-9_.]+ > [^ ]+ FAILED" tests.log | head -40 | while IFS= read -r line; do
+            echo "::error title=Test FAILED::${line}"
+          done
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total = fail = err = skip = 0
+          failed = []
+          for f in glob.glob("app/build/test-results/testReleaseUnitTest/*.xml"):
+              r = ET.parse(f).getroot()
+              total += int(r.get("tests", 0)); fail += int(r.get("failures", 0))
+              err += int(r.get("errors", 0)); skip += int(r.get("skipped", 0))
+              for tc in r.iter("testcase"):
+                  if tc.find("failure") is not None or tc.find("error") is not None:
+                      failed.append(f"{tc.get('classname')}.{tc.get('name')}")
+          print(f"UNIT TESTS (release): total={total} failures={fail} errors={err} skipped={skip}")
+          for name in failed[:40]:
+              print(f"::error title=Failed test::{name}")
+          with open("summary.md", "w") as out:
+              out.write(f"testReleaseUnitTest: total={total} failures={fail} errors={err} skipped={skip}\n")
+          PY
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          tail -25 tests.log
+          exit $code
