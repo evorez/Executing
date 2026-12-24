@@ -61,6 +61,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,6 +84,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
 import `in`.evorez.executing.data.cloud.findActivityOrNull
+import `in`.evorez.executing.data.workspace.LegacyDataImporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1783,6 +1788,68 @@ fun ExecutingAppShell(
                 viewModel.cloudController.requestDriveAuthorizationAndDiscover(hostActivity)
             }
         }
+    }
+
+    // Sprint 1 (Option B) — the one-time "import your pre-isolation data?" offer. It runs after the
+    // workspace is bound (i.e. after the post-sign-in relaunch), shows once per process, and only
+    // when the legacy file really holds unclaimed rows and the user has never answered. Declining
+    // records a permanent device-wide flag, so the question is never asked again for any account.
+    val legacyImportContext = LocalContext.current
+    val legacyImportScope = rememberCoroutineScope()
+    var legacyImportChecked by rememberSaveable { mutableStateOf(false) }
+    var legacyImportPromptVisible by remember { mutableStateOf(false) }
+    var legacyImportInFlight by remember { mutableStateOf(false) }
+    LaunchedEffect(sessionAuthenticated) {
+        if (!legacyImportChecked && sessionAuthenticated) {
+            legacyImportChecked = true
+            legacyImportPromptVisible = withContext(Dispatchers.IO) {
+                runCatching { LegacyDataImporter.shouldOfferImport(legacyImportContext) }.getOrDefault(false)
+            }
+        }
+    }
+    if (legacyImportPromptVisible) {
+        AlertDialog(
+            onDismissRequest = { if (!legacyImportInFlight) legacyImportPromptVisible = false },
+            title = { Text("Import existing local data?") },
+            text = {
+                Text(
+                    "This device still holds data that was created before accounts were separated. " +
+                        "Import it into this account? Your data is copied, not moved."
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !legacyImportInFlight,
+                    onClick = {
+                        legacyImportInFlight = true
+                        legacyImportScope.launch {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    LegacyDataImporter.importIntoCurrentWorkspace(legacyImportContext)
+                                }
+                            }
+                            legacyImportInFlight = false
+                            legacyImportPromptVisible = false
+                        }
+                    }
+                ) { Text(if (legacyImportInFlight) "Importing…" else "Import into this account") }
+            },
+            dismissButton = {
+                Button(
+                    enabled = !legacyImportInFlight,
+                    onClick = {
+                        legacyImportScope.launch {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    LegacyDataImporter.declineImportForever(legacyImportContext)
+                                }
+                            }
+                            legacyImportPromptVisible = false
+                        }
+                    }
+                ) { Text("No, never ask again") }
+            }
+        )
     }
 
     LaunchedEffect(settings.onboardingCompleted, sessionAuthenticated, currentRoute) {

@@ -39,6 +39,15 @@ object AccountWorkspace {
     /** The user explicitly chose "keep my earlier local data separate from this account". */
     const val DECISION_SEPARATE = "SEPARATE"
 
+    /** Attachment folder used while signed out — always empty. */
+    const val LOCKED_FOLDER_NAME = "locked"
+
+    /**
+     * Device-level, permanent record of a declined import. Owner requirement: once the user says
+     * "no" the question is never asked again, for any account, on this device, ever.
+     */
+    private const val KEY_LEGACY_DECLINED_DEVICE = "legacy_import_declined_device_wide"
+
     private const val PREFS_NAME = "executing_workspace_v1"
     private const val KEY_DB_NAME = "db_name"
     private const val KEY_BOUND_ACCOUNT = "bound_account_key"
@@ -115,6 +124,25 @@ object AccountWorkspace {
             .putString(KEY_DB_NAME, LOCKED_DB_NAME)
             .remove(KEY_BOUND_ACCOUNT)
             .apply()
+    }
+
+    /** `true` once the user declined the one-time legacy import — never prompt again. */
+    fun isLegacyImportDeclinedDeviceWide(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_LEGACY_DECLINED_DEVICE, false)
+
+    /** Records a decline permanently, for the whole device and every future account. */
+    fun recordLegacyImportDeclinedDeviceWide(context: Context) {
+        prefs(context).edit().putBoolean(KEY_LEGACY_DECLINED_DEVICE, true).apply()
+    }
+
+    /**
+     * Per-account attachment sub-folder: derived from the same SHA-256 token as the database file,
+     * so attachments and records of one account are never mixed with another's. While signed out
+     * the app points at [LOCKED_FOLDER_NAME], which is always empty.
+     */
+    fun attachmentFolderName(context: Context): String {
+        val key = boundAccountKey(context)
+        return if (key.isBlank()) LOCKED_FOLDER_NAME else token(key)
     }
 
     /** Absolute path of a workspace database file (callers use this for copy / inspect operations). */

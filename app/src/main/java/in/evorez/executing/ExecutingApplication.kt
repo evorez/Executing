@@ -6,6 +6,7 @@ import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.cloud.CloudBackupChangeObserver
 import `in`.evorez.executing.data.cloud.CloudBackupScheduler
 import `in`.evorez.executing.data.db.ExecutingDatabase
+import `in`.evorez.executing.data.workspace.AccountScope
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import `in`.evorez.executing.data.workspace.AccountWorkspace
 import `in`.evorez.executing.data.preferences.PreferencesRepository
@@ -60,6 +61,8 @@ class ExecutingApplication : Application() {
         if (!SessionWorkspaceBinder.isBound(this)) {
             SessionWorkspaceBinder.lockDown(this)
         }
+        // Every row written from here on is stamped with the bound workspace's account id.
+        AccountScope.refresh(this)
         appScope.launch {
             // Reconcile the persisted session with the bound workspace (upgrade path and any crash
             // that left the two out of sync). A mismatch binds the right file and relaunches.

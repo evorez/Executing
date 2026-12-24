@@ -1,6 +1,7 @@
 package `in`.evorez.executing.platform.journal
 
 import android.content.Context
+import `in`.evorez.executing.data.workspace.AccountWorkspace
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -35,8 +36,18 @@ object DiaryMediaStorage {
     private val SAFE_REL_PATH_REGEX = Regex("^[A-Za-z0-9_.-]+$")
     private val secureRandom = SecureRandom()
 
+    /** Shared parent of every account's attachment folder. */
+    fun sharedRootDir(context: Context): File = File(context.filesDir, ROOT_DIR_NAME)
+
+    /**
+     * Sprint 1 (Option B): attachments live in a per-account sub-folder named with the same
+     * SHA-256 token as that account's database file, so one account can never read another's
+     * voice notes, diary photos, notebook covers or sketches. While signed out the folder is the
+     * empty `locked` folder.
+     */
     fun rootDir(context: Context): File =
-        File(context.filesDir, ROOT_DIR_NAME).apply { if (!exists()) mkdirs() }
+        File(sharedRootDir(context), AccountWorkspace.attachmentFolderName(context))
+            .apply { if (!exists()) mkdirs() }
 
     fun isSafeRelativePath(relativePath: String): Boolean {
         val trimmed = relativePath.trim()
