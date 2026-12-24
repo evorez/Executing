@@ -541,7 +541,8 @@ object BackupManager {
 
     private fun reject(reason: String): BackupValidationResult.Invalid {
         // Diagnostics: every rejected file is logged once, with its human-readable reason.
-        Log.w("BackupManager", "restore rejected (no data touched): $reason")
+        // android.util.Log is not available in plain JVM unit tests; diagnostics must never throw.
+        runCatching { Log.w("BackupManager", "restore rejected (no data touched): $reason") }
         return BackupValidationResult.Invalid(reason)
     }
 
@@ -913,11 +914,13 @@ object BackupManager {
                 val planned = RestoreMergePlanner.merge(existingPlaintext, rawLogicalBody)
                 body = fieldProtector.protectDataBodyForLocalStorage(planned.body)
                 mergeOutcome = planned
-                Log.i(
-                    "BackupManager",
-                    "merge plan: +${planned.addedRecords} added, ${planned.updatedRecords} updated, " +
-                        "${planned.duplicateRecords} already present"
-                )
+                runCatching {
+                    Log.i(
+                        "BackupManager",
+                        "merge plan: +${planned.addedRecords} added, ${planned.updatedRecords} updated, " +
+                            "${planned.duplicateRecords} already present"
+                    )
+                }
             }
 
             val sanitizedSettings = sanitizeRestoredSettings(
