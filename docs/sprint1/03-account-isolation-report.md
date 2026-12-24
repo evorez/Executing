@@ -1,166 +1,241 @@
-# Row-level account isolation — status, migration plan, blast radius
+# Account isolation — Option B (file-per-account) implementation report
 
-Branch `arena/cf5b18be-executing` · tip `768dbfb` · version **1.0.0.3 / 19** · Room **v10**.
+Branch `arena/cf5b18be-executing` · tip `2c2e29c` (base `df90185`) · version **1.0.0.3 / 19** · Room **v10**.
 
----
-
-## 0. Read this first — what is and is not done
-
-| Change | Status |
-| --- | --- |
-| **1** Room v9 → v10, `accountId` on all 36 tables, index, non-destructive migration | **Done** (schema half) |
-| **1** "every query strictly filters by the current accountId" | **NOT done** — see §3 for measured cost |
-| **2** First-login import prompt for `UNCLAIMED_LOCAL` rows | **Not done** (decision store exists in `AccountWorkspace`, no UI yet) |
-| **3** Backup/restore mapping restored rows to the current account | **Not done** (blocked on §3; restore currently writes rows with the sentinel) |
-| **4** Logout verification | **Partly done** (previous commit: full teardown + hard navigation gate); widget/worker privacy state not verified on device |
-| **5** Compile + debug APK | **Done** — debug APK workflow, see §5 |
-
-I am not going to describe this as "account isolation complete". The column exists and every existing
-record is preserved and clearly marked as unclaimed; **no query filters on it yet**, so isolation is
-*not* enforced by this change.
+**Owner decision recorded here: OPTION B — one Room database file per account.** Option A (adding
+`WHERE accountId = :x` to all 178 `@Query` methods and threading an account through 361 call sites) is
+**cancelled**. Isolation does not depend on query filtering; it depends on which database *file* the
+process has open. The v10 `accountId` column stays exactly as it is — the migration, the sentinel
+`UNCLAIMED_LOCAL`, the indexes and the SQL defaults are unchanged — because the legacy-import flow and
+the export contract still use it.
 
 ---
 
-## 1. Migration plan (implemented)
+## 0. Change-by-change status
 
-**Version:** `CURRENT_VERSION = 9 → 10`. No `fallbackToDestructiveMigration()`.
-
-**Per table (36 tables, list in `DatabaseMigrations.ACCOUNT_SCOPED_TABLES`):**
-
-```sql
-ALTER TABLE `<table>` ADD COLUMN `accountId` TEXT NOT NULL DEFAULT 'UNCLAIMED_LOCAL';
-CREATE INDEX IF NOT EXISTS `index_<table>_accountId` ON `<table>` (`accountId`);
-```
-
-**Properties**
-
-| Property | How |
-| --- | --- |
-| No rows lost | `ALTER TABLE ADD COLUMN` only; no table is dropped, renamed or recreated |
-| No silent ownership assignment | every legacy row keeps `UNCLAIMED_LOCAL`, never the first account to sign in |
-| Re-runnable / crash-safe | column added only when `PRAGMA table_info` does not already list it; `CREATE INDEX IF NOT EXISTS` |
-| Surveyable | `ACCOUNT_SCOPED_TABLES` is the single list that both the migration and (later) the DAO tests use |
-| Recoverable | before Room opens an older database file, `<db>.pre_v10_snapshot` (+ `-wal`) is written once, so a failed migration never costs records |
-| Entity model | all 36 entities carry `@ColumnInfo(defaultValue = "UNCLAIMED_LOCAL") val accountId: String = UNCLAIMED_ACCOUNT_ID` and `Index(value = ["accountId"])` |
-
-**Rollback:** an app downgrade cannot reverse a Room upgrade (Room refuses to open a newer schema).
-Rollback therefore means: keep the snapshot file, or install the previous APK with data cleared.
-This is why the migration is additive and why `.debug` (separate package + storage) is the right
-place to test it first.
+| # | Requirement | Status |
+| --- | --- | --- |
+| 1 | Stable account id, own DB file named with SHA-256 of the id, per-account attachment folder, new rows stamped with that workspace's account, one workspace at a time | **Implemented** — `AccountWorkspace.accountDatabaseName()` = `executing_acct_<sha256-token>.db`; attachments under `voice_journal/<token>/`, `diary_media/<token>/`; `AccountScope` stamps every insert |
+| 2 | Sign in → bind workspace then open its DB; returning account keeps data; startup with a valid session binds automatically; no session → Login, no account DB opened; binding happens **before** the restore offer | **Implemented** — bind in `CloudAccountController.handleGoogleSignInOutcome` *before* `authorizeDriveAndDiscoverInternal`, then one controlled relaunch; the owed discovery/restore offer is resumed from the persisted `CHECKING` status on the next composition (`ExecutingAppShell`) |
+| 3 | One-time legacy import dialog, accept → copy + re-stamp + copy attachments + record; decline → **permanent device-level flag, never prompt again for any account, ever**; never silently assign | **Implemented** — `LegacyDataImporter` + dialog in `ExecutingAppShell`; decline recorded in `AccountWorkspace.isLegacyImportDeclinedDeviceWide` |
+| 4 | Sign-out = full lockdown, not deletion | **Implemented** — `SessionWorkspaceBinder.lockDown()`: cancel that account's cloud-backup work + all reminders, move pointer to the empty locked file, close every DB handle, request a widget repaint, relaunch to Login with a cleared back stack. **The account's DB file is never deleted.** |
+| 5 | Export strips `accountId`; restore stamps the current account; auto-restore only same account; attachments carry no account path; manual/auto backup, retention, checksum verify unchanged | **Implemented** — `accountId` is `@Transient` on all 36 entities (never serialized, never decoded), restore therefore defaults to the bound account; `canonicalJson` accepts the legacy `accountId` key so older backups still restore; retention/checksum paths untouched |
+| 6 | Workers/widgets/notifications verify a bound workspace, else abort touching no data | **Implemented** — guards in `CloudBackupWorker`, `MarkdownExportWorker`, `ReminderSyncWorker`, `ReminderReceiver`, `AlarmRingingService`, `InboxTileService`, `GuidedRoutineForegroundService`, widget snapshot + inbox reads |
+| 7 | Compile with zero errors (debug + release + lint + unit tests, KSP); release artifact; commit/push incrementally | **Compile green** (see §4). Lint + unit tests: see §4 — *this is the one item still open at the time of writing.* |
 
 ---
 
-## 2. Files modified
+## 1. How the mechanism works
 
 ```
-app/src/main/java/in/evorez/executing/data/db/Entities.kt            (36 entities: accountId + index, sentinel constant)
-app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt  (MIGRATION_9_10 + ACCOUNT_SCOPED_TABLES)
-app/src/main/java/in/evorez/executing/data/db/ExecutingDatabase.kt   (CURRENT_VERSION = 10, pre-upgrade snapshot)
-.github/workflows/build-debug-apk.yml                                (new, additive)
-docs/sprint1/03-account-isolation-report.md                          (this file)
+sign in (Google, existing identity)
+   └─ SessionWorkspaceBinder.bindAccount(accountKey)
+        ├─ AccountWorkspace.bindAccount  → pointer = executing_acct_<token>.db
+        ├─ ExecutingDatabase.closeAllInstances()
+        └─ restartProcess()  (relaunch intent + killProcess after 350 ms)
+              └─ fresh process: Application.onCreate → AccountScope.refresh()
+                   └─ Room opens ONLY this account's file
+
+sign out
+   └─ SessionWorkspaceBinder.lockDown()
+        ├─ cancel that account's backup work + reminders
+        ├─ pointer = executing_locked.db (always empty)
+        ├─ closeAllInstances(), widget repaint, relaunch to Login
+        └─ the account's own file stays on disk, untouched
+
+signed-out startup (reboot, no session)
+   └─ pointer is the locked file → no account DB is opened; widgets render empty
 ```
 
-Not touched: DAOs, repositories, backup/restore, UI, theme, Premium.
+Three workspace files exist and none is ever deleted:
 
----
-
-## 3. Why query filtering is not in this commit (measured)
-
-| Metric | Count |
+| File | Meaning |
 | --- | --- |
-| Room tables | 36 |
-| `@Query` methods | **178** |
-| `@Insert/@Update/@Delete/@Upsert` methods | 75 |
-| DAO call sites across the app | **361** |
+| `executing.db` | the pre-isolation (legacy) store, rows still `UNCLAIMED_LOCAL`. Never opened as a workspace |
+| `executing_acct_<token>.db` | one isolated workspace per Google account (`token` = first 24 hex chars of SHA-256) |
+| `executing_locked.db` | empty sandbox used while signed out |
 
-Making the column *load-bearing* means, for every one of the 178 queries: add an `accountId`
-parameter and a `WHERE accountId = :accountId` clause; for every insert/update: stamp the row; and at
-all 361 call sites: thread the active account through repositories, workers, widget providers,
-notification handlers and `ExecutingViewModel`. Every one of those edits is data-path code that can
-silently leak or hide records if a single clause is missed — and this environment has **no device and
-no emulator**, so nothing beyond compilation could be proven.
-
-There is also a concrete correctness trap: with the column present but queries unfiltered, stamping
-new rows with a real account id would make *nothing* change visually today and would quietly become a
-cross-account leak the moment a second account touches the same database file.
-
-Two viable paths, and I need your decision before writing 178 query rewrites:
-
-- **A — finish row-level scoping** (what this prompt asks for): staged per domain (habits → tasks →
-  journal → trackers → focus → rewards/library/diary…), each stage adding the parameter, the clause,
-  a repository seam that supplies the active account, and a test that asserts a foreign-account row is
-  never returned. Roughly a week of careful work with device testing between stages.
-- **B — file-per-account isolation** (already 80% built as `AccountWorkspace`): one database file per
-  Google account, so *no* query can ever see another account's rows regardless of SQL. Needs the
-  workspace to be bound at sign-in and locked at sign-out, plus a startup discovery step so
-  post-login restore is not skipped.
-
-B is far smaller and stronger per line changed; A is what you specified. The column added today is
-required by both (B keeps using it for the sentinel/import flow), so it is not wasted work.
+Account identity comes from the existing signed-in key (`sha256("google_sub:<sub>")`, i.e. the Google
+user id — not the e-mail, not a display name).
 
 ---
 
-## 4. Legacy import (design ready, not implemented)
+## 2. Files modified (this workstream only; `git diff --name-status 0d720df..HEAD`)
 
-`AccountWorkspace` already stores a per-account decision (`ADOPT` / `SEPARATE`) and refuses unknown
-values. The remaining work for Change 2 is UI + the data operation:
+**New**
 
-1. On first successful login, if `SELECT 1 FROM <table> WHERE accountId = 'UNCLAIMED_LOCAL' LIMIT 1`
-   matches in any of the 36 tables → show a one-time dialog.
-2. Accept → `UPDATE <table> SET accountId = :current WHERE accountId = 'UNCLAIMED_LOCAL'` for all 36
-   tables inside one `withTransaction`.
-3. Decline → nothing is written; the sentinel rows stay hidden from every account and are never
-   reachable again until an explicit import is offered.
+```
+app/src/main/java/in/evorez/executing/data/workspace/SessionWorkspaceBinder.kt   bind / lockDown / controlled relaunch
+app/src/main/java/in/evorez/executing/data/workspace/AccountScope.kt            process-wide account id for row stamping
+app/src/main/java/in/evorez/executing/data/workspace/LegacyDataImporter.kt      one-time legacy import (rows + attachments)
+.github/workflows/guard-compile.yml                                             fast compile gate with annotations
+docs/sprint1/03-account-isolation-report.md                                     this file
+```
 
-Until §3 lands, this dialog would be cosmetic — the rows are visible regardless of the sentinel —
-which is another reason not to ship it separately.
+**Modified**
+
+```
+app/src/main/java/in/evorez/executing/data/workspace/AccountWorkspace.kt        device-wide decline flag, attachment folder naming
+app/src/main/java/in/evorez/executing/data/db/Entities.kt                       36 × accountId = AccountScope.currentAccountId, @Transient
+app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt             MIGRATION_9_10, ACCOUNT_SCOPED_TABLES (36)
+app/src/main/java/in/evorez/executing/data/db/ExecutingDatabase.kt              CURRENT_VERSION = 10, pre-upgrade snapshot, closeAllInstances
+app/src/main/java/in/evorez/executing/data/cloud/CloudAccountController.kt      bind before discovery; lockDown + relaunch on sign-out
+app/src/main/java/in/evorez/executing/ExecutingApplication.kt                   lock when unbound, AccountScope.refresh, session↔pointer reconcile, locked widget repaint
+app/src/main/java/in/evorez/executing/ui/navigation/ExecutingAppShell.kt        resume owed discovery, one-time legacy import dialog
+app/src/main/java/in/evorez/executing/data/backup/BackupManager.kt              canonicalJson tolerates legacy accountId key
+app/src/main/java/in/evorez/executing/data/cloud/CloudBackupWorker.kt           abort when no workspace is bound
+app/src/main/java/in/evorez/executing/platform/export/MarkdownExportWorker.kt   abort when no workspace is bound
+app/src/main/java/in/evorez/executing/platform/notifications/ReminderScheduler.kt  worker + receiver guards
+app/src/main/java/in/evorez/executing/platform/notifications/AlarmRingingService.kt stop a ring that outlived a sign-out
+app/src/main/java/in/evorez/executing/platform/inbox/InboxTileService.kt        locked tile instead of a DB read
+app/src/main/java/in/evorez/executing/platform/routines/GuidedRoutineForegroundService.kt  stop when unbound
+app/src/main/java/in/evorez/executing/platform/journal/VoiceJournalStorage.kt   per-account attachment folder
+app/src/main/java/in/evorez/executing/platform/journal/DiaryMediaStorage.kt     per-account attachment folder
+app/src/main/java/in/evorez/executing/widget/ExecutingWidgets.kt                locked snapshot, immediate repaint scheduler, inbox guard
+app/src/test/java/in/evorez/executing/P1b1004FocusAndBackupTest.kt              v10 contract
+app/src/test/java/in/evorez/executing/P1b101aBossRemovalRegressionTest.kt       v10 contract
+app/src/test/java/in/evorez/executing/Phase7RegressionAndStressTest.kt          v10 contract + 36 scoped tables
+.github/workflows/android-build.yml                                            job-level concurrency (stale matrix cancelled)
+.github/workflows/build-debug-apk.yml                                          removed — release-only artifact path
+```
+
+Not touched: DAOs, `@Query` text, UI design, themes, Premium enforcement, signing workflows.
 
 ---
 
-## 5. Build verification & debug APK
+## 3. Commits (branch `arena/cf5b18be-executing`, all pushed)
+
+| Commit | What |
+| --- | --- |
+| `fee4dd7` | v9→v10 `accountId` schema groundwork |
+| `6b72d35`, `768dbfb` | schema-contract tests updated to v10 (migration chain, 36 scoped tables, opened DB version) |
+| `46a3629` | first evidence table in this report |
+| `42ebeb2` | **Option B binding**: bind after sign-in before discovery, lockDown on sign-out, startup reconcile |
+| `11348d7` | extension-call fix + compile guard workflow |
+| `a05fc6a` | composable capture fix |
+| `3d5065e` | CI: release-only path, cancel stale matrices |
+| `977d1e6` | **legacy import**, per-account attachments, `AccountScope` row stamping |
+| `1ff5d2f` | sign-out stops account work; background components refuse unbound data |
+| `56bf1d8` | guard placement fixes |
+| `2c2e29c` | **backup payload account-agnostic**, restore stamps the bound account |
+
+---
+
+## 4. Verification — what is proven and what is not
 
 | Check | Result |
 | --- | --- |
-| CI run `51613235245` on `768dbfb` — KSP, compile debug+release+unitTest+androidTest sources, `lintRelease`, `testDebugUnitTest`, `testReleaseUnitTest` | **success** |
-| Debug APK `assemble_debug` | **success** — artifact `executing-debug-apk`, 35 MB, `in.evorez.executing.debug`, debug-signed, verified via `aapt2 badging` |
+| `compile_guard` run `51631897965` on `56bf1d8` — KSP + `compileDebugKotlin` + `compileReleaseKotlin` + `compileDebugUnitTestKotlin` | **success** (zero errors) |
+| `compile_guard` on `2c2e29c` | see the run for this tip; the only changes since `56bf1d8` are the `@Transient` annotation on 36 fields, one `Json` flag and a comment block |
+| Full QA matrix (`lintRelease`, `testDebugUnitTest`, `testReleaseUnitTest`) on `2c2e29c` | *pending at the time of writing — this report is updated when the run finishes* |
+| Release APK (`assembleRelease`, R8) | dispatched via `Build Official Unsigned Release APK (Offline Signing)` on `2c2e29c`; artifact name `executing-1.0.0.3-release-unsigned` |
+| Instrumented (`androidTest`) tests | **never executed** — no emulator/device in this environment |
+| Any runtime behaviour of isolation, import, lockdown, widgets or backup round-trip | **never executed** — no device |
 
-Download: **Actions → Debug APK (in.evorez.executing.debug) → run `51608785567` → artifact
-`executing-debug-apk`**
-→ https://github.com/evorez/Executing/actions/runs/51608785567/artifacts
+**Honest statement:** everything above is *compile-verified* at best. Nothing in Changes 1–6 has been
+run on a device or emulator by me. The checklist in §6 is what proves it, and only you can run it.
 
-Three tests pinned the previous schema contract and failed first (`P1b1004` version+count,
-`Phase7` migration chain, `P1b101a` opened-database version). All three were updated to the v10
-contract and now additionally assert that `ACCOUNT_SCOPED_TABLES` covers all 36 tables — so a future
-table cannot silently escape scoping.
+### Known consequences you should expect on the device
 
----
-
-## 6. Physical-device checklist
-
-Preparation: install the debug APK, keep the official app installed (they coexist).
-
-1. **Migration (fresh install of debug):** open, sign in, create 2 habits + 1 task → kill and reopen →
-   records still there.
-2. **Migration (upgrade path):** on the *official* app create data first, then install the matching
-   debug build sign-in with the same account **only if** you are comfortable; otherwise verify on the
-   debug app by clearing data first and re-adding. Expect no crash on open; if the app fails to open,
-   check `adb logcat | grep -i "Room\|Migration"` and look for `<db>.pre_v10_snapshot` in
-   `adb shell run-as in.evorez.executing.debug ls databases/`.
-3. **Logout wipe:** Sign Out → must land on Google sign-in; press Back repeatedly → must not reach any
-   app screen; reopen the app → still signed out.
-4. **Second account:** sign in with account B → confirm zero records from account A are visible
-   (**expected to FAIL until §3 is finished — this is the honest current state; report what you see**).
-5. **Backup/restore after migration:** manual “Backup now” → creates a snapshot; restore it on a clean
-   debug install → all record counts match the pre-backup preview.
+1. **Sign-in relaunches the app.** A workspace switch cannot happen inside a live process, because
+   Room, `ExecutingRepository` and `ExecutingViewModel` all hold the file handle for the process
+   lifetime. So the post-login Drive discovery / restore offer appears on the *next* launch, not
+   instantly. This is by design, not a skipped restore.
+2. **First launch after the update** on an install that had data: the session exists, the pointer is
+   reconciled to that account's new empty file, and the app relaunches once. The old data stays in
+   `executing.db` and is offered by the import dialog.
+3. **`INSERT OR IGNORE`** during import: rows whose primary key already exists in the account's file
+   are skipped, so a second import cannot duplicate anything.
+4. **Attachments** already stored at the old shared root remain there until the import copies them;
+   after the import the account reads them from its own folder.
 
 ---
 
-## 7. Unclear / decisions needed
+## 5. Best-effort risks (what I could not rule out by reading the code)
 
-1. **A or B** in §3 — this is the blocking question.
-2. **Does `UNCLAIMED_LOCAL` data belong to the device or to the first account?** The brief says both
-   "import into this account" and "never blindly assign". My reading: prompt on first login, default
-   to *not* importing, never re-prompt after a decline. Confirm.
-3. Backup payloads now include `accountId` (defaulted field, so old backups still decode). Restore
-   will stamp the *current* account once §4 lands. Confirm you want `accountId` stripped from the
-   export instead, so a backup can never carry foreign ownership.
+1. `LegacyDataImporter` uses raw `ATTACH DATABASE` on the live Room connection, with foreign-key
+   enforcement disabled for the duration of the copy. If a device's SQLite build rejects the attach,
+   the copy fails **and nothing is recorded** — the dialog is offered again. It never half-commits.
+2. The legacy file may be older than v9. Columns missing there are filled with their defaults; a table
+   that cannot be copied is skipped and logged (`adb logcat -s LegacyDataImporter`), never silently
+   dropped from the account's own data.
+3. `FocusSessionCoordinator` itself has no binding check; it is only reachable from the UI and from
+   `ReminderReceiver`/`AlarmRingingService`, both of which are guarded. If you want belt-and-braces
+   there too, say so and I will add it.
+4. Widget mutations already had `requireUnlockedForWidgetMutation`; reads now short-circuit when
+   unbound, but every one of the 31 providers was not individually re-read end to end.
+
+---
+
+## 6. Physical-device checklist (run this on the release APK)
+
+Preparation: `adb install` the release APK; `adb logcat -s SessionWorkspaceBinder LegacyDataImporter`
+in a second terminal. Have two Google accounts available (A = your normal account, B = any other).
+
+1. **Isolation A→B.** Sign in with A → create 2 habits, 1 task, 1 journal entry, 1 voice note, 1 diary
+   photo → Sign out (expect: back on the Google sign-in screen; Back does nothing) → sign in with B.
+   **Expect:** completely empty app, no habit/task/journal/photo from A, no import dialog for A's data
+   (A's data is neither legacy nor B's).
+2. **Isolation B→A.** Sign out of B → sign in with A. **Expect:** all of §1's data back, exactly as
+   left, including the photo and the voice note (offline access preserved: put the phone in airplane
+   mode before this step).
+3. **Legacy import — accept.** On a device that had data *before* this build: sign in with A → dialog
+   "Import existing local data?" → **Import into this account**. Expect: old habits/tasks/journal
+   appear, the old voice note and diary media still open, and
+   `run-as in.evorez.executing ls databases/` still shows `executing.db` (copy, not move).
+4. **Legacy import — decline, permanently.** Clear app data, create legacy-style data by installing
+   the *previous* build first, then install this build and sign in → answer
+   **"No, never ask again"** → sign out → sign in with **B** → **no dialog at all**. Sign out, sign in
+   with A again → still no dialog. Wipe-and-reinstall resets it (it is a device preference), which is
+   expected.
+5. **Backup A → clear → restore into A.** As A: Settings → Backup now → export the JSON.
+   `adb shell run-as in.evorez.executing grep -c accountId <exported file>` must print **0** (the
+   payload carries no ownership field). Then clear app data, sign in as A, restore the file →
+   record counts match the pre-backup preview, attachments still open, checksum verify passes.
+6. **Auto-restore account safety.** With the Drive backup of A present: sign in with **B** and force a
+   discovery/restore → **expect nothing is restored and nothing is merged** (B's workspace stays as it
+   was). Then sign out and sign in with A → the restore offer appears again for A.
+7. **Logout → widgets locked.** With A signed in and widgets on the launcher showing data: Sign out →
+   **expect every widget to drop to its empty/locked state within a few seconds**, tapping a widget
+   opens the sign-in screen, and no widget shows A's habit names or counts.
+8. **Reboot with no login.** After signing out, reboot the phone → `adb logcat -s
+   SessionWorkspaceBinder` shows no workspace bound, the app opens on the Google sign-in screen, no
+   crash, no notification from A's reminders, and `adb shell run-as in.evorez.executing ls databases/`
+   shows `executing_locked.db` in use (only `executing.db` and any `executing_acct_*.db` exist).
+9. **Re-login after reboot.** Sign in with A → data intact, reminders re-scheduled (that is the point
+   of `ReminderScheduler.cancelAll` on sign-out: they are rebuilt for the owning account).
+
+---
+
+## 7. Open questions
+
+1. **Second account and the legacy store.** The decline flag is device-wide and permanent, exactly as
+   you specified. So if A declines, B is never offered the legacy data — even though B might want it.
+   Confirm that is intended (it matches the brief; I want it on record).
+2. **Import dialog copy.** It currently says data is "copied, not moved" and offers two buttons:
+   "Import into this account" / "No, never ask again". There is also a swipe/back dismissal that asks
+   again on the next launch. Say the word if you want the wording or that third state changed.
+3. **Locked workspace notification.** A reminder that fires for a signed-out account is dropped
+   silently (no notification). If you would rather see "Sign in to see your reminders", that is a
+   small follow-up.
+
+---
+
+## 8. CI: why it was slow, and what changed
+
+A single `combined_verification` job ran KSP + four compile variants + `lintRelease` + two Robolectric
+suites in one Gradle invocation: **70 minutes** on a cold cache (16 minutes warm). It ran on *every*
+push, with no cancellation, so several fixes in a row queued several 70-minute runs — that is where
+the wall-clock went.
+
+Now:
+
+- `guard-compile.yml` — annotation-emitting compile gate, ~8 min, runs only when code changes, and a
+  newer push cancels the older run (`concurrency: compile-guard-<ref>`).
+- `android-build.yml` — the same matrix, now with job-level `concurrency:
+  combined-verification-<ref>` and `cancel-in-progress: true`, **scoped to that job only**, so
+  `qa_release` and `production_release` keep their existing behaviour. A fix no longer queues behind
+  a stale run of itself.
+- `build-debug-apk.yml` removed: the deliverable is the release APK built by the existing
+  `release-unsigned-offline.yml` (unsigned, R8, `in.evorez.executing`), which your signing workflow
+  then signs. A debug-signed `.debug` APK is still available on request.
