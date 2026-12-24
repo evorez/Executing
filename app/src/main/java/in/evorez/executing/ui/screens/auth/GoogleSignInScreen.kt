@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -89,6 +90,7 @@ fun GoogleSignInScreen(
     onProceedToHome: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
+    var showSignOutConfirm by remember { mutableStateOf(false) }
     ExecutingSystemBarsEffect(
         lightStatusBars = !colors.isDark,
         lightNavigationBars = !colors.isDark
@@ -263,10 +265,45 @@ fun GoogleSignInScreen(
                         // fully sign out first, then sign in through Android's native chooser.
                         TextButton(
                             enabled = !uiState.isBusy,
-                            onClick = { controller.signOut() }
+                            onClick = { showSignOutConfirm = true }
                         ) {
                             Text("Sign Out", color = colors.textSecondary)
                         }
+                    }
+
+                    // Sprint 1: one Sign Out action, always confirmed. Pressing this never deletes
+                    // local records, Drive backups, or the Google account on the device.
+                    if (showSignOutConfirm) {
+                        AlertDialog(
+                            onDismissRequest = { showSignOutConfirm = false },
+                            containerColor = colors.surfaceElevated,
+                            title = { Text("Sign out of Executing?", color = colors.textPrimary) },
+                            text = {
+                                Text(
+                                    "Your data stays protected on this device and you must sign in with Google again to access it. " +
+                                        "Your Google Drive backups are not deleted and your Google account is not removed from the device.",
+                                    color = colors.textSecondary
+                                )
+                            },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        showSignOutConfirm = false
+                                        controller.signOut()
+                                    },
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = colors.accent,
+                                        contentColor = colors.onAccent
+                                    )
+                                ) { Text("Sign Out") }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = { showSignOutConfirm = false }) {
+                                    Text("Cancel", color = colors.textSecondary)
+                                }
+                            }
+                        )
                     }
                 } else {
                     OfficialGoogleSignInButton(

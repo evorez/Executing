@@ -3,6 +3,7 @@ package `in`.evorez.executing.data.db
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
+import `in`.evorez.executing.data.workspace.AccountWorkspace
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.sqlite.db.SupportSQLiteDatabase
@@ -76,20 +77,44 @@ abstract class ExecutingDatabase : RoomDatabase() {
         const val DATABASE_NAME = "executing.db"
         const val CURRENT_VERSION = 9
 
-        @Volatile
-        private var INSTANCE: ExecutingDatabase? = null
+        /**
+         * Sprint 1: one Room instance per workspace file.
+         *
+         * The active file is resolved from [AccountWorkspace] (the signed-in account's isolated
+         * workspace, the legacy workspace, or the locked sandbox while signed out). Instances are
+         * cached per file so a background worker can never accidentally be handed another
+         * account's database.
+         */
+        private val instances = java.util.concurrent.ConcurrentHashMap<String, ExecutingDatabase>()
+
+        /** Name of the workspace file that would be opened for [context] right now. */
+        fun activeDatabaseName(context: Context): String = AccountWorkspace.databaseName(context)
 
         fun getInstance(context: Context): ExecutingDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
+            val name = AccountWorkspace.databaseName(context)
+            instances[name]?.let { return it }
+            return synchronized(instances) {
+                instances[name] ?: buildDatabase(context.applicationContext, name)
+                    .also { instances[name] = it }
             }
         }
 
-        private fun buildDatabase(context: Context): ExecutingDatabase {
+        /**
+         * Closes every open workspace. Required before switching account workspaces, so that no
+         * stale handle (with the previous account's records) survives the transition.
+         */
+        fun closeAllInstances() {
+            synchronized(instances) {
+                instances.values.forEach { database -> runCatching { database.close() } }
+                instances.clear()
+            }
+        }
+
+        private fun buildDatabase(context: Context, name: String): ExecutingDatabase {
             return Room.databaseBuilder(
                 context,
                 ExecutingDatabase::class.java,
-                DATABASE_NAME
+                name
             )
                 // Never use fallbackToDestructiveMigration(); add explicit Migration objects in DatabaseMigrations.
                 .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)

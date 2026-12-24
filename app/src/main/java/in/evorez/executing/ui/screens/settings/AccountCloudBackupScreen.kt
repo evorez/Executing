@@ -775,7 +775,7 @@ private fun CloudToggleRow(
 
 private fun cloudStatusLabel(status: CloudBackupSyncStatus, driveAuthorized: Boolean): String = when {
     !driveAuthorized -> "Not Connected"
-    status == CloudBackupSyncStatus.SYNCED -> "Synced"
+    status == CloudBackupSyncStatus.SYNCED -> "Backed up"
     status == CloudBackupSyncStatus.BACKING_UP -> "Backing Up"
     status == CloudBackupSyncStatus.RESTORING -> "Restoring"
     status == CloudBackupSyncStatus.CHECKING -> "Checking"

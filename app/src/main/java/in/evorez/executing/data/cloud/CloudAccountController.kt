@@ -15,6 +15,8 @@ import `in`.evorez.executing.domain.model.CloudBackupEncryptionMode
 import `in`.evorez.executing.domain.model.CloudBackupGenerationSummary
 import `in`.evorez.executing.domain.model.CloudBackupSyncStatus
 import `in`.evorez.executing.domain.model.GoogleAccountProfile
+import `in`.evorez.executing.platform.notifications.ReminderScheduler
+import `in`.evorez.executing.widget.WidgetRefreshScheduler
 import `in`.evorez.executing.platform.security.AppLockManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1279,6 +1281,17 @@ class CloudAccountController(
         }
     }
 
+    /**
+     * Sprint 1 — complete sign-out.
+     *
+     * Order matters: account-scoped background work is cancelled first, then credentials and
+     * ephemeral profile data are cleared, then the account metadata, then private surfaces
+     * (scheduled reminders, posted notifications, widget content, in-memory screen state).
+     *
+     * Deliberately NOT done here: removing the Google account from the device, revoking Google
+     * permissions, deleting local records, or deleting Drive backups. Sign Out and Delete Account
+     * remain separate operations.
+     */
     fun signOut() {
         scope.launch {
             val snap = prefs.getSnapshot()
@@ -1295,12 +1308,19 @@ class CloudAccountController(
                     cloudAccountV1 = cur.cloudAccountV1.clearedAccountMetadata()
                 )
             }
+            // Private surfaces must not outlive the session: cancel scheduled/pending reminders and
+            // any posted notification, then repaint widgets so no personal content stays visible.
+            runCatching { ReminderScheduler.cancelAll(appContext) }
+            runCatching { WidgetRefreshScheduler.refreshAll(appContext) }
             _uiState.update {
                 it.copy(
                     isBusy = false,
                     busyLabel = "",
                     discoveredGenerations = emptyList(),
                     activeModal = null,
+                    errorMessage = null,
+                    isRetryableError = false,
+                    pendingPostAuthNavigation = null,
                     statusMessage = "Signed out. Your local data on this device remains intact."
                 )
             }
