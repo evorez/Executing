@@ -1768,6 +1768,9 @@ fun ExecutingAppShell(
     // discovery / restore offer owed by that sign-in is resumed exactly once here instead of being
     // lost. The CHECKING status is the marker the sign-in handler persisted before restarting.
     var postSignInDiscoveryResumed by rememberSaveable { mutableStateOf(false) }
+    // Captured during composition: LocalContext.current is a @Composable read and must not be
+    // called from inside LaunchedEffect's coroutine.
+    val hostActivity = LocalContext.current.findActivityOrNull()
     LaunchedEffect(sessionAuthenticated, settings.cloudAccountV1.lastCloudStatus) {
         val cloud = settings.cloudAccountV1
         if (!postSignInDiscoveryResumed &&
@@ -1776,9 +1779,8 @@ fun ExecutingAppShell(
             cloud.lastCloudStatus == `in`.evorez.executing.domain.model.CloudBackupSyncStatus.CHECKING.name
         ) {
             postSignInDiscoveryResumed = true
-            val activity = LocalContext.current.findActivityOrNull()
-            if (activity != null) {
-                viewModel.cloudController.requestDriveAuthorizationAndDiscover(activity)
+            if (hostActivity != null) {
+                viewModel.cloudController.requestDriveAuthorizationAndDiscover(hostActivity)
             }
         }
     }
