@@ -90,6 +90,24 @@ jobs:
           gradle :app:kspDebugKotlin :app:kspReleaseKotlin :app:compileDebugKotlin :app:compileReleaseKotlin :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin :app:lintRelease --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_combined_compile.log
           gradle :app:testDebugUnitTest :app:testReleaseUnitTest --no-daemon --max-workers=2 --console=plain 2>&1 | tee gradle_unit_tests.log
 
+      # TEMPORARY (agent sandbox cannot download job logs): re-emit compiler errors as
+      # check-run annotations so the exact file/line/message is retrievable via the API.
+      # Runs only when the combined gate failed. Remove once the branch is green.
+      - name: DIAG emit compile errors as annotations
+        if: failure()
+        continue-on-error: true
+        run: |
+          set +e
+          export ROBOLECTRIC_DEPENDENCY_DIR="$HOME/.robolectric-deps"
+          gradle :app:compileDebugKotlin :app:compileDebugUnitTestKotlin --no-daemon --max-workers=2 --console=plain --continue > diag.log 2>&1
+          echo "diagnostic gradle exit: $?"
+          grep -E "^e: " diag.log | head -30 | while IFS= read -r line; do
+            echo "::error title=Kotlin::${line}"
+          done
+          grep -E "FAILURE: Build failed|Execution failed for task|Could not resolve|^> " diag.log | head -12 | while IFS= read -r line; do
+            echo "::error title=Gradle::${line}"
+          done
+
       - name: Write Combined Verification Summary & Verify Security Suites
         if: always()
         env:
