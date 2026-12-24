@@ -12,7 +12,9 @@ import kotlinx.serialization.json.Json
 
 /**
  * Configurable feature capability policy for the three access tiers.
- * Phase 03 keeps enforcement disabled so existing tasks, habits, and themes remain unaffected.
+ *
+ * Sprint 1: enforcement is ON in production via [PRODUCTION_ENFORCED]. There is no owner,
+ * e-mail, debug-flag or locally editable bypass anywhere in the app.
  */
 data class EntitlementFeatureConfig(
     val enforceTaskLimits: Boolean = false,
@@ -20,7 +22,29 @@ data class EntitlementFeatureConfig(
     val enforceWidgetCustomizationLock: Boolean = false,
     val freeMaxActiveTasks: Int = 6,
     val premiumLiteSpecialEditionsCount: Int = 2
-)
+) {
+    companion object {
+        /**
+         * Production policy used by every entitlement resolution in the app.
+         *
+         * - `enforceThemeLocks = true`: the five special editions (Vertex, Neon, Lumina, Mochi,
+         *   Aura) require a verified premium entitlement; a Free user keeps Classic plus any
+         *   temporary reward pass that is still active.
+         * - `enforceTaskLimits = false`: deliberately NOT enforced yet. The 6-active-task cap is
+         *   an internal Phase-03 default and enforcing it would introduce a brand-new paywall on
+         *   core task tracking, which Sprint 1 forbids ("Free essentials: tasks + calendar",
+         *   "no arbitrary new paywalls"). Flagged for owner decision instead of being invented.
+         * - `enforceWidgetCustomizationLock = false`: not yet wired to the widget edit seam
+         *   (`UniversalWidgetBoard` currently gates editing through `WidgetCustomizationPolicy`),
+         *   so enabling it here would be an inert flag. Flagged for owner decision.
+         */
+        val PRODUCTION_ENFORCED = EntitlementFeatureConfig(
+            enforceTaskLimits = false,
+            enforceThemeLocks = true,
+            enforceWidgetCustomizationLock = false
+        )
+    }
+}
 
 enum class EntitlementSourceType {
     GOOGLE_PLAY_SUBSCRIPTION,

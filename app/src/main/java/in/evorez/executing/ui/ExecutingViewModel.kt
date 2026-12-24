@@ -504,10 +504,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         EntitlementResolver.resolve(
             rewardRecords = records,
             billingSnapshot = PlayBillingEntitlementSnapshot(),
-            featureConfig = EntitlementFeatureConfig(
-                enforceTaskLimits = false,
-                enforceThemeLocks = false
-            ),
+            featureConfig = EntitlementFeatureConfig.PRODUCTION_ENFORCED,
             authority = ProductionEntitlementAuthority,
             nowMillis = nowMs,
             localEditionPass = currentSettings.parsedLocalTemporaryEditionPass()
@@ -615,6 +612,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     private var refreshDrainJob: Job? = null
 
     init {
+        startEditionEntitlementReconciliation()
         viewModelScope.launch {
             settings
                 .map { it.cloudAccountV1.signedInAccountKey to it.appLockEnabled }
@@ -700,10 +698,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         rankingState = evaluation.state,
                         consumedRewardClaims = currentSettings.consumedRewardClaims,
                         billingSnapshot = PlayBillingEntitlementSnapshot(),
-                        featureConfig = EntitlementFeatureConfig(
-                            enforceTaskLimits = false,
-                            enforceThemeLocks = false
-                        ),
+                        featureConfig = EntitlementFeatureConfig.PRODUCTION_ENFORCED,
                         entitlementAuthority = ProductionEntitlementAuthority,
                         localEditionPass = currentSettings.parsedLocalTemporaryEditionPass()
                     )
@@ -770,10 +765,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     rewardId = rewardId,
                     consumedRewardClaims = consumed,
                     billingSnapshot = PlayBillingEntitlementSnapshot(),
-                    featureConfig = EntitlementFeatureConfig(
-                        enforceTaskLimits = false,
-                        enforceThemeLocks = false
-                    ),
+                    featureConfig = EntitlementFeatureConfig.PRODUCTION_ENFORCED,
                     entitlementAuthority = ProductionEntitlementAuthority,
                     verificationProvider = ProductionRewardVerificationProvider,
                     localEditionPass = snap.parsedLocalTemporaryEditionPass(),
@@ -831,6 +823,48 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 is RewardClaimResult.Rejected ->
                     _messages.tryEmit(result.reason)
             }
+        }
+    }
+
+    /**
+     * Sprint 1 continuous premium enforcement for editions.
+     *
+     * Re-evaluated on every settings and entitlement emission, so all of the following converge to
+     * an edition the account is actually entitled to:
+     *  - manual selection from Appearance Studio / onboarding / quick switchers,
+     *  - restored preferences from a backup (a restored Premium edition never unlocks Premium),
+     *  - expiry or revocation of a Premium entitlement,
+     *  - an active temporary reward pass (honoured through [EntitlementState]).
+     *
+     * Only the selected edition falls back to Classic. No record, preference, theme customisation
+     * or user content is ever deleted by this reconciliation.
+     */
+    private fun startEditionEntitlementReconciliation() {
+        viewModelScope.launch {
+            combine(settings, entitlementState) { currentSettings, entitlement ->
+                currentSettings.appEdition to entitlement
+            }
+                .distinctUntilChanged()
+                .collect { (edition, entitlement) ->
+                    if (entitlement.isEditionAccessible(edition)) return@collect
+                    prefs.update { current ->
+                        if (current.appEdition == edition) {
+                            current.copy(appEdition = AppEdition.CLASSIC)
+                        } else {
+                            current
+                        }
+                    }
+                    _messages.tryEmit(
+                        "${edition.label} Edition requires Executing Premium — switched to Classic. " +
+                            "Your data and preferences are unchanged."
+                    )
+                    enqueuePlatformRefresh(
+                        PlatformRefreshRequest(
+                            widgetDomains = setOf(WidgetRefreshDomain.FULL),
+                            rescheduleReminders = false
+                        )
+                    )
+                }
         }
     }
 
