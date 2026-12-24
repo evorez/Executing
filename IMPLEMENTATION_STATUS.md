@@ -1,4 +1,19 @@
-# EXECUTING — Project Universal Customization Implementation Status
+# EXECUTING — Project Implementation Status
+
+## Sprint 1 — Account Architecture, Data Safety & Free/Premium Separation (branch `arena/cf5b18be-executing`)
+
+- **Authentication:** Google Sign-In gate implemented (`auth/`), one active account, no guest mode.
+- **Isolation:** per-account SQLite workspaces + locked sandbox while signed out; legacy adoption policy with preserved snapshots.
+- **Logout:** single confirmed action, ordered teardown, controlled restart, signed-out state persists.
+- **Membership:** `EntitlementManager` (Free by default for everyone) + `FeatureAccessPolicy` matrix; enforcement flags intentionally off to avoid new paywalls.
+- **Backup:** audited; single `BackupStatus` state machine added (UI migration pending).
+- **Development build:** `in.evorez.executing.dev` / *Executing Dev*.
+- **Verification:** unit tests written; not executed in this environment (no JDK/SDK) — see `docs/sprint1/08_TEST_RESULTS.md`.
+- **Full detail:** `docs/sprint1/`.
+
+---
+
+# Project Universal Customization Implementation Status
 
 Baseline Checkpoint: `checkpoint-pre-universal-customization` (`ca0006d`)
 Authoritative Retained Themes (5): `Basic` (`CLASSIC`), `Vertex`, `Obsidian`, `Neon`, `Lumina`
