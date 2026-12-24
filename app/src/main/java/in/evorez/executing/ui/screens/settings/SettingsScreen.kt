@@ -54,6 +54,7 @@ import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
 import `in`.evorez.executing.ui.components.pressScale
+import `in`.evorez.executing.ui.screens.auth.SettingsSignOutRow
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.roundToInt
 
@@ -71,7 +72,8 @@ fun SettingsScreen(
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
     onOpenRanksAndRewards: () -> Unit = {},
     onOpenPremiumPlans: () -> Unit = {},
-    onOpenHomescreenWidgets: () -> Unit = {}
+    onOpenHomescreenWidgets: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -368,6 +370,17 @@ fun SettingsScreen(
                             haptics.buttonPress()
                             onOpenPrivacySecurity()
                         }
+                    )
+                }
+            }
+
+            item(key = "account_group") {
+                SettingsGroupLabel("ACCOUNT")
+                Spacer(modifier = Modifier.height(6.dp))
+                ExecutingCard(customPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+                    SettingsSignOutRow(
+                        accountLabel = null,
+                        onSignOut = onSignOut
                     )
                 }
             }

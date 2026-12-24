@@ -47,35 +47,100 @@ abstract class ExecutingDatabase : RoomDatabase() {
     abstract fun rewardDao(): RewardDao
 
     companion object {
-        const val DATABASE_NAME = "executing.db"
+        /** Legacy, pre-account database name (kept for migration compatibility). */
+        const val DATABASE_NAME = `in`.evorez.executing.data.workspace.AccountWorkspaceNaming.LEGACY_DATABASE_NAME
         const val CURRENT_VERSION = 4
 
-        @Volatile
-        private var INSTANCE: ExecutingDatabase? = null
+        /**
+         * Sprint 1: one database instance per authenticated account.
+         *
+         * Account workspaces are physically separate SQLite files (see
+         * [in.evorez.executing.data.workspace.AccountWorkspaceNaming]); this map only caches the
+         * open Room instances. Signing out closes and evicts the active instance so another
+         * account can never observe a stale connection.
+         */
+        private val INSTANCES = java.util.concurrent.ConcurrentHashMap<String, ExecutingDatabase>()
 
-        fun getInstance(context: Context): ExecutingDatabase {
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
+        @Volatile
+        private var LOCKED_SANDBOX: ExecutingDatabase? = null
+
+        fun getInstance(context: Context): ExecutingDatabase = getInstance(context, DATABASE_NAME)
+
+        fun getInstance(context: Context, databaseName: String): ExecutingDatabase {
+            val appContext = context.applicationContext
+            INSTANCES[databaseName]?.let { return it }
+            return synchronized(this) {
+                INSTANCES[databaseName] ?: buildDatabase(appContext, databaseName).also {
+                    INSTANCES[databaseName] = it
+                }
             }
         }
 
-        private fun buildDatabase(context: Context): ExecutingDatabase {
-            return Room.databaseBuilder(
+        /**
+         * Empty in-memory workspace used while no account is authenticated. It guarantees that
+         * signed-out code paths (widgets, receivers, boot recovery) can run without opening any
+         * file-backed private data and without crashing.
+         */
+        fun lockedSandbox(context: Context): ExecutingDatabase {
+            LOCKED_SANDBOX?.let { return it }
+            return synchronized(this) {
+                LOCKED_SANDBOX ?: Room.inMemoryDatabaseBuilder(
+                    context.applicationContext,
+                    ExecutingDatabase::class.java
+                )
+                    .addCallback(seedCallback())
+                    .build()
+                    .also { LOCKED_SANDBOX = it }
+            }
+        }
+
+        /** Closes and evicts the database file for [databaseName], releasing its connection. */
+        fun closeInstance(databaseName: String) {
+            synchronized(this) {
+                INSTANCES.remove(databaseName)?.let { instance ->
+                    runCatching { instance.close() }
+                }
+            }
+        }
+
+        fun closeAllInstances() {
+            synchronized(this) {
+                INSTANCES.values.forEach { instance -> runCatching { instance.close() } }
+                INSTANCES.clear()
+            }
+        }
+
+        private fun buildDatabase(context: Context, databaseName: String): ExecutingDatabase {
+            val holder = arrayOfNulls<ExecutingDatabase>(1)
+            val database = Room.databaseBuilder(
                 context,
                 ExecutingDatabase::class.java,
-                DATABASE_NAME
+                databaseName
             )
                 // Never use fallbackToDestructiveMigration(); add explicit Migration objects in DatabaseMigrations.
                 .addMigrations(*DatabaseMigrations.ALL_MIGRATIONS)
                 .addCallback(object : Callback() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
+                        val opened = holder[0] ?: return
                         CoroutineScope(Dispatchers.IO).launch {
-                            seedBuiltInTrackers(getInstance(context).personalTrackerDao())
+                            runCatching { seedBuiltInTrackers(opened.personalTrackerDao()) }
                         }
                     }
                 })
                 .build()
+            holder[0] = database
+            return database
+        }
+
+        private fun seedCallback(): Callback = object : Callback() {
+            override fun onOpen(db: SupportSQLiteDatabase) {
+                super.onOpen(db)
+                val opened = LOCKED_SANDBOX ?: return
+                CoroutineScope(Dispatchers.IO).launch {
+                    runCatching { seedBuiltInTrackers(opened.personalTrackerDao()) }
+                }
+            }
         }
 
         suspend fun seedBuiltInTrackers(dao: PersonalTrackerDao) {

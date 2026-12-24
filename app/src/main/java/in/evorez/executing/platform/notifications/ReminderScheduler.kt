@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.notifications
 
+import `in`.evorez.executing.executingWorkspaceDatabase
 import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -208,7 +209,7 @@ object ReminderScheduler {
                 return@withLock
             }
 
-            val db = ExecutingDatabase.getInstance(context)
+            val db = context.executingWorkspaceDatabase()
             val hasNotifPerm = NotificationChannels.hasNotificationPermission(context)
             val now = LocalDateTime.now()
             val today = now.toLocalDate()
@@ -246,7 +247,7 @@ object ReminderScheduler {
         scheduleMutex.withLock {
             runCatching { NotificationChannels.ensureCreated(context) }
             val prefs = PreferencesRepository(context).getSnapshot()
-            val db = ExecutingDatabase.getInstance(context)
+            val db = context.executingWorkspaceDatabase()
 
             if (!prefs.notificationsEnabled) {
                 runCatching { cancelAllScheduledAlarms(context) }
@@ -563,7 +564,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
                 if (type == ReminderScheduler.TYPE_ALARM) {
                     if (entityId > 0) {
-                        val db = ExecutingDatabase.getInstance(context)
+                        val db = context.executingWorkspaceDatabase()
                         val habit = db.habitDao().getHabit(entityId)
                         if (habit == null || habit.isArchived) {
                             ReminderScheduler.rescheduleHabitReminder(context, entityId)
@@ -600,7 +601,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 if (ReminderScheduler.isInsideQuietHours(settings)) return@launch
 
                 if (type == ReminderScheduler.TYPE_HABIT && entityId > 0) {
-                    val db = ExecutingDatabase.getInstance(context)
+                    val db = context.executingWorkspaceDatabase()
                     val habit = db.habitDao().getHabit(entityId) ?: run {
                         ReminderScheduler.rescheduleHabitReminder(context, entityId)
                         return@launch
@@ -744,7 +745,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
                     ACTION_COMPLETE_HABIT -> {
                         val habitId = intent.getLongExtra(EXTRA_HABIT_ID, -1L)
                         if (habitId > 0) {
-                            val db = ExecutingDatabase.getInstance(context)
+                            val db = context.executingWorkspaceDatabase()
                             val prefs = PreferencesRepository(context)
                             val snapshot = prefs.getSnapshot()
                             if (snapshot.appLockEnabled && !AppLockManager.isUnlocked.value) {

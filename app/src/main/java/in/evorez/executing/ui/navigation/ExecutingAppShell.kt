@@ -252,7 +252,8 @@ private fun ScreenTransitionContainer(
 fun ExecutingAppShell(
     viewModel: ExecutingViewModel,
     initialDeepLinkRoute: String? = null,
-    onConsumeDeepLinkRoute: () -> Unit = {}
+    onConsumeDeepLinkRoute: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val currentDate by viewModel.currentDate.collectAsStateWithLifecycle()
@@ -1770,7 +1771,8 @@ fun ExecutingAppShell(
                                             onUpdateSettings = { viewModel.updateSettings(it) },
                                             onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
                                             onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
-                                            onOpenHomescreenWidgets = { navController.navigate(Routes.HOMESCREEN_WIDGETS) }
+                                            onOpenHomescreenWidgets = { navController.navigate(Routes.HOMESCREEN_WIDGETS) },
+                                            onSignOut = onSignOut
                                         )
                                     }
                                 }

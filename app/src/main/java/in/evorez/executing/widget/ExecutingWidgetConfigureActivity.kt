@@ -1,5 +1,6 @@
 package `in`.evorez.executing.widget
 
+import `in`.evorez.executing.executingWorkspaceDatabase
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -238,7 +239,7 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
                     emptyList()
                 } else {
                     withContext(Dispatchers.IO) {
-                        runCatching { ExecutingDatabase.getInstance(applicationContext).goalDao().getAllGoals() }
+                        runCatching { executingWorkspaceDatabase().goalDao().getAllGoals() }
                             .getOrDefault(emptyList())
                             .filter { !it.isArchived }
                     }

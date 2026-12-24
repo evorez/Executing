@@ -1,5 +1,6 @@
 package `in`.evorez.executing.widget
 
+import `in`.evorez.executing.executingWorkspaceDatabase
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -332,7 +333,7 @@ class ToggleHabitWidgetAction : ActionCallback {
         val habitId = parameters[KEY_HABIT_ID] ?: return
         if (!WidgetMutationGuard.allowTap("habit_$habitId")) return
         WidgetMutationGuard.mutex.withLock {
-            val db = ExecutingDatabase.getInstance(context)
+            val db = context.executingWorkspaceDatabase()
             val prefs = PreferencesRepository(context)
             if (!requireUnlockedForWidgetMutation(context, prefs, "tasks")) return@withLock
             val snapshot = prefs.getSnapshot()
@@ -372,7 +373,7 @@ class IncrementHabitWidgetAction : ActionCallback {
         // Micro-guard (50ms) suppresses duplicate system delivery without dropping intentional rapid user taps
         if (!WidgetMutationGuard.allowTap("habit_inc_$habitId", 50L)) return
         WidgetMutationGuard.mutex.withLock {
-            val db = ExecutingDatabase.getInstance(context)
+            val db = context.executingWorkspaceDatabase()
             val prefs = PreferencesRepository(context)
             if (!requireUnlockedForWidgetMutation(context, prefs, "tasks")) return@withLock
             val snapshot = prefs.getSnapshot()
@@ -412,7 +413,7 @@ class ToggleTaskWidgetAction : ActionCallback {
         val taskId = parameters[KEY_TASK_ID] ?: return
         if (!WidgetMutationGuard.allowTap("task_$taskId")) return
         WidgetMutationGuard.mutex.withLock {
-            val db = ExecutingDatabase.getInstance(context)
+            val db = context.executingWorkspaceDatabase()
             val prefs = PreferencesRepository(context)
             if (!requireUnlockedForWidgetMutation(context, prefs, "tasks")) return@withLock
             val snapshot = prefs.getSnapshot()
@@ -441,7 +442,7 @@ class LogHydrationWidgetAction : ActionCallback {
         // Preserve rapid intentional +Cup taps; only filter <50ms duplicate callback delivery
         if (!WidgetMutationGuard.allowTap("water_$trackerId", 50L)) return
         WidgetMutationGuard.mutex.withLock {
-            val db = ExecutingDatabase.getInstance(context)
+            val db = context.executingWorkspaceDatabase()
             val prefs = PreferencesRepository(context)
             if (!requireUnlockedForWidgetMutation(context, prefs, "trackers/water")) return@withLock
             val snapshot = prefs.getSnapshot()
@@ -479,7 +480,7 @@ class LogTrackerStepWidgetAction : ActionCallback {
         val delta = parameters[KEY_TRACKER_DELTA] ?: 1.0
         if (!WidgetMutationGuard.allowTap("tracker_step_$trackerId", 50L)) return
         WidgetMutationGuard.mutex.withLock {
-            val db = ExecutingDatabase.getInstance(context)
+            val db = context.executingWorkspaceDatabase()
             val prefs = PreferencesRepository(context)
             if (!requireUnlockedForWidgetMutation(context, prefs, "trackers")) return@withLock
             val snapshot = prefs.getSnapshot()
@@ -657,7 +658,7 @@ private suspend fun loadUniversalGlanceSnapshot(
         )
     }
 
-    val db = ExecutingDatabase.getInstance(context)
+    val db = context.executingWorkspaceDatabase()
     val fieldProtector = SelectiveFieldProtector()
     val needsRanking = kind == UniversalWidgetKind.STREAK_REWARDS_BADGE
 

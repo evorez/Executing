@@ -43,6 +43,13 @@ import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
+import `in`.evorez.executing.auth.AuthState
+import `in`.evorez.executing.auth.SessionProcessRestarter
+import `in`.evorez.executing.auth.SignOutCoordinator
+import `in`.evorez.executing.ui.screens.auth.AuthSplashScreen
+import `in`.evorez.executing.ui.screens.auth.SignInScreen
+import kotlinx.coroutines.launch
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import `in`.evorez.executing.data.preferences.AppSettings
@@ -60,6 +67,9 @@ import `in`.evorez.executing.ui.theme.ExecutingTheme
 class MainActivity : FragmentActivity() {
 
     private val viewModel: ExecutingViewModel by viewModels()
+
+    private val executingApp: ExecutingApplication
+        get() = application as ExecutingApplication
     private var lockError by mutableStateOf<String?>(null)
     private var deepLinkRouteState by mutableStateOf<String?>(null)
     private var credentialStatus by mutableStateOf(DeviceCredentialStatus.AVAILABLE)
@@ -75,7 +85,7 @@ class MainActivity : FragmentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
         )
         syncSystemPowerAndThermalState()
-        applyRefreshRatePolicy(viewModel.loadedSettings.value ?: AppSettings())
+        applyRefreshRatePolicy(currentPolicySettings())
         credentialStatus = AppLockManager.checkDeviceCredentialStatus(this)
 
         deepLinkRouteState = intent?.getStringExtra("navigate_to")
@@ -84,6 +94,29 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
+            // Authentication gate: nothing below this block may run (or construct a
+            // ViewModel) until a session is resolved AND its workspace is open, so the
+            // dashboard can never flash before authentication and the ViewModel can never
+            // bind to the wrong account's repository.
+            val authState by executingApp.auth.state.collectAsStateWithLifecycle()
+            val workspaceReady by executingApp.workspace.isReady.collectAsStateWithLifecycle()
+            val isAuthenticated = authState is AuthState.Authenticated
+
+            if (!isAuthenticated || !workspaceReady) {
+                ExecutingTheme(settings = AppSettings()) {
+                    when (authState) {
+                        is AuthState.Initializing,
+                        is AuthState.SigningOut,
+                        is AuthState.Authenticated -> AuthSplashScreen()
+                        else -> SignInScreen(
+                            authState = authState,
+                            isConfigured = executingApp.auth.isConfigured,
+                            onSignIn = { startGoogleSignIn() }
+                        )
+                    }
+                }
+                return@setContent
+            }
             val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
             val isUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
 
@@ -116,15 +149,9 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            val settings = loadedSettings
-            if (settings == null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(ComposeColor(0xFF0A0B0E))
-                )
-                return@setContent
-            }
+            // Signed-out sessions have no settings to wait for; the authentication gate
+            // renders with first-run defaults instead of a blank screen.
+            val settings = loadedSettings ?: AppSettings()
 
             LaunchedEffect(
                 settings.highRefreshRatePreferred,
@@ -239,7 +266,8 @@ class MainActivity : FragmentActivity() {
                         ExecutingAppShell(
                             viewModel = viewModel,
                             initialDeepLinkRoute = deepLinkRouteState,
-                            onConsumeDeepLinkRoute = { deepLinkRouteState = null }
+                            onConsumeDeepLinkRoute = { deepLinkRouteState = null },
+                            onSignOut = ::performSignOut
                         )
         val launchedFromShortcutOrExternal = intent?.let {
             !it.getStringExtra("navigate_to").isNullOrBlank() ||
@@ -274,7 +302,7 @@ class MainActivity : FragmentActivity() {
         super.onStart()
         AppLockManager.clearSuppressRelock()
         syncSystemPowerAndThermalState()
-        applyRefreshRatePolicy(viewModel.loadedSettings.value ?: AppSettings())
+        applyRefreshRatePolicy(currentPolicySettings())
     }
 
     override fun onResume() {
@@ -293,7 +321,8 @@ class MainActivity : FragmentActivity() {
         super.onStop()
         AppLockManager.onActivityStopped(
             isChangingConfigurations = isChangingConfigurations,
-            appLockEnabled = viewModel.loadedSettings.value?.appLockEnabled == true
+            appLockEnabled = executingApp.auth.isAuthenticated &&
+                viewModel.loadedSettings.value?.appLockEnabled == true
         )
     }
 
@@ -314,6 +343,38 @@ class MainActivity : FragmentActivity() {
             }
         )
     }
+
+    /**
+     * The single sign-out action. Teardown runs in [SignOutCoordinator]; the process is then
+     * restarted so no in-memory private state survives the session.
+     */
+    private fun performSignOut() {
+        lifecycleScope.launch {
+            SignOutCoordinator.signOut(this@MainActivity, executingApp.auth, executingApp.workspace)
+            SessionProcessRestarter.restart(this@MainActivity)
+        }
+    }
+
+    /**
+     * Starts the Android Google account chooser. A successful authentication restarts the
+     * process so the ViewModel graph is rebuilt against the newly opened account workspace.
+     */
+    private fun startGoogleSignIn() {
+        lifecycleScope.launch {
+            val result = executingApp.auth.signIn(this@MainActivity)
+            if (result is AuthState.Authenticated) {
+                SessionProcessRestarter.restart(this@MainActivity)
+            }
+        }
+    }
+
+    /** Settings used for window/refresh policy before an authenticated ViewModel exists. */
+    private fun currentPolicySettings(): AppSettings =
+        if (executingApp.auth.isAuthenticated) {
+            viewModel.loadedSettings.value ?: AppSettings()
+        } else {
+            AppSettings()
+        }
 
     companion object {
         const val EXTRA_LOCK_PROMPT_REASON = "lock_prompt_reason"

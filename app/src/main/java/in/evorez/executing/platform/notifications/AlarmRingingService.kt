@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.notifications
 
+import `in`.evorez.executing.executingWorkspaceDatabase
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -112,7 +113,7 @@ class AlarmRingingService : Service() {
                     var blockedByAppLock = false
                     if (payload != null && payload.habitId > 0L) {
                         runCatching {
-                            val db = ExecutingDatabase.getInstance(applicationContext)
+                            val db = executingWorkspaceDatabase()
                             val prefs = PreferencesRepository(applicationContext)
                             val snapshot = prefs.getSnapshot()
                             val targetDateIso = payload.dateIso.ifBlank { LocalDate.now().toString() }
