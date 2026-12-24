@@ -3418,14 +3418,18 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         )
     }
 
-    suspend fun restoreBackup(rawJson: String): Result<BackupPreview> = withContext(Dispatchers.IO) {
+    suspend fun restoreBackup(
+        rawJson: String,
+        mode: `in`.evorez.executing.data.backup.RestoreMode = `in`.evorez.executing.data.backup.RestoreMode.REPLACE
+    ): Result<BackupPreview> = withContext(Dispatchers.IO) {
         app.pendingRestoreRecovery.await()
         BackupManager.restoreFromJson(
             rawJson = rawJson,
             db = db,
             prefs = prefs,
             journalFile = BackupManager.defaultRestoreJournalFile(app),
-            context = app
+            context = app,
+            mode = mode
         ).also {
             if (it.isSuccess) {
                 suppressCelebrationsAfterRestore()
@@ -3436,7 +3440,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
 
     suspend fun restoreEncryptedBackup(
         rawEnvelopeText: String,
-        passwordChars: CharArray
+        passwordChars: CharArray,
+        mode: `in`.evorez.executing.data.backup.RestoreMode = `in`.evorez.executing.data.backup.RestoreMode.REPLACE
     ): Result<BackupPreview> = withContext(Dispatchers.IO) {
         app.pendingRestoreRecovery.await()
         BackupManager.restoreFromEncryptedBackup(
@@ -3445,7 +3450,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             db = db,
             prefs = prefs,
             journalFile = BackupManager.defaultRestoreJournalFile(app),
-            context = app
+            context = app,
+            mode = mode
         ).also {
             if (it.isSuccess) {
                 suppressCelebrationsAfterRestore()

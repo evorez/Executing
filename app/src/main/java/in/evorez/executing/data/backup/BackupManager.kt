@@ -118,6 +118,8 @@ data class BackupEnvelope(
     val app: String = "EXECUTING",
     val vendor: String = "EVOREZ LABS",
     val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
+    /** App version that produced the file; absent in backups made before P1.3. */
+    val appVersionName: String = "",
     val exportedAtMillis: Long = System.currentTimeMillis(),
     val checksumSha256: String,
     val data: BackupDataBody
@@ -155,8 +157,19 @@ data class BackupPreview(
     val isLegacyV1Migration: Boolean = false,
     val warnings: List<String> = emptyList(),
     val isEncryptedPortable: Boolean = false,
-    val kdfIterations: Int? = null
+    val kdfIterations: Int? = null,
+    /** App version that created the backup, when the file carries it. */
+    val appVersionName: String = ""
 )
+
+/**
+ * P1.3 — how a restore treats data that is already in the workspace.
+ *
+ * [REPLACE] wipes and writes the backup (previous behaviour, still the default).
+ * [MERGE]   keeps local records, adds what is missing, and never duplicates a habit, task, journal
+ *           entry or tracker. Both modes are a single atomic transaction.
+ */
+enum class RestoreMode { MERGE, REPLACE }
 
 enum class BackupInputFormat {
     ENCRYPTED_PORTABLE,
@@ -186,6 +199,7 @@ object BackupManager {
 
     private const val RESTORE_JOURNAL_FILE_NAME = "executing_pending_restore.json"
     private const val DELETION_JOURNAL_FILE_NAME = "executing_pending_deletion.json"
+    private const val RESTORE_STAGING_PREFIX = "restore_stage_"
     const val MAX_BACKUP_BYTES: Long = 25L * 1024L * 1024L
     const val MAX_VOICE_BACKUP_BYTES: Long = VoiceJournalStorage.MAX_BACKUP_AUDIO_TOTAL_BYTES
     private val MAX_ENCODED_SINGLE_AUDIO_CHARS: Int = (((MAX_VOICE_BACKUP_BYTES + 2L) / 3L) * 4L).toInt()
@@ -387,6 +401,8 @@ object BackupManager {
         val digest = sha256(canonicalJson.encodeToString(body))
         val envelope = BackupEnvelope(
             checksumSha256 = digest,
+            // Recorded so a restore preview can honestly state which app build created the file.
+            appVersionName = runCatching { `in`.evorez.executing.BuildConfig.VERSION_NAME }.getOrDefault(""),
             data = body
         )
         val pretty = json.encodeToString(envelope)
@@ -474,7 +490,8 @@ object BackupManager {
         onAfterDbCommit: suspend () -> Unit = {},
         onAfterJournalPhaseFlip: suspend () -> Unit = {},
         onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) },
-        context: Context? = null
+        context: Context? = null,
+        mode: RestoreMode = RestoreMode.REPLACE
     ): Result<BackupPreview> {
         return try {
             val decrypted = PortableEncryptedBackupEngine.decrypt(rawEnvelopeText, passwordChars)
@@ -489,7 +506,8 @@ object BackupManager {
                 onAfterDbCommit = onAfterDbCommit,
                 onAfterJournalPhaseFlip = onAfterJournalPhaseFlip,
                 onReplaceSettings = onReplaceSettings,
-                context = context
+                context = context,
+                mode = mode
             ).map { preview ->
                 preview.copy(
                     isEncryptedPortable = true,
@@ -520,42 +538,49 @@ object BackupManager {
         return bytes
     }
 
+    private fun reject(reason: String): BackupValidationResult.Invalid {
+        // Diagnostics: every rejected file is logged once, with its human-readable reason.
+        Log.w("BackupManager", "restore rejected (no data touched): $reason")
+        return BackupValidationResult.Invalid(reason)
+    }
+
     fun validateAndPreview(
         rawJson: String,
         referenceDate: LocalDate = LocalDate.now()
     ): BackupValidationResult {
         if (rawJson.isBlank()) {
-            return BackupValidationResult.Invalid("The selected file is empty.")
+            return reject("The selected file is empty.")
         }
         if (rawJson.length.toLong() > MAX_BACKUP_BYTES || utf8ByteLength(rawJson) > MAX_BACKUP_BYTES) {
-            return BackupValidationResult.Invalid(
+            return reject(
                 "Backup file exceeds the ${MAX_BACKUP_BYTES / (1024L * 1024L)} MB safety limit."
             )
         }
 
         val rootObj = runCatching { json.parseToJsonElement(rawJson) as? JsonObject }
             .getOrElse { err ->
-                return BackupValidationResult.Invalid("Invalid backup format: ${err.message ?: "malformed JSON"}")
+                return reject("Invalid backup format: ${err.message ?: "malformed JSON"}")
             }
-            ?: return BackupValidationResult.Invalid("Invalid backup format: root element must be a JSON object.")
+            ?: return reject("Invalid backup format: root element must be a JSON object.")
 
         val appName = rootObj["app"]?.jsonPrimitive?.contentOrNull
         if (appName != "EXECUTING") {
-            return BackupValidationResult.Invalid("This file is not an EXECUTING backup.")
+            return reject("This file is not an EXECUTING backup.")
         }
         val schemaVersion = rootObj["schemaVersion"]?.jsonPrimitive?.intOrNull
-            ?: return BackupValidationResult.Invalid("Invalid backup format: missing schemaVersion.")
+            ?: return reject("Invalid backup format: missing schemaVersion.")
         if (schemaVersion < 1 || schemaVersion > BackupEnvelope.CURRENT_SCHEMA_VERSION) {
-            return BackupValidationResult.Invalid("Unsupported backup schema version: $schemaVersion.")
+            return reject("Unsupported backup schema version: $schemaVersion.")
         }
         val checksumSha256 = rootObj["checksumSha256"]?.jsonPrimitive?.contentOrNull.orEmpty()
         if (checksumSha256.isBlank()) {
-            return BackupValidationResult.Invalid("Backup integrity check failed (missing checksum). Existing data was left untouched.")
+            return reject("Backup integrity check failed (missing checksum). Existing data was left untouched.")
         }
         val exportedAtMillis = rootObj["exportedAtMillis"]?.jsonPrimitive?.longOrNull ?: System.currentTimeMillis()
+        val appVersionName = rootObj["appVersionName"]?.jsonPrimitive?.contentOrNull.orEmpty()
         val vendor = rootObj["vendor"]?.jsonPrimitive?.contentOrNull ?: "EVOREZ LABS"
         val rootDataObj = rootObj["data"] as? JsonObject
-            ?: return BackupValidationResult.Invalid("Invalid backup format: missing data payload.")
+            ?: return reject("Invalid backup format: missing data payload.")
 
         val rawDataCompactHash = runCatching {
             sha256(canonicalJson.encodeToString(JsonObject.serializer(), rootDataObj))
@@ -565,13 +590,13 @@ object BackupManager {
         val body = runCatching {
             json.decodeFromJsonElement(BackupDataBody.serializer(), rootDataObj)
         }.getOrElse { err ->
-            return BackupValidationResult.Invalid("Invalid backup format: ${err.message ?: "malformed data"}")
+            return reject("Invalid backup format: ${err.message ?: "malformed data"}")
         }
 
         val checksumMatches = rawMatches ||
             sha256(canonicalJson.encodeToString(body)).equals(checksumSha256, ignoreCase = true)
         if (!checksumMatches) {
-            return BackupValidationResult.Invalid("Backup integrity check failed (checksum mismatch). Existing data was left untouched.")
+            return reject("Backup integrity check failed (checksum mismatch). Existing data was left untouched.")
         }
 
         val envelope = BackupEnvelope(
@@ -579,82 +604,83 @@ object BackupManager {
             vendor = vendor,
             schemaVersion = schemaVersion,
             exportedAtMillis = exportedAtMillis,
+            appVersionName = appVersionName,
             checksumSha256 = checksumSha256,
             data = body
         )
 
         val d = body
         if (hasDuplicateNonZeroIds(d.habits.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate habit IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate habit IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.personalTrackers.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate tracker IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate tracker IDs). Existing data was left untouched.")
         }
         val trackerKeys = d.personalTrackers.map { it.key.trim() }
         if (trackerKeys.any { it.isEmpty() } || trackerKeys.size != trackerKeys.distinct().size) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (invalid or duplicate tracker keys). Existing data was left untouched.")
+            return reject("Backup data is corrupted (invalid or duplicate tracker keys). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.goals.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate goal IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate goal IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.routines.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate routine IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate routine IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.tasks.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate task IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate task IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.plannerBlocks.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate planner block IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate planner block IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.focusSessions.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate focus session IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate focus session IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.inboxItems.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate inbox item IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate inbox item IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.timetableBatches.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate timetable batch IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate timetable batch IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.timetableEntries.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate timetable entry IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate timetable entry IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.voiceJournalAttachments.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate voice note IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate voice note IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.commitmentChallenges.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate commitment IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate commitment IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.guidedProgramEnrollments.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate guided program IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate guided program IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.bookHighlights.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate book highlight IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate book highlight IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.bookBookmarks.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate book bookmark IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate book bookmark IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.bookReadingSessions.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate reading session IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate reading session IDs). Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.bookAppliedActions.map { it.id })) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate book action IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate book action IDs). Existing data was left untouched.")
         }
         val bookStateIds = d.bookReadingStates.map { it.bookId.trim() }
         if (bookStateIds.any { it.isEmpty() } || bookStateIds.size != bookStateIds.distinct().size) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (invalid or duplicate book state IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (invalid or duplicate book state IDs). Existing data was left untouched.")
         }
         if (d.voiceJournalAttachments.any { !VoiceJournalStorage.isSafeRelativePath(it.relativePath) }) {
-            return BackupValidationResult.Invalid("Backup data contains an unsafe voice note path. Existing data was left untouched.")
+            return reject("Backup data contains an unsafe voice note path. Existing data was left untouched.")
         }
         if (d.voiceAudioAssets.any { (relPath, encoded) ->
                 !VoiceJournalStorage.isSafeRelativePath(relPath) || encoded.length > MAX_ENCODED_SINGLE_AUDIO_CHARS
             }
         ) {
-            return BackupValidationResult.Invalid("Backup audio asset exceeds safety bounds or uses an invalid path. Existing data was left untouched.")
+            return reject("Backup audio asset exceeds safety bounds or uses an invalid path. Existing data was left untouched.")
         }
         val estimatedVoiceAudioBytes = d.voiceAudioAssets.values.sumOf { ((it.length.toLong() * 3L) / 4L) }
         if (estimatedVoiceAudioBytes > MAX_VOICE_BACKUP_BYTES + 1024L) {
-            return BackupValidationResult.Invalid("Bundled voice audio exceeds the ${MAX_VOICE_BACKUP_BYTES / (1024L * 1024L)} MB safety cap. Existing data was left untouched.")
+            return reject("Bundled voice audio exceeds the ${MAX_VOICE_BACKUP_BYTES / (1024L * 1024L)} MB safety cap. Existing data was left untouched.")
         }
         if (hasDuplicateNonZeroIds(d.diaryNotebooks.map { it.id }) ||
             hasDuplicateNonZeroIds(d.diaryAttachments.map { it.id }) ||
@@ -662,21 +688,21 @@ object BackupManager {
             hasDuplicateNonZeroIds(d.diarySketches.map { it.id }) ||
             hasDuplicateNonZeroIds(d.diaryBookmarks.map { it.id })
         ) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (duplicate diary record IDs). Existing data was left untouched.")
+            return reject("Backup data is corrupted (duplicate diary record IDs). Existing data was left untouched.")
         }
         if (d.diaryAttachments.any { !`in`.evorez.executing.platform.journal.DiaryMediaStorage.isSafeRelativePath(it.relativePath) }) {
-            return BackupValidationResult.Invalid("Backup data contains an unsafe diary photo path. Existing data was left untouched.")
+            return reject("Backup data contains an unsafe diary photo path. Existing data was left untouched.")
         }
         if (d.diaryMediaAssets.any { (relPath, encoded) ->
                 !`in`.evorez.executing.platform.journal.DiaryMediaStorage.isSafeRelativePath(relPath) ||
                     encoded.length > ((`in`.evorez.executing.platform.journal.DiaryMediaStorage.MAX_SINGLE_MEDIA_BYTES * 4L) / 3L) + 1024L
             }
         ) {
-            return BackupValidationResult.Invalid("Backup diary media asset exceeds safety bounds or uses an invalid path. Existing data was left untouched.")
+            return reject("Backup diary media asset exceeds safety bounds or uses an invalid path. Existing data was left untouched.")
         }
         val estimatedDiaryMediaBytes = d.diaryMediaAssets.values.sumOf { ((it.length.toLong() * 3L) / 4L) }
         if (estimatedDiaryMediaBytes > `in`.evorez.executing.platform.journal.DiaryMediaStorage.MAX_BACKUP_MEDIA_TOTAL_BYTES + 4096L) {
-            return BackupValidationResult.Invalid("Bundled diary media exceeds the safety cap. Existing data was left untouched.")
+            return reject("Bundled diary media exceeds the safety cap. Existing data was left untouched.")
         }
         if (d.habitLogs.any { !isValidIsoDate(it.dateIso) } ||
             d.trackerLogs.any { !isValidIsoDate(it.dateIso) } ||
@@ -694,14 +720,14 @@ object BackupManager {
             d.timetableOverrides.any { !isValidIsoDate(it.dateIso) } ||
             d.habits.any { !isValidIsoDate(it.startDateIso) || (!it.endDateIso.isNullOrBlank() && !isValidIsoDate(it.endDateIso)) }
         ) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (invalid or missing date). Existing data was left untouched.")
+            return reject("Backup data is corrupted (invalid or missing date). Existing data was left untouched.")
         }
         val rawWatermark = d.settings.streakHighestObservedDateIso.trim()
         if (rawWatermark.isNotEmpty()) {
             val parsedWatermark = runCatching { LocalDate.parse(rawWatermark) }.getOrNull()
-                ?: return BackupValidationResult.Invalid("Backup data is corrupted (invalid watermark date). Existing data was left untouched.")
+                ?: return reject("Backup data is corrupted (invalid watermark date). Existing data was left untouched.")
             if (parsedWatermark.isBefore(MIN_PLAUSIBLE_WATERMARK_DATE) || parsedWatermark.isAfter(referenceDate.plusDays(1))) {
-                return BackupValidationResult.Invalid("Backup data contains an implausible watermark date. Existing data was left untouched.")
+                return reject("Backup data contains an implausible watermark date. Existing data was left untouched.")
             }
         }
         val hasInvalidNumbers = d.habits.any { !it.targetValue.isFinite() || it.targetValue < 0.0 } ||
@@ -715,7 +741,7 @@ object BackupManager {
             d.bookReadingStates.any { !it.progressPercent.isFinite() || it.progressPercent < 0f || it.totalReadingSeconds < 0L } ||
             d.bookReadingSessions.any { it.durationSeconds < 0L }
         if (hasInvalidNumbers) {
-            return BackupValidationResult.Invalid("Backup data is corrupted (invalid numeric value). Existing data was left untouched.")
+            return reject("Backup data is corrupted (invalid numeric value). Existing data was left untouched.")
         }
 
         val isLegacyV1 = detectLegacyRoomV1Backup(envelope.schemaVersion, d, rootDataObj)
@@ -726,6 +752,7 @@ object BackupManager {
             preview = BackupPreview(
                 schemaVersion = envelope.schemaVersion,
                 exportedAtMillis = envelope.exportedAtMillis,
+                appVersionName = envelope.appVersionName,
                 habitCount = d.habits.size,
                 habitLogCount = d.habitLogs.size,
                 goalCount = d.goals.size,
@@ -769,7 +796,8 @@ object BackupManager {
         onAfterDbCommit: suspend () -> Unit = {},
         onAfterJournalPhaseFlip: suspend () -> Unit = {},
         onReplaceSettings: suspend (AppSettings) -> Unit = { prefs.replaceAll(it) },
-        context: Context? = null
+        context: Context? = null,
+        mode: RestoreMode = RestoreMode.REPLACE
     ): Result<BackupPreview> {
         val validation = validateAndPreview(rawJson)
         if (validation is BackupValidationResult.Invalid) {
@@ -790,7 +818,20 @@ object BackupManager {
                 if (safeSound == habit.reminderSoundUri) habit else habit.copy(reminderSoundUri = safeSound)
             }
         )
-        val body = fieldProtector.protectDataBodyForLocalStorage(sanitizedSoundBody)
+        var body = fieldProtector.protectDataBodyForLocalStorage(sanitizedSoundBody)
+        var mergeOutcome: RestoreMergePlanner.Outcome? = null
+
+        // Attachments are written into this staging area first and only moved into the workspace
+        // after the database transaction has committed. Leftovers from an interrupted restore are
+        // swept here, so a failed restore never leaves media behind.
+        val restoreStagingRoot = context?.let { ctx ->
+            runCatching {
+                ctx.cacheDir.listFiles()
+                    ?.filter { it.name.startsWith(RESTORE_STAGING_PREFIX) }
+                    ?.forEach { stale -> stale.deleteRecursively() }
+                File(ctx.cacheDir, "$RESTORE_STAGING_PREFIX${System.currentTimeMillis()}").apply { mkdirs() }
+            }.getOrNull()
+        }
 
         return backupLifecycleMutex.withLock {
             runCatching {
@@ -865,6 +906,19 @@ object BackupManager {
                 diaryDrafts = db.diaryDao().getAllDrafts(),
                 settings = existingSettings
             )
+            if (mode == RestoreMode.MERGE) {
+                // Planning runs on plaintext; the merged union is re-protected for this device.
+                val existingPlaintext = fieldProtector.unprotectDataBodyForPortableExport(preRestoreSnapshot)
+                val planned = RestoreMergePlanner.merge(existingPlaintext, rawLogicalBody)
+                body = fieldProtector.protectDataBodyForLocalStorage(planned.body)
+                mergeOutcome = planned
+                Log.i(
+                    "BackupManager",
+                    "merge plan: +${planned.addedRecords} added, ${planned.updatedRecords} updated, " +
+                        "${planned.duplicateRecords} already present"
+                )
+            }
+
             val sanitizedSettings = sanitizeRestoredSettings(
                 body = body,
                 existingSettings = existingSettings,
@@ -1064,7 +1118,8 @@ object BackupManager {
                                     context = context,
                                     relativePath = att.relativePath,
                                     plaintextAudioBytes = rawBytes,
-                                    encryptAtRest = encryptRestoredVoice
+                                    encryptAtRest = encryptRestoredVoice,
+                                    stagingDir = restoreStagingRoot?.let { File(it, "voice") }
                                 )
                             } else null
                             written?.let { (safePath, isEnc) ->
@@ -1105,7 +1160,8 @@ object BackupManager {
                                 context = context,
                                 relativePath = rel,
                                 payloadBase64 = b64,
-                                encryptAtRest = encryptRestoredMedia
+                                encryptAtRest = encryptRestoredMedia,
+                                stagingDir = restoreStagingRoot?.let { File(it, "diary") }
                             )
                             if (ok) nb else nb.copy(customCoverPath = "")
                         } else if (rel.isNotBlank() && context != null && `in`.evorez.executing.platform.journal.DiaryMediaStorage.resolveMediaFile(context, rel)?.exists() != true) {
@@ -1183,6 +1239,8 @@ object BackupManager {
                 if (body.diaryTemplates.isNotEmpty()) db.diaryDao().insertAllTemplates(body.diaryTemplates)
                 if (body.diaryDrafts.isNotEmpty()) db.diaryDao().insertAllDrafts(body.diaryDrafts)
             }
+            // The database transaction has committed: media may now enter the workspace.
+            if (restoreStagingRoot != null && context != null) commitStagedAttachments(context, restoreStagingRoot)
             val finalSanitizedSettings = sanitizedSettings.copy(
                 skippedTaskKeys = `in`.evorez.executing.data.preferences.SkippedTaskKeyStore.sanitize(
                     keys = sanitizedSettings.skippedTaskKeys,
@@ -1226,6 +1284,34 @@ object BackupManager {
             }
             valid.preview
         }
+        }
+    }
+
+    /** Moves every staged attachment into the bound workspace and removes the staging area. */
+    private fun commitStagedAttachments(context: Context, stagingRoot: File) {
+        moveStagedFiles(
+            from = File(stagingRoot, "voice"),
+            to = `in`.evorez.executing.platform.journal.VoiceJournalStorage.rootDir(context)
+        )
+        moveStagedFiles(
+            from = File(stagingRoot, "diary"),
+            to = `in`.evorez.executing.platform.journal.DiaryMediaStorage.rootDir(context)
+        )
+        runCatching { stagingRoot.deleteRecursively() }
+    }
+
+    private fun moveStagedFiles(from: File, to: File?) {
+        if (to == null || !from.isDirectory) return
+        val children = from.listFiles() ?: return
+        children.forEach { child ->
+            if (child.isDirectory) return@forEach
+            runCatching {
+                if (!to.exists()) to.mkdirs()
+                val target = File(to, child.name)
+                if (target.exists()) target.delete()
+                if (!child.renameTo(target)) child.copyTo(target, overwrite = true)
+                child.delete()
+            }
         }
     }
 

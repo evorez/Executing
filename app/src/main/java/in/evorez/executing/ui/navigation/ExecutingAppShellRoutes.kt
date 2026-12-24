@@ -1422,8 +1422,8 @@ private fun NavGraphBuilder.registerSettingsRoutes(s: ExecutingShellNavScope) {
                 onInspectBackupFormat = { raw -> viewModel.inspectBackupFormat(raw) },
                 onValidateEncryptedBackup = { raw, pwdChars -> viewModel.validateEncryptedBackup(raw, pwdChars) },
                 onValidateBackup = { viewModel.validateBackup(it) },
-                onRestoreEncryptedBackup = { raw, pwdChars -> viewModel.restoreEncryptedBackup(raw, pwdChars) },
-                onRestoreBackup = { viewModel.restoreBackup(it) },
+                onRestoreEncryptedBackup = { raw, pwdChars, mode -> viewModel.restoreEncryptedBackup(raw, pwdChars, mode) },
+                onRestoreBackup = { raw, mode -> viewModel.restoreBackup(raw, mode) },
                 onRecordLocalBackupSaved = { viewModel.recordLocalBackupTimestamp() },
                 onClearAllData = {
                     viewModel.updateSmartPasteDraft(null)

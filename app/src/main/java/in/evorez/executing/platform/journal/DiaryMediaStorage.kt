@@ -230,9 +230,17 @@ object DiaryMediaStorage {
         relativePath: String,
         payloadBase64: String,
         encryptAtRest: Boolean,
-        keyProvider: SelectiveMasterKeyProvider = AndroidKeyStoreMasterKeyProvider
+        keyProvider: SelectiveMasterKeyProvider = AndroidKeyStoreMasterKeyProvider,
+        /** When set, the bytes are written into this staging folder instead of the workspace. */
+        stagingDir: File? = null
     ): Boolean {
-        val dest = resolveMediaFile(context, relativePath) ?: return false
+        val dest = if (stagingDir != null) {
+            if (!isSafeRelativePath(relativePath)) return false
+            if (!stagingDir.exists()) stagingDir.mkdirs()
+            File(stagingDir, relativePath.trim())
+        } else {
+            resolveMediaFile(context, relativePath) ?: return false
+        }
         val plainBytes = runCatching { Base64.decode(payloadBase64, Base64.DEFAULT) }.getOrNull() ?: return false
         if (plainBytes.isEmpty() || plainBytes.size.toLong() > MAX_SINGLE_MEDIA_BYTES) return false
         return runCatching {

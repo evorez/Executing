@@ -139,11 +139,18 @@ object VoiceJournalStorage {
         relativePath: String,
         plaintextAudioBytes: ByteArray,
         encryptAtRest: Boolean,
-        keyProvider: SelectiveMasterKeyProvider = AndroidKeyStoreMasterKeyProvider
+        keyProvider: SelectiveMasterKeyProvider = AndroidKeyStoreMasterKeyProvider,
+        /** When set, the bytes are written into this staging folder instead of the workspace. */
+        stagingDir: File? = null
     ): Pair<String, Boolean>? {
         if (plaintextAudioBytes.isEmpty() || plaintextAudioBytes.size > MAX_SINGLE_RECORDING_BYTES) return null
         val targetPath = if (isSafeRelativePath(relativePath)) relativePath.trim() else createNewSavedRelativePath("m4a")
-        val dest = resolveAudioFile(context, targetPath) ?: return null
+        val dest = if (stagingDir != null) {
+            if (!stagingDir.exists()) stagingDir.mkdirs()
+            File(stagingDir, targetPath)
+        } else {
+            resolveAudioFile(context, targetPath) ?: return null
+        }
         return runCatching {
             val encrypted = if (encryptAtRest) {
                 runCatching { encryptBytes(plaintextAudioBytes, keyProvider) }.getOrNull()

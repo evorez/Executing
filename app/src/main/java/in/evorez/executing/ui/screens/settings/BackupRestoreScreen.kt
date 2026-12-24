@@ -61,6 +61,7 @@ import `in`.evorez.executing.data.backup.AndroidBackupDocumentStorage
 import `in`.evorez.executing.data.backup.BackupInputFormat
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupPreview
+import `in`.evorez.executing.data.backup.RestoreMode
 import `in`.evorez.executing.data.backup.BackupValidationResult
 import `in`.evorez.executing.data.backup.CloudBackupWriter
 import `in`.evorez.executing.data.backup.CloudWriteOutcome
@@ -113,8 +114,8 @@ fun BackupRestoreScreen(
     onInspectBackupFormat: (String) -> BackupInputFormat = { BackupManager.inspectBackupFormat(it) },
     onValidateEncryptedBackup: suspend (String, CharArray) -> Result<BackupValidationResult.Valid>,
     onValidateBackup: (String) -> BackupValidationResult,
-    onRestoreEncryptedBackup: suspend (String, CharArray) -> Result<BackupPreview>,
-    onRestoreBackup: suspend (String) -> Result<BackupPreview>,
+    onRestoreEncryptedBackup: suspend (String, CharArray, RestoreMode) -> Result<BackupPreview>,
+    onRestoreBackup: suspend (String, RestoreMode) -> Result<BackupPreview>,
     onRecordLocalBackupSaved: suspend () -> Unit = {},
     onClearAllData: () -> Unit,
     settings: AppSettings = AppSettings(),
@@ -160,6 +161,10 @@ fun BackupRestoreScreen(
     var pendingRestoreEncrypted by remember { mutableStateOf(false) }
     var pendingRestorePasswordChars by remember { mutableStateOf<CharArray?>(null) }
     var pendingPreview by remember { mutableStateOf<BackupPreview?>(null) }
+    // Merge is the default: it cannot destroy anything, so it needs no typed confirmation.
+    var restoreMode by remember { mutableStateOf(RestoreMode.MERGE) }
+    var replaceConfirmText by remember { mutableStateOf("") }
+    var restorePhase by remember { mutableStateOf(RestorePhase.IDLE) }
     var showClearConfirm by remember { mutableStateOf(false) }
 
     fun wipeExportPassword() {
@@ -1371,68 +1376,53 @@ fun BackupRestoreScreen(
 
     if (pendingPreview != null && pendingRestoreRaw != null) {
         val p = pendingPreview!!
-        val exportDateText = remember(p.exportedAtMillis) {
-            SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()).format(Date(p.exportedAtMillis))
-        }
-        val formatLabel = if (p.isEncryptedPortable) {
-            "Encrypted Portable Backup (AES-256-GCM · ${p.kdfIterations ?: 210_000} PBKDF2 rounds)"
-        } else {
-            "Unencrypted Backup (v${p.schemaVersion})"
-        }
-        val warningSection = if (p.warnings.isNotEmpty()) {
-            "\n\nCompatibility notices:\n" + p.warnings.joinToString("\n") { "• $it" }
-        } else {
-            ""
-        }
-        val voiceLine = if (p.voiceAttachmentCount > 0) {
-            "\nVoice Notes: ${p.voiceAttachmentCount} (${p.voiceAudioClipCount} audio clip(s) bundled)"
-        } else {
-            ""
-        }
-        ExecutingConfirmDialog(
-            title = "Restore Backup?",
-            message = "$formatLabel\n" +
-                "Exported: $exportDateText\n\n" +
-                "Tasks: ${p.habitCount} · Logs: ${p.habitLogCount}\n" +
-                "Goals: ${p.goalCount} · Priorities: ${p.taskCount}\n" +
-                "Planner Blocks: ${p.blockCount} · Journal: ${p.journalCount}\n" +
-                "Routines: ${p.routineCount} · Focus Sessions: ${p.focusSessionCount}" +
-                voiceLine +
-                warningSection +
-                "\n\nYour device App Lock setting is preserved. Local records will be safely replaced after verification.",
-            confirmLabel = "Restore Now",
-            isDestructive = true,
+        RestorePreviewDialog(
+            preview = p,
+            accountLabel = settings.cloudAccountV1.signedInEmail.ifBlank {
+                "the Google account currently signed in on this device"
+            },
+            mode = restoreMode,
+            onModeChange = { restoreMode = it },
+            replaceConfirmText = replaceConfirmText,
+            onReplaceConfirmTextChange = { replaceConfirmText = it },
             onConfirm = {
                 val raw = pendingRestoreRaw!!
                 val wasEncrypted = pendingRestoreEncrypted
                 val pwdChars = pendingRestorePasswordChars
+                val chosenMode = restoreMode
                 pendingPreview = null
                 pendingRestoreRaw = null
                 pendingRestoreEncrypted = false
                 pendingRestorePasswordChars = null
+                replaceConfirmText = ""
                 scope.launch {
                     isWorking = true
-                    workingLabel = if (wasEncrypted) {
-                        "Decrypting & committing restore..."
-                    } else {
-                        "Verifying & committing legacy restore..."
+                    restorePhase = RestorePhase.RESTORING
+                    workingLabel = when {
+                        wasEncrypted && chosenMode == RestoreMode.MERGE -> "Decrypting & merging backup..."
+                        wasEncrypted -> "Decrypting & replacing data..."
+                        chosenMode == RestoreMode.MERGE -> "Verifying & merging backup..."
+                        else -> "Verifying & replacing data..."
                     }
                     val res = if (wasEncrypted && pwdChars != null) {
-                        onRestoreEncryptedBackup(raw, pwdChars)
+                        onRestoreEncryptedBackup(raw, pwdChars, chosenMode)
                     } else {
                         pwdChars?.fill('\u0000')
-                        onRestoreBackup(raw)
+                        onRestoreBackup(raw, chosenMode)
                     }
                     if (res.isSuccess) {
+                        restorePhase = RestorePhase.SUCCESS
                         statusIsError = false
-                        statusMsg = if (wasEncrypted) {
-                            "Encrypted backup restored successfully."
+                        statusMsg = if (chosenMode == RestoreMode.MERGE) {
+                            "Backup merged successfully. Nothing that was already on this device was removed."
                         } else {
-                            "Legacy backup restored successfully."
+                            "Backup restored successfully. Previous local data was replaced."
                         }
                     } else {
+                        restorePhase = RestorePhase.FAILED
                         statusIsError = true
-                        statusMsg = "Restore failed (existing data preserved): ${res.exceptionOrNull()?.readableBackupMessage() ?: "Unknown error"}"
+                        statusMsg = "Restore cancelled - your data was left exactly as it was. Reason: " +
+                            (res.exceptionOrNull()?.readableBackupMessage() ?: "Unknown error")
                     }
                     workingLabel = null
                     isWorking = false
@@ -1443,6 +1433,7 @@ fun BackupRestoreScreen(
                 pendingPreview = null
                 pendingRestoreRaw = null
                 pendingRestoreEncrypted = false
+                replaceConfirmText = ""
             }
         )
     }
@@ -1482,6 +1473,8 @@ private fun EncryptedBackupCreatePasswordDialog(
             chars.fill('\u0000')
         }
     }
+    // P1.3: a password under 8 characters gets an explicit warning but is still allowed.
+    val isWeakLength = password.isNotEmpty() && password.length < 8
     val passwordsMatch = password.isNotEmpty() && password == confirmPassword
     val canSubmit = password.isNotEmpty() && passwordsMatch
 
@@ -1560,6 +1553,14 @@ private fun EncryptedBackupCreatePasswordDialog(
                             style = MaterialTheme.typography.labelSmall,
                             color = tierColor
                         )
+                        if (isWeakLength) {
+                            Text(
+                                text = "Under 8 characters. This is allowed, but it is the weakest " +
+                                    "protection for this file - consider a longer passphrase.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.warning
+                            )
+                        }
                     }
                 }
                 OutlinedTextField(
@@ -1746,6 +1747,122 @@ private fun launchSafPickerSafelyBackup(
         AppLockManager.clearSuppressRelock()
         onError("Unable to open system picker: ${err.readableBackupMessage()}")
     }
+}
+
+/** Honest restore lifecycle for the UI; never a spinner that lies. */
+internal enum class RestorePhase { IDLE, PARSING, PREVIEWING, RESTORING, SUCCESS, FAILED }
+
+/**
+ * P1.3 restore preview. Nothing is written until the user confirms here, and the destructive path
+ * ("Replace all current data") additionally requires the word REPLACE to be typed.
+ */
+@Composable
+private fun RestorePreviewDialog(
+    preview: BackupPreview,
+    accountLabel: String,
+    mode: RestoreMode,
+    onModeChange: (RestoreMode) -> Unit,
+    replaceConfirmText: String,
+    onReplaceConfirmTextChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    val exportedText = remember(preview.exportedAtMillis) {
+        SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()).format(Date(preview.exportedAtMillis))
+    }
+    val originVersion = preview.appVersionName.ifBlank { "unknown (older backup)" }
+    val attachmentBytes = preview.diaryMediaBytes + preview.voiceAudioBytes
+    val attachmentsText = when {
+        attachmentBytes <= 0L -> "none"
+        attachmentBytes < 1024L * 1024L -> "${attachmentBytes / 1024L} KB"
+        else -> String.format(Locale.US, "%.1f MB", attachmentBytes / (1024.0 * 1024.0))
+    }
+    val replaceArmed = replaceConfirmText.trim().equals("REPLACE", ignoreCase = true)
+    val canConfirm = mode == RestoreMode.MERGE || replaceArmed
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(ExecutingRadii.lg),
+        title = { Text("Review this backup before restoring", style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(horizontalAlignment = Alignment.Start) {
+                Text("Created: $exportedText", style = MaterialTheme.typography.bodyMedium)
+                Text("App version: $originVersion", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (preview.isEncryptedPortable) {
+                        "Format: encrypted (AES-256-GCM, ${preview.kdfIterations ?: 210_000} PBKDF2 rounds)"
+                    } else {
+                        "Format: unencrypted JSON (schema v${preview.schemaVersion})"
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("Habits: ${preview.habitCount} · Logs: ${preview.habitLogCount}", style = MaterialTheme.typography.bodySmall)
+                Text("Goals: ${preview.goalCount} · Priorities: ${preview.taskCount}", style = MaterialTheme.typography.bodySmall)
+                Text("Journal: ${preview.journalCount} · Planner blocks: ${preview.blockCount}", style = MaterialTheme.typography.bodySmall)
+                Text("Attachments: $attachmentsText", style = MaterialTheme.typography.bodySmall)
+                if (preview.warnings.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    preview.warnings.forEach { warning ->
+                        Text("· $warning", style = MaterialTheme.typography.bodySmall, color = colors.warning)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Restores into: $accountLabel", style = MaterialTheme.typography.bodyMedium, color = colors.accent)
+                Spacer(Modifier.height(12.dp))
+                Text("How should this be applied?", style = MaterialTheme.typography.titleSmall)
+                TextButton(
+                    onClick = { onModeChange(RestoreMode.MERGE) },
+                    enabled = mode != RestoreMode.MERGE
+                ) {
+                    Text(if (mode == RestoreMode.MERGE) "● Merge with existing data" else "○ Merge with existing data")
+                }
+                Text(
+                    "Keeps everything already on this device and adds what is missing. Nothing is duplicated, " +
+                        "and nothing is deleted. Safe to repeat.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+                TextButton(
+                    onClick = { onModeChange(RestoreMode.REPLACE) },
+                    enabled = mode != RestoreMode.REPLACE
+                ) {
+                    Text(if (mode == RestoreMode.REPLACE) "● Replace all current data" else "○ Replace all current data")
+                }
+                Text(
+                    "Deletes every habit, task, journal entry, tracker and attachment currently in this " +
+                        "account, then writes the backup. This cannot be undone.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.warning
+                )
+                if (mode == RestoreMode.REPLACE) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = replaceConfirmText,
+                        onValueChange = onReplaceConfirmTextChange,
+                        singleLine = true,
+                        label = { Text("Type REPLACE to confirm") }
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                enabled = canConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (mode == RestoreMode.REPLACE) colors.warning else colors.accent
+                )
+            ) {
+                Text(if (mode == RestoreMode.MERGE) "Merge Backup" else "Replace Everything")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
 }
 
 internal fun Throwable.readableBackupMessage(): String {
