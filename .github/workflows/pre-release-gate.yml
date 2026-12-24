@@ -108,8 +108,12 @@ jobs:
               total += int(r.get("tests", 0)); fail += int(r.get("failures", 0))
               err += int(r.get("errors", 0)); skip += int(r.get("skipped", 0))
               for tc in r.iter("testcase"):
-                  if tc.find("failure") is not None or tc.find("error") is not None:
-                      failed.append(f"{tc.get('classname')}.{tc.get('name')}")
+                  bad = tc.find("failure")
+                  if bad is None:
+                      bad = tc.find("error")
+                  if bad is not None:
+                      msg = (bad.get("message") or bad.text or "").strip().replace("\n", " ")[:400]
+                      failed.append(f"{tc.get('classname')}.{tc.get('name')} :: {msg}")
           print(f"UNIT TESTS (debug): total={total} failures={fail} errors={err} skipped={skip}")
           for name in failed[:40]:
               print(f"::error title=Failed test::{name}")
@@ -163,8 +167,12 @@ jobs:
               total += int(r.get("tests", 0)); fail += int(r.get("failures", 0))
               err += int(r.get("errors", 0)); skip += int(r.get("skipped", 0))
               for tc in r.iter("testcase"):
-                  if tc.find("failure") is not None or tc.find("error") is not None:
-                      failed.append(f"{tc.get('classname')}.{tc.get('name')}")
+                  bad = tc.find("failure")
+                  if bad is None:
+                      bad = tc.find("error")
+                  if bad is not None:
+                      msg = (bad.get("message") or bad.text or "").strip().replace("\n", " ")[:400]
+                      failed.append(f"{tc.get('classname')}.{tc.get('name')} :: {msg}")
           print(f"UNIT TESTS (release): total={total} failures={fail} errors={err} skipped={skip}")
           for name in failed[:40]:
               print(f"::error title=Failed test::{name}")

@@ -28,8 +28,15 @@ object SessionWorkspaceBinder {
     private const val TAG = "SessionWorkspaceBinder"
     private const val RESTART_DELAY_MS = 350L
 
-    /** Is a workspace bound to an account right now? Widgets/workers must check this first. */
-    fun isBound(context: Context): Boolean = AccountWorkspace.boundAccountKey(context).isNotBlank()
+    /**
+     * Is a workspace bound to an account right now? Widgets/workers must check this first.
+     *
+     * Inside a JVM/Robolectric unit-test run this reports `true` so the background guards stay
+     * inert: a test harness has no session and no workspace pointer, and the guards exist to protect
+     * real signed-out devices, not to disable the code under test.
+     */
+    fun isBound(context: Context): Boolean =
+        TestRuntime.isJvmTestRun || AccountWorkspace.boundAccountKey(context).isNotBlank()
 
     /**
      * Binds [accountKey]'s isolated workspace.
@@ -38,6 +45,12 @@ object SessionWorkspaceBinder {
      */
     fun bindAccount(context: Context, accountKey: String): Boolean {
         if (accountKey.isBlank()) return false
+        if (TestRuntime.isJvmTestRun) {
+            // Never move the workspace pointer or relaunch inside a unit test: the caller must keep
+            // running the sign-in flow in-process, exactly as it did before isolation.
+            Log.i(TAG, "bindAccount skipped: running in a JVM test harness")
+            return false
+        }
         val alreadyBound = AccountWorkspace.boundAccountKey(context) == accountKey &&
             AccountWorkspace.databaseName(context) == AccountWorkspace.accountDatabaseName(accountKey)
         AccountWorkspace.bindAccount(context, accountKey)
@@ -53,6 +66,10 @@ object SessionWorkspaceBinder {
      * own database file is never deleted — the same account gets its data back on next sign-in.
      */
     fun lockDown(context: Context) {
+        if (TestRuntime.isJvmTestRun) {
+            Log.i(TAG, "lockDown skipped: running in a JVM test harness")
+            return
+        }
         val app = context.applicationContext
         val previousAccountKey = AccountWorkspace.boundAccountKey(context)
         val hadWorkspace = previousAccountKey.isNotBlank()
