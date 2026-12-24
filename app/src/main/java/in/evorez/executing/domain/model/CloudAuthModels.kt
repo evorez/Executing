@@ -65,7 +65,9 @@ data class CloudBackupGenerationSummary(
     val journalCount: Int = 0,
     val voiceAttachmentCount: Int = 0,
     val deviceLabel: String = "",
-    val accountKey: String = ""
+    val accountKey: String = "",
+    /** Plaintext content digest recorded in Drive appProperties (empty for legacy snapshots). */
+    val contentDigest: String = ""
 ) {
     val displayTimestampMillis: Long
         get() = if (exportedAtMillis > 0L) exportedAtMillis else modifiedAtMillis

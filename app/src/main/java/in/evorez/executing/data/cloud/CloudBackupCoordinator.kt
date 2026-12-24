@@ -146,6 +146,39 @@ object CloudBackupCoordinator {
         }
         val payloadBytes = payloadText.toByteArray(Charsets.UTF_8)
         val sha256Hex = sha256Hex(payloadBytes)
+
+        // Sprint 1 (§Change 3): crash-window duplicate protection.
+        // An earlier run may have uploaded this exact content and then died (kill / OOM / reboot)
+        // before persisting state, leaving lastCloudBackupFileId pointing at an older snapshot.
+        // The uploaded snapshot carries the plaintext content digest, so the retry recognises it
+        // and repairs local state instead of uploading the same backup a second time.
+        if (!force) {
+            val alreadyOnDrive = existingRemote.firstOrNull { generation ->
+                generation.accountKey == cleanKey &&
+                    generation.encryptionMode == mode &&
+                    (
+                        generation.contentDigest == fingerprint ||
+                            (mode == CloudBackupEncryptionMode.STANDARD && generation.sha256Hex == sha256Hex)
+                        )
+            }
+            if (alreadyOnDrive != null) {
+                prefs.update { cur ->
+                    cur.copy(
+                        cloudAccountV1 = cur.cloudAccountV1.copy(
+                            lastCloudBackupAtMillis = alreadyOnDrive.exportedAtMillis,
+                            lastCloudBackupSizeBytes = alreadyOnDrive.sizeBytes,
+                            lastCloudBackupFileId = alreadyOnDrive.fileId,
+                            lastCloudBackupPayloadDigest = fingerprint,
+                            lastCloudBackupModeUsed = mode.name,
+                            lastCloudBackupVoiceIncluded = includeVoiceAudio,
+                            lastCloudStatus = CloudBackupSyncStatus.SYNCED.name,
+                            lastCloudStatusMessage = "Already backed up to Google Drive."
+                        ).withGenerations(existingRemote)
+                    )
+                }
+                return@withLock CloudBackupOutcome.SkippedDuplicate(alreadyOnDrive)
+            }
+        }
         val md5Hex = md5Hex(payloadBytes)
         val ext = if (mode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED) "execbak" else "json"
         val mime = if (mode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED) "application/octet-stream" else "application/json"
@@ -163,7 +196,8 @@ object CloudBackupCoordinator {
             habitCount = validation.preview.habitCount,
             journalCount = validation.preview.journalCount,
             voiceAttachmentCount = validation.preview.voiceAttachmentCount,
-            deviceLabel = deviceLabel
+            deviceLabel = deviceLabel,
+            contentDigest = fingerprint
         )
 
         val preUploadCloud = prefs.getSnapshot().cloudAccountV1

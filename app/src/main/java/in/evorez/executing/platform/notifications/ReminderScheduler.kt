@@ -1430,6 +1430,12 @@ class BootTimezoneReceiver : BroadcastReceiver() {
                 `in`.evorez.executing.platform.export.MarkdownExportWorker.syncSchedule(context, snap)
                 WidgetRefresher.refreshAll(context)
                 WidgetRefreshScheduler.scheduleNextMidnightRefresh(context, forceReplace = true)
+                // Sprint 1 (§Change 2): a reboot or an app update must never silently drop the
+                // scheduled cloud backup. WorkManager persists work, but it can be lost (battery
+                // optimiser, force-stop, OEM cleaner) and the eligibility inputs may have changed,
+                // so re-derive the per-account schedule from persisted settings on every boot and
+                // after every package replacement.
+                runCatching { `in`.evorez.executing.data.cloud.CloudBackupScheduler.reconcileSchedule(context, snap) }
             } finally {
                 pendingResult?.finish()
             }

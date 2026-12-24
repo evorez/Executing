@@ -49,7 +49,13 @@ data class CloudBackupUploadMetadata(
     val habitCount: Int,
     val journalCount: Int,
     val voiceAttachmentCount: Int,
-    val deviceLabel: String
+    val deviceLabel: String,
+    /**
+     * Canonical digest of the plaintext content behind this snapshot. It stays identical across
+     * devices and encryption modes for the same data, so a retry can detect that an earlier run
+     * already uploaded exactly this content even if the process died before saving local state.
+     */
+    val contentDigest: String = ""
 )
 
 interface CloudBackupRemoteStorage {
@@ -163,6 +169,9 @@ class HttpGoogleDriveAppDataClient : CloudBackupRemoteStorage {
                     put("journalCount", JsonPrimitive(metadata.journalCount.toString()))
                     put("voiceCount", JsonPrimitive(metadata.voiceAttachmentCount.toString()))
                     put("deviceLabel", JsonPrimitive(metadata.deviceLabel.take(40)))
+                    if (metadata.contentDigest.isNotBlank()) {
+                        put("contentDigest", JsonPrimitive(metadata.contentDigest.take(80)))
+                    }
                 }
             )
         }
@@ -359,6 +368,7 @@ class HttpGoogleDriveAppDataClient : CloudBackupRemoteStorage {
         val journals = props?.get("journalCount")?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
         val voice = props?.get("voiceCount")?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0
         val device = props?.get("deviceLabel")?.jsonPrimitive?.contentOrNull.orEmpty()
+        val contentDigest = props?.get("contentDigest")?.jsonPrimitive?.contentOrNull.orEmpty()
         val accountKey = props?.get("accountKey")?.jsonPrimitive?.contentOrNull.orEmpty().ifBlank { fallbackAccountKey }
 
         return CloudBackupGenerationSummary(
@@ -375,7 +385,8 @@ class HttpGoogleDriveAppDataClient : CloudBackupRemoteStorage {
             journalCount = journals,
             voiceAttachmentCount = voice,
             deviceLabel = device,
-            accountKey = accountKey
+            accountKey = accountKey,
+            contentDigest = contentDigest
         )
     }
 
