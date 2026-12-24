@@ -312,9 +312,13 @@ class Phase7RegressionAndStressTest {
     }
 
     @Test
-    fun `room migrations list covers v1 through v8 cleanly`() {
+    fun `room migrations list covers v1 through v9 cleanly`() {
         val versions = DatabaseMigrations.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertThat(versions).containsExactly(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9).inOrder()
+        assertThat(versions)
+            .containsExactly(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10)
+            .inOrder()
+        // v9 -> v10 is the account-scoping migration and must stay non-destructive and complete.
+        assertThat(DatabaseMigrations.ACCOUNT_SCOPED_TABLES).hasSize(36)
     }
 
     @Test

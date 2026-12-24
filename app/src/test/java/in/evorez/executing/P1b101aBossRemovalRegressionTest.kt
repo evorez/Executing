@@ -335,8 +335,9 @@ class P1b101aBossRemovalRegressionTest {
 
     @Test
     fun `room database version and non-destructive migration list remain intact`() {
-        assertThat(DatabaseMigrations.ALL_MIGRATIONS.size).isAtLeast(8)
-        assertThat(db.openHelper.readableDatabase.version).isEqualTo(9)
+        assertThat(DatabaseMigrations.ALL_MIGRATIONS.size).isAtLeast(9)
+        // v10 adds the accountId scoping column to every table; still no destructive fallback.
+        assertThat(db.openHelper.readableDatabase.version).isEqualTo(10)
     }
 
     private fun injectLegacyBossFieldsAndRehash(rawJson: String): String {
