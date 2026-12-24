@@ -16,7 +16,7 @@ import `in`.evorez.executing.domain.model.CloudBackupGenerationSummary
 import `in`.evorez.executing.domain.model.CloudBackupSyncStatus
 import `in`.evorez.executing.domain.model.GoogleAccountProfile
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
-import `in`.evorez.executing.widget.WidgetRefreshScheduler
+import `in`.evorez.executing.widget.WidgetRefresher
 import `in`.evorez.executing.platform.security.AppLockManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1311,7 +1311,7 @@ class CloudAccountController(
             // Private surfaces must not outlive the session: cancel scheduled/pending reminders and
             // any posted notification, then repaint widgets so no personal content stays visible.
             runCatching { ReminderScheduler.cancelAll(appContext) }
-            runCatching { WidgetRefreshScheduler.refreshAll(appContext) }
+            runCatching { WidgetRefresher.refreshAll(appContext) }
             _uiState.update {
                 it.copy(
                     isBusy = false,
