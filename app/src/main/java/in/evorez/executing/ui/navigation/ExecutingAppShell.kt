@@ -81,6 +81,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1761,6 +1762,25 @@ fun ExecutingAppShell(
     // "unconfigured OAuth" escape hatch is honoured exclusively in debug builds.
     val sessionAuthenticated = settings.cloudAccountV1.isSignedIn ||
         (`in`.evorez.executing.BuildConfig.DEBUG && settings.cloudAccountV1.unconfiguredAuthBypassed)
+
+    // Sprint 1 (Option B): a sign-in that switches workspace relaunches the process, so the Drive
+    // discovery / restore offer owed by that sign-in is resumed exactly once here instead of being
+    // lost. The CHECKING status is the marker the sign-in handler persisted before restarting.
+    var postSignInDiscoveryResumed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(sessionAuthenticated, settings.cloudAccountV1.lastCloudStatus) {
+        val cloud = settings.cloudAccountV1
+        if (!postSignInDiscoveryResumed &&
+            sessionAuthenticated &&
+            cloud.driveAuthorized &&
+            cloud.lastCloudStatus == `in`.evorez.executing.domain.model.CloudBackupSyncStatus.CHECKING.name
+        ) {
+            postSignInDiscoveryResumed = true
+            val activity = `in`.evorez.executing.data.cloud.findActivityOrNull(LocalContext.current)
+            if (activity != null) {
+                viewModel.cloudController.requestDriveAuthorizationAndDiscover(activity)
+            }
+        }
+    }
 
     LaunchedEffect(settings.onboardingCompleted, sessionAuthenticated, currentRoute) {
         // Previously this ignored authentication entirely, so a signed-out upgrade could be pushed

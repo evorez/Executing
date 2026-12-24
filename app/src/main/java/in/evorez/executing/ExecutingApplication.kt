@@ -6,6 +6,8 @@ import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.cloud.CloudBackupChangeObserver
 import `in`.evorez.executing.data.cloud.CloudBackupScheduler
 import `in`.evorez.executing.data.db.ExecutingDatabase
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
+import `in`.evorez.executing.data.workspace.AccountWorkspace
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.repository.LibraryCatalogRepository
@@ -52,7 +54,29 @@ class ExecutingApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         NotificationChannels.ensureCreated(this)
+
+        // Sprint 1 (Option B): while signed out, point the app at the empty locked workspace before
+        // anything can open a database. Return launches skip this because the pointer is still bound.
+        if (!SessionWorkspaceBinder.isBound(this)) {
+            SessionWorkspaceBinder.lockDown(this)
+        }
         appScope.launch {
+            // Reconcile the persisted session with the bound workspace (upgrade path and any crash
+            // that left the two out of sync). A mismatch binds the right file and relaunches.
+            runCatching {
+                val snap = preferences.getSnapshot()
+                val sessionKey = snap.cloudAccountV1.signedInAccountKey.trim()
+                if (sessionKey.isBlank()) {
+                    if (SessionWorkspaceBinder.isBound(this@ExecutingApplication)) {
+                        SessionWorkspaceBinder.lockDown(this@ExecutingApplication)
+                        SessionWorkspaceBinder.restartProcess(this@ExecutingApplication)
+                    }
+                } else if (AccountWorkspace.boundAccountKey(this@ExecutingApplication) != sessionKey) {
+                    if (SessionWorkspaceBinder.bindAccount(this@ExecutingApplication, sessionKey)) {
+                        SessionWorkspaceBinder.restartProcess(this@ExecutingApplication)
+                    }
+                }
+            }
             pendingRestoreRecovery.await()
             if (SelectiveEncryptionConfig.ENABLE_SELECTIVE_ENCRYPTION) {
                 val migrationJournal = SelectiveEncryptionMigrationCoordinator.defaultJournalFile(this@ExecutingApplication)

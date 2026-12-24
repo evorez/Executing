@@ -15,6 +15,7 @@ import `in`.evorez.executing.domain.model.CloudBackupEncryptionMode
 import `in`.evorez.executing.domain.model.CloudBackupGenerationSummary
 import `in`.evorez.executing.domain.model.CloudBackupSyncStatus
 import `in`.evorez.executing.domain.model.GoogleAccountProfile
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import `in`.evorez.executing.widget.WidgetRefresher
 import `in`.evorez.executing.platform.security.AppLockManager
@@ -216,6 +217,18 @@ class CloudAccountController(
                         consecutiveCancelCount = 0,
                         lastDiagnostic = googleAuthClient.lastDiagnostic()
                     )
+                }
+
+                // Sprint 1 (Option B): bind this account's isolated workspace BEFORE any restore is
+                // considered, so a restore can never target another account's database. A workspace
+                // switch needs a fresh process (stale Room handles), and the discovery owed by this
+                // sign-in is resumed from the persisted CHECKING status on the next launch.
+                if (SessionWorkspaceBinder.bindAccount(appContext, profile.accountKey)) {
+                    _uiState.update {
+                        it.copy(isBusy = true, busyLabel = "Opening your private workspace...")
+                    }
+                    SessionWorkspaceBinder.restartProcess(appContext)
+                    return
                 }
 
                 authorizeDriveAndDiscoverInternal(
@@ -1324,6 +1337,11 @@ class CloudAccountController(
                     statusMessage = "Signed out. Your local data on this device remains intact."
                 )
             }
+            // Sprint 1 (Option B): lock the workspace so nothing can read the signed-out account's
+            // database, then relaunch into a clean process that starts at the sign-in gate. The
+            // account's database file stays on disk and is not deleted.
+            SessionWorkspaceBinder.lockDown(appContext)
+            SessionWorkspaceBinder.restartProcess(appContext)
         }
     }
 
