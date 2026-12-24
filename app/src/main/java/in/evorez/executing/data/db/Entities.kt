@@ -24,6 +24,7 @@ import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.domain.model.TimetableInputSource
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Sprint 1 — row-level account isolation (schema groundwork).
@@ -33,6 +34,16 @@ import kotlinx.serialization.Serializable
  * until the owner explicitly imports them on first login.
  */
 const val UNCLAIMED_ACCOUNT_ID = "UNCLAIMED_LOCAL"
+
+/*
+ * Sprint 1 (Option B) - accountId is a local column, never a portable one:
+ *  - exports never contain it (@Transient on every entity), so the backup format stays
+ *    account-agnostic;
+ *  - a restore therefore decodes every row with the default value, i.e. the account that is
+ *    currently bound, so restored data can only land in the importing account's own file;
+ *  - the Room column, its index and its SQL default are unchanged.
+ */
+
 
 @Serializable
 @Entity(
@@ -55,6 +66,7 @@ data class GoalEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -79,6 +91,7 @@ data class MilestoneEntity(
     val sortOrder: Int = 0,
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -141,6 +154,7 @@ data class HabitEntity(
     val commitmentDeadlineDays: Int = 1,
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -170,6 +184,7 @@ data class HabitLogEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -191,6 +206,7 @@ data class RoutineEntity(
     val stepHapticsEnabled: Boolean = true,
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -222,6 +238,7 @@ data class RoutineHabitCrossRef(
     val isTimedStep: Boolean = false,
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -282,6 +299,7 @@ data class TaskEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -308,6 +326,7 @@ data class PlannerBlockEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -330,6 +349,7 @@ data class JournalEntryEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -352,6 +372,7 @@ data class PersonalTrackerEntity(
     val sortOrder: Int = 0,
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -380,6 +401,7 @@ data class TrackerLogEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -405,6 +427,7 @@ data class FocusSessionEntity(
     val label: String = "",
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -420,6 +443,7 @@ data class CustomTemplateEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -439,6 +463,7 @@ data class ReviewRecordEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -466,6 +491,7 @@ data class RewardRecordEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -486,6 +512,7 @@ data class InboxItemEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -507,6 +534,7 @@ data class TimetableBatchEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -545,6 +573,7 @@ data class TimetableEntryEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -577,6 +606,7 @@ data class TimetableOccurrenceOverrideEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -607,6 +637,7 @@ data class VoiceJournalAttachmentEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -641,6 +672,7 @@ data class CommitmentChallengeEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -668,6 +700,7 @@ data class GuidedProgramEnrollmentEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -690,6 +723,7 @@ data class RewardLedgerEntryEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -714,6 +748,7 @@ data class BookReadingStateEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -738,6 +773,7 @@ data class BookHighlightEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -758,6 +794,7 @@ data class BookBookmarkEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -775,6 +812,7 @@ data class BookReadingSessionEntity(
     val endedAtMillis: Long,
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -798,6 +836,7 @@ data class BookAppliedActionEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -840,6 +879,7 @@ data class DiaryNotebookEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -890,6 +930,7 @@ data class DiaryEntryMetaEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -921,6 +962,7 @@ data class DiaryAttachmentEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -951,6 +993,7 @@ data class DiaryDecorationEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -978,6 +1021,7 @@ data class DiarySketchEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -1009,6 +1053,7 @@ data class DiaryBookmarkEntity(
     val createdAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -1032,6 +1077,7 @@ data class DiaryTemplateEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 
@@ -1056,6 +1102,7 @@ data class DiaryDraftEntity(
     val updatedAtMillis: Long = System.currentTimeMillis(),
 
     @androidx.room.ColumnInfo(defaultValue = "UNCLAIMED_LOCAL")
+    @Transient
     val accountId: String = AccountScope.currentAccountId
 )
 

@@ -236,7 +236,10 @@ object BackupManager {
 
     private val canonicalJson = Json {
         prettyPrint = false
-        ignoreUnknownKeys = false
+        // Backups produced before per-account isolation carry an `accountId` key that is now a
+        // @Transient local column; it is skipped on read instead of failing the restore.
+        // Integrity is still proven by the checksum over the canonical JSON.
+        ignoreUnknownKeys = true
         encodeDefaults = true
     }
 
