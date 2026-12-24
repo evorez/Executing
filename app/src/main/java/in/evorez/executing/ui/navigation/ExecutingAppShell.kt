@@ -82,6 +82,7 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
+import `in`.evorez.executing.data.cloud.findActivityOrNull
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -1775,7 +1776,7 @@ fun ExecutingAppShell(
             cloud.lastCloudStatus == `in`.evorez.executing.domain.model.CloudBackupSyncStatus.CHECKING.name
         ) {
             postSignInDiscoveryResumed = true
-            val activity = `in`.evorez.executing.data.cloud.findActivityOrNull(LocalContext.current)
+            val activity = LocalContext.current.findActivityOrNull()
             if (activity != null) {
                 viewModel.cloudController.requestDriveAuthorizationAndDiscover(activity)
             }
