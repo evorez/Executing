@@ -14,11 +14,25 @@ android {
         applicationId = "in.evorez.executing"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.0.0.1"
+        versionCode = 20
+        versionName = "1.1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorCredentialsSupport()
+
+        // Sprint 1: brand/launcher labels are placeholders so the development build can be
+        // distinguishable without duplicating the manifest.
+        manifestPlaceholders["appLabel"] = "Executing"
+        manifestPlaceholders["appIcon"] = "@mipmap/ic_launcher"
+        manifestPlaceholders["appRoundIcon"] = "@mipmap/ic_launcher_round"
+
+        // Google OAuth *web* client id used by Credential Manager. Supplied by the owner via
+        // gradle.properties or -PexecutingGoogleWebClientId=... . Left blank on purpose so an
+        // unconfigured build fails closed on the sign-in screen instead of degrading to guest.
+        val googleWebClientId = (project.findProperty("executingGoogleWebClientId") as String?)
+            ?.takeIf { it.isNotBlank() }
+            ?: ""
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     val debugStorePath = System.getenv("EXECUTING_DEBUG_STORE_FILE")?.takeIf {
@@ -92,6 +106,24 @@ android {
             if (debugStorePath != null) {
                 signingConfig = signingConfigs.getByName("ciDebug")
             }
+        }
+        // Sprint 1: independent development application.
+        //  - separate package id  -> installs side by side with the official build
+        //  - separate storage     -> its own databases, preferences and provider authority
+        //  - separate label/icon  -> instantly recognisable on the launcher
+        // It never inherits the official signing identity and never receives the release key.
+        create("dev") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            isDebuggable = true
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
+            manifestPlaceholders["appLabel"] = "Executing Dev"
+            manifestPlaceholders["appIcon"] = "@drawable/ic_launcher_dev"
+            manifestPlaceholders["appRoundIcon"] = "@drawable/ic_launcher_dev"
+            matchingFallbacks += listOf("debug")
         }
     }
 
@@ -187,6 +219,11 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
+
+    // Sprint 1: Google Sign-In through Credential Manager (mandatory account gate).
+    implementation(libs.androidx.credentials)
+    implementation(libs.androidx.credentials.play.services.auth)
+    implementation(libs.google.identity.googleid)
 
     testImplementation(libs.junit)
     testImplementation(libs.androidx.test.core)
