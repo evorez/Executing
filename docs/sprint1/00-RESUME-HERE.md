@@ -8,10 +8,10 @@ a chat window.
 | Anchor | Value |
 | --- | --- |
 | Repo | `evorez/Executing` |
-| Working branch | `arena/cf5b18be-executing` @ `f2c82913a46b4cc31a5336eac8e21174afa3c8f6` |
-| Release gate branch | `arena/bce92a81-executing` @ `1445194167497711fd019e9a37f588c26990a27f` |
-| Signed release commit | `1445194167497711fd019e9a37f588c26990a27f` (version **1.0.0.5** / versionCode **21**) |
-| Tag | `p1.3-v1.0.0.5` |
+| Working branch | `arena/cf5b18be-executing` (P2 head) |
+| Release gate branch | `arena/bce92a81-executing` @ `98537380037d458f52d5ca6e486ac6cdd39a8371` |
+| Signed release commit | `98537380037d458f52d5ca6e486ac6cdd39a8371` (version **1.0.0.6** / versionCode **22**) |
+| Tags | `p1.3-v1.0.0.5` (1445194), `p2-v1.0.0.6` (9853738) |
 
 To recover a fresh checkout: `git fetch --all && git checkout arena/cf5b18be-executing`.
 
@@ -29,15 +29,21 @@ To recover a fresh checkout: `git fetch --all && git checkout arena/cf5b18be-exe
   typed `REPLACE`, single-transaction restore with encrypted pre-restore journal and crash recovery,
   attachments staged then moved after commit, duplicate-free idempotent merge, weak-password warning.
   Details and the full device checklist: `docs/sprint1/04-backup-restore-safety-report.md`.
+- **P2 Free/Premium separation** — one owner of Premium state (`domain/entitlement/EntitlementManager`),
+  locked-down Free baseline (no permissive cold start, sign-out resets to Free), repository no longer
+  defaults to "all locks off", advanced widget customization is Premium with read-only Free fallback,
+  editions fall back to Classic with an explicit message, honest "Restore Purchases" that cannot grant
+  Premium. Report: `docs/sprint1/05-free-premium-entitlement-report.md`.
 
 ## What is outstanding
 
-1. **Approve the signed build** of 1.0.0.5: GitHub Actions run `51674660956` → *Review deployments →
-   production-signing → Approve*. Unsigned build already succeeded; the signed APK then goes to the
-   private release in `evorez/Executing-` (never to a public release or Play).
-2. **Device testing** of everything above — nothing has been run on a phone yet. The checklist is in
-   `docs/sprint1/04-backup-restore-safety-report.md` §7 (valid restore, corrupt file, kill mid-restore,
-   merge twice, restore into another account, widgets locked after logout, reboot with no session).
+1. **Approve the signed build** of 1.0.0.6: GitHub Actions run `51683971527` → *Review deployments →
+   production-signing → Approve*. The unsigned handoff build runs automatically; the signed APK then goes
+   to the private release in `evorez/Executing-` (never to a public release or Play). Older 1.0.0.5 run
+   `51674660956` is superseded.
+2. **Device testing** of everything above — nothing has been run on a phone yet. Checklists:
+   `docs/sprint1/04-backup-restore-safety-report.md` §7 (backup/restore) and
+   `docs/sprint1/05-free-premium-entitlement-report.md` §8 (Free-mode fallback, 10 steps).
 
 ## Rules that must keep applying
 

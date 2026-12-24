@@ -100,13 +100,15 @@ There is no code path where a tap on Restore Purchases can raise the tier. Only 
 |---|---|
 | `b2fb3ca` | P2: central EntitlementManager as the single Premium source of truth |
 | `7d9aa89` | P2 fix: locked-down Free baseline instead of the permissive `EntitlementState()` default |
+| `9853738` | P2: update legacy widget-policy tests to the new Premium contract (`Phase12…`, `Phase13…`) |
 
 ---
 
 ## 7. Verification
 
 ### Compile-verified (CI, no device)
-* Pre-release gate run **51680575100** — `lintRelease`, `testDebugUnitTest`, `testReleaseUnitTest`.
+* Pre-release gate run **51681919322** on `9853738` — **success 3/3** (`lintRelease` ✅, `testDebugUnitTest` ✅, `testReleaseUnitTest` ✅).
+  Two earlier runs failed and were fixed, not skipped: run `51679182252` exposed the permissive `EntitlementState()` cold-start default + a stale `versionCode = 21` pin; run `51680575100` exposed two legacy phase tests that still asserted "widget customization is free for everyone".
 * New unit tests (`P2EntitlementManagerTest`):
   1. fresh install is Free and every Premium surface is locked (including the cold-start baseline),
   2. production policy enforces theme + widget locks and no task paywall,
@@ -117,6 +119,9 @@ There is no code path where a tap on Restore Purchases can raise the tier. Only 
 
 ### Needs a physical device (honest: nothing below was run on hardware)
 See §8.
+
+### Signed release
+`release-official-signed.yml` dispatched with `SIGN_OFFICIAL_RELEASE` for source commit `98537380037d458f52d5ca6e486ac6cdd39a8371` on branch `arena/bce92a81-executing` (pure fast-forward from `1445194`, no force). Run: **51683971527** — the unsigned handoff build runs automatically, then the `production-signing` job waits for the owner's manual approval (bot token cannot approve).
 
 ---
 
