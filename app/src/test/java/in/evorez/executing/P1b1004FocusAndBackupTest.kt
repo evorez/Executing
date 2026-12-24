@@ -271,9 +271,11 @@ class P1b1004FocusAndBackupTest {
     fun focusNavigationAndPlatformInvariants_preservedAcrossAllSixEditions() {
         val root = resolveRepoRoot()
 
-        // Room DB upgraded to v9 with all migrations intact
-        assertEquals(9, ExecutingDatabase.CURRENT_VERSION)
-        assertEquals(8, DatabaseMigrations.ALL_MIGRATIONS.size)
+        // Room DB upgraded to v10 (accountId row scoping) with every migration intact
+        assertEquals(10, ExecutingDatabase.CURRENT_VERSION)
+        assertEquals(9, DatabaseMigrations.ALL_MIGRATIONS.size)
+        // v10 must scope every Room table, or a table would silently escape account isolation.
+        assertEquals(36, DatabaseMigrations.ACCOUNT_SCOPED_TABLES.size)
 
         // All 6 editions wire Focus in their bottom navbars & delegate to unified FocusScreen
         listOf(
