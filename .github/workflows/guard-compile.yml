@@ -8,7 +8,19 @@ on:
   push:
     branches:
       - "arena/**"
+    paths:
+      - "app/src/**"
+      - "build.gradle*"
+      - "settings.gradle*"
+      - "gradle.properties"
+      - "gradle/**"
+      - ".github/workflows/guard-compile.yml"
   workflow_dispatch:
+
+# A newer push always supersedes an older guard run; stale 8-minute runs get cancelled.
+concurrency:
+  group: compile-guard-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read

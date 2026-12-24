@@ -26,6 +26,11 @@ jobs:
   combined_verification:
     if: github.event_name != 'workflow_dispatch' || inputs.build_target != 'production'
     runs-on: ubuntu-latest
+    # Only the newest push per branch matters; cancel the stale matrix instead of stacking
+    # 70-minute Gradle runs. Scoped to this job so qa_release / production_release are untouched.
+    concurrency:
+      group: combined-verification-${{ github.ref }}
+      cancel-in-progress: true
     permissions:
       contents: read
       checks: write
