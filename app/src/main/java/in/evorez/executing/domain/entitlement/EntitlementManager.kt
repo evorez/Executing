@@ -32,7 +32,27 @@ object EntitlementManager {
     /** Enforced policy used by every entitlement resolution in the app. */
     val FEATURE_CONFIG: EntitlementFeatureConfig = EntitlementFeatureConfig.PRODUCTION_ENFORCED
 
-    private val _state = MutableStateFlow(EntitlementState())
+    /**
+     * The locked-down Free state used before the first resolution and after every sign-out.
+     *
+     * A bare [EntitlementState] is deliberately permissive (`enforceThemeLocks = false`,
+     * `canCustomizeWidgets = true`), which would briefly expose Premium surfaces on a cold start.
+     * This baseline is the enforced policy with a Free tier, so nothing Premium is reachable even
+     * for the first frame.
+     */
+    val FREE_BASELINE: EntitlementState = EntitlementState(
+        effectiveTier = AccessTier.FREE,
+        isLifetime = false,
+        adsEnabled = true,
+        configuredFreeTaskLimit = FEATURE_CONFIG.freeMaxActiveTasks,
+        unlockedSpecialEditionsLimit = 0,
+        enforceTaskLimits = FEATURE_CONFIG.enforceTaskLimits,
+        enforceThemeLocks = FEATURE_CONFIG.enforceThemeLocks,
+        enforceWidgetCustomizationLock = FEATURE_CONFIG.enforceWidgetCustomizationLock,
+        canCustomizeWidgets = false
+    )
+
+    private val _state = MutableStateFlow(FREE_BASELINE)
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
 
     /** Latest resolved entitlement. Never null: defaults to Free before the first emission. */
@@ -81,7 +101,7 @@ object EntitlementManager {
 
     /** Restores the Free baseline; called when the workspace is unbound or the account changes. */
     fun resetForSession() {
-        _state.value = EntitlementState()
+        _state.value = FREE_BASELINE
     }
 
     /**

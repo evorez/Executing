@@ -81,6 +81,13 @@ class P2EntitlementManagerTest {
 
         assertThat(EntitlementManager.canCustomizeWidgets).isFalse()
         assertThat(WidgetCustomizationPolicy.isCustomizationEnabled(AppSettings(widgetCustomizationEnabled = true))).isFalse()
+
+        // The cold-start baseline itself must already be locked down (no premium first frame).
+        val baseline = EntitlementManager.FREE_BASELINE
+        assertThat(baseline.enforceThemeLocks).isTrue()
+        assertThat(baseline.unlockedSpecialEditionsLimit).isEqualTo(0)
+        assertThat(baseline.canCustomizeWidgets).isFalse()
+        assertThat(baseline.isEditionAccessible(AppEdition.AURA)).isFalse()
     }
 
     @Test

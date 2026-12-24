@@ -169,7 +169,7 @@ class P1b1008ExperienceOverhaulTest {
         if (gradleFile.exists()) {
             val gradleText = gradleFile.readText()
             assertThat(gradleText).contains("in.evorez.executing")
-            assertThat(gradleText).contains("versionCode = 21")
+            assertThat(gradleText).contains("versionCode = 22")
             assertThat(gradleText).contains("versionName = \"1.0.0.6\"")
             assertThat(gradleText).contains("minSdk = 26")
             assertThat(gradleText).contains("targetSdk = 35")
