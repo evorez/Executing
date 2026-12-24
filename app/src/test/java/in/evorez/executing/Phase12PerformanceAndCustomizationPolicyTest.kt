@@ -124,15 +124,23 @@ class Phase12PerformanceAndCustomizationPolicyTest {
 
     @Test
     fun masterWidgetCustomizationIgnoresLegacyLayoutLockAndRespectsFutureEntitlementHook() {
+        // P2: advanced widget customization is Premium. The live manager state is Free, so it is
+        // locked by default; an entitled state enables it.
+        val premiumState = EntitlementState(
+            effectiveTier = AccessTier.FULL_PREMIUM,
+            enforceWidgetCustomizationLock = true,
+            canCustomizeWidgets = true
+        )
         val enabled = AppSettings(widgetCustomizationEnabled = true, widgetLayoutLocked = false)
-        assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(enabled))
-        assertTrue(WidgetCustomizationPolicy.canEnterEditMode(enabled))
-        assertTrue(WidgetCustomizationPolicy.shouldShowEmptySlotTarget(enabled, showHeaderWhenEmpty = true))
+        assertFalse(WidgetCustomizationPolicy.isCustomizationEnabled(enabled))
+        assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(enabled, premiumState))
+        assertTrue(WidgetCustomizationPolicy.canEnterEditMode(enabled, premiumState))
+        assertTrue(WidgetCustomizationPolicy.shouldShowEmptySlotTarget(enabled, true, premiumState))
 
         // Legacy widgetLayoutLocked preserved for safe migration, never blocks editing when master toggle is ON
         val migratedWithLegacyLock = enabled.copy(widgetLayoutLocked = true)
-        assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(migratedWithLegacyLock))
-        assertTrue(WidgetCustomizationPolicy.canEnterEditMode(migratedWithLegacyLock))
+        assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(migratedWithLegacyLock, premiumState))
+        assertTrue(WidgetCustomizationPolicy.canEnterEditMode(migratedWithLegacyLock, premiumState))
 
         val revokedEntitlement = EntitlementState(canCustomizeWidgets = false)
         assertFalse(WidgetCustomizationPolicy.isCustomizationEnabled(enabled, revokedEntitlement))

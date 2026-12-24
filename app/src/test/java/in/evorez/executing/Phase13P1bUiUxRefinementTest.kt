@@ -329,7 +329,11 @@ class Phase13P1bUiUxRefinementTest {
             widgetCustomizationEnabled = true,
             widgetLayoutLocked = true
         )
-        assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(enabledWithLegacyLock))
+        // P2: the live entitlement is the locked Free baseline, so widget customization is Premium.
+        assertFalse(WidgetCustomizationPolicy.isCustomizationEnabled(enabledWithLegacyLock))
+
+        val premiumState = EntitlementState(canCustomizeWidgets = true)
+        assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(enabledWithLegacyLock, premiumState))
     }
 
     // 19. BackupManager detects encrypted portable vs plaintext JSON vs unknown formats
