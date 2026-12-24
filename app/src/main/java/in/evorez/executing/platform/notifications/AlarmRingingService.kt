@@ -84,12 +84,12 @@ class AlarmRingingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
         // A ringing alarm that outlived a sign-out must stop instead of touching locked data.
         if (!SessionWorkspaceBinder.isBound(applicationContext)) {
             stopRingingAndFinish(reschedule = false)
             return START_NOT_STICKY
         }
+        when (intent?.action) {
             ACTION_STOP_ALARM -> {
                 stopRingingAndFinish(reschedule = true)
                 return START_NOT_STICKY

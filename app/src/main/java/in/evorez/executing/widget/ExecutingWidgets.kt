@@ -647,8 +647,10 @@ private suspend fun loadUniversalGlanceSnapshot(
     val todayIso = today.toString()
 
     // Pure focus widget needs zero Room queries or AES decryption
-    if (kind == UniversalWidgetKind.MOCHI_QUICK_FOCUS || !SessionWorkspaceBinder.isBound(context)) {    // Sprint 1 (Option B): signed out => empty/locked snapshot, no database is opened at all.
-    // (Same early return as the pure-focus widget, which needs no Room access either.)
+    // Pure focus widget needs zero Room queries or AES decryption.
+    // Sprint 1 (Option B): while signed out no workspace is bound, so every widget takes this same
+    // empty/locked snapshot path and never opens an account database.
+    if (kind == UniversalWidgetKind.MOCHI_QUICK_FOCUS || !SessionWorkspaceBinder.isBound(context)) {
         return@coroutineScope UniversalGlanceSnapshot(
             prefs = prefs,
             today = today,

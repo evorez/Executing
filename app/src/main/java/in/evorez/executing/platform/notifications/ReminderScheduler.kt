@@ -802,11 +802,13 @@ class ReminderSyncWorker(
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
-        ReminderScheduler.rescheduleAll(applicationContext)
-        return Result.success()
+        // Nothing is rescheduled while signed out: the workspace that owned those reminders is
+        // not bound, so a reboot with no session must not touch any data.
         if (!SessionWorkspaceBinder.isBound(applicationContext)) {
             return Result.success()
         }
+        ReminderScheduler.rescheduleAll(applicationContext)
+        return Result.success()
     }
 }
 
