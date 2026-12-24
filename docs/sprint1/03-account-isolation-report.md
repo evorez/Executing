@@ -126,9 +126,9 @@ Not touched: DAOs, `@Query` text, UI design, themes, Premium enforcement, signin
 | Check | Result |
 | --- | --- |
 | `compile_guard` run `51631897965` on `56bf1d8` — KSP + `compileDebugKotlin` + `compileReleaseKotlin` + `compileDebugUnitTestKotlin` | **success** (zero errors) |
-| `compile_guard` on `2c2e29c` | see the run for this tip; the only changes since `56bf1d8` are the `@Transient` annotation on 36 fields, one `Json` flag and a comment block |
+| `compile_guard` run `51633592566` on `2c2e29c` (tip) — KSP + debug + release + unit-test sources | **success** (zero errors) |
 | Full QA matrix (`lintRelease`, `testDebugUnitTest`, `testReleaseUnitTest`) on `2c2e29c` | *pending at the time of writing — this report is updated when the run finishes* |
-| Release APK (`assembleRelease`, R8) | dispatched via `Build Official Unsigned Release APK (Offline Signing)` on `2c2e29c`; artifact name `executing-1.0.0.3-release-unsigned` |
+| Release APK (`assembleRelease`, R8) | **success** — run `51633732162` on `2c2e29c`, artifact `executing-1.0.0.3-release-unsigned`, 10,597,932 bytes → https://github.com/evorez/Executing/actions/runs/51633732162/artifacts |
 | Instrumented (`androidTest`) tests | **never executed** — no emulator/device in this environment |
 | Any runtime behaviour of isolation, import, lockdown, widgets or backup round-trip | **never executed** — no device |
 
