@@ -18,6 +18,50 @@ permissions:
   contents: read
 
 jobs:
+  verify_with_annotations:
+    name: verify (annotations)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Compile tests, lint and run unit tests (emit annotations)
+        run: |
+          set +e
+          gradle :app:compileDebugUnitTestKotlin :app:compileDebugAndroidTestKotlin :app:lintRelease --no-daemon --max-workers=2 --console=plain --continue > verify.log 2>&1
+          compile_code=$?
+          gradle :app:testDebugUnitTest --no-daemon --max-workers=2 --console=plain --continue > tests.log 2>&1
+          test_code=$?
+          echo "compile exit: $compile_code | test exit: $test_code"
+          grep -hE "^e: |^w: .*error" verify.log | head -25 | while IFS= read -r line; do
+            echo "::error title=Kotlin::${line}"
+          done
+          grep -hE "FAILURE: Build failed|Execution failed for task|Lint found|^> Task .* FAILED|Could not resolve" verify.log | head -12 | while IFS= read -r line; do
+            echo "::error title=Gradle::${line}"
+          done
+          grep -hE "FAILED|AssertionError|expected:|but was:" tests.log | head -25 | while IFS= read -r line; do
+            echo "::error title=Test::${line}"
+          done
+          if [ "$compile_code" -ne 0 ] || [ "$test_code" -ne 0 ]; then exit 1; fi
+
   debug_apk:
     name: assemble_debug
     runs-on: ubuntu-latest
