@@ -1,6 +1,6 @@
 # Row-level account isolation — status, migration plan, blast radius
 
-Branch `arena/cf5b18be-executing` · commit `fee4dd7` · version **1.0.0.3 / 19**.
+Branch `arena/cf5b18be-executing` · tip `768dbfb` · version **1.0.0.3 / 19** · Room **v10**.
 
 ---
 
@@ -119,9 +119,19 @@ which is another reason not to ship it separately.
 
 ## 5. Build verification & debug APK
 
-- `:app:assembleDebug`, `:app:assembleRelease`, `:app:lintRelease`, unit tests — via CI on `fee4dd7`.
-- Debug APK artifact: workflow **Debug APK (in.evorez.executing.debug)** uploads
-  `executing-debug-apk` (`in.evorez.executing.debug`, debug-signed, installs beside the official app).
+| Check | Result |
+| --- | --- |
+| CI run `51613235245` on `768dbfb` — KSP, compile debug+release+unitTest+androidTest sources, `lintRelease`, `testDebugUnitTest`, `testReleaseUnitTest` | **success** |
+| Debug APK `assemble_debug` | **success** — artifact `executing-debug-apk`, 35 MB, `in.evorez.executing.debug`, debug-signed, verified via `aapt2 badging` |
+
+Download: **Actions → Debug APK (in.evorez.executing.debug) → run `51608785567` → artifact
+`executing-debug-apk`**
+→ https://github.com/evorez/Executing/actions/runs/51608785567/artifacts
+
+Three tests pinned the previous schema contract and failed first (`P1b1004` version+count,
+`Phase7` migration chain, `P1b101a` opened-database version). All three were updated to the v10
+contract and now additionally assert that `ACCOUNT_SCOPED_TABLES` covers all 36 tables — so a future
+table cannot silently escape scoping.
 
 ---
 
