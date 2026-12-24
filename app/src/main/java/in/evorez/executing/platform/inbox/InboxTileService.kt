@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.inbox
 
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -63,6 +64,15 @@ class InboxTileService : TileService() {
     private fun syncTile() {
         scope.launch {
             val tile = qsTile ?: return@launch
+            if (!SessionWorkspaceBinder.isBound(applicationContext)) {
+                tile.label = "QUICK CAPTURE"
+                tile.state = Tile.STATE_INACTIVE
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    tile.subtitle = "Locked · sign in to unlock"
+                }
+                runCatching { tile.updateTile() }
+                return@launch
+            }
             val prefs = PreferencesRepository(applicationContext).getSnapshot()
             val count = runCatching {
                 ExecutingDatabase.getInstance(applicationContext).inboxDao().getAllItems().size

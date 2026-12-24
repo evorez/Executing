@@ -60,6 +60,8 @@ class ExecutingApplication : Application() {
         // anything can open a database. Return launches skip this because the pointer is still bound.
         if (!SessionWorkspaceBinder.isBound(this)) {
             SessionWorkspaceBinder.lockDown(this)
+            // Reboot / launch without a session: repaint widgets into their locked state.
+            runCatching { WidgetRefreshScheduler.requestImmediateRefresh(this) }
         }
         // Every row written from here on is stamped with the bound workspace's account id.
         AccountScope.refresh(this)

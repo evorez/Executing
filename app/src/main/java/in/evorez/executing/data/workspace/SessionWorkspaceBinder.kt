@@ -5,7 +5,10 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import `in`.evorez.executing.data.cloud.CloudBackupScheduler
 import `in`.evorez.executing.data.db.ExecutingDatabase
+import `in`.evorez.executing.platform.notifications.ReminderScheduler
+import `in`.evorez.executing.widget.WidgetRefreshScheduler
 
 /**
  * Sprint 1 (Option B) — binds the correct per-account Room workspace to the session.
@@ -50,9 +53,24 @@ object SessionWorkspaceBinder {
      * own database file is never deleted — the same account gets its data back on next sign-in.
      */
     fun lockDown(context: Context) {
-        val hadWorkspace = AccountWorkspace.boundAccountKey(context).isNotBlank()
+        val app = context.applicationContext
+        val previousAccountKey = AccountWorkspace.boundAccountKey(context)
+        val hadWorkspace = previousAccountKey.isNotBlank()
+        // Cancel work that was scheduled for the account that is leaving, so nothing keeps
+        // running against a workspace that is no longer bound.
+        if (hadWorkspace) {
+            runCatching { CloudBackupScheduler.cancelAllForAccount(app, previousAccountKey) }
+                .onFailure { Log.w(TAG, "lockDown: unable to cancel cloud backup work", it) }
+        }
+        runCatching { ReminderScheduler.cancelAll(app) }
+            .onFailure { Log.w(TAG, "lockDown: unable to cancel reminders", it) }
+        // The pointer moves to the empty locked workspace, so every component that runs before
+        // the next sign-in sees no private records.
         AccountWorkspace.lockDown(context)
         runCatching { ExecutingDatabase.closeAllInstances() }
+        // Widgets/live surfaces must repaint into the locked state; the process is about to be
+        // replaced, so the repaint is handed to WorkManager rather than to this process.
+        runCatching { WidgetRefreshScheduler.requestImmediateRefresh(app) }
         if (!hadWorkspace) {
             Log.i(TAG, "lockDown: no workspace was bound")
         }

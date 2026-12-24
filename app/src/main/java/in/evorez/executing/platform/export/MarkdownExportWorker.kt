@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.export
 
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.content.Context
 import android.net.Uri
 import androidx.work.CoroutineWorker
@@ -39,6 +40,9 @@ class MarkdownExportWorker(
         }
         val treeUri = runCatching { Uri.parse(settings.markdownExportUri) }.getOrNull()
             ?: return Result.success()
+        if (!SessionWorkspaceBinder.isBound(applicationContext)) {
+            return Result.success()
+        }
 
         val db = ExecutingDatabase.getInstance(applicationContext)
         val outcome = runExport(

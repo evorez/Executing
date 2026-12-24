@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.notifications
 
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -803,6 +804,9 @@ class ReminderSyncWorker(
     override suspend fun doWork(): Result {
         ReminderScheduler.rescheduleAll(applicationContext)
         return Result.success()
+        if (!SessionWorkspaceBinder.isBound(applicationContext)) {
+            return Result.success()
+        }
     }
 }
 
@@ -812,6 +816,8 @@ class ReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val prefsRepo = PreferencesRepository(context)
+                // After sign-out (or a reboot with no session) no reminder may read any data.
+                if (!SessionWorkspaceBinder.isBound(context)) return@launch
                 val settings = prefsRepo.getSnapshot()
                 val type = intent.getStringExtra(ReminderScheduler.EXTRA_TYPE) ?: return@launch
 

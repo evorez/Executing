@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.notifications
 
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
@@ -84,6 +85,11 @@ class AlarmRingingService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+        // A ringing alarm that outlived a sign-out must stop instead of touching locked data.
+        if (!SessionWorkspaceBinder.isBound(applicationContext)) {
+            stopRingingAndFinish(reschedule = false)
+            return START_NOT_STICKY
+        }
             ACTION_STOP_ALARM -> {
                 stopRingingAndFinish(reschedule = true)
                 return START_NOT_STICKY

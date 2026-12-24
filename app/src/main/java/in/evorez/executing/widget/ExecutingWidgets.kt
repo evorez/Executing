@@ -1,5 +1,6 @@
 package `in`.evorez.executing.widget
 
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -243,6 +244,22 @@ object WidgetRefresher {
 
 object WidgetRefreshScheduler {
     private const val MIDNIGHT_WORK_NAME = "executing_widget_midnight_refresh"
+    private const val IMMEDIATE_WORK_NAME = "executing_widget_immediate_refresh"
+
+    /**
+     * Sprint 1 (Option B): repaint every widget in the current (possibly locked) workspace state.
+     * Handed to WorkManager because the workspace transition itself restarts the process.
+     */
+    fun requestImmediateRefresh(context: Context) {
+        val request = OneTimeWorkRequestBuilder<MidnightWidgetRefreshWorker>().build()
+        runCatching {
+            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+                IMMEDIATE_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                request
+            )
+        }
+    }
 
     fun scheduleNextMidnightRefresh(context: Context, forceReplace: Boolean = false) {
         val now = LocalDateTime.now()
@@ -630,7 +647,8 @@ private suspend fun loadUniversalGlanceSnapshot(
     val todayIso = today.toString()
 
     // Pure focus widget needs zero Room queries or AES decryption
-    if (kind == UniversalWidgetKind.MOCHI_QUICK_FOCUS) {
+    if (kind == UniversalWidgetKind.MOCHI_QUICK_FOCUS || !SessionWorkspaceBinder.isBound(context)) {    // Sprint 1 (Option B): signed out => empty/locked snapshot, no database is opened at all.
+    // (Same early return as the pure-focus widget, which needs no Room access either.)
         return@coroutineScope UniversalGlanceSnapshot(
             prefs = prefs,
             today = today,
@@ -2976,10 +2994,15 @@ class QuickInboxWidget : GlanceAppWidget() {
         val isDark = LauncherWidgetVisualRenderer.resolveDarkMode(context, config, prefs)
         val palette = LauncherWidgetVisualRenderer.resolvePalette(edition, isDark, config, prefs)
         val hideDetails = prefs.hideNotificationContent || prefs.appLockEnabled
-        val items = runCatching {
-            ExecutingDatabase.getInstance(context).inboxDao().getAllItems()
-                .map(SelectiveFieldProtector()::unprotectInboxItem)
-        }.getOrDefault(emptyList())
+        val items = if (!SessionWorkspaceBinder.isBound(context)) {
+            // Signed out: empty locked state, the inbox database is never opened.
+            emptyList()
+        } else {
+            runCatching {
+                ExecutingDatabase.getInstance(context).inboxDao().getAllItems()
+                    .map(SelectiveFieldProtector()::unprotectInboxItem)
+            }.getOrDefault(emptyList())
+        }
         val count = items.size
         val latest = items.firstOrNull { it.isPinned } ?: items.firstOrNull()
 

@@ -1,5 +1,6 @@
 package `in`.evorez.executing.data.cloud
 
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -28,6 +29,11 @@ class CloudBackupWorker(
             return Result.success()
         }
         if (!cloud.driveAuthorized || (!force && !cloud.autoCloudBackupEnabled)) {
+            return Result.success()
+        }
+        // Sprint 1 (Option B): no bound workspace means signed out — abort before opening any
+        // database, so a backup can never read another account's records.
+        if (!SessionWorkspaceBinder.isBound(applicationContext)) {
             return Result.success()
         }
 

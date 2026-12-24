@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.routines
 
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -50,6 +51,10 @@ class GuidedRoutineForegroundService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         NotificationChannels.ensureCreated(this)
+        if (!SessionWorkspaceBinder.isBound(applicationContext)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         // Always satisfy Android 12+ foreground-service start contract before branching/stopping.
         val initial = buildNotification(
