@@ -9,6 +9,7 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.preferences.AppSettings
 import kotlinx.serialization.json.Json
 import org.junit.Test
 
@@ -36,8 +37,14 @@ class P13RestoreMergePlannerTest {
     private fun journal(id: Long, date: String, title: String, updated: Long = 1_000L) =
         JournalEntryEntity(id = id, dateIso = date, title = title, content = "body-$id", updatedAtMillis = updated)
 
-    private fun tracker(id: Long, key: String, unit: String = "glasses", target: Double = 8.0) =
-        PersonalTrackerEntity(id = id, key = key, unit = unit, dailyTarget = target)
+    private fun tracker(id: Long, key: String, unit: String = "glasses", target: Double? = 8.0) =
+        PersonalTrackerEntity(
+            id = id,
+            key = key,
+            name = key.replaceFirstChar { it.uppercase() },
+            unit = unit,
+            dailyTarget = target
+        )
 
     private fun body(
         habits: List<HabitEntity> = emptyList(),
@@ -133,7 +140,7 @@ class P13RestoreMergePlannerTest {
     @Test
     fun settingsAreNeverReplacedByAMerge() {
         val existing = body()
-        val incoming = BackupDataBody(settings = `in`.evorez.executing.domain.model.AppSettings(appLockEnabled = false))
+        val incoming = BackupDataBody(settings = AppSettings(appLockEnabled = false))
 
         val merged = RestoreMergePlanner.merge(existing, incoming).body
 
