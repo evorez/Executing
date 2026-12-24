@@ -7,6 +7,7 @@ import `in`.evorez.executing.data.cloud.CloudBackupChangeObserver
 import `in`.evorez.executing.data.cloud.CloudBackupScheduler
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.workspace.AccountScope
+import `in`.evorez.executing.data.workspace.TestRuntime
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import `in`.evorez.executing.data.workspace.AccountWorkspace
 import `in`.evorez.executing.data.preferences.PreferencesRepository
@@ -58,17 +59,21 @@ class ExecutingApplication : Application() {
 
         // Sprint 1 (Option B): while signed out, point the app at the empty locked workspace before
         // anything can open a database. Return launches skip this because the pointer is still bound.
-        if (!SessionWorkspaceBinder.isBound(this)) {
+        // Skipped entirely inside a JVM/Robolectric test harness: a workspace transition ends with a
+        // controlled process restart, which must never happen in the JUnit JVM (see TestRuntime).
+        if (!TestRuntime.isJvmTestRun && !SessionWorkspaceBinder.isBound(this)) {
             SessionWorkspaceBinder.lockDown(this)
             // Reboot / launch without a session: repaint widgets into their locked state.
             runCatching { WidgetRefreshScheduler.requestImmediateRefresh(this) }
         }
         // Every row written from here on is stamped with the bound workspace's account id.
-        AccountScope.refresh(this)
+        if (!TestRuntime.isJvmTestRun) AccountScope.refresh(this)
         appScope.launch {
             // Reconcile the persisted session with the bound workspace (upgrade path and any crash
             // that left the two out of sync). A mismatch binds the right file and relaunches.
-            runCatching {
+            // Only the reconcile/relaunch is test-harness sensitive; everything below keeps
+            // running exactly as before in unit tests.
+            if (!TestRuntime.isJvmTestRun) runCatching {
                 val snap = preferences.getSnapshot()
                 val sessionKey = snap.cloudAccountV1.signedInAccountKey.trim()
                 if (sessionKey.isBlank()) {

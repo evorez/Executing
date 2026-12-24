@@ -81,6 +81,11 @@ object SessionWorkspaceBinder {
      * (database, repository, view model) is rebuilt against the newly bound workspace file.
      */
     fun restartProcess(context: Context) {
+        if (TestRuntime.isJvmTestRun) {
+            // A unit test must never terminate the JVM it runs in (see TestRuntime).
+            Log.i(TAG, "restartProcess skipped: running in a JVM test harness")
+            return
+        }
         val app = context.applicationContext
         val relaunch = runCatching {
             app.packageManager.getLaunchIntentForPackage(app.packageName)?.apply {
