@@ -113,6 +113,7 @@ import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
 import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
 import `in`.evorez.executing.domain.engine.SystemExecutingClock
 import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
+import `in`.evorez.executing.domain.entitlement.EntitlementManager
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
@@ -495,23 +496,11 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val rewardRecords: StateFlow<List<RewardRecordEntity>> = repo.observeRewardRecords()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val entitlementState: StateFlow<EntitlementState> = combine(
-        rewardRecords,
-        settings,
-        currentDate,
-        _nowMillis
-    ) { records, currentSettings, _, nowMs ->
-        EntitlementResolver.resolve(
-            rewardRecords = records,
-            billingSnapshot = PlayBillingEntitlementSnapshot(),
-            featureConfig = EntitlementFeatureConfig.PRODUCTION_ENFORCED,
-            authority = ProductionEntitlementAuthority,
-            nowMillis = nowMs,
-            localEditionPass = currentSettings.parsedLocalTemporaryEditionPass()
-        )
-    }.distinctUntilChanged()
-        .flowOn(Dispatchers.Default)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EntitlementState())
+    /**
+     * Premium status is owned by [EntitlementManager]; this screen-facing flow is only a view of
+     * that single source of truth. No ViewModel resolves entitlement on its own.
+     */
+    val entitlementState: StateFlow<EntitlementState> = EntitlementManager.state
 
     val rewardsSnapshot: StateFlow<RewardsEngineSnapshot> = combine(
         rewardRecords,
@@ -612,6 +601,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     private var refreshDrainJob: Job? = null
 
     init {
+        startEntitlementResolution()
         startEditionEntitlementReconciliation()
         viewModelScope.launch {
             settings
@@ -822,6 +812,31 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     _messages.tryEmit("Badges and permanent cosmetics unlock automatically.")
                 is RewardClaimResult.Rejected ->
                     _messages.tryEmit(result.reason)
+            }
+        }
+    }
+
+    /**
+     * The only place the app resolves Premium entitlement: feeds [EntitlementManager] from
+     * rewards, settings and the clock. Everything else reads the manager's state.
+     */
+    private fun startEntitlementResolution() {
+        viewModelScope.launch {
+            combine(
+                rewardRecords,
+                settings,
+                currentDate,
+                _nowMillis
+            ) { records, currentSettings, _, nowMs ->
+                Triple(records, currentSettings.parsedLocalTemporaryEditionPass(), nowMs)
+            }.collect { (records, localPass, nowMs) ->
+                EntitlementManager.recompute(
+                    rewardRecords = records,
+                    billingSnapshot = PlayBillingEntitlementSnapshot(),
+                    authority = ProductionEntitlementAuthority,
+                    nowMillis = nowMs,
+                    localEditionPass = localPass
+                )
             }
         }
     }

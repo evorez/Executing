@@ -34,14 +34,15 @@ data class EntitlementFeatureConfig(
          *   an internal Phase-03 default and enforcing it would introduce a brand-new paywall on
          *   core task tracking, which Sprint 1 forbids ("Free essentials: tasks + calendar",
          *   "no arbitrary new paywalls"). Flagged for owner decision instead of being invented.
-         * - `enforceWidgetCustomizationLock = false`: not yet wired to the widget edit seam
-         *   (`UniversalWidgetBoard` currently gates editing through `WidgetCustomizationPolicy`),
-         *   so enabling it here would be an inert flag. Flagged for owner decision.
+         * - `enforceWidgetCustomizationLock = true`: advanced widget customization is a Premium
+         *   feature. Every widget still renders for a Free account, in its default layout, read
+         *   only — only entering edit mode / changing slots requires entitlement. The seam is
+         *   `WidgetCustomizationPolicy`, which reads the live state from `EntitlementManager`.
          */
         val PRODUCTION_ENFORCED = EntitlementFeatureConfig(
             enforceTaskLimits = false,
             enforceThemeLocks = true,
-            enforceWidgetCustomizationLock = false
+            enforceWidgetCustomizationLock = true
         )
     }
 }

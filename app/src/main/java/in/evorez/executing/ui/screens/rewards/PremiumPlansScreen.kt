@@ -5,6 +5,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import `in`.evorez.executing.domain.entitlement.EntitlementManager
+import `in`.evorez.executing.domain.entitlement.RestorePurchasesOutcome
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -100,7 +102,7 @@ fun PremiumPlansScreen(
     var previewsExpanded by rememberSaveable { mutableStateOf(false) }
     var faqExpanded by rememberSaveable { mutableStateOf(false) }
     var showComingSoonDialog by rememberSaveable { mutableStateOf(false) }
-    var showRestoreDialog by rememberSaveable { mutableStateOf(false) }
+    var restoreOutcome by remember { mutableStateOf<RestorePurchasesOutcome?>(null) }
 
     val selectedPlanId = remember(selectedPlanKey) {
         PremiumPlanId.fromKey(selectedPlanKey)
@@ -459,7 +461,7 @@ fun PremiumPlansScreen(
                     PremiumStatusCard(
                         summary = liveMembershipSummary,
                         actionLabel = "Restore Purchases",
-                        onActionClick = { showRestoreDialog = true }
+                        onActionClick = { restoreOutcome = EntitlementManager.restorePurchases() }
                     )
 
                     Row(
@@ -538,23 +540,23 @@ fun PremiumPlansScreen(
         )
     }
 
-    if (showRestoreDialog) {
+    restoreOutcome?.let { outcome ->
         AlertDialog(
-            onDismissRequest = { showRestoreDialog = false },
+            onDismissRequest = { restoreOutcome = null },
             title = {
                 Text(
-                    text = "Purchases coming soon",
+                    text = "Restore Purchases",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },
             text = {
                 Text(
-                    text = "Google Play Billing is not active in this release. Once launched, you can restore any prior subscription or Lifetime purchase here.",
+                    text = outcome.message,
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
             confirmButton = {
-                TextButton(onClick = { showRestoreDialog = false }) {
+                TextButton(onClick = { restoreOutcome = null }) {
                     Text("Close", fontWeight = FontWeight.Bold)
                 }
             }

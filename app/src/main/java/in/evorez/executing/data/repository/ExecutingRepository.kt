@@ -46,6 +46,7 @@ import `in`.evorez.executing.data.templates.TemplateHabitItem
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.EntitlementAuthority
 import `in`.evorez.executing.domain.engine.EntitlementFeatureConfig
+import `in`.evorez.executing.domain.entitlement.EntitlementManager
 import `in`.evorez.executing.domain.engine.EntitlementResolver
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.ExecutingClock
@@ -2047,7 +2048,7 @@ class ExecutingRepository(
         rankingState: DisciplineRankingState,
         consumedRewardClaims: Set<String> = emptySet(),
         billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
-        featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
+        featureConfig: EntitlementFeatureConfig = EntitlementManager.FEATURE_CONFIG,
         entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority,
         localEditionPass: `in`.evorez.executing.domain.engine.TemporaryEditionPassState? = null
     ): List<RewardRecordEntity> = rewardTransactionMutex.withLock {
@@ -2080,7 +2081,7 @@ class ExecutingRepository(
         rewardId: String,
         consumedRewardClaims: Set<String> = emptySet(),
         billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
-        featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
+        featureConfig: EntitlementFeatureConfig = EntitlementManager.FEATURE_CONFIG,
         entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority,
         verificationProvider: RewardVerificationProvider = ProductionRewardVerificationProvider,
         localEditionPass: `in`.evorez.executing.domain.engine.TemporaryEditionPassState? = null,

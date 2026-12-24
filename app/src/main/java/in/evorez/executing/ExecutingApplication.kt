@@ -13,6 +13,7 @@ import `in`.evorez.executing.data.workspace.AccountWorkspace
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.repository.LibraryCatalogRepository
+import `in`.evorez.executing.domain.entitlement.EntitlementManager
 import `in`.evorez.executing.data.security.SelectiveEncryptionMigrationCoordinator
 import `in`.evorez.executing.platform.display.LauncherIconManager
 import `in`.evorez.executing.platform.export.MarkdownExportWorker
@@ -63,6 +64,8 @@ class ExecutingApplication : Application() {
         // controlled process restart, which must never happen in the JUnit JVM (see TestRuntime).
         if (!TestRuntime.isJvmTestRun && !SessionWorkspaceBinder.isBound(this)) {
             SessionWorkspaceBinder.lockDown(this)
+            // Locked workspace = signed out = Free. Premium never survives a sign-out.
+            EntitlementManager.resetForSession()
             // Reboot / launch without a session: repaint widgets into their locked state.
             runCatching { WidgetRefreshScheduler.requestImmediateRefresh(this) }
         }
