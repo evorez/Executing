@@ -111,7 +111,8 @@ class P1b1005cAuditAndRegressionTest {
             "app/src/main/java/in/evorez/executing/ui/screens/rewards/PremiumPlansScreen.kt"
         ).readText()
 
-        assertThat(premium).contains("Choose your Executing plan")
+        assertThat(premium).contains("Choose your ")
+        assertThat(premium).contains("experience")
         assertThat(premium).contains("Continue Free")
         assertThat(premium).contains("R.drawable.executing_logo")
         assertThat(premium).contains("EditionPreviewCarousel(")

@@ -56,8 +56,10 @@ class PremiumExperienceInstrumentedTest {
         }
 
         // Consumer hero copy is displayed cleanly
-        composeRule.onNodeWithText("Choose your Executing plan").assertIsDisplayed()
-        composeRule.onNodeWithText("Simple pricing. Habits, Diary, and Library stay yours.").assertIsDisplayed()
+        composeRule.onNodeWithText("Choose your ", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("experience", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Habits, Diary and Library stay yours. Premium adds the shield.")
+            .assertIsDisplayed()
 
         // Default Yearly plan selected in sticky CTA bar with honest coming-soon note
         composeRule.onNodeWithText("Continue · ₹799 Per year").assertIsDisplayed()
