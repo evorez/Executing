@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Coffee
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.TouchApp
@@ -75,7 +76,6 @@ import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
 import `in`.evorez.executing.domain.model.FocusScheduleRule
 import `in`.evorez.executing.domain.model.FocusSessionPhase
-import `in`.evorez.executing.platform.focus.FocusAmbientAudioEngine
 import `in`.evorez.executing.platform.focus.FocusCapabilities
 import `in`.evorez.executing.platform.notifications.NotificationChannels
 import `in`.evorez.executing.ui.components.ExecutingCard
@@ -330,8 +330,6 @@ fun FocusProfileEditorSheet(
     var autoNext by remember { mutableStateOf(initial?.autoStartNextSession ?: false) }
     var blockerMode by remember { mutableStateOf(initial?.blockerMode ?: FocusBlockerMode.BALANCED) }
     var shortFormGuard by remember { mutableStateOf(initial?.shortFormGuardEnabled ?: false) }
-    var ambientSound by remember { mutableStateOf(initial?.ambientSound ?: FocusAmbientSound.NONE) }
-    var ambientVolume by remember { mutableFloatStateOf(initial?.ambientVolume ?: 0.45f) }
     var markAsDefault by remember(isDefaultProfile) { mutableStateOf(isDefaultProfile) }
     val selectedPackages = remember {
         mutableStateListOf<String>().apply { addAll(initial?.blockedPackages.orEmpty()) }
@@ -439,25 +437,6 @@ fun FocusProfileEditorSheet(
                 Switch(checked = shortFormGuard, onCheckedChange = { shortFormGuard = it })
             }
 
-            Text("Ambient Sound", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FocusAmbientSound.entries.forEach { snd ->
-                    ExecutingPillChip(
-                        label = snd.label,
-                        selected = ambientSound == snd,
-                        onClick = { ambientSound = snd }
-                    )
-                }
-            }
-            if (ambientSound != FocusAmbientSound.NONE) {
-                Text("Ambient Volume: ${(ambientVolume * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
-                Slider(
-                    value = ambientVolume,
-                    onValueChange = { ambientVolume = it.coerceIn(0f, 1f) },
-                    valueRange = 0f..1f
-                )
-            }
-
             Text(
                 text = "Blocked Apps (${selectedPackages.size}) & Intentional Opening (${intentionalPackages.size})",
                 style = MaterialTheme.typography.labelLarge,
@@ -550,8 +529,6 @@ fun FocusProfileEditorSheet(
                             intentionalOpeningPackages = intentionalPackages.distinct().filter { it in selectedPackages },
                             allowedPackages = initial?.allowedPackages.orEmpty(),
                             shortFormGuardEnabled = shortFormGuard,
-                            ambientSound = ambientSound,
-                            ambientVolume = ambientVolume,
                             isBuiltIn = initial?.isBuiltIn == true
                         )
                     )
@@ -701,100 +678,6 @@ fun FocusScheduleEditorSheet(
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
                 Text("Save Schedule")
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-fun FocusAmbientSoundSheet(
-    currentSound: FocusAmbientSound,
-    currentVolume: Float,
-    isSessionRunning: Boolean,
-    onSelectSound: (FocusAmbientSound, Float) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val colors = ExecutingTheme.colors
-    var sound by remember(currentSound) { mutableStateOf(currentSound) }
-    var volume by remember(currentVolume) { mutableFloatStateOf(currentVolume) }
-    var previewing by remember { mutableStateOf(false) }
-
-    ModalBottomSheet(
-        onDismissRequest = {
-            if (!isSessionRunning) FocusAmbientAudioEngine.stop(context)
-            onDismiss()
-        },
-        containerColor = colors.surfaceElevated
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Offline Ambient Soundscape", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
-                Icon(Icons.AutoMirrored.Outlined.VolumeUp, contentDescription = null, tint = colors.accent)
-            }
-            Text(
-                text = "100% offline procedural audio synthesis — zero downloads, zero network usage.",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.textSecondary
-            )
-
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                FocusAmbientSound.entries.forEach { item ->
-                    val label = if (item.provisionalProTag) "${item.label} · Plus" else item.label
-                    ExecutingPillChip(
-                        label = label,
-                        selected = sound == item,
-                        onClick = {
-                            sound = item
-                            onSelectSound(item, volume)
-                            if (previewing || isSessionRunning) {
-                                FocusAmbientAudioEngine.syncPlayback(context, item, volume, item != FocusAmbientSound.NONE)
-                            }
-                        }
-                    )
-                }
-            }
-
-            Text("Volume: ${(volume * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-            Slider(
-                value = volume,
-                onValueChange = {
-                    volume = it
-                    onSelectSound(sound, it)
-                    FocusAmbientAudioEngine.updateVolume(it)
-                },
-                valueRange = 0f..1f
-            )
-
-            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = {
-                        previewing = !previewing
-                        FocusAmbientAudioEngine.syncPlayback(context, sound, volume, previewing && sound != FocusAmbientSound.NONE)
-                    },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(ExecutingRadii.pill)
-                ) {
-                    Text(if (previewing) "Stop Preview" else "Preview Sound")
-                }
-                Button(
-                    onClick = {
-                        if (!isSessionRunning) FocusAmbientAudioEngine.stop(context)
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) {
-                    Text("Apply")
-                }
             }
         }
     }
@@ -997,6 +880,88 @@ fun FocusCompletionSummaryDialog(
                 TextButton(onClick = onDismiss) {
                     Text("Close", color = colors.textSecondary)
                 }
+            }
+        }
+    )
+}
+
+/**
+ * P5 — honest Premium upsell used by the Focus surfaces a Free workspace cannot use (Distraction
+ * Shield, custom profiles, Quick Settings tile).
+ *
+ * No trial language, no price, no purchase button: Play Billing is not wired in this build, so the
+ * dialog states what Pro is, what stays free, and lets the user continue on Free.
+ */
+@Composable
+fun FocusProUpsellDialog(
+    title: String,
+    message: String,
+    dismissLabel: String,
+    onDismiss: () -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surfaceElevated,
+        shape = RoundedCornerShape(ExecutingRadii.dialog),
+        title = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    color = colors.accent.copy(alpha = 0.14f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lock,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "PRO",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.accent
+                        )
+                    }
+                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
+                Text(
+                    text = "Focus timer, Deep Work profile and session history stay free.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.textTertiary
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent
+                )
+            ) {
+                Text(dismissLabel, fontWeight = FontWeight.Bold)
             }
         }
     )

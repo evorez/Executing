@@ -167,6 +167,30 @@ object FocusProtectionRuntime {
         }
     }
 
+    /**
+     * P5 entitlement check wrapper. The Distraction Shield is a Premium capability; a Free workspace
+     * must never be blocked, prompted, or interrupted. Kept outside [evaluatePackageIntervention] so
+     * the pure decision logic stays testable without an entitlement fixture.
+     */
+    fun evaluateInterventionForSession(
+        settings: AppSettings,
+        packageName: String,
+        nowMs: Long = System.currentTimeMillis(),
+        nowDateTime: LocalDateTime = LocalDateTime.now(),
+        todayUsageLog: FocusDailyUsageLog? = null
+    ): FocusInterventionDecision {
+        if (!`in`.evorez.executing.domain.entitlement.FocusPremiumPolicy.canUseDistractionShield()) {
+            return FocusInterventionDecision(kind = FocusInterventionKind.ALLOW, packageName = packageName)
+        }
+        return evaluatePackageIntervention(
+            settings = settings,
+            packageName = packageName,
+            nowMs = nowMs,
+            nowDateTime = nowDateTime,
+            todayUsageLog = todayUsageLog
+        )
+    }
+
     fun evaluatePackageIntervention(
         settings: AppSettings,
         packageName: String,
@@ -294,6 +318,7 @@ object FocusProtectionRuntime {
         nowMs: Long = System.currentTimeMillis()
     ) {
         if (decision.kind == FocusInterventionKind.ALLOW || decision.packageName.isBlank()) return
+        if (!`in`.evorez.executing.domain.entitlement.FocusPremiumPolicy.canUseDistractionShield()) return
         val reason = when (decision.kind) {
             FocusInterventionKind.SHORT_FORM_GUARD -> "short_form_guard"
             FocusInterventionKind.LIMIT_TIME_REACHED -> "daily_limit"

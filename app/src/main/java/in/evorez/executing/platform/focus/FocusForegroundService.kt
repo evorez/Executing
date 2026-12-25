@@ -133,16 +133,6 @@ class FocusForegroundService : Service() {
                     stopTickerAndSelf()
                     return@collect
                 }
-                val sound = runCatching { FocusAmbientSound.valueOf(s.activeFocusAmbientSound) }
-                    .getOrDefault(FocusAmbientSound.NONE)
-                val phase = runCatching { FocusSessionPhase.valueOf(s.activeFocusPhase) }
-                    .getOrDefault(FocusSessionPhase.WORK)
-                FocusAmbientAudioEngine.syncPlayback(
-                    context = applicationContext,
-                    sound = sound,
-                    volume = s.activeFocusAmbientVolume,
-                    shouldPlay = s.activeFocusRunning && phase == FocusSessionPhase.WORK
-                )
                 updateNotificationIfNeeded(s)
             }
         }
@@ -202,7 +192,7 @@ class FocusForegroundService : Service() {
                         val todayLog = FocusCapabilities.syncTodayUsageToPreferences(applicationContext, prefsRepo)
                         val fgPkg = FocusCapabilities.queryCurrentForegroundPackage(applicationContext)
                         if (fgPkg != null) {
-                            val decision = FocusProtectionRuntime.evaluatePackageIntervention(
+                            val decision = FocusProtectionRuntime.evaluateInterventionForSession(
                                 settings = s,
                                 packageName = fgPkg,
                                 nowMs = System.currentTimeMillis(),
@@ -373,14 +363,12 @@ class FocusForegroundService : Service() {
     private fun stopTickerAndSelf() {
         settingsJob?.cancel()
         monitorJob?.cancel()
-        FocusAmbientAudioEngine.stop(applicationContext)
         FocusTileService.requestRefresh(applicationContext)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        FocusAmbientAudioEngine.stop(applicationContext)
         serviceScope.cancel()
         super.onDestroy()
     }

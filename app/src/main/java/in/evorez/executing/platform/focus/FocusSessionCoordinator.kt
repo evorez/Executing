@@ -366,7 +366,6 @@ object FocusSessionCoordinator {
             )
         }
         ReminderScheduler.cancelFocusDeadlineAlarm(appCtx)
-        FocusAmbientAudioEngine.stop(appCtx)
         FocusForegroundService.stop(appCtx)
         FocusTileService.requestRefresh(appCtx)
         WidgetRefresher.refreshForDomains(appCtx, setOf(WidgetRefreshDomain.FOCUS))
@@ -670,8 +669,7 @@ object FocusSessionCoordinator {
                 )
             }
             ReminderScheduler.cancelFocusDeadlineAlarm(appCtx)
-            FocusAmbientAudioEngine.stop(appCtx)
-            FocusForegroundService.stop(appCtx)
+                FocusForegroundService.stop(appCtx)
             FocusProtectionRuntime.clearAllowances()
         }
 

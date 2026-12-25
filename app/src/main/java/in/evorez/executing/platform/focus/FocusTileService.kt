@@ -47,6 +47,14 @@ class FocusTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        // P5: the Quick Settings tile is a Premium surface. A Free workspace gets the in-app Focus
+        // page (with the honest upsell) instead of a tile that silently does nothing.
+        if (!`in`.evorez.executing.domain.entitlement.FocusPremiumPolicy.canUseQuickTile()) {
+            runCatching {
+                startActivityAndCollapseCompat(focusActivityIntent())
+            }
+            return
+        }
         if (!clickInFlight.compareAndSet(false, true)) return
         val action: () -> Unit = {
             scope.launch {
@@ -78,6 +86,15 @@ class FocusTileService : TileService() {
             FocusProtectionRuntime.activeProfileFor(s)
         } else {
             FocusProfilesCatalog.resolveProfile(profiles, s.focusDefaultProfileId)
+        }
+        if (!`in`.evorez.executing.domain.entitlement.FocusPremiumPolicy.canUseQuickTile()) {
+            tile.label = "EXECUTING FOCUS"
+            tile.state = Tile.STATE_UNAVAILABLE
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.subtitle = "Executing Pro · Tap to upgrade"
+            }
+            runCatching { tile.updateTile() }
+            return
         }
         tile.label = "EXECUTING FOCUS"
         val caps = FocusCapabilities.snapshot(applicationContext, s.focusShortFormGuardEnabled, s)
@@ -130,6 +147,26 @@ class FocusTileService : TileService() {
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
+    }
+
+    private fun focusActivityIntent(): Intent =
+        Intent(this, MainActivity::class.java).apply {
+            putExtra("navigate_to", "focus")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+
+    @Suppress("DEPRECATION")
+    private fun startActivityAndCollapseCompat(intent: Intent) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(PendingIntent.getActivity(
+                this,
+                907,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            ))
+        } else {
+            startActivityAndCollapse(intent)
+        }
     }
 
     companion object {

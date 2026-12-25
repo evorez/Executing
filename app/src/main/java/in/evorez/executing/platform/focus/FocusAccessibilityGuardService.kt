@@ -213,7 +213,7 @@ class FocusAccessibilityGuardService : AccessibilityService() {
                 (currentTodayLog ?: `in`.evorez.executing.domain.model.FocusDailyUsageLog(dateIso = todayIso)) to false
             }
 
-            val decision = FocusProtectionRuntime.evaluatePackageIntervention(
+            val decision = FocusProtectionRuntime.evaluateInterventionForSession(
                 settings = settings,
                 packageName = pkg,
                 nowMs = now,
@@ -299,7 +299,7 @@ class FocusAccessibilityGuardService : AccessibilityService() {
                     exitedAtMillis = now,
                     today = today
                 )
-                val decision = FocusProtectionRuntime.evaluatePackageIntervention(
+                val decision = FocusProtectionRuntime.evaluateInterventionForSession(
                     settings = settings,
                     packageName = pkg,
                     nowMs = now,

@@ -418,8 +418,16 @@ class P1b1004FocusAndBackupTest {
         assertTrue(backupUi.contains("Unencrypted Backup"))
 
         // Part 10: Removed all 5 new lint triggers
-        val audioSrc = File(root, "app/src/main/java/in/evorez/executing/platform/focus/FocusAmbientAudioEngine.kt").readText()
-        assertFalse(audioSrc.contains("VERSION_CODES.O"))
+        // P5: ambient soundscapes are permanently eliminated — the audio engine file must be gone
+        // and no Focus source may reach for a media player again.
+        val audioEngine = File(root, "app/src/main/java/in/evorez/executing/platform/focus/FocusAmbientAudioEngine.kt")
+        assertFalse("Ambient audio engine must not exist", audioEngine.exists())
+        val focusDir = File(root, "app/src/main/java/in/evorez/executing/platform/focus")
+        focusDir.listFiles()?.filter { it.extension == "kt" }?.forEach { file ->
+            val text = file.readText()
+            assertFalse("${file.name} must not use MediaPlayer", text.contains("android.media.MediaPlayer"))
+            assertFalse("${file.name} must not use AudioTrack", text.contains("android.media.AudioTrack"))
+        }
         val capsSrc = File(root, "app/src/main/java/in/evorez/executing/platform/focus/FocusCapabilities.kt").readText()
         assertFalse(capsSrc.contains("VERSION_CODES.N"))
         assertTrue(capsSrc.contains("VERSION_CODES.Q"))

@@ -52,6 +52,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -90,6 +91,9 @@ import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.FocusUsageEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
+import `in`.evorez.executing.domain.entitlement.EntitlementManager
+import `in`.evorez.executing.domain.entitlement.FocusPremiumPolicy
+import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusBlockerMode
 import `in`.evorez.executing.domain.model.FocusCompletionSummary
@@ -256,7 +260,6 @@ fun FocusScreen(
             s.copy(focusSkippedScheduleKeys = (s.focusSkippedScheduleKeys + key).toList().takeLast(200).toSet())
         }
     }
-    val effSetAmbient = focusCallbacks?.onSetAmbientSound ?: onSetAmbientSound
     val effPlannerBlocks = focusCallbacks?.plannerBlocks ?: plannerBlocks
     val effToast = focusCallbacks?.onShowToast ?: onShowToast
     val effFinishWithTask = focusCallbacks?.onFinish ?: onFinishWithTaskOption
@@ -268,12 +271,33 @@ fun FocusScreen(
 
     var activeSection by rememberSaveable { mutableStateOf(FocusSectionTab.TIMER) }
     var showOnboardingSheet by remember { mutableStateOf(false) }
-    var showSoundSheet by remember { mutableStateOf(false) }
     var showProtectionSheet by remember { mutableStateOf(false) }
     var editingProfile by remember { mutableStateOf<FocusProfile?>(null) }
     var showCreateProfile by remember { mutableStateOf(false) }
     var editingSchedule by remember { mutableStateOf<FocusScheduleRule?>(null) }
     var showCreateSchedule by remember { mutableStateOf(false) }
+    // P5 entitlement gates (EntitlementManager stays the only Free/Premium authority).
+    val entitlementState by EntitlementManager.state.collectAsState()
+    val focusPro = entitlementState.effectiveTier == AccessTier.FULL_PREMIUM
+    var proUpsellMessage by remember { mutableStateOf<String?>(null) }
+    val openProtectionSheet: () -> Unit = {
+        if (focusPro) {
+            showProtectionSheet = true
+        } else {
+            haptics.buttonPress()
+            proUpsellMessage = FocusPremiumPolicy.UPSELL_SHIELD
+        }
+    }
+    val openProfileEditor: (FocusProfile?) -> Unit = { target ->
+        if (!focusPro) {
+            // Free keeps the built-in Deep Work profile; the editor (icon, accent, blocked apps)
+            // is a Pro surface. Fall back to the upsell — never a dead tap.
+            haptics.buttonPress()
+            proUpsellMessage = FocusPremiumPolicy.UPSELL_PROFILES
+        } else {
+            if (target == null) showCreateProfile = true else editingProfile = target
+        }
+    }
     var showRecentSessions by rememberSaveable { mutableStateOf(false) }
     var completionSummary by remember { mutableStateOf<FocusCompletionSummary?>(null) }
     var discoveryTourFeature by remember { mutableStateOf<FeatureDiscoveryId?>(null) }
@@ -501,9 +525,9 @@ fun FocusScreen(
     val nextScheduledOccurrence = remember(schedules, settings.focusSkippedScheduleKeys, nowEpochMs) {
         FocusScheduleEngine.nextScheduledOccurrence(schedules, settings.focusSkippedScheduleKeys, ZonedDateTime.now())
     }
-    val ambientSound = remember(settings.activeFocusAmbientSound) {
-        runCatching { FocusAmbientSound.valueOf(settings.activeFocusAmbientSound) }.getOrDefault(FocusAmbientSound.NONE)
-    }
+    // Ambient soundscapes are permanently removed from the product; the field survives only so
+    // older serialized profiles still decode.
+    val ambientSound = FocusAmbientSound.NONE
     val blockerMode = remember(settings.activeFocusBlockerMode) {
         runCatching { FocusBlockerMode.valueOf(settings.activeFocusBlockerMode) }.getOrDefault(FocusBlockerMode.BALANCED)
     }
@@ -534,7 +558,7 @@ fun FocusScreen(
                         }) {
                             Icon(Icons.Outlined.TouchApp, contentDescription = "Add Quick Settings Tile", tint = colors.textSecondary)
                         }
-                        IconButton(onClick = { showProtectionSheet = true }) {
+                        IconButton(onClick = openProtectionSheet) {
                             Icon(Icons.Outlined.Shield, contentDescription = "Distraction Protection", tint = colors.accent)
                         }
                     }
@@ -565,7 +589,7 @@ fun FocusScreen(
                         }) {
                             Icon(Icons.Outlined.TouchApp, contentDescription = "Add Quick Settings Tile", tint = colors.textSecondary)
                         }
-                        IconButton(onClick = { showProtectionSheet = true }) {
+                        IconButton(onClick = openProtectionSheet) {
                             Icon(Icons.Outlined.Shield, contentDescription = "Distraction Protection", tint = colors.accent)
                         }
                     }
@@ -725,7 +749,7 @@ fun FocusScreen(
                                     ExecutingPillChip(
                                         label = "+ Custom",
                                         selected = false,
-                                        onClick = { showCreateProfile = true }
+                                        onClick = { openProfileEditor(null) }
                                     )
                                 }
                             }
@@ -928,42 +952,16 @@ fun FocusScreen(
                                     ExecutingHairlineDivider()
                                     Spacer(Modifier.height(10.dp))
 
-                                    // Quick Sound & Protection Bar
+                                    // Quick Protection Bar
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         Surface(
-                                            onClick = { showSoundSheet = true },
+                                            onClick = openProtectionSheet,
                                             shape = RoundedCornerShape(ExecutingRadii.pill),
                                             color = colors.surfaceMuted,
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (ambientSound == FocusAmbientSound.NONE) Icons.AutoMirrored.Outlined.VolumeOff else Icons.AutoMirrored.Outlined.VolumeUp,
-                                                    contentDescription = null,
-                                                    tint = if (ambientSound == FocusAmbientSound.NONE) colors.textSecondary else colors.accent,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = ambientSound.label,
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    color = colors.textPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                        Surface(
-                                            onClick = { showProtectionSheet = true },
-                                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                                            color = colors.surfaceMuted,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
@@ -1270,7 +1268,7 @@ fun FocusScreen(
                         item(key = "profiles_header_btn") {
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 SectionHeader(title = "FOCUS PROFILES", modifier = Modifier.weight(1f))
-                                OutlinedButton(onClick = { showCreateProfile = true }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
+                                OutlinedButton(onClick = { openProfileEditor(null) }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("New")
@@ -1306,13 +1304,13 @@ fun FocusScreen(
                                             }
                                         }
                                         Text(
-                                            "${prof.mode.name.lowercase().replaceFirstChar { it.uppercase() }} · ${prof.durationMinutes}m · ${prof.blockerMode.label} · ${prof.blockedPackages.size} blocked · ${prof.ambientSound.label}",
+                                            "${prof.mode.name.lowercase().replaceFirstChar { it.uppercase() }} · ${prof.durationMinutes}m · ${prof.blockerMode.label} · ${prof.blockedPackages.size} blocked",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.textSecondary
                                         )
                                     }
                                     Row {
-                                        IconButton(onClick = { editingProfile = prof }) {
+                                        IconButton(onClick = { openProfileEditor(prof) }) {
                                             Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                                         }
                                         if (!prof.isBuiltIn) {
@@ -1459,13 +1457,12 @@ fun FocusScreen(
         )
     }
 
-    if (showSoundSheet) {
-        FocusAmbientSoundSheet(
-            currentSound = ambientSound,
-            currentVolume = settings.activeFocusAmbientVolume,
-            isSessionRunning = settings.activeFocusRunning,
-            onSelectSound = effSetAmbient,
-            onDismiss = { showSoundSheet = false }
+    proUpsellMessage?.let { message ->
+        FocusProUpsellDialog(
+            title = FocusPremiumPolicy.UPSELL_TITLE,
+            message = message,
+            dismissLabel = FocusPremiumPolicy.UPSELL_DISMISS,
+            onDismiss = { proUpsellMessage = null }
         )
     }
 
@@ -1476,7 +1473,7 @@ fun FocusScreen(
             capabilities = capabilities,
             onUpdateSettings = onUpdateSettings,
             onSaveProfile = effSaveProfile,
-            onOpenBlockedApps = { editingProfile = activeProfile },
+            onOpenBlockedApps = { openProfileEditor(activeProfile) },
             onOpenSchedules = { activeSection = FocusSectionTab.SCHEDULES },
             onOpenPermissions = { showOnboardingSheet = true },
             onTriggerEmergencyExit = { effCancel() },
