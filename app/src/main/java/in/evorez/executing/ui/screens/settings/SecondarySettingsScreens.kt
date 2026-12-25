@@ -2,8 +2,9 @@ package `in`.evorez.executing.ui.screens.settings
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -42,6 +43,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +51,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.DisposableEffect
@@ -73,6 +76,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
@@ -399,6 +403,10 @@ fun AboutScreen(
     val density = LocalDensity.current
     val bottomClearance = LocalExecutingBottomClearance.current
 
+    // P13.1 support: the owner can read (and copy) the last crash / billing notes from the device,
+    // which is the only way to diagnose a release-only crash without logcat.
+    var diagnosticsText by remember { mutableStateOf<String?>(null) }
+
     val heroProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val linkProgress = remember { List(aboutLinks.size) { Animatable(if (reducedMotion) 1f else 0f) } }
     val ideasProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
@@ -617,7 +625,108 @@ fun AboutScreen(
                     }
                 }
             }
+
+            // P13.1: device-side diagnostics (crash log + Google Play Billing notes).
+            item(key = "about_diagnostics") {
+                ExecutingCard(
+                    elevated = false,
+                    customPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    onClick = {
+                        haptics.buttonPress()
+                        diagnosticsText = collectDiagnostics(context)
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Diagnostics",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Crash & Google Play Billing notes from this device",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            text = "View",
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent
+                        )
+                    }
+                }
+            }
         }
+
+        diagnosticsText?.let { text ->
+            AlertDialog(
+                onDismissRequest = { diagnosticsText = null },
+                title = {
+                    Text(
+                        text = "Diagnostics",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                },
+                text = {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 16,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        haptics.buttonPress()
+                        copyToClipboard(context, text)
+                    }) {
+                        Text("Copy", fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { diagnosticsText = null }) {
+                        Text("Close")
+                    }
+                }
+            )
+        }
+    }
+}
+
+/** Reads the device-side crash/billing notes. Never throws, always returns something readable. */
+private fun collectDiagnostics(context: Context): String {
+    fun read(name: String): String? = runCatching {
+        val file = java.io.File(context.filesDir, name)
+        if (!file.exists()) null else file.readText()
+    }.getOrNull()
+
+    val crash = read("last_crash.txt")
+    val billing = read("billing_diagnostics.txt")
+    return buildString {
+        appendLine("Executing ${runCatching { BuildConfig.VERSION_NAME }.getOrDefault("?")} " +
+            "(${runCatching { BuildConfig.VERSION_CODE }.getOrDefault(0)})")
+        appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        appendLine()
+        appendLine("--- last_crash.txt ---")
+        appendLine(crash?.trim()?.takeLast(4000) ?: "none")
+        appendLine()
+        appendLine("--- billing_diagnostics.txt ---")
+        appendLine(billing?.trim()?.takeLast(4000) ?: "none")
+    }
+}
+
+/** Copies [text] to the clipboard. Never throws (a missing clipboard service is not a crash). */
+private fun copyToClipboard(context: Context, text: String) {
+    runCatching {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Executing diagnostics", text))
     }
 }
 

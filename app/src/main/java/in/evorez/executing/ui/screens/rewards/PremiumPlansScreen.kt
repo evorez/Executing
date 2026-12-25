@@ -120,7 +120,7 @@ fun PremiumPlansScreen(
     // P13: the paywall never talks to Play Billing directly — it reads the single gateway that
     // ExecutingApplication injected (a Fake one in JVM/preview, so no native library is touched).
     val context = LocalContext.current
-    // P13.1: the paywall must never do `LocalContext.current as Activity` — inside Compose the
+    // P13.1: the paywall must never cast the Compose context to Activity — inside Compose the
     // context is often a ContextThemeWrapper/ContextImpl, which throws ClassCastException. The
     // canonical resolver walks the ContextWrapper chain and returns null instead.
     val hostActivity = remember(context) { runCatching { context.findHostActivity() }.getOrNull() }
