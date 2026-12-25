@@ -9,9 +9,9 @@ a chat window.
 | --- | --- |
 | Repo | `evorez/Executing` |
 | Working branch | `arena/cf5b18be-executing` (P3 head `ec2b354`) |
-| Release gate branch | `arena/bce92a81-executing` @ `ec2b3542a527b0f645844f1f4604790079aec9fd` |
-| Signed release commit | `ec2b3542a527b0f645844f1f4604790079aec9fd` (version **1.0.0.7** / versionCode **23**) |
-| Tags | `p1.3-v1.0.0.5` (1445194), `p2-v1.0.0.6` (9853738), `p3-v1.0.0.7` (ec2b354) |
+| Release gate branch | `arena/bce92a81-executing` @ `d0185c4e44f329d197210762908af5531064ec2f` |
+| Signed release commit | `d0185c4e44f329d197210762908af5531064ec2f` (version **1.0.0.8** / versionCode **24**) |
+| Tags | `p1.3-v1.0.0.5` (1445194), `p2-v1.0.0.6` (9853738), `p3-v1.0.0.7` (ec2b354), `p3.2-v1.0.0.8` (d0185c4) |
 
 To recover a fresh checkout: `git fetch --all && git checkout arena/cf5b18be-executing`.
 
@@ -37,7 +37,7 @@ To recover a fresh checkout: `git fetch --all && git checkout arena/cf5b18be-exe
 
 ## What is outstanding
 
-1. **Approve the signed build** of 1.0.0.7: GitHub Actions run `51721389151` → *Review deployments →
+1. **Approve the signed build** of 1.0.0.8: GitHub Actions run `51727255660` → *Review deployments →
    production-signing → Approve*. The unsigned handoff build runs automatically; the signed APK then goes
    to the private release in `evorez/Executing-` (never to a public release or Play). Older 1.0.0.5 run
    `51674660956` is superseded.

@@ -1,6 +1,6 @@
 # P3 (Part 1) — Global Theme, iOS Card System & Navigation Overhaul
 
-**Release:** Executing `1.0.0.7` (versionCode 23)
+**Release:** Executing `1.0.0.8` (versionCode 24) — supersedes the `1.0.0.7` build, which shipped but was invisible on existing installs (see §2b)
 **Branch:** `arena/cf5b18be-executing`
 **Scope:** Light + Sapphire Blue defaults across all six editions, one iOS card language for the whole app, navigation inset/keyboard polish, cleaner empty states — plus the parallel quality gate and a signed release dispatch.
 
@@ -49,6 +49,27 @@ Verified by `everyCardSheetAndDialogRadiusSitsInTheIosBand` and `cardPaddingAndS
 
 ---
 
+## 2b. Why `1.0.0.7` looked unchanged — and the one-time migration
+
+The Light + Sapphire look was a **factory default**. A phone that already had `AMOLED` + `CRIMSON` saved
+in preferences kept them — by design ("preserve saved preferences"), but it meant an updating user saw
+literally nothing new. Fixed properly in `1.0.0.8`:
+
+* new persisted flag `AppSettings.p3AppearanceMigrated`;
+* pure `AppSettings.withP3AppearanceDesignOnce()` — an old Dark + Red install becomes **Light + Sapphire
+  (and the four edition dark flags off) exactly once**;
+* called from `ExecutingApplication` startup, wrapped in `runCatching`;
+* idempotent: the marker means a user who switches back to AMOLED / Crimson / any accent is **never**
+  overridden again. `Reset appearance` also marks it done.
+* proven by `p3MigrationMovesAnOldDarkRedInstallToTheNewLookExactlyOnce`.
+
+### 2c. Visible surface pass (also new in `1.0.0.8`)
+* **Basic appearance cards are now flat iOS surfaces**: opaque white (dark: `#141419` / `#1C1C1E`), the
+  glossy glass gradient and the white sheen are gone, replaced by an 8% hairline edge. Special editions
+  (Vertex / Neon / Lumina / Mochi / Aura) keep their own identity untouched.
+* **Home header** is a single iOS large title (`headlineSmall` bold, −0.4sp tracking) with one muted
+  caption underneath — no slogans, no second header.
+
 ## 3. Change 3 — Navigation bar polish
 
 | Issue | Fix |
@@ -87,7 +108,7 @@ Not changed (deliberately, to avoid regressing a shipped, visually-tuned system 
 | `ui/navigation/ExecutingAppShell.kt` | IME-aware pill visibility |
 | `ui/navigation/EditionFloatingPillShell.kt` | IME-aware pill visibility |
 | `ui/navigation/LiquidGlassView.kt` | Single softer ambient pill shadow |
-| `app/build.gradle.kts` | `1.0.0.7` / versionCode `23` |
+| `app/build.gradle.kts` | `1.0.0.8` / versionCode `24` |
 | `app/src/test/.../P3ThemeFoundationTest.kt` | **new** — 6 tests |
 | `app/src/test/.../RefinementAndMigrationTest.kt` | default-appearance pins updated to Light + Sapphire |
 | `app/src/test/.../P1b1008ExperienceOverhaulTest.kt` | version pins updated |
@@ -98,10 +119,15 @@ Not changed (deliberately, to avoid regressing a shipped, visually-tuned system 
 |---|---|
 | `3d330b9` | P3: light + Sapphire Blue defaults, iOS card tokens, nav insets/IME polish |
 | `ec2b354` | P3 fix: Sapphire is now the Classic factory-default accent (+ legacy test pins) |
+| `d0185c4` | P3 part 2: one-time appearance migration + visibly iOS surface pass (1.0.0.8 / 24) |
 
 ---
 
 ## 7. Verification
+
+### Gate for 1.0.0.8
+* Run **51725404749** on `d0185c4` → **success 3/3** (`lintRelease`, `testDebugUnitTest`, `testReleaseUnitTest`), first attempt, no reruns.
+* Signed run: **51727255660**.
 
 ### Compile-verified (CI) — no device used
 * Parallel quality gate **51718364173** on `ec2b354` → **success 3/3**: `lintRelease` ✅, `testReleaseUnitTest` ✅, `testDebugUnitTest` ✅.
@@ -120,6 +146,9 @@ Run: **51721389151** — https://github.com/evorez/Executing/actions/runs/517213
 ---
 
 ## 8. Physical-device visual checklist (not yet executed)
+
+> **After installing `1.0.0.8`, the app itself should switch to Light + Sapphire Blue on first launch** —
+> no reset needed. If it does not, check Settings → About says `1.0.0.8 (24)`.
 
 **Theme defaults**
 1. Uninstall, install fresh, sign in → app opens **Light**, cards white on pearl, primary accent **blue `#007AFF`** (buttons, active tab, progress). No dark flash on launch.
