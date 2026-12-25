@@ -164,8 +164,13 @@ Liquid Glass Navigation Bar, widget rendering, ambient sounds (still absent).
 
 ## 5. Build & gate
 
-- Pre-Release Gate run: `<fill after gate>`
-- Official signed build: `<fill after dispatch>` (manual `production-signing` approval required)
+- Pre-Release Gate run: [#51825319578](https://github.com/evorez/Executing/actions/runs/51825319578) — **success 3/3**
+  (`lintRelease`, `testDebugUnitTest`, `testReleaseUnitTest`) on `61151bd`.
+- Official signed build: [#51828169296](https://github.com/evorez/Executing/actions/runs/51828169296) —
+  `release-official-signed.yml`, `source_commit=61151bd`, `SIGN_OFFICIAL_RELEASE`. The `production-signing`
+  job waits for **manual approval** (Actions → run → Review deployments).
+- Parity: `arena/bce92a81-executing` = `arena/cf5b18be-executing` = `61151bd` (fast-forward, 0 behind, no force).
+- Tag: `p13-v1.0.1.5`.
 
 **Play Console checklist (owner):**
 1. Create the 4 products with the exact IDs above; activate a base plan for each subscription.
