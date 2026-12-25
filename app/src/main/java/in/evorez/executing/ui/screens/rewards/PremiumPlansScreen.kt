@@ -1,8 +1,5 @@
 package `in`.evorez.executing.ui.screens.rewards
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -72,6 +69,7 @@ import `in`.evorez.executing.R
 import `in`.evorez.executing.data.billing.FakeBillingGateway
 import `in`.evorez.executing.domain.billing.BillingConnectionState
 import `in`.evorez.executing.domain.billing.BillingGateway
+import `in`.evorez.executing.domain.billing.BillingLaunchResult
 import `in`.evorez.executing.domain.billing.BillingProducts
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
@@ -80,6 +78,7 @@ import `in`.evorez.executing.domain.engine.PricingScheduleMode
 import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
+import `in`.evorez.executing.platform.security.findHostActivity
 import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
 import `in`.evorez.executing.ui.components.premium.EditionPreviewCarousel
 import `in`.evorez.executing.ui.components.premium.ExecutingPremiumTokens
@@ -121,13 +120,17 @@ fun PremiumPlansScreen(
     // P13: the paywall never talks to Play Billing directly — it reads the single gateway that
     // ExecutingApplication injected (a Fake one in JVM/preview, so no native library is touched).
     val context = LocalContext.current
-    val hostActivity = remember(context) { context.findHostActivity() }
+    // P13.1: the paywall must never do `LocalContext.current as Activity` — inside Compose the
+    // context is often a ContextThemeWrapper/ContextImpl, which throws ClassCastException. The
+    // canonical resolver walks the ContextWrapper chain and returns null instead.
+    val hostActivity = remember(context) { runCatching { context.findHostActivity() }.getOrNull() }
     val billingGateway: BillingGateway = remember(context) {
         (context.applicationContext as? ExecutingApplication)?.billingGateway
             ?: FakeBillingGateway(initiallyConnected = false)
     }
     val billingProducts by billingGateway.products.collectAsState()
     val billingConnection by billingGateway.connectionState.collectAsState()
+    val billingError by billingGateway.lastError.collectAsState()
     val billingConnected = billingConnection == BillingConnectionState.CONNECTED
 
     val selectedPlanId = remember(selectedPlanKey) {
@@ -298,19 +301,40 @@ fun PremiumPlansScreen(
 
                     Button(
                         onClick = {
-                            haptics.buttonPress()
-                            val productId = BillingProducts.productIdFor(selectedPlan.id)
-                            val offerToken = billingProducts[productId]?.offerToken
-                            billingGateway.startConnection()
-                            if (hostActivity == null) {
-                                purchaseMessage = "Google Play needs the app window to be open. Please try again."
-                                return@Button
-                            }
-                            val launch = billingGateway.launchBillingFlow(hostActivity, productId, offerToken)
-                            if (!launch.launched) {
-                                purchaseMessage = launch.message.ifBlank {
-                                    "Google Play did not open the purchase sheet. Please try again."
+                            // P13.1: NOTHING in this lambda may throw. A sideloaded APK without
+                            // Play Console products, a ContextWrapper instead of an Activity, a
+                            // disconnected BillingClient — all of it becomes a dialog, never a crash.
+                            purchaseMessage = runCatching {
+                                haptics.buttonPress()
+                                val plan = selectedPlan
+                                val productId = BillingProducts.productIdFor(plan.id)
+                                val offerToken = billingProducts[productId]?.offerToken
+                                runCatching { billingGateway.startConnection() }
+                                val activity = hostActivity
+                                if (activity == null) {
+                                    return@runCatching "Google Play needs the app window to be open. " +
+                                        "Please go back and open Executing Premium again."
                                 }
+                                val launch = runCatching {
+                                    billingGateway.launchBillingFlow(activity, productId, offerToken)
+                                }.getOrElse { error ->
+                                    BillingLaunchResult.failure(
+                                        PAYWALL_GUARD_CODE,
+                                        "Google Play could not open the purchase sheet. " +
+                                            "Please try again."
+                                    ).also { android.util.Log.w("Paywall", "launch failed", error) }
+                                }
+                                if (launch.launched) {
+                                    null
+                                } else {
+                                    launch.message.ifBlank {
+                                        "Google Play did not open the purchase sheet. Please try again."
+                                    }
+                                }
+                            }.getOrElse { error ->
+                                android.util.Log.w("Paywall", "purchase tap failed", error)
+                                "Google Play could not start the purchase. Your plan is unchanged — " +
+                                    "please try again."
                             }
                         },
                         modifier = Modifier
@@ -330,6 +354,19 @@ fun PremiumPlansScreen(
                             },
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    // P13.1: if Play said something (products not published, unavailable,
+                    // disconnected) the user can see it here instead of the app dying silently.
+                    val playNote = billingError
+                    if (!playNote.isNullOrBlank()) {
+                        Text(
+                            text = "Play: $playNote",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textTertiary,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
@@ -778,14 +815,7 @@ private fun PremiumSelectionSurface(
 }
 
 /**
- * P13 — Play Billing needs the real Activity for its purchase sheet; a themed/wrapped context would
- * crash the flow. Walks the ContextWrapper chain once and returns null if there is none.
+ * P13.1 — local guard code used when the paywall itself stops a purchase (no Play involvement).
+ * Play's own response codes are positive values, so this can never be confused with them.
  */
-private fun Context.findHostActivity(): Activity? {
-    var current: Context? = this
-    while (current is ContextWrapper) {
-        if (current is Activity) return current
-        current = current.baseContext
-    }
-    return if (this is Activity) this else null
-}
+private const val PAYWALL_GUARD_CODE = -1

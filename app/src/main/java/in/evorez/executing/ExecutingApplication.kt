@@ -80,14 +80,26 @@ class ExecutingApplication : Application() {
      *
      * A JVM/Robolectric test run gets [FakeBillingGateway] so `BillingClient` is **never** constructed
      * in the unit suite (it loads native code and would fail on `android.util.Log`/JNI).
+     *
+     * Never throws. `by lazy` caches the *exception* of a failed initialisation and rethrows it on
+     * every later access — that alone can crash the paywall. This accessor falls back to an honest
+     * "billing unavailable" fake and records the reason.
      */
-    val billingGateway: BillingGateway by lazy {
-        if (TestRuntime.isJvmTestRun) {
-            FakeBillingGateway(initiallyConnected = false)
-        } else {
-            RealPlayBillingGateway(this)
+    @Volatile
+    private var billingGatewayRef: BillingGateway? = null
+    val billingGateway: BillingGateway
+        get() = billingGatewayRef ?: synchronized(this) {
+            billingGatewayRef ?: runCatching {
+                if (TestRuntime.isJvmTestRun) {
+                    FakeBillingGateway(initiallyConnected = false)
+                } else {
+                    RealPlayBillingGateway(this)
+                }
+            }.getOrElse { error ->
+                android.util.Log.w("ExecutingApplication", "billing gateway init failed", error)
+                FakeBillingGateway(initiallyConnected = false)
+            }.also { billingGatewayRef = it }
         }
-    }
 
     val pendingRestoreRecovery: Deferred<Boolean>
         get() = pendingRestoreRecoveryRef ?: synchronized(this) {

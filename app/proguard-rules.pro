@@ -40,3 +40,15 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class in.evorez.executing.**$$serializer { *; }
+
+# P13 Google Play Billing under R8 full mode. The library reaches its own implementation classes by
+# name and parses ProductDetails/Purchase from server JSON, so a stripped or renamed class shows up
+# as a device-only crash on the purchase sheet (NoClassDefFoundError / NoSuchMethodError).
+-keep class com.android.billingclient.** { *; }
+-keep interface com.android.billingclient.** { *; }
+-dontwarn com.android.billingclient.**
+
+# P13 billing domain: models cross the gateway boundary and are (de)serialised into the
+# per-workspace entitlement cache.
+-keep class in.evorez.executing.domain.billing.** { *; }
+-keep class in.evorez.executing.data.billing.** { *; }

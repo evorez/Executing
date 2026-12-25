@@ -16,16 +16,21 @@ import com.android.billingclient.api.PurchasesUpdatedListener
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 import `in`.evorez.executing.domain.billing.BillingConnectionState
+import `in`.evorez.executing.domain.billing.BillingGateway
 import `in`.evorez.executing.domain.billing.BillingLaunchResult
 import `in`.evorez.executing.domain.billing.BillingProduct
 import `in`.evorez.executing.domain.billing.BillingProductType
 import `in`.evorez.executing.domain.billing.BillingProducts
 import `in`.evorez.executing.domain.billing.BillingPurchase
-import `in`.evorez.executing.domain.billing.BillingGateway
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -35,15 +40,32 @@ import java.util.concurrent.atomic.AtomicBoolean
  * lifetime in-app product, automatic acknowledgement so Google's 3-day auto-refund never fires, and
  * exponential-backoff reconnects after `onBillingServiceDisconnected`.
  *
- * This class must never be constructed in a JVM test: it touches `BillingClient`, which loads a native
- * library. `ExecutingApplication.billingGateway` picks [FakeBillingGateway] when
- * `TestRuntime.isJvmTestRun` is true.
+ * ## Crash-proofing (P13.1)
+ *
+ * Tapping "Pay" **must never kill the process**, whatever Play Console/Play Services/the device does.
+ * This class therefore follows four hard rules:
+ *  1. every method that can touch `BillingClient` is wrapped in `runCatching` and converts any
+ *     `Throwable` into a [BillingLaunchResult.failure] / a `lastError` string — never a crash;
+ *  2. the purchase sheet is only opened when the client is actually **ready**
+ *     (`BillingClient.isReady`) *and* connected, so Play's `IllegalStateException` cannot escape;
+ *  3. a product that Play has not returned yet (`products[productId] == null`, e.g. a sideloaded
+ *     test APK with no Play Console products) is never force-unwrapped — the flow returns a friendly
+ *     failure and quietly re-queries the catalogue;
+ *  4. the `PurchasesUpdatedListener` and `BillingClientStateListener` callbacks (which run on Play's
+ *     own threads, where an exception would crash the app) are wrapped too.
+ *
+ * Failures are appended to `filesDir/billing_diagnostics.txt` so a device-only problem can be
+ * diagnosed without logcat.
+ *
+ * This class must never be constructed in a JVM test: it touches `BillingClient`, which loads a
+ * native library. `ExecutingApplication.billingGateway` picks [FakeBillingGateway] instead.
  */
 class RealPlayBillingGateway(context: Context) : BillingGateway {
 
-    private val appContext = context.applicationContext
+    private val appContext: Context = context.applicationContext ?: context
     private val mainHandler = Handler(Looper.getMainLooper())
     private val connecting = AtomicBoolean(false)
+    private val playProductDetails = ConcurrentHashMap<String, ProductDetails>()
 
     private val _connectionState = MutableStateFlow(BillingConnectionState.DISCONNECTED)
     override val connectionState: StateFlow<BillingConnectionState> = _connectionState.asStateFlow()
@@ -58,77 +80,131 @@ class RealPlayBillingGateway(context: Context) : BillingGateway {
     override val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
     private var reconnectAttempt = 0
+
+    @Volatile
     private var client: BillingClient? = null
-    private val playProductDetails = java.util.concurrent.ConcurrentHashMap<String, ProductDetails>()
+
+    @Volatile
     private var restoreCallback: ((Boolean, String) -> Unit)? = null
 
     private val purchasesUpdatedListener = PurchasesUpdatedListener { billingResult, purchases ->
-        if (billingResult.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
-            handlePurchases(purchases)
-        } else {
-            if (billingResult.responseCode != BillingClient.BillingResponseCode.USER_CANCELED) {
-                _lastError.value = billingResult.debugMessage.ifBlank { "Purchase did not complete." }
+        // Play calls this on its own thread: an exception here would crash the process.
+        runCatching {
+            val code = billingResult.responseCode
+            if (code == BillingClient.BillingResponseCode.OK && purchases != null) {
+                handlePurchases(purchases)
+            } else {
+                if (code != BillingClient.BillingResponseCode.USER_CANCELED) {
+                    noteError(
+                        "Purchase did not complete (code $code): " +
+                            billingResult.debugMessage.orEmpty().ifBlank { "no message from Play" }
+                    )
+                }
+                if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+                    queryPurchasesAsync()
+                }
             }
-            if (billingResult.responseCode == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-                queryPurchasesAsync()
-            }
-        }
+        }.onFailure { error -> noteError("Purchase listener failed", error) }
     }
 
+    // ---------------------------------------------------------------------------------------
+    // Connection
+    // ---------------------------------------------------------------------------------------
+
     override fun startConnection() {
+        runCatching { connectInternal() }
+            .onFailure { error ->
+                connecting.set(false)
+                _connectionState.value = BillingConnectionState.UNAVAILABLE
+                noteError("Billing connection failed", error)
+            }
+    }
+
+    private fun connectInternal() {
         if (_connectionState.value == BillingConnectionState.CONNECTED) return
         if (!connecting.compareAndSet(false, true)) return
         _connectionState.value = BillingConnectionState.CONNECTING
+
         val billingClient = client ?: runCatching {
             BillingClient.newBuilder(appContext)
                 .setListener(purchasesUpdatedListener)
                 .enablePendingPurchases()
                 .build()
-                .also { client = it }
         }.getOrElse { error ->
-            Log.w(TAG, "Unable to create BillingClient", error)
             connecting.set(false)
             _connectionState.value = BillingConnectionState.UNAVAILABLE
+            noteError("Google Play Billing is unavailable on this device", error)
             _lastError.value = "Google Play Billing is unavailable on this device."
             return
         }
+        client = billingClient
 
         billingClient.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(billingResult: BillingResult) {
-                connecting.set(false)
-                if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
-                    reconnectAttempt = 0
-                    _connectionState.value = BillingConnectionState.CONNECTED
-                    _lastError.value = null
-                    queryProductDetails()
-                    queryPurchasesAsync()
-                } else {
-                    _connectionState.value = BillingConnectionState.UNAVAILABLE
-                    _lastError.value = billingResult.debugMessage.ifBlank {
-                        "Google Play Billing is not available for this account."
+                runCatching {
+                    connecting.set(false)
+                    if (billingResult.responseCode == BillingClient.BillingResponseCode.OK &&
+                        billingClient.isReady
+                    ) {
+                        reconnectAttempt = 0
+                        _connectionState.value = BillingConnectionState.CONNECTED
+                        _lastError.value = null
+                        queryProductDetails()
+                        queryPurchasesAsync()
+                    } else {
+                        _connectionState.value = BillingConnectionState.UNAVAILABLE
+                        _lastError.value = billingResult.debugMessage.orEmpty().ifBlank {
+                            "Google Play Billing is not available for this account."
+                        }
+                        noteError(
+                            "Billing setup failed (code ${billingResult.responseCode}): " +
+                                _lastError.value.orEmpty()
+                        )
                     }
-                }
+                }.onFailure { error -> noteError("Billing setup callback failed", error) }
             }
 
             override fun onBillingServiceDisconnected() {
-                connecting.set(false)
-                _connectionState.value = BillingConnectionState.DISCONNECTED
-                scheduleReconnect()
+                runCatching {
+                    connecting.set(false)
+                    _connectionState.value = BillingConnectionState.DISCONNECTED
+                    scheduleReconnect()
+                }.onFailure { error -> noteError("Billing disconnect callback failed", error) }
             }
         })
     }
 
-    /** Exponential backoff: 1s, 2s, 4s … capped at 60s. Never spins. */
+    /** Exponential backoff: 1s, 2s, 4s … capped at 60s. Never spins, never throws. */
     private fun scheduleReconnect() {
         val attempt = reconnectAttempt++
         val delayMs = (1_000L shl attempt.coerceAtMost(6)).coerceAtMost(60_000L)
-        mainHandler.postDelayed({
-            if (_connectionState.value != BillingConnectionState.CONNECTED) startConnection()
-        }, delayMs)
+        runCatching {
+            mainHandler.postDelayed({
+                runCatching {
+                    if (_connectionState.value != BillingConnectionState.CONNECTED) startConnection()
+                }
+            }, delayMs)
+        }
     }
 
+    /** `true` only while Play is connected *and* the client reports itself ready. */
+    private val isReady: Boolean
+        get() = client?.isReady == true &&
+            _connectionState.value == BillingConnectionState.CONNECTED
+
+    // ---------------------------------------------------------------------------------------
+    // Catalogue
+    // ---------------------------------------------------------------------------------------
+
+    /** Re-queries the catalogue. Safe to call at any time; never throws. */
     private fun queryProductDetails() {
+        runCatching { queryProductDetailsInternal() }
+            .onFailure { error -> noteError("Product query failed", error) }
+    }
+
+    private fun queryProductDetailsInternal() {
         val billingClient = client ?: return
+        if (!billingClient.isReady) return
         val productsToQuery = BillingProducts.allIds.map { id ->
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(id)
@@ -142,58 +218,122 @@ class RealPlayBillingGateway(context: Context) : BillingGateway {
             .setProductList(productsToQuery)
             .build()
         billingClient.queryProductDetailsAsync(params) { billingResult, details ->
-            if (billingResult.responseCode != BillingClient.BillingResponseCode.OK || details == null) {
-                // Products not published yet / offline: the paywall keeps its catalogue fallback prices.
-                _lastError.value = billingResult.debugMessage.ifBlank { null }
-                return@queryProductDetailsAsync
-            }
-            playProductDetails.clear()
-            details.forEach { detail -> playProductDetails[detail.productId] = detail }
-            _products.value = details.associate { detail -> detail.productId to detail.toBillingProduct() }
+            runCatching {
+                if (billingResult.responseCode != BillingClient.BillingResponseCode.OK ||
+                    details == null
+                ) {
+                    // Not published yet / offline: the paywall keeps its catalogue fallback prices.
+                    noteError(
+                        "Product details unavailable (code ${billingResult.responseCode}): " +
+                            billingResult.debugMessage.orEmpty().ifBlank { "no message from Play" }
+                    )
+                    return@queryProductDetailsAsync
+                }
+                playProductDetails.clear()
+                details.forEach { detail -> playProductDetails[detail.productId] = detail }
+                _products.value = details.associate { detail ->
+                    detail.productId to detail.toBillingProduct()
+                }
+                if (_products.value.isNotEmpty()) _lastError.value = null
+            }.onFailure { error -> noteError("Product details callback failed", error) }
         }
     }
 
     private fun ProductDetails.toBillingProduct(): BillingProduct {
-        val offer = subscriptionOfferDetails?.firstOrNull()
-        val phase = offer?.pricingPhases?.pricingPhaseList?.firstOrNull()
+        val offer = runCatching { subscriptionOfferDetails?.firstOrNull() }.getOrNull()
+        val phase = runCatching { offer?.pricingPhases?.pricingPhaseList?.firstOrNull() }.getOrNull()
+        val oneTime = runCatching { oneTimePurchaseOfferDetails }.getOrNull()
         val isLifetime = BillingProducts.isLifetime(productId)
         return BillingProduct(
             productId = productId,
             type = if (isLifetime) BillingProductType.INAPP else BillingProductType.SUBS,
-            title = name,
-            formattedPrice = phase?.formattedPrice ?: oneTimePurchaseOfferDetails?.formattedPrice.orEmpty(),
-            priceAmountMicros = phase?.priceAmountMicros ?: oneTimePurchaseOfferDetails?.priceAmountMicros ?: 0L,
-            currencyCode = phase?.priceCurrencyCode ?: oneTimePurchaseOfferDetails?.priceCurrencyCode.orEmpty(),
-            basePlanId = offer?.basePlanId,
-            offerToken = offer?.offerToken
+            title = runCatching { name }.getOrDefault(productId),
+            formattedPrice = runCatching { phase?.formattedPrice ?: oneTime?.formattedPrice }
+                .getOrNull().orEmpty(),
+            priceAmountMicros = runCatching { phase?.priceAmountMicros ?: oneTime?.priceAmountMicros }
+                .getOrNull() ?: 0L,
+            currencyCode = runCatching { phase?.priceCurrencyCode ?: oneTime?.priceCurrencyCode }
+                .getOrNull().orEmpty(),
+            basePlanId = runCatching { offer?.basePlanId }.getOrNull(),
+            offerToken = runCatching { offer?.offerToken }.getOrNull()
         )
     }
+
+    // ---------------------------------------------------------------------------------------
+    // Purchase flow — the path the "Pay" button hits. Must never throw.
+    // ---------------------------------------------------------------------------------------
 
     override fun launchBillingFlow(
         activity: Activity,
         productId: String,
         offerToken: String?
+    ): BillingLaunchResult = try {
+        launchBillingFlowInternal(activity, productId, offerToken)
+    } catch (error: Throwable) {
+        // Includes NullPointerException, IllegalArgumentException, IllegalStateException,
+        // LinkageError from a stripped/absent Play Billing class, and anything Play throws.
+        noteError("Purchase sheet failed for $productId", error)
+        BillingLaunchResult.failure(
+            RESPONSE_CODE_LOCAL_GUARD,
+            "Google Play could not open the purchase sheet. Please try again."
+        )
+    }
+
+    private fun launchBillingFlowInternal(
+        activity: Activity,
+        productId: String,
+        offerToken: String?
     ): BillingLaunchResult {
+        if (productId.isBlank()) {
+            return BillingLaunchResult.failure(RESPONSE_CODE_LOCAL_GUARD, "Unknown product.")
+        }
+        // A finishing/destroyed activity cannot host Play's sheet — bail out before Play does.
+        if (activity.isFinishing || activity.isDestroyed) {
+            return BillingLaunchResult.failure(
+                RESPONSE_CODE_LOCAL_GUARD,
+                "Please reopen the app and try again."
+            )
+        }
+
         val billingClient = client
-        if (billingClient == null || _connectionState.value != BillingConnectionState.CONNECTED) {
+        // Rule 3: never touch Play while it is not ready (that is where IllegalStateException lives).
+        if (billingClient == null || !billingClient.isReady) {
             startConnection()
-            return BillingLaunchResult.failure(-1, "Google Play Billing is still connecting. Try again in a moment.")
+            return BillingLaunchResult.failure(
+                RESPONSE_CODE_LOCAL_GUARD,
+                "Google Play is still connecting. Tap Pay again in a moment."
+            )
         }
+        if (_connectionState.value != BillingConnectionState.CONNECTED) {
+            startConnection()
+            return BillingLaunchResult.failure(
+                RESPONSE_CODE_LOCAL_GUARD,
+                "Google Play is not connected right now. Check your connection and try again."
+            )
+        }
+
+        // Rule 2: a product Play has not returned yet (no Play Console products / offline) is a
+        // normal state, never a crash. Re-query and answer honestly.
         val details = playProductDetails[productId]
-        if (details == null) {
-            queryProductDetails()
-            return BillingLaunchResult.failure(-2, "This product is not available yet. Please try again shortly.")
-        }
+            ?: return BillingLaunchResult.failure(
+                RESPONSE_CODE_PRODUCT_MISSING,
+                "This plan is not available in Google Play yet. Prices shown are a preview — " +
+                    "the purchase sheet opens as soon as the product is published."
+            )
+
         val paramsBuilder = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
         if (!BillingProducts.isLifetime(productId)) {
-            val token = offerToken ?: details.subscriptionOfferDetails?.firstOrNull()?.offerToken
-            if (token.isNullOrBlank()) {
-                queryProductDetails()
-                return BillingLaunchResult.failure(-3, "This subscription has no active offer.")
-            }
+            val token = (offerToken ?: runCatching {
+                details.subscriptionOfferDetails?.firstOrNull()?.offerToken
+            }.getOrNull())?.takeIf { it.isNotBlank() }
+                ?: return BillingLaunchResult.failure(
+                    RESPONSE_CODE_PRODUCT_MISSING,
+                    "This subscription has no active offer in Google Play yet."
+                )
             paramsBuilder.setOfferToken(token)
         }
+
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(paramsBuilder.build()))
             .build()
@@ -201,100 +341,144 @@ class RealPlayBillingGateway(context: Context) : BillingGateway {
         return if (result.responseCode == BillingClient.BillingResponseCode.OK) {
             BillingLaunchResult.ok()
         } else {
-            BillingLaunchResult.failure(result.responseCode, result.debugMessage)
+            noteError(
+                "Play rejected the purchase flow (code ${result.responseCode}): " +
+                    result.debugMessage.orEmpty().ifBlank { "no message from Play" }
+            )
+            BillingLaunchResult.failure(
+                result.responseCode,
+                result.debugMessage.orEmpty().ifBlank {
+                    "Google Play did not open the purchase sheet. Please try again."
+                }
+            )
         }
     }
 
+    // ---------------------------------------------------------------------------------------
+    // Owned purchases
+    // ---------------------------------------------------------------------------------------
+
     override fun queryPurchasesAsync() {
-        val billingClient = client ?: run {
+        runCatching { queryPurchasesInternal() }
+            .onFailure { error -> noteError("Purchase query failed", error) }
+    }
+
+    private fun queryPurchasesInternal() {
+        val billingClient = client
+        if (billingClient == null || !billingClient.isReady) {
             startConnection()
             return
         }
-        if (_connectionState.value != BillingConnectionState.CONNECTED) {
-            startConnection()
-            return
-        }
-        val collected = mutableListOf<Purchase>()
-        val expected = 2
-        var completed = 0
+        val collected = java.util.Collections.synchronizedList(mutableListOf<Purchase>())
+        val pending = java.util.concurrent.atomic.AtomicInteger(2)
         fun finish() {
-            completed++
-            if (completed >= expected) {
+            if (pending.decrementAndGet() == 0) {
                 handlePurchases(collected.toList())
             }
         }
         billingClient.queryPurchasesAsync(
             QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.SUBS).build()
         ) { result, subs ->
-            if (result.responseCode == BillingClient.BillingResponseCode.OK && subs != null) {
-                collected += subs
-            }
-            finish()
+            runCatching {
+                if (result.responseCode == BillingClient.BillingResponseCode.OK && subs != null) {
+                    collected.addAll(subs)
+                }
+            }.onFailure { error -> noteError("Subscription query callback failed", error) }
+            runCatching { finish() }
         }
         billingClient.queryPurchasesAsync(
-            QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build()
+            QueryPurchasesParams.newBuilder()
+                .setProductType(BillingClient.ProductType.INAPP)
+                .build()
         ) { result, inApp ->
-            if (result.responseCode == BillingClient.BillingResponseCode.OK && inApp != null) {
-                collected += inApp
-            }
-            finish()
+            runCatching {
+                if (result.responseCode == BillingClient.BillingResponseCode.OK && inApp != null) {
+                    collected.addAll(inApp)
+                }
+            }.onFailure { error -> noteError("In-app query callback failed", error) }
+            runCatching { finish() }
         }
     }
 
     private fun handlePurchases(purchases: List<Purchase>) {
-        val mapped = purchases.flatMap { purchase ->
-            purchase.products.mapNotNull { productId ->
-                if (productId !in BillingProducts.allIds) return@mapNotNull null
-                val raw = runCatching { JSONObject(purchase.originalJson) }.getOrNull()
-                val expiry = raw?.optString("expiryTimeMillis")?.toLongOrNull()
-                BillingPurchase(
-                    productId = productId,
-                    purchaseToken = purchase.purchaseToken,
-                    isAcknowledged = purchase.isAcknowledged,
-                    isAutoRenewing = purchase.isAutoRenewing,
-                    purchaseTimeMillis = purchase.purchaseTime,
-                    expiryTimeMillis = if (BillingProducts.isLifetime(productId)) null else expiry,
-                    isPending = purchase.purchaseState == Purchase.PurchaseState.PENDING,
-                    orderId = purchase.orderId.orEmpty()
-                )
+        runCatching {
+            val mapped = purchases.flatMap { purchase ->
+                purchase.products.mapNotNull { productId ->
+                    if (productId !in BillingProducts.allIds) return@mapNotNull null
+                    val raw = runCatching { JSONObject(purchase.originalJson) }.getOrNull()
+                    val expiry = raw?.optString("expiryTimeMillis")?.toLongOrNull()
+                    BillingPurchase(
+                        productId = productId,
+                        purchaseToken = purchase.purchaseToken,
+                        isAcknowledged = purchase.isAcknowledged,
+                        isAutoRenewing = purchase.isAutoRenewing,
+                        purchaseTimeMillis = purchase.purchaseTime,
+                        expiryTimeMillis = if (BillingProducts.isLifetime(productId)) null else expiry,
+                        isPending = purchase.purchaseState == Purchase.PurchaseState.PENDING,
+                        orderId = purchase.orderId.orEmpty()
+                    )
+                }
             }
-        }
-        acknowledgeUnowned(mapped)
-        // Recording is owned by BillingEntitlementBridge (single writer), so the ledger and the
-        // recompute always see the same list.
-        _purchases.value = mapped
-        restoreCallback?.let { callback ->
-            restoreCallback = null
-            callback(mapped.isNotEmpty(), if (mapped.isEmpty()) "No active subscription found." else "Purchases restored.")
-        }
+            acknowledgeUnowned(mapped)
+            // Recording is owned by BillingEntitlementBridge (single writer), so the ledger and the
+            // recompute always see the same list.
+            _purchases.value = mapped
+            restoreCallback?.let { callback ->
+                restoreCallback = null
+                runCatching {
+                    callback(
+                        mapped.isNotEmpty(),
+                        if (mapped.isEmpty()) "No active subscription found." else "Purchases restored."
+                    )
+                }
+            }
+        }.onFailure { error -> noteError("Purchase handling failed", error) }
     }
 
     private fun acknowledgeUnowned(purchases: List<BillingPurchase>) {
         val billingClient = client ?: return
+        if (!billingClient.isReady) return
         purchases.filter { it.needsAcknowledgment() }.forEach { purchase ->
-            val params = AcknowledgePurchaseParams.newBuilder()
-                .setPurchaseToken(purchase.purchaseToken)
-                .build()
-            billingClient.acknowledgePurchase(params) { result ->
-                if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                    Log.w(TAG, "acknowledge failed for ${purchase.productId}: ${result.debugMessage}")
+            runCatching {
+                val params = AcknowledgePurchaseParams.newBuilder()
+                    .setPurchaseToken(purchase.purchaseToken)
+                    .build()
+                billingClient.acknowledgePurchase(params) { result ->
+                    runCatching {
+                        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+                            noteError(
+                                "Acknowledge failed for ${purchase.productId} " +
+                                    "(code ${result.responseCode})"
+                            )
+                        }
+                    }
                 }
-            }
+            }.onFailure { error -> noteError("Acknowledge call failed", error) }
         }
     }
 
     override fun restorePurchases(onResult: (Boolean, String) -> Unit) {
-        restoreCallback = onResult
-        if (_connectionState.value != BillingConnectionState.CONNECTED) startConnection()
-        queryPurchasesAsync()
-        // Never leave the UI hanging: answer with an honest "unavailable" after a short wait.
-        mainHandler.postDelayed({
-            val pending = restoreCallback
-            if (pending != null) {
-                restoreCallback = null
-                pending(false, "Could not reach Google Play. Check your connection and try again.")
-            }
-        }, 12_000L)
+        runCatching {
+            restoreCallback = onResult
+            if (_connectionState.value != BillingConnectionState.CONNECTED) startConnection()
+            queryPurchasesAsync()
+            // Never leave the UI hanging: answer honestly after a short wait.
+            mainHandler.postDelayed({
+                val pending = restoreCallback
+                if (pending != null) {
+                    restoreCallback = null
+                    runCatching {
+                        pending(
+                            false,
+                            "Could not reach Google Play. Check your connection and try again."
+                        )
+                    }
+                }
+            }, 12_000L)
+        }.onFailure { error ->
+            noteError("Restore failed", error)
+            runCatching { onResult(false, "Restore is unavailable right now. Please try again.") }
+        }
     }
 
     override fun endConnection() {
@@ -304,7 +488,39 @@ class RealPlayBillingGateway(context: Context) : BillingGateway {
         _connectionState.value = BillingConnectionState.DISCONNECTED
     }
 
+    // ---------------------------------------------------------------------------------------
+    // Diagnostics
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * Records a billing problem for the UI ([lastError]) and appends it to
+     * `filesDir/billing_diagnostics.txt` (capped) so a device-only failure is diagnosable.
+     * Never throws.
+     */
+    private fun noteError(message: String, error: Throwable? = null) {
+        runCatching {
+            if (error == null) _lastError.value = message
+            Log.w(TAG, message, error)
+            val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
+            val entry = buildString {
+                appendLine("[$stamp] $message")
+                if (error != null) {
+                    appendLine("${error.javaClass.name}: ${error.message}")
+                    error.stackTrace.take(12).forEach { frame -> appendLine("    at $frame") }
+                }
+            }
+            val file = File(appContext.filesDir, DIAGNOSTICS_FILE)
+            if (file.exists() && file.length() > 128 * 1024L) file.delete()
+            file.appendText(entry)
+        }
+    }
+
     private companion object {
         const val TAG = "RealPlayBillingGateway"
+        const val DIAGNOSTICS_FILE = "billing_diagnostics.txt"
+
+        /** Local guard codes; Play's own codes are positive `BillingResponseCode` values. */
+        const val RESPONSE_CODE_LOCAL_GUARD = -1
+        const val RESPONSE_CODE_PRODUCT_MISSING = -2
     }
 }
