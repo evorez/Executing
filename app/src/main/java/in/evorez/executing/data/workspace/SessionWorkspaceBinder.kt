@@ -2,8 +2,6 @@ package `in`.evorez.executing.data.workspace
 
 import `in`.evorez.executing.ExecutingApplication
 
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
@@ -30,9 +28,6 @@ import `in`.evorez.executing.widget.WidgetRefreshScheduler
 object SessionWorkspaceBinder {
 
     private const val TAG = "SessionWorkspaceBinder"
-    private const val RESTART_DELAY_MS = 500L
-    private const val PROCESS_EXIT_DELAY_MS = 120L
-    private const val RESTART_REQUEST_CODE = 4919
 
     /**
      * Is a workspace bound to an account right now? Widgets/workers must check this first.
@@ -100,17 +95,20 @@ object SessionWorkspaceBinder {
     }
 
     /**
-     * Controlled relaunch: terminate this process and let the **system** start a fresh one.
+     * Controlled workspace relaunch — **in-process, no process death**.
      *
-     * P3 crash fix (sign-in crash): the previous implementation started the launch activity in the
-     * process that was about to die. By then [bindAccount] had already run
-     * `ExecutingDatabase.closeAllInstances()`, so the freshly created activity reached the
-     * Application's already-built repository/singletons that still pointed at the **closed**
-     * database — the first query threw ("connection pool has been closed") and the app crashed on
-     * every sign-in, while the very next cold start worked because it rebuilt every singleton.
+     * History of this code path:
+     *  1. It first started the launch activity and then killed the process; the new activity came
+     *     up in a dying process whose Room singletons already pointed at a closed database, so the
+     *     first query threw and the app "crashed" on every sign-in.
+     *  2. It then parked the relaunch in an `AlarmManager` `PendingIntent` and killed the process.
+     *     On Android 10+ that is a **background activity start** and is silently blocked, so after
+     *     sign-in the app simply vanished and never came back.
      *
-     * The relaunch is therefore parked with the system (AlarmManager + PendingIntent) and the
-     * process is killed first, so the new activity is always created in a brand-new process.
+     * The relaunch therefore no longer kills anything: the Application drops its database-bound
+     * singletons ([ExecutingApplication.rebuildWorkspaceSingletons]), the stale activities are
+     * finished, and the launcher activity is started again from the foreground — which Android
+     * allows and which rebuilds every view model against the newly bound workspace file.
      */
     @Volatile
     private var restartRequestedAtMillis: Long = 0L
@@ -133,51 +131,32 @@ object SessionWorkspaceBinder {
             Log.i(TAG, "restartProcess skipped: running in a JVM test harness")
             return
         }
-        val app = context.applicationContext
+        val app = context.applicationContext as? ExecutingApplication
+        if (app == null) {
+            Log.w(TAG, "restartProcess: application is not ExecutingApplication")
+            return
+        }
         val relaunch = runCatching {
             app.packageManager.getLaunchIntentForPackage(app.packageName)?.apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             }
         }.getOrNull()
-        if (relaunch == null) {
-            Log.w(TAG, "restartProcess: no launch intent, keeping current process")
-            return
-        }
 
-        // 1. Ask the system to start us again shortly after this process is gone. An inexact alarm
-        //    needs no special permission and survives the process death that follows.
-        val scheduled = runCatching {
-            val pendingIntent = PendingIntent.getActivity(
-                app,
-                RESTART_REQUEST_CODE,
-                relaunch,
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            val alarmManager = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-            alarmManager?.set(
-                AlarmManager.RTC,
-                System.currentTimeMillis() + RESTART_DELAY_MS,
-                pendingIntent
-            )
-            alarmManager != null
-        }.getOrDefault(false)
-        if (!scheduled) {
-            // Fallback: if the system refused the alarm, keep the old behaviour (start, then die).
-            runCatching { app.startActivity(relaunch) }
-                .onFailure { Log.w(TAG, "restartProcess: relaunch failed", it) }
-        }
-
-        // 2. Finish the visible task first, so nothing is on screen when the process dies.
         Handler(Looper.getMainLooper()).post {
-            runCatching {
-                (app as? ExecutingApplication)?.currentActivity?.finishAffinity()
-            }.onFailure { Log.w(TAG, "restartProcess: unable to finish activities", it) }
+            // 1. Tear down the UI that is still holding the previous workspace's view models.
+            runCatching { app.currentActivity?.finishAffinity() }
+                .onFailure { Log.w(TAG, "restartProcess: unable to finish activities", it) }
+            // 2. Drop the Room singletons built against the previous (now closed) file and open the
+            //    freshly bound workspace. This is what the old process-kill used to achieve.
+            runCatching { app.rebuildWorkspaceSingletons() }
+                .onFailure { Log.w(TAG, "restartProcess: workspace rebuild failed", it) }
+            // 3. Relaunch from the foreground. An activity PendingIntent fired by AlarmManager is
+            //    a *background* activity start on Android 10+ and is silently blocked, which is why
+            //    the previous implementation left the user staring at a dead app after sign-in.
+            if (relaunch != null) {
+                runCatching { app.startActivity(relaunch) }
+                    .onFailure { Log.w(TAG, "restartProcess: relaunch failed", it) }
+            }
         }
-
-        // 3. Die. The parked alarm relaunches a completely fresh process.
-        Handler(Looper.getMainLooper()).postDelayed({
-            android.os.Process.killProcess(android.os.Process.myPid())
-            Runtime.getRuntime().exit(0)
-        }, PROCESS_EXIT_DELAY_MS)
     }
 }

@@ -44,26 +44,66 @@ class ExecutingApplication : Application() {
 
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
-    val database: ExecutingDatabase by lazy { ExecutingDatabase.getInstance(this) }
+    // Workspace-backed singletons are resettable on purpose. An account switch moves the Room
+    // pointer to another file, so the previously created database/repository must be dropped or
+    // every later query would run against a closed connection pool.
+    @Volatile
+    private var databaseRef: ExecutingDatabase? = null
+
+    @Volatile
+    private var repositoryRef: ExecutingRepository? = null
+
+    @Volatile
+    private var pendingRestoreRecoveryRef: Deferred<Boolean>? = null
+
+    val database: ExecutingDatabase
+        get() = databaseRef ?: synchronized(this) {
+            databaseRef ?: ExecutingDatabase.getInstance(this).also { databaseRef = it }
+        }
+
     val preferences: PreferencesRepository by lazy { PreferencesRepository(this) }
-    val repository: ExecutingRepository by lazy { ExecutingRepository(database) }
+
+    val repository: ExecutingRepository
+        get() = repositoryRef ?: synchronized(this) {
+            repositoryRef ?: ExecutingRepository(database).also { repositoryRef = it }
+        }
+
     val libraryCatalog: LibraryCatalogRepository by lazy { LibraryCatalogRepository(this) }
 
-    val pendingRestoreRecovery: Deferred<Boolean> by lazy {
-        appScope.async {
-            val journalFile = BackupManager.defaultRestoreJournalFile(this@ExecutingApplication)
-            val deletionFile = BackupManager.pendingDeletionFileFor(journalFile)
-            if (!journalFile.exists() && !deletionFile.exists()) {
-                false
-            } else {
-                BackupManager.recoverPendingRestoreIfNeeded(
-                    db = database,
-                    prefs = preferences,
-                    journalFile = journalFile,
-                    context = this@ExecutingApplication
-                )
-            }
+    val pendingRestoreRecovery: Deferred<Boolean>
+        get() = pendingRestoreRecoveryRef ?: synchronized(this) {
+            pendingRestoreRecoveryRef ?: appScope.async {
+                val journalFile = BackupManager.defaultRestoreJournalFile(this@ExecutingApplication)
+                val deletionFile = BackupManager.pendingDeletionFileFor(journalFile)
+                if (!journalFile.exists() && !deletionFile.exists()) {
+                    false
+                } else {
+                    BackupManager.recoverPendingRestoreIfNeeded(
+                        db = database,
+                        prefs = preferences,
+                        journalFile = journalFile,
+                        context = this@ExecutingApplication
+                    )
+                }
+            }.also { pendingRestoreRecoveryRef = it }
         }
+
+    /**
+     * Drops every database-bound singleton after [SessionWorkspaceBinder] has moved the workspace
+     * pointer, so the next access builds (and opens) the *new* account's file.
+     *
+     * This is what makes an in-process workspace switch safe: without it the fresh activity would
+     * keep talking to the closed connection pool of the previous workspace — the original
+     * "crash right after Google sign-in".
+     */
+    @Synchronized
+    fun rebuildWorkspaceSingletons() {
+        repositoryRef = null
+        pendingRestoreRecoveryRef = null
+        databaseRef = null
+        runCatching { AccountScope.refresh(this) }
+        runCatching { CloudBackupChangeObserver.install(applicationContext, database, preferences) }
+            .onFailure { android.util.Log.w("ExecutingApplication", "observer reinstall failed", it) }
     }
 
     override fun onCreate() {
@@ -96,11 +136,14 @@ class ExecutingApplication : Application() {
                 if (sessionKey.isBlank()) {
                     if (SessionWorkspaceBinder.isBound(this@ExecutingApplication)) {
                         SessionWorkspaceBinder.lockDown(this@ExecutingApplication)
-                        SessionWorkspaceBinder.restartProcess(this@ExecutingApplication)
+                        // Cold start: the UI has not been built against a workspace yet, so
+                        // dropping the singletons is enough — no relaunch (a startActivity from
+                        // Application.onCreate is a blocked background activity start anyway).
+                        rebuildWorkspaceSingletons()
                     }
                 } else if (AccountWorkspace.boundAccountKey(this@ExecutingApplication) != sessionKey) {
                     if (SessionWorkspaceBinder.bindAccount(this@ExecutingApplication, sessionKey)) {
-                        SessionWorkspaceBinder.restartProcess(this@ExecutingApplication)
+                        rebuildWorkspaceSingletons()
                     }
                 }
             }

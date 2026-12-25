@@ -69,9 +69,22 @@ object CloudBackupChangeObserver {
 
     internal fun observedTableNames(): List<String> = observedTables.toList()
 
+    @Volatile
+    private var attachedDb: ExecutingDatabase? = null
+
+    @Volatile
+    private var attachedObserver: InvalidationTracker.Observer? = null
+
     fun install(context: Context, db: ExecutingDatabase, prefs: PreferencesRepository) {
-        if (!installed.compareAndSet(false, true)) return
+        if (!installed.compareAndSet(false, true)) {
+            // A workspace switch replaced the database instance; rebind the observer to it so the
+            // backup scheduler keeps seeing edits (the previous tracker belongs to a closed DB).
+            rebind(db)
+            return
+        }
         val appContext = context.applicationContext
+        appContextOverride = appContext
+        prefsOverride = prefs
         val observer = object : InvalidationTracker.Observer(observedTables) {
             override fun onInvalidated(tables: Set<String>) {
                 if (suppressed.get()) return
@@ -79,6 +92,8 @@ object CloudBackupChangeObserver {
             }
         }
         runCatching { db.invalidationTracker.addObserver(observer) }
+        attachedDb = db
+        attachedObserver = observer
 
         scope.launch {
             var lastSnapshot: AppSettings? = null
@@ -91,6 +106,31 @@ object CloudBackupChangeObserver {
             }
         }
     }
+
+    /** Moves the invalidation observer onto [db] after the workspace file changed. */
+    private fun rebind(db: ExecutingDatabase) {
+        if (attachedDb === db) return
+        val previousDb = attachedDb
+        val previousObserver = attachedObserver
+        if (previousDb != null && previousObserver != null) {
+            runCatching { previousDb.invalidationTracker.removeObserver(previousObserver) }
+        }
+        val observer = object : InvalidationTracker.Observer(observedTables) {
+            override fun onInvalidated(tables: Set<String>) {
+                if (suppressed.get()) return
+                scheduleDebounced(appContextOverride ?: return, prefsOverride ?: return)
+            }
+        }
+        attachedDb = db
+        attachedObserver = observer
+        runCatching { db.invalidationTracker.addObserver(observer) }
+    }
+
+    @Volatile
+    private var appContextOverride: Context? = null
+
+    @Volatile
+    private var prefsOverride: PreferencesRepository? = null
 
     internal fun shouldTriggerBackupForSettingsChange(prev: AppSettings, next: AppSettings): Boolean {
         val maskedPrev = maskTransientAndCloudMetadata(prev)

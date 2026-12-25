@@ -170,7 +170,6 @@ data class OnboardingHabitPreset(
     val frequencyTarget: Int = 1
 )
 
-private val ObsidianBg = Color(0xFF07070A)
 private val ObsidianSurface = Color(0xFF111218)
 private val CrimsonPrimary = Color(0xFFC81E3A)
 private val CrimsonGlow = Color(0xFFE02848)
@@ -357,14 +356,16 @@ fun OnboardingScreen(
     }
     val isStyledStep = currentPage == 4 || currentPage == 5
     val containerBrush = when {
-        isPage1 -> Brush.verticalGradient(listOf(ObsidianBg, Color(0xFF0D090D), ObsidianBg))
+        // Page 1 follows the live theme now: the airy wash comes from AiryBackdrop. The old
+        // hardcoded obsidian gradient kept the page dark in Base Light, which rendered the
+        // theme-coloured headline (near-black) on navy — invisible text in white mode.
+        isPage1 -> Brush.verticalGradient(listOf(colors.background, colors.surfaceRecessed))
         isStyledStep -> Brush.verticalGradient(listOf(page4Style.bgTop, page4Style.bgBottom))
         else -> Brush.verticalGradient(listOf(colors.background, colors.surfaceRecessed))
     }
 
     val safeInsets = rememberSafeAreaInsets()
     val effectiveDarkBar = when {
-        isPage1 -> true
         isStyledStep -> isDarkPreview
         else -> colors.isDark
     }
@@ -396,7 +397,7 @@ fun OnboardingScreen(
             OnboardingTopChrome(
                 currentPage = currentPage,
                 totalPages = OnboardingV2Catalog.TOTAL_STEPS,
-                onDarkObsidian = isPage1,
+                onDarkObsidian = false,
                 overridePrimaryInk = if (isStyledStep) page4Style.inkPrimary else null,
                 overrideMutedInk = if (isStyledStep) page4Style.inkSecondary else null,
                 overrideAccent = if (isStyledStep) page4Style.accent else null,

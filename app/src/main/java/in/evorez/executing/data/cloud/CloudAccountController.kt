@@ -1338,8 +1338,9 @@ class CloudAccountController(
                 )
             }
             // Sprint 1 (Option B): lock the workspace so nothing can read the signed-out account's
-            // database, then relaunch into a clean process that starts at the sign-in gate. The
-            // account's database file stays on disk and is not deleted.
+            // database, then relaunch into the sign-in gate (in-process: the Application drops its
+            // database-bound singletons first). The account's database file stays on disk and is
+            // not deleted.
             SessionWorkspaceBinder.lockDown(appContext)
             SessionWorkspaceBinder.restartProcess(appContext)
         }

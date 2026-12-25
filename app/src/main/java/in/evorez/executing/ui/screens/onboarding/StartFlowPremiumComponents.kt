@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -361,27 +363,128 @@ fun PhoneMockupCard(
                         color = colors.textSecondary
                     )
                 }
+
+                // Shield state chip under the island, so the frame is not a half-empty screen.
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 52.dp),
+                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                    color = colors.accentSoft
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(colors.accent)
+                        )
+                        Text(
+                            text = "Focus shield active",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = colors.accent
+                        )
+                    }
+                }
+
+                // Bottom habit rows: what the shield is protecting.
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 22.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MockupHabitRow(label = "Deep Work · 90 min", meta = "12 day streak")
+                    MockupHabitRow(label = "Morning Pages", meta = "done today")
+                }
             }
         }
 
-        // Floating illustrated badge (snoozing app tile) overlapping the frame top.
+        // Floating illustrated badge (snoozing app tile) overlapping the frame top-right.
         Surface(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 0.dp, end = 8.dp)
-                .size(86.dp),
-            shape = RoundedCornerShape(24.dp),
-            color = colors.accentSoft,
-            border = BorderStroke(ExecutingBorders.hairline, colors.accent.copy(alpha = 0.30f)),
-            shadowElevation = if (ExecutingTheme.resolved.shadowsEnabled) 10.dp else 0.dp
+                .offset(x = (-6).dp, y = (-14).dp)
+                .size(72.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = colors.surfaceElevated,
+            border = BorderStroke(ExecutingBorders.hairline, colors.accent.copy(alpha = 0.28f)),
+            shadowElevation = if (ExecutingTheme.resolved.shadowsEnabled) 12.dp else 0.dp
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Bedtime,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "z z",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
-                    color = colors.accent
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.textSecondary
                 )
             }
+        }
+    }
+}
+
+/** Small habit row used inside the phone mockup (illustrative, not live data). */
+@Composable
+private fun MockupHabitRow(label: String, meta: String) {
+    val colors = ExecutingTheme.colors
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ExecutingRadii.card),
+        color = colors.surfaceRecessed
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(colors.accentSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(11.dp)
+                    )
+                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textPrimary,
+                    maxLines = 1
+                )
+            }
+            Text(
+                text = meta,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textTertiary
+            )
         }
     }
 }
