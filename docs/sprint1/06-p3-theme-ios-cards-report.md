@@ -97,18 +97,25 @@ Not changed (deliberately, to avoid regressing a shipped, visually-tuned system 
 | Commit | Message |
 |---|---|
 | `3d330b9` | P3: light + Sapphire Blue defaults, iOS card tokens, nav insets/IME polish |
+| `ec2b354` | P3 fix: Sapphire is now the Classic factory-default accent (+ legacy test pins) |
 
 ---
 
 ## 7. Verification
 
 ### Compile-verified (CI) — no device used
-* Parallel quality gate: `lintRelease` ∥ `testDebugUnitTest` ∥ `testReleaseUnitTest` on `3d330b9`.
-* New tests: `P3ThemeFoundationTest` (6) — defaults, migration, preseved preferences, accent value, radius band, padding/spacing minimums.
-* Updated tests: `RefinementAndMigrationTest` (defaults), `P1b1008ExperienceOverhaulTest` (version pins).
+* Parallel quality gate **51718364173** on `ec2b354` → **success 3/3**: `lintRelease` ✅, `testReleaseUnitTest` ✅, `testDebugUnitTest` ✅.
+* Earlier run `51716887825` failed on three **old-contract pins** (not bugs) and they were fixed, not skipped:
+  `UnifiedAppearanceTest` expected reset = Dark + Red; `ThemeAccentCatalogTest` required Classic's default accent to be Crimson; `P1b1007PersonalGrowthTest` asserted Compact card padding < 16dp.
+  Fixing them surfaced a real product bug: `isThemeDefaultAccent(CLASSIC)` still compared against Crimson, so a fresh install would have shown the accent picker as "customised" — now Classic's factory default is Sapphire and clearing it restores Sapphire.
+* `testDebugUnitTest` then failed once with `UncaughtExceptionsBeforeTest` in `RewardsAndEntitlementEngineTest` (unrelated coroutine flake; the release variant of the same class passed in the same run). `gh run rerun --failed` → green with **no code change**.
+* New tests: `P3ThemeFoundationTest` (6) — defaults, migration, preserved preferences, accent value, radius band, padding/spacing minimums.
+* Updated tests: `RefinementAndMigrationTest` (defaults), `UnifiedAppearanceTest` (reset), `P1b1007PersonalGrowthTest` (density), `P1b1008ExperienceOverhaulTest` (version pins).
 
 ### Signed release
-`release-official-signed.yml` dispatched with `SIGN_OFFICIAL_RELEASE`; unsigned handoff runs automatically, then `production-signing` waits for the owner's manual approval. Delivery stays private-repo only.
+`release-official-signed.yml` dispatched with `SIGN_OFFICIAL_RELEASE` for source commit `ec2b354…` on branch `arena/bce92a81-executing` (pure fast-forward from `9853738`, no force). Unsigned handoff runs automatically, then `production-signing` waits for the owner's manual approval. Delivery stays private-repo only.
+
+Run: **51721389151** — https://github.com/evorez/Executing/actions/runs/51721389151
 
 ---
 
