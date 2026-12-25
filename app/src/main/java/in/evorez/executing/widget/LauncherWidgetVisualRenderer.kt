@@ -772,7 +772,7 @@ object LauncherWidgetVisualRenderer {
         val normalized = (0 until cellCount).map { idx -> fractions.getOrElse(idx) { 0f }.coerceIn(0f, 1f) }
         val encoded = normalized.joinToString(",") { (it * 100).roundToInt().toString() }
         val key = "heatmap_${palette.edition.name}_${palette.isDark}_${palette.accent.toArgb()}_" +
-            "${palette.trackBg.toArgb()}_${widthPx}_${heightPx}_${safeWeeks}_$paletteKey_$encoded"
+            "${palette.trackBg.toArgb()}_${widthPx}_${heightPx}_${safeWeeks}_${paletteKey}_$encoded"
         bitmapCache.get(key)?.let { if (!it.isRecycled) return it }
 
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
