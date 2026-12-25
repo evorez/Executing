@@ -1,6 +1,5 @@
 package `in`.evorez.executing
 
-import android.app.ActivityLifecycleCallbacks
 import android.app.Application
 import android.content.ComponentCallbacks2
 import `in`.evorez.executing.data.backup.BackupManager
@@ -149,7 +148,7 @@ class ExecutingApplication : Application() {
     }
 
     private fun installActivityTracking() {
-        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+        registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(activity: android.app.Activity) {
                 resumedActivity = java.lang.ref.WeakReference(activity)
             }
@@ -182,7 +181,9 @@ class ExecutingApplication : Application() {
                     appendLine("thread=${thread.name}")
                     appendLine("message=${throwable.message}")
                     appendLine()
-                    throwable.printStackTrace(java.io.PrintWriter(this))
+                    val stackWriter = java.io.StringWriter()
+                    throwable.printStackTrace(java.io.PrintWriter(stackWriter))
+                    append(stackWriter.toString())
                 }
                 java.io.File(filesDir, "last_crash.txt").writeText(text)
             }
