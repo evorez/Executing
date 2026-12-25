@@ -10,7 +10,7 @@ import `in`.evorez.executing.widget.LauncherHeatmapPalette
 import `in`.evorez.executing.widget.LauncherHeatmapRange
 import `in`.evorez.executing.widget.LauncherWidgetConfig
 import `in`.evorez.executing.widget.LauncherWidgetPrivacyPolicy
-import org.assertj.core.api.Assertions.assertThat
+import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import java.time.LocalDate
 
@@ -74,7 +74,7 @@ class P4WidgetHeatmapPrivacyEntitlementTest {
         dates.chunked(7).forEach { week ->
             assertThat(week.first().dayOfWeek.value).isEqualTo(1)
             assertThat(week.last().dayOfWeek.value).isEqualTo(7)
-            assertThat(week).isSorted()
+            assertThat(week).isInOrder()
         }
         // The last column is the current week and contains today at its weekday row.
         val lastColumn = dates.chunked(7).last()
