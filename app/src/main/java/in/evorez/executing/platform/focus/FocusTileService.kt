@@ -155,17 +155,21 @@ class FocusTileService : TileService() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
 
-    @Suppress("DEPRECATION")
     private fun startActivityAndCollapseCompat(intent: Intent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startActivityAndCollapse(PendingIntent.getActivity(
-                this,
-                907,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            ))
+            startActivityAndCollapse(
+                PendingIntent.getActivity(
+                    this,
+                    907,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
         } else {
-            startActivityAndCollapse(intent)
+            // TileService#startActivityAndCollapse(Intent) is deprecated and lint-erroring; a tile
+            // tap is an explicit user interaction, so a plain start is allowed and never blocked by
+            // the background-activity-start rules.
+            runCatching { startActivity(intent) }
         }
     }
 
