@@ -3,6 +3,8 @@ package `in`.evorez.executing
 import android.app.Application
 import android.content.ComponentCallbacks2
 import `in`.evorez.executing.data.backup.BackupManager
+import `in`.evorez.executing.data.billing.FakeBillingGateway
+import `in`.evorez.executing.data.billing.RealPlayBillingGateway
 import `in`.evorez.executing.data.cloud.CloudBackupChangeObserver
 import `in`.evorez.executing.data.cloud.CloudBackupScheduler
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -13,7 +15,10 @@ import `in`.evorez.executing.data.workspace.AccountWorkspace
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.repository.LibraryCatalogRepository
-import `in`.evorez.executing.domain.entitlement.EntitlementManager
+import `in`.evorez.executing.domain.billing.BillingConnectionState
+import `in`.evorez.executing.domain.billing.BillingEntitlementBridge
+import `in`.evorez.executing.domain.billing.BillingGateway
+import `in`.evorez.executing.domain.billing.BillingPurchaseLedger
 import `in`.evorez.executing.data.security.SelectiveEncryptionMigrationCoordinator
 import `in`.evorez.executing.platform.display.LauncherIconManager
 import `in`.evorez.executing.platform.export.MarkdownExportWorker
@@ -70,6 +75,20 @@ class ExecutingApplication : Application() {
 
     val libraryCatalog: LibraryCatalogRepository by lazy { LibraryCatalogRepository(this) }
 
+    /**
+     * P13 — Google Play Billing, behind [BillingGateway] (manual DI, like every other singleton here).
+     *
+     * A JVM/Robolectric test run gets [FakeBillingGateway] so `BillingClient` is **never** constructed
+     * in the unit suite (it loads native code and would fail on `android.util.Log`/JNI).
+     */
+    val billingGateway: BillingGateway by lazy {
+        if (TestRuntime.isJvmTestRun) {
+            FakeBillingGateway(initiallyConnected = false)
+        } else {
+            RealPlayBillingGateway(this)
+        }
+    }
+
     val pendingRestoreRecovery: Deferred<Boolean>
         get() = pendingRestoreRecoveryRef ?: synchronized(this) {
             pendingRestoreRecoveryRef ?: appScope.async {
@@ -101,6 +120,11 @@ class ExecutingApplication : Application() {
         repositoryRef = null
         pendingRestoreRecoveryRef = null
         databaseRef = null
+        // A workspace switch must never carry the previous account's purchase proof over.
+        runCatching {
+            BillingEntitlementBridge.onSessionReset()
+            BillingPurchaseLedger.prepareForAccount(AccountWorkspace.boundAccountKey(this))
+        }
         runCatching { AccountScope.refresh(this) }
         runCatching { CloudBackupChangeObserver.install(applicationContext, database, preferences) }
             .onFailure { android.util.Log.w("ExecutingApplication", "observer reinstall failed", it) }
@@ -118,13 +142,15 @@ class ExecutingApplication : Application() {
         // controlled process restart, which must never happen in the JUnit JVM (see TestRuntime).
         if (!TestRuntime.isJvmTestRun && !SessionWorkspaceBinder.isBound(this)) {
             SessionWorkspaceBinder.lockDown(this)
-            // Locked workspace = signed out = Free. Premium never survives a sign-out.
-            EntitlementManager.resetForSession()
+            // Locked workspace = signed out = Free. Premium never survives a sign-out, and the
+            // purchase proof is forgotten so the next account cannot inherit it.
+            BillingEntitlementBridge.onSessionReset()
             // Reboot / launch without a session: repaint widgets into their locked state.
             runCatching { WidgetRefreshScheduler.requestImmediateRefresh(this) }
         }
         // Every row written from here on is stamped with the bound workspace's account id.
         if (!TestRuntime.isJvmTestRun) AccountScope.refresh(this)
+        startBillingEntitlements()
         appScope.launch {
             // Reconcile the persisted session with the bound workspace (upgrade path and any crash
             // that left the two out of sync). A mismatch binds the right file and relaunches.
@@ -170,6 +196,42 @@ class ExecutingApplication : Application() {
                 val referencedVoice = database.voiceJournalDao().getAllAttachments().map { it.relativePath }.toSet()
                 VoiceJournalStorage.cleanupTempAndOrphans(applicationContext, referencedVoice)
             }
+        }
+    }
+
+    /**
+     * P13 — connects the injected billing gateway once and keeps `EntitlementManager` in sync.
+     *
+     * Chain: `gateway.purchases` → [BillingEntitlementBridge] → [BillingPurchaseLedger] (proof +
+     * 7-day offline grace) → `PlayBillingEntitlementAuthority` → `EntitlementManager.recompute`.
+     * Nothing here sets the tier directly.
+     */
+    private fun startBillingEntitlements() {
+        if (TestRuntime.isJvmTestRun) return
+        runCatching {
+            BillingPurchaseLedger.attach(this)
+            val boundKey = AccountWorkspace.boundAccountKey(this)
+            BillingPurchaseLedger.prepareForAccount(boundKey)
+            // Offline grace: a purchase verified earlier can keep Pro for up to 7 days without Play.
+            if (boundKey.isNotBlank()) runCatching { BillingEntitlementBridge.recomputeNow() }
+            billingGateway.startConnection()
+            appScope.launch {
+                billingGateway.purchases.collect { purchases ->
+                    runCatching {
+                        val accountKey = AccountWorkspace.boundAccountKey(this@ExecutingApplication)
+                        // The StateFlow's first emission is "nothing known yet" (empty list while the
+                        // service is still connecting). Recording that would wipe the offline grace
+                        // cache, so only a real Play answer — or an actual purchase — updates the ledger.
+                        val isRealAnswer = billingGateway.connectionState.value ==
+                            BillingConnectionState.CONNECTED
+                        if (isRealAnswer || purchases.isNotEmpty()) {
+                            BillingEntitlementBridge.onPurchases(accountKey, purchases)
+                        }
+                    }
+                }
+            }
+        }.onFailure {
+            android.util.Log.w("ExecutingApplication", "billing start failed", it)
         }
     }
 

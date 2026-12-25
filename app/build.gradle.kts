@@ -14,8 +14,8 @@ android {
         applicationId = "in.evorez.executing"
         minSdk = 26
         targetSdk = 35
-        versionCode = 30
-        versionName = "1.0.1.4"
+        versionCode = 31
+        versionName = "1.0.1.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorCredentialsSupport()
@@ -189,6 +189,8 @@ dependencies {
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.google.identity.googleid)
     implementation(libs.google.play.services.auth)
+
+    implementation(libs.billing.ktx)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)

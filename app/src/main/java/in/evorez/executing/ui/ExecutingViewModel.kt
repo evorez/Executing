@@ -93,8 +93,8 @@ import `in`.evorez.executing.domain.engine.MarkdownExportDataset
 import `in`.evorez.executing.domain.engine.MarkdownExportEngine
 import `in`.evorez.executing.domain.engine.MarkdownExportOptions
 import `in`.evorez.executing.domain.engine.OnboardingEngine
-import `in`.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
-import `in`.evorez.executing.domain.engine.ProductionEntitlementAuthority
+import `in`.evorez.executing.domain.billing.BillingEntitlementBridge
+import `in`.evorez.executing.domain.billing.PlayBillingEntitlementAuthority
 import `in`.evorez.executing.domain.engine.ProductionRewardVerificationProvider
 import `in`.evorez.executing.domain.engine.RewardClaimResult
 import `in`.evorez.executing.domain.engine.RewardsEngine
@@ -687,9 +687,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     repo.syncRewardsWithRanking(
                         rankingState = evaluation.state,
                         consumedRewardClaims = currentSettings.consumedRewardClaims,
-                        billingSnapshot = PlayBillingEntitlementSnapshot(),
+                        billingSnapshot = BillingEntitlementBridge.snapshot.value,
                         featureConfig = EntitlementFeatureConfig.PRODUCTION_ENFORCED,
-                        entitlementAuthority = ProductionEntitlementAuthority,
+                        entitlementAuthority = PlayBillingEntitlementAuthority,
                         localEditionPass = currentSettings.parsedLocalTemporaryEditionPass()
                     )
                 }
@@ -754,9 +754,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                 repo.claimTemporaryPremiumReward(
                     rewardId = rewardId,
                     consumedRewardClaims = consumed,
-                    billingSnapshot = PlayBillingEntitlementSnapshot(),
+                    billingSnapshot = BillingEntitlementBridge.snapshot.value,
                     featureConfig = EntitlementFeatureConfig.PRODUCTION_ENFORCED,
-                    entitlementAuthority = ProductionEntitlementAuthority,
+                    entitlementAuthority = PlayBillingEntitlementAuthority,
                     verificationProvider = ProductionRewardVerificationProvider,
                     localEditionPass = snap.parsedLocalTemporaryEditionPass(),
                     claimAsAlternative = claimAsAlternative,
@@ -830,10 +830,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             ) { records, currentSettings, _, nowMs ->
                 Triple(records, currentSettings.parsedLocalTemporaryEditionPass(), nowMs)
             }.collect { (records, localPass, nowMs) ->
+                // Billing snapshot + verified Play authority come from the manager defaults, so a
+                // purchase reported by PlayBillingGateway survives every recompute (rewards included).
                 EntitlementManager.recompute(
                     rewardRecords = records,
-                    billingSnapshot = PlayBillingEntitlementSnapshot(),
-                    authority = ProductionEntitlementAuthority,
                     nowMillis = nowMs,
                     localEditionPass = localPass
                 )

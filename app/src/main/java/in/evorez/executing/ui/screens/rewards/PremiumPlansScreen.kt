@@ -1,5 +1,8 @@
 package `in`.evorez.executing.ui.screens.rewards
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -9,8 +12,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import `in`.evorez.executing.domain.entitlement.EntitlementManager
-import `in`.evorez.executing.domain.entitlement.RestorePurchasesOutcome
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -47,6 +48,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -64,7 +67,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.ExecutingApplication
 import `in`.evorez.executing.R
+import `in`.evorez.executing.data.billing.FakeBillingGateway
+import `in`.evorez.executing.domain.billing.BillingConnectionState
+import `in`.evorez.executing.domain.billing.BillingGateway
+import `in`.evorez.executing.domain.billing.BillingProducts
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.domain.engine.PremiumPlanId
@@ -107,22 +115,50 @@ fun PremiumPlansScreen(
     var benefitsExpanded by rememberSaveable { mutableStateOf(false) }
     var previewsExpanded by rememberSaveable { mutableStateOf(false) }
     var faqExpanded by rememberSaveable { mutableStateOf(false) }
-    var showComingSoonDialog by rememberSaveable { mutableStateOf(false) }
-    var restoreOutcome by remember { mutableStateOf<RestorePurchasesOutcome?>(null) }
+    var purchaseMessage by remember { mutableStateOf<String?>(null) }
+    var restoreMessage by remember { mutableStateOf<String?>(null) }
+
+    // P13: the paywall never talks to Play Billing directly — it reads the single gateway that
+    // ExecutingApplication injected (a Fake one in JVM/preview, so no native library is touched).
+    val context = LocalContext.current
+    val hostActivity = remember(context) { context.findHostActivity() }
+    val billingGateway: BillingGateway = remember(context) {
+        (context.applicationContext as? ExecutingApplication)?.billingGateway
+            ?: FakeBillingGateway(initiallyConnected = false)
+    }
+    val billingProducts by billingGateway.products.collectAsState()
+    val billingConnection by billingGateway.connectionState.collectAsState()
+    val billingConnected = billingConnection == BillingConnectionState.CONNECTED
 
     val selectedPlanId = remember(selectedPlanKey) {
         PremiumPlanId.fromKey(selectedPlanKey)
     }
-    val plans = remember {
+    val catalogPlans = remember {
         PremiumPlanCatalog.plansFor(PricingScheduleMode.LAUNCH)
+    }
+    // Live localized price from Play when the product exists; catalogue price otherwise. A missing
+    // product (not published yet, offline, review device) can never blank the paywall.
+    val plans = remember(catalogPlans, billingProducts) {
+        catalogPlans.map { plan ->
+            val live = billingProducts[BillingProducts.productIdFor(plan.id)]
+                ?.formattedPrice?.trim().orEmpty()
+            when {
+                live.isBlank() -> plan.copy(
+                    heroPrice = plan.heroPrice.ifBlank { BillingProducts.fallbackPriceFor(plan.id) }
+                )
+                plan.isLifetime -> plan.copy(heroPrice = live)
+                // Play's price string already carries its cadence ("₹99/mo"), so drop the duplicate.
+                else -> plan.copy(heroPrice = live, billingUnit = "")
+            }
+        }
     }
     val selectedPlan = remember(plans, selectedPlanId) {
         plans.firstOrNull { it.id == selectedPlanId } ?: plans.first { it.id == PremiumPlanId.YEARLY }
     }
-    val liveMembershipSummary = remember(entitlementState) {
+    val liveMembershipSummary = remember(entitlementState, billingConnected) {
         PremiumPlanCatalog.resolveMembershipSummary(
             entitlementState = entitlementState,
-            billingAvailable = false
+            billingAvailable = billingConnected
         )
     }
     val minimalGold = ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.85f)
@@ -250,7 +286,11 @@ fun PremiumPlansScreen(
                             modifier = Modifier.weight(1f).padding(end = 8.dp)
                         )
                         Text(
-                            text = "Play Billing pending",
+                            text = when {
+                                billingConnected -> "Google Play"
+                                billingConnection == BillingConnectionState.CONNECTING -> "Connecting…"
+                                else -> "Offline · Play unavailable"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )
@@ -259,7 +299,19 @@ fun PremiumPlansScreen(
                     Button(
                         onClick = {
                             haptics.buttonPress()
-                            showComingSoonDialog = true
+                            val productId = BillingProducts.productIdFor(selectedPlan.id)
+                            val offerToken = billingProducts[productId]?.offerToken
+                            billingGateway.startConnection()
+                            if (hostActivity == null) {
+                                purchaseMessage = "Google Play needs the app window to be open. Please try again."
+                                return@Button
+                            }
+                            val launch = billingGateway.launchBillingFlow(hostActivity, productId, offerToken)
+                            if (!launch.launched) {
+                                purchaseMessage = launch.message.ifBlank {
+                                    "Google Play did not open the purchase sheet. Please try again."
+                                }
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -487,7 +539,15 @@ fun PremiumPlansScreen(
                     PremiumStatusCard(
                         summary = liveMembershipSummary,
                         actionLabel = "Restore Purchases",
-                        onActionClick = { restoreOutcome = EntitlementManager.restorePurchases() }
+                        onActionClick = {
+                            haptics.buttonPress()
+                            restoreMessage = "Checking Google Play for your purchases…"
+                            billingGateway.restorePurchases { restored, message ->
+                                restoreMessage = message.ifBlank {
+                                    if (restored) "Purchases restored." else "No active subscription found."
+                                }
+                            }
+                        }
                     )
 
                     Row(
@@ -518,7 +578,7 @@ fun PremiumPlansScreen(
                             modifier = Modifier.size(15.dp).padding(top = 2.dp)
                         )
                         Text(
-                            text = "Private & local-first. Purchases are not enabled in this build; when Google Play Billing goes live, subscriptions are managed in Google Play.",
+                            text = "Private & local-first. Subscriptions and the lifetime unlock are billed and managed by Google Play; cancel anytime in Play Store → Payments & subscriptions.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textTertiary
                         )
@@ -538,32 +598,29 @@ fun PremiumPlansScreen(
         }
     }
 
-    if (showComingSoonDialog) {
+    purchaseMessage?.let { message ->
         AlertDialog(
-            onDismissRequest = { showComingSoonDialog = false },
+            onDismissRequest = { purchaseMessage = null },
             title = {
                 Text(
-                    text = "Purchases coming soon",
+                    text = "Google Play",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },
             text = {
-                Text(
-                    text = "${selectedPlan.title} (${selectedPlan.heroPrice} · ${selectedPlan.billingUnit}) is not yet open for purchase in this release. No charge has been made.",
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Text(text = message, style = MaterialTheme.typography.bodyMedium)
             },
             confirmButton = {
-                TextButton(onClick = { showComingSoonDialog = false }) {
+                TextButton(onClick = { purchaseMessage = null }) {
                     Text("OK", fontWeight = FontWeight.Bold)
                 }
             }
         )
     }
 
-    restoreOutcome?.let { outcome ->
+    restoreMessage?.let { message ->
         AlertDialog(
-            onDismissRequest = { restoreOutcome = null },
+            onDismissRequest = { restoreMessage = null },
             title = {
                 Text(
                     text = "Restore Purchases",
@@ -571,13 +628,10 @@ fun PremiumPlansScreen(
                 )
             },
             text = {
-                Text(
-                    text = outcome.message,
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Text(text = message, style = MaterialTheme.typography.bodyMedium)
             },
             confirmButton = {
-                TextButton(onClick = { restoreOutcome = null }) {
+                TextButton(onClick = { restoreMessage = null }) {
                     Text("Close", fontWeight = FontWeight.Bold)
                 }
             }
@@ -721,4 +775,17 @@ private fun PremiumSelectionSurface(
             )
         }
     }
+}
+
+/**
+ * P13 — Play Billing needs the real Activity for its purchase sheet; a themed/wrapped context would
+ * crash the flow. Walks the ContextWrapper chain once and returns null if there is none.
+ */
+private fun Context.findHostActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return if (this is Activity) this else null
 }

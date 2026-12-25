@@ -1,6 +1,8 @@
 package `in`.evorez.executing.domain.entitlement
 
 import `in`.evorez.executing.data.db.RewardRecordEntity
+import `in`.evorez.executing.domain.billing.BillingEntitlementBridge
+import `in`.evorez.executing.domain.billing.PlayBillingEntitlementAuthority
 import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.engine.EntitlementAuthority
@@ -52,6 +54,18 @@ object EntitlementManager {
         canCustomizeWidgets = false
     )
 
+    /**
+     * Last authoritative inputs seen by [recompute]. Google Play purchase changes arrive outside the
+     * database flow, so the billing bridge re-resolves from these instead of opening Room.
+     */
+    @Volatile
+    var lastKnownRewardRecords: List<RewardRecordEntity> = emptyList()
+        private set
+
+    @Volatile
+    var lastKnownLocalEditionPass: TemporaryEditionPassState? = null
+        private set
+
     private val _state = MutableStateFlow(FREE_BASELINE)
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
 
@@ -82,11 +96,13 @@ object EntitlementManager {
      */
     fun recompute(
         rewardRecords: List<RewardRecordEntity>,
-        billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
-        authority: EntitlementAuthority = ProductionEntitlementAuthority,
+        billingSnapshot: PlayBillingEntitlementSnapshot = BillingEntitlementBridge.snapshot.value,
+        authority: EntitlementAuthority = PlayBillingEntitlementAuthority,
         nowMillis: Long,
         localEditionPass: TemporaryEditionPassState? = null
     ): EntitlementState {
+        lastKnownRewardRecords = rewardRecords
+        lastKnownLocalEditionPass = localEditionPass
         val resolved = EntitlementResolver.resolve(
             rewardRecords = rewardRecords,
             billingSnapshot = billingSnapshot,
@@ -101,6 +117,8 @@ object EntitlementManager {
 
     /** Restores the Free baseline; called when the workspace is unbound or the account changes. */
     fun resetForSession() {
+        lastKnownRewardRecords = emptyList()
+        lastKnownLocalEditionPass = null
         _state.value = FREE_BASELINE
     }
 
