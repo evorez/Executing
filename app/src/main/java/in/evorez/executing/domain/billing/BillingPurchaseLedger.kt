@@ -2,6 +2,7 @@ package `in`.evorez.executing.domain.billing
 
 import android.content.Context
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.io.File
 
@@ -140,7 +141,7 @@ object BillingPurchaseLedger {
         val file = cacheFile(key) ?: return
         val text = runCatching { file.takeIf { it.exists() }?.readText() }.getOrNull() ?: return
         val decoded = runCatching {
-            json.decodeFromString<List<BillingPurchaseEvidence>>(text)
+            json.decodeFromString(ListSerializer(BillingPurchaseEvidence.serializer()), text)
         }.getOrNull() ?: return
         decoded.forEach { evidence[it.purchaseToken] = it }
     }
@@ -149,7 +150,11 @@ object BillingPurchaseLedger {
         val file = cacheFile(accountKey) ?: return
         runCatching {
             file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(evidence.values.toList()))
+            // Explicit serializer: no reified inference, so the overload can never be ambiguous.
+            val encoded = evidence.values.toList()
+            file.writeText(
+                json.encodeToString(ListSerializer(BillingPurchaseEvidence.serializer()), encoded)
+            )
         }
     }
 
