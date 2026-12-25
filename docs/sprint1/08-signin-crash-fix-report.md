@@ -91,3 +91,53 @@ because sign-in always binds a workspace change.
    exact stack.
 6. Widgets: after sign-in, widget shows the new account's data within a few seconds; after sign-out it goes
    to the locked state.
+
+---
+
+## Follow-up — 1.0.1.2 / versionCode 28: why the crash survived the 1.0.1.0 fix
+
+Device report: *"Google sign-in completes, then the app crashes / disappears, and the start-flow
+screens are unreadable in white mode."*
+
+The 1.0.1.0 fix stopped the closed-pool crash but replaced it with a different failure: it parked
+the relaunch in an `AlarmManager` **activity** `PendingIntent` and then killed the process. On
+Android 10+ an activity PendingIntent fired by an alarm is a **background activity start** and is
+silently blocked, so the process died and nothing ever brought the app back — from the user's side
+indistinguishable from a crash.
+
+### New approach: in-process workspace switch (no process death)
+
+| Layer | Change |
+|---|---|
+| `ExecutingApplication` | `database`, `repository`, `pendingRestoreRecovery` are resettable `@Volatile` refs (were `by lazy`). New `rebuildWorkspaceSingletons()` drops the closed-pool handles, refreshes `AccountScope`, and rebinds `CloudBackupChangeObserver` to the new DB. |
+| `CloudBackupChangeObserver` | `install()` was CAS-once, so after a switch it stayed attached to the *closed* DB's invalidation tracker. It now keeps the attached DB/observer and rebinds on the next `install()`. |
+| `SessionWorkspaceBinder.restartProcess()` | No longer kills or alarms. It finishes the stale activity, rebuilds the workspace singletons, then starts the launcher activity again **from the foreground** (allowed), so every view model is rebuilt against the newly bound file. |
+| `ExecutingApplication.onCreate` reconcile | Binds + rebuilds only; no relaunch from `Application.onCreate` (also a blocked background start). |
+
+### White-mode start flow fixes
+
+Onboarding page 1 forced `Brush.verticalGradient(ObsidianBg …)` plus `Color.White` chrome no matter
+the appearance setting, so the theme-coloured headline and value pills rendered **black on navy**
+(exactly the screenshot the owner sent). Page 1 now uses the live background gradient and theme
+chrome, and the spotlight mockup's floating badge is a clean 72dp tile (moon + "z z") with a
+focus-shield status chip and two habit rows inside the frame instead of empty space.
+
+### Verification
+
+Gate run `51774485599` (lintRelease, testDebugUnitTest, testReleaseUnitTest) — **success 3/3**
+after two re-runs whose only failures were runner dependency-resolution timeouts, not code.
+
+### Still needs a device
+
+The in-process switch is a behavioural change that cannot be exercised in this sandbox. Device
+checklist:
+
+1. Fresh install → Google sign-in → the app must come **straight back** into the workspace (no
+   black screen, no "app stopped").
+2. Sign out → the app must return to the sign-in gate and no previous-account data may appear.
+3. Sign in with a second Google account → isolated (empty) workspace, first account's data intact
+   when switching back.
+4. Base Light: page 1 headline, laurels, pill and "Restore from backup" must be legible on the
+   pearl background; step bar must use the accent, not crimson.
+5. If anything still crashes, the exception is written to `filesDir/last_crash.txt` inside the app
+   sandbox — that file names the exact stack.
