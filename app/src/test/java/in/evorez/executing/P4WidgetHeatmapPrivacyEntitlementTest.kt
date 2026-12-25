@@ -2,6 +2,7 @@ package `in`.evorez.executing
 
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.EntitlementState
+import `in`.evorez.executing.domain.entitlement.EntitlementManager
 import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy
@@ -22,8 +23,16 @@ import java.time.LocalDate
  */
 class P4WidgetHeatmapPrivacyEntitlementTest {
 
-    private val freeState = EntitlementState(effectiveTier = AccessTier.FREE)
-    private val proState = EntitlementState(effectiveTier = AccessTier.FULL_PREMIUM)
+    // The resolver derives canCustomizeWidgets from EntitlementFeatureConfig.PRODUCTION_ENFORCED
+    // (enforceWidgetCustomizationLock = true), so a Free workspace gets exactly this state.
+    private val freeState = EntitlementState(
+        effectiveTier = AccessTier.FREE,
+        canCustomizeWidgets = false
+    )
+    private val proState = EntitlementState(
+        effectiveTier = AccessTier.FULL_PREMIUM,
+        canCustomizeWidgets = true
+    )
 
     // ---------------------------------------------------------------- privacy
 
@@ -135,6 +144,8 @@ class P4WidgetHeatmapPrivacyEntitlementTest {
 
     @Test
     fun `free tier keeps widgets but loses customization`() {
+        // Production enforcement is ON: the widget customization lock is part of the real config.
+        assertThat(EntitlementManager.FEATURE_CONFIG.enforceWidgetCustomizationLock).isTrue()
         val settings = AppSettings(widgetCustomizationEnabled = true)
 
         // Free: read-only widgets still render, edit mode is unavailable, nothing throws.
