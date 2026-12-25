@@ -1,6 +1,10 @@
 package `in`.evorez.executing.ui.screens.rewards
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -65,6 +69,7 @@ import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.domain.engine.PremiumPlanId
 import `in`.evorez.executing.domain.engine.PricingScheduleMode
+import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
@@ -76,6 +81,7 @@ import `in`.evorez.executing.ui.components.premium.PremiumFaqSection
 import `in`.evorez.executing.ui.components.premium.PremiumPlanCard
 import `in`.evorez.executing.ui.components.premium.PremiumStatusCard
 import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
+import `in`.evorez.executing.ui.theme.LocalMotionPolicy
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -321,19 +327,39 @@ fun PremiumPlansScreen(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.semantics(mergeDescendants = true) { heading() }
+                        ) {
+                            Text(
+                                text = "Choose your ",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "experience",
+                                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                color = colors.accent
+                            )
+                        }
                         Text(
-                            text = "Choose your Executing plan",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
-                            color = colors.textPrimary,
-                            modifier = Modifier.semantics { heading() }
-                        )
-                        Text(
-                            text = "Simple pricing. Habits, Diary, and Library stay yours.",
+                            text = "Habits, Diary and Library stay yours. Premium adds the shield.",
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
                     }
                 }
+            }
+
+            // 1b. Honest free baseline: what the app already does with no purchase
+            item(key = "section_free_baseline") {
+                PremiumSelectionSurface(
+                    selected = entitlementState.effectiveTier == AccessTier.FREE,
+                    accent = colors.accent,
+                    label = "FREE BASELINE",
+                    title = "Core tracking & encrypted backup",
+                    detail = "Unlimited habits, reminders, Diary and local Drive backup. Included — no purchase needed.",
+                    trailing = "Included"
+                )
             }
 
             // 2. Immediately visible pricing plans (₹99, ₹249, ₹799, ₹1,499)
@@ -619,6 +645,80 @@ private fun CollapsiblePremiumPanel(
                     content()
                 }
             }
+        }
+    }
+}
+
+/**
+ * Premium selection card: 20dp radius, half-pixel hairline when idle, 2dp accent border + tint when
+ * selected, uppercase eyebrow, bold title and a muted trailing label.
+ */
+@Composable
+private fun PremiumSelectionSurface(
+    selected: Boolean,
+    accent: Color,
+    label: String,
+    title: String,
+    detail: String,
+    trailing: String
+) {
+    val colors = ExecutingTheme.colors
+    val policy = LocalMotionPolicy.current
+    val animDuration = if (policy.isOff) 0 else (180 * policy.durationScale).toInt().coerceAtLeast(60)
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) accent else colors.borderSubtle,
+        animationSpec = if (policy.isOff) snap() else tween(animDuration),
+        label = "selectionSurfaceBorder"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else ExecutingBorders.hairline,
+        animationSpec = if (policy.isOff) snap() else tween(animDuration),
+        label = "selectionSurfaceBorderWidth"
+    )
+    val container by animateColorAsState(
+        targetValue = if (selected) colors.accentSoft.copy(alpha = if (colors.isDark) 0.26f else 0.45f) else colors.surface,
+        animationSpec = if (policy.isOff) snap() else tween(animDuration),
+        label = "selectionSurfaceContainer"
+    )
+
+    Surface(
+        shape = RoundedCornerShape(ExecutingRadii.cardLarge),
+        color = container,
+        border = BorderStroke(borderWidth, borderColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = accent
+                )
+                Text(
+                    text = trailing,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textTertiary
+                )
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = colors.textPrimary
+            )
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
         }
     }
 }
