@@ -34,6 +34,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -154,63 +155,87 @@ fun VisualPermissionPrimerSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .padding(horizontal = 22.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(colors.accentSoft),
-                    contentAlignment = Alignment.Center
+            // Headline block
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
-                        imageVector = spec.icon,
+                        imageVector = Icons.Outlined.Lock,
                         contentDescription = null,
                         tint = colors.accent,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = spec.title,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textPrimary
+                        modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = spec.subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
+                        text = "PRIVATE BY DESIGN",
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colors.accent
                     )
                 }
+                Text(
+                    text = spec.title,
+                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colors.textPrimary
+                )
+                Text(
+                    text = spec.subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary
+                )
             }
 
-            // Visual preview mockup of what the permission enables
+            // Connected step timeline
+            Column {
+                PrimitiveStepPin(
+                    number = 1,
+                    title = timelineStepOneTitle(spec),
+                    subtitle = timelineStepOneSubtitle(spec),
+                    colors = colors,
+                    showConnector = true
+                )
+                PrimitiveStepPin(
+                    number = 2,
+                    title = "Stays on your device",
+                    subtitle = "Nothing is uploaded, sold, or shared — no accounts, no analytics, no trackers.",
+                    colors = colors,
+                    showConnector = false
+                )
+            }
+
+            // Preview of what the permission enables
             Surface(
-                shape = RoundedCornerShape(ExecutingRadii.lg),
+                shape = RoundedCornerShape(ExecutingRadii.cardLarge),
                 color = colors.surfaceRecessed,
-                border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.35f))
+                border = BorderStroke(1.dp, colors.borderSubtle)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Lock,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(26.dp)
+                                .clip(CircleShape)
+                                .background(colors.accentSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = spec.icon,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
                         Text(
                             text = spec.previewCaption,
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
@@ -230,16 +255,17 @@ fun VisualPermissionPrimerSheet(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Prominent disclosure bullets (kept verbatim for Play compliance)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 spec.bullets.forEach { bullet ->
                     Row(
                         verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            tint = colors.success,
+                            tint = colors.accent,
                             modifier = Modifier
                                 .padding(top = 2.dp)
                                 .size(16.dp)
@@ -262,7 +288,7 @@ fun VisualPermissionPrimerSheet(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .height(56.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accent,
@@ -272,22 +298,92 @@ fun VisualPermissionPrimerSheet(
                 Text(spec.confirmLabel, fontWeight = FontWeight.Bold)
             }
 
-            OutlinedButton(
+            TextButton(
                 onClick = {
                     haptics.buttonPress()
                     onDecline()
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(bottom = 8.dp),
-                shape = RoundedCornerShape(ExecutingRadii.pill)
+                    .height(44.dp)
+                    .padding(bottom = 6.dp)
             ) {
-                Text(spec.declineLabel)
+                Text(
+                    text = spec.declineLabel,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = colors.textSecondary
+                )
             }
         }
     }
 }
+
+/** Numbered pin on the connected permission timeline. */
+@Composable
+private fun PrimitiveStepPin(
+    number: Int,
+    title: String,
+    subtitle: String,
+    colors: `in`.evorez.executing.ui.theme.ExecutingColors,
+    showConnector: Boolean
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = number.toString(),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = colors.onAccent
+                )
+            }
+            if (showConnector) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .height(44.dp)
+                        .background(colors.accent.copy(alpha = 0.28f))
+                )
+            }
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(bottom = if (showConnector) 8.dp else 0.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = colors.textPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary
+            )
+        }
+    }
+}
+
+private fun timelineStepOneTitle(spec: PrimerSpec): String = when {
+    spec.confirmLabel.startsWith("Continue to") -> "System settings grant access"
+    spec.confirmLabel.startsWith("Open") -> spec.confirmLabel
+    spec.confirmLabel.startsWith("Enable") -> spec.confirmLabel
+    else -> "You approve every permission"
+}
+
+private fun timelineStepOneSubtitle(spec: PrimerSpec): String =
+    if (spec.bullets.isNotEmpty()) spec.bullets.first()
+    else "Only the access described above is requested, and you can revoke it anytime."
 
 private data class PrimerSpec(
     val icon: ImageVector,
