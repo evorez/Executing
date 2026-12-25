@@ -126,7 +126,10 @@ Bar, widget rendering, ambient sounds (still eliminated).
   `Phase8SecurityRegressionTest`, then `P21GoogleAuthAndCloudBackupTest`, then
   `P1b1004cFocusProtectionTest`/`P1b1003aBehaviorAndInvariantsTest`; each rerun failed a different
   class while the release variant stayed green, i.e. CI flakiness, not this change.)
-- Signed build: `<fill after dispatch>` — manual `production-signing` approval required.
+- Signed build: [#51838302251](https://github.com/evorez/Executing/actions/runs/51838302251) —
+  `release-official-signed.yml`, `source_commit=f93f69c`, `SIGN_OFFICIAL_RELEASE`. The
+  `production-signing` job waits for **manual approval** (Actions → run → Review deployments).
+- Tag: `p13-1-v1.0.1.6`.
 - Parity: `arena/bce92a81-executing` = `arena/cf5b18be-executing` (fast-forward, no force).
 
 ## 6. What to check on device (next install)
