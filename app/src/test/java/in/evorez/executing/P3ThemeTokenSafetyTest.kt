@@ -90,11 +90,15 @@ class P3ThemeTokenSafetyTest {
         val visibleCta = Regex("""text = "Continue Free\"""")
         assertThat(visibleCta.findAll(source).count()).isEqualTo(1)
 
-        // Billing is not integrated: no fabricated trial / no-payment checkout promises.
+        // No fabricated trial / no-payment checkout promises.
         listOf("No payment now", "free week", "Start your FREE", "567,349").forEach { fake ->
             assertThat(source).doesNotContain(fake)
         }
-        // Restore Purchases must stay wired to the entitlement manager.
-        assertThat(source).contains("EntitlementManager.restorePurchases()")
+        // P13: Restore Purchases is wired to the real Play Billing gateway (which feeds the
+        // entitlement manager through BillingEntitlementBridge) instead of a fake local helper.
+        assertThat(source).contains("billingGateway.restorePurchases {")
+        assertThat(source).contains("launchBillingFlow(")
+        assertThat(source).contains("BillingProducts.productIdFor(")
+        assertThat(source).contains("BillingProducts.fallbackPriceFor(")
     }
 }
