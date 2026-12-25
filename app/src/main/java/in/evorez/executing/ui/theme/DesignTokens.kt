@@ -37,12 +37,20 @@ object ExecutingSpacing {
     val navClearance: Dp = 136.dp
 }
 
+/**
+ * P3 iOS card language: every card, sheet, dialog and picker surface lands in the 16..20dp band.
+ * `pill` remains 999dp for capsule controls (sliders, segmented controls, the nav pill).
+ */
 object ExecutingRadii {
     val xs: Dp = 8.dp
     val sm: Dp = 12.dp
     val md: Dp = 18.dp
-    val lg: Dp = 24.dp
-    val xl: Dp = 28.dp
+    val lg: Dp = 20.dp
+    val xl: Dp = 20.dp
+    val card: Dp = 18.dp
+    val cardLarge: Dp = 20.dp
+    val dialog: Dp = 20.dp
+    val sheet: Dp = 20.dp
     val pill: Dp = 999.dp
 }
 

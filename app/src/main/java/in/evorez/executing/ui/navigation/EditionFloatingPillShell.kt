@@ -136,7 +136,10 @@ fun EditionFloatingPillShell(
         scrollAccum.floatValue = 0f
     }
 
-    val effectiveVisible = showNavBar && (isNavVisible || !settings.autoHideNavOnScroll)
+    // P3: hide the pill while the keyboard (IME) is up — no inset jank, no floating pill on top
+    // of the keyboard.
+    val imeVisible = LocalExecutingSafeInsets.current.imeBottom > 8.dp
+    val effectiveVisible = showNavBar && !imeVisible && (isNavVisible || !settings.autoHideNavOnScroll)
     val bottomClearance = EditionNavbarLayout.bottomClearanceDp(
         navBarBottomInsetDp = navBarBottomInsetDp,
         showNavLabels = settings.showNavLabels,

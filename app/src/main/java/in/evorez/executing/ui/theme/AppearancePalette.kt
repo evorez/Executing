@@ -51,8 +51,9 @@ private data class AccentTones(
 
 private fun accentTonesFor(palette: AccentPalette): AccentTones = when (palette) {
     AccentPalette.SAPPHIRE -> AccentTones(
-        darkPrimary = Color(0xFF2E7BFF),
-        lightPrimary = Color(0xFF195CE0),
+        // P3 default accent: iOS system blue. One identity in light and dark.
+        darkPrimary = Color(0xFF007AFF),
+        lightPrimary = Color(0xFF007AFF),
         darkOnAccent = Color(0xFFFFFFFF),
         lightOnAccent = Color(0xFFFFFFFF)
     )
@@ -166,10 +167,12 @@ fun buildExecutingColors(
                 isDark = true,
                 isAmoled = true,
                 background = Color(0xFF000000),
-                surfaceRecessed = Color(0xFF060709),
-                surface = Color(0xFF0C0E12),
-                surfaceElevated = Color(0xFF12151C),
-                surfaceMuted = Color(0xFF181C24),
+                // P3: keep AMOLED true-black chrome, but lift card surfaces into the soft
+                // #1C1C1E family so cards read as iOS surfaces instead of near-black blocks.
+                surfaceRecessed = Color(0xFF101014),
+                surface = Color(0xFF141419),
+                surfaceElevated = Color(0xFF1C1C1E),
+                surfaceMuted = Color(0xFF222228),
                 border = Color(0xFF232833),
                 borderSubtle = Color(0xFF161A22),
                 textPrimary = Color(0xFFF3F5F8),

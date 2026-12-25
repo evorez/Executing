@@ -118,11 +118,15 @@ enum class BaseAppearance(val label: String, val subtitle: String) {
     SYSTEM("System", "Automatically follow Android light or dark mode")
 }
 
+/**
+ * P3: a fresh install (no stored value), a signed-out device and an unknown legacy value all
+ * resolve to the new Light default. Dark stays available, it is simply no longer the default.
+ */
 fun migrateBaseAppearance(raw: String?): BaseAppearance = when (raw?.uppercase()) {
     "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK", "PURPLE_TWILIGHT" -> BaseAppearance.AMOLED
     "WHITE", "PORCELAIN_WHITE", "PAPER_LEDGER" -> BaseAppearance.WHITE
     "SYSTEM" -> BaseAppearance.SYSTEM
-    else -> BaseAppearance.AMOLED
+    else -> BaseAppearance.WHITE
 }
 
 object BaseAppearanceSerializer : KSerializer<BaseAppearance> {
@@ -140,7 +144,7 @@ object BaseAppearanceSerializer : KSerializer<BaseAppearance> {
 
 @Serializable
 enum class AccentPalette(val label: String, val hexPreview: String) {
-    SAPPHIRE("Blue", "#2E7BFF"),
+    SAPPHIRE("Sapphire Blue", "#007AFF"),
     OCEAN_BLUE("Ocean Blue", "#0EA5E9"),
     AMETHYST("Purple", "#9456FF"),
     ROSE_PINK("Pink", "#EC4899"),

@@ -22,9 +22,9 @@ data class ExecutingDensityTokens(
         fun forDensity(density: CardDensity): ExecutingDensityTokens = when (density) {
             CardDensity.COMPACT -> ExecutingDensityTokens(
                 mode = CardDensity.COMPACT,
-                cardPadding = 11.dp,
-                cardCompactPadding = 8.dp,
-                listSpacing = 8.dp,
+                cardPadding = 16.dp,
+                cardCompactPadding = 12.dp,
+                listSpacing = 12.dp,
                 sectionSpacing = 12.dp,
                 horizontalMargin = 14.dp,
                 rowMinHeight = 48.dp, // Preserves >= 48dp accessibility touch target
@@ -33,8 +33,8 @@ data class ExecutingDensityTokens(
             )
             CardDensity.COMFORTABLE -> ExecutingDensityTokens(
                 mode = CardDensity.COMFORTABLE,
-                cardPadding = 15.dp,
-                cardCompactPadding = 11.dp,
+                cardPadding = 16.dp,
+                cardCompactPadding = 12.dp,
                 listSpacing = 12.dp,
                 sectionSpacing = 16.dp,
                 horizontalMargin = 16.dp,
@@ -45,7 +45,7 @@ data class ExecutingDensityTokens(
             CardDensity.SPACIOUS -> ExecutingDensityTokens(
                 mode = CardDensity.SPACIOUS,
                 cardPadding = 20.dp,
-                cardCompactPadding = 14.dp,
+                cardCompactPadding = 16.dp,
                 listSpacing = 16.dp,
                 sectionSpacing = 22.dp,
                 horizontalMargin = 18.dp,

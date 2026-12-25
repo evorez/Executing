@@ -597,7 +597,8 @@ fun ExecutingCard(
     val defaultPad = densityTokens.cardPadding
     val pad = customPadding ?: PaddingValues(defaultPad)
     val isMochiEdition = settings.appEdition == AppEdition.MOCHI
-    val cornerDp = if (isMochiEdition) 24.dp else ExecutingRadii.md
+    // P3: every card stays inside the 16..20dp iOS band, including the Mochi edition.
+    val cornerDp = if (isMochiEdition) ExecutingRadii.cardLarge else ExecutingRadii.card
     val shape = RoundedCornerShape(cornerDp)
 
     val rawContainerColor = when {
@@ -669,7 +670,7 @@ fun ExecutingCard(
             isMochiEdition -> if (colors.isDark) 8.dp else 10.dp
             colors.isAmoled -> if (elevated) 5.dp else 3.dp
             colors.isDark -> if (elevated) 7.dp else 5.dp
-            else -> if (elevated) 9.dp else 6.dp
+            else -> if (elevated) 8.dp else 5.dp
         }
     } else {
         0.dp
@@ -678,9 +679,10 @@ fun ExecutingCard(
         if (colors.isDark) Color(0xFF06040D).copy(alpha = 0.52f)
         else Color(0xFF7A63B5).copy(alpha = 0.16f)
     } else if (colors.isDark) {
-        Color.Black.copy(alpha = 0.44f)
+        Color.Black.copy(alpha = 0.42f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.08f)
+        // Wide, low-opacity ink shadow: soft iOS drop shadow instead of a hard Material edge.
+        Color(0xFF0F172A).copy(alpha = 0.06f)
     }
     val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode && !colors.isDark) {
         val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
@@ -981,7 +983,8 @@ fun ExecutingEmptyState(
 ) {
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
-    ExecutingCard(modifier = modifier, recessed = true) {
+    // P3: clean white surface + single CTA (no tinted block crowding light mode).
+    ExecutingCard(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1556,7 +1556,11 @@ fun ExecutingAppShell(
             val useGlass = resolved.glassEnabled
             val liteBgArgb = colors.surfaceElevated.copy(alpha = 1f).toArgb()
             val liteBorderArgb = colors.border.toArgb()
-            val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll || selectedTab == PrimaryTab.HOME)
+            // P3: while the keyboard is open the floating pill steps aside instead of being
+            // squeezed by the IME; content keeps its own ime-aware padding.
+            val imeVisible = safeInsets.imeBottom > 8.dp
+            val effectiveVisible = showBottomBar && !imeVisible &&
+                (isNavVisible || !settings.autoHideNavOnScroll || selectedTab == PrimaryTab.HOME)
             val effectiveBubbleIntensity = if (useGlass) {
                 (LiquidGlassLiveState.liveBubbleIntensityOverride ?: resolved.effectiveGlassIntensity).coerceIn(0f, 1f)
             } else {

@@ -28,8 +28,8 @@ class RefinementAndMigrationTest {
         assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("PORCELAIN_WHITE"))
         assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("PAPER_LEDGER"))
         assertEquals(BaseAppearance.SYSTEM, migrateBaseAppearance("SYSTEM"))
-        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance(null))
-        assertEquals(BaseAppearance.AMOLED, migrateBaseAppearance("UNKNOWN_THEME"))
+        assertEquals(BaseAppearance.WHITE, migrateBaseAppearance(null))
+        assertEquals(BaseAppearance.WHITE, migrateBaseAppearance("UNKNOWN_THEME"))
     }
 
     @Test
@@ -80,7 +80,8 @@ class RefinementAndMigrationTest {
     fun appSettingsDefaults_enableRefinementDefaults() {
         val defaults = AppSettings()
         assertEquals(AppEdition.CLASSIC, defaults.appEdition)
-        assertEquals(BaseAppearance.AMOLED, defaults.baseAppearance)
+        assertEquals(BaseAppearance.WHITE, defaults.baseAppearance)
+        assertEquals(`in`.evorez.executing.domain.model.AccentPalette.SAPPHIRE, defaults.accentPalette)
         assertEquals(HapticIntensity.STANDARD, defaults.hapticIntensity)
         assertTrue(defaults.hapticsEnabled)
         assertFalse(defaults.autoHideNavOnScroll)

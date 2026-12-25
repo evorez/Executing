@@ -228,10 +228,11 @@ fun ExecutingTheme(
     )
 
     val shapes = Shapes(
-        extraSmall = RoundedCornerShape(ExecutingRadii.md),
+        extraSmall = RoundedCornerShape(ExecutingRadii.sm),
         small = RoundedCornerShape(ExecutingRadii.md),
-        medium = RoundedCornerShape(ExecutingRadii.lg),
-        large = RoundedCornerShape(ExecutingRadii.xl)
+        medium = RoundedCornerShape(ExecutingRadii.card),
+        large = RoundedCornerShape(ExecutingRadii.cardLarge),
+        extraLarge = RoundedCornerShape(ExecutingRadii.dialog)
     )
 
     val densityTokens = androidx.compose.runtime.remember(settings.cardDensity) {
