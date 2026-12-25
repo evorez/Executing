@@ -1,5 +1,6 @@
 package `in`.evorez.executing
 
+import android.app.ActivityLifecycleCallbacks
 import android.app.Application
 import android.content.ComponentCallbacks2
 import `in`.evorez.executing.data.backup.BackupManager
@@ -30,6 +31,18 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 class ExecutingApplication : Application() {
+
+    /**
+     * Currently resumed activity. [in.evorez.executing.data.workspace.SessionWorkspaceBinder]
+     * finishes the visible task before a controlled process restart, so the user never sees a
+     * "stopped" dialog over a half-initialised activity.
+     */
+    @Volatile
+    private var resumedActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+
+    val currentActivity: android.app.Activity?
+        get() = resumedActivity?.get()
+
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     val database: ExecutingDatabase by lazy { ExecutingDatabase.getInstance(this) }
@@ -56,6 +69,8 @@ class ExecutingApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        installActivityTracking()
+        installCrashLogger()
         NotificationChannels.ensureCreated(this)
 
         // Sprint 1 (Option B): while signed out, point the app at the empty locked workspace before
@@ -131,5 +146,54 @@ class ExecutingApplication : Application() {
         super.onLowMemory()
         LauncherWidgetVisualRenderer.clearBitmapCache()
         libraryCatalog.clearBookCache()
+    }
+
+    private fun installActivityTracking() {
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: android.app.Activity) {
+                resumedActivity = java.lang.ref.WeakReference(activity)
+            }
+
+            override fun onActivityPaused(activity: android.app.Activity) {
+                if (resumedActivity?.get() === activity) resumedActivity = null
+            }
+
+            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = Unit
+            override fun onActivityStarted(activity: android.app.Activity) = Unit
+            override fun onActivityStopped(activity: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+        })
+    }
+
+    /**
+     * Writes the last uncaught exception to `filesDir/last_crash.txt` before the default handler
+     * runs, so a device crash can be diagnosed without logcat. Never throws.
+     */
+    private fun installCrashLogger() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+                    .format(java.util.Date())
+                val text = buildString {
+                    appendLine("time=$stamp")
+                    appendLine("version=${runCatching { BuildConfig.VERSION_NAME }.getOrDefault("?")} (${runCatching { BuildConfig.VERSION_CODE }.getOrDefault(0)})")
+                    appendLine("thread=${thread.name}")
+                    appendLine("message=${throwable.message}")
+                    appendLine()
+                    throwable.printStackTrace(java.io.PrintWriter(this))
+                }
+                java.io.File(filesDir, "last_crash.txt").writeText(text)
+            }
+            // A controlled workspace restart is already killing this process; an exception from a
+            // coroutine that raced the switch must not show a "stopped" dialog (it stays in the log).
+            val restarting = runCatching {
+                `in`.evorez.executing.data.workspace.SessionWorkspaceBinder.isRestarting
+            }.getOrDefault(false)
+            if (!restarting) {
+                previous?.uncaughtException(thread, throwable)
+            }
+        }
     }
 }
