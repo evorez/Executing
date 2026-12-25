@@ -1239,7 +1239,13 @@ private fun UniversalGlanceWidgetContent(
                 s = s,
                 showSecondary = showSecondary,
                 openRoute = defaultRoute,
-                context = context
+                context = context,
+                weeks = LauncherHeatmapRange.resolveWeeks(
+                    configuredWeeks = config.heatmapRangeWeeks,
+                    availableWidthDp = sizeTier.previewDpSize.width.value.roundToInt()
+                ),
+                paletteKey = config.heatmapPaletteKey,
+                habitId = config.heatmapHabitId
             )
 
             UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
@@ -2403,36 +2409,55 @@ private fun GlanceDisciplineHeatmapContent(
     s: UniversalGlanceSnapshot,
     showSecondary: Boolean,
     openRoute: String,
-    context: Context
+    context: Context,
+    weeks: Int = 12,
+    paletteKey: String = "accent",
+    habitId: Long? = null
 ) {
     val openIntent = deepLinkIntent(context, openRoute)
-    val fractions = (27 downTo 0).map { offset ->
-        val d = s.today.minusDays(offset.toLong())
-        val dLogs = s.allLogsByDate[d.toString()].orEmpty()
-        val scheduled = s.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
-        if (scheduled.isEmpty()) 0f
-        else {
-            val done = scheduled.count { h ->
-                HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], s.today) == HabitDayState.COMPLETED
+    // Same calendar grid the Insights heatmap uses: ISO weeks (Mon → Sun), last column = this week.
+    val dates = DisciplineHeatmapGrid.datesFor(s.today, weeks)
+    val habit = habitId?.let { id -> s.activeHabits.firstOrNull { it.id == id } }
+    val fractions = dates.map { d ->
+        if (d.isAfter(s.today)) {
+            0f
+        } else {
+            val dLogs = s.allLogsByDate[d.toString()].orEmpty()
+            if (habit != null) {
+                if (!HabitScheduleEngine.isScheduledOn(habit, d)) 0f
+                else if (HabitScheduleEngine.resolveDayState(habit, d, dLogs[habit.id], s.today) == HabitDayState.COMPLETED) 1f
+                else 0f
+            } else {
+                val scheduled = s.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                if (scheduled.isEmpty()) 0f
+                else {
+                    val done = scheduled.count { h ->
+                        HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], s.today) == HabitDayState.COMPLETED
+                    }
+                    done.toFloat() / scheduled.size.toFloat()
+                }
             }
-            done.toFloat() / scheduled.size.toFloat()
         }
     }
+    val futureRowsInLastColumn = dates.count { it.isAfter(s.today) }
     val heatmapBmp = LauncherWidgetVisualRenderer.renderHeatmapBitmap(
         fractions = fractions,
-        palette = palette
+        palette = palette,
+        weeks = weeks,
+        paletteKey = paletteKey,
+        todayColumnFutureRows = futureRowsInLastColumn
     )
     Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent))) {
         if (showSecondary) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "Discipline Heatmap",
+                    text = if (habit != null) habit.name else "Discipline Heatmap",
                     style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 12.sp, fontWeight = FontWeight.Bold),
                     modifier = GlanceModifier.defaultWeight(),
                     maxLines = 1
                 )
                 Text(
-                    text = "${s.consistency30Pct}%",
+                    text = "${weeks}W",
                     style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp, fontWeight = FontWeight.Bold),
                     maxLines = 1
                 )
@@ -2441,7 +2466,7 @@ private fun GlanceDisciplineHeatmapContent(
         }
         Image(
             provider = ImageProvider(heatmapBmp),
-            contentDescription = "28-day discipline heatmap",
+            contentDescription = "Discipline heatmap, $weeks weeks",
             modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
             contentScale = ContentScale.FillBounds
         )

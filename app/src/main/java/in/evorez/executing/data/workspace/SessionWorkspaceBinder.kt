@@ -58,6 +58,10 @@ object SessionWorkspaceBinder {
         if (alreadyBound) return false
         // Release every handle to the previous file before the new one is opened.
         runCatching { ExecutingDatabase.closeAllInstances() }
+        // P4: Account A -> Account B must never leave A's habits/tasks/streaks on the launcher.
+        // Every placed widget is repainted from the newly bound workspace before the app returns.
+        runCatching { WidgetRefreshScheduler.requestImmediateRefresh(context.applicationContext) }
+            .onFailure { Log.w(TAG, "bindAccount: widget refresh failed", it) }
         return true
     }
 

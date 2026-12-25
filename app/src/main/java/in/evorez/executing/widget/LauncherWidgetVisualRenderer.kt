@@ -751,40 +751,64 @@ object LauncherWidgetVisualRenderer {
         return bmp
     }
 
+    /**
+     * Draws a GitHub-style contribution grid: 7 weekday rows (Mon → Sun) × [weeks] columns, with the
+     * last column belonging to the current week.
+     *
+     * [fractions] is column-major (index = column * 7 + row) and already normalised 0..1; days in the
+     * future of the current week carry 0 and render as an empty track cell.
+     */
     fun renderHeatmapBitmap(
         fractions: List<Float>,
         palette: LauncherWidgetPalette,
         widthPx: Int = 280,
-        heightPx: Int = 92
+        heightPx: Int = 92,
+        weeks: Int = 12,
+        paletteKey: String = "accent",
+        todayColumnFutureRows: Int = 0
     ): Bitmap {
-        val normalized = (0 until 28).map { idx -> fractions.getOrElse(idx) { 0f }.coerceIn(0f, 1f) }
+        val safeWeeks = weeks.coerceIn(4, 53)
+        val cellCount = safeWeeks * 7
+        val normalized = (0 until cellCount).map { idx -> fractions.getOrElse(idx) { 0f }.coerceIn(0f, 1f) }
         val encoded = normalized.joinToString(",") { (it * 100).roundToInt().toString() }
-        val key = "heatmap_${palette.edition.name}_${palette.isDark}_${palette.accent.toArgb()}_${palette.trackBg.toArgb()}_${widthPx}_${heightPx}_$encoded"
+        val key = "heatmap_${palette.edition.name}_${palette.isDark}_${palette.accent.toArgb()}_" +
+            "${palette.trackBg.toArgb()}_${widthPx}_${heightPx}_${safeWeeks}_$paletteKey_$encoded"
         bitmapCache.get(key)?.let { if (!it.isRecycled) return it }
 
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val cols = 7
-        val rows = 4
-        val gap = 6f
-        val cellW = (widthPx - gap * (cols + 1)) / cols.toFloat()
-        val cellH = (heightPx - gap * (rows + 1)) / rows.toFloat()
-        val corner = if (palette.edition == AppEdition.VERTEX) 3f else min(cellW, cellH) * 0.28f
+        val gap = if (safeWeeks >= 26) 2f else 4f
+        val rows = 7
+        val cellByHeight = (heightPx - gap * (rows + 1)) / rows.toFloat()
+        val cellByWidth = (widthPx - gap * (safeWeeks + 1)) / safeWeeks.toFloat()
+        val cell = min(cellByHeight, cellByWidth)
+        val usedWidth = cell * safeWeeks + gap * (safeWeeks + 1)
+        val leftInset = (widthPx - usedWidth) / 2f
+        val topInset = (heightPx - (cell * rows + gap * (rows + 1))) / 2f
+        val corner = min(cell * 0.28f, cell / 2f)
+
+        val baseColor = when (paletteKey) {
+            "green" -> Color(0xFF2EA043)
+            "mono" -> palette.textPrimary
+            else -> palette.accent
+        }
 
         val cellPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (r in 0 until rows) {
-            for (c in 0 until cols) {
-                val idx = r * cols + c
+        for (c in 0 until safeWeeks) {
+            for (r in 0 until rows) {
+                val idx = c * rows + r
                 val frac = normalized[idx]
+                val isFuture = c == safeWeeks - 1 && (7 - todayColumnFutureRows) <= r && todayColumnFutureRows > 0
                 cellPaint.color = when {
-                    frac <= 0.01f -> palette.trackBg.toArgb()
-                    frac < 0.45f -> palette.accent.copy(alpha = 0.35f).toArgb()
-                    frac < 0.80f -> palette.accent.copy(alpha = 0.68f).toArgb()
-                    else -> palette.accent.toArgb()
+                    isFuture || frac <= 0.01f -> palette.trackBg.toArgb()
+                    frac < 0.34f -> baseColor.copy(alpha = 0.28f).toArgb()
+                    frac < 0.67f -> baseColor.copy(alpha = 0.55f).toArgb()
+                    frac < 0.99f -> baseColor.copy(alpha = 0.80f).toArgb()
+                    else -> baseColor.toArgb()
                 }
-                val left = gap + c * (cellW + gap)
-                val top = gap + r * (cellH + gap)
-                canvas.drawRoundRect(RectF(left, top, left + cellW, top + cellH), corner, corner, cellPaint)
+                val left = leftInset + gap + c * (cell + gap)
+                val top = topInset + gap + r * (cell + gap)
+                canvas.drawRoundRect(RectF(left, top, left + cell, top + cell), corner, corner, cellPaint)
             }
         }
 
