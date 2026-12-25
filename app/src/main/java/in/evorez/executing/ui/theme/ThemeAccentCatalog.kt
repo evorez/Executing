@@ -373,7 +373,8 @@ fun AppSettings.selectedAccentIdFor(edition: AppEdition): String? {
 
 fun AppSettings.isThemeDefaultAccent(edition: AppEdition): Boolean {
     if (edition == AppEdition.CLASSIC) {
-        return selectedAccentIdFor(edition) == null && accentPalette == AccentPalette.CRIMSON
+        // P3: Classic's factory default accent is Sapphire Blue (#007AFF).
+        return selectedAccentIdFor(edition) == null && accentPalette == AccentPalette.SAPPHIRE
     }
     return selectedAccentIdFor(edition) == null
 }
@@ -389,7 +390,7 @@ fun AppSettings.withEditionAccent(edition: AppEdition, accentId: String?): AppSe
     }
     return if (edition == AppEdition.CLASSIC) {
         val mappedLegacy = when (cleaned) {
-            null -> AccentPalette.CRIMSON
+            null -> AccentPalette.SAPPHIRE
             "classic_cobalt" -> AccentPalette.SAPPHIRE
             "classic_gold" -> AccentPalette.GOLDEN
             "classic_pine" -> AccentPalette.EMERALD

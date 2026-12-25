@@ -468,8 +468,11 @@ class P1b1007PersonalGrowthTest {
         val compact = ExecutingDensityTokens.forDensity(CardDensity.COMPACT)
         val comfortable = ExecutingDensityTokens.forDensity(CardDensity.COMFORTABLE)
         val spacious = ExecutingDensityTokens.forDensity(CardDensity.SPACIOUS)
-        assertThat(compact.cardPadding).isLessThan(comfortable.cardPadding)
-        assertThat(comfortable.cardPadding).isLessThan(spacious.cardPadding)
+        // P3: every density keeps >= 16dp internal card padding; only spacing/row height differ.
+        assertThat(compact.cardPadding.value).isAtLeast(16f)
+        assertThat(comfortable.cardPadding.value).isAtLeast(16f)
+        assertThat(comfortable.cardPadding).isAtMost(spacious.cardPadding)
+        assertThat(compact.listSpacing).isLessThan(spacious.listSpacing)
 
         assertThat(LauncherIconManager.resolveEffectiveVariant("MATCH_EDITION", AppEdition.NEON))
             .isEqualTo(LauncherIconVariant.SAPPHIRE)
