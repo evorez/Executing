@@ -82,6 +82,14 @@ class FocusShieldActivity : ComponentActivity() {
         enableEdgeToEdge()
         prefsRepo = PreferencesRepository(applicationContext)
 
+        // P5 entitlement gate: the Shield is a Premium surface. A stale intent (e.g. entitlement
+        // revoked mid-session) must dismiss cleanly instead of showing a blocker the workspace is
+        // not entitled to.
+        if (!`in`.evorez.executing.domain.entitlement.FocusPremiumPolicy.canUseDistractionShield()) {
+            finish()
+            return
+        }
+
         val blockedPackage = intent?.getStringExtra(EXTRA_BLOCKED_PACKAGE).orEmpty()
         val reason = intent?.getStringExtra(EXTRA_REASON) ?: "blocked"
         val openCount = intent?.getIntExtra(EXTRA_OPEN_COUNT, 0) ?: 0
