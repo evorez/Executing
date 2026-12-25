@@ -136,6 +136,12 @@ data class AppSettings(
     val userName: String = "",
     val profilePhotoPath: String = "",
     val showGreetings: Boolean = true,
+    /**
+     * P3: one-time appearance migration marker. When false, the app adopts the new
+     * Light + Sapphire Blue look exactly once (existing installs included), then never
+     * touches the user's appearance again.
+     */
+    val p3AppearanceMigrated: Boolean = false,
     val userMantra: String = "Wake up. Do the work. Be better than yesterday. Build the life you want. Repeat.\nBecome your future you.",
     val todayIntention: String = "",
     val todayIntentionDateIso: String = "",
@@ -494,6 +500,7 @@ object SkippedTaskKeyStore {
 class PreferencesRepository(private val context: Context) {
     private object Keys {
         val ONBOARDING = booleanPreferencesKey("onboarding_completed")
+        val P3_APPEARANCE_MIGRATED = booleanPreferencesKey("p3_appearance_migrated")
         val APP_EDITION = stringPreferencesKey("app_edition")
         val VERTEX_DARK_MODE = booleanPreferencesKey("vertex_dark_mode")
         val VERTEX_WIDGET_STYLE = stringPreferencesKey("vertex_widget_style")
@@ -858,6 +865,7 @@ class PreferencesRepository(private val context: Context) {
             userName = prefStr(p, Keys.USER_NAME),
             profilePhotoPath = prefStr(p, Keys.PROFILE_PHOTO_PATH),
             showGreetings = prefBool(p, Keys.SHOW_GREETINGS, true),
+            p3AppearanceMigrated = prefBool(p, Keys.P3_APPEARANCE_MIGRATED, false),
             userMantra = prefStr(p, Keys.USER_MANTRA, defaultMantra),
             todayIntention = prefStr(p, Keys.TODAY_INTENTION),
             todayIntentionDateIso = prefStr(p, Keys.TODAY_INTENTION_DATE),
@@ -1131,6 +1139,16 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun resetAppearance() = update { it.withResetAppearance() }
 
+    /**
+     * P3 one-time appearance migration.
+     *
+     * Existing installs that still carry the old Dark + Red look move to the new
+     * Light + Sapphire Blue design exactly once, so the redesign is actually visible after an
+     * update. It is idempotent: the marker is persisted, so a user who later switches back to
+     * AMOLED / Crimson is never overridden again.
+     */
+    suspend fun applyP3AppearanceMigrationOnce() = update { it.withP3AppearanceDesignOnce() }
+
     suspend fun resetFonts() = update {
         it.copy(
             fontChoice = FontChoice.DEFAULT,
@@ -1199,6 +1217,7 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.USER_NAME] = s.userName
         p[Keys.PROFILE_PHOTO_PATH] = s.profilePhotoPath
         p[Keys.SHOW_GREETINGS] = s.showGreetings
+        p[Keys.P3_APPEARANCE_MIGRATED] = s.p3AppearanceMigrated
         p[Keys.USER_MANTRA] = s.userMantra
         p[Keys.TODAY_INTENTION] = s.todayIntention
         p[Keys.TODAY_INTENTION_DATE] = s.todayIntentionDateIso
@@ -1604,6 +1623,21 @@ class PreferencesRepository(private val context: Context) {
     }
 }
 
+/**
+ * P3 one-time appearance migration (pure). Idempotent through [AppSettings.p3AppearanceMigrated]:
+ * the new Light + Sapphire Blue look is applied exactly once, and a user who later picks
+ * AMOLED / Crimson / any accent keeps that choice forever.
+ */
+fun AppSettings.withP3AppearanceDesignOnce(): AppSettings =
+    if (p3AppearanceMigrated) {
+        this
+    } else {
+        withUnifiedDarkMode(false).copy(
+            accentPalette = AccentPalette.SAPPHIRE,
+            p3AppearanceMigrated = true
+        )
+    }
+
 fun AppSettings.withUnifiedDarkMode(dark: Boolean): AppSettings {
     val base = if (dark) BaseAppearance.AMOLED else BaseAppearance.WHITE
     return copy(
@@ -1623,6 +1657,7 @@ fun AppSettings.withBaseAppearanceMode(base: BaseAppearance): AppSettings = when
 
 fun AppSettings.withResetAppearance(): AppSettings = copy(
     appEdition = AppEdition.CLASSIC,
+    p3AppearanceMigrated = true,
     vertexDarkMode = true,
     vertexWidgetStyle = "MODERN",
     neonDarkMode = true,

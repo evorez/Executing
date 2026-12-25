@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.data.preferences.withP3AppearanceDesignOnce
 import `in`.evorez.executing.data.preferences.withResetAppearance
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.BaseAppearance
@@ -95,6 +96,35 @@ class P3ThemeFoundationTest {
         val reset = customised.withResetAppearance()
         assertThat(reset.baseAppearance).isEqualTo(BaseAppearance.WHITE)
         assertThat(reset.accentPalette).isEqualTo(AccentPalette.SAPPHIRE)
+    }
+
+    @Test
+    fun p3MigrationMovesAnOldDarkRedInstallToTheNewLookExactlyOnce() {
+        val oldInstall = AppSettings(
+            baseAppearance = BaseAppearance.AMOLED,
+            accentPalette = AccentPalette.CRIMSON,
+            vertexDarkMode = true,
+            neonDarkMode = true
+        )
+
+        val migrated = oldInstall.withP3AppearanceDesignOnce()
+        assertThat(migrated.baseAppearance).isEqualTo(BaseAppearance.WHITE)
+        assertThat(migrated.accentPalette).isEqualTo(AccentPalette.SAPPHIRE)
+        assertThat(migrated.vertexDarkMode).isFalse()
+        assertThat(migrated.neonDarkMode).isFalse()
+        assertThat(migrated.p3AppearanceMigrated).isTrue()
+
+        // The user switches back to dark + red afterwards: the migration must never override it.
+        val choseDarkAgain = migrated.copy(
+            baseAppearance = BaseAppearance.AMOLED,
+            accentPalette = AccentPalette.CRIMSON
+        )
+        val afterSecondLaunch = choseDarkAgain.withP3AppearanceDesignOnce()
+        assertThat(afterSecondLaunch.baseAppearance).isEqualTo(BaseAppearance.AMOLED)
+        assertThat(afterSecondLaunch.accentPalette).isEqualTo(AccentPalette.CRIMSON)
+
+        // Reset appearance also marks the migration as done, so it is never re-applied.
+        assertThat(AppSettings().withResetAppearance().p3AppearanceMigrated).isTrue()
     }
 
     @Test

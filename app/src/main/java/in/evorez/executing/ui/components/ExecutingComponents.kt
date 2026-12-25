@@ -606,9 +606,14 @@ fun ExecutingCard(
         recessed -> colors.surfaceRecessed
         else -> colors.surface
     }
-    val glassActive = resolved.glassEnabled && !resolved.liteMode && !isMochiEdition && !recessed
+    // P3: the basic appearance uses the flat iOS surface language — clean opaque cards with a
+    // hairline edge instead of the glossy glass gradient. Special editions keep their own
+    // identity (glass / neon / mochi) untouched.
+    val isBasicAppearance = settings.appEdition == AppEdition.CLASSIC
+    val glassActive = resolved.glassEnabled && !resolved.liteMode && !isMochiEdition && !recessed &&
+        !isBasicAppearance
     val fillAlpha = when {
-        resolved.liteMode || !resolved.glassEnabled || isMochiEdition -> 1f
+        isBasicAppearance || resolved.liteMode || !resolved.glassEnabled || isMochiEdition -> 1f
         else -> resolved.effectiveTransparency.coerceIn(0.46f, 0.96f)
     }
     val containerColor = rawContainerColor.copy(alpha = fillAlpha)
@@ -624,6 +629,13 @@ fun ExecutingCard(
 
     val isNeonEdition = settings.appEdition == AppEdition.NEON
     val borderBrush = when {
+        // iOS hairline: 8% ink in light, 8% white in dark. Never a dark/heavy border.
+        isBasicAppearance && !colors.isDark -> Brush.verticalGradient(
+            listOf(Color(0x140F172A), Color(0x0D0F172A))
+        )
+        isBasicAppearance -> Brush.verticalGradient(
+            listOf(Color(0x17FFFFFF), Color(0x0AFFFFFF))
+        )
         resolved.liteMode -> Brush.verticalGradient(
             listOf(
                 if (accentBorder) colors.accentBorder else colors.border,
@@ -684,7 +696,7 @@ fun ExecutingCard(
         // Wide, low-opacity ink shadow: soft iOS drop shadow instead of a hard Material edge.
         Color(0xFF0F172A).copy(alpha = 0.06f)
     }
-    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode && !colors.isDark) {
+    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode && !colors.isDark && !isBasicAppearance) {
         val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
         (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity
     } else {

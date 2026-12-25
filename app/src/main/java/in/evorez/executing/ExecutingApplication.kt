@@ -90,6 +90,9 @@ class ExecutingApplication : Application() {
                     }
                 }
             }
+            // P3: adopt the new Light + Sapphire Blue design once, for existing installs too.
+            // Idempotent (persisted marker); never overrides a later user choice.
+            runCatching { preferences.applyP3AppearanceMigrationOnce() }
             pendingRestoreRecovery.await()
             if (SelectiveEncryptionConfig.ENABLE_SELECTIVE_ENCRYPTION) {
                 val migrationJournal = SelectiveEncryptionMigrationCoordinator.defaultJournalFile(this@ExecutingApplication)

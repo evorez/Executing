@@ -639,17 +639,22 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            // P3: single iOS-style large title + one muted caption. No slogans.
                             Text(
                                 text = greetingText,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.4).sp
+                                ),
                                 color = colors.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            Spacer(modifier = Modifier.height(2.dp))
                             Text(
                                 text = dateLabel,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
+                                style = MaterialTheme.typography.labelLarge,
+                                color = colors.textTertiary
                             )
                         }
                         if (!isViewingToday || weekOffset != 0) {
