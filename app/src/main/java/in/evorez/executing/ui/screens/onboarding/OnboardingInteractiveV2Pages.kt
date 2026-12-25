@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package `in`.evorez.executing.ui.screens.onboarding
 
 import androidx.compose.animation.AnimatedVisibility
