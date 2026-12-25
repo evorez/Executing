@@ -51,6 +51,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -825,6 +826,7 @@ private fun OnboardingTopChrome(
 
 @Composable
 private fun OnboardingPage1Atmosphere(reduceMotion: Boolean) {
+    val colors = ExecutingTheme.colors
     val active = rememberLifecycleAnimationActive()
     val pulse = if (!reduceMotion && active) {
         val transition = rememberInfiniteTransition(label = "page1CrimsonGlow")
@@ -848,8 +850,10 @@ private fun OnboardingPage1Atmosphere(reduceMotion: Boolean) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    CrimsonPrimary.copy(alpha = 0.24f * pulse),
-                    CrimsonDeep.copy(alpha = 0.11f),
+                    // Derived from the live accent token: airy Sapphire wash in Base Light,
+                    // native edition/dark glow everywhere else.
+                    colors.accent.copy(alpha = 0.13f * pulse),
+                    colors.accent.copy(alpha = 0.05f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.5f, h * 0.24f),
@@ -862,7 +866,7 @@ private fun OnboardingPage1Atmosphere(reduceMotion: Boolean) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    CrimsonGlow.copy(alpha = 0.10f),
+                    colors.accent.copy(alpha = 0.07f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.84f, h * 0.72f),
@@ -882,6 +886,7 @@ private fun OnboardingPage1Beginning(
     onGetStarted: () -> Unit,
     onRestoreBackup: () -> Unit
 ) {
+    val colors = ExecutingTheme.colors
     val policy = ExecutingTheme.motionPolicy
     val heroReveal = remember { Animatable(if (policy.isOff) 1f else 0f) }
     LaunchedEffect(policy.isOff) {
@@ -894,6 +899,10 @@ private fun OnboardingPage1Beginning(
             )
         }
     }
+
+    // P3 Part 2: the welcome page is built strictly from semantic theme tokens, so Base Light
+    // (WHITE + Sapphire) reads as the airy iOS look while Dark / AMOLED and the special editions
+    // keep their own palette with zero white flashes or crimson leftovers.
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -904,7 +913,6 @@ private fun OnboardingPage1Beginning(
     ) {
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Crafted lightweight native geometric horizon + ascending wing/path art with brand logo
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -912,92 +920,31 @@ private fun OnboardingPage1Beginning(
                 .graphicsLayer {
                     val v = heroReveal.value
                     alpha = v
-                    val s = 0.94f + 0.06f * v
+                    val s = 0.96f + 0.04f * v
                     scaleX = s
                     scaleY = s
                 },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Token-derived halo + logo tile (no hardcoded black disc, no crimson canvas art).
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp),
+                modifier = Modifier.size(112.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val cx = size.width * 0.5f
-                    val cy = size.height * 0.54f
-                    val horizonY = size.height * 0.74f
-
-                    // Precision horizon line
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                CrimsonPrimary.copy(alpha = 0.55f),
-                                Color.White.copy(alpha = 0.28f),
-                                CrimsonPrimary.copy(alpha = 0.55f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(size.width * 0.08f, horizonY),
-                        end = Offset(size.width * 0.92f, horizonY),
-                        strokeWidth = 1.5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-
-                    // Left & right stylized rising precision arcs (subtle wing/trajectory motif)
-                    val leftArc = Path().apply {
-                        moveTo(cx - 28.dp.toPx(), cy + 6.dp.toPx())
-                        quadraticTo(
-                            cx - 86.dp.toPx(),
-                            cy - 34.dp.toPx(),
-                            cx - 124.dp.toPx(),
-                            horizonY - 12.dp.toPx()
-                        )
-                    }
-                    val rightArc = Path().apply {
-                        moveTo(cx + 28.dp.toPx(), cy + 6.dp.toPx())
-                        quadraticTo(
-                            cx + 86.dp.toPx(),
-                            cy - 34.dp.toPx(),
-                            cx + 124.dp.toPx(),
-                            horizonY - 12.dp.toPx()
-                        )
-                    }
-                    drawPath(
-                        path = leftArc,
-                        brush = Brush.linearGradient(listOf(CrimsonGlow.copy(alpha = 0.85f), CrimsonDeep.copy(alpha = 0.15f))),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                    drawPath(
-                        path = rightArc,
-                        brush = Brush.linearGradient(listOf(CrimsonGlow.copy(alpha = 0.85f), CrimsonDeep.copy(alpha = 0.15f))),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-
-                    // Concentric precision target rings
+                    drawCircle(color = colors.accent.copy(alpha = 0.07f))
                     drawCircle(
-                        color = CrimsonPrimary.copy(alpha = 0.24f),
-                        radius = 74.dp.toPx(),
-                        center = Offset(cx, cy),
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.12f),
-                        radius = 54.dp.toPx(),
-                        center = Offset(cx, cy),
+                        color = colors.accent.copy(alpha = 0.18f),
+                        radius = size.minDimension * 0.34f,
                         style = Stroke(width = 1.dp.toPx())
                     )
                 }
-
                 Box(
                     modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF000000))
-                        .border(1.5.dp, CrimsonGlow.copy(alpha = 0.55f), CircleShape),
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(ExecutingRadii.cardLarge))
+                        .background(colors.surface)
+                        .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.cardLarge)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
@@ -1005,44 +952,57 @@ private fun OnboardingPage1Beginning(
                         contentDescription = "Executing logo",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(ExecutingRadii.sm))
                     )
                 }
             }
 
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Text(
+                text = "EXECUTING",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 14.sp,
+                    letterSpacing = 3.2.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = colors.textTertiary
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = "Less intention.\nMore execution.",
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 40.sp,
+                    letterSpacing = (-0.5).sp
+                ),
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = "Build better habits, organize your day, and turn goals into progress.",
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Honest value pillars only. No fabricated user counts, no fake star ratings.
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = executingWordmark("EXECUTING", redColor = ExecutingBrandRed),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 15.sp,
-                        letterSpacing = 3.2.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = Color(0xFFE7E8EE)
-                )
-
-                Text(
-                    text = "Less intention.\nMore execution.",
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 40.sp,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                )
-
-                Text(
-                    text = "Build better habits, organize your day and turn your goals into progress.",
-                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp),
-                    color = Color(0xFFB5B8C5),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
+                OnboardingValuePillar(icon = Icons.Outlined.CenterFocusStrong, label = "Distraction-free focus")
+                OnboardingValuePillar(icon = Icons.Outlined.Lock, label = "Encrypted, local-first")
+                OnboardingValuePillar(icon = Icons.Outlined.CheckCircle, label = "Built for daily execution")
             }
         }
 
@@ -1055,25 +1015,29 @@ private fun OnboardingPage1Beginning(
         ) {
             if (backupError != null) {
                 Surface(
-                    shape = RoundedCornerShape(ExecutingRadii.md),
-                    color = CrimsonDeep.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, CrimsonGlow.copy(alpha = 0.6f))
+                    shape = RoundedCornerShape(ExecutingRadii.card),
+                    color = colors.dangerSoft,
+                    border = BorderStroke(ExecutingBorders.hairline, colors.danger.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = backupError,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White,
+                            color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onDismissError, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = Color.White)
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = "Dismiss",
+                                tint = colors.textSecondary
+                            )
                         }
                     }
                 }
@@ -1084,11 +1048,13 @@ private fun OnboardingPage1Beginning(
                 enabled = !isBackupBusy,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
+                    .heightIn(min = 54.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CrimsonPrimary,
-                    contentColor = Color.White
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent,
+                    disabledContainerColor = colors.accent.copy(alpha = 0.45f),
+                    disabledContentColor = colors.onAccent.copy(alpha = 0.75f)
                 )
             ) {
                 Text(
@@ -1108,12 +1074,12 @@ private fun OnboardingPage1Beginning(
                 enabled = !isBackupBusy,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .heightIn(min = 52.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                border = BorderStroke(ExecutingBorders.hairline, colors.border),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ObsidianSurface.copy(alpha = 0.85f),
-                    contentColor = Color(0xFFE7E8EE)
+                    containerColor = Color.Transparent,
+                    contentColor = colors.textSecondary
                 )
             ) {
                 Icon(
@@ -1130,6 +1096,51 @@ private fun OnboardingPage1Beginning(
         }
     }
 }
+
+/** One honest, token-driven value pillar row (laurel badge + label). */
+@Composable
+private fun OnboardingValuePillar(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String
+) {
+    val colors = ExecutingTheme.colors
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ExecutingRadii.card),
+        color = colors.surface,
+        border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
+        shadowElevation = if (ExecutingTheme.resolved.shadowsEnabled) 1.dp else 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.accentSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary
+            )
+        }
+    }
+}
+
 
 @Composable
 private fun OnboardingPage2Priorities(

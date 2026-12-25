@@ -469,18 +469,13 @@ fun PremiumPlansScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        // P3 Part 2: single "Continue Free" escape lives in the header. The footer
+                        // keeps only the honest earned-passes entry point (no duplicate CTA).
                         TextButton(onClick = onOpenRanksAndRewards) {
                             Text(
                                 text = "Earn Temporary Passes via Ranks",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.accent
-                            )
-                        }
-                        TextButton(onClick = onBack) {
-                            Text(
-                                text = "Continue Free",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = colors.textSecondary
                             )
                         }
                     }
