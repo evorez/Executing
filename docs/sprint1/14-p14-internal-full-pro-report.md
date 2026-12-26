@@ -113,8 +113,10 @@ Liquid Glass Navigation Bar, widget rendering internals, P13.1 crash guards, amb
   **success 3/3** (`lintRelease`, `testDebugUnitTest`, `testReleaseUnitTest`) on `9c8c919`.
   (One earlier attempt failed on the known `debugUnitTestRuntimeClasspath` dependency-resolution flake;
   `gh run rerun --failed` fixed it — no code change.)
-- Signed build: `<fill after dispatch>` — `release-official-signed.yml`, `SIGN_OFFICIAL_RELEASE`,
-  manual **production-signing** approval required.
+- Signed build: [#51901905009](https://github.com/evorez/Executing/actions/runs/51901905009) —
+  `release-official-signed.yml`, `source_commit=4112636`, `SIGN_OFFICIAL_RELEASE`. The
+  `production-signing` job waits for **manual approval** → Actions → run → *Review deployments*.
+- Tag: `p14-v1.0.1.7`.
 - Parity: `arena/bce92a81-executing` = `arena/cf5b18be-executing` (fast-forward, 0 behind, no force).
 
 ## 7. Device checklist
