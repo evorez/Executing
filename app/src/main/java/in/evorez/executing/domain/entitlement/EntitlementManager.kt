@@ -19,15 +19,17 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * The single source of truth for "is this account Premium?" in the production app.
  *
- * Sprint 1 rules encoded here:
- *  - A fresh install, a fresh sign-in and a sign-out all start at [AccessTier.FREE] because the
- *    initial state is a plain [EntitlementState] with no grants.
- *  - Nobody (not the owner, not a developer build, not a restored backup, not a preference flag)
- *    can raise the tier by any path other than [recompute] being fed a grant that
- *    [EntitlementAuthority] actually authorises. [ProductionEntitlementAuthority] authorises
- *    nothing today, so production stays Free for every account until real Play Billing ships.
+ * Rules encoded here:
+ *  - The published state is [baselineState] until [recompute] runs: the Free baseline
+ *    ([FREE_BASELINE]) in a normal build, or the full Pro baseline ([PRO_BASELINE]) while
+ *    [InternalAccessPolicy.FULL_PRO_UNLOCK] is on for an owner/internal build.
+ *  - Google Play purchases only ever arrive through [recompute] with a grant that
+ *    [EntitlementAuthority] actually authorises (see `PlayBillingEntitlementBridge`). Local reward
+ *    rows, preferences and restored backups cannot move the tier on their own.
  *  - No screen or ViewModel resolves entitlement on its own. They read [state] / [currentState]
  *    or ask the small query helpers below, so the answer can never disagree between two screens.
+ *  - Nothing here is bypassed by the internal switch: the same resolver still runs, its result is
+ *    simply elevated by [applyInternalUnlock] so every Pro surface resolves as unlocked.
  */
 object EntitlementManager {
 
@@ -55,6 +57,57 @@ object EntitlementManager {
     )
 
     /**
+     * P14 — the fully unlocked baseline used by an owner/internal build
+     * ([InternalAccessPolicy.FULL_PRO_UNLOCK]).
+     *
+     * It is the enforced policy with a **Pro** tier: all six editions reachable, widget
+     * customization allowed, no ads, no task cap, and a trusted authority so the paywall can show
+     * "Pro active" instead of an upsell. It is a normal [EntitlementState] — every consumer keeps
+     * reading [EntitlementManager], nothing is special-cased in the UI.
+     */
+    val PRO_BASELINE: EntitlementState = EntitlementState(
+        effectiveTier = AccessTier.FULL_PREMIUM,
+        isLifetime = true,
+        adsEnabled = false,
+        maxActiveTasks = null,
+        configuredFreeTaskLimit = FEATURE_CONFIG.freeMaxActiveTasks,
+        unlockedSpecialEditionsLimit = Int.MAX_VALUE,
+        enforceTaskLimits = FEATURE_CONFIG.enforceTaskLimits,
+        enforceThemeLocks = FEATURE_CONFIG.enforceThemeLocks,
+        enforceWidgetCustomizationLock = FEATURE_CONFIG.enforceWidgetCustomizationLock,
+        canCustomizeWidgets = true,
+        hasTrustedEntitlementAuthority = true
+    )
+
+    /** The state published before the first resolution and after every sign-out. */
+    val baselineState: EntitlementState
+        get() = if (InternalAccessPolicy.FULL_PRO_UNLOCK) PRO_BASELINE else FREE_BASELINE
+
+    /**
+     * Applies the internal full-access switch to a resolved state.
+     *
+     * With the switch off this is the identity function, so normal builds are untouched. With it on,
+     * the resolver's own result is kept (grants, temporary passes, expiry are all still computed) and
+     * only the *access* fields are raised to Pro. This is the single place the internal build is
+     * allowed to grant access — never a screen, never a preference.
+     */
+    fun applyInternalUnlock(state: EntitlementState): EntitlementState {
+        if (!InternalAccessPolicy.FULL_PRO_UNLOCK) return state
+        return state.copy(
+            effectiveTier = AccessTier.FULL_PREMIUM,
+            isLifetime = true,
+            adsEnabled = false,
+            maxActiveTasks = null,
+            unlockedSpecialEditionsLimit = Int.MAX_VALUE,
+            enforceTaskLimits = FEATURE_CONFIG.enforceTaskLimits,
+            enforceThemeLocks = FEATURE_CONFIG.enforceThemeLocks,
+            enforceWidgetCustomizationLock = FEATURE_CONFIG.enforceWidgetCustomizationLock,
+            canCustomizeWidgets = true,
+            hasTrustedEntitlementAuthority = true
+        )
+    }
+
+    /**
      * Last authoritative inputs seen by [recompute]. Google Play purchase changes arrive outside the
      * database flow, so the billing bridge re-resolves from these instead of opening Room.
      */
@@ -66,10 +119,10 @@ object EntitlementManager {
     var lastKnownLocalEditionPass: TemporaryEditionPassState? = null
         private set
 
-    private val _state = MutableStateFlow(FREE_BASELINE)
+    private val _state = MutableStateFlow(baselineState)
     val state: StateFlow<EntitlementState> = _state.asStateFlow()
 
-    /** Latest resolved entitlement. Never null: defaults to Free before the first emission. */
+    /** Latest resolved entitlement. Never null: defaults to [baselineState] before the first emission. */
     val currentState: EntitlementState get() = _state.value
 
     val isPremium: Boolean get() = currentState.effectiveTier == AccessTier.FULL_PREMIUM
@@ -111,15 +164,21 @@ object EntitlementManager {
             nowMillis = nowMillis,
             localEditionPass = localEditionPass
         )
-        _state.value = resolved
-        return resolved
+        // P14: in an internal build the resolved access is elevated to full Pro. The resolver still
+        // ran, so grants/expiry/temporary passes remain real; only access is unlocked.
+        val published = applyInternalUnlock(resolved)
+        _state.value = published
+        return published
     }
 
-    /** Restores the Free baseline; called when the workspace is unbound or the account changes. */
+    /**
+     * Restores [baselineState]; called when the workspace is unbound or the account changes.
+     * Free baseline in a normal build, full Pro baseline in an internal build.
+     */
     fun resetForSession() {
         lastKnownRewardRecords = emptyList()
         lastKnownLocalEditionPass = null
-        _state.value = FREE_BASELINE
+        _state.value = baselineState
     }
 
     /**

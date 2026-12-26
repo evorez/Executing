@@ -74,6 +74,7 @@ import `in`.evorez.executing.domain.billing.BillingProducts
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.domain.engine.PremiumPlanId
+import `in`.evorez.executing.domain.entitlement.InternalAccessPolicy
 import `in`.evorez.executing.domain.engine.PricingScheduleMode
 import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.AppEdition
@@ -164,6 +165,8 @@ fun PremiumPlansScreen(
             billingAvailable = billingConnected
         )
     }
+    // P14: owner/internal build — every Pro surface is already unlocked by EntitlementManager.
+    val internalUnlock = InternalAccessPolicy.FULL_PRO_UNLOCK
     val minimalGold = ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.85f)
 
     ExecutingSystemBarsEffect(
@@ -290,6 +293,7 @@ fun PremiumPlansScreen(
                         )
                         Text(
                             text = when {
+                                internalUnlock -> "Pro Active"
                                 billingConnected -> "Google Play"
                                 billingConnection == BillingConnectionState.CONNECTING -> "Connecting…"
                                 else -> "Offline · Play unavailable"
@@ -301,6 +305,14 @@ fun PremiumPlansScreen(
 
                     Button(
                         onClick = {
+                            // P14: an internal build is already fully unlocked — say so instead of
+                            // asking the owner to buy their own app.
+                            if (internalUnlock) {
+                                haptics.buttonPress()
+                                purchaseMessage = "Executing Pro is already active on this internal " +
+                                    "build — every feature is unlocked and no purchase is needed."
+                                return@Button
+                            }
                             // P13.1: NOTHING in this lambda may throw. A sideloaded APK without
                             // Play Console products, a ContextWrapper instead of an Activity, a
                             // disconnected BillingClient — all of it becomes a dialog, never a crash.
@@ -347,10 +359,11 @@ fun PremiumPlansScreen(
                         )
                     ) {
                         Text(
-                            text = if (selectedPlan.id == PremiumPlanId.LIFETIME) {
-                                "Unlock Lifetime · ${selectedPlan.heroPrice}"
-                            } else {
-                                "Continue · ${selectedPlan.heroPrice} ${selectedPlan.billingUnit}"
+                            text = when {
+                                internalUnlock -> "Executing Pro Active"
+                                selectedPlan.id == PremiumPlanId.LIFETIME ->
+                                    "Unlock Lifetime · ${selectedPlan.heroPrice}"
+                                else -> "Continue · ${selectedPlan.heroPrice} ${selectedPlan.billingUnit}"
                             },
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold),
                             maxLines = 1,
@@ -449,6 +462,21 @@ fun PremiumPlansScreen(
                     detail = "Unlimited habits, reminders, Diary and local Drive backup. Included — no purchase needed.",
                     trailing = "Included"
                 )
+            }
+
+            // 1c. P14 — internal build banner: the paywall says plainly that Pro is already active.
+            if (internalUnlock) {
+                item(key = "section_internal_pro_active") {
+                    PremiumSelectionSurface(
+                        selected = true,
+                        accent = minimalGold,
+                        label = "EXECUTING PRO ACTIVE",
+                        title = "Internal build — everything unlocked",
+                        detail = "All six editions, Distraction Shield, custom focus profiles, pro icons, " +
+                            "multi-timetables, advanced widgets and deep insights are active. No purchase needed.",
+                        trailing = "Active"
+                    )
+                }
             }
 
             // 2. Immediately visible pricing plans (₹99, ₹249, ₹799, ₹1,499)

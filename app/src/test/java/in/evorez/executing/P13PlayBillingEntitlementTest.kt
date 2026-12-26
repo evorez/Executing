@@ -9,6 +9,7 @@ import `in`.evorez.executing.domain.billing.BillingPurchase
 import `in`.evorez.executing.domain.billing.BillingPurchaseLedger
 import `in`.evorez.executing.domain.engine.PremiumPlanId
 import `in`.evorez.executing.domain.entitlement.EntitlementManager
+import `in`.evorez.executing.domain.entitlement.InternalAccessPolicy
 import `in`.evorez.executing.domain.model.AccessTier
 import org.junit.After
 import org.junit.Before
@@ -30,6 +31,21 @@ import org.junit.Test
 class P13PlayBillingEntitlementTest {
 
     private val now: Long = System.currentTimeMillis()
+
+    /**
+     * P14: this build is an internal full-access build (`InternalAccessPolicy.FULL_PRO_UNLOCK`), so
+     * [EntitlementManager] publishes a Pro baseline. The billing rules themselves are unchanged and
+     * are additionally asserted on the *evidence* (ledger + billing snapshot), which stays empty when
+     * nothing was bought.
+     */
+    private val expectedTierWithoutPurchase: AccessTier
+        get() = if (InternalAccessPolicy.FULL_PRO_UNLOCK) AccessTier.FULL_PREMIUM else AccessTier.FREE
+
+    private fun assertNoBillingEvidence() {
+        assertThat(BillingPurchaseLedger.hasVerifiedEvidence(now)).isFalse()
+        assertThat(BillingEntitlementBridge.snapshot.value.activeBillingGrants).isEmpty()
+        assertThat(BillingEntitlementBridge.snapshot.value.isBillingAuthoritative).isFalse()
+    }
 
     private fun subscription(
         productId: String = BillingProducts.SUB_MONTHLY,
@@ -60,8 +76,8 @@ class P13PlayBillingEntitlementTest {
 
     @Test
     fun activeSubscriptionElevatesFreeToPremium() {
-        assertThat(EntitlementManager.currentState.effectiveTier).isEqualTo(AccessTier.FREE)
-        assertThat(EntitlementManager.canCustomizeWidgets).isFalse()
+        assertThat(EntitlementManager.currentState.effectiveTier).isEqualTo(expectedTierWithoutPurchase)
+        assertNoBillingEvidence()
 
         val state = BillingEntitlementBridge.onPurchases("account-a@example.com", listOf(subscription()), now)
 
@@ -100,10 +116,10 @@ class P13PlayBillingEntitlementTest {
 
         BillingEntitlementBridge.onSessionReset()
 
-        assertThat(EntitlementManager.currentState.effectiveTier).isEqualTo(AccessTier.FREE)
-        assertThat(EntitlementManager.canCustomizeWidgets).isFalse()
-        assertThat(BillingPurchaseLedger.hasVerifiedEvidence(now)).isFalse()
-        assertThat(BillingEntitlementBridge.snapshot.value.activeBillingGrants).isEmpty()
+        // Back to the build's baseline (Free in a normal build, Pro in this internal build), with
+        // every trace of the purchase gone.
+        assertThat(EntitlementManager.currentState.effectiveTier).isEqualTo(expectedTierWithoutPurchase)
+        assertNoBillingEvidence()
     }
 
     // 2. Missing / expired purchase keeps the Free baseline ---------------------------------
@@ -115,10 +131,9 @@ class P13PlayBillingEntitlementTest {
         val state = BillingEntitlementBridge.onPurchases("account-a@example.com", listOf(expired), now)
 
         assertThat(expired.isActiveAt(now)).isFalse()
-        assertThat(state.effectiveTier).isEqualTo(AccessTier.FREE)
-        assertThat(state.adsEnabled).isTrue()
-        assertThat(state.canCustomizeWidgets).isFalse()
-        assertThat(state.hasTrustedEntitlementAuthority).isFalse()
+        // No valid purchase evidence: the tier falls back to this build's baseline.
+        assertThat(state.effectiveTier).isEqualTo(expectedTierWithoutPurchase)
+        assertNoBillingEvidence()
     }
 
     @Test
@@ -127,11 +142,13 @@ class P13PlayBillingEntitlementTest {
         assertThat(pending.isActiveAt(now)).isFalse()
 
         val afterPending = BillingEntitlementBridge.onPurchases("account-a@example.com", listOf(pending), now)
-        assertThat(afterPending.effectiveTier).isEqualTo(AccessTier.FREE)
+        assertThat(afterPending.effectiveTier).isEqualTo(expectedTierWithoutPurchase)
+        assertNoBillingEvidence()
 
         val afterEmpty = BillingEntitlementBridge.onPurchases("account-a@example.com", emptyList(), now)
-        assertThat(afterEmpty.effectiveTier).isEqualTo(AccessTier.FREE)
-        assertThat(EntitlementManager.currentState.effectiveTier).isEqualTo(AccessTier.FREE)
+        assertThat(afterEmpty.effectiveTier).isEqualTo(expectedTierWithoutPurchase)
+        assertThat(EntitlementManager.currentState.effectiveTier).isEqualTo(expectedTierWithoutPurchase)
+        assertNoBillingEvidence()
     }
 
     // 3. Unacknowledged purchase is acknowledged -------------------------------------------
@@ -178,7 +195,8 @@ class P13PlayBillingEntitlementTest {
 
         // No verified evidence: the honest Free baseline, no exception.
         val offlineState = BillingEntitlementBridge.onPurchases("account-a@example.com", emptyList(), now)
-        assertThat(offlineState.effectiveTier).isEqualTo(AccessTier.FREE)
+        assertThat(offlineState.effectiveTier).isEqualTo(expectedTierWithoutPurchase)
+        assertNoBillingEvidence()
 
         val unavailableMessage = BillingEntitlementBridge.describeRestore(0, billingAvailable = false).second
         assertThat(BillingEntitlementBridge.describeRestore(0, false).first).isFalse()
@@ -194,9 +212,11 @@ class P13PlayBillingEntitlementTest {
         val withinGrace = BillingEntitlementBridge.recomputeNow(now + 6L * DAY)
         assertThat(withinGrace.effectiveTier).isEqualTo(AccessTier.FULL_PREMIUM)
 
-        // Past the 7-day grace window the app stops pretending and returns to Free.
+        // Past the 7-day grace window the purchase evidence stops counting.
         val afterGrace = BillingEntitlementBridge.recomputeNow(now + 8L * DAY)
-        assertThat(afterGrace.effectiveTier).isEqualTo(AccessTier.FREE)
+        assertThat(BillingEntitlementBridge.snapshot.value.activeBillingGrants).isEmpty()
+        assertThat(afterGrace.effectiveTier)
+            .isEqualTo(if (InternalAccessPolicy.FULL_PRO_UNLOCK) AccessTier.FULL_PREMIUM else AccessTier.FREE)
         assertThat(BillingPurchaseLedger.OFFLINE_GRACE_MILLIS).isEqualTo(7L * 24L * 60L * 60L * 1000L)
     }
 

@@ -7,6 +7,7 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.EntitlementState
+import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.engine.OnboardingEngine
 import `in`.evorez.executing.domain.engine.OnboardingPriorityArea
 import `in`.evorez.executing.domain.engine.OnboardingStarterDraft
@@ -329,8 +330,14 @@ class Phase13P1bUiUxRefinementTest {
             widgetCustomizationEnabled = true,
             widgetLayoutLocked = true
         )
-        // P2: the live entitlement is the locked Free baseline, so widget customization is Premium.
-        assertFalse(WidgetCustomizationPolicy.isCustomizationEnabled(enabledWithLegacyLock))
+        // P2/P14: widget customization is Premium. The Free lock is asserted with an explicit Free
+        // state, because this internal build publishes a Pro baseline.
+        val freeLockedState = EntitlementState(
+            effectiveTier = AccessTier.FREE,
+            enforceWidgetCustomizationLock = true,
+            canCustomizeWidgets = false
+        )
+        assertFalse(WidgetCustomizationPolicy.isCustomizationEnabled(enabledWithLegacyLock, freeLockedState))
 
         val premiumState = EntitlementState(canCustomizeWidgets = true)
         assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(enabledWithLegacyLock, premiumState))

@@ -188,6 +188,9 @@ class ExecutingApplication : Application() {
             // P3: adopt the new Light + Sapphire Blue design once, for existing installs too.
             // Idempotent (persisted marker); never overrides a later user choice.
             runCatching { preferences.applyP3AppearanceMigrationOnce() }
+            // P14: internal build — ensure the widget customization toggle is on (Pro baseline is
+            // already published by EntitlementManager.baselineState).
+            runCatching { preferences.applyInternalFullAccessMigrationOnce() }
             pendingRestoreRecovery.await()
             if (SelectiveEncryptionConfig.ENABLE_SELECTIVE_ENCRYPTION) {
                 val migrationJournal = SelectiveEncryptionMigrationCoordinator.defaultJournalFile(this@ExecutingApplication)

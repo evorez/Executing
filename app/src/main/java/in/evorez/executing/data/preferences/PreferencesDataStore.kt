@@ -12,6 +12,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import `in`.evorez.executing.domain.entitlement.InternalAccessPolicy
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
@@ -1148,6 +1149,22 @@ class PreferencesRepository(private val context: Context) {
      * AMOLED / Crimson is never overridden again.
      */
     suspend fun applyP3AppearanceMigrationOnce() = update { it.withP3AppearanceDesignOnce() }
+
+    /**
+     * P14 — internal build only: make sure in-app widget customization is switched on.
+     *
+     * "Advanced widgets unlocked" needs both the Pro tier ([EntitlementManager]) *and* the user
+     * toggle, which defaults to off. An owner/internal build therefore flips it once. Normal builds
+     * are untouched (`InternalAccessPolicy.FULL_PRO_UNLOCK == false` → identity), and a later manual
+     * change by the owner is never overridden again because the toggle is then already true.
+     */
+    suspend fun applyInternalFullAccessMigrationOnce() = update { settings ->
+        if (!InternalAccessPolicy.FULL_PRO_UNLOCK || settings.widgetCustomizationEnabled) {
+            settings
+        } else {
+            settings.copy(widgetCustomizationEnabled = true, widgetLayoutLocked = false)
+        }
+    }
 
     suspend fun resetFonts() = update {
         it.copy(

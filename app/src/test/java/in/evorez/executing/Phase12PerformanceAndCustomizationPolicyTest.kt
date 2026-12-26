@@ -132,7 +132,14 @@ class Phase12PerformanceAndCustomizationPolicyTest {
             canCustomizeWidgets = true
         )
         val enabled = AppSettings(widgetCustomizationEnabled = true, widgetLayoutLocked = false)
-        assertFalse(WidgetCustomizationPolicy.isCustomizationEnabled(enabled))
+        // P14: this build publishes a Pro baseline, so the Free lock is asserted with an explicit
+        // Free state instead of whatever the live manager happens to hold.
+        val freeLockedExplicitState = EntitlementState(
+            effectiveTier = AccessTier.FREE,
+            enforceWidgetCustomizationLock = true,
+            canCustomizeWidgets = false
+        )
+        assertFalse(WidgetCustomizationPolicy.isCustomizationEnabled(enabled, freeLockedExplicitState))
         assertTrue(WidgetCustomizationPolicy.isCustomizationEnabled(enabled, premiumState))
         assertTrue(WidgetCustomizationPolicy.canEnterEditMode(enabled, premiumState))
         assertTrue(WidgetCustomizationPolicy.shouldShowEmptySlotTarget(enabled, true, premiumState))
