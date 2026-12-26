@@ -1,104 +1,127 @@
-# Installed skills
+# Installed skills — inventory & usage
 
-Eight vendored bundles, all Markdown-first and license-clean. **Nothing here changes the app** — these
-are reference instructions for whoever (human or agent) works on the repository next. No skill has been
-applied to `app/src` yet.
+**145 active skills** from 13 vendored, license-clean upstreams. Every skill is Markdown-first
+(`SKILL.md` + references); the only binary was an unreferenced 1.6 MB screenshot, which was dropped.
 
-| Bundle | Source | License | Pinned commit | Skills |
+**Nothing here changes the app.** These are instruction files for whoever (human or agent) works on the
+repository next. No skill has been applied to `app/src` — the app tree is byte-identical to release
+commit `d2a438e`.
+
+Installed 2026-12-24. Third-party licences sit beside the skills they cover (`LICENSE*`). Upstream
+READMEs are kept verbatim as `UPSTREAM-README*.md`.
+
+---
+
+## Bundles
+
+| Bundle | Source | License | Pinned | Skills |
 |---|---|---|---|---|
-| Design & motion | [emilkowalski/skills](https://github.com/emilkowalski/skills) | MIT (`LICENSE`) | `82d613b` | 23 |
-| Android platform | [android/skills](https://github.com/android/skills) | Apache-2.0 (`LICENSE-android-skills.txt`) | `c3391a1` | 6 |
-| Engineering workflow | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT | `688f28b` | 3 |
-| Engineering quality | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | MIT | `702dac3` | 4 |
-| Compose craft | [chrisbanes/skills](https://github.com/chrisbanes/skills) | Apache-2.0 | `1936f73` | 4 |
-| Compose performance | [skydoves/compose-performance-skills](https://github.com/skydoves/compose-performance-skills) | Apache-2.0 | `1b32f81` | 2 |
-| CI authoring | [callstackincubator/agent-skills](https://github.com/callstackincubator/agent-skills) | MIT | `59e9d17` | 1 |
-| Pipeline security | [getsentry/skills](https://github.com/getsentry/skills) | Apache-2.0 | `6bc9c0e` | 1 |
+| Android platform | [android/skills](https://github.com/android/skills) | Apache-2.0 (`LICENSE-android-skills.txt`) | `c3391a1` | 22 |
+| Compose & Kotlin craft | [chrisbanes/skills](https://github.com/chrisbanes/skills) | Apache-2.0 (`LICENSE-chrisbanes-skills.txt`) | `1936f73` | 16 |
+| Compose performance | [skydoves/compose-performance-skills](https://github.com/skydoves/compose-performance-skills) | Apache-2.0 (`LICENSE-skydoves-compose-performance-skills.txt`) | `1b32f81` | 21 |
+| Android delivery | [bitwarden/android](https://github.com/bitwarden/android) | Apache-2.0 (`LICENSE-bitwarden-android.txt`) | `5065b15` | 8 |
+| Kotlin footguns | [maxrave-dev/kotlin-footguns](https://github.com/maxrave-dev/kotlin-footguns) | MIT (`LICENSE-maxrave-kotlin-footguns.txt`) | `2c391bc` | 7 |
+| Engineering quality | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | MIT (`LICENSE-addyosmani-agent-skills.txt`) | `702dac3` | 20 |
+| Engineering workflow | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT (`LICENSE-mattpocock-skills.txt`) | `688f28b` | 20 |
+| PR/CI & security | [getsentry/skills](https://github.com/getsentry/skills) | Apache-2.0 (`LICENSE-getsentry-skills.txt`) | `6bc9c0e` | 10 |
+| CI authoring | [callstackincubator/agent-skills](https://github.com/callstackincubator/agent-skills) | MIT (`LICENSE-callstackincubator-agent-skills.txt`) | `59e9d17` | 1 |
+| Design & motion | [emilkowalski/skills](https://github.com/emilkowalski/skills) | MIT (`LICENSE`) | `82d613b` | 17 |
+| Android UI singles | [wshobson/agents](https://github.com/wshobson/agents) · [ehmo/platform-design-skills](https://github.com/ehmo/platform-design-skills) · [drjacky/claude-android-ninja](https://github.com/drjacky/claude-android-ninja) | MIT (`LICENSE-wshobson-agents.txt`, `LICENSE-ehmo-platform-design-skills.txt`, `LICENSE-drjacky-android-ninja.txt`) | `6bd8827` · `571fd52` · `5d40f86` | 3 |
 
-Installed 2026-12-24. Upstream READMEs are kept verbatim as `UPSTREAM-README*.md`; every third-party
-licence is kept beside the skills it covers. **44 skills total.**
-
----
-
-## Bundle 3 — Engineering workflow & quality (how the work gets done)
-
-These are process skills: they change *how* a change is planned, reviewed and shipped, not what the
-app looks like.
-
-| Skill | Installs | Why it is here |
-|---|---|---|
-| `code-review` (mattpocock) | 1.0M | Adversarial review of a diff before it becomes a release |
-| `diagnosing-bugs` | — | Structured bug hunt — the flaky-test class of problem in this repo |
-| `to-spec` | 959K | Turn a vague request into a checkable spec (the roadmap items are exactly this) |
-| `code-review-and-quality` (addyosmani) | 112.9K | Quality bar: naming, error paths, dead code |
-| `git-workflow-and-versioning` | 92.4K | Commit/branch/tag discipline around the release tags |
-| `doubt-driven-development` | 89.1K | Forces an explicit "what could be wrong here" pass |
-| `ci-cd-and-automation` | — | Authoring the gate/release workflows safely |
-| `github-actions` (callstack) | 14.6K | Action syntax, caching, permissions, matrix jobs |
-| `gha-security-review` (getsentry) | 27.6K | Audits workflow files for injection/secret leaks — our signing pipeline |
-| `compose-performance` (chrisbanes) | — | Recomposition/layout cost, from a Compose core engineer |
-| `compose-state-and-effects` | — | State hoisting, effect correctness |
-| `compose-component-design` | — | Component API + slot design for the design system |
-| `compose-ui-testing-patterns` | — | Compose test rules and fakes |
-| `using-strong-skipping-correctly` (skydoves) | 210 | Strong-skipping compiler mode pitfalls |
-| `deferring-state-reads` | — | Deferring reads to the draw phase (perf) |
-
-Note: `diagnosing-bugs` ships `scripts/hitl-loop.template.sh` (a template, never run automatically).
-Chris Banes' `compose-performance` is installed as `banes-compose-performance` to avoid clashing with
-the `android/skills` one.
+Deliberately **not** installed: Flutter, React Native, web/frontend, Django, Solana, TV/Wear/Auto/XR,
+Media3, Kotlin Multiplatform. `vercel/*` publishes no Android or Compose skills, so it contributed none.
 
 ---
 
-## Bundle 2 — Android platform skills (`android/skills`, Google-maintained, ★11.2K)
+## Inventory
 
-Installed into `.claude/skills/` at the user's request for the workspace only. The repository's own
-install path is `android skills add <name> --project=.`, which needs the Android CLI; the files were
-vendored directly so the sandbox needs no toolchain.
+### Android platform — `android/skills` (22)
+`adaptive` · `agp-9-upgrade` · `android-cli` · `android-intent-security` · `android-jni-security` ·
+`android-permissions-security` · `android-profiler` · `anr-audit-and-fix` · `appfunctions` ·
+`bitmap-memory-analyzer` · `compose-m2-to-m3-migration` · `edge-to-edge` · `glance-appwidget-updates-and-memory` ·
+`glance-canonical-layouts` · `jetpack-compose-performance` · `migrate-xml-views-to-jetpack-compose` ·
+`navigation-3` · `navigation-event` · `play-billing-library-version-upgrade` · `play-policy-insights` ·
+`r8-analyzer` · `testing-setup`
 
-| Skill | Installs | Maps to this repo | Applied? |
-|---|---|---|---|
-| `jetpack-compose-performance` | 2.8K | The ~130-screen Compose tree, per-frame recomposition in trackers/heatmaps | No |
-| `edge-to-edge` | 5.4K | WindowInsets handling behind `ExecutingSystemBarsEffect` and the nav clearance | No |
-| `play-billing-library-version-upgrade` | 2.9K | Play Billing 7 → current, the `PremiumPlansScreen` / `EntitlementManager` path | No |
-| `play-policy-insights` | 2.9K | Play review risk for the signed release track | No |
-| `r8-analyzer` | 4.9K | `isMinifyEnabled` release build and the R8 keep rules | No |
-| `glance-appwidget-updates-and-memory` | — | The four Jetpack Glance widgets under `ui/components/widgets` | No |
+### Compose & Kotlin craft — `chrisbanes/skills` (16)
+`android-benchmark-comparison` · `banes-compose-performance` · `changelog` · `compose-animations` ·
+`compose-component-design` · `compose-focus-navigation` · `compose-state-and-effects` ·
+`compose-ui-testing-patterns` · `gradle-run` · `grounded-writing` · `kotlin-api-design` ·
+`kotlin-concurrency-and-flow` · `kotlin-control-flow` · `release-kotlin-library` · `sharpen` · `to-plan`
 
-`play-policy-insights` and `r8-analyzer` ship Python helpers under `scripts/`; they only run when the
-skill is invoked deliberately.
+### Compose performance — `skydoves/compose-performance-skills` (21)
+`auditing-compose-performance` · `avoiding-subcomposition-pitfalls` · `choosing-derivedstateof` ·
+`collecting-flows-safely` · `configuring-lazy-prefetch` · `configuring-r8-for-compose` ·
+`debugging-recompositions` · `deferring-state-reads` · `diagnosing-compose-stability` ·
+`enforcing-stability-in-ci` · `generating-baseline-profiles` · `migrating-to-modifier-node` ·
+`optimizing-lazy-layouts` · `ordering-modifier-chains` · `stabilizing-compose-types` ·
+`testing-compose-in-release-mode` · `tracing-recompositions-at-runtime` ·
+`understanding-stability-inference` · `using-efficient-effects` · `using-strong-skipping-correctly` ·
+`visualizing-recomposition-cascades`
+
+### Android delivery — `bitwarden/android` (8)
+`build-test-verify` · `evaluating-sdk-internal-updates` · `implementing-android-code` ·
+`interacting-with-android-device` · `planning-android-implementation` · `refining-android-requirements` ·
+`reviewing-changes` · `testing-android-code`
+
+### Kotlin footguns — `maxrave-dev/kotlin-footguns` (7)
+`compose-screens-footguns` · `compose-visuals-footguns` · `data-layer-footguns` ·
+`desktop-and-build-footguns` · `engineering-method-footguns` · `footgun-scan` ·
+`state-and-background-footguns`
+
+### Engineering quality — `addyosmani/agent-skills` (20)
+`accessibility-engineering` · `api-and-interface-design` · `ci-cd-and-automation` ·
+`code-review-and-quality` · `code-simplification` · `constraint-driven-development` ·
+`context-engineering` · `debugging-and-error-recovery` · `documentation-and-adrs` ·
+`doubt-driven-development` · `git-workflow-and-versioning` · `incremental-implementation` ·
+`observability-and-instrumentation` · `performance-optimization` · `planning-and-task-breakdown` ·
+`security-and-hardening` · `shipping-and-launch` · `spec-driven-development` · `test-driven-development` ·
+`using-agent-skills`
+
+### Engineering workflow — `mattpocock/skills` (20)
+`ask-matt-eng` · `code-review` · `codebase-design` · `diagnosing-bugs` · `domain-modeling` · `grill-me` ·
+`grilling` · `handoff` · `implement` · `implement-spec` · `improve-codebase-architecture` · `pr` ·
+`research` · `retro` · `tdd` · `to-spec` · `to-tickets` · `triage` · `wait-what` · `writing-for-agents`
+
+### PR/CI & security — `getsentry/skills` (10)
+`agents-md` · `commit` · `create-branch` · `find-bugs` · `gha-security-review` · `iterate-pr` ·
+`pr-writer` · `review-loop` · `security-review` · `skill-scanner`
+
+### CI authoring — `callstackincubator/agent-skills` (1)
+`github-actions`
+
+### Design & motion — `emilkowalski/skills` (17)
+`animate` · `animation-performance` · `animation-vocabulary` · `apple-design` · `ask-emil` · `break-ui` ·
+`choreograph` · `emil-design-eng` · `find-animation-opportunities` · `gestures` · `improve-animations` ·
+`interrupt-ui` · `learn-taste` · `prototype` · `remove-animations` · `review-animations` · `ui-research`
+
+### Android UI singles (3)
+`android-design-guidelines` · `android-kotlin-compose` · `mobile-android-design`
 
 ---
 
-## Bundle 1 — Design & motion skills (`emilkowalski/skills`, MIT)
+## Which skills get loaded for which job
 
-| Skill | Use it for |
+Skills are only worth installing if they are actually opened. Working set by task:
+
+| Task | Skills loaded |
 |---|---|
-| `emil-design-eng` | Baseline philosophy: easing, durations, shadows vs borders, press feedback |
-| `animate` | Building a Compose animation from scratch (curve, duration, properties, interruption, exit) |
-| `review-animations` | Strict critique of one animation or diff before merge |
-| `improve-animations` | Codebase-wide motion audit → prioritized, self-contained fix plans |
-| `find-animation-opportunities` / `remove-animations` | Add motion where it earns its keep; strip decorative fades and delays |
-| `choreograph` | Multi-element sequences: staggered list entry, sheet + scrim + content |
-| `animation-performance` | Dropped frames — recomposition storms, animating layout instead of `graphicsLayer` |
-| `animation-vocabulary` | Naming the motion you want precisely when briefing an agent |
-| `gestures` | Drag / swipe / bottom-sheet interactions that track the finger 1:1 |
-| `apple-design` | Platform polish and fluid-motion principles (closest analogue to Material motion rules) |
-| `break-ui` | Worst-case data: long habit names, huge streak counts, empty lists |
-| `interrupt-ui` | Mid-animation taps and navigation — must not jump, restart, or eat clicks |
-| `fix-layout-shift` | Content jumping on load / after state arrives |
-| `learn-taste` | End-of-session: turn design corrections into rules |
-| `ask-emil` | Router — picks the right skill or sequence for a vague UI request |
-
-**Weak fit here (kept for completeness, do not apply blindly):** `animate-expo` (React Native/Expo),
-`mobile-native` and `fix-layout-shift` (web/PWA: 100vh bug, sticky hover, tap highlight),
-`pick-ui-library` and `ask-sonner` (JS ecosystem), `write-swift` (iOS),
-`prototype` / `ui-research` (web workflows).
+| Planning a roadmap item | `to-spec` → `planning-and-task-breakdown` → `to-tickets` → `sharpen` |
+| Writing Kotlin/Compose | `implementing-android-code` · `kotlin-control-flow` · `kotlin-api-design` · `compose-component-design` · `compose-state-and-effects` |
+| Screen look & motion | `mobile-android-design` · `android-design-guidelines` · `compose-animations` · `animate` · `review-animations` |
+| Slow/flickering UI | `banes-compose-performance` · `auditing-compose-performance` · `debugging-recompositions` · `optimizing-lazy-layouts` · `collecting-flows-safely` |
+| Reviewing a diff | `code-review` · `code-review-and-quality` · `doubt-driven-development` · `reviewing-changes` · `footgun-scan` |
+| Builds / Gradle / R8 | `build-test-verify` · `gradle-run` · `r8-analyzer` · `configuring-r8-for-compose` · `agp-9-upgrade` |
+| Tests | `testing-android-code` · `compose-ui-testing-patterns` · `test-driven-development` · `enforcing-stability-in-ci` |
+| Billing | `play-billing-library-version-upgrade` · `play-policy-insights` · `security-and-hardening` |
+| CI / release | `ci-cd-and-automation` · `github-actions` · `gha-security-review` · `shipping-and-launch` · `git-workflow-and-versioning` |
+| Bug report from a user | `diagnosing-bugs` · `find-bugs` · `debugging-and-error-recovery` |
 
 ---
 
-## House rules that override any skill
+## Archive
 
-* Never touch the Liquid Glass Navigation Bar.
-* Preserve edition identities — Neon glows, Lumina pure black, Mochi curves, Aura gradients.
-* One H1 per screen, one primary action per viewport, no duplicated metrics on a card.
-* Keep the entitlement architecture; unlock via the resolved baseline, never by bypassing `EntitlementManager`.
+`.claude/skills-archive/` holds six skills from the design bundle that describe platforms this app does
+not ship on — `write-swift` (iOS), `animate-expo` (React Native), `mobile-native` and `fix-layout-shift`
+(web/PWA), `pick-ui-library` and `ask-sonner` (JavaScript ecosystem). They stayed in the repo for
+reference but are not part of the active set, so the installed list has no off-topic entries.
