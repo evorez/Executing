@@ -74,7 +74,7 @@ Baseline 2026-12-24. `scripts/quality_bar.py` reproduces these numbers.
 | `runCatching` without `onFailure` | 735 vs 63 | every destructive op must surface failure |
 | Lazy `items(` without `key` | 10 | zero new |
 | Hardcoded `Text("…")` | 1,239 | new user-facing copy goes through `stringResource` |
-| `@Preview` coverage | 0 / 525 composables | every new screen ships one |
+| `@Preview` coverage | 15 (design system, all editions) | every new screen ships one |
 | Raw `Color(0x…)` outside `ui/theme` | 1,199 | chrome uses tokens; edition **art** may stay raw |
 | Gradient stop at `Color.Transparent` | 0 (was 20) | never — fade to the same hue at `alpha = 0f` |
 | `System.currentTimeMillis()` in `ui/` | 68 | zero new; take time from state or `ExecutingClock` |
