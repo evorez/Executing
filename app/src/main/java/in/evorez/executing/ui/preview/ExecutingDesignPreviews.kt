@@ -12,8 +12,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -182,15 +184,13 @@ private fun PreviewNarrow() = PreviewInTheme(
 )
 
 /** Right-to-left: mirroring bugs in the card paddings and the swatch row. */
-@Preview(
-    name = "Vertex · RTL",
-    showBackground = true,
-    widthDp = 360,
-    heightDp = 720,
-    layoutDirection = LayoutDirection.Rtl
-)
+@Preview(name = "Vertex · RTL", showBackground = true, widthDp = 360, heightDp = 720)
 @Composable
-private fun PreviewRtl() = PreviewInTheme(
-    AppSettings(appEdition = AppEdition.VERTEX, vertexDarkMode = true),
-    "Vertex · RTL"
-)
+private fun PreviewRtl() {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        PreviewInTheme(
+            AppSettings(appEdition = AppEdition.VERTEX, vertexDarkMode = true),
+            "Vertex · RTL"
+        )
+    }
+}

@@ -18,6 +18,13 @@ python3 scripts/quality_bar.py --changed   # only files changed vs origin/main
 ```
 
 No Android SDK in most agent sandboxes — the first real compile signal is CI (`guard-compile`, ~3 min).
+**Job logs are not downloadable from the sandbox.** Read failures from check-run annotations instead:
+
+```bash
+id=$(gh api "repos/evorez/Executing/commits/$(git rev-parse HEAD)/check-runs" \
+  --jq '.check_runs[] | select(.name=="compile_guard") | .id' | head -1)
+gh api "repos/evorez/Executing/check-runs/$id/annotations" --jq '.[] | "\(.path):\(.start_line)  \(.message)"'
+```
 
 ## Non-negotiable rules
 
