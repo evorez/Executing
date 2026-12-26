@@ -22,13 +22,13 @@ UI = SRC / "in/evorez/executing/ui"
 
 BASELINE = {
     "big_files": 80,
-    "not_null": 54,
+    "not_null": 42,
     "run_catching": 735,
     "on_failure": 63,
-    "items_no_key": 14,
+    "items_no_key": 10,
     "text_literals": 1239,
     "previews": 0,
-    "raw_colors": 1193,
+    "raw_colors": 1199,
     "wall_clock": 68,
 }
 

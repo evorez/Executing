@@ -63,12 +63,13 @@ Baseline 2026-12-24. `scripts/quality_bar.py` reproduces these numbers.
 | Metric | Baseline | Rule for new code |
 |---|---|---|
 | Files > 800 lines | 80 | no new file above 800; split when you touch one |
-| `!!` in source | 54 | zero new in backup / restore / onboarding / billing |
+| `!!` in source | 42 | zero new in backup / restore / onboarding / billing |
 | `runCatching` without `onFailure` | 735 vs 63 | every destructive op must surface failure |
-| Lazy `items(` without `key` | 14 | zero new |
+| Lazy `items(` without `key` | 10 | zero new |
 | Hardcoded `Text("…")` | 1,239 | new user-facing copy goes through `stringResource` |
 | `@Preview` coverage | 0 / 525 composables | every new screen ships one |
-| Raw `Color(0x…)` outside `ui/theme` | 1,193 | chrome uses tokens; edition **art** may stay raw |
+| Raw `Color(0x…)` outside `ui/theme` | 1,199 | chrome uses tokens; edition **art** may stay raw |
+| Gradient stop at `Color.Transparent` | 0 (was 20) | never — fade to the same hue at `alpha = 0f` |
 | `System.currentTimeMillis()` in `ui/` | 68 | zero new; take time from state or `ExecutingClock` |
 | Gradle config cache / caching / parallel | off | now on (see `gradle.properties`) |
 
