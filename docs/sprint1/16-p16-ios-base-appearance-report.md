@@ -70,5 +70,14 @@ P16 only touches layer one. No edition visual file, no Liquid Glass Navigation B
 
 ## 5. Verification
 
-`lintRelease`, `testDebugUnitTest` and `testReleaseUnitTest` run in the Pre-Release Gate on the pushed
-commit; the release is signed only after that gate is green.
+`lintRelease`, `testDebugUnitTest` and `testReleaseUnitTest` all green in the Pre-Release Gate on
+`dc486c3` (gate run 51955016108, after one retry of the pre-existing Robolectric flake
+`P21GoogleAuthAndCloudBackupTest.18` — the release-variant run of the same class passed on the first
+attempt, so it is test nondeterminism, not a P16 regression).
+
+Build history for this sprint:
+
+| Commit | What |
+|---|---|
+| `f9433ef` | P16 — iOS base appearance (first attempt; failed `compileReleaseKotlin` on two API details) |
+| `dc486c3` | P16.1 — `Modifier.Node` import + `CornerBasedShape` return types; gate green |
