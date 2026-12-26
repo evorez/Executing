@@ -103,7 +103,7 @@ fun NeonCyberMonogramBadge(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(palette.magenta.copy(alpha = 0.26f), Color.Transparent)
+                        listOf(palette.magenta.copy(alpha = 0.26f), palette.magenta.copy(alpha = 0f))
                     ),
                     radius = this.size.minDimension * 0.55f
                 )
@@ -146,7 +146,7 @@ fun NeonCyberCityHeaderArt(
                 colors = listOf(
                     palette.magenta.copy(alpha = if (isDark) 0.28f else 0.14f),
                     palette.violet.copy(alpha = if (isDark) 0.12f else 0.06f),
-                    Color.Transparent
+                    palette.violet.copy(alpha = 0f)
                 ),
                 center = moonCenter,
                 radius = h * 0.95f
@@ -158,7 +158,7 @@ fun NeonCyberCityHeaderArt(
         // Subtle cyan light beam
         drawLine(
             brush = Brush.linearGradient(
-                colors = listOf(Color.Transparent, palette.cyan.copy(alpha = if (isDark) 0.18f else 0.10f), Color.Transparent),
+                colors = listOf(palette.cyan.copy(alpha = 0f), palette.cyan.copy(alpha = if (isDark) 0.18f else 0.10f), palette.cyan.copy(alpha = 0f)),
                 start = Offset(w * 0.12f, h),
                 end = Offset(w * 0.42f, 0f)
             ),
@@ -241,7 +241,7 @@ fun NeonCyberExecutorAvatar(
         )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(palette.magenta.copy(alpha = 0.65f), palette.violet.copy(alpha = 0.24f), Color.Transparent),
+                listOf(palette.magenta.copy(alpha = 0.65f), palette.violet.copy(alpha = 0.24f), palette.violet.copy(alpha = 0f)),
                 center = Offset(w * 0.70f, h * 0.26f),
                 radius = w * 0.48f
             ),

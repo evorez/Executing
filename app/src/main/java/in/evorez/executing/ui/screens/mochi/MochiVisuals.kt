@@ -268,7 +268,7 @@ fun MochiBackdrop(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             Color.White.copy(alpha = 0.28f),
-                            Color.Transparent
+                            Color.White.copy(alpha = 0f)
                         ),
                         center = Offset(size.width * 0.20f, size.height * 0.08f),
                         radius = size.width * 0.65f
@@ -380,7 +380,7 @@ fun MochiClayCard(
                                 brush = Brush.verticalGradient(
                                     colors = listOf(
                                         palette.clayHighlight.copy(alpha = 0.94f * sheenStrength),
-                                        Color.Transparent
+                                        palette.clayHighlight.copy(alpha = 0f)
                                     ),
                                     startY = 0f,
                                     endY = size.height * 0.42f
@@ -443,7 +443,7 @@ fun MochiClayWell(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.35f else 0.40f),
-                                    Color.Transparent
+                                    palette.clayInnerShadow.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.42f
@@ -526,7 +526,7 @@ fun MochiClayButton(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.36f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.48f
@@ -652,7 +652,7 @@ fun MochiClayCheckmark(
                             brush = Brush.verticalGradient(
                                 listOf(
                                     Color.White.copy(alpha = if (checked) 0.38f else 0.85f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = this.size.height * 0.52f
@@ -847,7 +847,7 @@ fun MochiClayIcon3D(
                             brush = Brush.verticalGradient(
                                 listOf(
                                     Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.72f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = this.size.height * 0.45f
@@ -945,7 +945,7 @@ fun MochiClayLogo3D(
         )
         // Top glossy highlight
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.Transparent)),
+            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0f))),
             topLeft = Offset(w * 0.20f, h * 0.20f),
             size = Size(w * 0.60f, h * 0.22f),
             cornerRadius = CornerRadius(w * 0.16f, w * 0.16f)

@@ -806,7 +806,7 @@ fun AppearanceStudioScreen(
                                             brush = Brush.verticalGradient(
                                                 listOf(
                                                     Color.White.copy(alpha = if (colors.isDark) 0.24f else 0.62f),
-                                                    Color.Transparent,
+                                                    Color.White.copy(alpha = 0f),
                                                     Color.White.copy(alpha = if (colors.isDark) 0.10f else 0.26f)
                                                 )
                                             ),

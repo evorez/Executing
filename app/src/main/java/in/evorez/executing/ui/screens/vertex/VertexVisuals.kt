@@ -197,7 +197,7 @@ fun VertexBackdropCanvas(modifier: Modifier = Modifier) {
 
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.accent.copy(alpha = glowAlphaTop), Color.Transparent),
+                colors = listOf(palette.accent.copy(alpha = glowAlphaTop), palette.accent.copy(alpha = 0f)),
                 center = Offset(w * 0.5f, h * 0.06f),
                 radius = w * 0.85f
             ),
@@ -207,7 +207,7 @@ fun VertexBackdropCanvas(modifier: Modifier = Modifier) {
 
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.accent.copy(alpha = glowAlphaEdge), Color.Transparent),
+                colors = listOf(palette.accent.copy(alpha = glowAlphaEdge), palette.accent.copy(alpha = 0f)),
                 center = Offset(w * 0.05f, h * 0.62f),
                 radius = w * 0.65f
             ),
@@ -241,7 +241,7 @@ fun VertexMountainHeroArt(
         // Atmospheric mist behind peaks
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(glow.copy(alpha = 0.42f), Color.Transparent),
+                colors = listOf(glow.copy(alpha = 0.42f), glow.copy(alpha = 0f)),
                 center = Offset(w * 0.65f, h * 0.30f),
                 radius = h * 0.85f
             ),
@@ -527,7 +527,7 @@ fun VertexGlassCard(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.36f * sheenStrength),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.46f
@@ -561,7 +561,7 @@ fun VertexExecutionScoreCard(
                     if (!palette.isDark) {
                         Modifier.background(
                             Brush.horizontalGradient(
-                                listOf(Color.Transparent, palette.accentSoft.copy(alpha = 0.55f))
+                                listOf(palette.accentSoft.copy(alpha = 0f), palette.accentSoft.copy(alpha = 0.55f))
                             )
                         )
                     } else Modifier

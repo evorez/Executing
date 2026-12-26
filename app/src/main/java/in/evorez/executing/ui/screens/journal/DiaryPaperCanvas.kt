@@ -111,7 +111,7 @@ private fun DrawScope.drawSpineAndBorder(
     if (shadowAlpha > 0.01f) {
         drawRect(
             brush = Brush.horizontalGradient(
-                colors = listOf(Color.Black.copy(alpha = shadowAlpha), Color.Transparent),
+                colors = listOf(Color.Black.copy(alpha = shadowAlpha), Color.Black.copy(alpha = 0f)),
                 startX = 0f,
                 endX = (w * 0.08f).coerceAtLeast(24f)
             ),

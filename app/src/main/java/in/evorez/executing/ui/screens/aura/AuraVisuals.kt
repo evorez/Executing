@@ -238,7 +238,7 @@ fun AuraWaveBackdrop(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         palette.accentMid.copy(alpha = if (palette.isDark) 0.16f else 0.18f),
-                        Color.Transparent
+                        palette.accentMid.copy(alpha = 0f)
                     ),
                     center = Offset(w * 0.88f, h * 0.12f),
                     radius = w * 0.72f
@@ -250,7 +250,7 @@ fun AuraWaveBackdrop(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         palette.skyInk.copy(alpha = if (palette.isDark) 0.10f else 0.12f),
-                        Color.Transparent
+                        palette.skyInk.copy(alpha = 0f)
                     ),
                     center = Offset(w * 0.14f, h * 0.78f),
                     radius = w * 0.65f
@@ -296,7 +296,7 @@ fun AuraWaveBackdrop(
                 brush = Brush.verticalGradient(
                     colors = listOf(
                         palette.wavePrimary.copy(alpha = if (palette.isDark) 0.44f else 0.66f),
-                        Color.Transparent
+                        palette.wavePrimary.copy(alpha = 0f)
                     ),
                     startY = h * 0.56f,
                     endY = h
@@ -398,7 +398,7 @@ fun AuraCard(
                         val peakAlpha = (if (palette.isDark) 0.13f else 0.46f) * sheenStrength
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                colors = listOf(Color.White.copy(alpha = peakAlpha), Color.Transparent),
+                                colors = listOf(Color.White.copy(alpha = peakAlpha), Color.White.copy(alpha = 0f)),
                                 startY = 0f,
                                 endY = size.height * 0.48f
                             ),

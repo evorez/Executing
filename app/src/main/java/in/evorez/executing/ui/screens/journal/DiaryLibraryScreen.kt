@@ -404,7 +404,7 @@ fun DiaryLibraryScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(NotebookLibraryFilter.entries) { f ->
+                        items(NotebookLibraryFilter.entries, key = { it.name }) { f ->
                             FilterChip(
                                 selected = filter == f,
                                 onClick = { filter = f },
@@ -428,7 +428,7 @@ fun DiaryLibraryScreen(
                         item {
                             Text("Sort:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        items(DiarySortOrder.entries) { ord ->
+                        items(DiarySortOrder.entries, key = { it.name }) { ord ->
                             FilterChip(
                                 selected = sortOrder == ord,
                                 onClick = { onUpdateDiarySettings { it.copy(sortOrder = ord.name) } },

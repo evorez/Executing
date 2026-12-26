@@ -372,7 +372,7 @@ private fun DrawScope.drawBookSpineAndEdges(spec: DiaryCoverSpec, showBorder: Bo
             colors = listOf(
                 Color(spec.spineColorHex).copy(alpha = 0.75f),
                 Color.Black.copy(alpha = 0.25f),
-                Color.Transparent
+                Color.Black.copy(alpha = 0f)
             ),
             startX = 0f,
             endX = spineW * 1.45f
@@ -570,7 +570,7 @@ private fun DrawScope.drawMaterialTexture(material: DiaryCoverMaterialKind, isDa
         DiaryCoverMaterialKind.SILK_SATIN, DiaryCoverMaterialKind.METALLIC_FOIL -> {
             drawRect(
                 brush = Brush.linearGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.09f), Color.Transparent, Color.White.copy(alpha = 0.05f)),
+                    colors = listOf(Color.White.copy(alpha = 0.09f), Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.05f)),
                     start = Offset(0f, 0f),
                     end = Offset(w, h * 0.6f)
                 )
@@ -752,7 +752,7 @@ private fun DrawScope.drawCoverArtwork(spec: DiaryCoverSpec, ribbonColor: Color)
         DiaryCoverArtworkKind.CHERRY_NIGHT_LANTERN -> {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(foil.copy(alpha = 0.45f), Color.Transparent),
+                    colors = listOf(foil.copy(alpha = 0.45f), foil.copy(alpha = 0f)),
                     center = Offset(w * 0.72f, h * 0.23f),
                     radius = w * 0.22f
                 ),
@@ -769,7 +769,7 @@ private fun DrawScope.drawCoverArtwork(spec: DiaryCoverSpec, ribbonColor: Color)
         DiaryCoverArtworkKind.GALAXY_NEBULA -> {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(accent.copy(alpha = 0.48f), Color.Transparent),
+                    colors = listOf(accent.copy(alpha = 0.48f), accent.copy(alpha = 0f)),
                     center = Offset(cx, cy),
                     radius = w * 0.38f
                 ),

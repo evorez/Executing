@@ -239,7 +239,7 @@ fun LuminaSunriseBackdrop(
                             colors = listOf(
                                 glowColor.copy(alpha = 0.14f * clampedGlow),
                                 glowColor.copy(alpha = 0.05f * clampedGlow),
-                                Color.Transparent
+                                glowColor.copy(alpha = 0f)
                             ),
                             center = Offset(w * 0.72f, h * 0.14f),
                             radius = w * 0.62f
@@ -252,7 +252,7 @@ fun LuminaSunriseBackdrop(
                             colors = listOf(
                                 glowColor.copy(alpha = 0.09f * clampedGlow),
                                 glowColor.copy(alpha = 0.03f * clampedGlow),
-                                Color.Transparent
+                                glowColor.copy(alpha = 0f)
                             ),
                             center = Offset(w * 0.22f, h * 0.78f),
                             radius = w * 0.56f
@@ -270,7 +270,7 @@ fun LuminaSunriseBackdrop(
 
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x52C7D2FE), Color(0x1EE0E7FF), Color.Transparent),
+                        colors = listOf(Color(0x52C7D2FE), Color(0x1EE0E7FF), Color(0x1EE0E7FF).copy(alpha = 0f)),
                         center = Offset(w * 0.14f, h * 0.22f),
                         radius = w * 0.62f
                     ),
@@ -280,7 +280,7 @@ fun LuminaSunriseBackdrop(
 
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x4DFFDEC8), Color(0x1AFDE8D7), Color.Transparent),
+                        colors = listOf(Color(0x4DFFDEC8), Color(0x1AFDE8D7), Color(0x1AFDE8D7).copy(alpha = 0f)),
                         center = Offset(w * 0.86f, h * 0.44f),
                         radius = w * 0.58f
                     ),
@@ -290,7 +290,7 @@ fun LuminaSunriseBackdrop(
 
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x46DDD6FE), Color(0x16BAE6FD), Color.Transparent),
+                        colors = listOf(Color(0x46DDD6FE), Color(0x16BAE6FD), Color(0x16BAE6FD).copy(alpha = 0f)),
                         center = Offset(w * 0.20f, h * 0.74f),
                         radius = w * 0.62f
                     ),
@@ -393,7 +393,7 @@ fun LuminaMiniMountainFlagArt(modifier: Modifier = Modifier) {
         drawPath(
             path = front,
             brush = Brush.verticalGradient(
-                listOf(palette.indigo.copy(alpha = 0.35f), Color.Transparent)
+                listOf(palette.indigo.copy(alpha = 0.35f), palette.indigo.copy(alpha = 0f))
             )
         )
 
@@ -517,7 +517,7 @@ fun LuminaGlassCard(
                     val rPx = cornerRadius.toPx().coerceAtMost(minOf(size.width, size.height) * 0.5f)
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.44f * sheenScale), Color.Transparent),
+                            colors = listOf(Color.White.copy(alpha = 0.44f * sheenScale), Color.White.copy(alpha = 0f)),
                             startY = 0f,
                             endY = size.height * 0.50f
                         ),

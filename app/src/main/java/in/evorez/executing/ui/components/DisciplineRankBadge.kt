@@ -532,9 +532,9 @@ fun DisciplineRankBadge(
                     drawRect(
                         brush = Brush.linearGradient(
                             colors = listOf(
-                                Color.Transparent,
+                                Color.White.copy(alpha = 0f),
                                 Color.White.copy(alpha = if (interactiveTiltActive) 0.20f else 0.14f),
-                                Color.Transparent
+                                Color.White.copy(alpha = 0f)
                             ),
                             start = Offset(xCenter - band, 0f),
                             end = Offset(xCenter + band, this.size.height)

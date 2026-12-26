@@ -190,7 +190,7 @@ fun EditionFocusBackdrop(
                 AppEdition.NEON -> Brush.verticalGradient(
                     listOf(
                         colors.accent.copy(alpha = if (colors.isDark) 0.12f else 0.06f),
-                        Color.Transparent,
+                        colors.accent.copy(alpha = 0f),
                         Color(0xFFFF00B8).copy(alpha = if (colors.isDark) 0.09f else 0.04f)
                     )
                 )
@@ -198,25 +198,25 @@ fun EditionFocusBackdrop(
                     listOf(
                         Color(0xFFA78BFA).copy(alpha = if (colors.isDark) 0.10f else 0.11f),
                         Color(0xFFF59E0B).copy(alpha = if (colors.isDark) 0.04f else 0.06f),
-                        Color.Transparent
+                        Color(0xFFF59E0B).copy(alpha = 0f)
                     )
                 )
                 AppEdition.AURA -> Brush.verticalGradient(
                     listOf(
                         Color(0xFF818CF8).copy(alpha = if (colors.isDark) 0.09f else 0.08f),
-                        Color.Transparent
+                        Color(0xFF818CF8).copy(alpha = 0f)
                     )
                 )
                 AppEdition.MOCHI -> Brush.verticalGradient(
                     listOf(
                         colors.accent.copy(alpha = if (colors.isDark) 0.08f else 0.07f),
-                        Color.Transparent
+                        colors.accent.copy(alpha = 0f)
                     )
                 )
                 AppEdition.VERTEX -> Brush.verticalGradient(
                     listOf(
                         Color(0xFF10B981).copy(alpha = if (colors.isDark) 0.09f else 0.05f),
-                        Color.Transparent
+                        Color(0xFF10B981).copy(alpha = 0f)
                     )
                 )
                 AppEdition.CLASSIC -> null

@@ -241,7 +241,7 @@ fun RankUnlockCelebrationOverlay(
                                     colors = listOf(
                                         Color.Transparent,
                                         palette.highlight.copy(alpha = if (isExecutor) 0.22f else 0.14f),
-                                        Color.Transparent
+                                        palette.highlight.copy(alpha = 0f)
                                     ),
                                     start = Offset(sweepX - size.width * 0.28f, 0f),
                                     end = Offset(sweepX + size.width * 0.28f, size.height)

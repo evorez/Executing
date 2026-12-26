@@ -2846,7 +2846,7 @@ private fun VertexStatsTab(
                         drawPath(
                             path = fillPath,
                             brush = Brush.verticalGradient(
-                                colors = listOf(lineColor.copy(alpha = 0.28f), Color.Transparent)
+                                colors = listOf(lineColor.copy(alpha = 0.28f), lineColor.copy(alpha = 0f))
                             )
                         )
                         drawPath(

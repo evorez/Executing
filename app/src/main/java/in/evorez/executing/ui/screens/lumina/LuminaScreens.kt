@@ -4004,7 +4004,7 @@ private fun LuminaMiniSparkline(
         }
         drawPath(
             path = fillPath,
-            brush = Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.28f), Color.Transparent))
+            brush = Brush.verticalGradient(listOf(lineColor.copy(alpha = 0.28f), lineColor.copy(alpha = 0f)))
         )
         drawPath(
             path = linePath,
@@ -4062,7 +4062,7 @@ private fun LuminaCompletionTrendChart(
                 }
                 drawPath(
                     path = area,
-                    brush = Brush.verticalGradient(listOf(palette.violet.copy(alpha = 0.25f), Color.Transparent))
+                    brush = Brush.verticalGradient(listOf(palette.violet.copy(alpha = 0.25f), palette.violet.copy(alpha = 0f)))
                 )
                 drawPath(
                     path = path,

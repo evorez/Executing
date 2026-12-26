@@ -347,7 +347,7 @@ fun BookPageCurlCanvas(
                             listOf(
                                 Color.Black.copy(alpha = 0.24f * (1f - progress * 0.3f)),
                                 Color.Black.copy(alpha = 0.08f),
-                                Color.Transparent
+                                Color.Black.copy(alpha = 0f)
                             )
                         } else {
                             listOf(

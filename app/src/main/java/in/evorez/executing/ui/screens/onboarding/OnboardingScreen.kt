@@ -869,7 +869,7 @@ private fun OnboardingPage1Atmosphere(reduceMotion: Boolean) {
             brush = Brush.radialGradient(
                 colors = listOf(
                     colors.accent.copy(alpha = 0.07f),
-                    Color.Transparent
+                    colors.accent.copy(alpha = 0f)
                 ),
                 center = Offset(w * 0.84f, h * 0.72f),
                 radius = w * 0.55f

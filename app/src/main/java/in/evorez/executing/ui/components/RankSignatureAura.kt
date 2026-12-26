@@ -207,7 +207,7 @@ internal fun RankSignatureAuraCanvas(
                     colors = listOf(
                         palette.primary.copy(alpha = if (detailTier == BadgeDetailTier.COMPACT) 0.14f else 0.22f),
                         palette.auraGlow.copy(alpha = 0.08f),
-                        Color.Transparent
+                        palette.auraGlow.copy(alpha = 0f)
                     ),
                     center = shiftedCenter,
                     radius = radius * 0.96f

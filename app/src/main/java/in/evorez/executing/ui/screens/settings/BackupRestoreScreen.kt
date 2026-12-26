@@ -851,7 +851,7 @@ fun BackupRestoreScreen(
                     ExecutingCard(elevated = true) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = workingLabel!!,
+                                text = workingLabel.orEmpty(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textPrimary
                             )
@@ -868,7 +868,7 @@ fun BackupRestoreScreen(
                 item {
                     ExecutingCard(accentBorder = statusIsError) {
                         Text(
-                            text = statusMsg!!,
+                            text = statusMsg.orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (statusIsError) colors.danger else colors.success
                         )
@@ -1194,8 +1194,9 @@ fun BackupRestoreScreen(
         }
     }
 
-    if (pendingExportTarget != null) {
-        val target = pendingExportTarget!!
+    val exportTargetSnapshot = pendingExportTarget
+    if (exportTargetSnapshot != null) {
+        val target = exportTargetSnapshot
         EncryptedBackupCreatePasswordDialog(
             onConfirm = { passwordChars ->
                 pendingExportTarget = null
@@ -1272,8 +1273,9 @@ fun BackupRestoreScreen(
         )
     }
 
-    if (pendingPlaintextWarningTarget != null) {
-        val target = pendingPlaintextWarningTarget!!
+    val plaintextTargetSnapshot = pendingPlaintextWarningTarget
+    if (plaintextTargetSnapshot != null) {
+        val target = plaintextTargetSnapshot
         val audioWarning = if (includeVoiceAudioInBackup) {
             "\n\nVoice recordings will also be embedded as unencrypted Base64 audio inside the JSON file."
         } else {
@@ -1340,8 +1342,9 @@ fun BackupRestoreScreen(
         )
     }
 
-    if (pendingEncryptedRestoreRaw != null) {
-        val encryptedRaw = pendingEncryptedRestoreRaw!!
+    val encryptedRestoreSnapshot = pendingEncryptedRestoreRaw
+    if (encryptedRestoreSnapshot != null) {
+        val encryptedRaw = encryptedRestoreSnapshot
         EncryptedBackupDecryptPasswordDialog(
             isBusy = isDecrypting,
             errorMessage = decryptError,
@@ -1374,8 +1377,10 @@ fun BackupRestoreScreen(
         )
     }
 
-    if (pendingPreview != null && pendingRestoreRaw != null) {
-        val p = pendingPreview!!
+    val previewSnapshot = pendingPreview
+    val restoreRawSnapshot = pendingRestoreRaw
+    if (previewSnapshot != null && restoreRawSnapshot != null) {
+        val p = previewSnapshot
         RestorePreviewDialog(
             preview = p,
             accountLabel = settings.cloudAccountV1.signedInEmail.ifBlank {
@@ -1386,7 +1391,7 @@ fun BackupRestoreScreen(
             replaceConfirmText = replaceConfirmText,
             onReplaceConfirmTextChange = { replaceConfirmText = it },
             onConfirm = {
-                val raw = pendingRestoreRaw!!
+                val raw = restoreRawSnapshot
                 val wasEncrypted = pendingRestoreEncrypted
                 val pwdChars = pendingRestorePasswordChars
                 val chosenMode = restoreMode

@@ -53,7 +53,7 @@ fun ProgramCompletionBadgeCanvas(
         if (unlocked) {
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(primary.copy(alpha = 0.28f), Color.Transparent),
+                    colors = listOf(primary.copy(alpha = 0.28f), primary.copy(alpha = 0f)),
                     center = Offset(cx, cy),
                     radius = radius * 1.25f
                 ),

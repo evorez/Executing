@@ -314,7 +314,7 @@ fun ExecutingPremiumHeroEmblem(
                     colors = listOf(
                         ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.25f * pulseAlpha),
                         ExecutingPremiumTokens.CrimsonPrecision.copy(alpha = 0.08f * pulseAlpha),
-                        Color.Transparent
+                        ExecutingPremiumTokens.CrimsonPrecision.copy(alpha = 0f)
                     ),
                     center = Offset(cx, cy),
                     radius = w * 0.52f
@@ -345,7 +345,7 @@ fun ExecutingPremiumHeroEmblem(
             // Soft metallic shadow offset
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color.Black.copy(alpha = 0.65f), Color.Transparent),
+                    colors = listOf(Color.Black.copy(alpha = 0.65f), Color.Black.copy(alpha = 0f)),
                     center = Offset(cx, cy + w * 0.04f),
                     radius = w * 0.39f
                 ),

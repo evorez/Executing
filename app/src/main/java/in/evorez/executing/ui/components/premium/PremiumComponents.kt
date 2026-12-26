@@ -218,7 +218,7 @@ fun PremiumHeroCenterpiece(
                     colors = listOf(
                         ExecutingPremiumTokens.ChampagneGold.copy(alpha = 0.14f),
                         ExecutingPremiumTokens.CrimsonPrecision.copy(alpha = 0.04f),
-                        Color.Transparent
+                        ExecutingPremiumTokens.CrimsonPrecision.copy(alpha = 0f)
                     ),
                     center = Offset(size.width / 2f, size.height * 0.32f),
                     radius = size.width * 0.68f

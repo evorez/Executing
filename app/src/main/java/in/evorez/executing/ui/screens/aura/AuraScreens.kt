@@ -3222,7 +3222,7 @@ private fun AuraInsightsTab(
                         drawPath(
                             path = fillPath,
                             brush = Brush.verticalGradient(
-                                colors = listOf(palette.accent.copy(alpha = 0.24f), Color.Transparent),
+                                colors = listOf(palette.accent.copy(alpha = 0.24f), palette.accent.copy(alpha = 0f)),
                                 startY = 0f,
                                 endY = h
                             )

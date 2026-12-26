@@ -595,7 +595,7 @@ private fun VisualWidgetGalleryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(end = 8.dp)
                 ) {
-                    items(LauncherGalleryCategory.entries) { category ->
+                    items(LauncherGalleryCategory.entries, key = { it.name }) { category ->
                         val selected = selectedCategory == category && searchQuery.isBlank()
                         FilterChip(
                             selected = selected,

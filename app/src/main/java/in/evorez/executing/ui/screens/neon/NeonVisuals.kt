@@ -205,7 +205,7 @@ fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
         val beamAlpha = if (palette.isDark) 0.16f else 0.08f
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.magenta.copy(alpha = beamAlpha * 0.85f), Color.Transparent),
+                colors = listOf(palette.magenta.copy(alpha = beamAlpha * 0.85f), palette.magenta.copy(alpha = 0f)),
                 center = Offset(size.width * 0.86f, size.height * 0.10f),
                 radius = size.width * 0.78f
             ),
@@ -214,7 +214,7 @@ fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.cyan.copy(alpha = beamAlpha * 0.80f), Color.Transparent),
+                colors = listOf(palette.cyan.copy(alpha = beamAlpha * 0.80f), palette.cyan.copy(alpha = 0f)),
                 center = Offset(size.width * 0.14f, size.height * 0.28f),
                 radius = size.width * 0.72f
             ),
@@ -223,7 +223,7 @@ fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.violet.copy(alpha = beamAlpha * 0.75f), Color.Transparent),
+                colors = listOf(palette.violet.copy(alpha = beamAlpha * 0.75f), palette.violet.copy(alpha = 0f)),
                 center = Offset(size.width * 0.65f, size.height * 0.78f),
                 radius = size.width * 0.80f
             ),
@@ -447,7 +447,7 @@ fun NeonGlassCard(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = (if (palette.isDark) 0.10f else 0.36f) * sheenStrength),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.46f

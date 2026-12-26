@@ -82,7 +82,7 @@ fun AiryBackdrop(
                     colors = listOf(
                         colors.accent.copy(alpha = glow),
                         colors.accent.copy(alpha = glow * 0.35f),
-                        Color.Transparent
+                        colors.accent.copy(alpha = 0f)
                     ),
                     startY = 0f,
                     endY = size.height * 0.62f
@@ -93,7 +93,7 @@ fun AiryBackdrop(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         colors.accent.copy(alpha = glow * 0.55f),
-                        Color.Transparent
+                        colors.accent.copy(alpha = 0f)
                     ),
                     center = Offset(size.width * 0.5f, size.height * 0.06f),
                     radius = size.width * 0.85f

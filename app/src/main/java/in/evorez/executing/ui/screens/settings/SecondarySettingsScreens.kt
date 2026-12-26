@@ -516,7 +516,7 @@ fun AboutScreen(
                                         colors = listOf(
                                             colors.accent.copy(alpha = glowAlpha),
                                             colors.accent.copy(alpha = glowAlpha * 0.35f),
-                                            Color.Transparent
+                                            colors.accent.copy(alpha = 0f)
                                         ),
                                         radius = maxRadius
                                     ),
@@ -811,7 +811,7 @@ private fun AboutClayIconButton(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.90f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.48f

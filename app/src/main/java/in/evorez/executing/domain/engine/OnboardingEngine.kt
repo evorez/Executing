@@ -373,13 +373,20 @@ object OnboardingEngine {
 
         val chosen = selectedPriorityIds.distinct().take(MAX_PRIORITY_SELECTIONS)
         if (chosen.isEmpty()) {
-            return listOf(
-                poolByPriority[OnboardingPriorityArea.FOCUS_PRODUCTIVITY.id]!!.first(),
-                poolByPriority[OnboardingPriorityArea.HEALTH_FITNESS.id]!![1],
-                poolByPriority[OnboardingPriorityArea.STUDY_LEARNING.id]!!.first(),
-                poolByPriority[OnboardingPriorityArea.DISCIPLINE.id]!!.first(),
-                poolByPriority[OnboardingPriorityArea.SLEEP_RECOVERY.id]!!.first()
+            // No priority picked yet: one starter per core area, second entry for health when present.
+            // Missing pools are skipped instead of crashing the first onboarding render.
+            val fallbackOrder = listOf(
+                OnboardingPriorityArea.FOCUS_PRODUCTIVITY.id,
+                OnboardingPriorityArea.HEALTH_FITNESS.id,
+                OnboardingPriorityArea.STUDY_LEARNING.id,
+                OnboardingPriorityArea.DISCIPLINE.id,
+                OnboardingPriorityArea.SLEEP_RECOVERY.id
             )
+            val fallback = fallbackOrder.mapIndexedNotNull { index, id ->
+                val pool = poolByPriority[id] ?: return@mapIndexedNotNull null
+                if (index == 1) pool.getOrNull(1) ?: pool.firstOrNull() else pool.firstOrNull()
+            }.distinctBy { it.id }
+            if (fallback.isNotEmpty()) return fallback
         }
 
         // Round-robin across selected priorities so recommendations represent every selected area up front

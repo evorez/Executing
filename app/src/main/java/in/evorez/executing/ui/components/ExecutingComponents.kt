@@ -735,7 +735,7 @@ fun ExecutingCard(
                                 colors = listOf(
                                     Color.White.copy(alpha = sheenAlpha),
                                     Color.White.copy(alpha = sheenAlpha * 0.25f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.48f

@@ -479,7 +479,7 @@ fun DiaryStickersAndStationerySheet(
 
             // 12 Sticker Categories
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(DiaryStickerCategory.entries) { cat ->
+                items(DiaryStickerCategory.entries, key = { it.name }) { cat ->
                     FilterChip(
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = cat },

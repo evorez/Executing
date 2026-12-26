@@ -149,7 +149,7 @@ fun BookCoverArtwork(
                         Color.Black.copy(alpha = 0.30f),
                         Color.White.copy(alpha = 0.14f),
                         Color.Black.copy(alpha = 0.16f),
-                        Color.Transparent
+                        Color.Black.copy(alpha = 0f)
                     ),
                     startX = 0f,
                     endX = spineW * 1.4f

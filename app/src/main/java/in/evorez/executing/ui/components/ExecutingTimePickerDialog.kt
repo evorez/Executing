@@ -316,7 +316,7 @@ fun ExecutingTimePickerDialog(
                         brush = Brush.radialGradient(
                             colors = listOf(
                                 palette.glowPrimary.copy(alpha = if (palette.isDark) 0.24f else 0.14f),
-                                Color.Transparent
+                                palette.glowPrimary.copy(alpha = 0f)
                             ),
                             center = Offset(size.width * 0.78f, size.height * 0.14f),
                             radius = size.width * 0.78f
@@ -328,7 +328,7 @@ fun ExecutingTimePickerDialog(
                         brush = Brush.radialGradient(
                             colors = listOf(
                                 palette.glowSecondary.copy(alpha = if (palette.isDark) 0.12f else 0.08f),
-                                Color.Transparent
+                                palette.glowSecondary.copy(alpha = 0f)
                             ),
                             center = Offset(size.width * 0.22f, size.height * 0.50f),
                             radius = size.width * 0.70f
@@ -1085,7 +1085,7 @@ private fun GlossyThreeColumnTimeWheel(
                                 Color.Transparent,
                                 palette.cardBorder.copy(alpha = 0.7f),
                                 palette.cardBorder.copy(alpha = 0.7f),
-                                Color.Transparent
+                                palette.cardBorder.copy(alpha = 0f)
                             )
                         )
                     )
@@ -1102,7 +1102,7 @@ private fun GlossyThreeColumnTimeWheel(
                                     Color.Transparent,
                                     palette.cardBorder.copy(alpha = 0.7f),
                                     palette.cardBorder.copy(alpha = 0.7f),
-                                    Color.Transparent
+                                    palette.cardBorder.copy(alpha = 0f)
                                 )
                             )
                         )
