@@ -110,7 +110,7 @@ class P13PlayBillingEntitlementTest {
     }
 
     @Test
-    fun signOutReturnsToFreeUntilPlayConfirmsAgain() {
+    fun signOutDropsPurchaseEvidenceAndReturnsToTheBuildBaseline() {
         BillingEntitlementBridge.onPurchases("account-a@example.com", listOf(subscription()), now)
         assertThat(EntitlementManager.isPremium).isTrue()
 

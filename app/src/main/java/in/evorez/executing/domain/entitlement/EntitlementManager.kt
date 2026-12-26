@@ -87,15 +87,16 @@ object EntitlementManager {
      * Applies the internal full-access switch to a resolved state.
      *
      * With the switch off this is the identity function, so normal builds are untouched. With it on,
-     * the resolver's own result is kept (grants, temporary passes, expiry are all still computed) and
-     * only the *access* fields are raised to Pro. This is the single place the internal build is
-     * allowed to grant access — never a screen, never a preference.
+     * the resolver's own result is kept (grants, temporary passes, expiry **and** `isLifetime` are
+     * still the truth it computed) and only the *access* fields are raised to Pro. This is the single
+     * place the internal build is allowed to grant access — never a screen, never a preference.
      */
     fun applyInternalUnlock(state: EntitlementState): EntitlementState {
         if (!InternalAccessPolicy.FULL_PRO_UNLOCK) return state
         return state.copy(
             effectiveTier = AccessTier.FULL_PREMIUM,
-            isLifetime = true,
+            // `isLifetime` deliberately keeps the resolver's value: a monthly subscriber must never
+            // be relabelled "Lifetime" just because this build unlocks everything.
             adsEnabled = false,
             maxActiveTasks = null,
             unlockedSpecialEditionsLimit = Int.MAX_VALUE,
