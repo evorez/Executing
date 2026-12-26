@@ -1,6 +1,6 @@
 # Installed skills
 
-Two vendored bundles, both Markdown-first and license-clean. **Nothing here changes the app** — these
+Eight vendored bundles, all Markdown-first and license-clean. **Nothing here changes the app** — these
 are reference instructions for whoever (human or agent) works on the repository next. No skill has been
 applied to `app/src` yet.
 
@@ -8,8 +8,44 @@ applied to `app/src` yet.
 |---|---|---|---|---|
 | Design & motion | [emilkowalski/skills](https://github.com/emilkowalski/skills) | MIT (`LICENSE`) | `82d613b` | 23 |
 | Android platform | [android/skills](https://github.com/android/skills) | Apache-2.0 (`LICENSE-android-skills.txt`) | `c3391a1` | 6 |
+| Engineering workflow | [mattpocock/skills](https://github.com/mattpocock/skills) | MIT | `688f28b` | 3 |
+| Engineering quality | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | MIT | `702dac3` | 4 |
+| Compose craft | [chrisbanes/skills](https://github.com/chrisbanes/skills) | Apache-2.0 | `1936f73` | 4 |
+| Compose performance | [skydoves/compose-performance-skills](https://github.com/skydoves/compose-performance-skills) | Apache-2.0 | `1b32f81` | 2 |
+| CI authoring | [callstackincubator/agent-skills](https://github.com/callstackincubator/agent-skills) | MIT | `59e9d17` | 1 |
+| Pipeline security | [getsentry/skills](https://github.com/getsentry/skills) | Apache-2.0 | `6bc9c0e` | 1 |
 
-Installed 2026-12-24. Upstream READMEs are kept verbatim as `UPSTREAM-README*.md`.
+Installed 2026-12-24. Upstream READMEs are kept verbatim as `UPSTREAM-README*.md`; every third-party
+licence is kept beside the skills it covers. **44 skills total.**
+
+---
+
+## Bundle 3 — Engineering workflow & quality (how the work gets done)
+
+These are process skills: they change *how* a change is planned, reviewed and shipped, not what the
+app looks like.
+
+| Skill | Installs | Why it is here |
+|---|---|---|
+| `code-review` (mattpocock) | 1.0M | Adversarial review of a diff before it becomes a release |
+| `diagnosing-bugs` | — | Structured bug hunt — the flaky-test class of problem in this repo |
+| `to-spec` | 959K | Turn a vague request into a checkable spec (the roadmap items are exactly this) |
+| `code-review-and-quality` (addyosmani) | 112.9K | Quality bar: naming, error paths, dead code |
+| `git-workflow-and-versioning` | 92.4K | Commit/branch/tag discipline around the release tags |
+| `doubt-driven-development` | 89.1K | Forces an explicit "what could be wrong here" pass |
+| `ci-cd-and-automation` | — | Authoring the gate/release workflows safely |
+| `github-actions` (callstack) | 14.6K | Action syntax, caching, permissions, matrix jobs |
+| `gha-security-review` (getsentry) | 27.6K | Audits workflow files for injection/secret leaks — our signing pipeline |
+| `compose-performance` (chrisbanes) | — | Recomposition/layout cost, from a Compose core engineer |
+| `compose-state-and-effects` | — | State hoisting, effect correctness |
+| `compose-component-design` | — | Component API + slot design for the design system |
+| `compose-ui-testing-patterns` | — | Compose test rules and fakes |
+| `using-strong-skipping-correctly` (skydoves) | 210 | Strong-skipping compiler mode pitfalls |
+| `deferring-state-reads` | — | Deferring reads to the draw phase (perf) |
+
+Note: `diagnosing-bugs` ships `scripts/hitl-loop.template.sh` (a template, never run automatically).
+Chris Banes' `compose-performance` is installed as `banes-compose-performance` to avoid clashing with
+the `android/skills` one.
 
 ---
 
