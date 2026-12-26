@@ -1,6 +1,6 @@
 # Installed skills — inventory & usage
 
-**145 active skills** from 13 vendored, license-clean upstreams. Every skill is Markdown-first
+**169 active skills** from 13 vendored, license-clean upstreams. Every skill is Markdown-first
 (`SKILL.md` + references); the only binary was an unreferenced 1.6 MB screenshot, which was dropped.
 
 **Nothing here changes the app.** These are instruction files for whoever (human or agent) works on the
@@ -125,3 +125,25 @@ Skills are only worth installing if they are actually opened. Working set by tas
 not ship on — `write-swift` (iOS), `animate-expo` (React Native), `mobile-native` and `fix-layout-shift`
 (web/PWA), `pick-ui-library` and `ask-sonner` (JavaScript ecosystem). They stayed in the repo for
 reference but are not part of the active set, so the installed list has no off-topic entries.
+
+---
+
+## Bundle 4 — added after a `gh` skill search (2026-12-24)
+
+| Source | Stars | License | Installed |
+|---|---|---|---|
+| [new-silvermoon/awesome-android-agent-skills](https://github.com/new-silvermoon/awesome-android-agent-skills) | 1032 | Apache-2.0 (`LICENSE-new-silvermoon-android-agent-skills.txt`) | 14 |
+| [Meet-Miyani/compose-skill](https://github.com/Meet-Miyani/compose-skill) | 310 | MIT (`LICENSE-meet-miyani-compose-skill.txt`) | 6 |
+| [aldefy/compose-skill](https://github.com/aldefy/compose-skill) | 615 | MIT (`LICENSE-aldefy-compose-skill.txt`) | 1 |
+| [yschimke/compose-ai-tools](https://github.com/yschimke/compose-ai-tools) | 133 | Apache-2.0 (`LICENSE-yschimke-compose-ai-tools.txt`) | 3 |
+
+`android-architecture` · `android-data-layer` · `android-viewmodel` · `android-gradle-logic` ·
+`android-coroutines` · `kotlin-concurrency-expert` · `compose-performance-audit` ·
+`gradle-build-performance` · `android-testing` · `android-emulator-skill` · `android-accessibility` ·
+`compose-navigation` · `compose-ui` · `xml-to-compose-migration` ·
+`compose-expert` · `compose` · `compose-architecture` · `compose-data` · `compose-feature` ·
+`compose-platform` · `compose-project` ·
+`flake-triage` · `render-evidence` · `steward`
+
+Skipped on purpose: `android-retrofit` and `rxjava-to-coroutines-migration` (this app has neither),
+`coil-compose` (no Coil). **Total active skills: 169.**
