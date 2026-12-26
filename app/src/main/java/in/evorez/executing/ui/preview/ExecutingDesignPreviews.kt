@@ -1,0 +1,196 @@
+package `in`.evorez.executing.ui.preview
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingSecondaryButton
+import `in`.evorez.executing.ui.theme.ExecutingTheme
+
+/**
+ * Design-system previews: one kitchen-sink composition rendered through the real
+ * [ExecutingTheme] for every edition, so a layout or token change can be checked in
+ * Android Studio instead of a full build + install.
+ *
+ * Tooling only — nothing here is referenced by the shipped app. See CLAUDE.md
+ * ("Quality bar": every new screen ships a @Preview).
+ */
+@Composable
+private fun PreviewKit(label: String) {
+    val colors = ExecutingTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.background)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.textPrimary
+        )
+        Text(
+            text = "Body copy at the default density — primary, secondary and tertiary ink.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.textSecondary
+        )
+        ExecutingCard {
+            Text("Default surface card", color = colors.textPrimary)
+        }
+        ExecutingCard(elevated = true) {
+            Text("Elevated card", color = colors.textPrimary)
+        }
+        ExecutingCard(accentBorder = true) {
+            Text("Accent-bordered card", color = colors.textPrimary)
+        }
+        ExecutingSecondaryButton(label = "Secondary action", onClick = {})
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(colors.accent, colors.success, colors.warning, colors.danger).forEach { swatch ->
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(swatch)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewInTheme(settings: AppSettings, label: String) {
+    ExecutingTheme(settings = settings) {
+        PreviewKit(label)
+    }
+}
+
+// ---------------------------------------------------------------- editions, light
+
+@Preview(name = "Classic · Light", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewClassicLight() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.CLASSIC, baseAppearance = BaseAppearance.WHITE),
+    "Classic · Light"
+)
+
+@Preview(name = "Classic · AMOLED", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewClassicAmoled() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.CLASSIC, baseAppearance = BaseAppearance.AMOLED),
+    "Classic · AMOLED"
+)
+
+@Preview(name = "Vertex · Light", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewVertexLight() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.VERTEX, vertexDarkMode = false),
+    "Vertex · Light"
+)
+
+@Preview(name = "Neon · Light", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewNeonLight() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.NEON, neonDarkMode = false),
+    "Neon · Light"
+)
+
+@Preview(name = "Lumina · Light", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewLuminaLight() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.LUMINA, luminaDarkMode = false),
+    "Lumina · Light"
+)
+
+@Preview(name = "Mochi · Light", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewMochiLight() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.MOCHI, mochiDarkMode = false),
+    "Mochi · Light"
+)
+
+@Preview(name = "Aura · Frost", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewAura() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.AURA),
+    "Aura · Frost"
+)
+
+// ---------------------------------------------------------------- editions, dark
+
+@Preview(name = "Vertex · Dark", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewVertexDark() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.VERTEX, vertexDarkMode = true),
+    "Vertex · Dark"
+)
+
+@Preview(name = "Neon · Dark", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewNeonDark() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.NEON, neonDarkMode = true),
+    "Neon · Dark"
+)
+
+@Preview(name = "Lumina · Dark", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewLuminaDark() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.LUMINA, luminaDarkMode = true),
+    "Lumina · Dark"
+)
+
+@Preview(name = "Mochi · Dark", showBackground = true, widthDp = 360, heightDp = 720)
+@Composable
+private fun PreviewMochiDark() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.MOCHI, mochiDarkMode = true),
+    "Mochi · Dark"
+)
+
+// ---------------------------------------------------------------- stress cases
+
+/** Large accessibility font scale: catches clipped labels and fixed-height rows. */
+@Preview(name = "Classic · fontScale 1.3", showBackground = true, widthDp = 360, heightDp = 900, fontScale = 1.3f)
+@Composable
+private fun PreviewLargeFont() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.CLASSIC, baseAppearance = BaseAppearance.WHITE),
+    "Classic · 130% text"
+)
+
+/** Narrow device: the smallest width the app ships against. */
+@Preview(name = "Neon · 320dp", showBackground = true, widthDp = 320, heightDp = 640)
+@Composable
+private fun PreviewNarrow() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.NEON, neonDarkMode = true),
+    "Neon · narrow"
+)
+
+/** Right-to-left: mirroring bugs in the card paddings and the swatch row. */
+@Preview(
+    name = "Vertex · RTL",
+    showBackground = true,
+    widthDp = 360,
+    heightDp = 720,
+    layoutDirection = LayoutDirection.Rtl
+)
+@Composable
+private fun PreviewRtl() = PreviewInTheme(
+    AppSettings(appEdition = AppEdition.VERTEX, vertexDarkMode = true),
+    "Vertex · RTL"
+)
