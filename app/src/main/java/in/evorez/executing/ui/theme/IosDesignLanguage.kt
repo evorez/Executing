@@ -10,10 +10,10 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.node.DelegatableNode
@@ -71,13 +71,13 @@ object ExecutingIOS {
     const val SpringStiffness: Float = 420f
 
     /** Modal sheet shape: rounded on top only, tight radius, no drift. */
-    fun sheetShape(): Shape = RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius)
+    fun sheetShape(): RoundedCornerShape = RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius)
 
     /** Alert/dialog shape. */
-    fun dialogShape(): Shape = RoundedCornerShape(dialogRadius)
+    fun dialogShape(): RoundedCornerShape = RoundedCornerShape(dialogRadius)
 
     /** Card shape — same 18dp band the design tokens already enforce. */
-    fun cardShape(radius: Dp = ExecutingRadii.card): Shape = RoundedCornerShape(radius)
+    fun cardShape(radius: Dp = ExecutingRadii.card): RoundedCornerShape = RoundedCornerShape(radius)
 
     /**
      * The app-wide interaction indication. Replaces Material's ripple with a UIKit-style
