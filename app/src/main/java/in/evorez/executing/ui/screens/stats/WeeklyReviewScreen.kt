@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.stats
 
+import `in`.evorez.executing.domain.time.DateLabels
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -86,7 +87,7 @@ fun WeeklyReviewScreen(
 
     var isMonthlyMode by remember { mutableStateOf(false) }
     val startDate = if (isMonthlyMode) today.withDayOfMonth(1) else today.minusDays(6)
-    val periodLabel = if (isMonthlyMode) "${today.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${today.year}" else "Last 7 Days ($startDate – $today)"
+    val periodLabel = if (isMonthlyMode) DateLabels.monthYear(today) else "Last 7 Days ($startDate – $today)"
 
     val logsByHabit = remember(logs) { logs.groupBy { it.habitId } }
 

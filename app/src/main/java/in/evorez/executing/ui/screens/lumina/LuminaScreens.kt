@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.lumina
 
+import `in`.evorez.executing.domain.time.DateLabels
 import android.content.ComponentName
 import android.graphics.Bitmap
 import android.view.Gravity
@@ -886,7 +887,7 @@ private fun LuminaTodayTab(
                                     .padding(vertical = 7.dp)
                             ) {
                                 Text(
-                                    text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
+                                    text = DateLabels.weekdayShort(day.dayOfWeek),
                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                                     color = if (isSelected) Color.White.copy(alpha = 0.9f) else palette.inkSecondary
                                 )
@@ -2856,7 +2857,7 @@ private fun LuminaInsightsTab(
             (6 downTo 0).map { offset ->
                 val d = today.minusDays(offset.toLong())
                 val rate = ExecutionStatsCalculator.summarizeRange(allHabits, allLogs, d, d, today).ratePercent ?: 0
-                d.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } to rate
+                DateLabels.weekdayShort(d.dayOfWeek) to rate
             }
         } else {
             (3 downTo 0).map { w ->

@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.aura
 
+import `in`.evorez.executing.domain.time.DateLabels
 import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -1355,7 +1356,7 @@ private fun AuraHabitsTab(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
+                                text = DateLabels.weekdayShort(day.dayOfWeek),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = if (isSelected) Color.White.copy(alpha = 0.88f) else palette.inkSecondary,
@@ -2012,7 +2013,7 @@ private fun AuraPlannerTab(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = day.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() },
+                                text = DateLabels.weekdayShort(day.dayOfWeek),
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = if (isSelected) Color.White.copy(alpha = 0.88f) else palette.inkMuted
@@ -2613,7 +2614,7 @@ private fun AuraPlannerTab(
                         ) {
                             Column {
                                 Text(
-                                    text = day.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() },
+                                    text = DateLabels.weekdayFull(day.dayOfWeek),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
                                     color = if (day == selectedDate) palette.accent else palette.inkPrimary

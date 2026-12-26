@@ -1,5 +1,6 @@
 package `in`.evorez.executing.domain.engine
 
+import `in`.evorez.executing.domain.time.DateLabels
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
@@ -720,7 +721,7 @@ object FocusAnalyticsEngine {
         val daily7 = (0..6).map { offset ->
             val d = weekStart.plusDays(offset.toLong())
             val mins = ExecutionStatsCalculator.summarizeFocus(workSessions, d, d).totalMinutes
-            d.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } to mins
+            DateLabels.weekdayShort(d.dayOfWeek) to mins
         }
 
         val topTargets = workSessions

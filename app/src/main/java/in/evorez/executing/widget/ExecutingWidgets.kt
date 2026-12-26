@@ -1,5 +1,6 @@
 package `in`.evorez.executing.widget
 
+import `in`.evorez.executing.domain.time.DateLabels
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -756,7 +757,7 @@ private suspend fun loadUniversalGlanceSnapshot(
 
     val weekStart = today.with(TemporalAdjusters.previousOrSame(prefs.resolvedFirstDayOfWeek()))
     val weekDays = (0..6).map { weekStart.plusDays(it.toLong()) }
-    val weekDayLabels = weekDays.map { it.dayOfWeek.name.take(1) }
+    val weekDayLabels = weekDays.map { DateLabels.weekdayNarrow(it.dayOfWeek) }
     val weekTodayIndex = weekDays.indexOf(today).coerceIn(0, 6)
     val weekDayFractions = weekDays.map { d ->
         if (d.isAfter(today)) {

@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.planner
 
+import `in`.evorez.executing.domain.time.DateLabels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -615,7 +616,7 @@ fun CalendarScreen(
         }
         ExecutingTopBar(
             title = "Calendar",
-            subtitle = "${currentMonth.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${currentMonth.year}",
+            subtitle = DateLabels.monthYear(currentMonth.month, currentMonth.year),
             onBack = onBack,
             actions = {
                 if (phase4Actions != null) {
