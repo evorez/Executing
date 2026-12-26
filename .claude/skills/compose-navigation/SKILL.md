@@ -1,5 +1,5 @@
 ---
-name: navigation3
+name: compose-navigation
 description: Implement navigation in Jetpack Compose using Navigation 3. Use when asked to build state-driven navigation, manage back stacks, scope ViewModels, implement adaptive layouts, or migrate from Navigation Compose.
 ---
 

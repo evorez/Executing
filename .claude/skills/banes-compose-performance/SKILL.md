@@ -1,5 +1,5 @@
 ---
-name: compose-performance
+name: banes-compose-performance
 description: Use when investigating Jetpack Compose recomposition cost, compiler stability reports, skippability, unstable parameters, frame-rate State reads, cross-phase snapshot back-writing, or @ReadOnlyComposable contracts.
 ---
 
