@@ -67,7 +67,7 @@ class P3ThemeFoundationTest {
         assertThat(light.accent).isEqualTo(sapphire)
         assertThat(light.isDark).isFalse()
         assertThat(light.surface).isEqualTo(Color(0xFFFFFFFF))
-        assertThat(light.background).isEqualTo(Color(0xFFF7F8FA))
+        assertThat(light.background).isEqualTo(Color(0xFFF2F2F7))
 
         val dark = buildExecutingColors(
             baseAppearance = BaseAppearance.AMOLED,
@@ -75,9 +75,9 @@ class P3ThemeFoundationTest {
             systemIsDark = true
         )
         assertThat(dark.accent).isEqualTo(sapphire)
-        // Soft iOS dark surface family, never pitch-black cards.
-        assertThat(dark.surface).isEqualTo(Color(0xFF141419))
-        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF1C1C1E))
+        // P16: UIKit three-step dark surface stack (#1C1C1E cards, #2C2C2E raised), never pitch-black cards.
+        assertThat(dark.surface).isEqualTo(Color(0xFF1C1C1E))
+        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF2C2C2E))
         assertThat(dark.background).isEqualTo(Color(0xFF000000))
     }
 

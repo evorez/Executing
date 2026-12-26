@@ -60,6 +60,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.data.backup.ExecutionFlexCardData
 import `in`.evorez.executing.data.backup.ExecutionFlexCardGenerator
 import `in`.evorez.executing.data.backup.FlexCardCategory
@@ -175,7 +176,7 @@ fun ExecutionFlexCardSheet(
         }
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surfaceElevated

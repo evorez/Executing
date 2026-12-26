@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -565,7 +566,7 @@ fun BookDetailsScreen(
         var createHabit by remember { mutableStateOf(true) }
         var startToday by remember { mutableStateOf(true) }
 
-        ModalBottomSheet(onDismissRequest = { showChallengeSetupSheet = false }, sheetState = sheetState) {
+        ModalBottomSheet(shape = ExecutingIOS.sheetShape(), onDismissRequest = { showChallengeSetupSheet = false }, sheetState = sheetState) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

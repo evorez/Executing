@@ -8,6 +8,7 @@ import android.os.Build
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -118,6 +120,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -1121,32 +1124,90 @@ fun ExecutingConfirmDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(ExecutingRadii.lg),
-        containerColor = colors.surfaceElevated,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
-        text = { Text(text = message, style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDestructive) colors.danger else colors.textPrimary,
-                    contentColor = if (isDestructive) colors.onAccent else colors.background
+    // P16: UIAlertController, not AlertDialog. Centred title/message block over a hairline, then
+    // two equal-width actions separated by a hairline — the layout people recognise as iOS.
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.widthIn(min = 270.dp, max = 340.dp),
+            shape = ExecutingIOS.dialogShape(),
+            color = colors.surfaceElevated,
+            tonalElevation = 0.dp
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    if (message.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(ExecutingBorders.hairline)
+                        .background(colors.border)
                 )
-            ) {
-                Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Row(modifier = Modifier.height(44.dp)) {
+                    IosAlertAction(
+                        label = "Cancel",
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(ExecutingBorders.hairline)
+                            .fillMaxHeight()
+                            .background(colors.border)
+                    )
+                    IosAlertAction(
+                        label = confirmLabel,
+                        color = if (isDestructive) colors.danger else colors.accent,
+                        modifier = Modifier.weight(1f),
+                        onClick = onConfirm
+                    )
+                }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun IosAlertAction(
+    label: String,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable
@@ -1208,11 +1269,13 @@ fun ExecutingSecondaryButton(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
+    // P16: UIKit secondary action — 50dp capsule with a hairline edge, not Material's 40dp box.
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = ExecutingIOS.controlHeight),
         border = BorderStroke(ExecutingBorders.hairline, colors.border),
-        shape = RoundedCornerShape(ExecutingRadii.pill)
+        shape = RoundedCornerShape(ExecutingRadii.pill),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
     ) {
         Text(text = label, color = colors.textPrimary, style = MaterialTheme.typography.labelLarge)
     }

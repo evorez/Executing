@@ -84,6 +84,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.data.backup.AchievementShareCardData
 import `in`.evorez.executing.data.backup.AchievementShareCardGenerator
 import `in`.evorez.executing.data.backup.ShareCardFormat
@@ -706,7 +707,7 @@ fun RanksAndRewardsScreen(
 
     inspectedProgramBadge?.let { badge ->
         val ctx = LocalContext.current
-        ModalBottomSheet(
+        ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
             onDismissRequest = { inspectedProgramBadgeId = null },
             containerColor = colors.surfaceElevated
         ) {
@@ -799,7 +800,7 @@ fun RanksAndRewardsScreen(
             palette.secondary.copy(alpha = 0.55f)
         }
 
-        ModalBottomSheet(
+        ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
             onDismissRequest = { inspectedRankId = null },
             containerColor = colors.surface
         ) {
@@ -2454,7 +2455,7 @@ private fun AchievementSharePreviewSheet(
         previewBitmap = bmp
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = onDismiss,
         containerColor = colors.surface
     ) {

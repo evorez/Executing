@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.R
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -1347,7 +1348,7 @@ fun PremiumUpgradeSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var previewEdition by remember { mutableStateOf<AppEdition?>(null) }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = colors.surfaceElevated

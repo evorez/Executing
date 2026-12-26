@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
 import `in`.evorez.executing.ui.theme.ExecutingRadii
@@ -245,7 +246,7 @@ fun FeatureDiscoveryTourSheet(
     val haptics = LocalExecutingHaptics.current
     var selected by rememberSaveable { mutableStateOf(initialFeature) }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceElevated
     ) {

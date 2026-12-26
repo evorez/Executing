@@ -74,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusUsageEngine
@@ -198,7 +199,7 @@ fun FocusProtectionSettingsSheet(
         FocusStoreCodec.decodeAppRestrictions(settings.focusAppRestrictionsJson)
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = colors.surfaceElevated
@@ -955,7 +956,7 @@ fun FocusAppLimitEditorDialog(
     var scope by remember { mutableStateOf(initial?.scope ?: FocusLimitScope.ALWAYS) }
     var category by remember { mutableStateOf(initial?.category ?: selectedApp?.category ?: FocusDistractionCategory.OTHER) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(), onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

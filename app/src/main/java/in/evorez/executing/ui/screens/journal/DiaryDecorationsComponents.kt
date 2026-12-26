@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.data.db.DiaryAttachmentEntity
 import `in`.evorez.executing.data.db.DiaryDecorationEntity
 import `in`.evorez.executing.domain.model.DiaryDecorationKind
@@ -457,7 +458,7 @@ fun DiaryStickersAndStationerySheet(
     var selectedCategory by remember { mutableStateOf(DiaryStickerCategory.EMOTIONS) }
     var stickyNoteText by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(), onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

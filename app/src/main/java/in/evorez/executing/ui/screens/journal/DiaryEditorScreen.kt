@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -1597,7 +1598,7 @@ fun DiaryEditorScreen(
 
     // Notebook Pages Switcher Drawer Sheet
     if (showEntryDrawer) {
-        ModalBottomSheet(
+        ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
             onDismissRequest = { showEntryDrawer = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
@@ -1760,7 +1761,7 @@ fun DiaryEditorScreen(
 
     // Quick Template Applicator
     if (showTemplatePicker) {
-        ModalBottomSheet(onDismissRequest = { showTemplatePicker = false }) {
+        ModalBottomSheet(shape = ExecutingIOS.sheetShape(), onDismissRequest = { showTemplatePicker = false }) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1883,7 +1884,7 @@ fun DiaryEditorScreen(
 
     // Export Sheet (PDF / Printable / Markdown / TXT / PNG — with privacy notice if notebook is locked)
     if (showExportSheet) {
-        ModalBottomSheet(onDismissRequest = { showExportSheet = false }) {
+        ModalBottomSheet(shape = ExecutingIOS.sheetShape(), onDismissRequest = { showExportSheet = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

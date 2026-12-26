@@ -52,6 +52,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.domain.model.DiaryFontCategory
 import `in`.evorez.executing.domain.model.DiaryInkOption
 import `in`.evorez.executing.domain.model.DiaryNotebookAppearance
@@ -136,7 +137,7 @@ fun DiaryTypographyStudioSheet(
         computeWcagContrastRatio(appState.inkColorHex, effectivePaperHex, appState.penOpacity)
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = onDismiss,
         sheetState = sheetState
     ) {

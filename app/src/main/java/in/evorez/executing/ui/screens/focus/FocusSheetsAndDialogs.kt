@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.FocusAmbientSound
@@ -114,7 +115,7 @@ fun FocusOnboardingSheet(
     }
     var pendingPrimerKind by remember { mutableStateOf<VisualPermissionKind?>(null) }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceElevated
     ) {
@@ -343,7 +344,7 @@ fun FocusProfileEditorSheet(
         installedApps = FocusCapabilities.queryLaunchableApps(context)
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceElevated
     ) {
@@ -580,7 +581,7 @@ fun FocusScheduleEditorSheet(
     val previewEndMin = if (rawEndMin == 1440) 1440 else rawEndMin % 1440
     val isOvernight = rawEndMin > 1440
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(), onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -710,7 +711,7 @@ fun FocusProtectionConsoleSheet(
         FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled, settings)
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(), onDismissRequest = onDismiss, containerColor = colors.surfaceElevated) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

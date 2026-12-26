@@ -62,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.data.db.DiaryNotebookEntity
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.model.DiaryCapability
@@ -176,7 +177,7 @@ fun DiaryCoverEditorSheet(
         }
     }
 
-    ModalBottomSheet(
+    ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
         onDismissRequest = {
             if (customCoverPath.isNotBlank() && customCoverPath != initialCustomCoverPath) {
                 DiaryMediaStorage.deleteRelativeFile(context, customCoverPath)

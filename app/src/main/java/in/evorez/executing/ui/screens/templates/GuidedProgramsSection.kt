@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.data.db.GuidedProgramEnrollmentEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.domain.engine.GuidedProgramCatalog
@@ -291,7 +292,7 @@ fun GuidedProgramsSection(
         var startToday by remember(program.id) { mutableStateOf(true) }
         val linkedIds = remember(program.id) { mutableStateListOf<Long>() }
 
-        ModalBottomSheet(
+        ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
             onDismissRequest = { inspectingProgram = null },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.surfaceElevated
@@ -400,7 +401,7 @@ fun GuidedProgramsSection(
             mutableStateOf(existingReflections[weekNum].orEmpty())
         }
 
-        ModalBottomSheet(
+        ModalBottomSheet(shape = ExecutingIOS.sheetShape(),
             onDismissRequest = { managingEnrollment = null },
             containerColor = colors.surfaceElevated
         ) {

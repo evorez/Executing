@@ -69,14 +69,16 @@ object ExecutingBorders {
 }
 
 object ExecutingMotion {
-    val StandardEasing: Easing = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
-    val FastOutEasing: Easing = CubicBezierEasing(0.4f, 0.0f, 0.2f, 1.0f)
+    // P16: UIKit curves. Entrances ease out of the origin and settle late; exits leave quickly
+    // instead of lingering, which is what makes a push/pop read as iOS rather than Material.
+    val StandardEasing: Easing = ExecutingIOS.EnterEasing
+    val FastOutEasing: Easing = ExecutingIOS.StandardEasing
 
-    // Single shared iOS-like critically damped spring spec across the app
-    const val SharedSpringDamping: Float = 0.88f
-    const val SharedSpringStiffness: Float = 380f
+    // Single shared iOS spring across the app: critically damped, so nothing overshoots.
+    const val SharedSpringDamping: Float = ExecutingIOS.SpringDamping
+    const val SharedSpringStiffness: Float = ExecutingIOS.SpringStiffness
     const val TabFadeDurationMs: Int = 200
-    const val SlideDurationMs: Int = 300
+    const val SlideDurationMs: Int = 320
 
     fun <T> iosSpring(reducedMotion: Boolean): FiniteAnimationSpec<T> =
         if (reducedMotion) {

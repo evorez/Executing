@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.theme
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -227,20 +228,27 @@ fun ExecutingTheme(
         scaleMultiplier = 1.0f
     )
 
+    // P16 iOS base appearance: Material's 28dp sheet/dialog steps are the loudest "Android" tell
+    // left in the chrome, so the theme hands out the UIKit band instead.
     val shapes = Shapes(
         extraSmall = RoundedCornerShape(ExecutingRadii.sm),
-        small = RoundedCornerShape(ExecutingRadii.md),
+        small = RoundedCornerShape(ExecutingRadii.sm),
         medium = RoundedCornerShape(ExecutingRadii.card),
-        large = RoundedCornerShape(ExecutingRadii.cardLarge),
-        extraLarge = RoundedCornerShape(ExecutingRadii.dialog)
+        large = ExecutingIOS.sheetShape(),
+        extraLarge = ExecutingIOS.dialogShape()
     )
 
     val densityTokens = androidx.compose.runtime.remember(settings.cardDensity) {
         ExecutingDensityTokens.forDensity(settings.cardDensity)
     }
 
+    // P16: one ripple-free interaction language for the whole app. Components that pass
+    // LocalIndication.current explicitly inherit it too; only hand-rolled ripple() calls opt out.
+    val iosIndication = androidx.compose.runtime.remember { ExecutingIOS.indication() }
+
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides scaledDensity,
+        LocalIndication provides iosIndication,
         LocalExecutingColors provides colors,
         LocalAppSettings provides settings,
         LocalResolvedAppearance provides resolved,
