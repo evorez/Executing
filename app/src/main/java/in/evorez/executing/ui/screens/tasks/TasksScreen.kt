@@ -1188,7 +1188,7 @@ private fun LazyListScope.tasksScreenDayItems(
                         message = if (showArchived) {
                             "Archived tasks preserve their complete history here."
                         } else {
-                            "Build your daily execution system one clear task at a time."
+                            "Nothing planned for this date yet."
                         },
                         actionLabel = if (!showArchived) "Create Task" else null,
                         onAction = if (!showArchived) ({ onOpenNewTaskDaily() }) else null
@@ -1514,11 +1514,6 @@ private fun LazyListScope.tasksScreenDayItems(
                                     text = "Upcoming · ${formatFriendlyDateWithDay(selectedDate, today)}",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.textPrimary
-                                )
-                                Text(
-                                    text = "Long-press any date or tap here to add a task or apply a template.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
                                 )
                             }
                             Text("+ Add", style = MaterialTheme.typography.labelLarge, color = colors.accent)

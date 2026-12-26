@@ -401,7 +401,7 @@ fun JournalScreen(
                     ExecutingEmptyState(
                         icon = Icons.Outlined.EditNote,
                         title = if (selectedDateFilter != null) "No entry for ${formatFriendlyDateIso(emptyTargetIso)}" else "A fresh page",
-                        message = "All entries stay strictly on your device. Capture reflections for today or yesterday anytime.",
+                        message = "All entries stay strictly on your device.",
                         actionLabel = if (emptyTargetIso == yesterdayIso) "Write Yesterday" else "Write Entry",
                         onAction = {
                             editingEntry = JournalEntryEntity(

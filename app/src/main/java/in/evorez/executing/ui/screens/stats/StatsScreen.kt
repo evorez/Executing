@@ -1055,11 +1055,6 @@ fun StatsScreen(
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Score breakdown, 12-week heatmap & trackers",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = colors.textSecondary
-                            )
                         }
                         Icon(
                             imageVector = if (moreInsightsExpanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,

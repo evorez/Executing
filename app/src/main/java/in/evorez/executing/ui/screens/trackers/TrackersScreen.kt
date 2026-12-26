@@ -858,7 +858,7 @@ private fun TrackerPeriodChart(
 
         if (recordedValues.isEmpty()) {
             Text(
-                text = "No entries in ${period.label.lowercase()} view · Tap to log",
+                text = "No entries in ${period.label.lowercase()} view",
                 style = MaterialTheme.typography.labelSmall,
                 color = colors.textTertiary,
                 modifier = Modifier

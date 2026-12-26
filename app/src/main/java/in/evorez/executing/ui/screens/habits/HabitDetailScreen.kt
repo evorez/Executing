@@ -462,7 +462,7 @@ fun HabitDetailScreen(
             }
 
             item(key = "recent_header") {
-                SectionHeader("Recent History (Today & Yesterday editable)")
+                SectionHeader("Recent History")
             }
 
             item(key = "recent_list") {

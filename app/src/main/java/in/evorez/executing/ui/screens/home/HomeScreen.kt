@@ -1215,18 +1215,15 @@ fun HomeScreen(
                             modifier = Modifier.fillMaxWidth(),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = "Make today count.",
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = colors.textPrimary
-                            )
+                            // P15 cleanup: no marketing headline here — the empty state says exactly
+                            // what is true and the two buttons below are the actions.
                             Text(
                                 text = if (isViewingToday) {
-                                    "Create a habit, add a task, or import a list to build momentum."
+                                    "Nothing scheduled for today yet."
                                 } else {
                                     "Nothing scheduled for this day yet."
                                 },
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textSecondary
                             )
                             Row(

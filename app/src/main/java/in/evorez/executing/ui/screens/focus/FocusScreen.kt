@@ -649,7 +649,6 @@ fun FocusScreen(
                                     ) {
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text("Set up Focus Shield & Quick Tile", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                            Text("Optional app blocking, live chronometer & one-tap Quick Settings tile.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                         }
                                         Text("Configure", style = MaterialTheme.typography.labelLarge, color = colors.accent)
                                     }
@@ -1376,7 +1375,6 @@ fun FocusScreen(
                                 ExecutingCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text("No recurring Focus windows yet", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                        Text("Create a daily morning or evening Focus window to automatically stage your profile and distraction guard.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                                         Button(
                                             onClick = { showCreateSchedule = true },
                                             shape = RoundedCornerShape(ExecutingRadii.pill)
@@ -1577,18 +1575,11 @@ private fun FocusCalendarHeatmapCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
-                    Text(
-                        text = "Focus Calendar Heatmap",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = "Tap any day to inspect logged Focus sessions",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary
-                    )
-                }
+                Text(
+                    text = "Focus Calendar Heatmap",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = colors.textPrimary
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FocusHeatmapRange.entries.forEach { r ->
                         ExecutingPillChip(
@@ -1602,7 +1593,7 @@ private fun FocusCalendarHeatmapCard(
 
             if (sessions.none { it.phase == FocusSessionPhase.WORK && it.elapsedSeconds > 0 }) {
                 Text(
-                    text = "No focus sessions logged yet. Complete your first block to light up your consistency grid.",
+                    text = "No focus sessions logged yet.",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
