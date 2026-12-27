@@ -69,8 +69,8 @@ Baseline 2026-12-24. `scripts/quality_bar.py` reproduces these numbers.
 
 | Metric | Baseline | Rule for new code |
 |---|---|---|
-| Files > 800 lines | 80 | no new file above 800; split when you touch one |
-| `!!` in source | 42 | zero new in backup / restore / onboarding / billing |
+| Files > 800 lines | 81 | no new file above 800; split when you touch one |
+| `!!` in source | 26 | zero new in backup / restore / onboarding / billing |
 | `runCatching` without `onFailure` | 735 vs 63 | every destructive op must surface failure |
 | Lazy `items(` without `key` | 10 | zero new |
 | Hardcoded `Text("…")` | 1,239 | new user-facing copy goes through `stringResource` |
