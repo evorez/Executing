@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.trackers
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
@@ -156,7 +158,7 @@ fun TrackersScreen(
                     },
                     modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add Custom Tracker", tint = colors.accent)
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_add_custom_tracker), tint = colors.accent)
                 }
             }
         )
@@ -182,7 +184,7 @@ fun TrackersScreen(
                             },
                             modifier = Modifier.size(34.dp)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous day", tint = colors.textPrimary)
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = stringResource(R.string.a11y_previous_day), tint = colors.textPrimary)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
@@ -205,7 +207,7 @@ fun TrackersScreen(
                                     },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Today, contentDescription = "Today", tint = colors.accent, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Outlined.Today, contentDescription = stringResource(R.string.a11y_today), tint = colors.accent, modifier = Modifier.size(18.dp))
                                 }
                             }
                             IconButton(
@@ -220,7 +222,7 @@ fun TrackersScreen(
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                    contentDescription = "Next day",
+                                    contentDescription = stringResource(R.string.a11y_next_day),
                                     tint = if (selectedDate.isBefore(today)) colors.textPrimary else colors.textTertiary
                                 )
                             }
@@ -278,7 +280,7 @@ fun TrackersScreen(
                                 if (!isMood) {
                                     Icon(
                                         Icons.Outlined.Edit,
-                                        contentDescription = "Edit target",
+                                        contentDescription = stringResource(R.string.a11y_edit_target),
                                         tint = colors.textTertiary,
                                         modifier = Modifier
                                             .size(13.dp)
@@ -295,7 +297,7 @@ fun TrackersScreen(
                                 haptics.destructiveAction()
                                 onDeleteCustomTracker(tracker.id)
                             }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete tracker", tint = colors.danger)
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_tracker), tint = colors.danger)
                             }
                         }
                         Switch(
@@ -479,7 +481,7 @@ fun TrackersScreen(
                                             },
                                             modifier = Modifier.size(48.dp)
                                         ) {
-                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Clear log", tint = colors.danger, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_clear_log), tint = colors.danger, modifier = Modifier.size(18.dp))
                                         }
                                     }
                                     StepCircleButton("–", contentDesc = "Decrease ${tracker.name}") {

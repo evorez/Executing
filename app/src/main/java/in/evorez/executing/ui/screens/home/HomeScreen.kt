@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.home
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
@@ -420,7 +422,7 @@ fun HomeScreen(
                         if (bmp != null) {
                             Image(
                                 bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Profile photo",
+                                contentDescription = stringResource(R.string.a11y_profile_photo),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -433,7 +435,7 @@ fun HomeScreen(
                         } else {
                             Icon(
                                 imageVector = Icons.Outlined.Person,
-                                contentDescription = "Profile",
+                                contentDescription = stringResource(R.string.a11y_profile),
                                 tint = colors.accent,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -700,7 +702,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.KeyboardArrowLeft,
-                                        contentDescription = "Previous week",
+                                        contentDescription = stringResource(R.string.a11y_previous_week),
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -748,7 +750,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.KeyboardArrowRight,
-                                        contentDescription = "Next week",
+                                        contentDescription = stringResource(R.string.a11y_next_week),
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -827,7 +829,7 @@ fun HomeScreen(
                                             when {
                                                 isFull -> Icon(
                                                     imageVector = Icons.Outlined.Check,
-                                                    contentDescription = "Completed",
+                                                    contentDescription = stringResource(R.string.a11y_completed),
                                                     tint = Color.White,
                                                     modifier = Modifier.size(14.dp)
                                                 )
@@ -905,7 +907,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.LocalFireDepartment,
-                                        contentDescription = "Streak",
+                                        contentDescription = stringResource(R.string.a11y_streak),
                                         tint = if (topCurrentStreak > 0) flameAmber else colors.textTertiary,
                                         modifier = Modifier.size(15.dp)
                                     )
@@ -1865,14 +1867,14 @@ fun HomeScreen(
                         if (bmp != null) {
                             Image(
                                 bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Profile photo",
+                                contentDescription = stringResource(R.string.a11y_profile_photo),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Outlined.PhotoCamera,
-                                contentDescription = "Choose photo",
+                                contentDescription = stringResource(R.string.a11y_choose_photo),
                                 tint = colors.accent,
                                 modifier = Modifier.size(28.dp)
                             )
@@ -2059,39 +2061,6 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun HomeHubTile(
-    title: String,
-    icon: ImageVector,
-    tint: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    ExecutingCard(
-        modifier = modifier,
-        onClick = onClick
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(tint.copy(alpha = if (colors.isDark) 0.16f else 0.12f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(imageVector = icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
-        }
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = colors.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 

@@ -54,14 +54,6 @@ object ExecutingRadii {
     val pill: Dp = 999.dp
 }
 
-object ExecutingIconSizes {
-    val xs: Dp = 14.dp
-    val sm: Dp = 16.dp
-    val md: Dp = 20.dp
-    val lg: Dp = 22.dp
-    val xl: Dp = 28.dp
-}
-
 object ExecutingBorders {
     val hairline: Dp = 0.6.dp
     val standard: Dp = 1.dp

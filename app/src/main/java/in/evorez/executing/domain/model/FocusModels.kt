@@ -298,20 +298,3 @@ data class FocusCompletionSummary(
     val cyclesTotal: Int = 4,
     val nextPhaseSuggestion: FocusSessionPhase? = null
 )
-
-/**
- * Provisional architecture separating Free and Premium Focus capabilities without
- * activating paywalls, billing flows, ads, or local permanent unlocks.
- */
-data class FocusTierBoundaryConfig(
-    val enforceBoundaries: Boolean = false,
-    val freeMaxCustomProfiles: Int = 3,
-    val freeAnalyticsLookbackDays: Int = 14,
-    val freeSounds: Set<FocusAmbientSound> = setOf(
-        FocusAmbientSound.NONE,
-        FocusAmbientSound.RAIN,
-        FocusAmbientSound.WHITE_NOISE,
-        FocusAmbientSound.BROWN_NOISE,
-        FocusAmbientSound.LIBRARY_AIR
-    )
-)

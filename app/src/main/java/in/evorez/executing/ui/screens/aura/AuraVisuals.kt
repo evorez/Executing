@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.aura
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -540,7 +542,7 @@ fun AuraTopBrandBar(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search",
+                        contentDescription = stringResource(R.string.a11y_search),
                         tint = palette.inkSecondary,
                         modifier = Modifier.size(19.dp)
                     )
@@ -568,7 +570,7 @@ fun AuraTopBrandBar(
                             if (avatarBitmap != null) {
                                 Image(
                                     bitmap = avatarBitmap.asImageBitmap(),
-                                    contentDescription = "Profile photo",
+                                    contentDescription = stringResource(R.string.a11y_profile_photo),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -584,7 +586,7 @@ fun AuraTopBrandBar(
                             } else {
                                 Icon(
                                     imageVector = Icons.Outlined.AccountCircle,
-                                    contentDescription = "Profile & Settings",
+                                    contentDescription = stringResource(R.string.a11y_profile_settings),
                                     tint = Color.White,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -695,7 +697,7 @@ fun AuraGradientFab(
     ) {
         Icon(
             imageVector = Icons.Outlined.Add,
-            contentDescription = "Create",
+            contentDescription = stringResource(R.string.a11y_create),
             tint = Color.White,
             modifier = Modifier.size(26.dp)
         )

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.tasks
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -715,7 +717,7 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
             IconButton(onClick = { searchExpanded = !searchExpanded }, modifier = Modifier.size(34.dp)) {
                 Icon(
                     Icons.Outlined.Search,
-                    contentDescription = "Search tasks",
+                    contentDescription = stringResource(R.string.a11y_search_tasks),
                     tint = if (searchExpanded) colors.accent else colors.textPrimary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -741,7 +743,7 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
                 },
                 modifier = Modifier.size(34.dp)
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Create task", tint = colors.accent, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_create_task), tint = colors.accent, modifier = Modifier.size(20.dp))
             }
         }
 
@@ -1116,7 +1118,7 @@ private fun LazyListScope.tasksScreenDayItems(
                                                 if (task.isCompleted) {
                                                     Icon(
                                                         imageVector = Icons.Outlined.Check,
-                                                        contentDescription = "Completed",
+                                                        contentDescription = stringResource(R.string.a11y_completed),
                                                         tint = Color.White,
                                                         modifier = Modifier.size(14.dp)
                                                     )
@@ -2063,7 +2065,7 @@ private fun TasksTemplatesSheet(
                             border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Outlined.ContentPaste, contentDescription = "Smart Paste", modifier = Modifier.size(15.dp))
+                            Icon(Icons.Outlined.ContentPaste, contentDescription = stringResource(R.string.a11y_smart_paste), modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("Smart Paste", style = MaterialTheme.typography.labelMedium)
                         }
@@ -2099,7 +2101,7 @@ private fun TasksTemplatesSheet(
                                 )
                             }
                             IconButton(onClick = { onDeleteCustomTemplate(entity.id) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete template", tint = colors.danger, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_template), tint = colors.danger, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -2143,7 +2145,7 @@ private fun TasksTemplatesSheet(
                                 )
                             }
                             IconButton(onClick = { onDeleteBuiltInTemplate(tpl.id) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete template", tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_template), tint = colors.textTertiary, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -2273,137 +2275,6 @@ private fun TasksCollapsibleSection(
             }
         }
     }
-}
-
-@Composable
-fun NumericHabitLogDialog(
-    habit: HabitEntity,
-    currentValue: Double,
-    onDismiss: () -> Unit,
-    onSave: (Double) -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val haptics = LocalExecutingHaptics.current
-    val maxTarget = HabitScheduleEngine.effectiveTargetValue(habit).toFloat().coerceAtLeast(1f)
-    var sliderVal by remember(habit.id, currentValue) {
-        mutableFloatStateOf(currentValue.toFloat().coerceIn(0f, maxTarget))
-    }
-    val roundedVal = sliderVal.roundToInt()
-    val targetInt = maxTarget.roundToInt()
-    val effectiveUnit = when {
-        habit.unit.isNotBlank() -> habit.unit
-        habit.type == HabitType.DURATION -> "min"
-        else -> ""
-    }
-    val unitSuffix = if (effectiveUnit.isNotBlank()) " $effectiveUnit" else ""
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(ExecutingRadii.lg),
-        containerColor = colors.surfaceElevated,
-        title = { Text(habit.name, color = colors.textPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "$roundedVal / $targetInt$unitSuffix",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = if (roundedVal >= targetInt) colors.success else colors.accent
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.surfaceRecessed,
-                            border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptics.buttonPress()
-                                    sliderVal = (sliderVal - 1f).coerceIn(0f, maxTarget)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("−", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                            }
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.surfaceRecessed,
-                            border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptics.buttonPress()
-                                    sliderVal = (sliderVal + 1f).coerceIn(0f, maxTarget)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("+", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                            }
-                        }
-                    }
-                }
-                Slider(
-                    value = sliderVal,
-                    onValueChange = { next ->
-                        val prevInt = sliderVal.roundToInt()
-                        sliderVal = next
-                        if (next.roundToInt() != prevInt) {
-                            haptics.sliderDetent()
-                        }
-                    },
-                    valueRange = 0f..maxTarget,
-                    colors = SliderDefaults.colors(
-                        thumbColor = colors.accent,
-                        activeTrackColor = colors.accent,
-                        inactiveTrackColor = colors.surfaceRecessed
-                    )
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                        color = colors.successSoft,
-                        border = BorderStroke(ExecutingBorders.hairline, colors.success.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(ExecutingRadii.pill))
-                            .clickable {
-                                haptics.habitCheck(true)
-                                onSave(maxTarget.toDouble())
-                            }
-                    ) {
-                        Text(
-                            text = "Complete ($targetInt$unitSuffix)",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.success,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(roundedVal.toDouble()) },
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-            ) { Text("Save") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) }
-        }
-    )
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -2641,7 +2512,7 @@ private fun TasksScreenHabitRowInner(
             if (habit.reminderMode == ReminderMode.ALARM) {
                 Icon(
                     imageVector = Icons.Outlined.Alarm,
-                    contentDescription = "Alarm",
+                    contentDescription = stringResource(R.string.a11y_alarm),
                     tint = Color(0xFFFB7185),
                     modifier = Modifier.size(14.dp)
                 )
@@ -2649,7 +2520,7 @@ private fun TasksScreenHabitRowInner(
             } else if (habit.reminderMode == ReminderMode.NOTIFICATION) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
-                    contentDescription = "Notification",
+                    contentDescription = stringResource(R.string.a11y_notification),
                     tint = Color(0xFF60A5FA),
                     modifier = Modifier.size(14.dp)
                 )
@@ -2714,7 +2585,7 @@ private fun TasksScreenHabitRowInner(
                 ) {
                     Icon(
                         imageVector = if (habit.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                        contentDescription = "Star priority",
+                        contentDescription = stringResource(R.string.a11y_star_priority),
                         tint = if (habit.isTopThree) colors.accent else colors.textTertiary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -2728,7 +2599,7 @@ private fun TasksScreenHabitRowInner(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Edit task",
+                        contentDescription = stringResource(R.string.a11y_edit_task),
                         tint = colors.textSecondary,
                         modifier = Modifier.size(17.dp)
                     )
@@ -2742,7 +2613,7 @@ private fun TasksScreenHabitRowInner(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Delete task",
+                        contentDescription = stringResource(R.string.a11y_delete_task),
                         tint = colors.danger,
                         modifier = Modifier.size(17.dp)
                     )
@@ -2753,7 +2624,7 @@ private fun TasksScreenHabitRowInner(
         if (showManageActions) {
             Box {
                 IconButton(onClick = { onMenuOpenChange(true) }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Task options", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.a11y_task_options), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                 }
                 DropdownMenu(
                     expanded = menuOpen,
@@ -2865,7 +2736,7 @@ private fun TasksScreenHabitRowInner(
                 contentAlignment = Alignment.Center
             ) {
                 when {
-                    done -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(15.dp))
+                    done -> Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = colors.onAccent, modifier = Modifier.size(15.dp))
                     partial -> Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(colors.accent))
                     skipped -> Text("–", style = MaterialTheme.typography.labelLarge, color = colors.skipped)
                 }

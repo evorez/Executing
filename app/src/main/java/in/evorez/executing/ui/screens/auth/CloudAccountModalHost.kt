@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.auth
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -118,7 +120,7 @@ fun CloudAccountModalHost(
                                 IconButton(onClick = { showPwd = !showPwd }) {
                                     Icon(
                                         imageVector = if (showPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = "Toggle password visibility"
+                                        contentDescription = stringResource(R.string.a11y_toggle_password_visibility)
                                     )
                                 }
                             },
@@ -200,7 +202,7 @@ fun CloudAccountModalHost(
                                 IconButton(onClick = { showPwd = !showPwd }) {
                                     Icon(
                                         imageVector = if (showPwd) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = "Toggle password visibility"
+                                        contentDescription = stringResource(R.string.a11y_toggle_password_visibility)
                                     )
                                 }
                             },

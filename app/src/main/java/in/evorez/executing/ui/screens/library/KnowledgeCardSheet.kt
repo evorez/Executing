@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
@@ -151,7 +153,7 @@ fun KnowledgeCardSheet(
                 ) {
                     Image(
                         bitmap = previewBitmap.asImageBitmap(),
-                        contentDescription = "Knowledge Card Preview",
+                        contentDescription = stringResource(R.string.a11y_knowledge_card_preview),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .aspectRatio(format.widthPx.toFloat() / format.heightPx.toFloat())

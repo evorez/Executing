@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -210,7 +212,7 @@ fun DiaryCoverCanvas(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Locked notebook",
+                            contentDescription = stringResource(R.string.a11y_locked_notebook),
                             tint = Color(0xFFE7D3A3),
                             modifier = Modifier
                                 .padding(if (compactMode) 8.dp else 12.dp)
@@ -280,7 +282,7 @@ fun DiaryCoverCanvas(
                             if (isPinned) {
                                 Icon(
                                     imageVector = Icons.Rounded.PushPin,
-                                    contentDescription = "Pinned",
+                                    contentDescription = stringResource(R.string.a11y_pinned),
                                     tint = Color(spec.foilHex).copy(alpha = 0.9f),
                                     modifier = Modifier.size(if (compactMode) 12.dp else 15.dp)
                                 )
@@ -289,7 +291,7 @@ fun DiaryCoverCanvas(
                                 Spacer(Modifier.width(4.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.Star,
-                                    contentDescription = "Favorite",
+                                    contentDescription = stringResource(R.string.a11y_favorite),
                                     tint = Color(0xFFFBBF24),
                                     modifier = Modifier.size(if (compactMode) 12.dp else 15.dp)
                                 )
@@ -298,7 +300,7 @@ fun DiaryCoverCanvas(
                                 Spacer(Modifier.width(4.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.Lock,
-                                    contentDescription = "Protected",
+                                    contentDescription = stringResource(R.string.a11y_protected),
                                     tint = Color(spec.foilHex),
                                     modifier = Modifier.size(if (compactMode) 12.dp else 15.dp)
                                 )

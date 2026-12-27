@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -156,7 +158,7 @@ fun DiarySketchCanvasDialog(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Close Sketch")
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_close_sketch))
                         }
                         Text("Handwriting & Sketch", fontWeight = FontWeight.Bold)
                     }
@@ -169,7 +171,7 @@ fun DiarySketchCanvasDialog(
                                 }
                             }
                         ) {
-                            Icon(Icons.Rounded.Undo, contentDescription = "Undo stroke")
+                            Icon(Icons.Rounded.Undo, contentDescription = stringResource(R.string.a11y_undo_stroke))
                         }
                         IconButton(
                             enabled = redoStack.isNotEmpty(),
@@ -179,7 +181,7 @@ fun DiarySketchCanvasDialog(
                                 }
                             }
                         ) {
-                            Icon(Icons.Rounded.Redo, contentDescription = "Redo stroke")
+                            Icon(Icons.Rounded.Redo, contentDescription = stringResource(R.string.a11y_redo_stroke))
                         }
                         IconButton(
                             onClick = { isPanMode = !isPanMode }
@@ -196,18 +198,18 @@ fun DiarySketchCanvasDialog(
                                 if (zoomLevel <= 1.01f) panOffset = Offset.Zero
                             }
                         ) {
-                            Icon(Icons.Rounded.ZoomOut, contentDescription = "Zoom out")
+                            Icon(Icons.Rounded.ZoomOut, contentDescription = stringResource(R.string.a11y_zoom_out))
                         }
                         IconButton(
                             onClick = { zoomLevel = (zoomLevel + 0.25f).coerceAtMost(3.0f) }
                         ) {
-                            Icon(Icons.Rounded.ZoomIn, contentDescription = "Zoom in")
+                            Icon(Icons.Rounded.ZoomIn, contentDescription = stringResource(R.string.a11y_zoom_in))
                         }
                         IconButton(
                             enabled = strokes.isNotEmpty(),
                             onClick = { showClearConfirm = true }
                         ) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Clear sketch")
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.a11y_clear_sketch))
                         }
                     }
                 }

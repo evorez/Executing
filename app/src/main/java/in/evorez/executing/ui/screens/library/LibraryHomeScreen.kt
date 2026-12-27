@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -183,17 +185,17 @@ fun LibraryHomeScreen(
                 title = { Text("EXECUTING Library", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { showInsightsSheet = true }) {
-                        Icon(Icons.Filled.Insights, contentDescription = "Reading Insights")
+                        Icon(Icons.Filled.Insights, contentDescription = stringResource(R.string.a11y_reading_insights))
                     }
                     IconButton(onClick = { compactListView = !compactListView }) {
                         Icon(
                             imageVector = if (compactListView) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
-                            contentDescription = "Toggle Layout"
+                            contentDescription = stringResource(R.string.a11y_toggle_layout)
                         )
                     }
                     IconButton(onClick = {
@@ -202,12 +204,12 @@ fun LibraryHomeScreen(
                     }) {
                         Icon(
                             imageVector = if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
-                            contentDescription = "Search"
+                            contentDescription = stringResource(R.string.a11y_search)
                         )
                     }
                     Box {
                         IconButton(onClick = { showSortMenu = true }) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort")
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.a11y_sort))
                         }
                         DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                             LibrarySortOrder.entries.forEach { ord ->
@@ -250,7 +252,7 @@ fun LibraryHomeScreen(
                         trailingIcon = {
                             if (searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Clear")
+                                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.a11y_clear))
                                 }
                             }
                         },
@@ -706,7 +708,7 @@ private fun BookGridCard(
             IconButton(onClick = onToggleFavourite, modifier = Modifier.size(28.dp)) {
                 Icon(
                     imageVector = if (state?.isFavourite == true) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                    contentDescription = "Favourite",
+                    contentDescription = stringResource(R.string.a11y_favourite),
                     tint = if (state?.isFavourite == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp)
                 )
@@ -761,7 +763,7 @@ private fun BookCompactListRow(
             IconButton(onClick = onToggleFavourite) {
                 Icon(
                     imageVector = if (state?.isFavourite == true) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                    contentDescription = "Favourite",
+                    contentDescription = stringResource(R.string.a11y_favourite),
                     tint = if (state?.isFavourite == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

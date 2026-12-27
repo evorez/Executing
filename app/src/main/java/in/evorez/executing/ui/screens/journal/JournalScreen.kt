@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -200,7 +202,7 @@ fun JournalScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.IosShare,
-                            contentDescription = "Export Markdown",
+                            contentDescription = stringResource(R.string.a11y_export_markdown),
                             tint = colors.textPrimary
                         )
                     }
@@ -218,7 +220,7 @@ fun JournalScreen(
                     },
                     modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.Add, contentDescription = "New Journal Entry", tint = colors.accent)
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_new_journal_entry), tint = colors.accent)
                 }
             }
         )
@@ -446,7 +448,7 @@ fun JournalScreen(
                                 }
                             }
                             IconButton(onClick = { onDeleteEntry(entry.id) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete entry", tint = colors.textTertiary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_entry), tint = colors.textTertiary, modifier = Modifier.size(16.dp))
                             }
                         }
                         if (entry.title.isNotBlank()) {
@@ -599,7 +601,7 @@ private fun JournalEditorView(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.IosShare,
-                            contentDescription = "Export entry as Markdown",
+                            contentDescription = stringResource(R.string.a11y_export_entry_as_markdown),
                             tint = colors.textPrimary
                         )
                     }

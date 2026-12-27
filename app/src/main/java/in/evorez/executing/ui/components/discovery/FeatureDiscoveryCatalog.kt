@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.discovery
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -276,7 +278,7 @@ fun FeatureDiscoveryTourSheet(
                     )
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close tour", tint = colors.textSecondary)
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_close_tour), tint = colors.textSecondary)
                 }
             }
 

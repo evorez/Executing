@@ -1,5 +1,7 @@
 package `in`.evorez.executing.widget
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -113,7 +115,7 @@ fun HomescreenWidgetsSettingsScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.a11y_back),
                         tint = colors.textPrimary
                     )
                 }
@@ -142,7 +144,7 @@ fun HomescreenWidgetsSettingsScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
-                        contentDescription = "Refresh All Widgets",
+                        contentDescription = stringResource(R.string.a11y_refresh_all_widgets),
                         tint = colors.accent
                     )
                 }

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -122,7 +124,7 @@ fun DayClosingSheet(
                     }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = colors.textSecondary)
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_close), tint = colors.textSecondary)
                 }
             }
 
@@ -239,7 +241,7 @@ fun DayClosingSheet(
                                 },
                                 modifier = Modifier.size(28.dp)
                             ) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Remove priority", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_remove_priority), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -271,7 +273,7 @@ fun DayClosingSheet(
                             enabled = newPriorityDraft.isNotBlank(),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Add", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_add), modifier = Modifier.size(16.dp))
                         }
                     }
                 }

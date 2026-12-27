@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.focus
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -239,7 +241,7 @@ fun FocusProtectionSettingsSheet(
                                         "Executing uses compliant user-visible notifications instead of background launch workarounds."
                                 }
                             ) {
-                                Icon(Icons.Outlined.Info, contentDescription = "Protection info", tint = colors.textSecondary)
+                                Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.a11y_protection_info), tint = colors.textSecondary)
                             }
                         }
                     }
@@ -532,7 +534,7 @@ private fun FocusDailyLimitsPanel(
             onBack = onBack,
             trailing = {
                 IconButton(onClick = onAddLimit) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Add Limit", tint = colors.accent)
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_add_limit), tint = colors.accent)
                 }
             }
         )
@@ -551,7 +553,7 @@ private fun FocusDailyLimitsPanel(
                 IconButton(onClick = {
                     onInfo("All-Day Limits", "Only rules set to All Day apply outside Focus or Schedules when this toggle is on. Limits reset automatically at local midnight.")
                 }) {
-                    Icon(Icons.Outlined.Info, contentDescription = "All-day limits info", tint = colors.textTertiary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.a11y_all_day_limits_info), tint = colors.textTertiary, modifier = Modifier.size(16.dp))
                 }
             }
             Switch(checked = settings.focusLimitAllDayEnabled, onCheckedChange = { on -> onUpdateSettings { it.copy(focusLimitAllDayEnabled = on) } })
@@ -599,10 +601,10 @@ private fun FocusDailyLimitsPanel(
                             )
                         }
                         IconButton(onClick = { onEditLimit(rule) }) {
-                            Icon(Icons.Outlined.Edit, contentDescription = "Edit limit", tint = colors.textSecondary)
+                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_limit), tint = colors.textSecondary)
                         }
                         IconButton(onClick = { onDeleteLimit(rule.packageName) }) {
-                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove limit", tint = colors.danger)
+                            Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_remove_limit), tint = colors.danger)
                         }
                     }
                 }

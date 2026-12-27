@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -148,7 +150,7 @@ fun rememberUniversalProfilePhotoController(
                 ) {
                     Image(
                         bitmap = avatarBitmap.asImageBitmap(),
-                        contentDescription = "Profile photo preview",
+                        contentDescription = stringResource(R.string.a11y_profile_photo_preview),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(220.dp)

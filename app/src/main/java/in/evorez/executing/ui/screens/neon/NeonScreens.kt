@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.neon
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -1583,7 +1585,7 @@ private fun NeonMissionCheckbox(
         contentAlignment = Alignment.Center
     ) {
         if (done) {
-            Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color(0xFF050814), modifier = Modifier.size(16.dp))
+            Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = Color(0xFF050814), modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -2231,7 +2233,7 @@ private fun NeonHabitsTab(
 
                         if (manageMode) {
                             IconButton(onClick = { onEditHabit(habit) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit habit", tint = palette.cyan, modifier = Modifier.size(17.dp))
+                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_habit), tint = palette.cyan, modifier = Modifier.size(17.dp))
                             }
                             IconButton(
                                 onClick = { onArchiveHabit(habit.id, !habit.isArchived) },
@@ -2245,7 +2247,7 @@ private fun NeonHabitsTab(
                                 )
                             }
                             IconButton(onClick = { onDeleteHabit(habit.id) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete habit", tint = palette.danger, modifier = Modifier.size(17.dp))
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_habit), tint = palette.danger, modifier = Modifier.size(17.dp))
                             }
                         } else if (habit.isArchived) {
                             Surface(
@@ -2671,7 +2673,7 @@ private fun NeonPlanTab(
                                         onClick = { onToggleTopThree(habit) },
                                         modifier = Modifier.size(24.dp)
                                     ) {
-                                        Icon(Icons.Outlined.Star, contentDescription = "Unpin priority", tint = palette.magenta, modifier = Modifier.size(16.dp))
+                                        Icon(Icons.Outlined.Star, contentDescription = stringResource(R.string.a11y_unpin_priority), tint = palette.magenta, modifier = Modifier.size(16.dp))
                                     }
                                     NeonMissionCheckbox(done = done, enabled = canCompleteSel, onToggle = {
                                         if (!canCompleteSel) return@NeonMissionCheckbox
@@ -2722,7 +2724,7 @@ private fun NeonPlanTab(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Outlined.Settings,
-                                    contentDescription = "Manage",
+                                    contentDescription = stringResource(R.string.a11y_manage),
                                     tint = if (manageTaskActions) palette.cyan else palette.inkSecondary,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -2834,17 +2836,17 @@ private fun NeonPlanTab(
                                             ) {
                                                 Icon(
                                                     imageVector = if (habit.isTopThree) Icons.Outlined.Star else Icons.Outlined.StarOutline,
-                                                    contentDescription = "Pin priority",
+                                                    contentDescription = stringResource(R.string.a11y_pin_priority),
                                                     tint = if (habit.isTopThree) palette.magenta else palette.inkMuted,
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
                                             if (manageTaskActions) {
                                                 IconButton(onClick = { onEditHabit(habit) }, modifier = Modifier.size(26.dp)) {
-                                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = palette.cyan, modifier = Modifier.size(15.dp))
+                                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit), tint = palette.cyan, modifier = Modifier.size(15.dp))
                                                 }
                                                 IconButton(onClick = { onDeleteHabit(habit.id) }, modifier = Modifier.size(26.dp)) {
-                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = palette.danger, modifier = Modifier.size(15.dp))
+                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete), tint = palette.danger, modifier = Modifier.size(15.dp))
                                                 }
                                             }
                                             NeonMissionCheckbox(done = false, enabled = canCompleteSel, onToggle = {
@@ -3331,7 +3333,7 @@ private fun NeonStatusTab(
                             )
                             Icon(
                                 imageVector = Icons.Outlined.Info,
-                                contentDescription = "How Execution Score works",
+                                contentDescription = stringResource(R.string.a11y_how_execution_score_works),
                                 tint = palette.cyan,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -3910,7 +3912,7 @@ private fun NeonProfileTab(
                                     if (bmp != null) {
                                         Image(
                                             bitmap = bmp.asImageBitmap(),
-                                            contentDescription = "Profile photo",
+                                            contentDescription = stringResource(R.string.a11y_profile_photo),
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -3938,7 +3940,7 @@ private fun NeonProfileTab(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.cyan, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_name), tint = palette.cyan, modifier = Modifier.size(16.dp))
                                 }
                                 Text(
                                     text = "Build · Execute · Stay Locked In",

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.content.Intent
@@ -426,7 +428,7 @@ fun VoiceJournalEditorSection(
                         enabled = !isSavingRecording,
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Discard", tint = colors.textTertiary)
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_discard), tint = colors.textTertiary)
                     }
                     IconButton(
                         onClick = {
@@ -454,7 +456,7 @@ fun VoiceJournalEditorSection(
                         enabled = !isSavingRecording,
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Outlined.Check, contentDescription = "Save voice note", tint = colors.accent)
+                        Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_save_voice_note), tint = colors.accent)
                     }
                 }
             }
@@ -577,7 +579,7 @@ fun VoiceJournalEditorSection(
                         },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Rename", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_rename), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                     }
                     IconButton(
                         onClick = {
@@ -587,7 +589,7 @@ fun VoiceJournalEditorSection(
                         },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Outlined.IosShare, contentDescription = "Export audio", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.IosShare, contentDescription = stringResource(R.string.a11y_export_audio), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                     }
                     IconButton(
                         onClick = {
@@ -597,7 +599,7 @@ fun VoiceJournalEditorSection(
                         },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete voice note", tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_voice_note), tint = colors.textTertiary, modifier = Modifier.size(18.dp))
                     }
                 }
                 if (isActive) {

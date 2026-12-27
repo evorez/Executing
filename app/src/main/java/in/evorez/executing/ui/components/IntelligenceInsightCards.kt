@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -353,7 +355,7 @@ fun AtRiskHomeBanner(
                 onClick = { onDismissRisk(topRisk.dismissKey) },
                 modifier = Modifier.size(32.dp)
             ) {
-                Icon(Icons.Outlined.Close, contentDescription = "Snooze today", tint = colors.textTertiary, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_snooze_today), tint = colors.textTertiary, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -428,7 +430,7 @@ private fun AtRiskHabitRow(
                 )
             }
             IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                Icon(Icons.Outlined.Close, contentDescription = "Dismiss for today", tint = colors.textTertiary, modifier = Modifier.size(16.dp))
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_dismiss_for_today), tint = colors.textTertiary, modifier = Modifier.size(16.dp))
             }
         }
     }

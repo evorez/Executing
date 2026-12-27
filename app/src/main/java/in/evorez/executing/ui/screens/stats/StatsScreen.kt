@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.stats
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -532,7 +534,7 @@ fun StatsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(onClick = { periodOffset-- }, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous", tint = colors.textPrimary)
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = stringResource(R.string.a11y_previous), tint = colors.textPrimary)
                     }
                     Text(
                         text = rangeLabel,
@@ -543,7 +545,7 @@ fun StatsScreen(
                         IconButton(onClick = { if (periodOffset < 0) periodOffset++ }, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                contentDescription = "Next",
+                                contentDescription = stringResource(R.string.a11y_next),
                                 tint = if (periodOffset < 0) colors.textPrimary else colors.textTertiary
                             )
                         }
@@ -620,7 +622,7 @@ fun StatsScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Info,
-                                        contentDescription = "How Execution Score is calculated",
+                                        contentDescription = stringResource(R.string.a11y_how_execution_score_is_calculated),
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(15.dp)
                                     )

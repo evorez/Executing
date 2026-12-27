@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.lumina
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -372,7 +374,7 @@ fun LuminaCreateHabitScreen(
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                                contentDescription = "Back",
+                                contentDescription = stringResource(R.string.a11y_back),
                                 tint = palette.inkPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -403,7 +405,7 @@ fun LuminaCreateHabitScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentPaste,
-                            contentDescription = "Paste Multiple",
+                            contentDescription = stringResource(R.string.a11y_paste_multiple),
                             tint = palette.violet,
                             modifier = Modifier.size(18.dp)
                         )
@@ -599,7 +601,7 @@ fun LuminaCreateHabitScreen(
                     if (title.isNotEmpty()) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear",
+                            contentDescription = stringResource(R.string.a11y_clear),
                             tint = palette.inkMuted,
                             modifier = Modifier
                                 .size(16.dp)

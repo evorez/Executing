@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -149,7 +151,7 @@ fun DailyQuoteFooter(
                     ) {
                         Icon(
                             imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = "Favorite quote",
+                            contentDescription = stringResource(R.string.a11y_favorite_quote),
                             tint = if (isFavorite) colors.accent else colors.textTertiary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -165,7 +167,7 @@ fun DailyQuoteFooter(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentCopy,
-                            contentDescription = "Copy quote",
+                            contentDescription = stringResource(R.string.a11y_copy_quote),
                             tint = colors.textTertiary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -188,7 +190,7 @@ fun DailyQuoteFooter(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Share,
-                            contentDescription = "Share quote",
+                            contentDescription = stringResource(R.string.a11y_share_quote),
                             tint = colors.textTertiary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -202,7 +204,7 @@ fun DailyQuoteFooter(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
-                            contentDescription = "Next quote",
+                            contentDescription = stringResource(R.string.a11y_next_quote),
                             tint = colors.textTertiary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -216,7 +218,7 @@ fun DailyQuoteFooter(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.VisibilityOff,
-                            contentDescription = "Hide daily quotes",
+                            contentDescription = stringResource(R.string.a11y_hide_daily_quotes),
                             tint = colors.textTertiary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -334,7 +336,7 @@ fun SavedQuotesSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.ContentCopy,
-                                                contentDescription = "Copy saved quote",
+                                                contentDescription = stringResource(R.string.a11y_copy_saved_quote),
                                                 tint = colors.textSecondary,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -348,7 +350,7 @@ fun SavedQuotesSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.DeleteOutline,
-                                                contentDescription = "Remove saved quote",
+                                                contentDescription = stringResource(R.string.a11y_remove_saved_quote),
                                                 tint = colors.danger,
                                                 modifier = Modifier.size(16.dp)
                                             )

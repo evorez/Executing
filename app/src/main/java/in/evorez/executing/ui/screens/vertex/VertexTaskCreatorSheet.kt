@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.vertex
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -321,7 +323,7 @@ fun VertexTaskCreatorSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = "Paste Multiple",
+                                contentDescription = stringResource(R.string.a11y_paste_multiple),
                                 tint = palette.accent,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -336,7 +338,7 @@ fun VertexTaskCreatorSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.a11y_close),
                             tint = palette.inkSecondary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -781,7 +783,7 @@ fun VertexTaskCreatorSheet(
                                         .background(palette.cardBg)
                                         .border(1.dp, palette.cardBorder, CircleShape)
                                 ) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "Decrease", tint = palette.inkPrimary, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.a11y_decrease), tint = palette.inkPrimary, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(
                                     onClick = {
@@ -793,7 +795,7 @@ fun VertexTaskCreatorSheet(
                                         .clip(CircleShape)
                                         .background(palette.accent)
                                 ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = "Increase", tint = palette.onAccent, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_increase), tint = palette.onAccent, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }

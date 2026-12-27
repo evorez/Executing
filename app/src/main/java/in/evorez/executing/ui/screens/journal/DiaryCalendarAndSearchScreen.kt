@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -134,7 +136,7 @@ fun DiaryCalendarScreen(
                 title = { Text("Journal Calendar") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                     }
                 },
                 actions = {
@@ -176,7 +178,7 @@ fun DiaryCalendarScreen(
                             activeMonth = if (isYearMode) activeMonth.minusYears(1) else activeMonth.minusMonths(1)
                         }
                     ) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = "Previous")
+                        Icon(Icons.Rounded.ChevronLeft, contentDescription = stringResource(R.string.a11y_previous))
                     }
                     Text(
                         text = if (isYearMode) {
@@ -192,7 +194,7 @@ fun DiaryCalendarScreen(
                             activeMonth = if (isYearMode) activeMonth.plusYears(1) else activeMonth.plusMonths(1)
                         }
                     ) {
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = "Next")
+                        Icon(Icons.Rounded.ChevronRight, contentDescription = stringResource(R.string.a11y_next))
                     }
                 }
             }
@@ -457,7 +459,7 @@ fun DiarySearchScreen(
                 title = { Text("Search Diary") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                     }
                 }
             )
@@ -480,7 +482,7 @@ fun DiarySearchScreen(
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = "Clear")
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_clear))
                             }
                         }
                     },
@@ -651,7 +653,7 @@ fun DiaryTemplatesScreen(
                 title = { Text("Diary Templates (${DiaryTemplateCatalog.BUILT_IN_TEMPLATES.size + customTemplates.size})") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                     }
                 },
                 actions = {
@@ -698,7 +700,7 @@ fun DiaryTemplatesScreen(
                                 Text(tpl.subtitle.ifBlank { tpl.category }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             IconButton(onClick = { onDeleteCustomTemplate(tpl.id) }) {
-                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete template")
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_template))
                             }
                         }
                     }

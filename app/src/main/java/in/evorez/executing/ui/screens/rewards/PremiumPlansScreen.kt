@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.rewards
 
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -208,7 +209,7 @@ fun PremiumPlansScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Close Executing Premium",
+                                contentDescription = stringResource(R.string.a11y_close_executing_premium),
                                 tint = colors.textPrimary
                             )
                         }
@@ -221,7 +222,7 @@ fun PremiumPlansScreen(
                         ) {
                             Image(
                                 painter = painterResource(R.drawable.executing_logo),
-                                contentDescription = "Executing logo",
+                                contentDescription = stringResource(R.string.a11y_executing_logo_2),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .size(22.dp)
@@ -419,7 +420,7 @@ fun PremiumPlansScreen(
                     ) {
                         Image(
                             painter = painterResource(R.drawable.executing_logo),
-                            contentDescription = "Executing emblem",
+                            contentDescription = stringResource(R.string.a11y_executing_emblem),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .size(34.dp)

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
@@ -212,7 +214,7 @@ fun ExecutionFlexCardSheet(
                 if (!previewBitmap.isRecycled) {
                     Image(
                         bitmap = previewBitmap.asImageBitmap(),
-                        contentDescription = "Execution Flex Card preview",
+                        contentDescription = stringResource(R.string.a11y_execution_flex_card_preview),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .fillMaxHeight()

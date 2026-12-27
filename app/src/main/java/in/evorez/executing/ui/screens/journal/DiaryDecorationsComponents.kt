@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -182,22 +184,22 @@ fun DiaryPhotoCard(
                 ) {
                     if (onMoveEarlier != null) {
                         IconButton(onClick = onMoveEarlier, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.ArrowBack, contentDescription = "Move photo left", tint = Color.White, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_move_photo_left), tint = Color.White, modifier = Modifier.size(15.dp))
                         }
                     }
                     if (onMoveLater != null) {
                         IconButton(onClick = onMoveLater, modifier = Modifier.size(28.dp)) {
-                            Icon(Icons.Rounded.ArrowForward, contentDescription = "Move photo right", tint = Color.White, modifier = Modifier.size(15.dp))
+                            Icon(Icons.Rounded.ArrowForward, contentDescription = stringResource(R.string.a11y_move_photo_right), tint = Color.White, modifier = Modifier.size(15.dp))
                         }
                     }
                     IconButton(onClick = { showCropDialog = true }, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Crop, contentDescription = "Crop photo", tint = Color.White, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Rounded.Crop, contentDescription = stringResource(R.string.a11y_crop_photo), tint = Color.White, modifier = Modifier.size(15.dp))
                     }
                     IconButton(onClick = onRotate, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.RotateRight, contentDescription = "Rotate", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.RotateRight, contentDescription = stringResource(R.string.a11y_rotate), tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                     IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.a11y_remove), tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -373,7 +375,7 @@ fun DiaryDecorationStrip(
                     )
                     Icon(
                         Icons.Rounded.Close,
-                        contentDescription = "Remove decoration",
+                        contentDescription = stringResource(R.string.a11y_remove_decoration),
                         modifier = Modifier
                             .size(14.dp)
                             .clickable { onDeleteDecoration(dec.id) }
@@ -473,7 +475,7 @@ fun DiaryStickersAndStationerySheet(
             ) {
                 Text("Stickers & Stationery", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_close))
                 }
             }
 

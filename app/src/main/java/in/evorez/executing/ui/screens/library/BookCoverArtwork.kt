@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -197,14 +199,14 @@ fun BookCoverArtwork(
                 if (isCompleted) {
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = "Completed",
+                        contentDescription = stringResource(R.string.a11y_completed),
                         tint = accent,
                         modifier = Modifier.size(if (isLarge) 16.dp else 12.dp)
                     )
                 } else if (isFavourite) {
                     Icon(
                         imageVector = Icons.Filled.Bookmark,
-                        contentDescription = "Favourite",
+                        contentDescription = stringResource(R.string.a11y_favourite),
                         tint = accent,
                         modifier = Modifier.size(if (isLarge) 15.dp else 11.dp)
                     )

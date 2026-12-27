@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.templates
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -146,7 +148,7 @@ fun TemplatesScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentPaste,
-                            contentDescription = "Smart Paste",
+                            contentDescription = stringResource(R.string.a11y_smart_paste),
                             tint = colors.accent,
                             modifier = Modifier.size(18.dp)
                         )
@@ -155,7 +157,7 @@ fun TemplatesScreen(
                     }
                 }
                 IconButton(onClick = { showCreateCustom = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Save current tasks as template", tint = colors.accent)
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_save_current_tasks_as_template), tint = colors.accent)
                 }
             }
         )
@@ -223,7 +225,7 @@ fun TemplatesScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.ContentPaste,
-                                            contentDescription = "Smart Paste",
+                                            contentDescription = stringResource(R.string.a11y_smart_paste),
                                             tint = colors.accent,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -283,7 +285,7 @@ fun TemplatesScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
-                                        contentDescription = "Edit template",
+                                        contentDescription = stringResource(R.string.a11y_edit_template),
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -294,7 +296,7 @@ fun TemplatesScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.ContentCopy,
-                                        contentDescription = "Duplicate template",
+                                        contentDescription = stringResource(R.string.a11y_duplicate_template),
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -305,7 +307,7 @@ fun TemplatesScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Delete template",
+                                        contentDescription = stringResource(R.string.a11y_delete_template),
                                         tint = colors.danger,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -377,7 +379,7 @@ fun TemplatesScreen(
                                 Text(tpl.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             }
                             IconButton(onClick = { onDeleteBuiltInTemplate(tpl.id) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete starter template", tint = colors.textTertiary)
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_starter_template), tint = colors.textTertiary)
                             }
                         }
                     }
@@ -557,7 +559,7 @@ private fun EditCustomTemplateSheet(
                         enabled = idx > 0,
                         modifier = Modifier.size(30.dp)
                     ) {
-                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.ArrowUpward, contentDescription = stringResource(R.string.a11y_move_up), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                     }
                     IconButton(
                         onClick = {
@@ -569,13 +571,13 @@ private fun EditCustomTemplateSheet(
                         enabled = idx < items.lastIndex,
                         modifier = Modifier.size(30.dp)
                     ) {
-                        Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.ArrowDownward, contentDescription = stringResource(R.string.a11y_move_down), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                     }
                     IconButton(
                         onClick = { items.removeAt(idx) },
                         modifier = Modifier.size(30.dp)
                     ) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Remove task", tint = colors.danger, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_remove_task), tint = colors.danger, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -736,7 +738,7 @@ private fun TemplatePreviewSheet(
                         ) {
                             Image(
                                 painter = painterResource(id = fluentHabitIconRes(item.iconKey)),
-                                contentDescription = "Customize icon and color",
+                                contentDescription = stringResource(R.string.a11y_customize_icon_and_color),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.size(20.dp)
                             )

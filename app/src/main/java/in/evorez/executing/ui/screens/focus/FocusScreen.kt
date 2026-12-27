@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.focus
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
@@ -557,10 +559,10 @@ fun FocusScreen(
                         IconButton(onClick = {
                             FocusCapabilities.requestAddQuickSettingsTile(context, effToast)
                         }) {
-                            Icon(Icons.Outlined.TouchApp, contentDescription = "Add Quick Settings Tile", tint = colors.textSecondary)
+                            Icon(Icons.Outlined.TouchApp, contentDescription = stringResource(R.string.a11y_add_quick_settings_tile), tint = colors.textSecondary)
                         }
                         IconButton(onClick = openProtectionSheet) {
-                            Icon(Icons.Outlined.Shield, contentDescription = "Distraction Protection", tint = colors.accent)
+                            Icon(Icons.Outlined.Shield, contentDescription = stringResource(R.string.a11y_distraction_protection), tint = colors.accent)
                         }
                     }
                 )
@@ -588,10 +590,10 @@ fun FocusScreen(
                         IconButton(onClick = {
                             FocusCapabilities.requestAddQuickSettingsTile(context, effToast)
                         }) {
-                            Icon(Icons.Outlined.TouchApp, contentDescription = "Add Quick Settings Tile", tint = colors.textSecondary)
+                            Icon(Icons.Outlined.TouchApp, contentDescription = stringResource(R.string.a11y_add_quick_settings_tile), tint = colors.textSecondary)
                         }
                         IconButton(onClick = openProtectionSheet) {
-                            Icon(Icons.Outlined.Shield, contentDescription = "Distraction Protection", tint = colors.accent)
+                            Icon(Icons.Outlined.Shield, contentDescription = stringResource(R.string.a11y_distraction_protection), tint = colors.accent)
                         }
                     }
                 }
@@ -918,7 +920,7 @@ fun FocusScreen(
                                                     },
                                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                                 ) {
-                                                    Icon(Icons.Outlined.Stop, contentDescription = "Reset", modifier = Modifier.size(18.dp))
+                                                    Icon(Icons.Outlined.Stop, contentDescription = stringResource(R.string.a11y_reset), modifier = Modifier.size(18.dp))
                                                 }
                                             }
                                         }
@@ -1311,11 +1313,11 @@ fun FocusScreen(
                                     }
                                     Row {
                                         IconButton(onClick = { openProfileEditor(prof) }) {
-                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                                         }
                                         if (!prof.isBuiltIn) {
                                             IconButton(onClick = { effDeleteProfile(prof.id) }) {
-                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = colors.danger, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete), tint = colors.danger, modifier = Modifier.size(18.dp))
                                             }
                                         }
                                     }
@@ -1407,10 +1409,10 @@ fun FocusScreen(
                                                 onCheckedChange = { on -> effSaveSchedule(rule.copy(enabled = on)) }
                                             )
                                             IconButton(onClick = { editingSchedule = rule }) {
-                                                Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                                             }
                                             IconButton(onClick = { effDeleteSchedule(rule.id) }) {
-                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = colors.danger, modifier = Modifier.size(18.dp))
+                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete), tint = colors.danger, modifier = Modifier.size(18.dp))
                                             }
                                         }
                                     }

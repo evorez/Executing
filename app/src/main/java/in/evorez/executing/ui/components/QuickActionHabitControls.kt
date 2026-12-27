@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -105,7 +107,7 @@ fun HabitSmartQuickActionPill(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Lock,
-                    contentDescription = "Locked date",
+                    contentDescription = stringResource(R.string.a11y_locked_date),
                     tint = mutedColor,
                     modifier = Modifier.size(13.dp)
                 )

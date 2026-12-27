@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -143,19 +145,19 @@ fun BookDetailsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                     }
                 },
                 actions = {
                     IconButton(onClick = { viewModel.toggleBookFavourite(bookId) }) {
                         Icon(
                             imageVector = if (readingState?.isFavourite == true) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                            contentDescription = "Favourite",
+                            contentDescription = stringResource(R.string.a11y_favourite),
                             tint = if (readingState?.isFavourite == true) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
                     }
                     IconButton(onClick = { showKnowledgeCard = true }) {
-                        Icon(Icons.Filled.Share, contentDescription = "Share Knowledge Card")
+                        Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.a11y_share_knowledge_card))
                     }
                 }
             )

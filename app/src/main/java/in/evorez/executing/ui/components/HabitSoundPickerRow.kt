@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.app.Activity
 import android.content.Intent
 import android.media.RingtoneManager
@@ -106,7 +108,7 @@ fun HabitSoundPickerRow(
                         onClick = { HabitSoundCatalog.playPreview(context, soundUriToken, vibrationEnabled) },
                         modifier = Modifier.size(36.dp)
                     ) {
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = "Preview sound", tint = colors.accent, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = stringResource(R.string.a11y_preview_sound), tint = colors.accent, modifier = Modifier.size(18.dp))
                     }
                     if (soundUriToken.isNotBlank() || !vibrationEnabled) {
                         IconButton(
@@ -116,7 +118,7 @@ fun HabitSoundPickerRow(
                             },
                             modifier = Modifier.size(36.dp)
                         ) {
-                            Icon(Icons.Outlined.RestartAlt, contentDescription = "Reset sound", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.RestartAlt, contentDescription = stringResource(R.string.a11y_reset_sound), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                         }
                     }
                 }

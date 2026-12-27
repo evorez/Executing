@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -423,7 +425,7 @@ fun AppearanceStudioScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Check,
-                                        contentDescription = "Active",
+                                        contentDescription = stringResource(R.string.a11y_active),
                                         tint = basicOption.badgeText,
                                         modifier = Modifier.size(14.dp)
                                     )
@@ -513,7 +515,7 @@ fun AppearanceStudioScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Rounded.Check,
-                                                            contentDescription = "Selected",
+                                                            contentDescription = stringResource(R.string.a11y_selected),
                                                             tint = resolveAccentOnColor(option.borderColor),
                                                             modifier = Modifier.size(11.dp)
                                                         )
@@ -1419,7 +1421,7 @@ fun AppearanceStudioScreen(
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = "Open Font Studio",
+                            contentDescription = stringResource(R.string.a11y_open_font_studio),
                             tint = colors.textTertiary
                         )
                     }
@@ -1459,7 +1461,7 @@ fun AppearanceStudioScreen(
                         }
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = "Explore Executing Premium",
+                            contentDescription = stringResource(R.string.a11y_explore_executing_premium),
                             tint = colors.textTertiary
                         )
                     }

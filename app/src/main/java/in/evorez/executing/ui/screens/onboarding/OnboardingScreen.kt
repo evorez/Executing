@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.onboarding
 
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -786,7 +787,7 @@ private fun OnboardingTopChrome(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.a11y_back),
                         tint = primaryInk
                     )
                 }
@@ -952,7 +953,7 @@ private fun OnboardingPage1Beginning(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.executing_logo),
-                        contentDescription = "Executing logo",
+                        contentDescription = stringResource(R.string.a11y_executing_logo_2),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(48.dp)
@@ -1038,7 +1039,7 @@ private fun OnboardingPage1Beginning(
                         IconButton(onClick = onDismissError, modifier = Modifier.size(48.dp)) {
                             Icon(
                                 Icons.Outlined.Close,
-                                contentDescription = "Dismiss",
+                                contentDescription = stringResource(R.string.a11y_dismiss),
                                 tint = colors.textSecondary
                             )
                         }
@@ -1140,485 +1141,6 @@ private fun OnboardingValuePillar(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.textPrimary
             )
-        }
-    }
-}
-
-
-@Composable
-private fun OnboardingPage2Priorities(
-    selectedPriorityIds: List<String>,
-    limitMessage: String?,
-    onTogglePriority: (String) -> Unit,
-    onContinue: () -> Unit,
-    onSkip: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Your Priorities",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.accent
-                )
-                Surface(
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    color = colors.accentSoft,
-                    border = BorderStroke(1.dp, colors.accentBorder)
-                ) {
-                    val policy = ExecutingTheme.motionPolicy
-                    AnimatedContent(
-                        targetState = selectedPriorityIds.size,
-                        transitionSpec = {
-                            if (policy.isOff) {
-                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                            } else {
-                                fadeIn(ExecutingMotionTokens.microSpec(policy)) togetherWith
-                                    fadeOut(ExecutingMotionTokens.microSpec(policy))
-                            }
-                        },
-                        label = "priorityCount"
-                    ) { count ->
-                        Text(
-                            text = "$count / ${OnboardingEngine.MAX_PRIORITY_SELECTIONS} selected",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.accent,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = "What matters most to you?",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = colors.textPrimary
-            )
-
-            Text(
-                text = "Choose up to three areas to personalize your experience.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-
-            AnimatedVisibility(visible = limitMessage != null) {
-                Surface(
-                    shape = RoundedCornerShape(ExecutingRadii.md),
-                    color = colors.accentSoft,
-                    border = BorderStroke(1.dp, colors.accentBorder)
-                ) {
-                    Text(
-                        text = limitMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        color = colors.textPrimary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OnboardingPriorityArea.entries.forEach { area ->
-                    val isSelected = area.id in selectedPriorityIds
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 58.dp)
-                            .clip(RoundedCornerShape(ExecutingRadii.md))
-                            .semantics {
-                                selected = isSelected
-                                contentDescription = "${area.title}, ${if (isSelected) "selected" else "not selected"}"
-                            }
-                            .clickable(role = Role.Checkbox) { onTogglePriority(area.id) },
-                        shape = RoundedCornerShape(ExecutingRadii.md),
-                        color = if (isSelected) colors.accentSoft else colors.surfaceElevated,
-                        border = BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) colors.accent else colors.border
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) colors.accent else colors.surface),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = priorityIcon(area),
-                                    contentDescription = null,
-                                    tint = if (isSelected) colors.onAccent else colors.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = area.title,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = area.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
-
-                            val checkScale by animateFloatAsState(
-                                targetValue = if (isSelected) 1f else 0.85f,
-                                animationSpec = ExecutingMotionTokens.pressSpring(ExecutingTheme.motionPolicy),
-                                label = "priorityCheckScale"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .graphicsLayer {
-                                        scaleX = checkScale
-                                        scaleY = checkScale
-                                    }
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) colors.accent else Color.Transparent)
-                                    .border(
-                                        width = 1.5.dp,
-                                        color = if (isSelected) colors.accent else colors.border,
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = colors.onAccent,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Button(
-                onClick = onContinue,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
-            ) {
-                Text(
-                    text = if (selectedPriorityIds.isEmpty()) "Continue without selecting" else "Continue",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-
-            TextButton(
-                onClick = onSkip,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .heightIn(min = 48.dp)
-            ) {
-                Text("Skip setup and go to Home", color = colors.textSecondary)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OnboardingPage3MakeItYours(
-    entitlementState: EntitlementState,
-    selectedEdition: AppEdition,
-    selectedBase: BaseAppearance,
-    selectedAccent: AccentPalette,
-    onSelectEdition: (AppEdition) -> Unit,
-    onSelectBase: (BaseAppearance) -> Unit,
-    onSelectAccent: (AccentPalette) -> Unit,
-    onContinue: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val editions = remember(entitlementState) { OnboardingEngine.editionCatalog(entitlementState) }
-    val initialPage = remember(editions, selectedEdition) {
-        editions.indexOfFirst { it.edition == selectedEdition }.coerceAtLeast(0)
-    }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { editions.size })
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(pagerState.settledPage) {
-        val focusedSpec = editions.getOrNull(pagerState.settledPage)
-        if (focusedSpec != null && focusedSpec.isUnlocked && focusedSpec.edition != selectedEdition) {
-            onSelectEdition(focusedSpec.edition)
-        }
-    }
-
-    val isDarkPreview = when (selectedBase) {
-        BaseAppearance.AMOLED -> true
-        BaseAppearance.WHITE -> false
-        BaseAppearance.SYSTEM -> isSystemInDarkTheme()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Make It Yours",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.accent
-            )
-            Text(
-                text = "Choose your experience.",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = colors.textPrimary
-            )
-            Text(
-                text = "One system. Six ways to make it yours.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            contentPadding = PaddingValues(horizontal = 28.dp),
-            pageSpacing = 14.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) { pageIndex ->
-            val spec = editions[pageIndex]
-            val isSelected = spec.edition == selectedEdition
-            val pagePolicy = ExecutingTheme.motionPolicy
-            val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
-                .let { kotlin.math.abs(it).coerceIn(0f, 1f) }
-            Box(
-                modifier = Modifier.graphicsLayer {
-                    if (!pagePolicy.isOff) {
-                        val s = 1f - 0.06f * pageOffset
-                        scaleX = s
-                        scaleY = s
-                        alpha = 1f - 0.24f * pageOffset
-                    }
-                }
-            ) {
-                OnboardingEditionCard(
-                    spec = spec,
-                    isSelected = isSelected,
-                    isDarkPreview = isDarkPreview,
-                    accentColor = accentPreviewColor(selectedAccent),
-                    onClick = {
-                        scope.launch { pagerState.animateScrollToPage(pageIndex) }
-                        if (spec.isUnlocked) {
-                            onSelectEdition(spec.edition)
-                        }
-                    }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Carousel page dots (>= 48dp touch height)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            editions.forEachIndexed { idx, spec ->
-                val active = pagerState.currentPage == idx
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .widthIn(min = 28.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .semantics {
-                            contentDescription = "Preview ${spec.title} edition"
-                            selected = active
-                        }
-                        .clickable {
-                            scope.launch { pagerState.animateScrollToPage(idx) }
-                            if (spec.isUnlocked) onSelectEdition(spec.edition)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .height(7.dp)
-                            .width(if (active) 20.dp else 7.dp)
-                            .clip(CircleShape)
-                            .background(if (active) colors.accent else colors.border)
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Light / Dark / System + Accent Tone controls
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                shape = RoundedCornerShape(ExecutingRadii.lg),
-                color = colors.surfaceElevated,
-                border = BorderStroke(1.dp, colors.border)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Appearance",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textPrimary
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            BaseAppearance.WHITE to "Light",
-                            BaseAppearance.AMOLED to "Dark",
-                            BaseAppearance.SYSTEM to "System"
-                        ).forEach { (base, label) ->
-                            val picked = selectedBase == base
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                    .clickable { onSelectBase(base) },
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                color = if (picked) colors.accent else colors.surface,
-                                border = BorderStroke(1.dp, if (picked) colors.accent else colors.border)
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (picked) colors.onAccent else colors.textPrimary
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "Accent Tone",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textPrimary
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        AccentPalette.entries.forEach { accent ->
-                            val picked = selectedAccent == accent
-                            val swatchColor = accentPreviewColor(accent)
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .semantics {
-                                        contentDescription = "${accent.label} accent"
-                                        selected = picked
-                                    }
-                                    .clickable { onSelectAccent(accent) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(swatchColor)
-                                        .border(
-                                            width = if (picked) 2.5.dp else 1.dp,
-                                            color = if (picked) colors.textPrimary else Color.White.copy(alpha = 0.25f),
-                                            shape = CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (picked) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Check,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Button(
-                onClick = onContinue,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
-            ) {
-                Text(
-                    text = "Continue with ${editions.firstOrNull { it.edition == selectedEdition }?.title ?: "Classic"}",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
         }
     }
 }
@@ -2095,7 +1617,7 @@ private fun OnboardingPage4FirstMission(
                                         },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Outlined.Check, contentDescription = "Save name", tint = editionStyle.accent)
+                                        Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_save_name), tint = editionStyle.accent)
                                     }
                                 } else {
                                     Column(
@@ -2135,7 +1657,7 @@ private fun OnboardingPage4FirstMission(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Edit habit name",
+                                            contentDescription = stringResource(R.string.a11y_edit_habit_name),
                                             tint = editionStyle.inkSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -2166,7 +1688,7 @@ private fun OnboardingPage4FirstMission(
                                                 .background(editionStyle.cardAltBg),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Outlined.Remove, contentDescription = "Decrease target", tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.a11y_decrease_target), tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                     Text(
@@ -2185,7 +1707,7 @@ private fun OnboardingPage4FirstMission(
                                                 .background(editionStyle.cardAltBg),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Outlined.Add, contentDescription = "Increase target", tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_increase_target), tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                 }
@@ -2439,7 +1961,7 @@ private fun OnboardingPage4FirstMission(
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onDismissError, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss error", tint = editionStyle.inkPrimary)
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_dismiss_error), tint = editionStyle.inkPrimary)
                         }
                     }
                 }

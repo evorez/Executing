@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.components.premium
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat

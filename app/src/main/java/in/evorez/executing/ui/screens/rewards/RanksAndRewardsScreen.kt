@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.rewards
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.graphics.Bitmap
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -1780,7 +1782,7 @@ private fun MilestoneJourneyNodeRow(
 
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "Inspect milestone",
+                        contentDescription = stringResource(R.string.a11y_inspect_milestone),
                         tint = colors.textTertiary
                     )
                 }
@@ -2343,13 +2345,13 @@ private fun CollectibleBadgeTile(
                     when {
                         isFeatured -> Icon(
                             imageVector = Icons.Rounded.Star,
-                            contentDescription = "Equipped badge",
+                            contentDescription = stringResource(R.string.a11y_equipped_badge),
                             tint = badgeColors.primary,
                             modifier = Modifier.size(16.dp)
                         )
                         !isUnlocked -> Icon(
                             imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Locked",
+                            contentDescription = stringResource(R.string.a11y_locked),
                             tint = colors.textTertiary,
                             modifier = Modifier.size(15.dp)
                         )

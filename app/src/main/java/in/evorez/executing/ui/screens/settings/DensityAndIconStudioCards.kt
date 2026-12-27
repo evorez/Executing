@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -265,7 +267,7 @@ fun LauncherIconStudioCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = stringResource(R.string.a11y_selected),
                                     tint = colors.onAccent,
                                     modifier = Modifier.size(10.dp)
                                 )

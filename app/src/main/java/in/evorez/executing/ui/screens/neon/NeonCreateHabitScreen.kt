@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.neon
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -327,7 +329,7 @@ fun NeonCreateHabitScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentPaste,
-                            contentDescription = "Paste Multiple",
+                            contentDescription = stringResource(R.string.a11y_paste_multiple),
                             tint = palette.cyan,
                             modifier = Modifier.size(18.dp)
                         )
@@ -543,7 +545,7 @@ fun NeonCreateHabitScreen(
                                     .clickable { showAllIcons = !showAllIcons },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Outlined.MoreHoriz, contentDescription = "More icons", tint = palette.inkSecondary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.MoreHoriz, contentDescription = stringResource(R.string.a11y_more_icons), tint = palette.inkSecondary, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -846,7 +848,7 @@ fun NeonCreateHabitScreen(
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 NeonCircleIconButton(
                                     icon = Icons.Outlined.Remove,
-                                    contentDescription = "Decrease",
+                                    contentDescription = stringResource(R.string.a11y_decrease),
                                     onClick = {
                                         haptics.buttonPress()
                                         val step = if (goalType == NeonGoalType.DURATION) 5 else 1
@@ -861,7 +863,7 @@ fun NeonCreateHabitScreen(
                                 )
                                 NeonCircleIconButton(
                                     icon = Icons.Outlined.Add,
-                                    contentDescription = "Increase",
+                                    contentDescription = stringResource(R.string.a11y_increase),
                                     onClick = {
                                         haptics.buttonPress()
                                         val step = if (goalType == NeonGoalType.DURATION) 5 else 1

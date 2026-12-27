@@ -1,5 +1,7 @@
 package `in`.evorez.executing.widget
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -553,7 +555,7 @@ private fun VisualWidgetGalleryScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.a11y_back),
                             tint = colors.textPrimary
                         )
                     }
@@ -581,7 +583,7 @@ private fun VisualWidgetGalleryScreen(
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_clear_search))
                             }
                         }
                     },
@@ -888,7 +890,7 @@ private fun WidgetDetailCustomizationScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.a11y_back),
                         tint = colors.textPrimary
                     )
                 }
@@ -916,7 +918,7 @@ private fun WidgetDetailCustomizationScreen(
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = "Favorite",
+                        contentDescription = stringResource(R.string.a11y_favorite),
                         tint = if (isFavorite) colors.accent else colors.textSecondary
                     )
                 }

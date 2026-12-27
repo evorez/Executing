@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.habits
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
@@ -149,7 +151,7 @@ fun RoutinesScreen(
             onBack = onBack,
             actions = {
                 IconButton(onClick = { showCreate = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Create Routine", tint = colors.accent)
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_create_routine), tint = colors.accent)
                 }
             }
         )
@@ -275,7 +277,7 @@ fun RoutinesScreen(
                                     onClick = { phase4Actions?.launchFocusForRoutine?.invoke(rwh) },
                                     enabled = orderedHabits.isNotEmpty() && phase4Actions != null
                                 ) {
-                                    Icon(Icons.Outlined.Timer, contentDescription = "Focus Routine", tint = colors.accent)
+                                    Icon(Icons.Outlined.Timer, contentDescription = stringResource(R.string.a11y_focus_routine), tint = colors.accent)
                                 }
                                 IconButton(
                                     onClick = {
@@ -288,13 +290,13 @@ fun RoutinesScreen(
                                     },
                                     enabled = orderedHabits.isNotEmpty()
                                 ) {
-                                    Icon(Icons.Outlined.PlayArrow, contentDescription = "Run Routine", tint = colors.accent)
+                                    Icon(Icons.Outlined.PlayArrow, contentDescription = stringResource(R.string.a11y_run_routine), tint = colors.accent)
                                 }
                                 IconButton(onClick = { editingRoutine = rwh }) {
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit Routine", tint = colors.textSecondary)
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_routine), tint = colors.textSecondary)
                                 }
                                 IconButton(onClick = { onDeleteRoutine(rwh.routine.id) }) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete Routine", tint = colors.danger)
+                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_routine), tint = colors.danger)
                                 }
                             }
                         }
@@ -816,7 +818,7 @@ private fun GuidedRoutineRunnerSheet(
                             onClick = onPreviousStep,
                             enabled = state.currentStepIndex > 0
                         ) {
-                            Icon(Icons.AutoMirrored.Outlined.NavigateBefore, contentDescription = "Previous step", tint = colors.textPrimary)
+                            Icon(Icons.AutoMirrored.Outlined.NavigateBefore, contentDescription = stringResource(R.string.a11y_previous_step), tint = colors.textPrimary)
                         }
                         if (state.phase == GuidedRoutinePhase.PAUSED_STEP) {
                             OutlinedButton(
@@ -824,7 +826,7 @@ private fun GuidedRoutineRunnerSheet(
                                 modifier = Modifier.height(46.dp),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Icon(Icons.Outlined.PlayArrow, contentDescription = "Resume", tint = colors.accent, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.PlayArrow, contentDescription = stringResource(R.string.a11y_resume), tint = colors.accent, modifier = Modifier.size(18.dp))
                             }
                         } else {
                             OutlinedButton(
@@ -832,7 +834,7 @@ private fun GuidedRoutineRunnerSheet(
                                 modifier = Modifier.height(46.dp),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Icon(Icons.Outlined.Pause, contentDescription = "Pause", tint = colors.textPrimary, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.Pause, contentDescription = stringResource(R.string.a11y_pause), tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                             }
                         }
                         if (step.isTimed) {
@@ -855,10 +857,10 @@ private fun GuidedRoutineRunnerSheet(
                             Text("Complete")
                         }
                         IconButton(onClick = onSkipStep) {
-                            Icon(Icons.Outlined.SkipNext, contentDescription = "Skip step", tint = colors.textSecondary)
+                            Icon(Icons.Outlined.SkipNext, contentDescription = stringResource(R.string.a11y_skip_step), tint = colors.textSecondary)
                         }
                         IconButton(onClick = onStop) {
-                            Icon(Icons.Outlined.Stop, contentDescription = "Stop routine", tint = colors.danger)
+                            Icon(Icons.Outlined.Stop, contentDescription = stringResource(R.string.a11y_stop_routine), tint = colors.danger)
                         }
                     }
                 }
@@ -924,7 +926,7 @@ private fun SequentialRoutineRunnerSheet(
                         modifier = Modifier.height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
-                        Icon(Icons.Outlined.Timer, contentDescription = "Focus Step", tint = colors.accent, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Timer, contentDescription = stringResource(R.string.a11y_focus_step), tint = colors.accent, modifier = Modifier.size(18.dp))
                     }
                     OutlinedButton(
                         onClick = { if (stepIndex < habits.lastIndex) stepIndex++ else onDismiss() },

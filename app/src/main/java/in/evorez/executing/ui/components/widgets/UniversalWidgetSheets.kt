@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.widgets
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -193,7 +195,7 @@ fun UniversalWidgetGallerySheet(
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Clear search", modifier = Modifier.size(16.dp))
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_clear_search), modifier = Modifier.size(16.dp))
                         }
                     }
                 },

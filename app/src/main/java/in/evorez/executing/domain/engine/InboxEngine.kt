@@ -38,17 +38,6 @@ data class SharedInboxPayload(
     val isValid: Boolean
 )
 
-data class EveningReviewStepResult(
-    val reviewedCount: Int,
-    val totalCount: Int,
-    val convertedToTaskCount: Int,
-    val convertedToHabitCount: Int,
-    val convertedToJournalCount: Int,
-    val savedReadLaterCount: Int,
-    val keptCount: Int,
-    val deletedCount: Int
-)
-
 object InboxEngine {
     const val MAX_ITEM_CHARS = 8_000
     const val MAX_NOTE_CHARS = 16_000

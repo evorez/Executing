@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -204,7 +206,7 @@ fun DiaryCoverEditorSheet(
                     fontWeight = FontWeight.Bold
                 )
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close")
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_close))
                 }
             }
 
@@ -322,7 +324,7 @@ fun DiaryCoverEditorSheet(
                                 ) {
                                     Icon(
                                         Icons.Rounded.AutoAwesome,
-                                        contentDescription = "Designer",
+                                        contentDescription = stringResource(R.string.a11y_designer),
                                         tint = Color(0xFF1A1405),
                                         modifier = Modifier.padding(2.dp)
                                     )
@@ -395,7 +397,7 @@ fun DiaryCoverEditorSheet(
                                         customCoverPath = ""
                                     }
                                 ) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove custom cover")
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.a11y_remove_custom_cover))
                                 }
                             }
                         }
@@ -518,7 +520,7 @@ fun DiaryCoverEditorSheet(
                         if (ribbonColorHex == hex) {
                             Icon(
                                 Icons.Rounded.Check,
-                                contentDescription = "Selected ribbon",
+                                contentDescription = stringResource(R.string.a11y_selected_ribbon),
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )

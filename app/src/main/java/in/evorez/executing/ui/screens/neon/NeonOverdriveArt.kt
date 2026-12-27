@@ -68,58 +68,6 @@ class CyberChamferShape(
 }
 
 /**
- * Glowing futuristic E monogram badge matching Neon: Overdrive branding.
- */
-@Composable
-fun NeonCyberMonogramBadge(
-    size: Dp = 32.dp,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalNeonColors.current
-    val resolved = ExecutingTheme.resolved
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        palette.violet.copy(alpha = 0.35f),
-                        palette.magenta.copy(alpha = 0.25f),
-                        palette.cyan.copy(alpha = 0.28f)
-                    )
-                )
-            )
-            .border(
-                width = 1.4.dp,
-                brush = Brush.sweepGradient(
-                    listOf(palette.cyan, palette.magenta, palette.violet, palette.cyan)
-                ),
-                shape = CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (!resolved.liteMode) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(palette.magenta.copy(alpha = 0.26f), palette.magenta.copy(alpha = 0f))
-                    ),
-                    radius = this.size.minDimension * 0.55f
-                )
-            }
-        }
-        Text(
-            text = "E",
-            fontFamily = ExecutingFonts.ManropeFamily,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = (size.value * 0.50f).sp,
-            color = palette.cyan
-        )
-    }
-}
-
-/**
  * Original lightweight vector/Canvas cyberpunk skyline header backdrop:
  * neon towers, atmospheric magenta moon arc, subtle light beams and lit window grids.
  * Automatically becomes a no-op when Lite Mode or Illustrations Disabled is active.

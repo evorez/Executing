@@ -830,13 +830,6 @@ data class DiaryStroke(
     val points: List<DiaryStrokePoint> = emptyList()
 )
 
-@Serializable
-data class DiaryPhotoCrop(
-    val zoom: Float = 1.0f,
-    val offsetX: Float = 0f,
-    val offsetY: Float = 0f
-)
-
 enum class DiaryStickerCategory(val label: String) {
     EMOTIONS("Emotions"),
     PRODUCTIVITY("Productivity"),

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -501,7 +503,7 @@ fun QuickLogBottomSheet(
                     onClick = { attemptDismiss() },
                     modifier = Modifier.size(48.dp)
                 ) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = style.textSecondary)
+                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_close), tint = style.textSecondary)
                 }
             }
 
@@ -884,7 +886,7 @@ fun QuickLogBottomSheet(
                                     )
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
-                                        contentDescription = "Edit value",
+                                        contentDescription = stringResource(R.string.a11y_edit_value),
                                         tint = style.textTertiary,
                                         modifier = Modifier.size(15.dp)
                                     )
@@ -1001,7 +1003,7 @@ fun QuickLogBottomSheet(
                                 ) {
                                     StepCircleButton48(
                                         icon = Icons.Outlined.Remove,
-                                        contentDescription = "Decrease value",
+                                        contentDescription = stringResource(R.string.a11y_decrease_value),
                                         background = style.cardSoftBg,
                                         border = style.cardBorder,
                                         tint = style.textPrimary,
@@ -1049,7 +1051,7 @@ fun QuickLogBottomSheet(
 
                                     StepCircleButton48(
                                         icon = Icons.Outlined.Add,
-                                        contentDescription = "Increase value",
+                                        contentDescription = stringResource(R.string.a11y_increase_value),
                                         background = style.accentSoft,
                                         border = style.accent.copy(alpha = 0.45f),
                                         tint = style.accent,
@@ -1299,7 +1301,7 @@ fun QuickLogBottomSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.RestartAlt,
-                            contentDescription = "Reset",
+                            contentDescription = stringResource(R.string.a11y_reset),
                             tint = style.textSecondary
                         )
                     }

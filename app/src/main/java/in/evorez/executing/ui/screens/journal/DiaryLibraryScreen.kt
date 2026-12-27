@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -234,7 +236,7 @@ fun DiaryLibraryScreen(
                     onClick = { showCreateSheet = true },
                     modifier = Modifier.padding(bottom = safeInsets.bottom, end = safeInsets.end)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "New Notebook")
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.a11y_new_notebook))
                 }
             }
         }
@@ -273,13 +275,13 @@ fun DiaryLibraryScreen(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = onOpenCalendar) {
-                            Icon(Icons.Rounded.CalendarMonth, contentDescription = "Journal Calendar")
+                            Icon(Icons.Rounded.CalendarMonth, contentDescription = stringResource(R.string.a11y_journal_calendar))
                         }
                         IconButton(onClick = onOpenSearch) {
-                            Icon(Icons.Rounded.Search, contentDescription = "Search Entries")
+                            Icon(Icons.Rounded.Search, contentDescription = stringResource(R.string.a11y_search_entries))
                         }
                         IconButton(onClick = onOpenTemplates) {
-                            Icon(Icons.Rounded.HistoryEdu, contentDescription = "Templates")
+                            Icon(Icons.Rounded.HistoryEdu, contentDescription = stringResource(R.string.a11y_templates))
                         }
                         IconButton(
                             onClick = {
@@ -297,7 +299,7 @@ fun DiaryLibraryScreen(
                                 } else {
                                     Icons.Rounded.GridView
                                 },
-                                contentDescription = "Switch View"
+                                contentDescription = stringResource(R.string.a11y_switch_view)
                             )
                         }
                     }
@@ -796,7 +798,7 @@ private fun BookshelfNotebookCard(
                 ) {
                     Icon(
                         Icons.Rounded.MoreVert,
-                        contentDescription = "Notebook actions",
+                        contentDescription = stringResource(R.string.a11y_notebook_actions),
                         tint = Color.White.copy(alpha = 0.85f),
                         modifier = Modifier.size(18.dp)
                     )
@@ -917,7 +919,7 @@ private fun CompactNotebookRow(
             }
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
-                    Icon(Icons.Rounded.MoreVert, contentDescription = "Notebook actions")
+                    Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.a11y_notebook_actions))
                 }
                 NotebookContextMenu(
                     expanded = menuExpanded,

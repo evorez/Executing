@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.widgets
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -928,7 +930,7 @@ private fun UniversalWidgetEmptySlotCard(
                     .background(hostTokens.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Add widget", tint = hostTokens.accent, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_add_widget), tint = hostTokens.accent, modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -1129,7 +1131,7 @@ private fun UniversalWidgetBoardGridCard(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.DragIndicator,
-                            contentDescription = "Drag to reorder",
+                            contentDescription = stringResource(R.string.a11y_drag_to_reorder),
                             tint = cardTokens.inkSecondary,
                             modifier = Modifier.size(13.dp)
                         )
@@ -1154,7 +1156,7 @@ private fun UniversalWidgetBoardGridCard(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Outlined.MoreHoriz,
-                                    contentDescription = "Widget options",
+                                    contentDescription = stringResource(R.string.a11y_widget_options),
                                     tint = cardTokens.inkPrimary,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -1228,7 +1230,7 @@ private fun UniversalWidgetBoardGridCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.OpenInFull,
-                                contentDescription = "Drag to resize",
+                                contentDescription = stringResource(R.string.a11y_drag_to_resize),
                                 tint = cardTokens.accent,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -2178,7 +2180,7 @@ private fun UniversalWidgetAuraContent(
                             Text("Focus", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
                             Text("${data.settings.defaultPomodoroWorkMin}:00", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         }
-                        Icon(Icons.Outlined.PlayArrow, contentDescription = "Focus", tint = tokens.accent, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.PlayArrow, contentDescription = stringResource(R.string.a11y_focus), tint = tokens.accent, modifier = Modifier.size(18.dp))
                     }
                     Row(
                         modifier = Modifier
@@ -2191,7 +2193,7 @@ private fun UniversalWidgetAuraContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(if (data.settings.disciplineModeEnabled) "Strict" else "Standard", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
-                        Icon(Icons.Outlined.Shield, contentDescription = "Discipline", tint = tokens.accent, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.Shield, contentDescription = stringResource(R.string.a11y_discipline), tint = tokens.accent, modifier = Modifier.size(16.dp))
                     }
                 }
             } else {
@@ -2217,7 +2219,7 @@ private fun UniversalWidgetAuraContent(
                                 .background(Brush.linearGradient(listOf(tokens.accentDeep, tokens.accent))),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Outlined.PlayArrow, contentDescription = "Focus", tint = Color.White, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.PlayArrow, contentDescription = stringResource(R.string.a11y_focus), tint = Color.White, modifier = Modifier.size(18.dp))
                         }
                     }
 
@@ -2242,7 +2244,7 @@ private fun UniversalWidgetAuraContent(
                                 .background(tokens.accentSoft),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Outlined.Shield, contentDescription = "Discipline", tint = tokens.accent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Outlined.Shield, contentDescription = stringResource(R.string.a11y_discipline), tint = tokens.accent, modifier = Modifier.size(16.dp))
                         }
                     }
                 }

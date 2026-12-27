@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -130,7 +132,7 @@ fun FontStudioScreen(
                                     color = colors.textPrimary
                                 )
                                 if (selected) {
-                                    Icon(Icons.Rounded.Check, contentDescription = "Active", tint = colors.accent, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.a11y_active), tint = colors.accent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }

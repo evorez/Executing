@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.mochi
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -1505,7 +1506,7 @@ fun MochiClayAvatarFrame(
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Profile avatar",
+                        contentDescription = stringResource(R.string.a11y_profile_avatar),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().clip(CircleShape)
                     )
@@ -1541,7 +1542,7 @@ fun MochiClayAvatarFrame(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Edit profile photo",
+                    contentDescription = stringResource(R.string.a11y_edit_profile_photo),
                     tint = Color.White,
                     modifier = Modifier.size(14.dp)
                 )
@@ -1730,7 +1731,7 @@ fun MochiTopHeader(
                 ) {
                     Icon(
                         imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = "Toggle Light or Dark mode",
+                        contentDescription = stringResource(R.string.a11y_toggle_light_or_dark_mode),
                         tint = palette.inkPrimary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1775,7 +1776,7 @@ fun MochiTopHeader(
                     borderColor = palette.cardBorder,
                     borderWidth = 1.25.dp,
                     tint = palette.purpleBottom,
-                    contentDescription = "Profile & Settings",
+                    contentDescription = stringResource(R.string.a11y_profile_settings),
                     onClick = {
                         haptics.buttonPress()
                         onAvatarClick()

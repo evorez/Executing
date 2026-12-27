@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -418,7 +420,7 @@ fun FloatingSelectionActionBar(
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Filled.Close, contentDescription = "Clear selection", tint = theme.textSecondary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.a11y_clear_selection), tint = theme.textSecondary, modifier = Modifier.size(16.dp))
                 }
             }
 
@@ -449,7 +451,7 @@ fun FloatingSelectionActionBar(
                         onClick = { onDeleteExisting(selection.existingHighlight.id) },
                         modifier = Modifier.size(30.dp)
                     ) {
-                        Icon(Icons.Filled.Delete, contentDescription = "Remove highlight", tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.a11y_remove_highlight), tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                     }
                 }
                 TextButton(onClick = onOpenFullSheet) {

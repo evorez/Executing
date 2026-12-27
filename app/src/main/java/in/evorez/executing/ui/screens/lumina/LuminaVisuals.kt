@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.lumina
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -693,7 +695,7 @@ fun LuminaTopHeader(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Notifications,
-                        contentDescription = "Reminders",
+                        contentDescription = stringResource(R.string.a11y_reminders),
                         tint = palette.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -735,14 +737,14 @@ fun LuminaTopHeader(
                     if (avatarBitmap != null) {
                         Image(
                             bitmap = avatarBitmap!!.asImageBitmap(),
-                            contentDescription = "Profile",
+                            contentDescription = stringResource(R.string.a11y_profile),
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Outlined.AccountCircle,
-                            contentDescription = "Profile",
+                            contentDescription = stringResource(R.string.a11y_profile),
                             tint = palette.violet,
                             modifier = Modifier.size(22.dp)
                         )

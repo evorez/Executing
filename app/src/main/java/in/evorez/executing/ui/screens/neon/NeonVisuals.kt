@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.neon
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -285,7 +287,7 @@ fun NeonTopBrandBar(
             ) {
                 NeonCircleIconButton(
                     icon = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    contentDescription = "Toggle Dark or Light Mode. Long press to open Appearance Studio",
+                    contentDescription = stringResource(R.string.a11y_toggle_dark_or_light_mode_long_press_to_open_appearance),
                     onClick = onToggleTheme,
                     onLongClick = {
                         haptics.segmentSwitch()
@@ -295,7 +297,7 @@ fun NeonTopBrandBar(
                 Box {
                     NeonCircleIconButton(
                         icon = Icons.Outlined.Notifications,
-                        contentDescription = "Notifications",
+                        contentDescription = stringResource(R.string.a11y_notifications),
                         onClick = onOpenNotifications
                     )
                     Box(
@@ -314,7 +316,7 @@ fun NeonTopBrandBar(
                     borderColor = palette.cyan.copy(alpha = 0.55f),
                     borderWidth = 1.dp,
                     tint = palette.cyan,
-                    contentDescription = "Profile & Settings",
+                    contentDescription = stringResource(R.string.a11y_profile_settings),
                     onClick = {
                         haptics.buttonPress()
                         onOpenSettings()

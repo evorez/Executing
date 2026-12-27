@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.vertex
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -409,7 +411,7 @@ fun VertexTopBrandBar(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Notifications,
-                        contentDescription = "Notifications",
+                        contentDescription = stringResource(R.string.a11y_notifications),
                         tint = palette.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -433,7 +435,7 @@ fun VertexTopBrandBar(
                     borderColor = palette.cardBorder,
                     borderWidth = 1.dp,
                     tint = palette.accent,
-                    contentDescription = "Profile & Settings",
+                    contentDescription = stringResource(R.string.a11y_profile_settings),
                     onClick = onSettingsClick
                 )
             }

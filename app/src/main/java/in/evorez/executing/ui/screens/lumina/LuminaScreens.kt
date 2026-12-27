@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.lumina
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import `in`.evorez.executing.domain.time.DateLabels
 import android.content.ComponentName
@@ -1599,7 +1601,7 @@ private fun LuminaCompactHabitRow(
                     contentAlignment = Alignment.Center
                 ) {
                     if (isDone) {
-                        Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(14.dp))
+                        Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = Color.White, modifier = Modifier.size(14.dp))
                     }
                 }
             }
@@ -1802,7 +1804,7 @@ private fun LuminaTodayHabitRow(
                     contentAlignment = Alignment.Center
                 ) {
                     if (isDone) {
-                        Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = Color.White, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -2303,7 +2305,7 @@ private fun LuminaCalendarTab(
                                                             },
                                                             modifier = Modifier.size(26.dp)
                                                         ) {
-                                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_task), tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
                                                         }
                                                         IconButton(
                                                             onClick = {
@@ -2312,7 +2314,7 @@ private fun LuminaCalendarTab(
                                                             },
                                                             modifier = Modifier.size(26.dp)
                                                         ) {
-                                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_task), tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
                                                         }
                                                     }
                                                 } else null
@@ -2390,7 +2392,7 @@ private fun LuminaCalendarTab(
                                                                 },
                                                                 modifier = Modifier.size(26.dp)
                                                             ) {
-                                                                Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_task), tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
                                                             }
                                                             IconButton(
                                                                 onClick = {
@@ -2399,7 +2401,7 @@ private fun LuminaCalendarTab(
                                                                 },
                                                                 modifier = Modifier.size(26.dp)
                                                             ) {
-                                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_task), tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
                                                             }
                                                         }
                                                     } else null
@@ -2501,7 +2503,7 @@ private fun LuminaCalendarTab(
                                                             contentAlignment = Alignment.Center
                                                         ) {
                                                             if (task.isCompleted) {
-                                                                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(15.dp))
+                                                                Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = Color.White, modifier = Modifier.size(15.dp))
                                                             }
                                                         }
                                                     }
@@ -2579,7 +2581,7 @@ private fun LuminaCalendarTab(
                                                                 },
                                                                 modifier = Modifier.size(26.dp)
                                                             ) {
-                                                                Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
+                                                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_task), tint = palette.inkSecondary, modifier = Modifier.size(15.dp))
                                                             }
                                                             IconButton(
                                                                 onClick = {
@@ -2588,7 +2590,7 @@ private fun LuminaCalendarTab(
                                                                 },
                                                                 modifier = Modifier.size(26.dp)
                                                             ) {
-                                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
+                                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_task), tint = Color(0xFFEF4444), modifier = Modifier.size(15.dp))
                                                             }
                                                         }
                                                     } else null
@@ -3547,7 +3549,7 @@ private fun LuminaProfileTab(
                                 if (avatarBitmap != null) {
                                     Image(
                                         bitmap = avatarBitmap!!.asImageBitmap(),
-                                        contentDescription = "Avatar",
+                                        contentDescription = stringResource(R.string.a11y_avatar),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )

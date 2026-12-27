@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.planner
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,7 +95,7 @@ fun GoalsScreen(
             onBack = onBack,
             actions = {
                 IconButton(onClick = { showCreate = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Create Goal", tint = colors.accent)
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_create_goal), tint = colors.accent)
                 }
             }
         )
@@ -226,7 +228,7 @@ fun GoalDetailScreen(
                     onDeleteGoal(goal.id)
                     onBack()
                 }) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete Goal", tint = colors.danger)
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_goal), tint = colors.danger)
                 }
             }
         )
@@ -315,7 +317,7 @@ fun GoalDetailScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(onClick = { onDeleteMilestone(m.id) }, modifier = Modifier.size(28.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove", tint = colors.textTertiary, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_remove), tint = colors.textTertiary, modifier = Modifier.size(16.dp))
                             }
                         }
                     }

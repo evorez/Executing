@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.Activity
 import android.content.ClipData
@@ -381,12 +382,12 @@ private data class AboutLinkItem(
 private val aboutLinks = listOf(
     AboutLinkItem(
         iconRes = R.drawable.ic_brand_telegram,
-        contentDescription = "Telegram",
+        contentDescription = stringResource(R.string.a11y_telegram),
         url = "https://t.me/evorezlabs"
     ),
     AboutLinkItem(
         iconRes = R.drawable.ic_brand_website,
-        contentDescription = "Website",
+        contentDescription = stringResource(R.string.a11y_website),
         url = "https://evorez.in"
     )
 )
@@ -531,7 +532,7 @@ fun AboutScreen(
                             }
                             Image(
                                 painter = painterResource(R.drawable.evorez_profile),
-                                contentDescription = "EVOREZ avatar",
+                                contentDescription = stringResource(R.string.a11y_evorez_avatar),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(88.dp)

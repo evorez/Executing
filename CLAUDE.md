@@ -70,12 +70,13 @@ Baseline 2026-12-24. `scripts/quality_bar.py` reproduces these numbers.
 | Metric | Baseline | Rule for new code |
 |---|---|---|
 | Files > 800 lines | 81 | no new file above 800; split when you touch one |
-| `!!` in source | 26 | zero new in backup / restore / onboarding / billing |
+| `!!` in source | 27 | zero new in backup / restore / onboarding / billing |
 | `runCatching` without `onFailure` | 735 vs 63 | every destructive op must surface failure |
 | Lazy `items(` without `key` | 10 | zero new |
-| Hardcoded `Text("…")` | 1,239 | new user-facing copy goes through `stringResource` |
+| Hardcoded `Text("…")` | 1,234 | new user-facing copy goes through `stringResource` |
+| Hardcoded `contentDescription = "…"` | 31 | zero new — use `stringResource(R.string.a11y_*)` |
 | `@Preview` coverage | 15 (design system, all editions) | every new screen ships one |
-| Raw `Color(0x…)` outside `ui/theme` | 1,199 | chrome uses tokens; edition **art** may stay raw |
+| Raw `Color(0x…)` outside `ui/theme` | 1,194 | chrome uses tokens; edition **art** may stay raw |
 | Gradient stop at `Color.Transparent` | 0 (was 20) | never — fade to the same hue at `alpha = 0f` |
 | `System.currentTimeMillis()` in `ui/` | 68 | zero new; take time from state or `ExecutingClock` |
 | Gradle config cache / caching / parallel | off | now on (see `gradle.properties`) |
@@ -86,8 +87,32 @@ Themes and design tokens · edition art files (`Neon/Lumina/Aura/Mochi/Vertex*Vi
 Room schema or migrations that already pass · `SELECT *` in DAOs · modularising into 20+ Gradle
 modules · adding Hilt/Koin · rewriting the 561 existing unit tests · batch-removing every `!!`.
 
+## Accessibility and copy
+
+TalkBack labels are user-facing copy: `contentDescription = stringResource(R.string.a11y_*)`,
+never an English literal. `scripts/extract_a11y_strings.py` moves literals out of Kotlin and
+is idempotent, but it **skips `semantics { }` / `clearAndSetSemantics { }` blocks on purpose** —
+those lambdas are not `@Composable`, so `stringResource` cannot be called inside them. When a
+label is needed there, hoist `val label = stringResource(...)` into the composable first.
+`contentDescription = null` is correct for purely decorative art and stays as is.
+
+## Score (arithmetic, not adjectives)
+
+`python3 scripts/scorecard.py --gaps` scores eight axes from source with stated
+best/worst anchors and prints the points each indicator loses. Quote that table
+instead of a raw number; the overall figure is meaningless without the shortfall
+list next to it. Anchors are where the argument should happen: if you think an
+axis is mispriced, change the anchor in the script and say why.
+
 ## Verification before claiming done
 
-1. `python3 scripts/quality_bar.py --changed` — no new violations.
-2. `footgun-scan` on changed files — every hit triaged, dismissals written down.
-3. CI: `guard-compile` green. Only then say "done".
+1. `python3 scripts/preflight.py` — local gate: brace/paren balance (string literals stripped
+   first, so regex text cannot fake an imbalance), references to symbols the diff deleted,
+   duplicate declarations, new `!!` in critical paths, new unkeyed lazy `items(`, new
+   colour→`Color.Transparent` gradient stops, plus the quality bar. Push only on `PASS`.
+2. `python3 scripts/quality_bar.py` — no metric above its baseline (ratchet down when you improve one).
+3. `footgun-scan` on changed files — every hit triaged, dismissals written down.
+4. CI: `guard-compile` green. Only then say "done".
+
+Preflight is deliberately **delta-based** for the debt metrics: touching a file does not make
+you responsible for its pre-existing unkeyed `items(` or `!!`. It only fails on new ones.

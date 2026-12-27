@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.mochi
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -307,7 +309,7 @@ fun MochiCreateHabitScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = "Paste Multiple",
+                                contentDescription = stringResource(R.string.a11y_paste_multiple),
                                 tint = palette.purpleBottom,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -328,7 +330,7 @@ fun MochiCreateHabitScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(R.string.a11y_close),
                                 tint = palette.inkPrimary,
                                 modifier = Modifier.size(18.dp)
                             )

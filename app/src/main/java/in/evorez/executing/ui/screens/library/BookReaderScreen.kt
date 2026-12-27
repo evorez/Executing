@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.app.KeyguardManager
@@ -859,7 +861,7 @@ fun BookReaderScreen(
                                     flushTracker()
                                     onBack()
                                 }) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = theme.chromeForeground)
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.a11y_back), tint = theme.chromeForeground)
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -897,12 +899,12 @@ fun BookReaderScreen(
                                 }) {
                                     Icon(
                                         imageVector = if (existingPageBookmark != null) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                                        contentDescription = "Bookmark",
+                                        contentDescription = stringResource(R.string.a11y_bookmark),
                                         tint = if (existingPageBookmark != null) theme.accent else theme.chromeForeground
                                     )
                                 }
                                 IconButton(onClick = { showTocSheet = true }) {
-                                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Contents & Notes", tint = theme.chromeForeground)
+                                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.a11y_contents_notes), tint = theme.chromeForeground)
                                 }
                                 TextButton(onClick = { showAaSheet = true }) {
                                     Text(
@@ -914,7 +916,7 @@ fun BookReaderScreen(
                                 }
                                 Box {
                                     IconButton(onClick = { showMoreMenu = true }) {
-                                        Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = theme.chromeForeground)
+                                        Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.a11y_more), tint = theme.chromeForeground)
                                     }
                                     DropdownMenu(
                                         expanded = showMoreMenu,

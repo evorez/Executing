@@ -22,13 +22,14 @@ UI = SRC / "in/evorez/executing/ui"
 
 BASELINE = {
     "big_files": 81,
-    "not_null": 42,
+    "not_null": 27,
     "run_catching": 735,
     "on_failure": 63,
     "items_no_key": 10,
-    "text_literals": 1239,
+    "text_literals": 1234,
+    "a11y_literals": 31,
     "previews": 15,
-    "raw_colors": 1199,
+    "raw_colors": 1194,
     "wall_clock": 68,
 }
 
@@ -37,6 +38,7 @@ RULES = {
     "not_null": "zero new !! in backup/restore/onboarding/billing",
     "items_no_key": "zero new unkeyed lazy items",
     "text_literals": "new copy via stringResource",
+    "a11y_literals": "TalkBack labels via stringResource(R.string.a11y_*)",
     "previews": "every new screen ships a @Preview",
     "wall_clock": "zero new System.currentTimeMillis() in ui/",
 }
@@ -74,6 +76,7 @@ def measure(files: list[Path]) -> dict[str, int]:
             if "key" not in tail.split(")")[0]:
                 counts["items_no_key"] += 1
         counts["text_literals"] += len(re.findall(r'Text\("[A-Za-z]', text))
+        counts["a11y_literals"] += len(re.findall(r'contentDescription\s*=\s*"[A-Za-z]', text))
         counts["previews"] += text.count("@Preview")
         if THEME not in f.parents:
             counts["raw_colors"] += len(re.findall(r"Color\(0x", text))

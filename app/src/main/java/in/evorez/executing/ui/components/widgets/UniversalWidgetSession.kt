@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.widgets
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -339,7 +341,7 @@ fun UniversalWidgetSessionOverlay(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Outlined.Add, contentDescription = "Add Widget", tint = tokens.accent, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_add_widget_2), tint = tokens.accent, modifier = Modifier.size(16.dp))
                                 Text(
                                     text = "Add",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -356,7 +358,7 @@ fun UniversalWidgetSessionOverlay(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.Undo,
-                                contentDescription = "Undo",
+                                contentDescription = stringResource(R.string.a11y_undo),
                                 tint = if (session.canUndo) tokens.inkPrimary else tokens.inkSecondary.copy(alpha = 0.35f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -370,7 +372,7 @@ fun UniversalWidgetSessionOverlay(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.Redo,
-                                contentDescription = "Redo",
+                                contentDescription = stringResource(R.string.a11y_redo),
                                 tint = if (session.canRedo) tokens.inkPrimary else tokens.inkSecondary.copy(alpha = 0.35f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -384,7 +386,7 @@ fun UniversalWidgetSessionOverlay(
                             ) {
                                 Icon(
                                     Icons.Outlined.MoreVert,
-                                    contentDescription = "Layout options",
+                                    contentDescription = stringResource(R.string.a11y_layout_options),
                                     tint = tokens.inkPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -427,7 +429,7 @@ fun UniversalWidgetSessionOverlay(
                                                     onClick = { session.deleteCustomPreset(custom.id) },
                                                     modifier = Modifier.size(22.dp)
                                                 ) {
-                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete preset", modifier = Modifier.size(15.dp))
+                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_preset), modifier = Modifier.size(15.dp))
                                                 }
                                             },
                                             onClick = {
@@ -462,7 +464,7 @@ fun UniversalWidgetSessionOverlay(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Cancel", tint = tokens.inkSecondary, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_cancel), tint = tokens.inkSecondary, modifier = Modifier.size(14.dp))
                                 Text(
                                     text = "Cancel",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -482,7 +484,7 @@ fun UniversalWidgetSessionOverlay(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = Color.White, modifier = Modifier.size(14.dp))
                                 Text(
                                     text = "Done",
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),

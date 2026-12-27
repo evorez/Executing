@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -548,7 +550,7 @@ fun ReaderTocAndNotesSheet(
                                     style = MaterialTheme.typography.bodyMedium
                                 )
                                 if (active) {
-                                    Icon(Icons.Filled.Check, contentDescription = "Current", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Filled.Check, contentDescription = stringResource(R.string.a11y_current), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -588,7 +590,7 @@ fun ReaderTocAndNotesSheet(
                                         }
                                     }
                                     IconButton(onClick = { onDeleteBookmark(bm.id) }) {
-                                        Icon(Icons.Filled.Delete, contentDescription = "Delete bookmark", modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.a11y_delete_bookmark), modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
@@ -627,7 +629,7 @@ fun ReaderTocAndNotesSheet(
                                             modifier = Modifier.weight(1f)
                                         )
                                         IconButton(onClick = { onDeleteHighlight(hl.id) }, modifier = Modifier.size(28.dp)) {
-                                            Icon(Icons.Filled.Delete, contentDescription = "Delete highlight", modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.a11y_delete_highlight), modifier = Modifier.size(16.dp))
                                         }
                                     }
                                     Text("\"${hl.selectedText}\"", style = MaterialTheme.typography.bodyMedium)

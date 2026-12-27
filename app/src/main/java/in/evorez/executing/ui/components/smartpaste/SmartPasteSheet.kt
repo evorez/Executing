@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.smartpaste
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -510,7 +512,7 @@ fun SmartPasteSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Back to text input",
+                                contentDescription = stringResource(R.string.a11y_back_to_text_input),
                                 tint = tokens.inkPrimary
                             )
                         }
@@ -541,7 +543,7 @@ fun SmartPasteSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close Smart Paste",
+                        contentDescription = stringResource(R.string.a11y_close_smart_paste),
                         tint = tokens.inkSecondary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -1028,10 +1030,10 @@ fun SmartPasteSheet(
                                                 editingItemId = null
                                             }
                                         ) {
-                                            Icon(Icons.Outlined.Check, contentDescription = "Save edit", tint = tokens.success)
+                                            Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_save_edit), tint = tokens.success)
                                         }
                                         IconButton(onClick = { editingItemId = null }) {
-                                            Icon(Icons.Outlined.Close, contentDescription = "Cancel edit", tint = tokens.inkMuted)
+                                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_cancel_edit), tint = tokens.inkMuted)
                                         }
                                     }
                                 } else {
@@ -1094,7 +1096,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Edit,
-                                                contentDescription = "Edit title",
+                                                contentDescription = stringResource(R.string.a11y_edit_title),
                                                 tint = tokens.inkSecondary,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -1132,7 +1134,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Outlined.CallSplit,
-                                                contentDescription = "Split task",
+                                                contentDescription = stringResource(R.string.a11y_split_task),
                                                 tint = tokens.inkSecondary,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -1156,7 +1158,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.ArrowUpward,
-                                                contentDescription = "Move up",
+                                                contentDescription = stringResource(R.string.a11y_move_up),
                                                 tint = if (idx > 0) tokens.inkSecondary else tokens.inkMuted.copy(alpha = 0.35f),
                                                 modifier = Modifier.size(15.dp)
                                             )
@@ -1180,7 +1182,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.ArrowDownward,
-                                                contentDescription = "Move down",
+                                                contentDescription = stringResource(R.string.a11y_move_down),
                                                 tint = if (idx < visibleItems.lastIndex) tokens.inkSecondary else tokens.inkMuted.copy(alpha = 0.35f),
                                                 modifier = Modifier.size(15.dp)
                                             )
@@ -1202,7 +1204,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Close,
-                                                contentDescription = "Remove task",
+                                                contentDescription = stringResource(R.string.a11y_remove_task),
                                                 tint = tokens.danger,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -1248,7 +1250,7 @@ fun SmartPasteSheet(
                                     }
                                     Icon(
                                         imageVector = if (bulkExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                        contentDescription = "Toggle bulk settings",
+                                        contentDescription = stringResource(R.string.a11y_toggle_bulk_settings),
                                         tint = tokens.inkSecondary
                                     )
                                 }

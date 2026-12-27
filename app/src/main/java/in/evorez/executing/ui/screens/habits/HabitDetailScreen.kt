@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.habits
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -164,7 +166,7 @@ fun HabitDetailScreen(
                     habitName = habit.name
                 )
                 IconButton(onClick = { showEdit = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_task), tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
                 IconButton(
                     onClick = {
@@ -173,10 +175,10 @@ fun HabitDetailScreen(
                     },
                     modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.Archive, contentDescription = "Archive task", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Archive, contentDescription = stringResource(R.string.a11y_archive_task), tint = colors.textSecondary, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { showDeleteDialog = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = colors.danger, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_task), tint = colors.danger, modifier = Modifier.size(20.dp))
                 }
             }
         )

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -92,7 +94,7 @@ fun MilestoneFeedbackCard(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Snooze check-in",
+                        contentDescription = stringResource(R.string.a11y_snooze_check_in),
                         tint = colors.textSecondary,
                         modifier = Modifier.size(16.dp)
                     )

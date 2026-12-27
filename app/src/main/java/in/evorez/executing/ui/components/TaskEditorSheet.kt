@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -548,7 +550,7 @@ fun TaskEditorSheet(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.ContentPaste,
-                                    contentDescription = "Paste Multiple",
+                                    contentDescription = stringResource(R.string.a11y_paste_multiple),
                                     tint = colors.accent,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -560,7 +562,7 @@ fun TaskEditorSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(R.string.a11y_close),
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -636,7 +638,7 @@ fun TaskEditorSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.CalendarToday,
-                                contentDescription = "Select Date",
+                                contentDescription = stringResource(R.string.a11y_select_date),
                                 tint = colors.accent,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -666,7 +668,7 @@ fun TaskEditorSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Schedule,
-                                contentDescription = "Set Time",
+                                contentDescription = stringResource(R.string.a11y_set_time),
                                 tint = if (startTimeMinutes != null) colors.accent else colors.textSecondary,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -687,7 +689,7 @@ fun TaskEditorSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Clear time",
+                                contentDescription = stringResource(R.string.a11y_clear_time),
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -718,7 +720,7 @@ fun TaskEditorSheet(
                         ) {
                             Icon(
                                 imageVector = if (isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                                contentDescription = "Top 3 Priority",
+                                contentDescription = stringResource(R.string.a11y_top_3_priority),
                                 tint = if (isTopThree) colors.accent else colors.textSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -751,7 +753,7 @@ fun TaskEditorSheet(
                         ) {
                             Icon(
                                 imageVector = if (reminderMode != ReminderMode.NONE) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
-                                contentDescription = "Toggle Reminder",
+                                contentDescription = stringResource(R.string.a11y_toggle_reminder),
                                 tint = if (reminderMode != ReminderMode.NONE) colors.accent else colors.textSecondary,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -1224,7 +1226,7 @@ fun TaskEditorSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Timer,
-                            contentDescription = "Start Focus",
+                            contentDescription = stringResource(R.string.a11y_start_focus),
                             tint = colors.accent,
                             modifier = Modifier.size(18.dp)
                         )

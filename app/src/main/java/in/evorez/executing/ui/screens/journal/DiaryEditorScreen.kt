@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.net.Uri
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
@@ -634,17 +636,17 @@ fun DiaryEditorScreen(
                                     }
                                 }
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
                             }
                         },
                         actions = {
                             if (hasDirtyChanges || saveErrorMessage != null) {
                                 IconButton(onClick = { scope.launch { persistCurrentEntry() } }) {
-                                    Icon(Icons.Rounded.Save, contentDescription = "Save Now")
+                                    Icon(Icons.Rounded.Save, contentDescription = stringResource(R.string.a11y_save_now))
                                 }
                             }
                             IconButton(onClick = { showEntryDrawer = true }) {
-                                Icon(Icons.Rounded.ListAlt, contentDescription = "Pages in Notebook")
+                                Icon(Icons.Rounded.ListAlt, contentDescription = stringResource(R.string.a11y_pages_in_notebook))
                             }
                             IconButton(
                                 onClick = {
@@ -665,23 +667,23 @@ fun DiaryEditorScreen(
                                     } else {
                                         Icons.Rounded.MenuBook
                                     },
-                                    contentDescription = "Toggle Physical Pages / Write"
+                                    contentDescription = stringResource(R.string.a11y_toggle_physical_pages_write)
                                 )
                             }
                             IconButton(onClick = { isMarkdownPreview = !isMarkdownPreview }) {
                                 Icon(
                                     imageVector = if (isMarkdownPreview) Icons.Rounded.Edit else Icons.Rounded.Visibility,
-                                    contentDescription = "Toggle Markdown Preview"
+                                    contentDescription = stringResource(R.string.a11y_toggle_markdown_preview)
                                 )
                             }
                             TextButton(onClick = { showAaStudio = true }) {
                                 Text("Aa", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             }
                             IconButton(onClick = { isDistractionFree = true }) {
-                                Icon(Icons.Rounded.Fullscreen, contentDescription = "Distraction-Free Mode")
+                                Icon(Icons.Rounded.Fullscreen, contentDescription = stringResource(R.string.a11y_distraction_free_mode))
                             }
                             IconButton(onClick = { showExportSheet = true }) {
-                                Icon(Icons.Rounded.IosShare, contentDescription = "Export")
+                                Icon(Icons.Rounded.IosShare, contentDescription = stringResource(R.string.a11y_export))
                             }
                         }
                     )
@@ -928,7 +930,7 @@ fun DiaryEditorScreen(
                                             modifier = Modifier.weight(1f)
                                         )
                                         IconButton(onClick = { showFindReplace = false }) {
-                                            Icon(Icons.Rounded.Close, contentDescription = "Close Find")
+                                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_close_find))
                                         }
                                     }
                                     val matchCount = if (findQuery.isBlank()) 0 else {
@@ -1019,7 +1021,7 @@ fun DiaryEditorScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.PushPin,
-                                                    contentDescription = "Pin page",
+                                                    contentDescription = stringResource(R.string.a11y_pin_page),
                                                     tint = if (isPinned) Color(notebook.ribbonColorHex) else secondaryInk,
                                                     modifier = Modifier.size(16.dp)
                                                 )
@@ -1033,7 +1035,7 @@ fun DiaryEditorScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                                                    contentDescription = "Favorite page",
+                                                    contentDescription = stringResource(R.string.a11y_favorite_page),
                                                     tint = if (isFavorite) Color(0xFFF59E0B) else secondaryInk,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -1057,7 +1059,7 @@ fun DiaryEditorScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                                                    contentDescription = "Bookmark page",
+                                                    contentDescription = stringResource(R.string.a11y_bookmark_page),
                                                     tint = if (isBookmarked) Color(notebook.ribbonColorHex) else secondaryInk,
                                                     modifier = Modifier.size(18.dp)
                                                 )
@@ -1288,7 +1290,7 @@ fun DiaryEditorScreen(
                                                             .align(Alignment.TopEnd)
                                                             .size(26.dp)
                                                     ) {
-                                                        Icon(Icons.Rounded.Close, contentDescription = "Delete sketch", modifier = Modifier.size(15.dp), tint = secondaryInk)
+                                                        Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_delete_sketch), modifier = Modifier.size(15.dp), tint = secondaryInk)
                                                     }
                                                 }
                                             }
@@ -1420,7 +1422,7 @@ fun DiaryEditorScreen(
                                         .padding(top = safeInsets.top + 8.dp, end = safeInsets.end + 12.dp)
                                 ) {
                                     IconButton(onClick = { isDistractionFree = false }) {
-                                        Icon(Icons.Rounded.FullscreenExit, contentDescription = "Exit Distraction-Free")
+                                        Icon(Icons.Rounded.FullscreenExit, contentDescription = stringResource(R.string.a11y_exit_distraction_free))
                                     }
                                 }
                             }
@@ -1452,7 +1454,7 @@ fun DiaryEditorScreen(
                                                 markDirty()
                                             }
                                         }
-                                    ) { Icon(Icons.Rounded.Undo, contentDescription = "Undo") }
+                                    ) { Icon(Icons.Rounded.Undo, contentDescription = stringResource(R.string.a11y_undo)) }
                                     IconButton(
                                         enabled = redoStack.isNotEmpty(),
                                         onClick = {
@@ -1463,9 +1465,9 @@ fun DiaryEditorScreen(
                                                 markDirty()
                                             }
                                         }
-                                    ) { Icon(Icons.Rounded.Redo, contentDescription = "Redo") }
+                                    ) { Icon(Icons.Rounded.Redo, contentDescription = stringResource(R.string.a11y_redo)) }
                                     IconButton(onClick = { showFindReplace = !showFindReplace }) {
-                                        Icon(Icons.Rounded.FindReplace, contentDescription = "Find & Replace")
+                                        Icon(Icons.Rounded.FindReplace, contentDescription = stringResource(R.string.a11y_find_replace))
                                     }
 
                                     // Markdown formatting chips
@@ -1505,7 +1507,7 @@ fun DiaryEditorScreen(
                                                 safPhotoLauncher.launch(arrayOf("image/*"))
                                             }
                                         }
-                                    ) { Icon(Icons.Rounded.PhotoLibrary, contentDescription = "Add Photo") }
+                                    ) { Icon(Icons.Rounded.PhotoLibrary, contentDescription = stringResource(R.string.a11y_add_photo)) }
 
                                     IconButton(
                                         onClick = {
@@ -1521,7 +1523,7 @@ fun DiaryEditorScreen(
                                                 editingSketch = DiarySketchEntity(journalEntryId = ensuredId, pageIndex = currentSketches.size)
                                             }
                                         }
-                                    ) { Icon(Icons.Rounded.Draw, contentDescription = "Handwriting & Sketch") }
+                                    ) { Icon(Icons.Rounded.Draw, contentDescription = stringResource(R.string.a11y_handwriting_sketch)) }
 
                                     IconButton(
                                         onClick = {
@@ -1538,10 +1540,10 @@ fun DiaryEditorScreen(
                                                 showStickerSheet = true
                                             }
                                         }
-                                    ) { Icon(Icons.Rounded.AutoAwesome, contentDescription = "Stickers & Stationery") }
+                                    ) { Icon(Icons.Rounded.AutoAwesome, contentDescription = stringResource(R.string.a11y_stickers_stationery)) }
 
                                     IconButton(onClick = { showTemplatePicker = true }) {
-                                        Icon(Icons.Rounded.HistoryEdu, contentDescription = "Apply Template")
+                                        Icon(Icons.Rounded.HistoryEdu, contentDescription = stringResource(R.string.a11y_apply_template))
                                     }
                                 }
                             }

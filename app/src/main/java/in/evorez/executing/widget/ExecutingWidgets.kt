@@ -1,5 +1,7 @@
 package `in`.evorez.executing.widget
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.domain.time.DateLabels
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.appwidget.AppWidgetManager
@@ -1321,7 +1323,7 @@ private fun GlanceExecutionScoreContent(
                 }
                 Image(
                     provider = ImageProvider(ringBmp),
-                    contentDescription = "Execution Score",
+                    contentDescription = stringResource(R.string.a11y_execution_score),
                     modifier = GlanceModifier.size(44.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -1399,7 +1401,7 @@ private fun GlanceExecutionScoreContent(
                     if (sizeTier != LauncherWidgetSizeTier.SQUARE_2X2) {
                         Image(
                             provider = ImageProvider(ringBmp),
-                            contentDescription = "Execution Score Ring",
+                            contentDescription = stringResource(R.string.a11y_execution_score_ring),
                             modifier = GlanceModifier.size(56.dp),
                             contentScale = ContentScale.Fit
                         )
@@ -1416,7 +1418,7 @@ private fun GlanceExecutionScoreContent(
                     )
                     Image(
                         provider = ImageProvider(barsBmp),
-                        contentDescription = "7 day cadence",
+                        contentDescription = stringResource(R.string.a11y_7_day_cadence),
                         modifier = GlanceModifier.fillMaxWidth().height(if (sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4) 84.dp else 48.dp),
                         contentScale = ContentScale.FillBounds
                     )
@@ -1493,7 +1495,7 @@ private fun GlanceStatTrioContent(
                 )
                 Image(
                     provider = ImageProvider(barsBmp),
-                    contentDescription = "Weekly chart",
+                    contentDescription = stringResource(R.string.a11y_weekly_chart),
                     modifier = GlanceModifier.fillMaxWidth().height(86.dp),
                     contentScale = ContentScale.FillBounds
                 )
@@ -1996,7 +1998,7 @@ private fun GlanceDailyProgressContent(
                 }
                 Image(
                     provider = ImageProvider(ringBmp),
-                    contentDescription = "Today's progress",
+                    contentDescription = stringResource(R.string.a11y_today_s_progress),
                     modifier = GlanceModifier.size(44.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -2011,7 +2013,7 @@ private fun GlanceDailyProgressContent(
             ) {
                 Image(
                     provider = ImageProvider(ringBmp),
-                    contentDescription = "Today's progress",
+                    contentDescription = stringResource(R.string.a11y_today_s_progress),
                     modifier = GlanceModifier.size(64.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -2038,7 +2040,7 @@ private fun GlanceDailyProgressContent(
             ) {
                 Image(
                     provider = ImageProvider(ringBmp),
-                    contentDescription = "Today's progress",
+                    contentDescription = stringResource(R.string.a11y_today_s_progress),
                     modifier = GlanceModifier.size(if (isCompact) 50.dp else 66.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -2097,7 +2099,7 @@ private fun GlanceTrackerContent(
             if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1) {
                 Image(
                     provider = ImageProvider(vesselBmp),
-                    contentDescription = "Hydration progress",
+                    contentDescription = stringResource(R.string.a11y_hydration_progress),
                     modifier = GlanceModifier.size(width = 36.dp, height = 50.dp).clickable(actionStartActivity(openTrackersIntent)),
                     contentScale = ContentScale.Fit
                 )
@@ -2275,7 +2277,7 @@ private fun GlanceWeeklyContent(
         Spacer(modifier = GlanceModifier.height(6.dp))
         Image(
             provider = ImageProvider(barsBmp),
-            contentDescription = "Weekly chart",
+            contentDescription = stringResource(R.string.a11y_weekly_chart),
             modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
             contentScale = ContentScale.FillBounds
         )
@@ -2819,7 +2821,7 @@ private fun GlanceMonthlyConsistencyContent(
         if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1) {
             Image(
                 provider = ImageProvider(ringBmp),
-                contentDescription = "Monthly consistency",
+                contentDescription = stringResource(R.string.a11y_monthly_consistency),
                 modifier = GlanceModifier.size(52.dp),
                 contentScale = ContentScale.Fit
             )

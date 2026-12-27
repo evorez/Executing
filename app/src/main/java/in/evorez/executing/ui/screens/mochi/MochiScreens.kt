@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.mochi
 
+import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.ui.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -1086,7 +1087,7 @@ private fun MochiHabitsTab(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Outlined.Adjust, contentDescription = "Open Focus", tint = palette.purpleBottom, modifier = Modifier.size(14.dp))
+                                Icon(Icons.Outlined.Adjust, contentDescription = stringResource(R.string.a11y_open_focus), tint = palette.purpleBottom, modifier = Modifier.size(14.dp))
                                 Text("Focus", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             }
                         }
@@ -1102,7 +1103,7 @@ private fun MochiHabitsTab(
                                 }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Add, contentDescription = "Add habit", tint = Color.White, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_add_habit), tint = Color.White, modifier = Modifier.size(16.dp))
                             }
                         }
                     }
@@ -2210,7 +2211,7 @@ private fun MochiStatusTab(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Outlined.Assessment,
-                            contentDescription = "Weekly Review",
+                            contentDescription = stringResource(R.string.a11y_weekly_review),
                             tint = palette.inkPrimary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -2273,7 +2274,7 @@ private fun MochiStatusTab(
                     }
                     Image(
                         painter = painterResource(R.drawable.mochi_fluent_bullseye_3d),
-                        contentDescription = "Consistency target",
+                        contentDescription = stringResource(R.string.a11y_consistency_target),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.size(92.dp)
                     )
@@ -2299,7 +2300,7 @@ private fun MochiStatusTab(
                     ) {
                         Image(
                             painter = painterResource(R.drawable.mochi_fluent_fire_3d),
-                            contentDescription = "Day Streak",
+                            contentDescription = stringResource(R.string.a11y_day_streak),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.size(28.dp)
                         )
@@ -2329,7 +2330,7 @@ private fun MochiStatusTab(
                     ) {
                         Image(
                             painter = painterResource(R.drawable.mochi_fluent_check_3d),
-                            contentDescription = "Done",
+                            contentDescription = stringResource(R.string.a11y_done),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.size(28.dp)
                         )
@@ -2359,7 +2360,7 @@ private fun MochiStatusTab(
                     ) {
                         Image(
                             painter = painterResource(R.drawable.mochi_fluent_calendar_3d),
-                            contentDescription = "Total",
+                            contentDescription = stringResource(R.string.a11y_total),
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.size(28.dp)
                         )
@@ -2414,7 +2415,7 @@ private fun MochiStatusTab(
                         )
                         Icon(
                             imageVector = Icons.Outlined.ExpandMore,
-                            contentDescription = "Change period",
+                            contentDescription = stringResource(R.string.a11y_change_period),
                             tint = palette.inkSecondary,
                             modifier = Modifier.size(16.dp)
                         )
@@ -2664,7 +2665,7 @@ private fun MochiProfileTab(
                             }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = palette.inkPrimary, modifier = Modifier.size(19.dp))
+                            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.a11y_settings), tint = palette.inkPrimary, modifier = Modifier.size(19.dp))
                         }
                     }
                 }
@@ -2681,7 +2682,7 @@ private fun MochiProfileTab(
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                         color = palette.inkPrimary
                     )
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.inkMuted, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_name), tint = palette.inkMuted, modifier = Modifier.size(16.dp))
                 }
                 ProfileFeaturedBadgeStrip(
                     highestRank = mochiPhase4?.highestEarnedRank ?: `in`.evorez.executing.domain.engine.DisciplineRank.UNRANKED,

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.aura
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import `in`.evorez.executing.domain.time.DateLabels
 import android.graphics.Bitmap
@@ -818,7 +820,7 @@ private fun AuraSearchPanel(
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onClose) {
-                Icon(Icons.Outlined.Close, contentDescription = "Close search", tint = palette.inkSecondary)
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_close_search), tint = palette.inkSecondary)
             }
         }
         LazyColumn(
@@ -1335,7 +1337,7 @@ private fun AuraHabitsTab(
                         onClick = { onSelectDate(selectedDate.minusWeeks(1)) },
                         modifier = Modifier.size(22.dp)
                     ) {
-                        Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous week", tint = palette.inkSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.ChevronLeft, contentDescription = stringResource(R.string.a11y_previous_week), tint = palette.inkSecondary, modifier = Modifier.size(18.dp))
                     }
 
                     weekDays.forEach { day ->
@@ -1384,7 +1386,7 @@ private fun AuraHabitsTab(
                         onClick = { onSelectDate(selectedDate.plusWeeks(1)) },
                         modifier = Modifier.size(22.dp)
                     ) {
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next week", tint = palette.inkSecondary, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = stringResource(R.string.a11y_next_week), tint = palette.inkSecondary, modifier = Modifier.size(18.dp))
                     }
 
                     Box(
@@ -1993,7 +1995,7 @@ private fun AuraPlannerTab(
                         onClick = { onSelectDate(selectedDate.minusWeeks(1)) },
                         modifier = Modifier.size(26.dp)
                     ) {
-                        Icon(Icons.Outlined.ChevronLeft, contentDescription = "Previous week", tint = palette.inkSecondary)
+                        Icon(Icons.Outlined.ChevronLeft, contentDescription = stringResource(R.string.a11y_previous_week), tint = palette.inkSecondary)
                     }
 
                     weekDays.forEach { day ->
@@ -2037,7 +2039,7 @@ private fun AuraPlannerTab(
                         onClick = { onSelectDate(selectedDate.plusWeeks(1)) },
                         modifier = Modifier.size(26.dp)
                     ) {
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Next week", tint = palette.inkSecondary)
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = stringResource(R.string.a11y_next_week), tint = palette.inkSecondary)
                     }
                 }
             }
@@ -2341,7 +2343,7 @@ private fun AuraPlannerTab(
                                                     if (item.isCompleted) {
                                                         Icon(
                                                             imageVector = Icons.Outlined.Check,
-                                                            contentDescription = "Done",
+                                                            contentDescription = stringResource(R.string.a11y_done),
                                                             tint = Color.White,
                                                             modifier = Modifier.size(14.dp)
                                                         )
@@ -3143,7 +3145,7 @@ private fun AuraInsightsTab(
                         )
                         Icon(
                             imageVector = Icons.Outlined.Info,
-                            contentDescription = "Score info",
+                            contentDescription = stringResource(R.string.a11y_score_info),
                             tint = palette.inkMuted,
                             modifier = Modifier.size(15.dp)
                         )

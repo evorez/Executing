@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.inbox
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -601,13 +603,13 @@ private fun InboxItemCard(
                         onClick = onEdit,
                         modifier = Modifier.size(40.dp)
                     ) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Edit item", tint = colors.textSecondary)
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_item), tint = colors.textSecondary)
                     }
                     IconButton(
                         onClick = onDelete,
                         modifier = Modifier.size(40.dp)
                     ) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete item", tint = colors.textSecondary)
+                        Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_item), tint = colors.textSecondary)
                     }
                 }
             }

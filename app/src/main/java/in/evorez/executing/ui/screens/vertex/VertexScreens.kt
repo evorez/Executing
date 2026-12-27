@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.vertex
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -542,7 +544,7 @@ fun VertexEditionRoot(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
-                            contentDescription = "New Habit or Task",
+                            contentDescription = stringResource(R.string.a11y_new_habit_or_task),
                             modifier = Modifier.size(24.dp)
                         )
                     }
@@ -1216,7 +1218,7 @@ private fun VertexHomeTab(
                                         when {
                                             allDone -> Icon(
                                                 imageVector = Icons.Outlined.Check,
-                                                contentDescription = "Completed",
+                                                contentDescription = stringResource(R.string.a11y_completed),
                                                 tint = palette.onAccent,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -1696,7 +1698,7 @@ private fun VertexHabitRow(
                 IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Edit",
+                        contentDescription = stringResource(R.string.a11y_edit),
                         tint = palette.inkMuted,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1706,7 +1708,7 @@ private fun VertexHabitRow(
                     IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
                         Icon(
                             imageVector = Icons.Outlined.DeleteOutline,
-                            contentDescription = "Delete",
+                            contentDescription = stringResource(R.string.a11y_delete),
                             tint = palette.inkMuted,
                             modifier = Modifier.size(16.dp)
                         )
@@ -1751,7 +1753,7 @@ private fun VertexHabitRow(
                     if (isCompleted) {
                         Icon(
                             imageVector = Icons.Outlined.Check,
-                            contentDescription = "Completed",
+                            contentDescription = stringResource(R.string.a11y_completed),
                             tint = palette.onAccent,
                             modifier = Modifier.size(16.dp)
                         )
@@ -2348,7 +2350,7 @@ private fun VertexCalendarTab(
                                                 if (task.isCompleted) {
                                                     Icon(
                                                         imageVector = Icons.Outlined.Check,
-                                                        contentDescription = "Completed",
+                                                        contentDescription = stringResource(R.string.a11y_completed),
                                                         tint = palette.onAccent,
                                                         modifier = Modifier.size(15.dp)
                                                     )
@@ -3109,7 +3111,7 @@ private fun VertexMainSettingsTab(
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Outlined.Search,
-                        contentDescription = "Search settings",
+                        contentDescription = stringResource(R.string.a11y_search_settings),
                         tint = palette.inkSecondary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -3119,7 +3121,7 @@ private fun VertexMainSettingsTab(
                         IconButton(onClick = { searchQuery = "" }) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
-                                contentDescription = "Clear search",
+                                contentDescription = stringResource(R.string.a11y_clear_search),
                                 tint = palette.inkSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -3167,7 +3169,7 @@ private fun VertexMainSettingsTab(
                                 if (bmp != null) {
                                     Image(
                                         bitmap = bmp.asImageBitmap(),
-                                        contentDescription = "Profile avatar",
+                                        contentDescription = stringResource(R.string.a11y_profile_avatar),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
@@ -3191,7 +3193,7 @@ private fun VertexMainSettingsTab(
 
                         Icon(
                             imageVector = Icons.Outlined.Edit,
-                            contentDescription = "Edit profile",
+                            contentDescription = stringResource(R.string.a11y_edit_profile),
                             tint = palette.accent,
                             modifier = Modifier.size(18.dp)
                         )
@@ -3534,7 +3536,7 @@ private fun VertexSettingsSubScreenHost(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.a11y_back),
                         tint = palette.inkPrimary
                     )
                 }
@@ -3558,7 +3560,7 @@ private fun VertexSettingsSubScreenHost(
             ) {
                 Icon(
                     imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    contentDescription = "Toggle Dark/Light mode",
+                    contentDescription = stringResource(R.string.a11y_toggle_dark_light_mode),
                     tint = palette.accent,
                     modifier = Modifier.size(18.dp)
                 )

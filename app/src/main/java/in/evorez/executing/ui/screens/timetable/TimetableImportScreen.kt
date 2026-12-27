@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.timetable
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -482,7 +484,7 @@ fun TimetableImportScreen(
                                 if (occ.reminderEnabled && !occ.slotKind.isBreakOrLunch) {
                                     Icon(
                                         imageVector = Icons.Outlined.NotificationsActive,
-                                        contentDescription = "Class reminder enabled",
+                                        contentDescription = stringResource(R.string.a11y_class_reminder_enabled),
                                         tint = colors.accent,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -557,7 +559,7 @@ fun TimetableImportScreen(
                                     )
                                 }
                                 IconButton(onClick = { loadBatchIntoEditor(batch) }) {
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit timetable", tint = colors.accent)
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_timetable), tint = colors.accent)
                                 }
                             }
                             Row(
@@ -594,7 +596,7 @@ fun TimetableImportScreen(
                                     contentPadding = PaddingValues(horizontal = 10.dp),
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete timetable", tint = colors.danger, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_timetable), tint = colors.danger, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -1185,17 +1187,17 @@ private fun ManualPeriodCard(
                     ) {
                         Icon(
                             imageVector = if (slot.reminderEnabled) Icons.Outlined.NotificationsActive else Icons.Outlined.NotificationsOff,
-                            contentDescription = "Toggle class reminder",
+                            contentDescription = stringResource(R.string.a11y_toggle_class_reminder),
                             tint = if (slot.reminderEnabled) colors.accent else colors.textTertiary,
                             modifier = Modifier.size(18.dp)
                         )
                     }
                 }
                 IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit period", tint = colors.accent, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_period), tint = colors.accent, modifier = Modifier.size(18.dp))
                 }
                 IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Remove period", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_remove_period), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                 }
             }
         }

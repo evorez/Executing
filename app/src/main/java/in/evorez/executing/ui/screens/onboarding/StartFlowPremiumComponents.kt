@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.onboarding
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
@@ -214,28 +216,6 @@ fun PremiumPillButton(
         Text(
             text = text,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-        )
-    }
-}
-
-/** Official Google "G" mark, drawn in its brand colours (neutral across themes). */
-@Composable
-fun GoogleGMark(size: Dp = 20.dp) {
-    Canvas(modifier = Modifier.size(size)) {
-        val s = this.size.minDimension
-        val stroke = s * 0.22f
-        val inset = stroke / 2f
-        val arcSize = androidx.compose.ui.geometry.Size(s - stroke, s - stroke)
-        // Blue, red, yellow, green quarters of the G.
-        drawArc(Color(0xFF4285F4), -35f, 100f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
-        drawArc(Color(0xFF34A853), 65f, 80f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
-        drawArc(Color(0xFFFBBC05), 145f, 70f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
-        drawArc(Color(0xFFEA4335), 215f, 105f, false, Offset(inset, inset), arcSize, style = Stroke(stroke, cap = StrokeCap.Butt))
-        // The G's crossbar.
-        drawRect(
-            color = Color(0xFF4285F4),
-            topLeft = Offset(s * 0.52f, s * 0.42f),
-            size = androidx.compose.ui.geometry.Size(s * 0.46f, stroke * 0.85f)
         )
     }
 }
@@ -566,7 +546,7 @@ fun PremiumSelectionCard(
                 if (selected) {
                     Icon(
                         Icons.Rounded.Check,
-                        contentDescription = "Selected",
+                        contentDescription = stringResource(R.string.a11y_selected),
                         tint = colors.onAccent,
                         modifier = Modifier.size(16.dp)
                     )
@@ -610,66 +590,3 @@ fun StepProgressTrack(
 
 /** One numbered step of the connected permission timeline. */
 data class PermissionStep(val title: String, val body: String)
-
-/** Connected numbered step timeline (blue pins joined by a soft vertical line). */
-@Composable
-fun ConnectedStepTimeline(
-    steps: List<PermissionStep>,
-    modifier: Modifier = Modifier
-) {
-    val colors = ExecutingTheme.colors
-    Column(modifier = modifier.fillMaxWidth()) {
-        steps.forEachIndexed { index, step ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 64.dp),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.width(28.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "${index + 1}",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = colors.onAccent
-                        )
-                    }
-                    if (index != steps.lastIndex) {
-                        Box(
-                            modifier = Modifier
-                                .width(2.dp)
-                                .height(52.dp)
-                                .background(colors.accent.copy(alpha = 0.35f))
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(bottom = if (index == steps.lastIndex) 0.dp else 18.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        text = step.title,
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = colors.textPrimary
-                    )
-                    Text(
-                        text = step.body,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                }
-            }
-        }
-    }
-}

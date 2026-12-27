@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.auth
 
+import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -143,7 +144,7 @@ fun GoogleSignInScreen(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.executing_logo),
-                        contentDescription = "EXECUTING logo",
+                        contentDescription = stringResource(R.string.a11y_executing_logo),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(58.dp)

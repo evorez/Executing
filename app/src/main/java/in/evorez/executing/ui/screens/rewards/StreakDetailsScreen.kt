@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.rewards
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
@@ -166,7 +168,7 @@ fun StreakDetailsScreen(
                 }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.a11y_back),
                         tint = colors.textPrimary
                     )
                 }
@@ -734,14 +736,14 @@ private fun MonthlyStreakCalendarCard(
                     IconButton(onClick = onPrevMonth, enabled = canGoPrev) {
                         Icon(
                             imageVector = Icons.Rounded.ChevronLeft,
-                            contentDescription = "Previous month",
+                            contentDescription = stringResource(R.string.a11y_previous_month),
                             tint = if (canGoPrev) colors.textPrimary else colors.textTertiary.copy(alpha = 0.4f)
                         )
                     }
                     IconButton(onClick = onNextMonth, enabled = canGoNext) {
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
-                            contentDescription = "Next month",
+                            contentDescription = stringResource(R.string.a11y_next_month),
                             tint = if (canGoNext) colors.textPrimary else colors.textTertiary.copy(alpha = 0.4f)
                         )
                     }

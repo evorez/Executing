@@ -2,6 +2,7 @@
 
 package `in`.evorez.executing.ui.screens.onboarding
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -306,7 +307,7 @@ internal fun OnboardingScreen1WelcomeV2(
                 ) {
                     Image(
                         painter = painterResource(R.drawable.executing_logo),
-                        contentDescription = "Executing logo",
+                        contentDescription = stringResource(R.string.a11y_executing_logo_2),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(62.dp)
@@ -1113,7 +1114,7 @@ internal fun OnboardingScreen6ReadyV2(
                         ) {
                             Text(msg, style = MaterialTheme.typography.bodySmall, color = style.inkPrimary, modifier = Modifier.weight(1f))
                             IconButton(onClick = onDismissError, modifier = Modifier.size(48.dp)) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = style.inkPrimary)
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_dismiss), tint = style.inkPrimary)
                             }
                         }
                     }

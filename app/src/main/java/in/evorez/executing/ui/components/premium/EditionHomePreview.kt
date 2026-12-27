@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.premium
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1549,7 +1551,7 @@ fun EditionPreviewCarousel(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                        contentDescription = "Previous edition preview",
+                        contentDescription = stringResource(R.string.a11y_previous_edition_preview),
                         tint = if (pagerState.currentPage > 0) colors.textPrimary else colors.textTertiary
                     )
                 }
@@ -1587,7 +1589,7 @@ fun EditionPreviewCarousel(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = "Next edition preview",
+                        contentDescription = stringResource(R.string.a11y_next_edition_preview),
                         tint = if (pagerState.currentPage < editions.lastIndex) colors.textPrimary else colors.textTertiary
                     )
                 }
@@ -1757,7 +1759,7 @@ fun FullScreenEditionPreview(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Close Edition Preview",
+                                    contentDescription = stringResource(R.string.a11y_close_edition_preview),
                                     tint = topBarText,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -1795,7 +1797,7 @@ fun FullScreenEditionPreview(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Refresh,
-                                        contentDescription = "Reset preview sample state",
+                                        contentDescription = stringResource(R.string.a11y_reset_preview_sample_state),
                                         tint = topBarText,
                                         modifier = Modifier.size(17.dp)
                                     )
@@ -1820,7 +1822,7 @@ fun FullScreenEditionPreview(
                                     ) {
                                         Icon(
                                             imageVector = if (previewIsDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                            contentDescription = "Toggle light or dark preview",
+                                            contentDescription = stringResource(R.string.a11y_toggle_light_or_dark_preview),
                                             tint = style.accent,
                                             modifier = Modifier.size(14.dp)
                                         )

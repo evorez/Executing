@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -118,7 +120,7 @@ fun HabitAppearanceRow(
             }
             Icon(
                 imageVector = Icons.Outlined.Palette,
-                contentDescription = "Customize appearance",
+                contentDescription = stringResource(R.string.a11y_customize_appearance),
                 tint = colors.accent,
                 modifier = Modifier.size(20.dp)
             )

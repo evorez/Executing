@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.planner
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import `in`.evorez.executing.domain.time.DateLabels
 import androidx.compose.animation.AnimatedVisibility
@@ -641,7 +643,7 @@ fun CalendarScreen(
                         },
                         modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.Outlined.Today, contentDescription = "Jump to Today", tint = colors.accent)
+                        Icon(Icons.Outlined.Today, contentDescription = stringResource(R.string.a11y_jump_to_today), tint = colors.accent)
                     }
                 }
             }
@@ -1566,7 +1568,7 @@ fun CalendarScreen(
                                             },
                                             modifier = Modifier.size(32.dp)
                                         ) {
-                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit tracker record", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_tracker_record), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                                         }
                                         if (log != null) {
                                             IconButton(
@@ -1576,7 +1578,7 @@ fun CalendarScreen(
                                                 },
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Clear tracker record", tint = colors.danger, modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_clear_tracker_record), tint = colors.danger, modifier = Modifier.size(16.dp))
                                             }
                                         }
                                     }
