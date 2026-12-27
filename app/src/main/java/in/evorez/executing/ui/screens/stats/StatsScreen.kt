@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.stats
 
+import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas

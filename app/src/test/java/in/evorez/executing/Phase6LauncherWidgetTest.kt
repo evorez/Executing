@@ -1,5 +1,6 @@
 package `in`.evorez.executing
 
+import `in`.evorez.executing.ui.*
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.compose.ui.graphics.Color

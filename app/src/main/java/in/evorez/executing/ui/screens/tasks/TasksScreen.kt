@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.tasks
 
+import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize

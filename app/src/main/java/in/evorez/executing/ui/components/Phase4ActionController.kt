@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.components
 
+import `in`.evorez.executing.ui.*
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import `in`.evorez.executing.data.db.GoalEntity
