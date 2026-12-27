@@ -1489,4 +1489,13 @@
     <string name="ui_pin">Pin</string>
     <string name="ui_done_today">Done today</string>
     <string name="ui_based_on_recent_completions">Based on recent completions</string>
+    <string name="language_title">App language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english">English</string>
+    <string name="language_hindi">हिन्दी</string>
+    <string name="language_urdu">اردو</string>
+    <string name="language_russian">Русский</string>
+    <string name="language_note">Text, dates and labels follow this language.</string>
+    <string name="language_rtl_note">Urdu mirrors the layout right to left.</string>
+    <string name="language_row_summary">Now: %1$s</string>
 </resources>

@@ -10,6 +10,13 @@ android {
     namespace = "in.evorez.executing"
     compileSdk = 35
 
+    androidResources {
+        // AGP 8.1+ writes the LocaleConfig from the res folders, so Android 13's
+        // Settings -> Apps -> Executing -> Language lists every values-* we ship,
+        // with no hand-written xml and no manifest edit.
+        generateLocaleConfig = true
+    }
+
     defaultConfig {
         applicationId = "in.evorez.executing"
         minSdk = 26
