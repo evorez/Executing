@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.mochi
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent

@@ -1,12 +1,7 @@
 package `in`.evorez.executing.ui.screens.onboarding
 
-import `in`.evorez.executing.ui.updateSettings
-import `in`.evorez.executing.ui.clearOnboardingError
-import `in`.evorez.executing.ui.inspectBackupFormat
-import `in`.evorez.executing.ui.restoreBackup
-import `in`.evorez.executing.ui.restoreEncryptedBackup
-import `in`.evorez.executing.ui.validateBackup
-import `in`.evorez.executing.ui.validateEncryptedBackup
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri

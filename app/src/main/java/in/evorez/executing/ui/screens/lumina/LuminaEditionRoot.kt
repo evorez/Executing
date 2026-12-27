@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.lumina
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import `in`.evorez.executing.ui.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column

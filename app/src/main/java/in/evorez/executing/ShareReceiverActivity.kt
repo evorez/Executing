@@ -1,6 +1,5 @@
 package `in`.evorez.executing
 
-import `in`.evorez.executing.ui.updateSmartPasteDraft
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*

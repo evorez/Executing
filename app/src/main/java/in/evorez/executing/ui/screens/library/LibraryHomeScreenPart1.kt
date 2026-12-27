@@ -1,8 +1,7 @@
 package `in`.evorez.executing.ui.screens.library
 
-import `in`.evorez.executing.ui.updateReaderPreferences
-import `in`.evorez.executing.ui.clearLibraryReadingHistory
-import `in`.evorez.executing.ui.loadLibraryCatalogIfNeeded
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle

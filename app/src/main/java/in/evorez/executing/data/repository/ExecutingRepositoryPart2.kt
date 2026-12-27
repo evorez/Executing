@@ -1,9 +1,5 @@
 package `in`.evorez.executing.data.repository
 
-import `in`.evorez.executing.ui.deleteCustomTracker
-import `in`.evorez.executing.ui.deleteGoal
-import `in`.evorez.executing.ui.deleteMilestone
-import `in`.evorez.executing.ui.deleteRoutine
 import `in`.evorez.executing.ui.*
 import androidx.room.withTransaction
 import `in`.evorez.executing.data.db.BookAppliedActionEntity

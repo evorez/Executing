@@ -1,6 +1,5 @@
 package `in`.evorez.executing
 
-import `in`.evorez.executing.ui.updateSettings
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import android.content.BroadcastReceiver

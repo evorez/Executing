@@ -1,5 +1,6 @@
 package `in`.evorez.executing.widget
 
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import androidx.compose.foundation.background

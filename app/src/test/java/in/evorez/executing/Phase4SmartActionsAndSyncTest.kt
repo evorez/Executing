@@ -1,12 +1,5 @@
 package `in`.evorez.executing
 
-import `in`.evorez.executing.ui.rolloverDayClosingSelection
-import `in`.evorez.executing.ui.saveCustomTemplate
-import `in`.evorez.executing.ui.saveGoal
-import `in`.evorez.executing.ui.savePlannerBlock
-import `in`.evorez.executing.ui.saveRoutine
-import `in`.evorez.executing.ui.saveTask
-import `in`.evorez.executing.ui.saveTomorrowTopThree
 import `in`.evorez.executing.ui.*
 import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase

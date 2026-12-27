@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.navigation
 
+import androidx.compose.runtime.getValue
 import android.content.Context
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas

@@ -65,7 +65,8 @@ def prune_imports(header: str, body: str) -> str:
             continue
         target = line.strip().split(" as ")[-1].strip().strip("`")
         last = target.split(".")[-1].strip("`")
-        if last == "*" or re.search(rf"\b{re.escape(last)}\b", body):
+        if last in ("getValue", "setValue", "provideDelegate", "plus", "minus", "invoke") or last == "*" \
+                or re.search(rf"\b{re.escape(last)}\b", body):
             out.append(line)
     return "".join(out)
 

@@ -1,7 +1,5 @@
 package `in`.evorez.executing
 
-import `in`.evorez.executing.ui.saveBookBookmark
-import `in`.evorez.executing.ui.saveBookHighlight
 import `in`.evorez.executing.ui.*
 import android.content.ContentValues
 import android.content.Context

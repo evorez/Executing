@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import android.app.Activity
 import android.content.Context

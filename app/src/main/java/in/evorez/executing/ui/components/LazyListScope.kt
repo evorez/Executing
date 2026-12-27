@@ -1,8 +1,7 @@
 package `in`.evorez.executing.ui.components
 
-import `in`.evorez.executing.ui.swipeCompleteTask
-import `in`.evorez.executing.ui.swipeSkipTask
-import `in`.evorez.executing.ui.unskipTask
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*

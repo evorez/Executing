@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.templates
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke

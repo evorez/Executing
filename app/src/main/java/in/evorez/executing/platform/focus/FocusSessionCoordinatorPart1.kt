@@ -1,7 +1,5 @@
 package `in`.evorez.executing.platform.focus
 
-import `in`.evorez.executing.ui.togglePlannerBlock
-import `in`.evorez.executing.ui.toggleTask
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager

@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.navigation
 
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

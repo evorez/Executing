@@ -1,8 +1,5 @@
 package `in`.evorez.executing.ui.components
 
-import `in`.evorez.executing.ui.hideDailyQuotes
-import `in`.evorez.executing.ui.refreshDailyQuote
-import `in`.evorez.executing.ui.toggleFavoriteQuote
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import android.content.ClipData

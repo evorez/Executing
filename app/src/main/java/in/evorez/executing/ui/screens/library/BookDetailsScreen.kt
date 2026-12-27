@@ -1,14 +1,5 @@
 package `in`.evorez.executing.ui.screens.library
 
-import `in`.evorez.executing.ui.applyBookLesson
-import `in`.evorez.executing.ui.findAppliedLesson
-import `in`.evorez.executing.ui.loadBookContent
-import `in`.evorez.executing.ui.loadLibraryCatalogIfNeeded
-import `in`.evorez.executing.ui.markBookUnread
-import `in`.evorez.executing.ui.setBookCompletedExplicit
-import `in`.evorez.executing.ui.setBookReadingDepth
-import `in`.evorez.executing.ui.startBookSevenDayChallenge
-import `in`.evorez.executing.ui.updateGuidedProgramEnrollment
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
