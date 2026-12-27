@@ -56,7 +56,12 @@ fun FontStudioScreen(
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
 
-    var fontScaleDraft by remember(settings.fontScaleMultiplier) { mutableFloatStateOf(settings.fontScaleMultiplier) }
+    // The slider below asserts 0.85..1.25; a stored or imported value outside it would park the
+    // thumb at the end while the label printed the real number, and the first press would rewrite
+    // it. Clamp where the control reads, so the thumb and the label agree.
+    var fontScaleDraft by remember(settings.fontScaleMultiplier) {
+        mutableFloatStateOf(settings.fontScaleMultiplier.coerceIn(0.85f, 1.25f))
+    }
     var lastDetentBucket by remember(settings.fontScaleMultiplier) {
         mutableIntStateOf((settings.fontScaleMultiplier * 20f).roundToInt())
     }

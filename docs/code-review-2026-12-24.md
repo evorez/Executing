@@ -141,3 +141,41 @@ Three axes are pinned at **exactly 0.0** and they carry 19 of 63 weight points:
 The gap decomposes as: Architecture 1.56 of the 3.9, Tests 0.96, Build 0.59,
 Accessibility 0.49, Data 0.45, Performance 0.10, offset by Security being 0.29
 *better* than the reference.
+
+
+## footgun-scan triage (skill-mandated: every hit gets an open trap, not a guess)
+
+28 hits across 5 shapes. The skill's rule is that a hit is wrong unless the trap's
+own exception applies, so each one was read against its reference page.
+
+| shape | hits | verdict |
+|---|---|---|
+| `slider-value-range` | 18 | **2 fixed**, 4 dismissed, 12 open |
+| `job-relaunched-without-cancel` | 4 | open — needs a reading of each effect's keys |
+| `pointer-input-unit` | 3 | open — needs a density/unit check per site |
+| `migration-sql-interpolated` | 2 | dismissed — values are compile-time constants |
+| `migration-graph-changed` | 1 | open — belongs with the Room schema review |
+
+### Fixed (both were real instances of the trap)
+
+- `FontStudioScreen.kt:63` — the slider asserts `0.85f..1.25f`, the pref was read
+  raw, so any stored or imported scale outside that band parked the thumb while
+  the label printed the true percentage, and the first touch rewrote it.
+- `AppearanceStudioScreen.kt:141` — same shape for `blurIntensity` against
+  `0f..1f`. Note the neighbouring `glassIntensity` and `luminaGlowIntensity`
+  already clamped on read, so these two were the ones that had been missed.
+
+### Dismissed
+
+- Book reader font size (`BookReaderSheets.kt`, `PreferencesDataStore.kt:407/431`)
+  is clamped to `13f..30f` on both load and save, so the slider's range is honest.
+- `migration-sql-interpolated`: the interpolated parts are constants in this
+  codebase, not user data.
+
+### Open
+
+The remaining 12 slider sites read a draft seeded from persisted appearance
+state whose true distribution nobody has written down — the fix is to size the
+range from real data, and that is a product question per slider, not a rewrite.
+The same is true of the 4 relaunched jobs and 3 pointer-unit sites: each needs
+one reading with its consumer in view.

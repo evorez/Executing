@@ -136,7 +136,10 @@ fun AppearanceStudioScreen(
     var lastDetentBucket by remember(settings.appEdition, storedVibrancy) {
         mutableIntStateOf((storedVibrancy * 20f).roundToInt())
     }
-    var blurDraft by remember(settings.blurIntensity) { mutableFloatStateOf(settings.blurIntensity) }
+    // The blur slider asserts 0f..1f and the pref is stored raw, so clamp on read.
+    var blurDraft by remember(settings.blurIntensity) {
+        mutableFloatStateOf(settings.blurIntensity.coerceIn(0f, 1f))
+    }
     var lastBlurBucket by remember(settings.blurIntensity) {
         mutableIntStateOf((settings.blurIntensity * 20f).roundToInt())
     }
