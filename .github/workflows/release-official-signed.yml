@@ -4,8 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       source_commit:
-        description: "Exact 40-char commit SHA from arena/bce92a81-executing to build and sign"
+        description: "Exact 40-char commit SHA from a development branch to build and sign"
         required: true
+        type: string
+      source_branch:
+        description: "Development branch the pinned commit must belong to"
+        required: true
+        default: "arena/cf5b18be-executing"
         type: string
       confirm_release_signing:
         description: "Type SIGN_OFFICIAL_RELEASE to confirm official signing workflow execution"
@@ -63,6 +68,7 @@ jobs:
       - name: Verify Pinned Commit Belongs to Development Source Branch
         env:
           VERIFIED_COMMIT: ${{ steps.verify_source.outputs.verified_commit }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
         run: |
           set -euo pipefail
           ACTUAL_HEAD=$(git rev-parse HEAD)
@@ -70,12 +76,24 @@ jobs:
             echo "SECURITY GATE FAILED: Checked-out HEAD ($ACTUAL_HEAD) != pinned commit ($VERIFIED_COMMIT)."
             exit 1
           fi
-          git fetch --no-tags origin refs/heads/arena/bce92a81-executing:refs/remotes/origin/arena/bce92a81-executing
-          if ! git merge-base --is-ancestor "$VERIFIED_COMMIT" refs/remotes/origin/arena/bce92a81-executing; then
-            echo "SECURITY GATE FAILED: Commit $VERIFIED_COMMIT is not on origin/arena/bce92a81-executing."
+          # The branch that produced the commit is an input, not a literal: pinning one
+          # session's branch name turned every later release into a gate failure whose
+          # only symptom was "commit is not on origin/arena/<old-session>".
+          if [ -z "${SOURCE_BRANCH//[!A-Za-z0-9._\/-]/}" ] || [ -z "$SOURCE_BRANCH" ]; then
+            echo "INPUT VALIDATION FAILED: source_branch contains unexpected characters."
             exit 1
           fi
-          echo "Verified pinned commit $VERIFIED_COMMIT on origin/arena/bce92a81-executing."
+          git fetch --no-tags origin "refs/heads/$SOURCE_BRANCH:refs/remotes/origin/$SOURCE_BRANCH"
+          if ! git merge-base --is-ancestor "$VERIFIED_COMMIT" "refs/remotes/origin/$SOURCE_BRANCH"; then
+            echo "SECURITY GATE FAILED: Commit $VERIFIED_COMMIT is not on origin/$SOURCE_BRANCH."
+            exit 1
+          fi
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$VERIFIED_COMMIT" refs/remotes/origin/main; then
+            echo "SECURITY GATE FAILED: Commit $VERIFIED_COMMIT never reached protected main."
+            exit 1
+          fi
+          echo "Verified pinned commit $VERIFIED_COMMIT on origin/$SOURCE_BRANCH and on origin/main."
 
       - name: Verify Clean Unsigned Build Environment (Zero Signing or Delivery Secrets)
         run: |
@@ -774,7 +792,7 @@ jobs:
           release_notes = (
               f"Official signed release build for **in.evorez.executing** (`{vn}`, `versionCode={vc}`).\n\n"
               f"- Source Repository: `{e['GITHUB_REPOSITORY']}`\n"
-              f"- Pinned Source Commit (`arena/bce92a81-executing`): `{pinned}`\n"
+              f"- Pinned Source Commit (development branch): `{pinned}`\n"
               f"- Signed APK Filename: `{signed_filename}`\n"
               f"- Signed APK Bytes: `{signed_bytes}`\n"
               f"- Signed APK SHA-256: `{signed_sha256}`\n"
@@ -920,7 +938,7 @@ jobs:
           summary = (
               f"### Official Signed Release & Private Delivery Verification\n"
               f"- Source Workflow Ref: `{e.get('GITHUB_REF', '')}`\n"
-              f"- Pinned Source Commit (`arena/bce92a81-executing`): `{e.get('PINNED_COMMIT', '')}`\n"
+              f"- Pinned Source Commit (development branch): `{e.get('PINNED_COMMIT', '')}`\n"
               f"- Signed APK Bytes: **{e.get('S_BYTES') or 'failed'}**\n"
               f"- Signed APK SHA-256: `{e.get('S_SHA256') or 'unavailable'}`\n"
               f"- Verified Signing Certificate SHA-1: `{e.get('S_CERT_SHA1') or 'unavailable'}`\n"
