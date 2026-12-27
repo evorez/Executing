@@ -213,7 +213,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     val repo = app.repository
     val clock: ExecutingClock = SystemExecutingClock
 
-    private val _currentDate = MutableStateFlow(clock.today())
+    internal val _currentDate = MutableStateFlow(clock.today())
     val currentDate: StateFlow<LocalDate> = _currentDate.asStateFlow()
     private val _nowMillis = MutableStateFlow(clock.nowMillis())
     private var lastObservedZoneId: java.time.ZoneId = clock.zoneId()
@@ -587,14 +587,14 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     )
     val cloudUiState: StateFlow<CloudAccountUiState> = cloudController.uiState
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    internal val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
-    private val _undoEvents = MutableSharedFlow<PendingUndoAction>(extraBufferCapacity = 4)
+    internal val _undoEvents = MutableSharedFlow<PendingUndoAction>(extraBufferCapacity = 4)
     val undoEvents: SharedFlow<PendingUndoAction> = _undoEvents.asSharedFlow()
-    private val mutationMutex = Mutex()
+    internal val mutationMutex = Mutex()
     private val onboardingMutex = Mutex()
-    private val activeActionKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-    private val undoSeq = java.util.concurrent.atomic.AtomicLong(0L)
+    internal val activeActionKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+    internal val undoSeq = java.util.concurrent.atomic.AtomicLong(0L)
 
     private val refreshStateLock = Any()
     private var pendingRefreshRequest = PlatformRefreshRequest()
@@ -954,10 +954,10 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         return runCatching { LocalDate.parse(raw) }.getOrNull()
     }
 
-    private fun currentHighestObservedDate(): LocalDate? =
+    internal fun currentHighestObservedDate(): LocalDate? =
         parseIsoDateOrNull(settings.value.streakHighestObservedDateIso)
 
-    private fun blockReasonMessage(reason: HabitScheduleEngine.CompletionDateBlockReason): String? = when (reason) {
+    internal fun blockReasonMessage(reason: HabitScheduleEngine.CompletionDateBlockReason): String? = when (reason) {
         HabitScheduleEngine.CompletionDateBlockReason.ALLOWED -> null
         HabitScheduleEngine.CompletionDateBlockReason.FUTURE_DATE ->
             "Future dates are locked until they arrive."
@@ -969,11 +969,11 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             "Invalid date for completion."
     }
 
-    private fun emitBlockReason(reason: HabitScheduleEngine.CompletionDateBlockReason) {
+    internal fun emitBlockReason(reason: HabitScheduleEngine.CompletionDateBlockReason) {
         blockReasonMessage(reason)?.let { _messages.tryEmit(it) }
     }
 
-    private fun enqueuePlatformRefresh(request: PlatformRefreshRequest) {
+    internal fun enqueuePlatformRefresh(request: PlatformRefreshRequest) {
         if (request.isEmpty) return
         val shouldLaunch = synchronized(refreshStateLock) {
             pendingRefreshRequest = pendingRefreshRequest.merge(request)
@@ -1026,7 +1026,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun refreshWidgets(domain: WidgetRefreshDomain) {
+    internal fun refreshWidgets(domain: WidgetRefreshDomain) {
         enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(domain)))
     }
 
@@ -1049,7 +1049,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private fun refreshHabitAndOptionalReminder(habit: HabitEntity) {
+    internal fun refreshHabitAndOptionalReminder(habit: HabitEntity) {
         val hasReminder = habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE
         enqueuePlatformRefresh(
             PlatformRefreshRequest(
@@ -1193,173 +1193,9 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     // --- Habits ---
-    fun toggleHabit(habit: HabitEntity, dateIso: String = _currentDate.value.toString()) {
-        val highest = currentHighestObservedDate()
-        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
-        if (!eligibility.allowed) {
-            emitBlockReason(eligibility.reason)
-            return
-        }
-        val key = "habit_toggle_${habit.id}_$dateIso"
-        if (!activeActionKeys.add(key)) return
-        viewModelScope.launch {
-            try {
-                mutationMutex.withLock {
-                    val cupMl = settings.value.waterCupSizeMl
-                    val outcome = repo.toggleHabitCompletionGuarded(habit, dateIso, highest, cupMl)
-                    if (!outcome.applied) {
-                        emitBlockReason(outcome.blockReason)
-                    } else {
-                        prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshHabitAndOptionalReminder(habit)
-                        val wasDone = outcome.previousLog?.state == HabitDayState.COMPLETED
-                        val gamificationKey = "habit_${habit.id}_$dateIso"
-                        if (wasDone) {
-                            revokeGamificationEvent(gamificationKey)
-                        } else {
-                            onCompletionGamificationEvent(gamificationKey)
-                        }
-                        reconcilePersonalGrowthState()
-                        _undoEvents.tryEmit(
-                            PendingUndoAction(
-                                id = undoSeq.incrementAndGet(),
-                                label = if (wasDone) "Marked incomplete: ${habit.name}" else "Completed: ${habit.name}",
-                                habitId = habit.id,
-                                dateIso = dateIso,
-                                habitOutcome = outcome,
-                                gamificationEventKey = if (!wasDone) gamificationKey else null
-                            )
-                        )
-                    }
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                _messages.tryEmit("Could not update progress. Please try again.")
-            } finally {
-                activeActionKeys.remove(key)
-            }
-        }
-    }
 
-    fun logHabitValue(habit: HabitEntity, dateIso: String, value: Double, note: String = "") {
-        viewModelScope.launch {
-            logHabitValueAwait(habit, dateIso, value, note, allowClearNote = false)
-        }
-    }
 
-    suspend fun logHabitValueAwait(
-        habit: HabitEntity,
-        dateIso: String,
-        value: Double,
-        note: String = "",
-        allowClearNote: Boolean = false
-    ): String? {
-        val highest = currentHighestObservedDate()
-        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
-        if (!eligibility.allowed) {
-            emitBlockReason(eligibility.reason)
-            return blockReasonMessage(eligibility.reason) ?: "Date is locked for logging"
-        }
-        val key = "habit_log_${habit.id}_$dateIso"
-        if (!activeActionKeys.add(key)) return null
-        return try {
-            mutationMutex.withLock {
-                val cupMl = settings.value.waterCupSizeMl
-                val safeValue = if (value.isFinite()) value.coerceAtLeast(0.0) else 0.0
-                val existing = db.habitLogDao().getLog(habit.id, dateIso)
-                val expectedState = HabitScheduleEngine.evaluateLogState(habit, safeValue)
-                val trimmedNote = note.trim()
-                val noteUnchanged = if (allowClearNote) {
-                    trimmedNote == (existing?.note?.trim().orEmpty())
-                } else {
-                    trimmedNote.isEmpty() || trimmedNote == (existing?.note?.trim().orEmpty())
-                }
-                if (existing != null &&
-                    existing.state == expectedState &&
-                    kotlin.math.abs(existing.recordedValue - safeValue) < 0.0001 &&
-                    noteUnchanged
-                ) {
-                    return@withLock null
-                }
-                val outcome = repo.logHabitValueGuarded(
-                    habit = habit,
-                    dateIso = dateIso,
-                    value = safeValue,
-                    note = note,
-                    highestObservedDate = highest,
-                    waterCupSizeMl = cupMl,
-                    allowClearNote = allowClearNote
-                )
-                if (!outcome.applied) {
-                    emitBlockReason(outcome.blockReason)
-                    blockReasonMessage(outcome.blockReason) ?: "Could not save progress"
-                } else {
-                    prefs.recordObservedDateIfHigher(clock.today().toString())
-                    refreshHabitAndOptionalReminder(habit)
-                    val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
-                    val qty = LinkedTrackerEngine.formatQuantity(safeValue, unitLabel)
-                    _undoEvents.tryEmit(
-                        PendingUndoAction(
-                            id = undoSeq.incrementAndGet(),
-                            label = "${habit.name}: $qty",
-                            habitId = habit.id,
-                            dateIso = dateIso,
-                            habitOutcome = outcome
-                        )
-                    )
-                    null
-                }
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (_: Throwable) {
-            val msg = "Could not save progress. Please try again."
-            _messages.tryEmit(msg)
-            msg
-        } finally {
-            activeActionKeys.remove(key)
-        }
-    }
 
-    fun incrementHabitQuickly(habit: HabitEntity, dateIso: String, delta: Double) {
-        val highest = currentHighestObservedDate()
-        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
-        if (!eligibility.allowed) {
-            emitBlockReason(eligibility.reason)
-            return
-        }
-        viewModelScope.launch {
-            try {
-                mutationMutex.withLock {
-                    val cupMl = settings.value.waterCupSizeMl
-                    val outcome = repo.incrementHabitValueGuarded(habit.id, dateIso, delta, highest, cupMl)
-                    if (!outcome.applied) {
-                        emitBlockReason(outcome.blockReason)
-                    } else {
-                        prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshHabitAndOptionalReminder(habit)
-                        val unitLabel = LinkedTrackerEngine.effectiveHabitUnit(habit)
-                        val target = HabitScheduleEngine.effectiveTargetValue(habit)
-                        val msg = "${habit.name}: ${LinkedTrackerEngine.formatQuantity(outcome.newRecordedValue, unitLabel)} / ${LinkedTrackerEngine.formatQuantity(target, unitLabel)}"
-                        _undoEvents.tryEmit(
-                            PendingUndoAction(
-                                id = undoSeq.incrementAndGet(),
-                                label = msg,
-                                habitId = habit.id,
-                                dateIso = dateIso,
-                                habitOutcome = outcome
-                            )
-                        )
-                    }
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                _messages.tryEmit("Could not update progress. Please try again.")
-            }
-        }
-    }
 
     fun performUndo(action: PendingUndoAction) {
         val highest = currentHighestObservedDate()
@@ -1483,300 +1319,15 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setHabitState(habit: HabitEntity, dateIso: String, state: HabitDayState, value: Double = 0.0) {
-        val highest = currentHighestObservedDate()
-        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
-        if (!eligibility.allowed) {
-            emitBlockReason(eligibility.reason)
-            return
-        }
-        val key = "habit_state_${habit.id}_$dateIso"
-        if (!activeActionKeys.add(key)) return
-        viewModelScope.launch {
-            try {
-                mutationMutex.withLock {
-                    val cupMl = settings.value.waterCupSizeMl
-                    val outcome = repo.setHabitExplicitStateGuarded(habit.id, dateIso, state, value, highest, cupMl)
-                    if (!outcome.applied) {
-                        emitBlockReason(outcome.blockReason)
-                    } else {
-                        prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshHabitAndOptionalReminder(habit)
-                        val undoLabel = when (state) {
-                            HabitDayState.COMPLETED -> "Completed: ${habit.name}"
-                            HabitDayState.INTENTIONALLY_SKIPPED -> "Skipped: ${habit.name}"
-                            HabitDayState.PENDING -> "Reset: ${habit.name}"
-                            else -> "Updated: ${habit.name}"
-                        }
-                        _undoEvents.tryEmit(
-                            PendingUndoAction(
-                                id = undoSeq.incrementAndGet(),
-                                label = undoLabel,
-                                habitId = habit.id,
-                                dateIso = dateIso,
-                                habitOutcome = outcome
-                            )
-                        )
-                    }
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                _messages.tryEmit("Could not update task. Please try again.")
-            } finally {
-                activeActionKeys.remove(key)
-            }
-        }
-    }
 
-    fun swipeCompleteHabit(habit: HabitEntity, dateIso: String) {
-        val highest = currentHighestObservedDate()
-        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
-        if (!eligibility.allowed) {
-            emitBlockReason(eligibility.reason)
-            return
-        }
-        val key = "habit_swipe_${habit.id}_$dateIso"
-        if (!activeActionKeys.add(key)) return
-        viewModelScope.launch {
-            try {
-                mutationMutex.withLock {
-                    val cupMl = settings.value.waterCupSizeMl
-                    val existing = db.habitLogDao().getLog(habit.id, dateIso)
-                    val target = HabitScheduleEngine.effectiveTargetValue(habit)
-                    val isNumeric = habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION
-                    val alreadyDone = if (isNumeric) {
-                        existing?.state == HabitDayState.COMPLETED ||
-                            (existing != null &&
-                                existing.state != HabitDayState.INTENTIONALLY_SKIPPED &&
-                                existing.recordedValue >= target)
-                    } else {
-                        existing?.state == HabitDayState.COMPLETED
-                    }
-                    if (alreadyDone) return@withLock
 
-                    val outcome = if (isNumeric) {
-                        repo.logHabitValueGuarded(
-                            habit = habit,
-                            dateIso = dateIso,
-                            value = maxOf(existing?.recordedValue ?: 0.0, target),
-                            note = existing?.note.orEmpty(),
-                            highestObservedDate = highest,
-                            waterCupSizeMl = cupMl
-                        )
-                    } else {
-                        repo.setHabitExplicitStateGuarded(
-                            habitId = habit.id,
-                            dateIso = dateIso,
-                            state = HabitDayState.COMPLETED,
-                            value = 1.0,
-                            highestObservedDate = highest,
-                            waterCupSizeMl = cupMl
-                        )
-                    }
-                    if (!outcome.applied) {
-                        emitBlockReason(outcome.blockReason)
-                    } else {
-                        prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshHabitAndOptionalReminder(habit)
-                        _undoEvents.tryEmit(
-                            PendingUndoAction(
-                                id = undoSeq.incrementAndGet(),
-                                label = "Completed: ${habit.name}",
-                                habitId = habit.id,
-                                dateIso = dateIso,
-                                habitOutcome = outcome
-                            )
-                        )
-                    }
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                _messages.tryEmit("Could not complete task. Please try again.")
-            } finally {
-                activeActionKeys.remove(key)
-            }
-        }
-    }
 
-    fun swipeSkipHabit(habit: HabitEntity, dateIso: String) {
-        val highest = currentHighestObservedDate()
-        val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highest)
-        if (!eligibility.allowed) {
-            emitBlockReason(eligibility.reason)
-            return
-        }
-        val key = "habit_swipe_${habit.id}_$dateIso"
-        if (!activeActionKeys.add(key)) return
-        viewModelScope.launch {
-            try {
-                mutationMutex.withLock {
-                    val cupMl = settings.value.waterCupSizeMl
-                    val existing = db.habitLogDao().getLog(habit.id, dateIso)
-                    if (existing?.state == HabitDayState.INTENTIONALLY_SKIPPED) return@withLock
 
-                    val outcome = repo.setHabitExplicitStateGuarded(
-                        habitId = habit.id,
-                        dateIso = dateIso,
-                        state = HabitDayState.INTENTIONALLY_SKIPPED,
-                        value = 0.0,
-                        highestObservedDate = highest,
-                        waterCupSizeMl = cupMl
-                    )
-                    if (!outcome.applied) {
-                        emitBlockReason(outcome.blockReason)
-                    } else {
-                        prefs.recordObservedDateIfHigher(clock.today().toString())
-                        refreshHabitAndOptionalReminder(habit)
-                        _undoEvents.tryEmit(
-                            PendingUndoAction(
-                                id = undoSeq.incrementAndGet(),
-                                label = "Skipped: ${habit.name}",
-                                habitId = habit.id,
-                                dateIso = dateIso,
-                                habitOutcome = outcome
-                            )
-                        )
-                    }
-                }
-            } catch (ce: CancellationException) {
-                throw ce
-            } catch (_: Throwable) {
-                _messages.tryEmit("Could not skip task. Please try again.")
-            } finally {
-                activeActionKeys.remove(key)
-            }
-        }
-    }
 
-    fun saveHabit(habit: HabitEntity) {
-        viewModelScope.launch {
-            val result = saveHabitGuarded(habit)
-            if (result.isFailure) {
-                _messages.tryEmit(
-                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
-                        ?: "Could not save task. Please try again."
-                )
-            }
-        }
-    }
 
-    suspend fun saveHabitGuarded(habit: HabitEntity): Result<Long> {
-        return try {
-            val savedId = mutationMutex.withLock {
-                val resolvedIconKey = `in`.evorez.executing.ui.components.inferHabitIconKey(
-                    name = habit.name,
-                    category = habit.category,
-                    currentKey = habit.iconKey
-                )
-                val prevSettings = prefs.getSnapshot()
-                if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE ||
-                    habit.emoji.isNotBlank() || habit.customColorHex != null
-                ) {
-                    prefs.update { cur ->
-                        var next = cur
-                        if ((habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) &&
-                            !(cur.notificationsEnabled && cur.habitRemindersEnabled && cur.plannerRemindersEnabled)
-                        ) {
-                            next = next.copy(
-                                notificationsEnabled = true,
-                                habitRemindersEnabled = true,
-                                plannerRemindersEnabled = true
-                            )
-                        }
-                        if (habit.emoji.isNotBlank()) {
-                            val updatedEmojis = (listOf(habit.emoji) + next.recentHabitEmojis.filterNot { it == habit.emoji }).take(12)
-                            next = next.copy(recentHabitEmojis = updatedEmojis)
-                        }
-                        if (habit.customColorHex != null) {
-                            val updatedColors = (listOf(habit.customColorHex) + next.recentHabitColorHexes.filterNot { it == habit.customColorHex }).take(8)
-                            next = next.copy(recentHabitColorHexes = updatedColors)
-                        }
-                        next
-                    }
-                }
-                val id = withContext(Dispatchers.IO) {
-                    repo.saveHabit(
-                        habit = habit.copy(iconKey = resolvedIconKey),
-                        syncTrackerOnNewLinkDateIso = clock.today().toString(),
-                        waterCupSizeMl = settings.value.waterCupSizeMl
-                    )
-                }
-                val updatedSettings = prefs.getSnapshot()
-                val settingsReq = PlatformRefreshPolicy.classifySettingsChange(prevSettings, updatedSettings)
-                enqueuePlatformRefresh(
-                    settingsReq.merge(
-                        PlatformRefreshRequest(
-                            widgetDomains = setOf(WidgetRefreshDomain.HABITS),
-                            reminderHabitIds = if (id > 0L) setOf(id) else emptySet()
-                        )
-                    )
-                )
-                id
-            }
-            _messages.tryEmit("Task saved")
-            Result.success(savedId)
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
 
-    fun duplicateHabit(habit: HabitEntity) {
-        viewModelScope.launch {
-            val duplicatedId = repo.duplicateHabit(habit)
-            val hasReminder = habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE
-            enqueuePlatformRefresh(
-                PlatformRefreshRequest(
-                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
-                    reminderHabitIds = if (hasReminder && duplicatedId > 0L) setOf(duplicatedId) else emptySet()
-                )
-            )
-            _messages.tryEmit("Task duplicated")
-        }
-    }
 
-    fun setHabitArchived(habitId: Long, archived: Boolean) {
-        viewModelScope.launch {
-            repo.setHabitArchived(habitId, archived)
-            enqueuePlatformRefresh(
-                PlatformRefreshRequest(
-                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
-                    reminderHabitIds = setOf(habitId)
-                )
-            )
-            _messages.tryEmit(if (archived) "Task archived (history preserved)" else "Task restored")
-        }
-    }
 
-    fun deleteHabit(habitId: Long) {
-        viewModelScope.launch {
-            repo.deleteHabit(habitId)
-            enqueuePlatformRefresh(
-                PlatformRefreshRequest(
-                    widgetDomains = setOf(WidgetRefreshDomain.HABITS),
-                    reminderHabitIds = setOf(habitId)
-                )
-            )
-            _messages.tryEmit("Task deleted")
-        }
-    }
-
-    fun reorderHabits(orderedIds: List<Long>) {
-        viewModelScope.launch {
-            repo.reorderHabits(orderedIds)
-            refreshWidgets(WidgetRefreshDomain.HABITS)
-        }
-    }
-
-    fun toggleHabitTopThree(habit: HabitEntity) {
-        viewModelScope.launch {
-            repo.toggleHabitTopThree(habit)
-            refreshWidgets(WidgetRefreshDomain.HABITS)
-        }
-    }
 
     fun rolloverOnceTasks(taskIds: List<Long>, targetDateIso: String) {
         viewModelScope.launch {
@@ -2022,15 +1573,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun dismissAtRiskHabit(dismissKey: String) {
-        if (dismissKey.isBlank()) return
-        viewModelScope.launch {
-            prefs.update { cur ->
-                val updated = (cur.dismissedRiskHabitKeys + dismissKey).toList().takeLast(200).toSet()
-                cur.copy(dismissedRiskHabitKeys = updated)
-            }
-        }
-    }
 
     fun toggleFavoriteQuote(quoteId: String) {
         val numericId = quoteId.toIntOrNull() ?: return
@@ -2327,9 +1869,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun unskipHabit(habit: HabitEntity, dateIso: String) {
-        setHabitState(habit, dateIso, HabitDayState.PENDING, 0.0)
-    }
 
     fun togglePlannerBlock(block: PlannerBlockEntity) {
         val highest = currentHighestObservedDate()
@@ -2639,67 +2178,8 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun linkHabitToTracker(
-        habitId: Long,
-        trackerId: Long,
-        strategy: LinkResolutionStrategy,
-        referenceDateIso: String = clock.today().toString()
-    ) {
-        viewModelScope.launch {
-            val result = linkHabitToTrackerGuarded(habitId, trackerId, strategy, referenceDateIso)
-            if (result.isFailure) {
-                _messages.tryEmit(
-                    result.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
-                        ?: "Could not link habit to tracker."
-                )
-            }
-        }
-    }
 
-    suspend fun linkHabitToTrackerGuarded(
-        habitId: Long,
-        trackerId: Long,
-        strategy: LinkResolutionStrategy,
-        referenceDateIso: String = clock.today().toString()
-    ): Result<Unit> {
-        return try {
-            val linked = mutationMutex.withLock {
-                val cupMl = settings.value.waterCupSizeMl
-                withContext(Dispatchers.IO) {
-                    repo.linkHabitToTracker(habitId, trackerId, strategy, referenceDateIso, cupMl)
-                }
-            }
-            if (linked) {
-                enqueuePlatformRefresh(
-                    PlatformRefreshRequest(
-                        widgetDomains = setOf(WidgetRefreshDomain.TRACKERS, WidgetRefreshDomain.HABITS),
-                        reminderHabitIds = setOf(habitId)
-                    )
-                )
-                _messages.tryEmit("Habit linked to tracker")
-                Result.success(Unit)
-            } else {
-                Result.failure(IllegalStateException("Could not link habit to tracker."))
-            }
-        } catch (ce: CancellationException) {
-            throw ce
-        } catch (t: Throwable) {
-            Result.failure(t)
-        }
-    }
 
-    fun unlinkHabitFromTracker(habitId: Long) {
-        viewModelScope.launch {
-            if (repo.unlinkHabitFromTracker(habitId)) {
-                enqueuePlatformRefresh(
-                    PlatformRefreshRequest(
-                        widgetDomains = setOf(WidgetRefreshDomain.TRACKERS, WidgetRefreshDomain.HABITS)
-                    )
-                )
-                _messages.tryEmit("Tracker unlinked (history preserved)")
-            }
-        }
-    }
 
     fun incrementTrackerQuickly(trackerId: Long, dateIso: String, delta: Double, clampToScale: Boolean = true) {
         viewModelScope.launch {
@@ -2772,35 +2252,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
      * Pre-populates Focus Studio for a habit without resetting any active/paused Focus session.
      * Returns true if pre-populated cleanly, false if an active session was preserved.
      */
-    fun prepareFocusForHabit(habit: HabitEntity, currentRecordedMinutes: Double = 0.0): Boolean {
-        val cur = settings.value
-        if (cur.activeFocusRunning || cur.activeFocusAccumulatedMs > 0L) {
-            _messages.tryEmit("Active Focus session preserved")
-            return false
-        }
-        val targetMin = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
-        val remainingMin = (targetMin - currentRecordedMinutes.toInt()).coerceAtLeast(1).coerceAtMost(180)
-        val mode = if (remainingMin in listOf(15, 25, 30, 45, 50, 60)) FocusModeType.POMODORO else FocusModeType.COUNTDOWN
-        viewModelScope.launch {
-            prefs.update {
-                if (it.activeFocusRunning || it.activeFocusAccumulatedMs > 0L) {
-                    it
-                } else {
-                    it.copy(
-                        activeFocusMode = mode.name,
-                        activeFocusPhase = FocusSessionPhase.WORK.name,
-                        activeFocusPlannedSeconds = remainingMin * 60,
-                        activeFocusLinkedHabitId = habit.id,
-                        activeFocusLinkedTaskId = -1L,
-                        activeFocusLinkedGoalId = habit.linkedGoalId ?: -1L,
-                        activeFocusLinkedBlockId = -1L,
-                        activeFocusLabel = habit.name
-                    )
-                }
-            }
-        }
-        return true
-    }
 
     // --- Focus Mode (Authoritative Shared Engine) ---
     fun ensureFocusRecoveryOnStart() {
@@ -3695,35 +3146,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun convertInboxItemToHabit(
-        item: InboxItemEntity,
-        scheduleType: ScheduleType = ScheduleType.DAILY,
-        scheduleDaysMask: Int = 0b1111111,
-        category: String = "Discipline"
-    ) {
-        viewModelScope.launch {
-            mutationMutex.withLock {
-                val snapshot = repo.convertInboxItemToHabit(
-                    item = item,
-                    scheduleType = scheduleType,
-                    scheduleDaysMask = scheduleDaysMask,
-                    category = category,
-                    removeInboxSource = true
-                )
-                if (snapshot.createdHabitIds.isNotEmpty()) {
-                    _undoEvents.tryEmit(
-                        PendingUndoAction(
-                            id = undoSeq.incrementAndGet(),
-                            label = "Added habit: ${item.content.take(28)}",
-                            dateIso = clock.today().toString(),
-                            inboxConversionSnapshot = snapshot
-                        )
-                    )
-                    enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(WidgetRefreshDomain.HABITS)))
-                }
-            }
-        }
-    }
 
     fun convertInboxItemsToJournal(items: List<InboxItemEntity>, dateIso: String = clock.today().toString()) {
         if (items.isEmpty()) return
@@ -3981,7 +3403,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    private suspend fun onCompletionGamificationEvent(eventKey: String) {
+    internal suspend fun onCompletionGamificationEvent(eventKey: String) {
         val snap = prefs.getSnapshot()
         val today = clock.today()
         val todayIso = today.toString()
@@ -4059,7 +3481,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         reconcilePersonalGrowthState()
     }
 
-    private suspend fun revokeGamificationEvent(eventKey: String) {
+    internal suspend fun revokeGamificationEvent(eventKey: String) {
         if (eventKey.startsWith("habit_")) {
             val rest = eventKey.removePrefix("habit_")
             val habitId = rest.substringBefore("_").toLongOrNull()
@@ -4949,30 +4371,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun applyDiaryReflectionAsHabit(title: String, sourceEntryId: Long?) {
-        val clean = title.trim().ifBlank { return }
-        viewModelScope.launch {
-            val todayIso = clock.today().toString()
-            val res = saveHabitGuarded(
-                HabitEntity(
-                    name = clean,
-                    description = "Habit created from Digital Diary reflection",
-                    category = "Personal Growth",
-                    emoji = "✍️",
-                    scheduleType = ScheduleType.DAILY,
-                    startDateIso = todayIso,
-                    durationMinutes = 10
-                )
-            )
-            val habitId = res.getOrNull()
-            if (habitId != null && sourceEntryId != null && sourceEntryId > 0L) {
-                val existing = diaryEntryMeta.value.firstOrNull { it.journalEntryId == sourceEntryId }
-                    ?: DiaryEntryMetaEntity(journalEntryId = sourceEntryId, notebookId = 1L)
-                repo.saveDiaryEntryMeta(existing.copy(linkedHabitId = habitId))
-            }
-            _messages.tryEmit("Created habit \"$clean\"")
-        }
-    }
 
     fun applyDiaryReflectionAsGoal(title: String, sourceEntryId: Long?) {
         val clean = title.trim().ifBlank { return }
