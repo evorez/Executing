@@ -1,9 +1,9 @@
 package `in`.evorez.executing.platform.focus
 
+import `in`.evorez.executing.ui.togglePlannerBlock
+import `in`.evorez.executing.ui.toggleTask
 import android.Manifest
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.os.Build

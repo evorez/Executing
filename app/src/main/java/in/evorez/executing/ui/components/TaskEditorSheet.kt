@@ -2,18 +2,12 @@ package `in`.evorez.executing.ui.components
 
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
-import android.Manifest
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +43,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,16 +58,13 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -84,8 +74,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
@@ -97,14 +85,11 @@ import `in`.evorez.executing.domain.engine.AccountabilityKind
 import `in`.evorez.executing.domain.engine.AccountabilityPresetCatalog
 import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.LinkConflictSummary
-import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.ScheduleType
-import `in`.evorez.executing.platform.notifications.NotificationChannels
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
-import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
@@ -114,117 +99,6 @@ import java.time.ZoneOffset
 import java.time.format.TextStyle
 import java.util.Locale
 
-private data class TaskEditorSeed(
-    val name: String,
-    val scheduleType: ScheduleType,
-    val startDateIso: String,
-    val frequencyTarget: Int,
-    val hourlyIntervalHours: Int,
-    val startTimeMinutes: Int?,
-    val reminderTimeMinutes: Int?,
-    val durationMinutes: Int,
-    val reminderMode: ReminderMode,
-    val isTopThree: Boolean,
-    val category: String,
-    val iconKey: String,
-    val emoji: String,
-    val colorKey: String,
-    val customColorHex: Long?,
-    val reminderSoundUri: String,
-    val reminderVibrationEnabled: Boolean,
-    val streakProtectionEnabled: Boolean,
-    val commitmentEnabled: Boolean,
-    val commitmentText: String,
-    val commitmentDeadlineDays: Int,
-    val type: HabitType,
-    val targetStr: String,
-    val unit: String,
-    val description: String,
-    val linkedGoalId: Long?,
-    val linkedTrackerId: Long?,
-    val persistedHabitId: Long?
-)
-
-private fun buildTaskEditorSeed(
-    initial: HabitEntity?,
-    defaultDateIso: String,
-    defaultScheduleType: ScheduleType,
-    defaultStartMinutes: Int?,
-    defaultTopThree: Boolean
-): TaskEditorSeed {
-    if (initial == null) {
-        return TaskEditorSeed(
-            name = "",
-            scheduleType = defaultScheduleType,
-            startDateIso = defaultDateIso,
-            frequencyTarget = 3,
-            hourlyIntervalHours = 2,
-            startTimeMinutes = defaultStartMinutes,
-            reminderTimeMinutes = null,
-            durationMinutes = 30,
-            reminderMode = ReminderMode.NONE,
-            isTopThree = defaultTopThree,
-            category = "Discipline",
-            iconKey = "",
-            emoji = "",
-            colorKey = "",
-            customColorHex = null,
-            reminderSoundUri = "",
-            reminderVibrationEnabled = true,
-            streakProtectionEnabled = true,
-            commitmentEnabled = false,
-            commitmentText = "",
-            commitmentDeadlineDays = 2,
-            type = HabitType.BOOLEAN,
-            targetStr = "1",
-            unit = "",
-            description = "",
-            linkedGoalId = null,
-            linkedTrackerId = null,
-            persistedHabitId = null
-        )
-    }
-    val mode = when {
-        initial.reminderMode != ReminderMode.NONE -> initial.reminderMode
-        initial.reminderEnabled -> ReminderMode.NOTIFICATION
-        else -> ReminderMode.NONE
-    }
-    val tVal = initial.targetValue
-    val tStr = if (tVal % 1.0 == 0.0) tVal.toInt().toString() else tVal.toString()
-    return TaskEditorSeed(
-        name = initial.name,
-        scheduleType = initial.scheduleType,
-        startDateIso = initial.startDateIso,
-        frequencyTarget = initial.frequencyTarget.coerceIn(1, 7),
-        hourlyIntervalHours = initial.intervalDays.coerceIn(1, 12),
-        startTimeMinutes = initial.startTimeMinutes ?: defaultStartMinutes,
-        reminderTimeMinutes = initial.reminderTimeMinutes,
-        durationMinutes = initial.durationMinutes.coerceIn(15, 720),
-        reminderMode = mode,
-        isTopThree = initial.isTopThree,
-        category = initial.category,
-        iconKey = initial.iconKey,
-        emoji = initial.emoji,
-        colorKey = initial.colorKey,
-        customColorHex = initial.customColorHex,
-        reminderSoundUri = initial.reminderSoundUri,
-        reminderVibrationEnabled = initial.reminderVibrationEnabled,
-        streakProtectionEnabled = initial.streakProtectionEnabled,
-        commitmentEnabled = initial.commitmentEnabled,
-        commitmentText = initial.commitmentText,
-        commitmentDeadlineDays = initial.commitmentDeadlineDays.coerceIn(1, 7),
-        type = initial.type,
-        targetStr = tStr,
-        unit = initial.unit,
-        description = initial.description,
-        linkedGoalId = initial.linkedGoalId,
-        linkedTrackerId = initial.linkedTrackerId,
-        persistedHabitId = initial.id.takeIf { it > 0L }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
 fun TaskEditorSheet(
     initial: HabitEntity?,
     goals: List<GoalWithMilestones>,
@@ -1388,40 +1262,3 @@ fun TaskEditorSheet(
 }
 
 @Composable
-private fun ReminderModeChip(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    Surface(
-        shape = RoundedCornerShape(ExecutingRadii.pill),
-        color = if (selected) colors.accentSoft else colors.surface,
-        border = BorderStroke(1.dp, if (selected) colors.accent else colors.border),
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = if (selected) colors.accent else colors.textSecondary,
-                modifier = Modifier.size(15.dp)
-            )
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) colors.textPrimary else colors.textSecondary,
-                maxLines = 2
-            )
-        }
-    }
-}

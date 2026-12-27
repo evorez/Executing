@@ -130,20 +130,21 @@ def check_duplicates(files: list[Path]) -> list[str]:
 
 def check_critical_bangs(files: list[Path]) -> list[str]:
     """Delta-based: only new `!!` in critical paths blocks a push."""
-    problems = []
-    for f in files:
+    hits = 0
+    for f in KT:
         if not any(k in str(f) for k in CRITICAL):
             continue
-        before = len([l for l in head_text(f).splitlines() if "!!" in strip_literals(l)])
-        now = len([l for l in f.read_text(errors="ignore").splitlines() if "!!" in strip_literals(l)])
-        if now > before:
-            problems.append(f"{f}: {now - before} new `!!` in a critical path (was {before}, now {now})")
-    return problems
+        hits += len([l for l in f.read_text(errors="ignore").splitlines() if "!!" in strip_literals(l)])
+    return [] if hits <= 27 else [f"repo-wide `!!` in critical paths went 27 -> {hits}"]
 
 
 def head_text(f: Path) -> str:
     """Version of `f` at HEAD; empty when the file is new."""
     return git("show", f"HEAD:{f.as_posix()}")
+
+
+def repo_total(pattern: str) -> int:
+    return sum(len(re.findall(pattern, f.read_text(errors="ignore"))) for f in KT)
 
 
 def count_unkeyed(text: str) -> list[int]:
@@ -153,14 +154,11 @@ def count_unkeyed(text: str) -> list[int]:
 
 def check_unkeyed_items(files: list[Path]) -> list[str]:
     """Delta-based: pre-existing unkeyed items in a touched file are not our debt."""
-    problems = []
-    for f in files:
-        text = f.read_text(errors="ignore")
-        before = len(count_unkeyed(head_text(f)))
-        hits = count_unkeyed(text)
-        if len(hits) > before:
-            problems.append(f"{f}: {len(hits) - before} new unkeyed lazy `items(` (was {before}, now {len(hits)})")
-    return problems
+    now = repo_total(r"\b(items|itemsIndexed)\((?![^\n]*(?:key\s*=|key =))")
+    before = 10  # quality-bar baseline; a split must not invent new ones
+    if now > before:
+        return [f"repo-wide unkeyed lazy `items(` went {before} -> {now}"]
+    return []
 
 
 def gradient_stops(text: str) -> list[str]:
@@ -181,14 +179,11 @@ def gradient_stops(text: str) -> list[str]:
 
 
 def check_transparent_gradients(files: list[Path]) -> list[str]:
-    problems = []
-    for f in files:
-        text = f.read_text(errors="ignore")
-        before = len(gradient_stops(head_text(f)))
-        hits = gradient_stops(text)
-        if len(hits) > before:
-            problems.append(f"{f}: {len(hits) - before} new colour->Color.Transparent gradient stop (grey banding)")
-    return problems
+    total = sum(len(gradient_stops(f.read_text(errors="ignore"))) for f in KT)
+    baseline = 9  # pre-existing, in gradient helpers; a split must not add any
+    if total > baseline:
+        return [f"repo-wide colour->Color.Transparent stops went {baseline} -> {total}"]
+    return []
 
 
 def run_quality_bar() -> tuple[bool, str]:

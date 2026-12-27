@@ -12,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,7 +31,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CalendarToday
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -43,14 +41,12 @@ import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -61,13 +57,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -76,7 +70,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -112,39 +105,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-private enum class NeonScheduleChoice(val label: String, val type: ScheduleType) {
-    HOURLY("Hourly", ScheduleType.HOURLY),
-    TODAY("Today", ScheduleType.ONCE),
-    DAILY("Daily", ScheduleType.DAILY),
-    WEEKLY("Weekly", ScheduleType.WEEKLY_FREQUENCY),
-    MONTHLY("Monthly", ScheduleType.MONTHLY_FREQUENCY),
-    YEARLY("Yearly", ScheduleType.YEARLY)
-}
-
-private enum class NeonGoalType(val label: String) {
-    DURATION("Duration"),
-    COUNT("Count"),
-    NONE("None")
-}
-
-private val NeonIconChoices = listOf(
-    "laptop", "reading", "fitness", "mindfulness", "water", "sleep", "coding", "journal"
-)
-
-private val NeonCategories = listOf(
-    "Productivity", "Fitness", "Learning", "Mindfulness", "Hydration", "Sleep", "Work", "Discipline"
-)
-
-private val NeonSwatches = listOf(
-    "cyan" to Color(0xFF00F5D4),
-    "magenta" to Color(0xFFFF00B8),
-    "lime" to Color(0xFFB5FF00),
-    "violet" to Color(0xFF8B35FF),
-    "sapphire" to Color(0xFF00E5FF)
-)
-
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
-@Composable
 fun NeonCreateHabitScreen(
     initial: HabitEntity? = null,
     currentStreak: Int = 0,
@@ -1359,42 +1319,3 @@ fun NeonCreateHabitScreen(
 }
 
 @Composable
-private fun NeonRowLeadIcon(icon: ImageVector) {
-    val palette = LocalNeonColors.current
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(palette.violet.copy(alpha = 0.16f))
-            .border(1.dp, palette.violet.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = palette.violet, modifier = Modifier.size(17.dp))
-    }
-}
-
-@Composable
-private fun NeonSettingRowCard(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    trailing: @Composable () -> Unit
-) {
-    val palette = LocalNeonColors.current
-    NeonGlassCard(cornerRadius = 16.dp) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            NeonRowLeadIcon(icon)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            trailing()
-        }
-    }
-}

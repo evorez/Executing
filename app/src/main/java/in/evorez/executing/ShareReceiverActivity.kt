@@ -1,5 +1,6 @@
 package `in`.evorez.executing
 
+import `in`.evorez.executing.ui.updateSmartPasteDraft
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
@@ -68,7 +69,6 @@ import `in`.evorez.executing.platform.inbox.InboxTileService
 import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.platform.security.DeviceCredentialStatus
-import `in`.evorez.executing.ui.ExecutingViewModel
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.executingWordmark

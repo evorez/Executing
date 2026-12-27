@@ -12,11 +12,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +42,6 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Palette
@@ -56,7 +53,6 @@ import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -67,13 +63,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,7 +76,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -119,39 +112,6 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-private enum class LuminaScheduleChoice(val label: String, val type: ScheduleType) {
-    HOURLY("Hourly", ScheduleType.HOURLY),
-    TODAY("Today", ScheduleType.ONCE),
-    DAILY("Daily", ScheduleType.DAILY),
-    WEEKLY("Weekly", ScheduleType.SELECTED_WEEKDAYS),
-    MONTHLY("Monthly", ScheduleType.MONTHLY_FREQUENCY),
-    YEARLY("Yearly", ScheduleType.YEARLY)
-}
-
-private enum class LuminaGoalType(val label: String) {
-    COUNT("Count"),
-    DURATION("Duration"),
-    NONE("None")
-}
-
-private val LuminaIconChoices = listOf(
-    "laptop", "water", "fitness", "reading", "sleep", "mindfulness", "coding", "journal"
-)
-
-private val LuminaCategories = listOf(
-    "Work & Productivity", "Health", "Fitness", "Learning", "Wellness", "Hydration", "Sleep", "Discipline"
-)
-
-private val LuminaSwatches = listOf(
-    "violet" to Color(0xFF7C3AED),
-    "sky" to Color(0xFF3B82F6),
-    "rose" to Color(0xFFEC4899),
-    "emerald" to Color(0xFF34D399),
-    "amber" to Color(0xFFFB923C)
-)
-
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
-@Composable
 fun LuminaCreateHabitScreen(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
@@ -1696,65 +1656,3 @@ fun LuminaCreateHabitScreen(
 }
 
 @Composable
-private fun LuminaFormRowCard(
-    icon: ImageVector,
-    iconTint: Color,
-    title: String,
-    subtitle: String,
-    onClick: (() -> Unit)? = null,
-    trailing: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
-) {
-    val palette = LocalLuminaColors.current
-    LuminaGlassCard(cornerRadius = 18.dp, onClick = onClick) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 13.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.weight(0.95f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp),
-                        color = palette.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            trailing()
-        }
-    }
-}
-
-@Composable
-private fun LuminaStepCircle(icon: ImageVector, onClick: () -> Unit) {
-    val palette = LocalLuminaColors.current
-    val haptics = LocalExecutingHaptics.current
-    Box(
-        modifier = Modifier
-            .size(26.dp)
-            .clip(CircleShape)
-            .background(palette.cardBg)
-            .border(1.dp, palette.cardBorder, CircleShape)
-            .clickable {
-                haptics.buttonPress()
-                onClick()
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(icon, contentDescription = null, tint = palette.inkPrimary, modifier = Modifier.size(15.dp))
-    }
-}

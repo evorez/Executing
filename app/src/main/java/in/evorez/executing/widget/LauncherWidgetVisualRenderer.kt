@@ -24,30 +24,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-data class LauncherWidgetPalette(
-    val edition: AppEdition,
-    val isDark: Boolean,
-    val liteMode: Boolean,
-    val bgColor: Color,
-    val surfaceColor: Color,
-    val chipBgColor: Color,
-    val borderColor: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val accent: Color,
-    val onAccent: Color,
-    val accentSoft: Color,
-    val success: Color,
-    val warning: Color,
-    val danger: Color,
-    val trackBg: Color,
-    val cornerRadiusDp: Int,
-    val innerRadiusDp: Int,
-    val showBorder: Boolean,
-    val backgroundOpacity: Float,
-    val isFullyTransparent: Boolean
-)
-
 object LauncherWidgetVisualRenderer {
 
     private const val BITMAP_CACHE_MAX_BYTES = 4 * 1024 * 1024 // 4 MB strict memory budget

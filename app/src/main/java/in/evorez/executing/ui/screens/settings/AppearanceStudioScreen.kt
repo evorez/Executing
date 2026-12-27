@@ -33,7 +33,6 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -44,13 +43,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,11 +55,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
@@ -75,14 +70,10 @@ import `in`.evorez.executing.ui.theme.MotionConstraintReason
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
-import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
-import `in`.evorez.executing.domain.engine.CapabilityPreviewKind
-import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
 import `in`.evorez.executing.ui.components.premium.EditionCompactThumbnail
 import `in`.evorez.executing.ui.components.premium.FullScreenEditionPreview
-import `in`.evorez.executing.ui.components.premium.PremiumFeatureCard
 import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy
 import `in`.evorez.executing.ui.navigation.LiquidGlassLiveState
@@ -102,17 +93,6 @@ import `in`.evorez.executing.ui.theme.withResetEditionCustomization
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private data class EditionOptionMeta(
-    val edition: AppEdition,
-    val title: String,
-    val gradientColors: List<Color>,
-    val borderColor: Color,
-    val badgeBg: Color,
-    val badgeText: Color,
-    val lightInk: Boolean
-)
-
-@Composable
 fun AppearanceStudioScreen(
     settings: AppSettings,
     onBack: () -> Unit,
@@ -1484,58 +1464,3 @@ fun AppearanceStudioScreen(
 }
 
 @Composable
-private fun ThemeModeSegment(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    accent: Color,
-    onAccent: Color,
-    surface: Color,
-    borderSubtle: Color,
-    textColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = modifier
-            .clip(RoundedCornerShape(ExecutingRadii.sm))
-            .background(if (selected) accent else surface)
-            .border(
-                width = if (selected) 1.5.dp else 0.75.dp,
-                color = if (selected) accent else borderSubtle,
-                shape = RoundedCornerShape(ExecutingRadii.sm)
-            )
-            .clickable(onClick = onClick)
-            .padding(vertical = 11.dp, horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (selected) onAccent else textColor,
-            modifier = Modifier.size(17.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = if (selected) onAccent else textColor
-        )
-    }
-}
-
-@Composable
-private fun UnifiedPreviewPill(label: String, bg: Color, fg: Color) {
-    Surface(
-        shape = RoundedCornerShape(ExecutingRadii.pill),
-        color = bg
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-        )
-    }
-}

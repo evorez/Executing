@@ -8,16 +8,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,9 +21,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,27 +44,19 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -81,7 +66,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -90,130 +74,7 @@ import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.theme.ExecutingTheme
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
-import kotlin.math.abs
 
-private data class ClockThemePalette(
-    val isDark: Boolean,
-    val bgTop: Color,
-    val bgBottom: Color,
-    val glowPrimary: Color,
-    val glowSecondary: Color,
-    val cardBg: Color,
-    val cardSoft: Color,
-    val cardBorder: Color,
-    val accent: Color,
-    val accentBright: Color,
-    val onAccent: Color,
-    val inkPrimary: Color,
-    val inkSecondary: Color,
-    val inkMuted: Color,
-    val iconTileBg: Color,
-    val wheelBgTop: Color,
-    val wheelBgBottom: Color
-)
-
-@Composable
-private fun rememberClockThemePalette(): ClockThemePalette {
-    val colors = ExecutingTheme.colors
-    val edition = ExecutingTheme.settings.appEdition
-    val isDark = colors.isDark
-    return remember(edition, isDark, colors.accent, colors.onAccent, colors.background, colors.surface) {
-        val dynamicAccent = colors.accent
-        val dynamicOnAccent = colors.onAccent
-        val dynamicAccentBright = lerp(dynamicAccent, Color.White, if (isDark) 0.25f else 0.14f)
-        when (edition) {
-            AppEdition.NEON -> ClockThemePalette(
-                isDark = isDark,
-                bgTop = if (isDark) Color(0xFF050816) else colors.background,
-                bgBottom = if (isDark) Color(0xFF03040C) else colors.surface,
-                glowPrimary = dynamicAccent,
-                glowSecondary = Color(0xFFE879F9),
-                cardBg = if (isDark) Color(0xFF0E1428) else colors.surfaceElevated,
-                cardSoft = if (isDark) Color(0xFF17203C) else colors.surfaceMuted,
-                cardBorder = if (isDark) Color(0xFF273763) else colors.border,
-                accent = dynamicAccent,
-                accentBright = dynamicAccentBright,
-                onAccent = dynamicOnAccent,
-                inkPrimary = colors.textPrimary,
-                inkSecondary = colors.textSecondary,
-                inkMuted = colors.textTertiary,
-                iconTileBg = if (isDark) Color(0xFF162447) else colors.accentSoft,
-                wheelBgTop = if (isDark) Color(0xFF101933) else colors.surfaceElevated,
-                wheelBgBottom = if (isDark) Color(0xFF090E1E) else colors.surface
-            )
-
-            AppEdition.MOCHI -> ClockThemePalette(
-                isDark = false,
-                bgTop = Color(0xFFF6F2FF),
-                bgBottom = Color(0xFFECE4FB),
-                glowPrimary = dynamicAccent,
-                glowSecondary = Color(0xFFEC4899),
-                cardBg = Color(0xFFFFFFFF),
-                cardSoft = Color(0xFFF3EEFD),
-                cardBorder = Color(0xFFE2D8F7),
-                accent = dynamicAccent,
-                accentBright = dynamicAccentBright,
-                onAccent = dynamicOnAccent,
-                inkPrimary = Color(0xFF241B3A),
-                inkSecondary = Color(0xFF645982),
-                inkMuted = Color(0xFF978DB3),
-                iconTileBg = dynamicAccent.copy(alpha = 0.14f),
-                wheelBgTop = Color(0xFFFFFFFF),
-                wheelBgBottom = Color(0xFFF4EFFD)
-            )
-
-            AppEdition.LUMINA, AppEdition.AURA -> ClockThemePalette(
-                isDark = isDark,
-                bgTop = if (isDark) Color(0xFF0C0E1A) else Color(0xFFF8F7FD),
-                bgBottom = if (isDark) Color(0xFF070811) else Color(0xFFF0EDF9),
-                glowPrimary = dynamicAccent,
-                glowSecondary = Color(0xFFA78BFA),
-                cardBg = if (isDark) Color(0xFF15182B) else Color(0xFFFFFFFF),
-                cardSoft = if (isDark) Color(0xFF1D223A) else Color(0xFFF2EFFA),
-                cardBorder = if (isDark) Color(0xFF2E3559) else Color(0xFFE6E1F6),
-                accent = dynamicAccent,
-                accentBright = dynamicAccentBright,
-                onAccent = dynamicOnAccent,
-                inkPrimary = colors.textPrimary,
-                inkSecondary = colors.textSecondary,
-                inkMuted = colors.textTertiary,
-                iconTileBg = if (isDark) dynamicAccent.copy(alpha = 0.20f) else dynamicAccent.copy(alpha = 0.12f),
-                wheelBgTop = if (isDark) Color(0xFF191D33) else Color(0xFFFFFFFF),
-                wheelBgBottom = if (isDark) Color(0xFF101324) else Color(0xFFF4F1FC)
-            )
-
-            else -> {
-                val baseAccent = colors.accent
-                val bright = lerp(baseAccent, Color.White, if (isDark) 0.25f else 0.12f)
-                ClockThemePalette(
-                    isDark = isDark,
-                    bgTop = if (isDark) lerp(Color(0xFF0A0812), baseAccent, 0.08f) else colors.background,
-                    bgBottom = if (isDark) Color(0xFF05040A) else colors.surface,
-                    glowPrimary = baseAccent,
-                    glowSecondary = bright,
-                    cardBg = if (isDark) Color(0xFF14111E) else colors.surfaceElevated,
-                    cardSoft = if (isDark) Color(0xFF1D182B) else colors.surfaceMuted,
-                    cardBorder = if (isDark) lerp(Color(0xFF2A233E), baseAccent, 0.28f) else colors.border,
-                    accent = bright,
-                    accentBright = lerp(bright, Color.White, 0.22f),
-                    onAccent = if (isDark) Color(0xFF110A22) else colors.onAccent,
-                    inkPrimary = colors.textPrimary,
-                    inkSecondary = colors.textSecondary,
-                    inkMuted = colors.textTertiary,
-                    iconTileBg = if (isDark) lerp(Color(0xFF1F1933), baseAccent, 0.22f) else colors.accentSoft,
-                    wheelBgTop = if (isDark) Color(0xFF181427) else colors.surfaceElevated,
-                    wheelBgBottom = if (isDark) Color(0xFF0D0A16) else colors.surface
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
 fun ExecutingTimePickerDialog(
     initialMinutes: Int,
     onDismiss: () -> Unit,
@@ -977,281 +838,3 @@ fun ExecutingTimePickerDialog(
 }
 
 @Composable
-private fun GlossyThreeColumnTimeWheel(
-    palette: ClockThemePalette,
-    is24Hour: Boolean,
-    selectedHour: Int,
-    selectedMinute: Int,
-    selectedIsPm: Boolean,
-    onHourChange: (Int) -> Unit,
-    onMinuteChange: (Int) -> Unit,
-    onAmPmChange: (Boolean) -> Unit
-) {
-    val itemHeight = 68.dp
-    val wheelHeight = itemHeight * 3
-
-    val hoursList = remember(is24Hour) {
-        if (is24Hour) (0..23).toList() else (1..12).toList()
-    }
-    val minutesList = remember { (0..59).toList() }
-    val amPmList = remember { listOf("AM", "PM") }
-
-    val loopCount = 600
-    val hourBaseOffset = remember(hoursList) { (loopCount / 2) * hoursList.size }
-    val minuteBaseOffset = remember(minutesList) { (loopCount / 2) * minutesList.size }
-
-    val initHourPos = remember(selectedHour, hoursList) {
-        val idx = hoursList.indexOf(selectedHour).coerceAtLeast(0)
-        hourBaseOffset + idx
-    }
-    val initMinutePos = remember(selectedMinute, minutesList) {
-        val idx = minutesList.indexOf(selectedMinute).coerceAtLeast(0)
-        minuteBaseOffset + idx
-    }
-    val initAmPmPos = remember(selectedIsPm) { if (selectedIsPm) 1 else 0 }
-
-    val hourState = rememberLazyListState(initialFirstVisibleItemIndex = initHourPos)
-    val minuteState = rememberLazyListState(initialFirstVisibleItemIndex = initMinutePos)
-    val amPmState = rememberLazyListState(initialFirstVisibleItemIndex = initAmPmPos)
-
-    LaunchedEffect(hourState, hoursList) {
-        snapshotFlow { centeredIndexOf(hourState) }
-            .drop(1)
-            .distinctUntilChanged()
-            .collect { centerIdx ->
-                val valIdx = ((centerIdx % hoursList.size) + hoursList.size) % hoursList.size
-                onHourChange(hoursList[valIdx])
-            }
-    }
-
-    LaunchedEffect(minuteState, minutesList) {
-        snapshotFlow { centeredIndexOf(minuteState) }
-            .drop(1)
-            .distinctUntilChanged()
-            .collect { centerIdx ->
-                val valIdx = ((centerIdx % minutesList.size) + minutesList.size) % minutesList.size
-                onMinuteChange(minutesList[valIdx])
-            }
-    }
-
-    LaunchedEffect(amPmState) {
-        snapshotFlow { centeredIndexOf(amPmState) }
-            .drop(1)
-            .distinctUntilChanged()
-            .collect { centerIdx ->
-                onAmPmChange(centerIdx.coerceIn(0, 1) == 1)
-            }
-    }
-
-    val scope = rememberCoroutineScope()
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(wheelHeight + 24.dp)
-            .clip(RoundedCornerShape(26.dp))
-            .background(Brush.verticalGradient(listOf(palette.wheelBgTop, palette.wheelBgBottom)))
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.75f),
-                        palette.cardBorder,
-                        palette.accent.copy(alpha = 0.20f)
-                    )
-                ),
-                shape = RoundedCornerShape(26.dp)
-            )
-            .padding(vertical = 12.dp, horizontal = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        // Vertical column separators behind the glowing pill
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            Spacer(modifier = Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .fillMaxHeight()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                palette.cardBorder.copy(alpha = 0.7f),
-                                palette.cardBorder.copy(alpha = 0.7f),
-                                palette.cardBorder.copy(alpha = 0f)
-                            )
-                        )
-                    )
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            if (!is24Hour) {
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .fillMaxHeight()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.Transparent,
-                                    palette.cardBorder.copy(alpha = 0.7f),
-                                    palette.cardBorder.copy(alpha = 0.7f),
-                                    palette.cardBorder.copy(alpha = 0f)
-                                )
-                            )
-                        )
-                )
-                Spacer(modifier = Modifier.weight(1f))
-            }
-        }
-
-        // Center Glowing Selection Pill
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(itemHeight - 4.dp)
-                .padding(horizontal = 4.dp)
-                .drawBehind {
-                    val cr = 18.dp.toPx()
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                palette.accent.copy(alpha = if (palette.isDark) 0.28f else 0.20f),
-                                palette.accent.copy(alpha = if (palette.isDark) 0.14f else 0.10f)
-                            )
-                        ),
-                        cornerRadius = CornerRadius(cr, cr)
-                    )
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                palette.accentBright.copy(alpha = 0.85f),
-                                palette.accent.copy(alpha = 0.45f),
-                                palette.accentBright.copy(alpha = 0.75f)
-                            )
-                        ),
-                        cornerRadius = CornerRadius(cr, cr),
-                        style = Stroke(width = 1.6.dp.toPx())
-                    )
-                }
-        )
-
-        // 3 Wheel Columns
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Hours wheel
-            WheelColumn(
-                modifier = Modifier.weight(1f),
-                listState = hourState,
-                itemCount = hoursList.size * loopCount,
-                itemHeight = itemHeight,
-                palette = palette,
-                labelFor = { idx ->
-                    val v = hoursList[((idx % hoursList.size) + hoursList.size) % hoursList.size]
-                    v.toString().padStart(2, '0')
-                },
-                onTapIndex = { idx ->
-                    scope.launch { hourState.animateScrollToItem(idx) }
-                }
-            )
-
-            // Minutes wheel
-            WheelColumn(
-                modifier = Modifier.weight(1f),
-                listState = minuteState,
-                itemCount = minutesList.size * loopCount,
-                itemHeight = itemHeight,
-                palette = palette,
-                labelFor = { idx ->
-                    val v = minutesList[((idx % minutesList.size) + minutesList.size) % minutesList.size]
-                    v.toString().padStart(2, '0')
-                },
-                onTapIndex = { idx ->
-                    scope.launch { minuteState.animateScrollToItem(idx) }
-                }
-            )
-
-            // AM / PM wheel
-            if (!is24Hour) {
-                WheelColumn(
-                    modifier = Modifier.weight(1f),
-                    listState = amPmState,
-                    itemCount = amPmList.size,
-                    itemHeight = itemHeight,
-                    palette = palette,
-                    labelFor = { idx -> amPmList[idx] },
-                    onTapIndex = { idx ->
-                        scope.launch { amPmState.animateScrollToItem(idx) }
-                    }
-                )
-            }
-        }
-    }
-}
-
-private fun centeredIndexOf(state: LazyListState): Int {
-    val layoutInfo = state.layoutInfo
-    val visible = layoutInfo.visibleItemsInfo
-    if (visible.isEmpty()) return state.firstVisibleItemIndex
-    val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
-    return visible.minByOrNull { abs((it.offset + it.size / 2) - viewportCenter) }?.index
-        ?: state.firstVisibleItemIndex
-}
-
-@Composable
-private fun WheelColumn(
-    modifier: Modifier,
-    listState: LazyListState,
-    itemCount: Int,
-    itemHeight: Dp,
-    palette: ClockThemePalette,
-    labelFor: (Int) -> String,
-    onTapIndex: (Int) -> Unit
-) {
-    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
-    val centeredIdx by remember(listState) {
-        derivedStateOf { centeredIndexOf(listState) }
-    }
-
-    LazyColumn(
-        state = listState,
-        flingBehavior = flingBehavior,
-        contentPadding = PaddingValues(vertical = itemHeight),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.fillMaxHeight()
-    ) {
-        items(itemCount, key = { it }) { idx ->
-            val distance = abs(idx - centeredIdx)
-            val isSelected = distance == 0
-            val alpha = when (distance) {
-                0 -> 1f
-                1 -> 0.42f
-                else -> 0.16f
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(itemHeight)
-                    .clickable { onTapIndex(idx) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = labelFor(idx),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                        fontSize = if (isSelected) 28.sp else 21.sp,
-                        fontFeatureSettings = "tnum"
-                    ),
-                    color = if (isSelected) palette.inkPrimary else palette.inkSecondary,
-                    modifier = Modifier.alpha(alpha)
-                )
-            }
-        }
-    }
-}
