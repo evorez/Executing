@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -467,12 +469,11 @@ fun UniversalExpandableCalendar(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Today,
-                                contentDescription = "Jump to Today",
+                                contentDescription = stringResource(R.string.a11y_jump_to_today),
                                 tint = style.accent,
                                 modifier = Modifier.size(9.dp)
                             )
-                            Text(
-                                text = "Today",
+                            Text(stringResource(R.string.a11y_today),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 8.5.sp),
                                 color = style.accent
                             )

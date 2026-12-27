@@ -7,12 +7,15 @@ import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.GoalHorizon
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.InboxItemKind
+import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.ReminderMode
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.domain.model.TimetableInputSource
 
 class ExecutingTypeConverters {
     @TypeConverter fun fromHabitType(v: HabitType): String = v.name
@@ -55,4 +58,16 @@ class ExecutingTypeConverters {
     @TypeConverter fun fromRewardVerificationStatus(v: RewardVerificationStatus): String = v.name
     @TypeConverter fun toRewardVerificationStatus(v: String): RewardVerificationStatus =
         runCatching { RewardVerificationStatus.valueOf(v) }.getOrDefault(RewardVerificationStatus.UNVERIFIED)
+
+    @TypeConverter fun fromInboxSourceType(v: InboxSourceType): String = v.name
+    @TypeConverter fun toInboxSourceType(v: String): InboxSourceType =
+        runCatching { InboxSourceType.valueOf(v) }.getOrDefault(InboxSourceType.MANUAL)
+
+    @TypeConverter fun fromInboxItemKind(v: InboxItemKind): String = v.name
+    @TypeConverter fun toInboxItemKind(v: String): InboxItemKind =
+        runCatching { InboxItemKind.valueOf(v) }.getOrDefault(InboxItemKind.THOUGHT)
+
+    @TypeConverter fun fromTimetableInputSource(v: TimetableInputSource): String = v.name
+    @TypeConverter fun toTimetableInputSource(v: String): TimetableInputSource =
+        runCatching { TimetableInputSource.valueOf(v) }.getOrDefault(TimetableInputSource.MANUAL)
 }

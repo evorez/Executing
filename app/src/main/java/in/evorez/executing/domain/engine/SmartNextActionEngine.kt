@@ -53,6 +53,17 @@ object SmartNextActionEngine {
         val todayLogs = habitLogs.filter { it.dateIso == todayIso }.associateBy { it.habitId }
         val trackersById = trackers.associateBy { it.id }
 
+        val topResolution = TopPriorityEngine.resolveForDate(
+            targetDate = today,
+            allHabits = habits,
+            logsForTargetDate = todayLogs,
+            allTasks = tasks,
+            skippedTaskKeys = settings.skippedTaskKeys,
+            today = today
+        )
+        val topPriorityHabitIds = topResolution.topPriorityHabits.map { it.id }.toSet()
+        val topPriorityTaskIds = topResolution.topPriorityTasks.map { it.id }.toSet()
+
         val scheduledHabits = HabitScheduleEngine.habitsForDate(habits, todayLogs, today)
         val candidates = mutableListOf<SmartNextRecommendation>()
         val unbadgedKeys = mutableSetOf<String>()
@@ -105,7 +116,7 @@ object SmartNextActionEngine {
             var score = 100
             val reasons = mutableListOf<String>()
 
-            if (habit.isTopThree) {
+            if (habit.isTopThree || habit.id in topPriorityHabitIds) {
                 score += 180
                 reasons += "Top 3"
             }
@@ -176,12 +187,16 @@ object SmartNextActionEngine {
             )
         }
 
-        // 2. Standalone TaskEntity items (today or overdue)
-        tasks.filter { !it.isCompleted && it.dateIso <= todayIso }.forEach { task ->
+        // 2. Standalone TaskEntity items (today or overdue), excluding intentionally skipped tasks
+        tasks.filter {
+            !it.isCompleted &&
+                it.dateIso <= todayIso &&
+                "${it.id}|${it.dateIso}" !in settings.skippedTaskKeys
+        }.forEach { task ->
             val isOverdue = task.dateIso < todayIso
             var score = 110
             val reasons = mutableListOf<String>()
-            if (task.isTopThree) {
+            if (task.isTopThree || task.id in topPriorityTaskIds) {
                 score += 170
                 reasons += "Top 3"
             }

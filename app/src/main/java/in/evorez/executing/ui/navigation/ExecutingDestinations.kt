@@ -15,6 +15,7 @@ enum class PrimaryTab(
 }
 
 object Routes {
+    const val AUTH_GATE = "auth_gate"
     const val ONBOARDING = "onboarding"
     const val HABIT_DETAIL = "habit_detail/{habitId}"
     fun habitDetail(habitId: Long) = "habit_detail/$habitId"
@@ -26,6 +27,9 @@ object Routes {
 
     const val CALENDAR = "calendar"
     const val FOCUS = "focus"
+    const val INBOX = "inbox"
+    const val INBOX_REVIEW = "inbox_review"
+    const val TIMETABLE_IMPORT = "timetable_import"
     const val JOURNAL = "journal"
     const val DAILY_DEBRIEF = "daily_debrief"
     const val TRACKERS = "trackers"
@@ -33,6 +37,20 @@ object Routes {
     const val WEEKLY_REVIEW = "weekly_review"
     const val WIDGET_INSIGHTS = "widget_insights"
     const val WIDGET_TASKS = "widget_tasks"
+
+    const val LIBRARY = "library"
+    const val LIBRARY_BOOK_DETAIL = "library_book/{bookId}"
+    fun libraryBookDetail(bookId: String) = "library_book/$bookId"
+    const val LIBRARY_READER = "library_reader/{bookId}?section={sectionId}&para={para}&offset={offset}"
+    fun libraryReader(
+        bookId: String,
+        sectionId: String? = null,
+        para: Int = 0,
+        offset: Int = 0
+    ): String {
+        val sec = sectionId?.trim().orEmpty()
+        return "library_reader/$bookId?section=$sec&para=${para.coerceAtLeast(0)}&offset=${offset.coerceAtLeast(0)}"
+    }
 
     const val SETTINGS = "settings"
     const val RANKS_REWARDS = "ranks_rewards"
@@ -43,6 +61,7 @@ object Routes {
     const val FONT_STUDIO = "font_studio"
     const val NOTIFICATIONS_SETTINGS = "notifications_settings"
     const val BACKUP_RESTORE = "backup_restore"
+    const val ACCOUNT_CLOUD_BACKUP = "account_cloud_backup"
     const val PRIVACY_SECURITY = "privacy_security"
     const val ABOUT = "about"
     const val LICENSES = "licenses"
@@ -67,11 +86,17 @@ object DeepLinkValidator {
         "tasks",
         "focus",
         "add_task",
+        "quick_capture",
+        "inbox",
+        "inbox_review",
+        "smart_paste",
+        "timetable_import",
         "journal",
         "daily_debrief",
         "goals",
         "ranks_rewards",
-        "streak_details"
+        "streak_details",
+        "library"
     )
 
     fun sanitizeCalendarDateIso(rawDate: String?): String? {

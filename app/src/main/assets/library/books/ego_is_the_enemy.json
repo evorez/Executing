@@ -1,0 +1,391 @@
+{
+  "id": "ego_is_the_enemy",
+  "contentVersion": 2,
+  "title": "Ego Is the Enemy",
+  "subtitle": "Humility Across Aspiration, Success & Failure",
+  "author": "Ryan Holiday",
+  "category": "PHILOSOPHY_AND_RELATIONSHIPS",
+  "publicationYear": "2016",
+  "overview": "Ryan Holiday's study of unhealthy self-absorption—tracking how inflated ego blinds beginners during Aspiration, breeds arrogance during Success, and deepens bitterness during Failure, countered by the Canvas Strategy and lifelong student humility.",
+  "learningOutcomes": [
+    "Distinguish healthy confidence grounded in actual competence from fragile, validation-hungry Ego.",
+    "Adopt the three-stage awareness lens—Aspire, Success, Failure—to catch ego disguises early in each season.",
+    "Practice the Canvas Strategy ('clear paths for others to look good and succeed') instead of obsessing over early credit.",
+    "Choose 'To Be or To Do' (John Boyd's choice between chasing prestigious titles vs actually delivering meaningful craft).",
+    "Handle both victories and painful setbacks with sober curiosity ('Alive Time' vs 'Dead Time') rather than defensive self-pity."
+  ],
+  "coverSpec": {
+    "motifKey": "ECLIPSE_MIRROR_RING",
+    "primaryHex": 4280163876,
+    "secondaryHex": 4281611328,
+    "accentHex": 4293257195,
+    "inkHex": 4294507260,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Ryan Holiday's Ego Is the Enemy (Portfolio / Penguin, 2016); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in June 2016 by Portfolio / Penguin, Ryan Holiday's Ego Is the Enemy draws on classical Stoic philosophy and biographical case studies—from Ulysses S. Grant, Abraham Lincoln, and Angela Merkel to cautionary collapses like Howard Hughes and Napoleon—to dissect unhealthy ego.",
+        "Structured cleanly across the three inevitable chapters of any ambitious life—Aspire, Success, and Failure—the book argues that our fiercest adversary is rarely outside critics; it is our own fragile hunger for superiority, applause, and easy validation."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Ryan Holiday is an American writer and marketing strategist who left corporate media roles early to write widely read explorations of Stoicism and creative craft, including The Obstacle Is the Way and Stillness Is the Key.",
+        "His writing translates Roman Stoic self-examination into concrete habits for artists, founders, athletes, and everyday builders."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why 'To Be or To Do' (Colonel John Boyd's test) separates vain title-chasers from genuine builders.",
+        "During Aspiration: why premature talking steals fuel from quiet work—and how the Canvas Strategy accelerates learning.",
+        "During Success: why staying an eternal student prevents complacency, micromanagement, and paranoia.",
+        "During Failure: how 'Alive Time' converts bitter setbacks into dignified rebuilding without denial.",
+        "How to distinguish healthy self-advocacy and dignity from ego-driven entitlement."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Holiday defines Ego carefully right at the outset: not clinical Freudian theory nor healthy self-esteem earned through honest skill, but an unhealthy belief in your own central importance—arrogance, self-absorption, and brittle vanity that whispers you are uniquely entitled without putting in patient craft. Whether you are beginning a first project, riding sudden success, or picking up pieces after public collapse, ego quietly sabotages judgment in three distinct costumes: Aspire, Success, and Failure.",
+        "Part I, Aspire, addresses the treacherous period when ambition runs ahead of proven skill. Early dreamers fall easily into 'Talk, Talk, Talk': announcing grand intentions endlessly for cheap social applause, which tricks the brain into feeling accomplished before writing a single line or testing a single prototype. Fighter strategist John Boyd captured the antidote starkly in his 'To Be or To Do' choice: decide honestly whether you want *to be somebody* (impressing rooms with shiny titles) or *to do something* meaningful (even if someone else gets the spotlight early).",
+        "To conquer early impatience, Holiday teaches two humble disciplines: Become a Student and practice the Canvas Strategy. Following Frank Shamrock's 'Plus, Minus, Equal' martial-arts rule, always keep a mentor ahead of you to humble your blind spots, peers equal to sharpen craft, and novices behind you to teach simply. Meanwhile, the Canvas Strategy urges newcomers to clear away friction quietly so mentors, teammates, and projects shine—writing crisp briefs, spotting subtle bugs, fixing unglamorous logistics—building deep genuine mastery and trust without clamoring noisily for premature credit.",
+        "Equally crucial during Aspiration is reigning in Passion with Purpose, avoiding delusional self-promotion, and swallowing early pride to learn from boring grunt work. Nobody starts near the summit; unglamorous preparation separates steady craftspeople from loud sparks.",
+        "Part II, Success, explores the dangerous trap waiting once early competence finally earns money, praise, or leadership. Ironically, success often poisons the exact curiosity that created it. Achievers suddenly decide they have 'arrived,' stop listening to sharp critics, trade humble teamwork for control-freak micromanagement, and confuse lucky market timing with personal genius—just as Howard Hughes drifted into paranoid isolation or empires overextended recklessly."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "To stay grounded inside Part II, Holiday champions Always Stay a Student (recognizing how little you still know compared to any vast field), Do Not Tell Yourself Stories (resisting mythical origin legends that cast you as infallible), Measure What Really Matters (choosing enduring personal integrity and craft excellence over chasing applause metrics or hoarding flashy toys), and Practice Sobriety—staying calm, modest, and generous even when crowds cheer.",
+        "Equally vital is distinguishing entitlement from stewardship: Bill Walsh taking over a collapsing 2–14 San Francisco 49ers franchise focused obsessively on his 'Standard of Performance'—how assistants answered phones, how practices ran on time, how details stayed spotless—before trophies ever arrived. When you focus on doing your duty cleanly rather than obsessing over personal ego-credit, winning follows naturally as a byproduct.",
+        "Part III, Failure, meets readers in life's coldest valley—when layoffs, bankruptcy, rejected manuscripts, or public blunders strip away protective status. Here ego pivots from boastful pride into stubborn denial or bitter victimhood: refusing to admit mistakes, blaming unfair conspiracies, or burning years nursing grudges. Using Ulysses S. Grant's humbling pre-war years of financial ruin and Malcolm X transforming prison years into ferocious dictionary-page self-education, Holiday highlights Robert Greene's distinction between 'Dead Time' (waiting sullenly for luck to rescue you) and 'Alive Time' (using every forced pause to read, train, repair, and rebuild quietly).",
+        "When everything breaks, remember: failure is rarely permanent unless you turn bitter and quit learning; sometimes *enough is enough* cleanly lets an untenable ego-war go rather than fighting scorched-earth battles merely to save pride; and maintaining your own inner scorecard—asking whether you stayed honest, diligent, and kind—protects self-respect regardless of noisy external verdicts.",
+        "Holiday also illustrates why envy and constant status-watching quietly poison steady builders during both Aspire and Success. Looking sideways at a rival's flashy announcement tempts you to abandon disciplined craft in favor of louder publicity stunts, whereas anchoring strictly in your own daily standard of execution preserves patience across slow invisible years.",
+        "When setbacks inevitably strike, Holiday distinguishes between ordinary failure—a hypothesis disproved—and ego-fueled catastrophe, where wounded pride refuses course correction. Studying figures like Katharine Graham and Abraham Lincoln reveals how absorbing criticism calmly without retaliatory theatre converts humiliating seasons into deep strategic seasoning."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Equally sharp is his contrast between self-control and reckless grandiosity in leadership: figures like George Marshall and Angela Merkel gained deep durable influence precisely because they cared far more about solving shared problems cleanly than decorating press headlines with their own egos.",
+        "Finally, Holiday reminds readers that ego never retires permanently after one humble week; every new promotion, compliment, or painful rejection knocks on the door anew, calling for steady daily return to simple craft and honest listening.",
+        "In team culture as well as personal art, letting honest results and steady service speak quietly builds credibility that loud ego-branding can never fake.",
+        "When you anchor identity in honest learning rather than brittle prestige, praise never intoxicates you and unexpected failure never crushes your resolve.",
+        "Across Aspire, Success, and Failure, Holiday leaves a quiet steady compass: suppress noisy vanity so calm purpose shines clearly, treat every room as a classroom, serve the work rather than the spotlight, and sweep your ego off the table daily before starting.",
+        "Holiday also highlights the quiet discipline of speaking less about unstarted plans. Announcing grand ambitions prematurely triggers cheap social applause, tricking the brain into tasting reward before real effort begins and inviting brittle defensiveness when early drafts look clumsy. Channeling that nervous energy into anonymous daily practice—building craft in silence, welcoming honest feedback on rough work, and letting finished outcomes speak—protects focus from performative vanity."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In the second act of Ego Is the Enemy—Success—Ryan Holiday exposes how winning often breeds subtler hazards than obscurity. Once praise, titles, or revenue arrive, curiosity easily hardens into entitlement: leaders stop doing the unglamorous foundational work that earned success, surround themselves with agreeable flatterers, and mistake public image for substantive competence. Drawing on Ulysses S. Grant, Howard Hughes, and Bill Walsh, Holiday shows why relentless humility matters most at the peak.",
+        "Holiday emphasizes managing ego through sober systems rather than grand speeches. Bill Walsh rebuilt a struggling franchise not by promising championship trophies on day one, but by installing exact standards of conduct—how phones were answered, how practice drills ran, how mistakes were reviewed—trusting the score to take care of itself. Letting go of premature credit and mentoring rising talent shifts focus from spotlight hogging to durable excellence.",
+        "Equally dangerous during success is losing sight of reality due to isolation and narrative inflation. When every setback gets blamed on critics and every lucky break gets celebrated as genius, blind spots multiply rapidly. Maintaining direct contact with frontline feedback, inviting blunt critique from trusted peers, and keeping personal ego detached from public applause prevents catastrophic overreach."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The final section—Failure—addresses inevitable setbacks, betrayals, market downturns, and public defeats. Here Holiday distinguishes sharply between Dead Time and Alive Time, inspired by Malcolm X's disciplined self-education during imprisonment. Dead Time passively complains, nurses resentment, and waits for external rescue; Alive Time uses enforced stillness to study deeply, repair character flaws, and lay groundwork quietly without fanfare.",
+        "Holiday reminds readers that ego tries to turn every setback into permanent victimhood or dramatic revenge. Accepting humiliation calmly, extracting objective lessons without self-pity, and beginning again at square one without bitterness demonstrates rare moral gravity. History favors builders who respond to collapse by sweeping the floor and returning to honest craft.",
+        "Across Aspire, Succeed, and Fail, Ego Is the Enemy presents an enduring manual for staying grounded across every season of ambition. Less self-importance frees tremendous mental bandwidth for listening, learning, adapting, and enduring—proving that quiet competence travels far farther than noisy vanity."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Aspire / Success / Failure Cycle: Ego mutates across seasons—impatient bragging early, blind arrogance in victory, and bitter denial in collapse.",
+        "To Be or To Do (John Boyd): Choose tangibly doing meaningful work over chasing flashy status labels or empty applause.",
+        "The Canvas Strategy: Accelerate growth early by helping peers, mentors, and teams succeed cleanly rather than fighting for ego-credit.",
+        "Plus, Minus, Equal Learning Rule: Stay anchored simultaneously with a mentor above, peers beside, and beginners to teach below.",
+        "Don't Tell Yourself Stories in Success: Resist turning lucky wins into pompous myths of personal infallibility—remain a humble student.",
+        "Alive Time vs. Dead Time in Failure: Convert painful delays or setbacks into disciplined quiet learning instead of sulking.",
+        "Standard of Performance Over Scoreboard Obsession: Perfect everyday execution details cleanly and let recognition follow on its own."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Premature Announcements Steal Execution Fuel: Trading quiet sweat for applause over unproven plans satisfies the brain falsely before real work happens.",
+        "Success Tests Humility Harder Than Failure: Praise removes honest pushback precisely when blind spots grow most expensive.",
+        "Teaching Beginners Exposes Weak Spots Humbly: Explaining basics clearly forces mastery while keeping pride grounded.",
+        "Dignity Does Not Require Arrogance: Setting fair boundaries against exploitation differs completely from inflating ego."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Keep Big Goals Quiet Early: Share new creative or study ambitions strictly with one trusted accountability partner until early drafts exist.",
+        "Weekly Canvas Rep: Once this week, fix a messy bottleneck or prepare clear notes making a teammate's or mentor's job noticeably easier without seeking applause.",
+        "Plus-Minus-Equal Check: Identify your current teacher/mentor, peer sparring partner, and someone newer you can encourage cleanly.",
+        "Standard-of-Performance Ritual: Choose one unglamorous routine (clean code comments, tidy kitchen, prompt meeting prep) and uphold it impeccably regardless of credit.",
+        "Sideways-Envy Cut: Unfollow or mute three social accounts that provoke hollow status comparison rather than teaching honest craft.",
+        "Alive-Time Delay Pivot: Next time you hit an unwanted wait, delay, or rejection, use the freed window for deliberate reading or skill drill rather than stewing."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Confusing 'Canvas Strategy' With Accepting Chronic Exploitation: Helping generously builds craft early, yet chronic uncompensated drudgery under abusive bosses requires firm boundaries.",
+        "Using 'Kill Your Ego' to Suppress Healthy Confidence & Self-Advocacy: Underrepresented builders especially must still ask fairly for earned pay, credit, and promotions.",
+        "Obsessing Over Checking 'Whether You Have Ego' Anxiously: Humility looks outward toward the work and people served—not inward at endless self-policing.",
+        "Mistaking Quiet Shyness for Humility: You can sit quietly in corners while secretly nursing fierce superiority and resentment."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Ego Is the Enemy delivers bracing reminders against arrogance, premature boasting, and bitter victimhood—yet thoughtful readers note a crucial power asymmetry around Holiday's 'Canvas Strategy' and self-effacing humility. Early-career workers, women, and underrepresented professionals often discover that staying completely invisible while letting louder peers claim credit can stall fair compensation and advancement unless paired with clear documentation and calm self-advocacy.",
+        "Similarly, healthy self-respect and assertive boundaries are *not* ego: refusing unfair workloads, naming your honest contributions in reviews, and declining mistreatment protect dignity without crossing into vanity. Read alongside fair self-advocacy—keeping focus squarely on craft quality while still standing firmly for equity—Holiday's Stoic humility serves brilliantly."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — To-Be vs. To-Do Check: Write one current ambition and ask honestly whether you are optimizing to *look impressive* or to *actually master and deliver*.",
+        "Exercise 2 — Silent Canvas Gift: Complete one helpful unasked improvement for your team, family, or community quietly this week without announcing it.",
+        "Exercise 3 — Alive-Time Setback Pivot: Take one recent frustration or stall and list two concrete learning reps you can run inside that gap."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Zip the Boast: Keep a new idea private today and ship one quiet tangible step instead.",
+        "Day 2 — Canvas Rep: Clear a small snag cleanly so a teammate or loved one shines easily.",
+        "Day 3 — Student Humility: Ask a sharper peer or mentor for candid blunt critique on your work.",
+        "Day 4 — Teach Simply: Explain one skill patiently to a beginner without condescension.",
+        "Day 5 — Audit Praise Trap: Notice one area where past success made you sloppy and tighten standards.",
+        "Day 6 — Alive-Time Wait: Turn an annoying delay or setback into 20 minutes of quiet study.",
+        "Day 7 — Honest Self-Advocacy Balance: Confirm humility stays grounded alongside fair boundaries and dignity."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Execute one Quiet Canvas Help Task, log a To-Be-vs-To-Do Clarity Journal note, and run a Standard-of-Performance Focus Block."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Where are you chasing applause for *talking about* goals faster than putting in quiet unglamorous craft?",
+        "In which area has past competence tempted you to stop listening cleanly like an eager beginner?",
+        "How can you pair humble craft focus with calm, fair advocacy for your genuine boundaries and credit?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Spot ego's shifting masks across Aspiration (boasting), Success (arrogance), and Failure (bitterness).",
+        "Choose 'To Do' over 'To Be'—stay a lifelong student, serve the work quietly, and convert setbacks into Alive Time.",
+        "Balance Stoic humility cleanly with healthy self-respect and transparent boundaries against exploitation."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Ego Is the Enemy — Ryan Holiday (Portfolio / Penguin, 2016)",
+        "Discipline Is Destiny — Ryan Holiday (Portfolio, 2022)",
+        "Meditations — Marcus Aurelius (trans. George Long, 1862)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "eie_ex1",
+      "title": "To Be vs. To Do Audit",
+      "instructions": "Inspect your top goal to ensure actions build genuine craft rather than shallow status theater.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "eie_ex2",
+      "title": "Silent Canvas Contribution",
+      "instructions": "Solve one messy friction point smoothly for a peer or family project without seeking credit.",
+      "durationMinutes": 20
+    },
+    {
+      "id": "eie_ex3",
+      "title": "Alive-Time Setback Flip",
+      "instructions": "Convert one frustrating delay or rejection into a 20-minute deliberate skill upgrade.",
+      "durationMinutes": 20
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Silence",
+      "title": "Work Before Talking",
+      "action": "Hold back announcing a goal early and complete step one quietly.",
+      "suggestedHabitTitle": "Quiet Execution First",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Canvas",
+      "title": "Serve Without Spotlight",
+      "action": "Make someone else's work noticeably smoother behind the scenes.",
+      "suggestedHabitTitle": "Canvas Strategy Act",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Learn",
+      "title": "Invite Candid Feedback",
+      "action": "Ask a skilled peer what blind spot needs tightening.",
+      "suggestedHabitTitle": "Student Humility Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Share",
+      "title": "Encourage a Beginner",
+      "action": "Pass along clear patient help to someone earlier on the path.",
+      "suggestedHabitTitle": "Teach Basics Kindly",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Sobriety",
+      "title": "Tighten Standard Details",
+      "action": "Fix one sloppy corner where early wins bred complacency.",
+      "suggestedHabitTitle": "Standard of Performance",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Rebuild",
+      "title": "Use Alive Time",
+      "action": "Turn an unexpected wait or setback into calm reading or practice.",
+      "suggestedHabitTitle": "Alive-Time Study Rep",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Dignity",
+      "title": "Balance Humility & Value",
+      "action": "Ensure healthy boundaries protect fair credit without vanity.",
+      "suggestedHabitTitle": "Humility & Boundaries Audit",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "eie_canvas_task",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Clear friction quietly so a team, family, or shared project succeeds cleanly.",
+      "actionType": "TASK",
+      "suggestedName": "Complete 1 quiet Canvas Strategy help act",
+      "category": "Teamwork",
+      "emoji": "🎨",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "eie_craft_focus",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Choose 'To Do' over 'To Be' with quiet unannounced deep craft execution.",
+      "actionType": "FOCUS",
+      "suggestedName": "Quiet Standard-of-Performance Craft",
+      "category": "Focus",
+      "emoji": "🔨",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "Morning"
+    },
+    {
+      "lessonKey": "eie_ego_journal",
+      "sectionId": "s07_application",
+      "lessonSummary": "Spot where ego crept into recent ambition, success, or frustration.",
+      "actionType": "JOURNAL",
+      "suggestedName": "To-Be vs To-Do & Alive-Time Reflection",
+      "category": "Journal",
+      "emoji": "🪞",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "Where did talking about a dream recently satisfy your ego instead of building actual craft?",
+    "What feedback have you quietly resisted because pride preferred feeling already expert?",
+    "How can you turn a current annoying delay or failure into productive Alive Time today?"
+  ],
+  "takeaways": [
+    "Ego undermines Aspiration with hollow boasting, Success with arrogance, and Failure with bitter denial.",
+    "Choose 'To Do' over 'To Be'—stay an eager student, practice the Canvas Strategy, and uphold daily standards.",
+    "Pair humble focus on the work with healthy boundaries and fair self-advocacy."
+  ],
+  "furtherReading": [
+    "Ego Is the Enemy — Ryan Holiday (2016)",
+    "Discipline Is Destiny — Ryan Holiday (2022)",
+    "Meditations — Marcus Aurelius (trans. George Long, 1862)"
+  ]
+}

@@ -1,0 +1,392 @@
+{
+  "id": "the_one_thing",
+  "contentVersion": 2,
+  "title": "The ONE Thing",
+  "subtitle": "Focusing Question, Domino Leverage & Time Blocking",
+  "author": "Gary Keller & Jay Papasan",
+  "category": "PRODUCTIVITY_AND_FOCUS",
+  "publicationYear": "2013",
+  "overview": "Gary Keller and Jay Papasan's geometric leverage framework—dismantling multitasking and flat to-do lists through the Focusing Question, sequential domino alignment, and fiercely protected morning time blocks.",
+  "learningOutcomes": [
+    "Replace flat equal-priority checklists with sequential leverage using the Focusing Question.",
+    "Understand how geometric domino momentum compounds small early wins into outsized results over time.",
+    "Expose the Six Lies between you and deep execution—especially multitasking myths and constant 'balance.'",
+    "Connect five-year, annual, monthly, and weekly goals down to right-now priorities via Goal Setting to the Now.",
+    "Protect a four-hour-style (or scaled 90–180 minute) uninterrupted morning time block before reactive tasks intrude."
+  ],
+  "coverSpec": {
+    "motifKey": "DOMINO_CASCADE_BEAM",
+    "primaryHex": 4281144857,
+    "secondaryHex": 4283179560,
+    "accentHex": 4294286859,
+    "inkHex": 4294966261,
+    "titleStyleKey": "BOLD_DISPLAY"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Gary Keller & Jay Papasan's The ONE Thing (Bard Press, 2013); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in 2013 by Bard Press, The ONE Thing grew out of real-estate founder Gary Keller's coaching conversations with Jay Papasan on why high-performing individuals and organizations routinely collapse under 'everything matters equally' busyness.",
+        "Structured around three parts—The Lies, The Truth, and Extraordinary Results—the book trades frantic multitasking for disciplined sequence: doing the single highest-leverage domino first each morning."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Gary Keller co-founded Keller Williams Realty and built it into one of the largest real-estate franchises globally while authoring bestselling operational manuals.",
+        "Jay Papasan is a writer and executive editor at KellerINK who collaborated closely with Keller to distill decades of business coaching into crisp mental models."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why geometric domino progression explains how one tiny focused step topples much larger milestones downstream.",
+        "Why the Six Lies—everything matters equally, multitasking, willpower on call, and constant work-life balance—sabotage progress.",
+        "How to run the Focusing Question cleanly across both big life arcs and immediate next actions.",
+        "How Goal Setting to the Now collapses vague multi-year wishes into today's single clear priority.",
+        "How to defend your morning time block against the Four Thieves of productivity."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Keller and Papasan launch with a striking physical analogy discovered by physicist Lorne Whitehead: a single falling domino can knock over a domino fifty percent larger, and a geometric chain starting with a two-inch piece topples one taller than the Eiffel Tower within twenty-odd steps. Extraordinary achievement works sequentially, not simultaneously. When you attempt twenty urgent items at once, energy fractures into trivial motion; when you identify and strike the *lead domino*—the single bottleneck action whose completion makes downstream steps easier or unnecessary—momentum compounds naturally.",
+        "Part One exposes Six Lies sabotaging modern productivity. Lie 1 is 'Everything Matters Equally': flat to-do lists hide an ugly Pareto reality where roughly one or two activities generate eighty percent of real value. Treating errands, inbox clearing, and core strategic creation as equals lets easy busywork eat the day. Lie 2 attacks Multitasking: rapid task-switching does not double output; cognitive switching incurs severe error penalties and drains mental clarity.",
+        "Lie 3 challenges 'A Disciplined Life'—arguing you do not need iron discipline across everything forever, only *selected discipline* long enough (~66 days on average, referencing habit research) to install one pivotal routine at a time. Lie 4 warns that 'Willpower Is Always on Will-Call': self-control fatigues across decisions and blood-sugar dips, meaning your hardest priority belongs at peak morning energy rather than after endless afternoon friction.",
+        "Lie 5 reframes 'A Balanced Life': chasing equal tidy daily minutes for every domain yields mediocrity everywhere. Meaningful progress uses intentional *counterbalancing*—deeply leaning into a focused creative sprint or family crisis when required, then deliberately swinging back to restore rest, relationships, and health without guilt. Lie 6 cautions against fearing Big goals: tiny timid expectations restrict creative problem-solving, whereas bold worthwhile targets pull sharper preparation.",
+        "Part Two, The Truth, supplies the book's central operating tool: the Focusing Question—'What's the ONE Thing I can do such that by doing it everything else will be easier or unnecessary?' Notice its double design: it contains both a Big-Picture scale (direction for your career, health, or craft) and a Small-Focus scale ('right now, this morning'). Without both halves, dreamers spin grand philosophies without moving today, while busy tacticians optimize trivial chores smoothly toward nowhere."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Crucially, the Focusing Question is not a vague wish—it demands a concrete lever. For a software student, the ONE Thing isn't 'study harder'; it might be 'build and test one complete core algorithm problem cleanly before noon.' For a struggling small business, it might be 'call five warm prospects directly before editing website colors.' Asking the question before opening email forces immediate honesty.",
+        "Part Three, Extraordinary Results, turns clarity into daily calendar architecture through three commitments: Purpose, Priority, and Productivity. Purpose clarifies *why* a target matters beyond shallow applause; Priority connects long-range aims downward via 'Goal Setting to the Now'—asking what must happen someday, therefore in five years, therefore this year, this month, this week, and therefore right now today—creating an unbroken chain of dominoes from vision to desk.",
+        "Productivity then locks your ONE Thing into sacred calendar space: Time Blocking. Keller advises blocking three distinct zones—first your Time Off (vacations and recovery booked *first* so burnout stays excluded), second your ONE Thing block (ideally generous morning deep work—four hours in his executive model, or realistically 90–180 uninterrupted minutes scaled to real life), and third your Planning time (weekly calendar review).",
+        "To protect that block when colleagues, family emergencies, and dopamine urge intrusion, Chapter 17 introduces four tactical shields: build a physical bunker (door closed, phone elsewhere), store provisions (water and tools ready before starting), sweep for mines (silence alerts and browser tabs), and enlist support from key people explaining *why* that morning window stays offline.",
+        "Finally, Chapter 18 confronts the Four Thieves stealing focus after setup: Inability to Say No (letting others' minor urgencies overwrite your ONE Thing), Fear of Chaos (panicking when small inbox clutter waits calmly until afternoon while big work finishes), Poor Health Habits (skipping sleep, movement, and nutrition—undermining energy), and an Unsupportive Environment (people or spaces pulling you back into fragmented busyness).",
+        "Keller and Papasan clarify why willpower acts like a smartphone battery rather than an infinite reservoir: resisting trivial distractions, debating minor food choices, and answering stray notifications drain mental glucose before afternoon priorities even begin. Scheduling your defining ONE Thing first thing in the morning guarantees peak resolve meets highest leverage.",
+        "They also warn against confusing activity with impact through the Pareto extreme: within an already narrow 20 percent of priorities, applying the 80/20 lens repeatedly uncovers the vital single percent driving transformative breakthroughs."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In closing, Keller stresses living with no regrets by choosing ownership over excuse-making: you may not control every constraint around shifts, family care, or roles, yet carving out even one protected daily lead-domino block over months separates purposeful builders from perpetual firefighters.",
+        "Keller also stresses tracking accountability gently around your lead domino through simple visible metrics or trusted peer check-ins. When people measure output purely by hours seated or emails answered, busyness hides stagnation; measuring weekly progress directly against the single top priority reveals within minutes whether real leverage moved forward.",
+        "Equally practical is his warning about shrinking goals prematurely when discomfort strikes: lowering ambition merely removes creative urgency, whereas keeping the bold destination intact while breaking today's step down to one focused domino keeps both humility and momentum alive.",
+        "Read thoughtfully—scaling four-hour executive blocks realistically for shift workers, parents, or team engineers—The ONE Thing stands as one of productivity's cleanest antidotes to fragmented checklist overwhelm.",
+        "Keller and Papasan dismantle six widely repeated productivity myths—that everything matters equally, multitasking saves time, willpower stays endlessly available, disciplined perfection is required everywhere, big dreams are inherently risky, and work-life balance means splitting every day symmetrically.",
+        "Instead, they advocate counterbalancing: letting deep priority seasons tilt focus intensely when warranted while protecting non-negotiable anchors in health and family so nothing vital breaks quietly."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Turning from myth-busting to daily execution, Gary Keller and Jay Papasan anchor the second half of The ONE Thing around Purpose, Priority, and Productivity. Purpose clarifies what gives work genuine direction; Priority translates long-range vision down through five-year, one-year, monthly, weekly, daily, and right-now horizons using Goal Setting to the Now.",
+        "To protect that singular daily domino from reactive interruptions, the authors insist on time-blocking three sacred slots on your calendar first: time off for genuine rest, your core four-hour morning ONE Thing block, and dedicated planning time to sharpen strategy.",
+        "Four silent thieves—inability to say no, fear of chaos, poor health habits, and an unsupportive environment—constantly conspire to erode focus. Building explicit bunkers, hanging Do Not Disturb cues, and protecting sleep defend your morning block until deep execution becomes habitual.",
+        "Keller and Papasan sharpen accountability by encouraging simple weekly reviews against your core Domino scoreboard: checking honestly whether your protected morning blocks produced tangible movement on the single defining objective rather than merely shuffling comfortable errands."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In their closing synthesis, Keller and Papasan contrast living with regret against walking boldly toward mastery by accepting smaller losses along trivial fronts. Letting minor inbox queues wait or tolerating temporary clutter while you finish the defining project feels uncomfortable initially, yet it is the price of extraordinary results.",
+        "Evaluated practically, a full uninterrupted four-hour daily block may require compression into ninety or one hundred twenty focused minutes for caregivers or shift-based roles; nonetheless, protecting the very first priority block of each day preserves the book's decisive domino effect.",
+        "Taken together, The ONE Thing strips productivity down to one sharp focusing question: what single action can I take right now such that by doing it, everything else becomes easier or unnecessary? Answer honestly, lock the door, and tip that lead domino first."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "The Domino Effect: Progress is geometric and sequential—line up the single lead domino first rather than pushing twenty mediocre rocks simultaneously.",
+        "The Focusing Question: Ask 'What is the ONE Thing I can do such that by doing it everything else becomes easier or unnecessary?' at both macro and right-now scales.",
+        "Pareto Within Pareto (Extreme Leverage): Keep narrowing broad checklists until one or two high-impact actions clearly outrank the rest.",
+        "Counterbalancing Over Rigid Balance: Lean hard into focused priority sprints cleanly, then counterbalance deliberately with genuine recovery and presence—never let work neglect health or loved ones permanently.",
+        "Goal Setting to the Now: Cascade Someday -> 5-Year -> 1-Year -> Month -> Week -> Today -> Right Now so daily focus directly serves long horizons.",
+        "Time Blocking Three Zones First: Protect Time Off first, your ONE Thing morning block second, and weekly planning third before letting reactive requests fill gaps.",
+        "Four Thieves of Productivity: Defend protected blocks against saying yes reflexively, fearing minor inbox mess, neglecting sleep/health, and chaotic environments."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Checklist Equality Is a Silent Trap: Completing twelve trivial chores feels productive while avoiding the single intimidating task that moves life forward.",
+        "Willpower Belongs Where Morning Energy Peaks: Schedule difficult creative or strategic work before decision fatigue erodes resolve.",
+        "Small Messes Must Wait Safely Behind Big Priorities: Allowing minor emails to sit calmly until afternoon ('tolerating chaos') is essential for meaningful output.",
+        "Scaled Focus Beats Impractical Dogma: Even a fiercely guarded 90-minute daily ONE Thing block outperforms zero blocks chasing an impossible 4-hour executive fantasy."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Morning Pre-Inbox ONE Thing Block: Reserve your first 60–120 minutes at peak clarity strictly for your single lead domino before opening email or chat.",
+        "Sunday Goal-to-Now Cascade: Spend fifteen minutes each Sunday evening linking your quarterly goal to Monday morning's specific ONE Thing.",
+        "Bunker Setup Checklist: Close chat tabs, silence notifications, fill a glass of water, and keep your phone in another room during the morning block.",
+        "Chaos Containment Rule: Place minor administrative replies in a single afternoon batch window so routine friction never fragments morning momentum.",
+        "Book Time Off First: Put rest days, family evenings, and vacation blocks onto the calendar *before* scheduling demanding work sprints."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Treating the '4-Hour Time Block' Dogmatically for Every Role: Nurses, customer-support specialists, parents, and junior engineers cannot lock out four hours daily—scale the principle cleanly to 60–90 protected minutes.",
+        "Using 'Counterbalancing' to Justify Chronic Family or Health Neglect: Delaying rest or relationships for years under vague promises of 'later balance' breaks trust and wellness.",
+        "Picking Vague Aspirations Instead of Concrete Lead Dominos: Writing 'Work on thesis' fails; writing 'Draft Methods section 400 words' succeeds.",
+        "Ignoring Supporting Roles Who Enable the Block: Failing to coordinate expectations kindly with teammates or partners breeds friction."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The ONE Thing offers bracing clarity against modern task-list bloat, yet real-world applicability hinges on honest context adjustment. First, Keller's flagship four-hour uninterrupted daily time block assumes rare executive autonomy and administrative support staff—luxuries unavailable to shift workers, parents of young children, emergency clinicians, or collaborative team engineers. Scaled down to 60–120 minutes or two protected morning days weekly, the underlying principle remains powerful.",
+        "Second, critics warn that 'counterbalancing'—leaning fiercely into career sprints—can easily rationalize chronic overwork and partner burnout if restoration never actually happens. Likewise, treating every complex interpersonal problem through single-domino reductionism risks oversimplifying messy responsibilities like caregiving or health."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Domino Shrink: Take today's cluttered ten-item to-do list, identify the single highest-leverage action, and defer or trim the bottom seven.",
+        "Exercise 2 — Goal Setting to the Now Cascade: Map one 1-year target step-by-step down through Monthly, Weekly, and Tomorrow's single 9:00 AM action.",
+        "Exercise 3 — 90-Minute Bunker Trial: Run three consecutive mornings protecting a distraction-free block before touching messages."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Ask the Question: Pick today's single lead domino before checking feeds or inbox.",
+        "Day 2 — Goal Cascade: Connect one yearly goal straight down to this week's concrete priority.",
+        "Day 3 — Guard Time Off: Lock at least one genuinely offline rest evening on this week's calendar.",
+        "Day 4 — Build the Bunker: Run a 90-minute protected morning block with phone out of reach.",
+        "Day 5 — Tolerate Chaos: Leave non-urgent emails un-checked until an afternoon batch window.",
+        "Day 6 — Audit Four Thieves: Spot which thief (saying yes, sleep deficit, clutter) intruded most this week.",
+        "Day 7 — Sunday Reset: Block next week's mornings around your single highest-leverage domino."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Start a Morning Lead-Domino Focus Sprint, log a Goal-to-Now Cascade Task, and adopt an Afternoon Inbox Batching habit."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which one major action, if completed reliably three mornings a week, would make dozens of smaller stressors shrink?",
+        "What noisy busywork are you letting disguise itself as equal-priority work right now?",
+        "Where do you need to book genuine rest and counterbalance *first* before pushing another hard sprint?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Use the Focusing Question to find the single lead domino whose completion simplifies everything downstream.",
+        "Connect long-term purpose straight into right-now execution via Goal Setting to the Now.",
+        "Defend a scaled morning time block fiercely from multitasking and inbox chaos while booking rest first."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The ONE Thing — Gary Keller & Jay Papasan (Bard Press, 2013)",
+        "Essentialism — Greg McKeown (Crown Business, 2014)",
+        "Deep Work — Cal Newport (Grand Central Publishing, 2016)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "tot_ex1",
+      "title": "Focusing Question Filter",
+      "instructions": "Replace today's flat 10-item checklist with one concrete lead domino tackled first.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "tot_ex2",
+      "title": "Goal Setting to the Now",
+      "instructions": "Cascade a 1-year target cleanly down to Year -> Month -> Week -> Tomorrow Morning.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "tot_ex3",
+      "title": "90-Minute Morning Bunker",
+      "instructions": "Run one uninterrupted deep block on your single priority before opening email or chat.",
+      "durationMinutes": 90
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Clarify",
+      "title": "Pick Lead Domino",
+      "action": "Identify the single task making downstream work easier today.",
+      "suggestedHabitTitle": "Morning Focusing Question",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Cascade",
+      "title": "Goal Setting to Now",
+      "action": "Align quarterly aim to this week's top daily deliverable.",
+      "suggestedHabitTitle": "Goal-to-Now Cascade",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Rest",
+      "title": "Schedule Time Off First",
+      "action": "Block non-negotiable recovery evenings on your calendar.",
+      "suggestedHabitTitle": "Protected Rest Block",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Bunker",
+      "title": "90-Min Protected Sprint",
+      "action": "Complete one deep block before opening messages.",
+      "suggestedHabitTitle": "Lead-Domino Morning Block",
+      "suggestedMinutes": 90
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Contain",
+      "title": "Tolerate Minor Chaos",
+      "action": "Hold routine replies until a clean afternoon batch window.",
+      "suggestedHabitTitle": "Afternoon Admin Batch",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Defend",
+      "title": "Audit Four Thieves",
+      "action": "Identify and patch the thief that broke your focus most.",
+      "suggestedHabitTitle": "Thief Audit Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Lock",
+      "title": "Block Next Week",
+      "action": "Time-block next week's morning lead-domino windows now.",
+      "suggestedHabitTitle": "Sunday Domino Blocking",
+      "suggestedMinutes": 15
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "tot_lead_domino",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Attack your highest-leverage lead domino during peak morning energy before reactive inbox clutter.",
+      "actionType": "FOCUS",
+      "suggestedName": "Morning Lead-Domino Focus Block",
+      "category": "Focus",
+      "emoji": "🎯",
+      "targetValue": 60.0,
+      "unit": "min",
+      "suggestedMinutes": 60,
+      "scheduleHint": "Morning"
+    },
+    {
+      "lessonKey": "tot_goal_cascade",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Connect long-term vision cleanly down to this week's concrete deliverable.",
+      "actionType": "TASK",
+      "suggestedName": "Run Goal-Setting-to-Now cascade for top goal",
+      "category": "Planning",
+      "emoji": "🪜",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 15,
+      "scheduleHint": "Sunday"
+    },
+    {
+      "lessonKey": "tot_morning_question",
+      "sectionId": "s07_application",
+      "lessonSummary": "Start each workday by explicitly naming your single highest-leverage action.",
+      "actionType": "HABIT",
+      "suggestedName": "Daily Focusing Question Check",
+      "category": "Productivity",
+      "emoji": "1️⃣",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Daily"
+    }
+  ],
+  "reflectionPrompts": [
+    "If you could only protect ninety minutes daily this month, what single domino deserves that space?",
+    "Which minor urgent chores are crowding out your highest-leverage creative work?",
+    "What rest or relationship counterbalance needs booking onto your calendar before more work?"
+  ],
+  "takeaways": [
+    "Progress is sequential—use the Focusing Question to find and strike the lead domino first.",
+    "Translate long-range ambitions into immediate action with Goal Setting to the Now.",
+    "Scale morning time blocking realistically to your life while scheduling genuine recovery first."
+  ],
+  "furtherReading": [
+    "The ONE Thing — Gary Keller & Jay Papasan (2013)",
+    "Essentialism — Greg McKeown (2014)",
+    "Deep Work — Cal Newport (2016)"
+  ]
+}

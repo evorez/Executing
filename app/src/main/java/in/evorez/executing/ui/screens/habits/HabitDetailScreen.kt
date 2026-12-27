@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.habits
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -40,22 +42,28 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.QuickLogBottomSheet
+import `in`.evorez.executing.ui.components.QuickLogTarget
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
@@ -63,7 +71,6 @@ import `in`.evorez.executing.ui.components.SectionHeader
 import `in`.evorez.executing.ui.components.TaskIconTile
 import `in`.evorez.executing.ui.components.formatFriendlyDate
 import `in`.evorez.executing.ui.components.sharedTaskBounds
-import `in`.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -82,14 +89,18 @@ fun HabitDetailScreen(
     onSetExplicitState: (HabitEntity, String, HabitDayState) -> Unit,
     onSaveHabit: (HabitEntity) -> Unit,
     onArchive: (Long, Boolean) -> Unit,
-    onDelete: (Long) -> Unit
+    onDelete: (Long) -> Unit,
+    commitments: List<CommitmentChallengeEntity> = emptyList(),
+    onCompleteCommitment: (CommitmentChallengeEntity) -> Unit = {},
+    onRescheduleCommitment: (CommitmentChallengeEntity) -> Unit = {},
+    onDismissCommitment: (CommitmentChallengeEntity) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     if (habit == null) {
         Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
             ExecutingTopBar(title = "Task Details", onBack = onBack)
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Task not found.", color = colors.textSecondary)
+                Text(stringResource(R.string.ui_task_not_found), color = colors.textSecondary)
             }
         }
         return
@@ -97,11 +108,29 @@ fun HabitDetailScreen(
 
     val today = rememberCurrentLocalDate()
     val todayIso = remember(today) { today.toString() }
-    val stats = remember(habit, logs, today) { StreakCalculator.calculate(habit, logs, today) }
+    val appSettings = ExecutingTheme.settings
+    val habitProtectedDates = remember(
+        habit.id,
+        habit.streakProtectionEnabled,
+        appSettings.streakProtectionHistoryJson,
+        appSettings.streakRescuedDateIsos
+    ) {
+        if (!habit.streakProtectionEnabled) {
+            emptySet()
+        } else {
+            StreakFreezeEngine.protectedDatesForHabit(
+                habitId = habit.id,
+                history = StreakFreezeEngine.decodeHistory(appSettings.streakProtectionHistoryJson),
+                fallbackProtectedIsos = appSettings.streakRescuedDateIsos
+            )
+        }
+    }
+    val stats = remember(habit, logs, today, habitProtectedDates) {
+        StreakCalculator.calculate(habit, logs, today, habitProtectedDates)
+    }
     val logsByDate = remember(logs) { logs.associateBy { it.dateIso } }
     val todayState = HabitScheduleEngine.resolveDayState(habit, today, logsByDate[todayIso], today)
     val phase4Actions = LocalPhase4Actions.current
-    val appSettings = ExecutingTheme.settings
 
     var showEdit by remember { mutableStateOf(false) }
     var showNumericDialog by remember { mutableStateOf(false) }
@@ -129,12 +158,15 @@ fun HabitDetailScreen(
                 TaskIconTile(
                     iconKey = habit.iconKey,
                     category = habit.category,
+                    emoji = habit.emoji,
+                    colorKey = habit.colorKey,
+                    customColorHex = habit.customColorHex,
                     isCompleted = todayState == HabitDayState.COMPLETED,
                     size = 34.dp,
                     habitName = habit.name
                 )
                 IconButton(onClick = { showEdit = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "Edit task", tint = colors.textPrimary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_task), tint = colors.textPrimary, modifier = Modifier.size(20.dp))
                 }
                 IconButton(
                     onClick = {
@@ -143,10 +175,10 @@ fun HabitDetailScreen(
                     },
                     modifier = Modifier.size(40.dp)
                 ) {
-                    Icon(Icons.Outlined.Archive, contentDescription = "Archive task", tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.Archive, contentDescription = stringResource(R.string.a11y_archive_task), tint = colors.textSecondary, modifier = Modifier.size(20.dp))
                 }
                 IconButton(onClick = { showDeleteDialog = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = colors.danger, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_task), tint = colors.danger, modifier = Modifier.size(20.dp))
                 }
             }
         )
@@ -195,20 +227,18 @@ fun HabitDetailScreen(
                             DetailMetric("DONE", "${stats.totalCompleted}/${stats.totalScheduled}")
                         }
                     }
+                    if (habit.streakProtectionEnabled && appSettings.streakFreezeEnabled && habitProtectedDates.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Protected by Streak Freeze (${habitProtectedDates.size} day${if (habitProtectedDates.size == 1) "" else "s"})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent
+                        )
+                    }
                     Spacer(modifier = Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = {
-                                if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                    if (phase4Actions != null) {
-                                        phase4Actions.openQuickLogForHabit(habit, todayIso)
-                                    } else {
-                                        showNumericDialog = true
-                                    }
-                                } else {
-                                    onToggleDate(habit, todayIso)
-                                }
-                            },
+                            onClick = { onToggleDate(habit, todayIso) },
                             modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             colors = ButtonDefaults.buttonColors(
@@ -216,7 +246,22 @@ fun HabitDetailScreen(
                                 contentColor = if (todayState == HabitDayState.COMPLETED) colors.onAccent else colors.background
                             )
                         ) {
-                            Text(if (todayState == HabitDayState.COMPLETED) "Completed Today" else "Log Today")
+                            Text(if (todayState == HabitDayState.COMPLETED) "Completed Today" else "Complete Today")
+                        }
+                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (phase4Actions != null) {
+                                        phase4Actions.openQuickLogForHabit(habit, todayIso)
+                                    } else {
+                                        showNumericDialog = true
+                                    }
+                                },
+                                modifier = Modifier.height(46.dp),
+                                shape = RoundedCornerShape(ExecutingRadii.pill)
+                            ) {
+                                Text(stringResource(R.string.ui_log))
+                            }
                         }
                         if (habit.type == HabitType.DURATION && phase4Actions != null && todayState != HabitDayState.COMPLETED) {
                             OutlinedButton(
@@ -227,7 +272,7 @@ fun HabitDetailScreen(
                                 modifier = Modifier.height(46.dp),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Text("Focus", color = colors.accent)
+                                Text(stringResource(R.string.shortcut_focus_short), color = colors.accent)
                             }
                         }
                         OutlinedButton(
@@ -235,7 +280,7 @@ fun HabitDetailScreen(
                             modifier = Modifier.height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
-                            Text("Skip Rest", color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_skip_rest), color = colors.textSecondary)
                         }
                     }
                     if (habit.linkedTrackerId != null) {
@@ -245,13 +290,11 @@ fun HabitDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Linked to Personal Tracker",
+                            Text(stringResource(R.string.ui_linked_to_personal_tracker),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.accent
                             )
-                            Text(
-                                text = "Unlink",
+                            Text(stringResource(R.string.ui_unlink),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 modifier = Modifier.clickable {
@@ -264,11 +307,102 @@ fun HabitDetailScreen(
                 }
             }
 
+            val habitCommitments = commitments.filter { it.habitId == habit.id }
+            val activeCommitments = habitCommitments.filter {
+                it.status == CommitmentEngine.STATUS_ACTIVE || it.status == CommitmentEngine.STATUS_RESCHEDULED
+            }
+            if (activeCommitments.isNotEmpty()) {
+                item(key = "active_commitments") {
+                    ExecutingCard(elevated = true, accentBorder = true) {
+                        Text(stringResource(R.string.ui_supportive_reset_commitments),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        activeCommitments.forEachIndexed { idx, challenge ->
+                            if (idx > 0) {
+                                ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 8.dp))
+                            }
+                            Text(
+                                text = CommitmentEngine.supportivePromptFor(challenge),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = "Missed ${challenge.missedDateIso} · Window until ${challenge.deadlineDateIso ?: "—"}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ExecutingPillChip(
+                                    label = "Done",
+                                    selected = true,
+                                    onClick = { onCompleteCommitment(challenge) }
+                                )
+                                ExecutingPillChip(
+                                    label = "+1d",
+                                    selected = false,
+                                    onClick = { onRescheduleCommitment(challenge) }
+                                )
+                                ExecutingPillChip(
+                                    label = "Dismiss",
+                                    selected = false,
+                                    onClick = { onDismissCommitment(challenge) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            val resolvedCommitments = habitCommitments
+                .filter { it.status == CommitmentEngine.STATUS_COMPLETED || it.status == CommitmentEngine.STATUS_DISMISSED }
+                .sortedByDescending { it.updatedAtMillis }
+                .take(5)
+            if (resolvedCommitments.isNotEmpty()) {
+                item(key = "commitment_history") {
+                    ExecutingCard(recessed = true) {
+                        Text(stringResource(R.string.ui_commitment_history),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textTertiary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        resolvedCommitments.forEachIndexed { idx, item ->
+                            if (idx > 0) ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.commitmentText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.textPrimary
+                                    )
+                                    Text(
+                                        text = "Missed ${item.missedDateIso}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.textTertiary
+                                    )
+                                }
+                                Text(
+                                    text = if (item.status == CommitmentEngine.STATUS_COMPLETED) "Completed" else "Dismissed",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (item.status == CommitmentEngine.STATUS_COMPLETED) colors.success else colors.textTertiary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "heatmap") {
                 ExecutingCard {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("12-WEEK MATRIX", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Text("84 days", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_12_week_matrix), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_84_days), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Canvas(
@@ -286,13 +420,17 @@ fun HabitDetailScreen(
                             val row = idx % rows
                             val log = logsByDate[d.toString()]
                             val st = HabitScheduleEngine.resolveDayState(habit, d, log, today)
-                            val color = when (st) {
-                                HabitDayState.COMPLETED -> colors.accent
-                                HabitDayState.PARTIALLY_COMPLETED -> colors.accent.copy(alpha = 0.5f)
-                                HabitDayState.MISSED -> colors.danger.copy(alpha = 0.25f)
-                                HabitDayState.INTENTIONALLY_SKIPPED -> colors.skipped.copy(alpha = 0.35f)
-                                HabitDayState.NOT_SCHEDULED -> colors.surfaceRecessed
-                                HabitDayState.PENDING -> colors.surfaceElevated
+                            val isProtected = habit.streakProtectionEnabled &&
+                                st == HabitDayState.MISSED &&
+                                d.toString() in habitProtectedDates
+                            val color = when {
+                                isProtected -> colors.accent.copy(alpha = 0.65f)
+                                st == HabitDayState.COMPLETED -> colors.accent
+                                st == HabitDayState.PARTIALLY_COMPLETED -> colors.accent.copy(alpha = 0.5f)
+                                st == HabitDayState.MISSED -> colors.danger.copy(alpha = 0.25f)
+                                st == HabitDayState.INTENTIONALLY_SKIPPED -> colors.skipped.copy(alpha = 0.35f)
+                                st == HabitDayState.NOT_SCHEDULED -> colors.surfaceRecessed
+                                else -> colors.surfaceElevated
                             }
                             drawRoundRect(
                                 color = color,
@@ -308,7 +446,7 @@ fun HabitDetailScreen(
             if (habit.notes.isNotBlank() || habit.description.isNotBlank()) {
                 item(key = "notes_cue") {
                     ExecutingCard(recessed = true) {
-                        Text("NOTES & CUE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_notes_cue), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(6.dp))
                         if (habit.description.isNotBlank()) {
                             Text(habit.description, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
@@ -322,7 +460,7 @@ fun HabitDetailScreen(
             }
 
             item(key = "recent_header") {
-                SectionHeader("Recent History (Today & Yesterday editable)")
+                SectionHeader("Recent History")
             }
 
             item(key = "recent_list") {
@@ -395,14 +533,20 @@ fun HabitDetailScreen(
     }
 
     if (showNumericDialog) {
-        NumericHabitLogDialog(
-            habit = habit,
-            currentValue = logsByDate[todayIso]?.recordedValue ?: 0.0,
+        val linkedTracker = habit.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
+        QuickLogBottomSheet(
+            target = QuickLogTarget.HabitTarget(
+                habit = habit,
+                logs = logs,
+                linkedTracker = linkedTracker
+            ),
+            initialDateIso = todayIso,
+            waterCupSizeMl = ExecutingTheme.settings.waterCupSizeMl,
             onDismiss = { showNumericDialog = false },
-            onSave = { v ->
-                onLogValueDate(habit, todayIso, v)
-                showNumericDialog = false
-            }
+            onSaveHabitValue = { h, dIso, v, _ ->
+                onLogValueDate(h, dIso, v)
+            },
+            onSaveTrackerValue = { _, _, _, _ -> }
         )
     }
 

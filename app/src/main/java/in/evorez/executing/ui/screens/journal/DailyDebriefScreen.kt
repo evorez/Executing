@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,7 +89,7 @@ fun DailyDebriefScreen(
             item {
                 val phase4Actions = LocalPhase4Actions.current
                 ExecutingCard(elevated = true) {
-                    Text("TODAY'S ACTUAL EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_today_s_actual_execution), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = "$completed of $scheduledCount scheduled tasks completed",
@@ -101,7 +103,7 @@ fun DailyDebriefScreen(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Open Day Closing & Tomorrow Top 3", color = colors.accent)
+                            Text(stringResource(R.string.ui_open_day_closing_tomorrow_top_3), color = colors.accent)
                         }
                     }
                 }
@@ -113,7 +115,7 @@ fun DailyDebriefScreen(
                         OutlinedTextField(
                             value = wentWell,
                             onValueChange = { wentWell = it },
-                            label = { Text("What went well today?") },
+                            label = { Text(stringResource(R.string.ui_what_went_well_today)) },
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
@@ -121,7 +123,7 @@ fun DailyDebriefScreen(
                         OutlinedTextField(
                             value = struggled,
                             onValueChange = { struggled = it },
-                            label = { Text("What created friction?") },
+                            label = { Text(stringResource(R.string.ui_what_created_friction)) },
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
@@ -129,7 +131,7 @@ fun DailyDebriefScreen(
                         OutlinedTextField(
                             value = learned,
                             onValueChange = { learned = it },
-                            label = { Text("What did you learn?") },
+                            label = { Text(stringResource(R.string.ui_what_did_you_learn)) },
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
@@ -137,12 +139,12 @@ fun DailyDebriefScreen(
                         OutlinedTextField(
                             value = improveTomorrow,
                             onValueChange = { improveTomorrow = it },
-                            label = { Text("One adjustment for tomorrow") },
+                            label = { Text(stringResource(R.string.ui_one_adjustment_for_tomorrow)) },
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Text("EVENING MOOD (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_evening_mood_optional), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MoodEmojis.entries.forEach { (m, emoji) ->
                                 ExecutingPillChip(emoji, mood == m, { mood = if (mood == m) null else m })
@@ -158,7 +160,7 @@ fun DailyDebriefScreen(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                         ) {
-                            Text("Save Debrief to Journal")
+                            Text(stringResource(R.string.ui_save_debrief_to_journal))
                         }
                     }
                 }

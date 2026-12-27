@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.smartpaste
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -112,6 +114,7 @@ import java.time.LocalDate
 
 enum class SmartPasteImportAction(val label: String) {
     ADD_AS_TASKS("Add as Tasks"),
+    SAVE_TO_INBOX("Save to Brain Dump Inbox"),
     SAVE_AS_TEMPLATE("Save as Reusable Template"),
     SAVE_TEMPLATE_AND_ADD("Save Template & Add Tasks")
 }
@@ -162,6 +165,7 @@ fun SmartPasteSheet(
     initialDraft: SmartPasteDraft? = null,
     onDraftChanged: (SmartPasteDraft?) -> Unit = {},
     onDismiss: () -> Unit,
+    onSaveToInbox: ((titles: List<String>, onDone: (Boolean, String?) -> Unit) -> Unit)? = null,
     onSubmit: (
         titles: List<String>,
         bulkSettings: SmartPasteBulkSettings,
@@ -408,8 +412,11 @@ fun SmartPasteSheet(
         habitsTop + standaloneTasksTop
     }
     val remainingTopThreeSlots = (3 - existingTopThreeOnDate).coerceAtLeast(0)
-    val needsTasks = importAction != SmartPasteImportAction.SAVE_AS_TEMPLATE
-    val needsTemplate = importAction != SmartPasteImportAction.ADD_AS_TASKS
+    val needsTasks = importAction == SmartPasteImportAction.ADD_AS_TASKS ||
+        importAction == SmartPasteImportAction.SAVE_TEMPLATE_AND_ADD
+    val needsTemplate = importAction == SmartPasteImportAction.SAVE_AS_TEMPLATE ||
+        importAction == SmartPasteImportAction.SAVE_TEMPLATE_AND_ADD
+    val isInboxAction = importAction == SmartPasteImportAction.SAVE_TO_INBOX
     val exceedsTaskLimit = needsTasks && remainingSlots != null && selectedCount > remainingSlots
     val exceedsTopThreeLimit = needsTasks && bulkIsTopThree && selectedCount > remainingTopThreeSlots
     val canSubmit = !isSubmitting &&
@@ -505,14 +512,13 @@ fun SmartPasteSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "Back to text input",
+                                contentDescription = stringResource(R.string.a11y_back_to_text_input),
                                 tint = tokens.inkPrimary
                             )
                         }
                     }
                     Column {
-                        Text(
-                            text = "Smart Paste",
+                        Text(stringResource(R.string.a11y_smart_paste),
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = tokens.inkPrimary
                         )
@@ -536,7 +542,7 @@ fun SmartPasteSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
-                        contentDescription = "Close Smart Paste",
+                        contentDescription = stringResource(R.string.a11y_close_smart_paste),
                         tint = tokens.inkSecondary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -587,7 +593,7 @@ fun SmartPasteSheet(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Paste", style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.ui_paste), style = MaterialTheme.typography.labelLarge)
                         }
 
                         OutlinedButton(
@@ -614,7 +620,7 @@ fun SmartPasteSheet(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Clear", color = tokens.inkSecondary)
+                            Text(stringResource(R.string.a11y_clear), color = tokens.inkSecondary)
                         }
                     }
 
@@ -630,8 +636,7 @@ fun SmartPasteSheet(
                             }
                         },
                         placeholder = {
-                            Text(
-                                "Paste a checklist, WhatsApp message, comma-separated tasks, or numbered steps...",
+                            Text(stringResource(R.string.ui_paste_a_checklist_whatsapp_message_comma_separated_tasks),
                                 color = tokens.inkMuted
                             )
                         },
@@ -665,8 +670,7 @@ fun SmartPasteSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "DETECTED FORMAT",
+                                Text(stringResource(R.string.ui_detected_format),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = tokens.inkMuted
                                 )
@@ -703,8 +707,7 @@ fun SmartPasteSheet(
                         }
                     }
 
-                    Text(
-                        text = "SEPARATOR",
+                    Text(stringResource(R.string.ui_separator),
                         style = MaterialTheme.typography.labelSmall,
                         color = tokens.inkMuted
                     )
@@ -729,7 +732,7 @@ fun SmartPasteSheet(
                         OutlinedTextField(
                             value = customSeparator,
                             onValueChange = { customSeparator = it },
-                            label = { Text("Custom Separator (e.g. | or / or ::)") },
+                            label = { Text(stringResource(R.string.ui_custom_separator_e_g_or_or)) },
                             singleLine = true,
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = fieldColors,
@@ -876,8 +879,7 @@ fun SmartPasteSheet(
                                         modifier = Modifier.padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            text = "DUPLICATE DETECTION",
+                                        Text(stringResource(R.string.ui_duplicate_detection),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = tokens.warning
                                         )
@@ -913,8 +915,7 @@ fun SmartPasteSheet(
                                         modifier = Modifier.padding(12.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            text = "COMPLETED CHECKBOXES IN SOURCE (NEVER AUTO-COMPLETED)",
+                                        Text(stringResource(R.string.ui_completed_checkboxes_in_source_never_auto_completed),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = tokens.inkMuted
                                         )
@@ -953,8 +954,7 @@ fun SmartPasteSheet(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = "No active items in preview",
+                                    Text(stringResource(R.string.ui_no_active_items_in_preview),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = tokens.inkPrimary
                                     )
@@ -1023,10 +1023,10 @@ fun SmartPasteSheet(
                                                 editingItemId = null
                                             }
                                         ) {
-                                            Icon(Icons.Outlined.Check, contentDescription = "Save edit", tint = tokens.success)
+                                            Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_save_edit), tint = tokens.success)
                                         }
                                         IconButton(onClick = { editingItemId = null }) {
-                                            Icon(Icons.Outlined.Close, contentDescription = "Cancel edit", tint = tokens.inkMuted)
+                                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_cancel_edit), tint = tokens.inkMuted)
                                         }
                                     }
                                 } else {
@@ -1089,7 +1089,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Edit,
-                                                contentDescription = "Edit title",
+                                                contentDescription = stringResource(R.string.a11y_edit_title),
                                                 tint = tokens.inkSecondary,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -1127,7 +1127,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Outlined.CallSplit,
-                                                contentDescription = "Split task",
+                                                contentDescription = stringResource(R.string.a11y_split_task),
                                                 tint = tokens.inkSecondary,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -1151,7 +1151,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.ArrowUpward,
-                                                contentDescription = "Move up",
+                                                contentDescription = stringResource(R.string.a11y_move_up),
                                                 tint = if (idx > 0) tokens.inkSecondary else tokens.inkMuted.copy(alpha = 0.35f),
                                                 modifier = Modifier.size(15.dp)
                                             )
@@ -1175,7 +1175,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.ArrowDownward,
-                                                contentDescription = "Move down",
+                                                contentDescription = stringResource(R.string.a11y_move_down),
                                                 tint = if (idx < visibleItems.lastIndex) tokens.inkSecondary else tokens.inkMuted.copy(alpha = 0.35f),
                                                 modifier = Modifier.size(15.dp)
                                             )
@@ -1197,7 +1197,7 @@ fun SmartPasteSheet(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Close,
-                                                contentDescription = "Remove task",
+                                                contentDescription = stringResource(R.string.a11y_remove_task),
                                                 tint = tokens.danger,
                                                 modifier = Modifier.size(16.dp)
                                             )
@@ -1226,8 +1226,7 @@ fun SmartPasteSheet(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Bulk Settings (Optional)",
+                                        Text(stringResource(R.string.ui_bulk_settings_optional),
                                             style = MaterialTheme.typography.titleSmall,
                                             color = tokens.inkPrimary
                                         )
@@ -1243,7 +1242,7 @@ fun SmartPasteSheet(
                                     }
                                     Icon(
                                         imageVector = if (bulkExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                        contentDescription = "Toggle bulk settings",
+                                        contentDescription = stringResource(R.string.a11y_toggle_bulk_settings),
                                         tint = tokens.inkSecondary
                                     )
                                 }
@@ -1255,7 +1254,7 @@ fun SmartPasteSheet(
                                             .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
                                         verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
-                                        Text("CATEGORY", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                                        Text(stringResource(R.string.ui_category), style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                                         FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1270,7 +1269,7 @@ fun SmartPasteSheet(
                                             }
                                         }
 
-                                        Text("SCHEDULE", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                                        Text(stringResource(R.string.ui_schedule), style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                                         FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1285,7 +1284,7 @@ fun SmartPasteSheet(
                                             }
                                         }
 
-                                        Text("DATE", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                                        Text(stringResource(R.string.ui_date), style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                                         FlowRow(
                                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1318,7 +1317,7 @@ fun SmartPasteSheet(
                                             }
                                         }
 
-                                        Text("PRIORITY", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                                        Text(stringResource(R.string.ui_priority), style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             SmartPasteChip(
                                                 label = "Normal",
@@ -1346,8 +1345,7 @@ fun SmartPasteSheet(
                                                         tint = if (bulkIsTopThree) tokens.accent else tokens.inkSecondary,
                                                         modifier = Modifier.size(15.dp)
                                                     )
-                                                    Text(
-                                                        text = "Top 3 / High",
+                                                    Text(stringResource(R.string.ui_top_3_high),
                                                         style = MaterialTheme.typography.labelMedium,
                                                         color = if (bulkIsTopThree) tokens.inkPrimary else tokens.inkSecondary
                                                     )
@@ -1355,7 +1353,7 @@ fun SmartPasteSheet(
                                             }
                                         }
 
-                                        Text("TIME & REMINDER", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                                        Text(stringResource(R.string.ui_time_reminder), style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1394,7 +1392,7 @@ fun SmartPasteSheet(
                                                         bulkReminderMode = ReminderMode.NONE
                                                     }
                                                 ) {
-                                                    Text("Clear", color = tokens.inkSecondary)
+                                                    Text(stringResource(R.string.a11y_clear), color = tokens.inkSecondary)
                                                 }
                                             }
                                         }
@@ -1458,8 +1456,7 @@ fun SmartPasteSheet(
                                 modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "IMPORT ACTION",
+                                Text(stringResource(R.string.ui_import_action),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = tokens.inkMuted
                                 )
@@ -1467,7 +1464,9 @@ fun SmartPasteSheet(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    SmartPasteImportAction.entries.forEach { action ->
+                                    SmartPasteImportAction.entries.filter {
+                                        it != SmartPasteImportAction.SAVE_TO_INBOX || onSaveToInbox != null
+                                    }.forEach { action ->
                                         SmartPasteChip(
                                             label = action.label,
                                             selected = importAction == action,
@@ -1481,7 +1480,7 @@ fun SmartPasteSheet(
                                     OutlinedTextField(
                                         value = templateName,
                                         onValueChange = { templateName = it },
-                                        label = { Text("Template Name") },
+                                        label = { Text(stringResource(R.string.ui_template_name)) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(ExecutingRadii.sm),
                                         colors = fieldColors,
@@ -1490,7 +1489,7 @@ fun SmartPasteSheet(
                                     OutlinedTextField(
                                         value = templateDescription,
                                         onValueChange = { templateDescription = it },
-                                        label = { Text("Description (optional)") },
+                                        label = { Text(stringResource(R.string.ui_description_optional)) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(ExecutingRadii.sm),
                                         colors = fieldColors,
@@ -1526,7 +1525,7 @@ fun SmartPasteSheet(
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { bulkIsTopThree = false }) {
-                            Text("Use Normal", color = tokens.accent)
+                            Text(stringResource(R.string.ui_use_normal), color = tokens.accent)
                         }
                     }
                 }
@@ -1543,6 +1542,8 @@ fun SmartPasteSheet(
                 val ctaLabel = when (importAction) {
                     SmartPasteImportAction.ADD_AS_TASKS ->
                         if (selectedCount == 1) "Add 1 Task" else "Add $selectedCount Tasks"
+                    SmartPasteImportAction.SAVE_TO_INBOX ->
+                        if (selectedCount == 1) "Save 1 to Inbox" else "Save $selectedCount to Inbox"
                     SmartPasteImportAction.SAVE_AS_TEMPLATE ->
                         if (selectedCount == 1) "Save Template (1 Task)" else "Save Template ($selectedCount Tasks)"
                     SmartPasteImportAction.SAVE_TEMPLATE_AND_ADD ->
@@ -1554,6 +1555,21 @@ fun SmartPasteSheet(
                         haptics.buttonPress()
                         isSubmitting = true
                         errorBanner = null
+                        if (isInboxAction && onSaveToInbox != null) {
+                            onSaveToInbox(selectedVisibleItems.map { it.title }) { ok, err ->
+                                isSubmitting = false
+                                if (ok) {
+                                    clearedOrSubmitted = true
+                                    previewJob?.cancel()
+                                    parseGeneration.incrementAndGet()
+                                    onDraftChanged(null)
+                                    onDismiss()
+                                } else {
+                                    errorBanner = err ?: "Unable to save to Inbox"
+                                }
+                            }
+                            return@Button
+                        }
                         val bulk = SmartPasteBulkSettings(
                             category = bulkCategory,
                             scheduleType = bulkSchedule,
@@ -1620,7 +1636,7 @@ fun SmartPasteSheet(
             onDismissRequest = { splitDialogItem = null },
             containerColor = tokens.sheetBg,
             shape = RoundedCornerShape(tokens.cardCorner),
-            title = { Text("Split Task", color = tokens.inkPrimary) },
+            title = { Text(stringResource(R.string.ui_split_task), color = tokens.inkPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -1631,7 +1647,7 @@ fun SmartPasteSheet(
                     OutlinedTextField(
                         value = customSplitDelimiter,
                         onValueChange = { customSplitDelimiter = it },
-                        label = { Text("Separator (e.g. / or - or :)") },
+                        label = { Text(stringResource(R.string.ui_separator_e_g_or_or)) },
                         singleLine = true,
                         colors = fieldColors,
                         shape = RoundedCornerShape(ExecutingRadii.sm),
@@ -1682,11 +1698,11 @@ fun SmartPasteSheet(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = tokens.accent, contentColor = tokens.onAccent)
-                ) { Text("Split") }
+                ) { Text(stringResource(R.string.ui_split)) }
             },
             dismissButton = {
                 TextButton(onClick = { splitDialogItem = null }) {
-                    Text("Cancel", color = tokens.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = tokens.inkSecondary)
                 }
             }
         )
@@ -1733,7 +1749,7 @@ fun SmartPasteSheet(
                                     )
                                 }
                             ) {
-                                Text("Restore", color = tokens.accent)
+                                Text(stringResource(R.string.ui_restore), color = tokens.accent)
                             }
                         }
                     }
@@ -1752,11 +1768,11 @@ fun SmartPasteSheet(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = tokens.accent, contentColor = tokens.onAccent)
-                ) { Text("Restore All") }
+                ) { Text(stringResource(R.string.ui_restore_all)) }
             },
             dismissButton = {
                 TextButton(onClick = { showSkippedDialog = false }) {
-                    Text("Done", color = tokens.inkSecondary)
+                    Text(stringResource(R.string.a11y_done), color = tokens.inkSecondary)
                 }
             }
         )

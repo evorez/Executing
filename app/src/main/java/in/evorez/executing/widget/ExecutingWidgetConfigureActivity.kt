@@ -1,5 +1,7 @@
 package `in`.evorez.executing.widget
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
@@ -282,7 +284,7 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
                                     onClick = { finish() },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
-                                    Text("Cancel")
+                                    Text(stringResource(R.string.a11y_cancel))
                                 }
                                 if (!credentialRemoved) {
                                     Button(
@@ -293,7 +295,7 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
                                             contentColor = colors.onAccent
                                         )
                                     ) {
-                                        Text("Unlock")
+                                        Text(stringResource(R.string.ui_unlock))
                                     }
                                 } else {
                                     Button(
@@ -310,7 +312,7 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
                                             contentColor = colors.onAccent
                                         )
                                     ) {
-                                        Text("Disable App Lock")
+                                        Text(stringResource(R.string.ui_disable_app_lock))
                                     }
                                 }
                             }
@@ -553,12 +555,11 @@ private fun VisualWidgetGalleryScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.a11y_back),
                             tint = colors.textPrimary
                         )
                     }
-                    Text(
-                        text = "Widgets",
+                    Text(stringResource(R.string.ui_widgets),
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary,
                         modifier = Modifier.weight(1f)
@@ -576,12 +577,12 @@ private fun VisualWidgetGalleryScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     singleLine = true,
-                    placeholder = { Text("Search widgets…") },
+                    placeholder = { Text(stringResource(R.string.ui_search_widgets)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_clear_search))
                             }
                         }
                     },
@@ -595,7 +596,7 @@ private fun VisualWidgetGalleryScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(end = 8.dp)
                 ) {
-                    items(LauncherGalleryCategory.entries) { category ->
+                    items(LauncherGalleryCategory.entries, key = { it.name }) { category ->
                         val selected = selectedCategory == category && searchQuery.isBlank()
                         FilterChip(
                             selected = selected,
@@ -808,8 +809,7 @@ private fun GalleryWidgetCard(
                         .background(colors.accent.copy(alpha = 0.14f))
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
-                    Text(
-                        text = "Installed",
+                    Text(stringResource(R.string.ui_installed),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.accent
                     )
@@ -888,7 +888,7 @@ private fun WidgetDetailCustomizationScreen(
                 IconButton(onClick = onBack) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.a11y_back),
                         tint = colors.textPrimary
                     )
                 }
@@ -910,13 +910,13 @@ private fun WidgetDetailCustomizationScreen(
                 }
                 if (isReconfiguringExisting) {
                     TextButton(onClick = onOpenGallery) {
-                        Text("Change")
+                        Text(stringResource(R.string.ui_change))
                     }
                 }
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = "Favorite",
+                        contentDescription = stringResource(R.string.a11y_favorite),
                         tint = if (isFavorite) colors.accent else colors.textSecondary
                     )
                 }
@@ -943,7 +943,7 @@ private fun WidgetDetailCustomizationScreen(
                     ) {
                         Icon(Icons.Outlined.RestartAlt, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Reset")
+                        Text(stringResource(R.string.a11y_reset))
                     }
                     Button(
                         onClick = onPrimaryAction,
@@ -990,8 +990,7 @@ private fun WidgetDetailCustomizationScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Live Preview",
+                    Text(stringResource(R.string.ui_live_preview),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.textPrimary
                     )
@@ -1003,17 +1002,16 @@ private fun WidgetDetailCustomizationScreen(
                             FilterChip(
                                 selected = previewDarkWallpaper,
                                 onClick = { previewDarkWallpaper = true },
-                                label = { Text("Dark BG") }
+                                label = { Text(stringResource(R.string.ui_dark_bg)) }
                             )
                             FilterChip(
                                 selected = !previewDarkWallpaper,
                                 onClick = { previewDarkWallpaper = false },
-                                label = { Text("Light BG") }
+                                label = { Text(stringResource(R.string.ui_light_bg)) }
                             )
                         }
                     } else {
-                        Text(
-                            text = "Swipe to inspect sizes",
+                        Text(stringResource(R.string.ui_swipe_to_inspect_sizes),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
@@ -1076,8 +1074,7 @@ private fun WidgetDetailCustomizationScreen(
                 }
 
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "Actual cell sizes and resize bounds depend on your Android home screen launcher.",
+                Text(stringResource(R.string.ui_actual_cell_sizes_and_resize_bounds_depend_on_your_androi),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textSecondary
                 )
@@ -1086,7 +1083,7 @@ private fun WidgetDetailCustomizationScreen(
             if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
                 // Style & Edition Controls
             CustomizationSection(title = "Edition & Appearance") {
-                Text("Edition Style", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_edition_style), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Spacer(Modifier.height(6.dp))
                 val themeChoices = listOf(
                     LauncherWidgetBindingStore.THEME_ORIGIN to "Widget Default",
@@ -1119,7 +1116,7 @@ private fun WidgetDetailCustomizationScreen(
                 }
 
                 Spacer(Modifier.height(10.dp))
-                Text("Light / Dark Mode", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_light_dark_mode), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1135,7 +1132,7 @@ private fun WidgetDetailCustomizationScreen(
                 }
 
                 Spacer(Modifier.height(10.dp))
-                Text("Accent Color", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_accent_color_2), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1157,8 +1154,7 @@ private fun WidgetDetailCustomizationScreen(
                             }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Text(
-                            text = "Default",
+                        Text(stringResource(R.string.ui_default_2),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (isDefaultAccent) colors.accent else colors.textPrimary
                         )
@@ -1188,7 +1184,7 @@ private fun WidgetDetailCustomizationScreen(
 
             // Surface & Layout Controls
             CustomizationSection(title = "Transparency & Surface") {
-                Text("Background Preset", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_background_preset), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Spacer(Modifier.height(6.dp))
                 val activePreset = LauncherWidgetOpacityPreset.nearestFor(config.backgroundOpacity)
                 Row(
@@ -1209,7 +1205,7 @@ private fun WidgetDetailCustomizationScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("Background Opacity", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_background_opacity), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                     Text("${(config.backgroundOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
                 }
                 Slider(
@@ -1219,13 +1215,12 @@ private fun WidgetDetailCustomizationScreen(
                 )
 
                 if (config.isFullyTransparent) {
-                    Text(
-                        text = "0% removes background surfaces and borders for a clean wallpaper overlay.",
+                    Text(stringResource(R.string.ui_0_removes_background_surfaces_and_borders_for_a_clean_wal),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text("Wallpaper Text Contrast", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_wallpaper_text_contrast), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                     Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1246,7 +1241,7 @@ private fun WidgetDetailCustomizationScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Corner Roundness", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_corner_roundness), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                             Text(
                                 text = if (config.cornerRadiusDp < 0) "Auto" else "${config.cornerRadiusDp} dp",
                                 style = MaterialTheme.typography.labelMedium,
@@ -1266,7 +1261,7 @@ private fun WidgetDetailCustomizationScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Show Border", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_show_border), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                             Switch(
                                 checked = config.showBorder,
                                 onCheckedChange = { onConfigChange(config.copy(showBorder = it)) }
@@ -1277,7 +1272,7 @@ private fun WidgetDetailCustomizationScreen(
 
                 if (spec.supportsDensity) {
                     Spacer(Modifier.height(4.dp))
-                    Text("Information Density", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_information_density), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                     Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1311,13 +1306,11 @@ private fun WidgetDetailCustomizationScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Advanced Customization",
+                        Text(stringResource(R.string.ui_advanced_customization),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = colors.textPrimary
                         )
-                        Text(
-                            text = "Minimal mode, text color, title & alignment",
+                        Text(stringResource(R.string.ui_minimal_mode_text_color_title_alignment),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -1337,7 +1330,7 @@ private fun WidgetDetailCustomizationScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Show Widget Title", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_show_widget_title), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                             Switch(
                                 checked = config.showTitle,
                                 onCheckedChange = { onConfigChange(config.copy(showTitle = it)) }
@@ -1349,7 +1342,7 @@ private fun WidgetDetailCustomizationScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Show Secondary Info", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_show_secondary_info), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                         Switch(
                             checked = config.showSecondaryInfo,
                             onCheckedChange = { onConfigChange(config.copy(showSecondaryInfo = it)) }
@@ -1361,8 +1354,8 @@ private fun WidgetDetailCustomizationScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Minimal Mode", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                            Text("Focus on primary metric & core action", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_minimal_mode), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_focus_on_primary_metric_core_action), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                         }
                         Switch(
                             checked = config.minimalMode,
@@ -1371,7 +1364,7 @@ private fun WidgetDetailCustomizationScreen(
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    Text("Foreground Contrast", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_foreground_contrast), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                     Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1387,7 +1380,7 @@ private fun WidgetDetailCustomizationScreen(
                     }
 
                     Spacer(Modifier.height(8.dp))
-                    Text("Foreground Color", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_foreground_color), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                     Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1404,7 +1397,7 @@ private fun WidgetDetailCustomizationScreen(
 
                     if (spec.supportsAlignment) {
                         Spacer(Modifier.height(8.dp))
-                        Text("Content Alignment", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_content_alignment), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                         Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1422,8 +1415,7 @@ private fun WidgetDetailCustomizationScreen(
                 }
             }
             } else {
-                Text(
-                    text = "Style customization is off. Enable Widget Customization in Settings → Appearance to adjust widget colors, opacity, and styling.",
+                Text(stringResource(R.string.ui_style_customization_is_off_enable_widget_customization_in),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                     modifier = Modifier.padding(horizontal = 4.dp)
@@ -1436,7 +1428,7 @@ private fun WidgetDetailCustomizationScreen(
             ) {
                 CustomizationSection(title = "Data & Privacy") {
                     if (spec.supportsDataSource) {
-                        Text("Items Filter", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_items_filter), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                         Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1454,7 +1446,7 @@ private fun WidgetDetailCustomizationScreen(
                     }
 
                     if (spec.supportsTrackerPicker) {
-                        Text("Tracker Type", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_tracker_type), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                         Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1472,7 +1464,7 @@ private fun WidgetDetailCustomizationScreen(
                     }
 
                     if (spec.supportsGoalPicker) {
-                        Text("Tracked Goal", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_tracked_goal), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                         Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1481,7 +1473,7 @@ private fun WidgetDetailCustomizationScreen(
                             FilterChip(
                                 selected = config.selectedGoalId == null,
                                 onClick = { onConfigChange(config.copy(selectedGoalId = null)) },
-                                label = { Text("Top Active Goal") }
+                                label = { Text(stringResource(R.string.ui_top_active_goal)) }
                             )
                             activeGoals.forEach { goal ->
                                 FilterChip(
@@ -1495,7 +1487,7 @@ private fun WidgetDetailCustomizationScreen(
                     }
 
                     if (spec.supportsQuickActionsPicker) {
-                        Text("Visible Quick Actions (pick up to 4)", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_visible_quick_actions_pick_up_to_4), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                         Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1525,11 +1517,10 @@ private fun WidgetDetailCustomizationScreen(
                     }
 
                     if (spec.supportsPrivacyOverride) {
-                        Text("Sensitivity Override", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_sensitivity_override), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                         if (settings.appLockEnabled) {
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "App Lock is active: widget details stay masked on the home screen while locked.",
+                            Text(stringResource(R.string.ui_app_lock_is_active_widget_details_stay_masked_on_the_home),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )

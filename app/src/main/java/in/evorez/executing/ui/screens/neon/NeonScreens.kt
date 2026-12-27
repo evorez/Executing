@@ -1,5 +1,8 @@
 package `in`.evorez.executing.ui.screens.neon
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
+import `in`.evorez.executing.ui.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CloudQueue
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -127,6 +131,7 @@ import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
@@ -137,6 +142,9 @@ import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.AvatarImageHelper
+import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
+import `in`.evorez.executing.ui.screens.focus.FocusControllerCallbacks
+import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
@@ -233,7 +241,8 @@ fun NeonEditionRoot(
     rankingState: DisciplineRankingState = DisciplineRankingState(),
     rewardsSnapshot: RewardsEngineSnapshot = RewardsEngineSnapshot(),
     onOpenRanksAndRewards: () -> Unit = {},
-    onOpenPremiumPlans: () -> Unit = {}
+    onOpenPremiumPlans: () -> Unit = {},
+    focusCallbacks: FocusControllerCallbacks? = null
 ) {
     val resolved = ExecutingTheme.resolved
     val palette = remember(resolved.isDark, resolved.editionAccentId, resolved.accentIntensity) {
@@ -246,6 +255,7 @@ fun NeonEditionRoot(
         neonColorsFor(isDark = resolved.isDark, accentOverride = accentOverride)
     }
     var selectedTab by rememberSaveable { mutableStateOf(NeonTab.HOME) }
+    var showFocusTab by rememberSaveable { mutableStateOf(false) }
     var selectedDateIso by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCreateHabit by rememberSaveable { mutableStateOf(false) }
     var widgetEditMode by rememberSaveable { mutableStateOf(false) }
@@ -336,18 +346,20 @@ fun NeonEditionRoot(
     }
 
     val activeWidgetSession = LocalUniversalWidgetSession.current
-    BackHandler(enabled = activeWidgetSession?.isEditing != true && (showCreateHabit || selectedTab != NeonTab.HOME)) {
+    BackHandler(enabled = activeWidgetSession?.isEditing != true && (showCreateHabit || showFocusTab || selectedTab != NeonTab.HOME)) {
         if (showCreateHabit) {
             showCreateHabit = false
             editingHabitId = null
+        } else if (showFocusTab) {
+            showFocusTab = false
         } else {
             selectedTab = NeonTab.HOME
         }
     }
 
     val currentSettings = ExecutingTheme.settings
-    val effectiveNeonSettings = remember(currentSettings, selectedTab, showCreateHabit) {
-        if (selectedTab == NeonTab.HOME && !showCreateHabit) {
+    val effectiveNeonSettings = remember(currentSettings, selectedTab, showCreateHabit, showFocusTab) {
+        if (selectedTab == NeonTab.HOME && !showCreateHabit && !showFocusTab) {
             currentSettings.copy(autoHideNavOnScroll = false)
         } else {
             currentSettings
@@ -363,17 +375,25 @@ fun NeonEditionRoot(
             litePillBackgroundColor = palette.navBg.copy(alpha = 1f),
             litePillBorderColor = palette.cardBorder,
             glassTintColor = palette.navBg.copy(alpha = if (palette.isDark) 0.46f else 0.54f),
-            resetKey = selectedTab to showCreateHabit,
+            resetKey = Triple(selectedTab, showCreateHabit, showFocusTab),
             navBarContent = { onInteractionChanged ->
                 NeonBottomNavBar(
                     selectedTab = selectedTab,
                     onSelectTab = { tab ->
                         showCreateHabit = false
+                        showFocusTab = false
                         editingHabitId = null
                         selectedTab = tab
                     },
                     hostedInExternalPill = true,
-                    onInteractionChanged = onInteractionChanged
+                    onInteractionChanged = onInteractionChanged,
+                    showFocusTab = settings.focusShowInNavbar,
+                    isFocusSelected = showFocusTab,
+                    onSelectFocus = {
+                        showCreateHabit = false
+                        editingHabitId = null
+                        showFocusTab = true
+                    }
                 )
             }
         ) { bottomClearance ->
@@ -384,6 +404,27 @@ fun NeonEditionRoot(
             ) {
                 NeonBackdropCanvas()
 
+                if (showFocusTab && !showCreateHabit) {
+                    CompositionLocalProvider(LocalExecutingBottomClearance provides bottomClearance) {
+                        FocusScreen(
+                            settings = settings,
+                            habits = activeHabits,
+                            tasks = allTasks,
+                            goals = goals,
+                            sessions = focusSessions,
+                            onBack = { showFocusTab = false },
+                            onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
+                                focusCallbacks?.onStartOrResume?.invoke(m, p, sec, hId, tId, gId, lbl) ?: onOpenFocus()
+                            },
+                            onPause = { focusCallbacks?.onPause?.invoke() },
+                            onFinish = { c, u -> focusCallbacks?.onFinish?.invoke(c, u, false) },
+                            onCancel = { focusCallbacks?.onCancel?.invoke() },
+                            onUpdateSettings = onUpdateSettings,
+                            showBackButton = false,
+                            focusCallbacks = focusCallbacks
+                        )
+                    }
+                } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (!showCreateHabit && (selectedTab == NeonTab.HOME || selectedTab == NeonTab.HABITS)) {
                         NeonTopBrandBar(
@@ -404,12 +445,14 @@ fun NeonEditionRoot(
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         if (showCreateHabit) {
                             val todayForEdit = rememberCurrentLocalDate()
-                            val editingStreak = remember(editingHabit, allLogs, todayForEdit) {
+                            val rescuedDates = ExecutingTheme.settings
+                            val editingStreak = remember(editingHabit, allLogs, todayForEdit, rescuedDates) {
                                 editingHabit?.let { h ->
                                     StreakCalculator.calculate(
                                         h,
                                         allLogs.filter { it.habitId == h.id },
-                                        todayForEdit
+                                        todayForEdit,
+                                        rescuedDates
                                     ).currentStreak
                                 } ?: 0
                             }
@@ -571,6 +614,7 @@ fun NeonEditionRoot(
                             }
                         }
                     }
+                    }
                 }
             }
         }
@@ -715,8 +759,9 @@ private fun NeonHomeTab(
         allTasks.filter { it.dateIso == selectedDateIso }
     }
 
-    val bestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
+    val rescuedDates = ExecutingTheme.settings
+    val bestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today, rescuedDates).currentStreak } ?: 0
     }
 
     val hasHistory = remember(allHabits, allLogs, today) {
@@ -787,11 +832,12 @@ private fun NeonHomeTab(
         )
     }
 
+    val densityTokens = ExecutingTheme.density
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 4.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 4.dp, bottom = bottomClearance),
+        verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
     ) {
         item(key = "neon_home_top_widgets") {
             NeonWidgetSlot(
@@ -860,6 +906,18 @@ private fun NeonHomeTab(
             }
         }
 
+        if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
+            item(key = "neon_at_risk_banner") {
+                `in`.evorez.executing.ui.components.AtRiskHomeBanner(
+                    habits = activeHabits,
+                    logs = allLogs,
+                    dismissedKeys = settings.dismissedRiskHabitKeys,
+                    onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
+                    onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
+                )
+            }
+        }
+
         if (smartNextRecommendation != null && phase4Actions != null) {
             item(key = "neon_smart_next_action") {
                 SmartNextActionCard(
@@ -868,6 +926,12 @@ private fun NeonHomeTab(
                     onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
                     onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
                 )
+            }
+        }
+
+        if (phase4Actions != null) {
+            item(key = "neon_smart_productivity_strip") {
+                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
             }
         }
 
@@ -895,8 +959,7 @@ private fun NeonHomeTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (selectedDate != today) {
-                                Text(
-                                    text = "TODAY",
+                                Text(stringResource(R.string.ui_today),
                                     fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp,
@@ -910,8 +973,7 @@ private fun NeonHomeTab(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
-                            Text(
-                                text = "FULL PLAN >",
+                            Text(stringResource(R.string.ui_full_plan),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
@@ -1036,11 +1098,10 @@ private fun NeonHomeTab(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Make today count.", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        Text("Deploy a habit, add a task, or paste a list.", style = MaterialTheme.typography.bodySmall, color = palette.cyan)
+                        Text(stringResource(R.string.ui_make_today_count), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        Text(stringResource(R.string.ui_deploy_a_habit_add_a_task_or_paste_a_list), style = MaterialTheme.typography.bodySmall, color = palette.cyan)
                         if (phase4Actions != null) {
-                            Text(
-                                text = "PASTE MULTIPLE >",
+                            Text(stringResource(R.string.ui_paste_multiple_2),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1060,11 +1121,16 @@ private fun NeonHomeTab(
         } else {
             val remainingForDate = scheduledForDate.filter { habit ->
                 val log = logByHabitAndDate[habit.id to selectedDateIso]
-                HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) != HabitDayState.COMPLETED
+                val st = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
+                st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
             }
             val completedListForDate = scheduledForDate.filter { habit ->
                 val log = logByHabitAndDate[habit.id to selectedDateIso]
                 HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
+            }
+            val skippedListForDate = scheduledForDate.filter { habit ->
+                val log = logByHabitAndDate[habit.id to selectedDateIso]
+                HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.INTENTIONALLY_SKIPPED
             }
 
             if (remainingForDate.isNotEmpty()) {
@@ -1075,8 +1141,8 @@ private fun NeonHomeTab(
                             remainingForDate.forEachIndexed { idx, habit ->
                                 val log = logByHabitAndDate[habit.id to selectedDateIso]
                                 val frac = HabitScheduleEngine.progressFraction(habit, log)
-                                val hStreak = remember(habit, allLogs, today) {
-                                    StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                    StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                                 }
                                 NeonMissionRow(
                                     habit = habit,
@@ -1087,13 +1153,8 @@ private fun NeonHomeTab(
                                     canComplete = canCompleteSel,
                                     onToggle = {
                                         if (!canCompleteSel) return@NeonMissionRow
-                                        if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                            haptics.buttonPress()
-                                            onOpenNumericLog(habit, selectedDateIso)
-                                        } else {
-                                            haptics.habitCheck(true)
-                                            onToggleHabitOnDate(habit, selectedDateIso)
-                                        }
+                                        haptics.habitCheck(true)
+                                        onToggleHabitOnDate(habit, selectedDateIso)
                                     },
                                     onOpenDetail = {
                                         haptics.buttonPress()
@@ -1129,8 +1190,7 @@ private fun NeonHomeTab(
                                     tint = palette.lime,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text(
-                                    text = "Today's done. Well executed.",
+                                Text(stringResource(R.string.ui_today_s_done_well_executed),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = palette.lime
                                 )
@@ -1140,8 +1200,7 @@ private fun NeonHomeTab(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (phase4Actions != null) {
-                                    Text(
-                                        text = "REVIEW DAY >",
+                                    Text(stringResource(R.string.ui_review_day_2),
                                         fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
@@ -1155,8 +1214,7 @@ private fun NeonHomeTab(
                                             .padding(horizontal = 6.dp, vertical = 4.dp)
                                     )
                                 }
-                                Text(
-                                    text = "PLAN TOMORROW >",
+                                Text(stringResource(R.string.ui_plan_tomorrow_2),
                                     fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp,
@@ -1181,36 +1239,50 @@ private fun NeonHomeTab(
                     NeonGlassCard(cornerRadius = 18.dp) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             tasksForDate.forEachIndexed { idx, task ->
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable(enabled = canCompleteSel) {
-                                            haptics.habitCheck(!task.isCompleted)
-                                            onToggleTask(task)
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                val isSkipped = !task.isCompleted &&
+                                    "${task.id}|${task.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                                `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                    enabled = canCompleteSel && phase4Actions != null,
+                                    isCompleted = task.isCompleted,
+                                    isSkipped = isSkipped,
+                                    shape = RoundedCornerShape(14.dp),
+                                    liteMode = settings.liteMode,
+                                    reduceMotion = ExecutingTheme.reduceMotion,
+                                    onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) },
+                                    onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) }
                                 ) {
-                                    Text(
-                                        text = task.title,
-                                        style = MaterialTheme.typography.bodyMedium.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                                        ),
-                                        color = if (task.isCompleted) palette.inkSecondary else palette.inkPrimary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    NeonMissionCheckbox(
-                                        done = task.isCompleted,
-                                        enabled = canCompleteSel,
-                                        onToggle = {
-                                            haptics.habitCheck(!task.isCompleted)
-                                            onToggleTask(task)
-                                        }
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(palette.cardBg)
+                                            .clickable(enabled = canCompleteSel) {
+                                                haptics.habitCheck(!task.isCompleted)
+                                                onToggleTask(task)
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isSkipped) "${task.title} · Skipped" else task.title,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                                            ),
+                                            color = if (task.isCompleted || isSkipped) palette.inkSecondary else palette.inkPrimary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        NeonMissionCheckbox(
+                                            done = task.isCompleted,
+                                            enabled = canCompleteSel,
+                                            onToggle = {
+                                                haptics.habitCheck(!task.isCompleted)
+                                                onToggleTask(task)
+                                            }
+                                        )
+                                    }
                                 }
                                 if (idx < tasksForDate.lastIndex) {
                                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 14.dp))
@@ -1256,8 +1328,8 @@ private fun NeonHomeTab(
                                 Column(modifier = Modifier.fillMaxWidth()) {
                                     completedListForDate.forEachIndexed { idx, habit ->
                                         val log = logByHabitAndDate[habit.id to selectedDateIso]
-                                        val hStreak = remember(habit, allLogs, today) {
-                                            StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                                        val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                            StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                                         }
                                         NeonMissionRow(
                                             habit = habit,
@@ -1277,6 +1349,75 @@ private fun NeonHomeTab(
                                             }
                                         )
                                         if (idx < completedListForDate.lastIndex) {
+                                            HorizontalDivider(
+                                                color = palette.cardBorder.copy(alpha = 0.45f),
+                                                modifier = Modifier.padding(horizontal = 14.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (skippedListForDate.isNotEmpty()) {
+                val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+                item(key = "neon_missions_skipped") {
+                    var skippedExpanded by rememberSaveable(selectedDateIso) { mutableStateOf(false) }
+                    NeonGlassCard(cornerRadius = 16.dp) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        skippedExpanded = !skippedExpanded
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "SKIPPED (${skippedListForDate.size})",
+                                    fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.inkSecondary
+                                )
+                                Icon(
+                                    imageVector = if (skippedExpanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                    contentDescription = null,
+                                    tint = palette.inkSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            AnimatedVisibility(visible = skippedExpanded) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    skippedListForDate.forEachIndexed { idx, habit ->
+                                        val log = logByHabitAndDate[habit.id to selectedDateIso]
+                                        val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                                            StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
+                                        }
+                                        NeonMissionRow(
+                                            habit = habit,
+                                            log = log,
+                                            done = false,
+                                            progressFraction = 0f,
+                                            streakDays = hStreak,
+                                            canComplete = canCompleteSel,
+                                            onToggle = {
+                                                if (!canCompleteSel) return@NeonMissionRow
+                                                phase4Actions?.unskipHabit?.invoke(habit, selectedDateIso)
+                                                    ?: onToggleHabitOnDate(habit, selectedDateIso)
+                                            },
+                                            onOpenDetail = {
+                                                haptics.buttonPress()
+                                                onOpenHabitDetail(habit.id)
+                                            }
+                                        )
+                                        if (idx < skippedListForDate.lastIndex) {
                                             HorizontalDivider(
                                                 color = palette.cardBorder.copy(alpha = 0.45f),
                                                 modifier = Modifier.padding(horizontal = 14.dp)
@@ -1314,6 +1455,16 @@ private fun NeonHomeTab(
                 sectionTitle = "NEON WIDGETS",
                 lazyListState = listState,
                 showHeaderWhenEmpty = true
+            )
+        }
+
+        item(key = "home_personal_growth_strip") {
+            `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(settings = ExecutingTheme.settings)
+        }
+
+        item(key = "neon_daily_quote") {
+            `in`.evorez.executing.ui.components.DailyQuoteFooter(
+                modifier = Modifier.padding(top = 4.dp)
             )
         }
     }
@@ -1428,7 +1579,7 @@ private fun NeonMissionCheckbox(
         contentAlignment = Alignment.Center
     ) {
         if (done) {
-            Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color(0xFF050814), modifier = Modifier.size(16.dp))
+            Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = Color(0xFF050814), modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -1446,6 +1597,11 @@ private fun NeonMissionRow(
     onOpenDetail: () -> Unit
 ) {
     val palette = LocalNeonColors.current
+    val phase4Actions = LocalPhase4Actions.current
+    val appSettings = ExecutingTheme.settings
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val dateIso = log?.dateIso ?: LocalDate.now().toString()
+    val isSkipped = log?.state == HabitDayState.INTENTIONALLY_SKIPPED
     val leadColor = when (habit.colorKey) {
         "magenta" -> palette.magenta
         "violet", "amethyst" -> palette.violet
@@ -1453,105 +1609,123 @@ private fun NeonMissionRow(
         else -> palette.cyan
     }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onOpenDetail)
-            .padding(horizontal = 12.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+        enabled = canComplete && phase4Actions != null,
+        isCompleted = done,
+        isSkipped = isSkipped,
+        shape = RoundedCornerShape(14.dp),
+        liteMode = appSettings.liteMode,
+        reduceMotion = reduceMotion,
+        onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, dateIso) },
+        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, dateIso) }
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(34.dp)
-                .clip(CyberChamferShape(cutDp = 6.dp))
-                .background(leadColor.copy(alpha = 0.14f))
-                .border(1.dp, leadColor.copy(alpha = 0.45f), CyberChamferShape(cutDp = 6.dp)),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .background(palette.cardBg)
+                .clickable(onClick = onOpenDetail)
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Image(
-                painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = habit.name,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
-                ),
-                color = if (done) palette.inkSecondary else palette.inkPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (showDetails) {
-                val curVal = (log?.recordedValue ?: 0.0).toInt()
-                val target = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
-                val sub = when (habit.type) {
-                    HabitType.DURATION -> "${if (done) target else curVal} of $target min"
-                    HabitType.NUMERICAL -> "${if (done) target else curVal} of $target ${habit.unit}".trim()
-                    else -> habit.reminderTimeMinutes?.let { formatTime12Hour(it) } ?: habit.category
-                }
-                Text(sub, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1)
-            }
-        }
-
-        if (showDetails) {
-            if (habit.isTopThree) {
-                NeonBadgeChip(text = "TOP 3", accent = palette.magenta)
-            } else if (streakDays > 0) {
-                NeonBadgeChip(text = "${streakDays}D", accent = palette.flameOrange)
-            } else {
-                NeonBadgeChip(text = habit.category.take(6).uppercase(), accent = leadColor)
-            }
-
+            val customLead = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                colorKey = habit.colorKey,
+                customColorHex = habit.customColorHex,
+                isDark = palette.isDark
+            ) ?: leadColor
             Box(
                 modifier = Modifier
-                    .width(36.dp)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(palette.cardSoft)
+                    .size(34.dp)
+                    .clip(CyberChamferShape(cutDp = 6.dp))
+                    .background(customLead.copy(alpha = 0.14f))
+                    .border(1.dp, customLead.copy(alpha = 0.45f), CyberChamferShape(cutDp = 6.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                val barFrac = progressFraction.coerceIn(if (done) 1f else 0.10f, 1f)
+                if (habit.emoji.isNotBlank()) {
+                    Text(text = habit.emoji, fontSize = 18.sp)
+                } else {
+                    Image(
+                        painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = if (isSkipped) "${habit.name} · Skipped" else habit.name,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (done || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                    ),
+                    color = if (done || isSkipped) palette.inkSecondary else palette.inkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (showDetails) {
+                    val curVal = (log?.recordedValue ?: 0.0).toInt()
+                    val target = HabitScheduleEngine.effectiveTargetValue(habit).toInt().coerceAtLeast(1)
+                    val sub = when (habit.type) {
+                        HabitType.DURATION -> "${if (done) target else curVal} of $target min"
+                        HabitType.NUMERICAL -> "${if (done) target else curVal} of $target ${habit.unit}".trim()
+                        else -> habit.reminderTimeMinutes?.let { formatTime12Hour(it) } ?: habit.category
+                    }
+                    Text(sub, style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary, maxLines = 1)
+                }
+            }
+
+            if (showDetails) {
+                if (habit.isTopThree) {
+                    NeonBadgeChip(text = "TOP 3", accent = palette.magenta)
+                } else if (streakDays > 0) {
+                    NeonBadgeChip(text = "${streakDays}D", accent = palette.flameOrange)
+                } else {
+                    NeonBadgeChip(text = habit.category.take(6).uppercase(), accent = leadColor)
+                }
+
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(barFrac)
-                        .fillMaxHeight()
+                        .width(36.dp)
+                        .height(5.dp)
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (done) palette.lime else leadColor)
+                        .background(palette.cardSoft)
+                ) {
+                    val barFrac = progressFraction.coerceIn(if (done) 1f else 0.10f, 1f)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(barFrac)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (done) palette.lime else leadColor)
+                    )
+                }
+            }
+
+            if (canComplete && !done && phase4Actions != null &&
+                (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+            ) {
+                HabitSmartQuickActionPill(
+                    habit = habit,
+                    log = log,
+                    linkedTracker = null,
+                    waterCupSizeMl = appSettings.waterCupSizeMl,
+                    onToggleBoolean = onToggle,
+                    onQuickIncrement = { delta ->
+                        phase4Actions.incrementHabitQuickly(habit, dateIso, delta)
+                    },
+                    onOpenQuickLog = {
+                        phase4Actions.openQuickLogForHabit(habit, dateIso)
+                    },
+                    onLaunchFocus = {
+                        phase4Actions.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
+                    }
                 )
             }
-        }
 
-        val p4 = LocalPhase4Actions.current
-        val appSettings = ExecutingTheme.settings
-        if (canComplete && !done && p4 != null &&
-            (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
-        ) {
-            val dateIso = log?.dateIso ?: LocalDate.now().toString()
-            HabitSmartQuickActionPill(
-                habit = habit,
-                log = log,
-                linkedTracker = null,
-                waterCupSizeMl = appSettings.waterCupSizeMl,
-                onToggleBoolean = onToggle,
-                onQuickIncrement = { delta ->
-                    p4.incrementHabitQuickly(habit, dateIso, delta)
-                },
-                onOpenQuickLog = {
-                    p4.openQuickLogForHabit(habit, dateIso)
-                },
-                onLaunchFocus = {
-                    p4.launchFocusForHabit(habit, log?.recordedValue ?: 0.0)
-                }
-            )
+            NeonMissionCheckbox(done = done, enabled = canComplete, onToggle = onToggle)
         }
-
-        NeonMissionCheckbox(done = done, enabled = canComplete, onToggle = onToggle)
     }
 }
 
@@ -1713,8 +1887,7 @@ private fun NeonHabitsTab(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Text(
-                            text = "Add Habit",
+                        Text(stringResource(R.string.ui_add_habit),
                             fontFamily = ExecutingFonts.ManropeFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
@@ -1818,12 +1991,8 @@ private fun NeonHabitsTab(
                 logsByDateAndHabit = logsByDateAndHabit,
                 tasksByDate = tasksByDate,
                 onToggleHabitOnDate = { h, d ->
-                    if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION)) {
-                        onOpenNumericLog(h, d.toString())
-                    } else {
-                        haptics.habitCheck(true)
-                        onToggleHabitOnDate(h, d.toString())
-                    }
+                    haptics.habitCheck(true)
+                    onToggleHabitOnDate(h, d.toString())
                 },
                 onToggleTask = onToggleTask,
                 onOpenHabitDetail = onOpenHabitDetail,
@@ -1900,8 +2069,7 @@ private fun NeonHabitsTab(
                             style = MaterialTheme.typography.titleSmall,
                             color = palette.inkPrimary
                         )
-                        Text(
-                            text = "Tap + Add Habit to create a new quest",
+                        Text(stringResource(R.string.ui_tap_add_habit_to_create_a_new_quest),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.cyan
                         )
@@ -1912,8 +2080,9 @@ private fun NeonHabitsTab(
             items(filteredList, key = { it.id }) { habit ->
                 val log = logByHabitAndDate[habit.id to selectedDateIso]
                 val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
-                val hStreak = remember(habit, allLogs, today) {
-                    StreakCalculator.calculate(habit, allLogs, today).currentStreak
+                val rescuedDates = ExecutingTheme.settings
+                val hStreak = remember(habit, allLogs, today, rescuedDates) {
+                    StreakCalculator.calculate(habit, allLogs, today, rescuedDates).currentStreak
                 }
                 val leadColor = when (habit.colorKey) {
                     "magenta" -> palette.magenta
@@ -1922,20 +2091,37 @@ private fun NeonHabitsTab(
                     else -> palette.cyan
                 }
 
-                NeonGlassCard(
-                    cornerRadius = 18.dp,
-                    borderBrush = Brush.horizontalGradient(
-                        listOf(leadColor.copy(alpha = 0.55f), palette.cardBorder)
-                    ),
-                    onClick = {
-                        haptics.buttonPress()
-                        onOpenHabitDetail(habit.id)
-                    },
-                    onLongClick = {
-                        haptics.buttonPress()
-                        longPressedHabit = habit
-                    }
+                val targetIso = if (selectedDateIso.isNotBlank()) selectedDateIso else todayIso
+                val canCompleteTarget = HabitScheduleEngine.isCompletionAllowedForDateIso(targetIso)
+                val targetLog = logByHabitAndDate[habit.id to targetIso]
+                val isSkipped = targetLog?.state == HabitDayState.INTENTIONALLY_SKIPPED
+                val phase4Actions = LocalPhase4Actions.current
+
+                `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                    enabled = !habit.isArchived && canCompleteTarget && phase4Actions != null,
+                    isCompleted = done,
+                    isSkipped = isSkipped,
+                    shape = RoundedCornerShape(18.dp),
+                    liteMode = ExecutingTheme.settings.liteMode,
+                    reduceMotion = ExecutingTheme.reduceMotion,
+                    onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, targetIso) },
+                    onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, targetIso) },
+                    onSwipeUnskip = { phase4Actions?.unskipHabit?.invoke(habit, targetIso) }
                 ) {
+                    NeonGlassCard(
+                        cornerRadius = 18.dp,
+                        borderBrush = Brush.horizontalGradient(
+                            listOf(leadColor.copy(alpha = 0.55f), palette.cardBorder)
+                        ),
+                        onClick = {
+                            haptics.buttonPress()
+                            onOpenHabitDetail(habit.id)
+                        },
+                        onLongClick = {
+                            haptics.buttonPress()
+                            longPressedHabit = habit
+                        }
+                    ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1943,20 +2129,29 @@ private fun NeonHabitsTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        val customLead = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                            colorKey = habit.colorKey,
+                            customColorHex = habit.customColorHex,
+                            isDark = palette.isDark
+                        ) ?: leadColor
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CyberChamferShape(cutDp = 7.dp))
-                                .background(leadColor.copy(alpha = 0.14f))
-                                .border(1.dp, leadColor.copy(alpha = 0.5f), CyberChamferShape(cutDp = 7.dp)),
+                                .background(customLead.copy(alpha = 0.14f))
+                                .border(1.dp, customLead.copy(alpha = 0.5f), CyberChamferShape(cutDp = 7.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Image(
-                                painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
-                                contentDescription = null,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.size(26.dp)
-                            )
+                            if (habit.emoji.isNotBlank()) {
+                                Text(text = habit.emoji, fontSize = 20.sp)
+                            } else {
+                                Image(
+                                    painter = painterResource(id = fluentHabitIconRes(habit.iconKey, habit.category, habit.name)),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
                         }
 
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -1996,25 +2191,40 @@ private fun NeonHabitsTab(
                                 horizontalAlignment = Alignment.End,
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                val badgeText = when {
-                                    habit.isArchived -> "PAUSED"
-                                    habit.isTopThree -> "TOP 3"
-                                    hStreak > 0 -> "${hStreak}D"
-                                    else -> habit.category.take(6).uppercase()
+                                if (isSkipped && canCompleteTarget && phase4Actions != null) {
+                                    Text(stringResource(R.string.ui_restore),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = palette.cyan,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(palette.cyan.copy(alpha = 0.14f))
+                                            .clickable {
+                                                haptics.buttonPress()
+                                                phase4Actions.unskipHabit(habit, targetIso)
+                                            }
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    )
+                                } else {
+                                    val badgeText = when {
+                                        habit.isArchived -> "PAUSED"
+                                        habit.isTopThree -> "TOP 3"
+                                        hStreak > 0 -> "${hStreak}D"
+                                        else -> habit.category.take(6).uppercase()
+                                    }
+                                    val badgeAccent = when {
+                                        habit.isArchived -> palette.amber
+                                        habit.isTopThree -> palette.magenta
+                                        hStreak > 0 -> palette.flameOrange
+                                        else -> palette.cyan
+                                    }
+                                    NeonBadgeChip(text = badgeText, accent = badgeAccent)
                                 }
-                                val badgeAccent = when {
-                                    habit.isArchived -> palette.amber
-                                    habit.isTopThree -> palette.magenta
-                                    hStreak > 0 -> palette.flameOrange
-                                    else -> palette.cyan
-                                }
-                                NeonBadgeChip(text = badgeText, accent = badgeAccent)
                             }
                         }
 
                         if (manageMode) {
                             IconButton(onClick = { onEditHabit(habit) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "Edit habit", tint = palette.cyan, modifier = Modifier.size(17.dp))
+                                Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_habit), tint = palette.cyan, modifier = Modifier.size(17.dp))
                             }
                             IconButton(
                                 onClick = { onArchiveHabit(habit.id, !habit.isArchived) },
@@ -2028,7 +2238,7 @@ private fun NeonHabitsTab(
                                 )
                             }
                             IconButton(onClick = { onDeleteHabit(habit.id) }, modifier = Modifier.size(30.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete habit", tint = palette.danger, modifier = Modifier.size(17.dp))
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_habit), tint = palette.danger, modifier = Modifier.size(17.dp))
                             }
                         } else if (habit.isArchived) {
                             Surface(
@@ -2040,8 +2250,7 @@ private fun NeonHabitsTab(
                                     onArchiveHabit(habit.id, false)
                                 }
                             ) {
-                                Text(
-                                    text = "Resume",
+                                Text(stringResource(R.string.a11y_resume),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = palette.cyan,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -2050,22 +2259,41 @@ private fun NeonHabitsTab(
                         } else {
                             val targetIso = if (selectedDateIso.isNotBlank()) selectedDateIso else todayIso
                             val canCompleteTarget = HabitScheduleEngine.isCompletionAllowedForDateIso(targetIso)
+                            if (canCompleteTarget && !done && phase4Actions != null &&
+                                (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION)
+                            ) {
+                                HabitSmartQuickActionPill(
+                                    habit = habit,
+                                    log = targetLog,
+                                    linkedTracker = null,
+                                    waterCupSizeMl = ExecutingTheme.settings.waterCupSizeMl,
+                                    onToggleBoolean = {
+                                        haptics.habitCheck(!done)
+                                        onToggleHabitOnDate(habit, targetIso)
+                                    },
+                                    onQuickIncrement = { delta ->
+                                        phase4Actions.incrementHabitQuickly(habit, targetIso, delta)
+                                    },
+                                    onOpenQuickLog = {
+                                        phase4Actions.openQuickLogForHabit(habit, targetIso)
+                                    },
+                                    onLaunchFocus = {
+                                        phase4Actions.launchFocusForHabit(habit, targetLog?.recordedValue ?: 0.0)
+                                    }
+                                )
+                            }
                             NeonMissionCheckbox(
                                 done = done,
                                 enabled = canCompleteTarget,
                                 onToggle = {
                                     if (!canCompleteTarget) return@NeonMissionCheckbox
-                                    if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
-                                        haptics.buttonPress()
-                                        onOpenNumericLog(habit, targetIso)
-                                    } else {
-                                        haptics.habitCheck(!done)
-                                        onToggleHabitOnDate(habit, targetIso)
-                                    }
+                                    haptics.habitCheck(!done)
+                                    onToggleHabitOnDate(habit, targetIso)
                                 }
                             )
                         }
                     }
+                }
                 }
             }
         }
@@ -2108,6 +2336,7 @@ private fun NeonPlanTab(
     onOpenTemplates: () -> Unit
 ) {
     val palette = LocalNeonColors.current
+    val settings = ExecutingTheme.settings
     val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
     val planListState = rememberLazyListState()
@@ -2146,12 +2375,20 @@ private fun NeonPlanTab(
         HabitScheduleEngine.habitsForDate(allHabits, selectedLogsMap, selectedDate)
             .sortedWith(compareBy<HabitEntity> { it.startTimeMinutes ?: it.reminderTimeMinutes ?: Int.MAX_VALUE }.thenBy { it.sortOrder })
     }
-    val topThreeHabits = remember(selectedDayHabits) {
-        selectedDayHabits.filter { it.isTopThree }.take(3)
-    }
     val selectedDayTasks = remember(allTasks, selectedDateIso) {
         allTasks.filter { it.dateIso == selectedDateIso }
     }
+    val topPriorityResolution = remember(selectedDate, allHabits, selectedLogsMap, selectedDayTasks, settings.skippedTaskKeys, today) {
+        TopPriorityEngine.resolveForDate(
+            targetDate = selectedDate,
+            allHabits = allHabits,
+            logsForTargetDate = selectedLogsMap,
+            allTasks = selectedDayTasks,
+            skippedTaskKeys = settings.skippedTaskKeys,
+            today = today
+        )
+    }
+    val topThreeHabits = topPriorityResolution.topPriorityHabits
     val selectedDayBlocks = remember(allBlocks, selectedDateIso) {
         allBlocks.filter { it.dateIso == selectedDateIso }.sortedBy { it.startMinutes }
     }
@@ -2196,8 +2433,7 @@ private fun NeonPlanTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Plan",
+                    Text(stringResource(R.string.ui_plan),
                         fontFamily = ExecutingFonts.ManropeFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 26.sp,
@@ -2218,8 +2454,7 @@ private fun NeonPlanTab(
                             onOpenAddForDate()
                         }
                     ) {
-                        Text(
-                            text = "+ ADD",
+                        Text(stringResource(R.string.ui_add),
                             fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
@@ -2314,8 +2549,7 @@ private fun NeonPlanTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             NeonSectionHeader(title = "JOURNAL (${selDayJournals.size})")
-                            Text(
-                                text = "Open →",
+                            Text(stringResource(R.string.ui_open),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.cyan,
                                 modifier = Modifier.clickable { onOpenJournal() }
@@ -2383,42 +2617,57 @@ private fun NeonPlanTab(
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         NeonSectionHeader(title = "TOP PRIORITIES", trailing = "${topThreeHabits.size}/3")
                         val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+                        val phase4Actions = LocalPhase4Actions.current
+                        val appSettings = ExecutingTheme.settings
+                        val reduceMotion = ExecutingTheme.reduceMotion
                         topThreeHabits.forEach { habit ->
                             val log = logByHabitAndDate[habit.id to selectedDateIso]
-                            val done = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today) == HabitDayState.COMPLETED
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(palette.cardSoft)
-                                    .clickable { onOpenHabitDetail(habit.id) }
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            val dayState = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
+                            val done = dayState == HabitDayState.COMPLETED
+                            val skipped = dayState == HabitDayState.INTENTIONALLY_SKIPPED
+                            `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                enabled = canCompleteSel && phase4Actions != null,
+                                isCompleted = done,
+                                isSkipped = skipped,
+                                shape = RoundedCornerShape(10.dp),
+                                liteMode = appSettings.liteMode,
+                                reduceMotion = reduceMotion,
+                                onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, selectedDateIso) },
+                                onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, selectedDateIso) }
                             ) {
-                                Text(
-                                    text = habit.name,
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.inkPrimary,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                IconButton(
-                                    onClick = { onToggleTopThree(habit) },
-                                    modifier = Modifier.size(24.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(palette.cardSoft)
+                                        .clickable { onOpenHabitDetail(habit.id) }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Outlined.Star, contentDescription = "Unpin priority", tint = palette.magenta, modifier = Modifier.size(16.dp))
-                                }
-                                NeonMissionCheckbox(done = done, enabled = canCompleteSel, onToggle = {
-                                    if (!canCompleteSel) return@NeonMissionCheckbox
-                                    if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
-                                        onOpenNumericLog(habit, selectedDateIso)
-                                    } else {
+                                    Text(
+                                        text = if (skipped) "${habit.name} · Skipped" else habit.name,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            textDecoration = if (done || skipped) TextDecoration.LineThrough else null
+                                        ),
+                                        color = if (done || skipped) palette.inkSecondary else palette.inkPrimary,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    IconButton(
+                                        onClick = { onToggleTopThree(habit) },
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Icon(Icons.Outlined.Star, contentDescription = stringResource(R.string.a11y_unpin_priority), tint = palette.magenta, modifier = Modifier.size(16.dp))
+                                    }
+                                    NeonMissionCheckbox(done = done, enabled = canCompleteSel, onToggle = {
+                                        if (!canCompleteSel) return@NeonMissionCheckbox
                                         haptics.habitCheck(!done)
                                         onToggleHabitOnDate(habit, selectedDateIso)
-                                    }
-                                })
+                                    })
+                                }
                             }
                         }
                     }
@@ -2462,7 +2711,7 @@ private fun NeonPlanTab(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Outlined.Settings,
-                                    contentDescription = "Manage",
+                                    contentDescription = stringResource(R.string.a11y_manage),
                                     tint = if (manageTaskActions) palette.cyan else palette.inkSecondary,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -2501,109 +2750,150 @@ private fun NeonPlanTab(
                             }
 
                             if (selectedDayHabits.isEmpty() && selectedDayTasks.isEmpty()) {
-                                Text(
-                                    text = "No habits or tasks scheduled for this date.",
+                                Text(stringResource(R.string.ui_no_habits_or_tasks_scheduled_for_this_date),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.inkSecondary
                                 )
                             } else {
                                 val remaining = selectedDayHabits.filter {
-                                    HabitScheduleEngine.resolveDayState(it, selectedDate, logByHabitAndDate[it.id to selectedDateIso], today) != HabitDayState.COMPLETED
+                                    val st = HabitScheduleEngine.resolveDayState(it, selectedDate, logByHabitAndDate[it.id to selectedDateIso], today)
+                                    st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                                 }
                                 val completed = selectedDayHabits.filter {
                                     HabitScheduleEngine.resolveDayState(it, selectedDate, logByHabitAndDate[it.id to selectedDateIso], today) == HabitDayState.COMPLETED
                                 }
 
                                 val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedDateIso)
+                                val phase4Actions = LocalPhase4Actions.current
+                                val appSettings = ExecutingTheme.settings
+                                val reduceMotion = ExecutingTheme.reduceMotion
                                 remaining.forEach { habit ->
                                     val timeMin = habit.startTimeMinutes ?: habit.reminderTimeMinutes
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(palette.cardSoft)
-                                            .combinedClickable(
-                                                onClick = { onOpenHabitDetail(habit.id) },
-                                                onLongClick = {
-                                                    haptics.buttonPress()
-                                                    longPressedHabit = habit
-                                                }
-                                            )
-                                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    val habitSkipped = logByHabitAndDate[habit.id to selectedDateIso]?.state == HabitDayState.INTENTIONALLY_SKIPPED
+                                    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                        enabled = canCompleteSel && phase4Actions != null,
+                                        isCompleted = false,
+                                        isSkipped = habitSkipped,
+                                        shape = RoundedCornerShape(12.dp),
+                                        liteMode = appSettings.liteMode,
+                                        reduceMotion = reduceMotion,
+                                        onSwipeComplete = { phase4Actions?.swipeCompleteHabit?.invoke(habit, selectedDateIso) },
+                                        onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, selectedDateIso) }
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                            text = habit.name,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = palette.inkPrimary,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        if (timeMin != null) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(palette.cardSoft)
+                                                .combinedClickable(
+                                                    onClick = { onOpenHabitDetail(habit.id) },
+                                                    onLongClick = {
+                                                        haptics.buttonPress()
+                                                        longPressedHabit = habit
+                                                    }
+                                                )
+                                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
                                                 Text(
-                                                    text = formatTime12Hour(timeMin),
-                                                    fontFamily = ExecutingFonts.IbmPlexMonoFamily,
-                                                    fontSize = 10.sp,
-                                                    color = palette.cyan
+                                                    text = if (habitSkipped) "${habit.name} · Skipped" else habit.name,
+                                                    style = MaterialTheme.typography.bodySmall.copy(
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        textDecoration = if (habitSkipped) TextDecoration.LineThrough else null
+                                                    ),
+                                                    color = if (habitSkipped) palette.inkSecondary else palette.inkPrimary,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                if (timeMin != null) {
+                                                    Text(
+                                                        text = formatTime12Hour(timeMin),
+                                                        fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                                                        fontSize = 10.sp,
+                                                        color = palette.cyan
+                                                    )
+                                                }
+                                            }
+                                            IconButton(
+                                                onClick = { onToggleTopThree(habit) },
+                                                modifier = Modifier.size(26.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (habit.isTopThree) Icons.Outlined.Star else Icons.Outlined.StarOutline,
+                                                    contentDescription = stringResource(R.string.a11y_pin_priority),
+                                                    tint = if (habit.isTopThree) palette.magenta else palette.inkMuted,
+                                                    modifier = Modifier.size(16.dp)
                                                 )
                                             }
-                                        }
-                                        IconButton(
-                                            onClick = { onToggleTopThree(habit) },
-                                            modifier = Modifier.size(26.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = if (habit.isTopThree) Icons.Outlined.Star else Icons.Outlined.StarOutline,
-                                                contentDescription = "Pin priority",
-                                                tint = if (habit.isTopThree) palette.magenta else palette.inkMuted,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                        if (manageTaskActions) {
-                                            IconButton(onClick = { onEditHabit(habit) }, modifier = Modifier.size(26.dp)) {
-                                                Icon(Icons.Outlined.Edit, contentDescription = "Edit", tint = palette.cyan, modifier = Modifier.size(15.dp))
+                                            if (manageTaskActions) {
+                                                IconButton(onClick = { onEditHabit(habit) }, modifier = Modifier.size(26.dp)) {
+                                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit), tint = palette.cyan, modifier = Modifier.size(15.dp))
+                                                }
+                                                IconButton(onClick = { onDeleteHabit(habit.id) }, modifier = Modifier.size(26.dp)) {
+                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete), tint = palette.danger, modifier = Modifier.size(15.dp))
+                                                }
                                             }
-                                            IconButton(onClick = { onDeleteHabit(habit.id) }, modifier = Modifier.size(26.dp)) {
-                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete", tint = palette.danger, modifier = Modifier.size(15.dp))
-                                            }
-                                        }
-                                        NeonMissionCheckbox(done = false, enabled = canCompleteSel, onToggle = {
-                                            if (!canCompleteSel) return@NeonMissionCheckbox
-                                            if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                onOpenNumericLog(habit, selectedDateIso)
-                                            } else {
+                                            NeonMissionCheckbox(done = false, enabled = canCompleteSel, onToggle = {
+                                                if (!canCompleteSel) return@NeonMissionCheckbox
                                                 haptics.habitCheck(true)
                                                 onToggleHabitOnDate(habit, selectedDateIso)
-                                            }
-                                        })
+                                            })
+                                        }
                                     }
                                 }
 
                                 selectedDayTasks.forEach { task ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(palette.cardSoft)
-                                            .clickable(enabled = canCompleteSel) { onToggleTask(task) }
-                                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    val isSkipped = !task.isCompleted &&
+                                        "${task.id}|${task.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                                    `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                        enabled = canCompleteSel && phase4Actions != null,
+                                        isCompleted = task.isCompleted,
+                                        isSkipped = isSkipped,
+                                        shape = RoundedCornerShape(12.dp),
+                                        liteMode = appSettings.liteMode,
+                                        reduceMotion = reduceMotion,
+                                        onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(task) },
+                                        onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(task) },
+                                        onSwipeUnskip = { phase4Actions?.unskipTask?.invoke(task) }
                                     ) {
-                                        Text(
-                                            text = task.title,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                                textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None
-                                            ),
-                                            color = if (task.isCompleted) palette.inkSecondary else palette.inkPrimary,
-                                            modifier = Modifier.weight(1f),
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        NeonMissionCheckbox(done = task.isCompleted, enabled = canCompleteSel, onToggle = { onToggleTask(task) })
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(palette.cardSoft)
+                                                .clickable(enabled = canCompleteSel) { onToggleTask(task) }
+                                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = if (isSkipped) "${task.title} · Skipped" else task.title,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else TextDecoration.None
+                                                ),
+                                                color = if (task.isCompleted || isSkipped) palette.inkSecondary else palette.inkPrimary,
+                                                modifier = Modifier.weight(1f),
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (isSkipped && canCompleteSel && phase4Actions != null) {
+                                                Text(stringResource(R.string.ui_restore),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = palette.cyan,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .clickable {
+                                                            haptics.buttonPress()
+                                                            phase4Actions.unskipTask(task)
+                                                        }
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                            NeonMissionCheckbox(done = task.isCompleted, enabled = canCompleteSel, onToggle = { onToggleTask(task) })
+                                        }
                                     }
                                 }
 
@@ -2627,35 +2917,45 @@ private fun NeonPlanTab(
                                     AnimatedVisibility(visible = completedExpanded) {
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             completed.forEach { habit ->
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(12.dp))
-                                                        .background(palette.cardSoft)
-                                                        .combinedClickable(
-                                                            onClick = { onOpenHabitDetail(habit.id) },
-                                                            onLongClick = {
-                                                                haptics.buttonPress()
-                                                                longPressedHabit = habit
-                                                            }
-                                                        )
-                                                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                `in`.evorez.executing.ui.components.ExecutingSwipeActionRow(
+                                                    enabled = canCompleteSel && phase4Actions != null,
+                                                    isCompleted = true,
+                                                    isSkipped = false,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    liteMode = appSettings.liteMode,
+                                                    reduceMotion = reduceMotion,
+                                                    onSwipeSkip = { phase4Actions?.swipeSkipHabit?.invoke(habit, selectedDateIso) }
                                                 ) {
-                                                    Text(
-                                                        text = habit.name,
-                                                        style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough),
-                                                        color = palette.inkSecondary,
-                                                        modifier = Modifier.weight(1f),
-                                                        maxLines = 2,
-                                                        overflow = TextOverflow.Ellipsis
-                                                    )
-                                                    NeonMissionCheckbox(done = true, enabled = canCompleteSel, onToggle = {
-                                                        if (!canCompleteSel) return@NeonMissionCheckbox
-                                                        haptics.habitCheck(false)
-                                                        onToggleHabitOnDate(habit, selectedDateIso)
-                                                    })
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .background(palette.cardSoft)
+                                                            .combinedClickable(
+                                                                onClick = { onOpenHabitDetail(habit.id) },
+                                                                onLongClick = {
+                                                                    haptics.buttonPress()
+                                                                    longPressedHabit = habit
+                                                                }
+                                                            )
+                                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = habit.name,
+                                                            style = MaterialTheme.typography.bodySmall.copy(textDecoration = TextDecoration.LineThrough),
+                                                            color = palette.inkSecondary,
+                                                            modifier = Modifier.weight(1f),
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis
+                                                        )
+                                                        NeonMissionCheckbox(done = true, enabled = canCompleteSel, onToggle = {
+                                                            if (!canCompleteSel) return@NeonMissionCheckbox
+                                                            haptics.habitCheck(false)
+                                                            onToggleHabitOnDate(habit, selectedDateIso)
+                                                        })
+                                                    }
                                                 }
                                             }
                                         }
@@ -2675,14 +2975,14 @@ private fun NeonPlanTab(
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenGoals) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.TrackChanges, contentDescription = null, tint = palette.cyan)
-                            Text("Goals", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_goals), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text("${goals.count { !it.goal.isCompleted }} active", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenRoutines) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.Repeat, contentDescription = null, tint = palette.magenta)
-                            Text("Routines", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_routines), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text("${routines.size} stacks", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
@@ -2691,15 +2991,33 @@ private fun NeonPlanTab(
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenJournal) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.Book, contentDescription = null, tint = palette.lime)
-                            Text("Journal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Daily debrief", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_journal), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_daily_debrief), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenTemplates) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet)
-                            Text("Templates", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Starter packs", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.a11y_templates), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_starter_packs), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        }
+                    }
+                }
+                val neonLibraryAction = LocalPhase4Actions.current?.openLibrary
+                NeonGlassCard(
+                    cornerRadius = 16.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { neonLibraryAction?.invoke() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Outlined.Book, contentDescription = null, tint = palette.cyan)
+                        Column {
+                            Text(stringResource(R.string.ui_executing_library), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_books_applied_learning), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                 }
@@ -2724,7 +3042,7 @@ private fun NeonPlanTab(
                     ) {
                         Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.cyan)
-                            Text("Create Habit for this date", color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_create_habit_for_this_date), color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (targetDate != today) {
@@ -2737,7 +3055,7 @@ private fun NeonPlanTab(
                         ) {
                             Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = palette.magenta)
-                                Text("Jump to Today", color = palette.inkPrimary, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.a11y_jump_to_today), color = palette.inkPrimary, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -2745,7 +3063,7 @@ private fun NeonPlanTab(
             },
             confirmButton = {
                 TextButton(onClick = { longPressedDate = null }) {
-                    Text("Close", color = palette.cyan)
+                    Text(stringResource(R.string.a11y_close), color = palette.cyan)
                 }
             }
         )
@@ -2830,11 +3148,12 @@ private fun NeonStatusTab(
         (stats.completionSummary.ratePercent ?: 0) - (prevSummary.ratePercent ?: 0)
     } else null
 
-    val currentBestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
+    val rescuedDates = ExecutingTheme.settings
+    val currentBestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today, rescuedDates).currentStreak } ?: 0
     }
-    val allTimeBestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).longestStreak } ?: 0
+    val allTimeBestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today, rescuedDates).longestStreak } ?: 0
     }
     val totalCompletedCount = remember(allLogs, startDate, today) {
         allLogs.count { l ->
@@ -2920,8 +3239,7 @@ private fun NeonStatusTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Status",
+                    Text(stringResource(R.string.ui_status),
                         fontFamily = ExecutingFonts.ManropeFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 26.sp,
@@ -2989,8 +3307,7 @@ private fun NeonStatusTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "EXECUTION SCORE",
+                            Text(stringResource(R.string.ui_execution_score),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
@@ -2999,7 +3316,7 @@ private fun NeonStatusTab(
                             )
                             Icon(
                                 imageVector = Icons.Outlined.Info,
-                                contentDescription = "How Execution Score works",
+                                contentDescription = stringResource(R.string.a11y_how_execution_score_works),
                                 tint = palette.cyan,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -3197,6 +3514,30 @@ private fun NeonStatusTab(
             }
         }
 
+        item(key = "neon_vs_past_you") {
+            `in`.evorez.executing.ui.components.VsPastYouInsightCard(
+                allHabits = allHabits,
+                allLogs = allLogs,
+                focusSessions = focusSessions,
+                routines = emptyList(),
+                tasks = allTasks,
+                journalEntries = journalEntries,
+                trackerLogs = trackerLogs,
+                weights = settings.scoreWeights,
+                firstDayOfWeek = settings.resolvedFirstDayOfWeek()
+            )
+        }
+        item(key = "neon_at_risk_habits") {
+            val phase4 = LocalPhase4Actions.current
+            `in`.evorez.executing.ui.components.AtRiskHabitsInsightCard(
+                habits = activeHabits,
+                logs = allLogs,
+                dismissedKeys = settings.dismissedRiskHabitKeys,
+                onOpenHabitDetail = { hid -> phase4?.openHabitDetailById?.invoke(hid) },
+                onDismissRisk = { key -> phase4?.dismissAtRiskHabit?.invoke(key) }
+            )
+        }
+
         // Secondary stats & deep links collapsed under MORE INSIGHTS
         item(key = "neon_more_insights_toggle") {
             NeonGlassCard(
@@ -3211,8 +3552,7 @@ private fun NeonStatusTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "MORE INSIGHTS",
+                    Text(stringResource(R.string.ui_more_insights_2),
                         fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
@@ -3234,8 +3574,7 @@ private fun NeonStatusTab(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NeonGlassCard(cornerRadius = 18.dp, modifier = Modifier.weight(1.25f)) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "STREAK HEAT (30D)",
+                            Text(stringResource(R.string.ui_streak_heat_30d),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
@@ -3281,8 +3620,7 @@ private fun NeonStatusTab(
                         onClick = onOpenGoals
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "GOALS",
+                            Text(stringResource(R.string.ui_goals_2),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
@@ -3296,8 +3634,7 @@ private fun NeonStatusTab(
                                 fontSize = 22.sp,
                                 color = palette.cyan
                             )
-                            Text(
-                                text = "Completed",
+                            Text(stringResource(R.string.a11y_completed),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
@@ -3318,13 +3655,13 @@ private fun NeonStatusTab(
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenWeeklyReview) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(18.dp))
-                            Text("Weekly Review", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.a11y_weekly_review), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                     }
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenFocus) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = palette.lime, modifier = Modifier.size(18.dp))
-                            Text("Focus Studio", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_focus_studio), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                     }
                 }
@@ -3336,7 +3673,7 @@ private fun NeonStatusTab(
         AlertDialog(
             onDismissRequest = { showScoreInfoDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("How Execution Score Works", color = palette.inkPrimary) },
+            title = { Text(stringResource(R.string.ui_how_execution_score_works), color = palette.inkPrimary) },
             text = {
                 Text(
                     text = if (!hasHistory) {
@@ -3350,7 +3687,7 @@ private fun NeonStatusTab(
             },
             confirmButton = {
                 TextButton(onClick = { showScoreInfoDialog = false }) {
-                    Text("Got it", color = palette.cyan)
+                    Text(stringResource(R.string.ui_got_it), color = palette.cyan)
                 }
             }
         )
@@ -3477,8 +3814,9 @@ private fun NeonProfileTab(
     val hasHistory = remember(activeHabits, allLogs, today) {
         ExecutionStatsCalculator.hasSufficientAppHistory(activeHabits, allLogs, today)
     }
-    val currentBestStreak = remember(activeHabits, allLogs, today) {
-        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today).currentStreak } ?: 0
+    val rescuedDates = ExecutingTheme.settings
+    val currentBestStreak = remember(activeHabits, allLogs, today, rescuedDates) {
+        activeHabits.maxOfOrNull { StreakCalculator.calculate(it, allLogs, today, rescuedDates).currentStreak } ?: 0
     }
     val totalCompletedAllTime = remember(allLogs) {
         allLogs.count { it.state == HabitDayState.COMPLETED }
@@ -3553,7 +3891,7 @@ private fun NeonProfileTab(
                                     if (bmp != null) {
                                         Image(
                                             bitmap = bmp.asImageBitmap(),
-                                            contentDescription = "Profile photo",
+                                            contentDescription = stringResource(R.string.a11y_profile_photo),
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
@@ -3581,10 +3919,9 @@ private fun NeonProfileTab(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Icon(Icons.Outlined.Edit, contentDescription = "Edit name", tint = palette.cyan, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_name), tint = palette.cyan, modifier = Modifier.size(16.dp))
                                 }
-                                Text(
-                                    text = "Build · Execute · Stay Locked In",
+                                Text(stringResource(R.string.ui_build_execute_stay_locked_in),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.inkSecondary
                                 )
@@ -3625,7 +3962,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, contentDescription = null, tint = palette.cyan)
-                            Text("Dark Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_dark_mode), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = palette.isDark,
@@ -3653,8 +3990,8 @@ private fun NeonProfileTab(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.cyan)
                             Column {
-                                Text("Lite Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Simplify glow & glass for speed", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_lite_mode), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_simplify_glow_glass_for_speed), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                             }
                         }
                         Switch(
@@ -3683,7 +4020,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = palette.cyan)
-                            Text("Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.a11y_reminders), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = notifController.isChecked(settings),
@@ -3720,7 +4057,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = palette.violet)
-                            Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_sound_effects), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.focusSoundEnabled,
@@ -3739,7 +4076,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
-                            Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_haptic_feedback), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.hapticsEnabled,
@@ -3776,6 +4113,15 @@ private fun NeonProfileTab(
             Spacer(Modifier.height(6.dp))
             NeonGlassCard(cornerRadius = 18.dp) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val neonCloudAction = LocalPhase4Actions.current?.openAccountCloudBackup
+                    NeonProfileNavRow(
+                        icon = Icons.Outlined.CloudQueue,
+                        accent = palette.cyan,
+                        title = "Account & Cloud Backup",
+                        trailingText = "",
+                        onClick = { neonCloudAction?.invoke() ?: onOpenBackup() }
+                    )
+                    HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f))
                     NeonProfileNavRow(
                         icon = Icons.Outlined.Backup,
                         accent = palette.cyan,
@@ -3803,8 +4149,8 @@ private fun NeonProfileTab(
                     NeonProfileNavRow(
                         icon = Icons.Outlined.AutoAwesome,
                         accent = palette.lime,
-                        title = "Premium Plans",
-                        trailingText = "From ₹41.58/mo",
+                        title = "Executing Premium",
+                        trailingText = "Free",
                         onClick = onOpenPremiumPlans
                     )
                 }
@@ -3830,8 +4176,7 @@ private fun NeonProfileTab(
                             Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.magenta)
                         }
                         Column {
-                            Text(
-                                text = "EXECUTION SCORE",
+                            Text(stringResource(R.string.ui_execution_score),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontSize = 9.sp,
                                 color = palette.inkSecondary
@@ -3862,8 +4207,7 @@ private fun NeonProfileTab(
                             Icon(Icons.Outlined.Check, contentDescription = null, tint = palette.lime)
                         }
                         Column {
-                            Text(
-                                text = "HABITS COMPLETED",
+                            Text(stringResource(R.string.ui_habits_completed),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontSize = 9.sp,
                                 color = palette.inkSecondary
@@ -3886,12 +4230,12 @@ private fun NeonProfileTab(
         AlertDialog(
             onDismissRequest = { showEditName = false },
             containerColor = palette.cardBg,
-            title = { Text("Profile Name", color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_profile_name), color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = draftName,
                     onValueChange = { draftName = it },
-                    label = { Text("Display Name") },
+                    label = { Text(stringResource(R.string.ui_display_name_2)) },
                     singleLine = true
                 )
             },
@@ -3899,10 +4243,10 @@ private fun NeonProfileTab(
                 TextButton(onClick = {
                     onUpdateSettings { it.copy(userName = draftName.trim()) }
                     showEditName = false
-                }) { Text("Save", color = palette.cyan) }
+                }) { Text(stringResource(R.string.ui_save), color = palette.cyan) }
             },
             dismissButton = {
-                TextButton(onClick = { showEditName = false }) { Text("Cancel", color = palette.inkSecondary) }
+                TextButton(onClick = { showEditName = false }) { Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary) }
             }
         )
     }

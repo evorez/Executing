@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.neon
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -205,7 +207,7 @@ fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
         val beamAlpha = if (palette.isDark) 0.16f else 0.08f
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.magenta.copy(alpha = beamAlpha * 0.85f), Color.Transparent),
+                colors = listOf(palette.magenta.copy(alpha = beamAlpha * 0.85f), palette.magenta.copy(alpha = 0f)),
                 center = Offset(size.width * 0.86f, size.height * 0.10f),
                 radius = size.width * 0.78f
             ),
@@ -214,7 +216,7 @@ fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.cyan.copy(alpha = beamAlpha * 0.80f), Color.Transparent),
+                colors = listOf(palette.cyan.copy(alpha = beamAlpha * 0.80f), palette.cyan.copy(alpha = 0f)),
                 center = Offset(size.width * 0.14f, size.height * 0.28f),
                 radius = size.width * 0.72f
             ),
@@ -223,7 +225,7 @@ fun NeonBackdropCanvas(modifier: Modifier = Modifier) {
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.violet.copy(alpha = beamAlpha * 0.75f), Color.Transparent),
+                colors = listOf(palette.violet.copy(alpha = beamAlpha * 0.75f), palette.violet.copy(alpha = 0f)),
                 center = Offset(size.width * 0.65f, size.height * 0.78f),
                 radius = size.width * 0.80f
             ),
@@ -255,18 +257,16 @@ fun NeonTopBrandBar(
         modifier = modifier.executingTopSafePadding(),
         horizontalPadding = 16.dp,
         verticalPadding = 8.dp,
-        leftContent = {
+        leftContent = { maxLeftWidth ->
             ExecutingTopLeftBrand(
-                editionSuffix = "Neon",
+                editionSuffix = null,
                 textColor = palette.inkPrimary,
-                pillContainerColor = palette.cardSoft,
-                pillBorderColor = palette.cyan.copy(alpha = 0.55f),
-                pillTextColor = palette.cyan,
-                iconSize = 44.dp,
-                fontSize = 20.sp,
-                letterSpacing = 0.5.sp,
+                iconSize = 36.dp,
+                fontSize = 17.5.sp,
+                letterSpacing = 0.75.sp,
                 fontWeight = FontWeight.ExtraBold,
-                stackEditionPillBelow = true
+                stackEditionPillBelow = false,
+                maxWidth = maxLeftWidth
             )
         },
         centerBadge = if (showRankBadge) {
@@ -287,7 +287,7 @@ fun NeonTopBrandBar(
             ) {
                 NeonCircleIconButton(
                     icon = if (isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                    contentDescription = "Toggle Dark or Light Mode. Long press to open Appearance Studio",
+                    contentDescription = stringResource(R.string.a11y_toggle_dark_or_light_mode_long_press_to_open_appearance),
                     onClick = onToggleTheme,
                     onLongClick = {
                         haptics.segmentSwitch()
@@ -297,7 +297,7 @@ fun NeonTopBrandBar(
                 Box {
                     NeonCircleIconButton(
                         icon = Icons.Outlined.Notifications,
-                        contentDescription = "Notifications",
+                        contentDescription = stringResource(R.string.a11y_notifications),
                         onClick = onOpenNotifications
                     )
                     Box(
@@ -316,7 +316,7 @@ fun NeonTopBrandBar(
                     borderColor = palette.cyan.copy(alpha = 0.55f),
                     borderWidth = 1.dp,
                     tint = palette.cyan,
-                    contentDescription = "Profile & Settings",
+                    contentDescription = stringResource(R.string.a11y_profile_settings),
                     onClick = {
                         haptics.buttonPress()
                         onOpenSettings()
@@ -449,7 +449,7 @@ fun NeonGlassCard(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = (if (palette.isDark) 0.10f else 0.36f) * sheenStrength),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.46f
@@ -680,25 +680,63 @@ fun NeonBottomNavBar(
     onSelectTab: (NeonTab) -> Unit,
     modifier: Modifier = Modifier,
     hostedInExternalPill: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = false,
+    isFocusSelected: Boolean = false,
+    onSelectFocus: () -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
     val tabs = NeonTab.entries
-    val items = remember {
-        tabs.map { tab ->
-            when (tab) {
-                NeonTab.HOME -> EditionNavItem(tab.label, ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home)
-                NeonTab.HABITS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits)
-                NeonTab.PLAN -> EditionNavItem(tab.label, ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner)
-                NeonTab.STATUS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
-                NeonTab.PROFILE -> EditionNavItem(tab.label, Icons.Outlined.Person, Icons.Outlined.Person)
+    val items = remember(showFocusTab) {
+        if (!showFocusTab) {
+            tabs.map { tab ->
+                when (tab) {
+                    NeonTab.HOME -> EditionNavItem(tab.label, ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home)
+                    NeonTab.HABITS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits)
+                    NeonTab.PLAN -> EditionNavItem(tab.label, ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner)
+                    NeonTab.STATUS -> EditionNavItem(tab.label, ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
+                    NeonTab.PROFILE -> EditionNavItem(tab.label, Icons.Outlined.Person, Icons.Outlined.Person)
+                }
             }
+        } else {
+            listOf(
+                EditionNavItem(NeonTab.HOME.label, ExecutingNavbarIcons.Home, ExecutingNavbarIcons.Home),
+                EditionNavItem(NeonTab.HABITS.label, ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+                EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
+                EditionNavItem(NeonTab.PLAN.label, ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
+                EditionNavItem(NeonTab.STATUS.label, ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights)
+            )
+        }
+    }
+    val selectedIndex = if (!showFocusTab) {
+        tabs.indexOf(selectedTab).coerceAtLeast(0)
+    } else if (isFocusSelected) {
+        2
+    } else {
+        when (selectedTab) {
+            NeonTab.HOME -> 0
+            NeonTab.HABITS -> 1
+            NeonTab.PLAN -> 3
+            NeonTab.STATUS -> 4
+            NeonTab.PROFILE -> 0
         }
     }
     EditionSlidingNavBar(
         items = items,
-        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
-        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        selectedIndex = selectedIndex,
+        onSelectIndex = { idx ->
+            if (!showFocusTab) {
+                onSelectTab(tabs[idx])
+            } else {
+                when (idx) {
+                    0 -> onSelectTab(NeonTab.HOME)
+                    1 -> onSelectTab(NeonTab.HABITS)
+                    2 -> onSelectFocus()
+                    3 -> onSelectTab(NeonTab.PLAN)
+                    4 -> onSelectTab(NeonTab.STATUS)
+                }
+            }
+        },
         containerColor = palette.navBg,
         containerBorderColor = palette.cardBorder,
         lensFillBrush = Brush.linearGradient(

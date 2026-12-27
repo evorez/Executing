@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 enum class DeviceCredentialStatus {
     AVAILABLE,
@@ -76,6 +77,8 @@ object AppLockManager {
     @Volatile
     private var suppressRelockSetAtNs: Long = 0L
 
+    private val externalAuthFlowDepth = AtomicInteger(0)
+
     private val oneTimeAlarmGrants = ConcurrentHashMap<String, OneTimeAlarmGrant>()
 
     private val authenticators: Int
@@ -109,7 +112,20 @@ object AppLockManager {
         suppressNextBackgroundLock = true
     }
 
+    fun beginExternalAuthFlow() {
+        externalAuthFlowDepth.incrementAndGet()
+        suppressNextRelockForSystemActivity()
+    }
+
+    fun endExternalAuthFlow() {
+        val remaining = externalAuthFlowDepth.updateAndGet { cur -> (cur - 1).coerceAtLeast(0) }
+        if (remaining == 0) {
+            clearSuppressRelock()
+        }
+    }
+
     fun clearSuppressRelock() {
+        if (externalAuthFlowDepth.get() > 0) return
         suppressNextBackgroundLock = false
         suppressRelockSetAtNs = 0L
     }
@@ -117,9 +133,11 @@ object AppLockManager {
     /**
      * If a transient system dialog/chooser returned window focus to the activity without stopping it,
      * clear any unused background-relock suppression so a subsequent genuine Home-press locks normally.
+     * While an external Google auth / Drive consent flow is actively running, keep suppression intact
+     * across transient Credential Manager / Play Services window focus transitions.
      */
     fun onActivityWindowFocusGained() {
-        if (!isAuthenticating && suppressNextBackgroundLock) {
+        if (!isAuthenticating && externalAuthFlowDepth.get() == 0 && suppressNextBackgroundLock) {
             clearSuppressRelock()
         }
     }

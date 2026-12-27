@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +49,7 @@ fun TrackerLinkConflictDialog(
         shape = RoundedCornerShape(ExecutingRadii.lg),
         containerColor = colors.surfaceElevated,
         title = {
-            Text("Sync existing records?", color = colors.textPrimary)
+            Text(stringResource(R.string.ui_sync_existing_records), color = colors.textPrimary)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -105,7 +107,7 @@ fun TrackerLinkConflictDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
             }
         }
     )

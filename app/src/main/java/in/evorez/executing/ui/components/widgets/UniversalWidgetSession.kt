@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.widgets
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.theme.LocalResolvedAppearance
 
 data class WidgetGalleryRequest(
@@ -308,7 +310,7 @@ fun UniversalWidgetSessionOverlay(
             exit = fadeOut() + slideOutVertically { -it },
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
+                .executingTopSafePadding()
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Column(
@@ -339,9 +341,8 @@ fun UniversalWidgetSessionOverlay(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(Icons.Outlined.Add, contentDescription = "Add Widget", tint = tokens.accent, modifier = Modifier.size(16.dp))
-                                Text(
-                                    text = "Add",
+                                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_add_widget_2), tint = tokens.accent, modifier = Modifier.size(16.dp))
+                                Text(stringResource(R.string.a11y_add),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = tokens.accent
                                 )
@@ -356,7 +357,7 @@ fun UniversalWidgetSessionOverlay(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.Undo,
-                                contentDescription = "Undo",
+                                contentDescription = stringResource(R.string.a11y_undo),
                                 tint = if (session.canUndo) tokens.inkPrimary else tokens.inkSecondary.copy(alpha = 0.35f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -370,7 +371,7 @@ fun UniversalWidgetSessionOverlay(
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Outlined.Redo,
-                                contentDescription = "Redo",
+                                contentDescription = stringResource(R.string.a11y_redo),
                                 tint = if (session.canRedo) tokens.inkPrimary else tokens.inkSecondary.copy(alpha = 0.35f),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -384,7 +385,7 @@ fun UniversalWidgetSessionOverlay(
                             ) {
                                 Icon(
                                     Icons.Outlined.MoreVert,
-                                    contentDescription = "Layout options",
+                                    contentDescription = stringResource(R.string.a11y_layout_options),
                                     tint = tokens.inkPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -411,7 +412,7 @@ fun UniversalWidgetSessionOverlay(
                                 }
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text("Save Current as Preset") },
+                                    text = { Text(stringResource(R.string.ui_save_current_as_preset)) },
                                     leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                     onClick = {
                                         overflowMenuExpanded = false
@@ -427,7 +428,7 @@ fun UniversalWidgetSessionOverlay(
                                                     onClick = { session.deleteCustomPreset(custom.id) },
                                                     modifier = Modifier.size(22.dp)
                                                 ) {
-                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete preset", modifier = Modifier.size(15.dp))
+                                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_preset), modifier = Modifier.size(15.dp))
                                                 }
                                             },
                                             onClick = {
@@ -439,7 +440,7 @@ fun UniversalWidgetSessionOverlay(
                                 }
                                 HorizontalDivider()
                                 DropdownMenuItem(
-                                    text = { Text("Reset Layout…", color = Color(0xFFEF4444)) },
+                                    text = { Text(stringResource(R.string.ui_reset_layout), color = Color(0xFFEF4444)) },
                                     leadingIcon = {
                                         Icon(Icons.Outlined.RestartAlt, contentDescription = null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
                                     },
@@ -462,9 +463,8 @@ fun UniversalWidgetSessionOverlay(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Cancel", tint = tokens.inkSecondary, modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = "Cancel",
+                                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_cancel), tint = tokens.inkSecondary, modifier = Modifier.size(14.dp))
+                                Text(stringResource(R.string.a11y_cancel),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = tokens.inkSecondary
                                 )
@@ -482,9 +482,8 @@ fun UniversalWidgetSessionOverlay(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Icon(Icons.Outlined.Check, contentDescription = "Done", tint = Color.White, modifier = Modifier.size(14.dp))
-                                Text(
-                                    text = "Done",
+                                Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = Color.White, modifier = Modifier.size(14.dp))
+                                Text(stringResource(R.string.a11y_done),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = Color.White
                                 )
@@ -514,8 +513,7 @@ fun UniversalWidgetSessionOverlay(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Text(
-                                text = "Undo",
+                            Text(stringResource(R.string.a11y_undo),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = tokens.accent,
                                 modifier = Modifier.clickable { session.undoLastRemoval() }
@@ -596,18 +594,18 @@ fun UniversalWidgetSessionOverlay(
     if (session.showResetConfirmation) {
         AlertDialog(
             onDismissRequest = { session.showResetConfirmation = false },
-            title = { Text("Reset widget layout?", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_reset_widget_layout), fontWeight = FontWeight.Bold) },
             text = {
                 Text("This will restore the default widgets and placements for ${activeEdition.name.lowercase().replaceFirstChar { it.uppercase() }}. You can still Undo or Cancel before tapping Done.")
             },
             confirmButton = {
                 TextButton(onClick = { session.resetLayoutToDefault() }) {
-                    Text("Reset", color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_reset), color = Color(0xFFEF4444), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { session.showResetConfirmation = false }) {
-                    Text("Keep Current")
+                    Text(stringResource(R.string.ui_keep_current))
                 }
             }
         )
@@ -618,28 +616,28 @@ fun UniversalWidgetSessionOverlay(
         var presetName by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { session.showSavePresetDialog = false },
-            title = { Text("Save Layout Preset", fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_save_layout_preset), fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Save your current widget arrangement across all tabs so you can restore it anytime.")
+                    Text(stringResource(R.string.ui_save_your_current_widget_arrangement_across_all_tabs_so_y))
                     Spacer(Modifier.height(2.dp))
                     OutlinedTextField(
                         value = presetName,
                         onValueChange = { presetName = it },
                         singleLine = true,
-                        label = { Text("Preset name") },
-                        placeholder = { Text("e.g. Deep Focus Morning") }
+                        label = { Text(stringResource(R.string.ui_preset_name)) },
+                        placeholder = { Text(stringResource(R.string.ui_e_g_deep_focus_morning)) }
                     )
                 }
             },
             confirmButton = {
                 TextButton(onClick = { session.saveCustomPreset(presetName) }) {
-                    Text("Save Preset", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_save_preset), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { session.showSavePresetDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.a11y_cancel))
                 }
             }
         )

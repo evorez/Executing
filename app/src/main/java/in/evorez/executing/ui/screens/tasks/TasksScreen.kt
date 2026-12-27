@@ -1,5 +1,8 @@
 package `in`.evorez.executing.ui.screens.tasks
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
+import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -59,6 +63,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Loop
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Notifications
@@ -83,11 +88,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -131,6 +133,7 @@ import `in`.evorez.executing.data.templates.TemplateTimeBlockItem
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.HabitStatsSummary
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
@@ -155,9 +158,12 @@ import `in`.evorez.executing.ui.components.ExecutingConfirmDialog
 import `in`.evorez.executing.ui.components.ExecutingEmptyState
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
+import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.QuickLogBottomSheet
+import `in`.evorez.executing.ui.components.QuickLogTarget
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.UniversalCompactTimelineJumpBar
 import `in`.evorez.executing.ui.components.UniversalTimelineModeToggle
@@ -187,7 +193,44 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+private class TasksScreenProps(
+    val activeHabits: List<HabitEntity>,
+    val archivedHabits: List<HabitEntity>,
+    val allLogs: List<HabitLogEntity>,
+    val goals: List<GoalWithMilestones>,
+    val customTemplates: List<CustomTemplateEntity>,
+    val deletedBuiltInTemplateIds: Set<String>,
+    val journalEntries: List<JournalEntryEntity>,
+    val trackers: List<PersonalTrackerEntity>,
+    val trackerLogs: List<TrackerLogEntity>,
+    val appLockEnabled: Boolean,
+    val onToggleHabitOnDate: (HabitEntity, String) -> Unit,
+    val onLogHabitValue: (HabitEntity, String, Double) -> Unit,
+    val onSetExplicitState: (HabitEntity, String, HabitDayState) -> Unit,
+    val onSaveTask: (HabitEntity) -> Unit,
+    val onDuplicateHabit: (HabitEntity) -> Unit,
+    val onToggleTopThree: (HabitEntity) -> Unit,
+    val onArchiveHabit: (Long, Boolean) -> Unit,
+    val onDeleteTask: (Long) -> Unit,
+    val onReorderHabits: (List<Long>) -> Unit,
+    val onRolloverTasks: (List<Long>, String) -> Unit,
+    val onApplyTemplateDay: (StarterTemplate, String) -> Unit,
+    val onSaveCustomTemplate: (CustomTemplateEntity) -> Unit,
+    val onDeleteCustomTemplate: (Long) -> Unit,
+    val onDeleteBuiltInTemplate: (String) -> Unit,
+    val onRestoreDefaultTemplates: () -> Unit,
+    val onEnsureRemindersEnabled: () -> Unit,
+    val onOpenHabitDetail: (Long) -> Unit,
+    val onOpenRoutines: () -> Unit,
+    val onOpenCalendar: () -> Unit,
+    val onOpenGoals: () -> Unit,
+    val onOpenJournal: () -> Unit,
+    val allTasks: List<TaskEntity>,
+    val onToggleTask: (TaskEntity) -> Unit,
+    val settings: AppSettings,
+    val onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)?
+)
+
 @Composable
 fun TasksScreen(
     activeHabits: List<HabitEntity>,
@@ -226,6 +269,86 @@ fun TasksScreen(
     settings: AppSettings = AppSettings(),
     onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null
 ) {
+    TasksScreenImpl(
+        TasksScreenProps(
+            activeHabits = activeHabits,
+            archivedHabits = archivedHabits,
+            allLogs = allLogs,
+            goals = goals,
+            customTemplates = customTemplates,
+            deletedBuiltInTemplateIds = deletedBuiltInTemplateIds,
+            journalEntries = journalEntries,
+            trackers = trackers,
+            trackerLogs = trackerLogs,
+            appLockEnabled = appLockEnabled,
+            onToggleHabitOnDate = onToggleHabitOnDate,
+            onLogHabitValue = onLogHabitValue,
+            onSetExplicitState = onSetExplicitState,
+            onSaveTask = onSaveTask,
+            onDuplicateHabit = onDuplicateHabit,
+            onToggleTopThree = onToggleTopThree,
+            onArchiveHabit = onArchiveHabit,
+            onDeleteTask = onDeleteTask,
+            onReorderHabits = onReorderHabits,
+            onRolloverTasks = onRolloverTasks,
+            onApplyTemplateDay = onApplyTemplateDay,
+            onSaveCustomTemplate = onSaveCustomTemplate,
+            onDeleteCustomTemplate = onDeleteCustomTemplate,
+            onDeleteBuiltInTemplate = onDeleteBuiltInTemplate,
+            onRestoreDefaultTemplates = onRestoreDefaultTemplates,
+            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+            onOpenHabitDetail = onOpenHabitDetail,
+            onOpenRoutines = onOpenRoutines,
+            onOpenCalendar = onOpenCalendar,
+            onOpenGoals = onOpenGoals,
+            onOpenJournal = onOpenJournal,
+            allTasks = allTasks,
+            onToggleTask = onToggleTask,
+            settings = settings,
+            onUpdateSettings = onUpdateSettings
+        )
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+private fun TasksScreenImpl(props: TasksScreenProps) {
+    val activeHabits = props.activeHabits
+    val archivedHabits = props.archivedHabits
+    val allLogs = props.allLogs
+    val goals = props.goals
+    val customTemplates = props.customTemplates
+    val deletedBuiltInTemplateIds = props.deletedBuiltInTemplateIds
+    val journalEntries = props.journalEntries
+    val trackers = props.trackers
+    val trackerLogs = props.trackerLogs
+    val appLockEnabled = props.appLockEnabled
+    val onToggleHabitOnDate = props.onToggleHabitOnDate
+    val onLogHabitValue = props.onLogHabitValue
+    val onSetExplicitState = props.onSetExplicitState
+    val onSaveTask = props.onSaveTask
+    val onDuplicateHabit = props.onDuplicateHabit
+    val onToggleTopThree = props.onToggleTopThree
+    val onArchiveHabit = props.onArchiveHabit
+    val onDeleteTask = props.onDeleteTask
+    val onReorderHabits = props.onReorderHabits
+    val onRolloverTasks = props.onRolloverTasks
+    val onApplyTemplateDay = props.onApplyTemplateDay
+    val onSaveCustomTemplate = props.onSaveCustomTemplate
+    val onDeleteCustomTemplate = props.onDeleteCustomTemplate
+    val onDeleteBuiltInTemplate = props.onDeleteBuiltInTemplate
+    val onRestoreDefaultTemplates = props.onRestoreDefaultTemplates
+    val onEnsureRemindersEnabled = props.onEnsureRemindersEnabled
+    val onOpenHabitDetail = props.onOpenHabitDetail
+    val onOpenRoutines = props.onOpenRoutines
+    val onOpenCalendar = props.onOpenCalendar
+    val onOpenGoals = props.onOpenGoals
+    val onOpenJournal = props.onOpenJournal
+    val allTasks = props.allTasks
+    val onToggleTask = props.onToggleTask
+    val settings = props.settings
+    val onUpdateSettings = props.onUpdateSettings
+
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
     val reducedMotion = ExecutingTheme.reduceMotion
@@ -339,11 +462,24 @@ fun TasksScreen(
     val dayTasks = remember(allKnownHabits, logsForSelectedDate, selectedDate) {
         HabitScheduleEngine.habitsForDate(allKnownHabits, logsForSelectedDate, selectedDate)
     }
-    val timedTasks = remember(dayTasks) {
+    val topPriorityResolution = remember(allKnownHabits, logsForSelectedDate, allTasks, settings.skippedTaskKeys, selectedDate, today) {
+        TopPriorityEngine.resolveForDate(
+            targetDate = selectedDate,
+            allHabits = allKnownHabits,
+            logsForTargetDate = logsForSelectedDate,
+            allTasks = allTasks,
+            skippedTaskKeys = settings.skippedTaskKeys,
+            today = today
+        )
+    }
+    val topPriorityHabitIds = remember(topPriorityResolution) {
+        topPriorityResolution.topPriorityHabits.map { it.id }.toSet()
+    }
+    val timedTasks = remember(dayTasks, topPriorityHabitIds) {
         dayTasks
             .filter { it.startTimeMinutes != null }
             .sortedWith(
-                compareByDescending<HabitEntity> { it.isTopThree }
+                compareByDescending<HabitEntity> { it.isTopThree || it.id in topPriorityHabitIds }
                     .thenBy { it.startTimeMinutes ?: Int.MAX_VALUE }
                     .thenBy { it.sortOrder }
                     .thenBy { it.id }
@@ -375,7 +511,7 @@ fun TasksScreen(
         listOf("All") + sourceList.map { it.category }.distinct().sorted()
     }
 
-    val filteredCanonical = remember(sourceList, searchQuery, selectedCategory) {
+    val filteredCanonical = remember(sourceList, searchQuery, selectedCategory, topPriorityHabitIds) {
         sourceList
             .filter { h ->
                 (selectedCategory == "All" || h.category == selectedCategory) &&
@@ -383,7 +519,7 @@ fun TasksScreen(
                         h.description.contains(searchQuery, ignoreCase = true))
             }
             .sortedWith(
-                compareByDescending<HabitEntity> { it.isTopThree }
+                compareByDescending<HabitEntity> { it.isTopThree || it.id in topPriorityHabitIds }
                     .thenBy { it.sortOrder }
                     .thenBy { it.id }
             )
@@ -495,7 +631,7 @@ fun TasksScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Filter tasks by name or note...") },
+                placeholder = { Text(stringResource(R.string.ui_filter_tasks_by_name_or_note)) },
                 singleLine = true,
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = executingTextFieldColors(),
@@ -581,7 +717,7 @@ fun TasksScreen(
             IconButton(onClick = { searchExpanded = !searchExpanded }, modifier = Modifier.size(34.dp)) {
                 Icon(
                     Icons.Outlined.Search,
-                    contentDescription = "Search tasks",
+                    contentDescription = stringResource(R.string.a11y_search_tasks),
                     tint = if (searchExpanded) colors.accent else colors.textPrimary,
                     modifier = Modifier.size(18.dp)
                 )
@@ -607,7 +743,7 @@ fun TasksScreen(
                 },
                 modifier = Modifier.size(34.dp)
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = "Create task", tint = colors.accent, modifier = Modifier.size(20.dp))
+                Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_create_task), tint = colors.accent, modifier = Modifier.size(20.dp))
             }
         }
 
@@ -666,13 +802,14 @@ fun TasksScreen(
             }
         }
 
+        val densityTokens = ExecutingTheme.density
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomClearance),
-            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(10.dp)
+            contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 4.dp, bottom = bottomClearance),
+            verticalArrangement = if (showTimelineView) Arrangement.spacedBy(0.dp) else Arrangement.spacedBy(densityTokens.listSpacing)
         ) {
             item(key = "classic_tasks_top_widgets") {
                 Box(modifier = Modifier.padding(bottom = if (showTimelineView) 8.dp else 0.dp)) {
@@ -736,6 +873,130 @@ fun TasksScreen(
                     showJournalPreviews = settings.canShowJournalPreviews()
                 )
             } else {
+                tasksScreenDayItems(
+                    props = props,
+                    colors = colors,
+                    haptics = haptics,
+                    reducedMotion = reducedMotion,
+                    today = today,
+                    selectedDate = selectedDate,
+                    selectedIso = selectedIso,
+                    isFutureSelected = isFutureSelected,
+                    canCompleteSelectedDate = canCompleteSelectedDate,
+                    showArchived = showArchived,
+                    onShowArchivedChange = { showArchived = it },
+                    selectedCategory = selectedCategory,
+                    onSelectedCategoryChange = { selectedCategory = it },
+                    categories = categories,
+                    classicTasksByDate = classicTasksByDate,
+                    searchQuery = searchQuery,
+                    localTaskOrder = localTaskOrder,
+                    logsByHabit = logsByHabit,
+                    habitStatsById = habitStatsById,
+                    manageTaskActions = manageTaskActions,
+                    canDragReorderTasks = canDragReorderTasks,
+                    dayTasks = dayTasks,
+                    logsForSelectedDate = logsForSelectedDate,
+                    pastIncompleteOnceTasks = pastIncompleteOnceTasks,
+                    onEditHabit = {
+                        editingTask = it
+                        showTaskSheet = true
+                    },
+                    onDeleteConfirm = { deleteConfirmHabit = it },
+                    onOpenNumeric = {
+                        numericDialogDateIso = selectedIso
+                        numericDialogHabit = it
+                    },
+                    onStreakTrigger = { id, name ->
+                        streakPulseCounter++
+                        streakBannerTarget = id to name
+                    },
+                    onOpenNewTaskDaily = { openNewTaskSheet(ScheduleType.DAILY, null) },
+                    onShowFutureDateSheet = { showFutureDateSheet = true },
+                    onShowRolloverDialog = { showRolloverDialog = true }
+                )
+            }
+        }
+    }
+
+    TasksScreenModals(
+        props = props,
+        colors = colors,
+        haptics = haptics,
+        today = today,
+        selectedDate = selectedDate,
+        selectedIso = selectedIso,
+        logsByHabit = logsByHabit,
+        dayTasks = dayTasks,
+        timedTasks = timedTasks,
+        pastIncompleteOnceTasks = pastIncompleteOnceTasks,
+        tasksWidgetLayout = tasksWidgetLayout,
+        tasksBoardData = tasksBoardData,
+        showTaskSheet = showTaskSheet,
+        editingTask = editingTask,
+        sheetDefaultSchedule = sheetDefaultSchedule,
+        sheetDefaultStartMin = sheetDefaultStartMin,
+        numericDialogHabit = numericDialogHabit,
+        numericDialogDateIso = numericDialogDateIso,
+        deleteConfirmHabit = deleteConfirmHabit,
+        showRolloverDialog = showRolloverDialog,
+        showTemplatesSheet = showTemplatesSheet,
+        showFutureDateSheet = showFutureDateSheet,
+        showTasksWidgetGallery = showTasksWidgetGallery,
+        tasksReplacingWidgetId = tasksReplacingWidgetId,
+        onDismissTaskSheet = {
+            showTaskSheet = false
+            editingTask = null
+        },
+        onDismissNumericDialog = { numericDialogHabit = null },
+        onDismissDeleteConfirm = { deleteConfirmHabit = null },
+        onDismissRolloverDialog = { showRolloverDialog = false },
+        onDismissTemplatesSheet = { showTemplatesSheet = false },
+        onDismissFutureDateSheet = { showFutureDateSheet = false },
+        onOpenNewTaskOnce = { openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null) },
+        onShowTemplatesSheet = { showTemplatesSheet = true },
+        onDismissWidgetGallery = {
+            tasksReplacingWidgetId = null
+            showTasksWidgetGallery = false
+        },
+        onClearReplacingWidgetId = { tasksReplacingWidgetId = null }
+    )
+}
+
+
+private fun LazyListScope.tasksScreenDayItems(
+    props: TasksScreenProps,
+    colors: `in`.evorez.executing.ui.theme.ExecutingColors,
+    haptics: `in`.evorez.executing.platform.haptics.ExecutingHapticsController,
+    reducedMotion: Boolean,
+    today: LocalDate,
+    selectedDate: LocalDate,
+    selectedIso: String,
+    isFutureSelected: Boolean,
+    canCompleteSelectedDate: Boolean,
+    showArchived: Boolean,
+    onShowArchivedChange: (Boolean) -> Unit,
+    selectedCategory: String,
+    onSelectedCategoryChange: (String) -> Unit,
+    categories: List<String>,
+    classicTasksByDate: Map<String, List<TaskEntity>>,
+    searchQuery: String,
+    localTaskOrder: List<HabitEntity>,
+    logsByHabit: Map<Long, List<HabitLogEntity>>,
+    habitStatsById: Map<Long, HabitStatsSummary>,
+    manageTaskActions: Boolean,
+    canDragReorderTasks: Boolean,
+    dayTasks: List<HabitEntity>,
+    logsForSelectedDate: Map<Long, HabitLogEntity>,
+    pastIncompleteOnceTasks: List<HabitEntity>,
+    onEditHabit: (HabitEntity) -> Unit,
+    onDeleteConfirm: (HabitEntity) -> Unit,
+    onOpenNumeric: (HabitEntity) -> Unit,
+    onStreakTrigger: (Long, String) -> Unit,
+    onOpenNewTaskDaily: () -> Unit,
+    onShowFutureDateSheet: () -> Unit,
+    onShowRolloverDialog: () -> Unit
+) {
 
             // Task List Section (Active/Archived + Simplified Category Filters, prioritized right below calendar)
             item(key = "tasks_list_controls") {
@@ -753,19 +1014,19 @@ fun TasksScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         StatusSegmentChip(
-                            label = "Active (${activeHabits.size})",
+                            label = "Active (${props.activeHabits.size})",
                             selected = !showArchived,
                             onClick = {
-                                showArchived = false
-                                selectedCategory = "All"
+                                onShowArchivedChange(false)
+                                onSelectedCategoryChange("All")
                             }
                         )
                         StatusSegmentChip(
-                            label = "Archived (${archivedHabits.size})",
+                            label = "Archived (${props.archivedHabits.size})",
                             selected = showArchived,
                             onClick = {
-                                showArchived = true
-                                selectedCategory = "All"
+                                onShowArchivedChange(true)
+                                onSelectedCategoryChange("All")
                             }
                         )
                     }
@@ -780,14 +1041,148 @@ fun TasksScreen(
                             ExecutingPillChip(
                                 label = cat,
                                 selected = selectedCategory == cat,
-                                onClick = { selectedCategory = cat }
+                                onClick = { onSelectedCategoryChange(cat) }
                             )
                         }
                     }
                 }
             }
 
-            if (localTaskOrder.isEmpty()) {
+            val classicDayTasks = if (!showArchived) classicTasksByDate[selectedIso].orEmpty().filter {
+                val q = searchQuery.trim().lowercase()
+                q.isEmpty() || it.title.lowercase().contains(q)
+            } else emptyList()
+
+            if (classicDayTasks.isNotEmpty()) {
+                item(key = "classic_day_tasks_$selectedIso") {
+                    val classicPhase4 = LocalPhase4Actions.current
+                    val canCompleteSel = HabitScheduleEngine.isCompletionAllowedForDateIso(selectedIso)
+                    ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "PLANNED TASKS (${classicDayTasks.size})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textTertiary,
+                                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 6.dp)
+                            )
+                            classicDayTasks.forEachIndexed { idx, task ->
+                                val isSkipped = !task.isCompleted &&
+                                    "${task.id}|${task.dateIso}" in (classicPhase4?.skippedTaskKeys.orEmpty())
+                                ExecutingSwipeActionRow(
+                                    enabled = canCompleteSel,
+                                    isCompleted = task.isCompleted,
+                                    isSkipped = isSkipped,
+                                    shape = RoundedCornerShape(14.dp),
+                                    liteMode = props.settings.liteMode,
+                                    reduceMotion = reducedMotion,
+                                    onSwipeComplete = {
+                                        if (classicPhase4 != null) classicPhase4.swipeCompleteTask(task)
+                                        else props.onToggleTask(task)
+                                    },
+                                    onSwipeSkip = {
+                                        classicPhase4?.swipeSkipTask?.invoke(task)
+                                    },
+                                    onSwipeUnskip = {
+                                        classicPhase4?.unskipTask?.invoke(task)
+                                    }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(colors.surface)
+                                            .clickable(enabled = canCompleteSel) {
+                                                haptics.habitCheck(!task.isCompleted)
+                                                props.onToggleTask(task)
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        if (canCompleteSel) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(22.dp)
+                                                    .clip(CircleShape)
+                                                    .background(if (task.isCompleted) colors.success else Color.Transparent)
+                                                    .border(
+                                                        width = if (task.isCompleted) 0.dp else 1.8.dp,
+                                                        color = if (task.isCompleted) Color.Transparent else colors.textTertiary,
+                                                        shape = CircleShape
+                                                    )
+                                                    .clickable {
+                                                        haptics.habitCheck(!task.isCompleted)
+                                                        props.onToggleTask(task)
+                                                    },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (task.isCompleted) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Check,
+                                                        contentDescription = stringResource(R.string.a11y_completed),
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(14.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Text(
+                                            text = if (isSkipped) "${task.title} · Skipped" else task.title,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontWeight = FontWeight.Medium,
+                                                textDecoration = if (task.isCompleted || isSkipped) TextDecoration.LineThrough else null
+                                            ),
+                                            color = if (task.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
+                                            modifier = Modifier.weight(1f),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        if (!task.isCompleted && !isSkipped && classicPhase4 != null) {
+                                            IconButton(
+                                                onClick = {
+                                                    haptics.buttonPress()
+                                                    classicPhase4.launchFocusForTask(task)
+                                                },
+                                                modifier = Modifier.size(30.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Timer,
+                                                    contentDescription = "Focus on ${task.title}",
+                                                    tint = colors.accent,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                        if (isSkipped && canCompleteSel && classicPhase4 != null) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = colors.surfaceMuted,
+                                                border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .clickable {
+                                                        haptics.buttonPress()
+                                                        classicPhase4.unskipTask(task)
+                                                    }
+                                            ) {
+                                                Text(stringResource(R.string.ui_restore),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = colors.accent,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                if (idx < classicDayTasks.lastIndex) {
+                                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (localTaskOrder.isEmpty() && classicDayTasks.isEmpty()) {
                 item(key = "tasks_empty") {
                     ExecutingEmptyState(
                         icon = Icons.Outlined.Check,
@@ -795,22 +1190,28 @@ fun TasksScreen(
                         message = if (showArchived) {
                             "Archived tasks preserve their complete history here."
                         } else {
-                            "Build your daily execution system one clear task at a time."
+                            "Nothing planned for this date yet."
                         },
                         actionLabel = if (!showArchived) "Create Task" else null,
-                        onAction = if (!showArchived) ({ openNewTaskSheet(ScheduleType.DAILY, null) }) else null
+                        onAction = if (!showArchived) ({ onOpenNewTaskDaily() }) else null
                     )
                 }
             } else {
                 val remainingTasks = localTaskOrder.filter { habit ->
                     val hLogs = logsByHabit[habit.id].orEmpty()
                     val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
-                    HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) != HabitDayState.COMPLETED
+                    val st = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today)
+                    st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                 }
                 val completedTasks = localTaskOrder.filter { habit ->
                     val hLogs = logsByHabit[habit.id].orEmpty()
                     val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
                     HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) == HabitDayState.COMPLETED
+                }
+                val skippedTasks = localTaskOrder.filter { habit ->
+                    val hLogs = logsByHabit[habit.id].orEmpty()
+                    val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
+                    HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today) == HabitDayState.INTENTIONALLY_SKIPPED
                 }
 
                 if (remainingTasks.isNotEmpty()) {
@@ -846,14 +1247,13 @@ fun TasksScreen(
                                         today = today,
                                         canMoveUp = index > 0 && canDragReorderTasks && remainingTasks[index - 1].isTopThree == habit.isTopThree,
                                         canMoveDown = index < remainingTasks.lastIndex && canDragReorderTasks && remainingTasks[index + 1].isTopThree == habit.isTopThree,
-                                        onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                        onOpenDetail = { props.onOpenHabitDetail(habit.id) },
                                         onEdit = {
-                                            editingTask = habit
-                                            showTaskSheet = true
+                                            onEditHabit(habit)
                                         },
-                                        onToggleTopThree = { onToggleTopThree(habit) },
-                                        onSkip = { onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED) },
-                                        onDuplicate = { onDuplicateHabit(habit) },
+                                        onToggleTopThree = { props.onToggleTopThree(habit) },
+                                        onSkip = { props.onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED) },
+                                        onDuplicate = { props.onDuplicateHabit(habit) },
                                         onMoveUp = {
                                             val fullIdx = localTaskOrder.indexOfFirst { it.id == habit.id }
                                             if (fullIdx > 0) {
@@ -861,7 +1261,7 @@ fun TasksScreen(
                                                 val tmp = mutable[fullIdx - 1]
                                                 mutable[fullIdx - 1] = mutable[fullIdx]
                                                 mutable[fullIdx] = tmp
-                                                onReorderHabits(mutable.map { it.id })
+                                                props.onReorderHabits(mutable.map { it.id })
                                             }
                                         },
                                         onMoveDown = {
@@ -871,29 +1271,26 @@ fun TasksScreen(
                                                 val tmp = mutable[fullIdx + 1]
                                                 mutable[fullIdx + 1] = mutable[fullIdx]
                                                 mutable[fullIdx] = tmp
-                                                onReorderHabits(mutable.map { it.id })
+                                                props.onReorderHabits(mutable.map { it.id })
                                             }
                                         },
-                                        onArchive = { onArchiveHabit(habit.id, !showArchived) },
-                                        onDelete = { deleteConfirmHabit = habit },
+                                        onArchive = { props.onArchiveHabit(habit.id, !showArchived) },
+                                        onDelete = { onDeleteConfirm(habit) },
                                         onOpenNumeric = {
-                                            numericDialogDateIso = selectedIso
-                                            numericDialogHabit = habit
+                                                                                        onOpenNumeric(habit)
                                         },
                                         onToggleDone = { willComplete ->
                                             if (willComplete) {
-                                                streakPulseCounter++
-                                                streakBannerTarget = habit.id to habit.name
+                                                onStreakTrigger(habit.id, habit.name)
                                             }
-                                            onToggleHabitOnDate(habit, selectedIso)
+                                            props.onToggleHabitOnDate(habit, selectedIso)
                                         },
                                         onSwipeDone = {
-                                            streakPulseCounter++
-                                            streakBannerTarget = habit.id to habit.name
+                                            onStreakTrigger(habit.id, habit.name)
                                             if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                onLogHabitValue(habit, selectedIso, HabitScheduleEngine.effectiveTargetValue(habit))
+                                                props.onLogHabitValue(habit, selectedIso, HabitScheduleEngine.effectiveTargetValue(habit))
                                             } else {
-                                                onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
+                                                props.onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
                                             }
                                         }
                                     )
@@ -959,31 +1356,144 @@ fun TasksScreen(
                                             today = today,
                                             canMoveUp = false,
                                             canMoveDown = false,
-                                            onOpenDetail = { onOpenHabitDetail(habit.id) },
+                                            onOpenDetail = { props.onOpenHabitDetail(habit.id) },
                                             onEdit = {
-                                                editingTask = habit
-                                                showTaskSheet = true
-                                            },
-                                            onToggleTopThree = { onToggleTopThree(habit) },
-                                            onSkip = { onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED) },
-                                            onDuplicate = { onDuplicateHabit(habit) },
+                                                onEditHabit(habit)
+                                                },
+                                            onToggleTopThree = { props.onToggleTopThree(habit) },
+                                            onSkip = { props.onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED) },
+                                            onDuplicate = { props.onDuplicateHabit(habit) },
                                             onMoveUp = {},
                                             onMoveDown = {},
-                                            onArchive = { onArchiveHabit(habit.id, !showArchived) },
-                                            onDelete = { deleteConfirmHabit = habit },
+                                            onArchive = { props.onArchiveHabit(habit.id, !showArchived) },
+                                            onDelete = { onDeleteConfirm(habit) },
                                             onOpenNumeric = {
-                                                numericDialogDateIso = selectedIso
-                                                numericDialogHabit = habit
+                                                                                                onOpenNumeric(habit)
                                             },
-                                            onToggleDone = { onToggleHabitOnDate(habit, selectedIso) },
+                                            onToggleDone = { props.onToggleHabitOnDate(habit, selectedIso) },
                                             onSwipeDone = {
                                                 if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
-                                                    onLogHabitValue(habit, selectedIso, HabitScheduleEngine.effectiveTargetValue(habit))
+                                                    props.onLogHabitValue(habit, selectedIso, HabitScheduleEngine.effectiveTargetValue(habit))
                                                 } else {
-                                                    onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
+                                                    props.onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
                                                 }
                                             }
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (skippedTasks.isNotEmpty()) {
+                    item(key = "skipped_tasks_unified_card") {
+                        var skippedSectionExpanded by rememberSaveable { mutableStateOf(false) }
+                        ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        haptics.buttonPress()
+                                        skippedSectionExpanded = !skippedSectionExpanded
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Skipped (${skippedTasks.size})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.skipped
+                                )
+                                Icon(
+                                    imageVector = if (skippedSectionExpanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            val tasksPolicy = ExecutingTheme.motionPolicy
+                            AnimatedVisibility(
+                                visible = skippedSectionExpanded,
+                                enter = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelEnter(tasksPolicy),
+                                exit = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelExit(tasksPolicy)
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    skippedTasks.forEach { habit ->
+                                        ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                        val hLogs = logsByHabit[habit.id].orEmpty()
+                                        val selLog = hLogs.firstOrNull { it.dateIso == selectedIso }
+                                        val state = HabitScheduleEngine.resolveDayState(habit, selectedDate, selLog, today)
+                                        val stats = habitStatsById[habit.id]
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            TasksScreenHabitRow(
+                                                habit = habit,
+                                                selLog = selLog,
+                                                state = state,
+                                                stats = stats,
+                                                showArchived = showArchived,
+                                                showManageActions = manageTaskActions,
+                                                canCompleteDate = canCompleteSelectedDate,
+                                                selectedDate = selectedDate,
+                                                selectedIso = selectedIso,
+                                                today = today,
+                                                canMoveUp = false,
+                                                canMoveDown = false,
+                                                onOpenDetail = { props.onOpenHabitDetail(habit.id) },
+                                                onEdit = {
+                                                    onEditHabit(habit)
+                                                        },
+                                                onToggleTopThree = { props.onToggleTopThree(habit) },
+                                                onSkip = { props.onSetExplicitState(habit, selectedIso, HabitDayState.INTENTIONALLY_SKIPPED) },
+                                                onDuplicate = { props.onDuplicateHabit(habit) },
+                                                onMoveUp = {},
+                                                onMoveDown = {},
+                                                onArchive = { props.onArchiveHabit(habit.id, !showArchived) },
+                                                onDelete = { onDeleteConfirm(habit) },
+                                                onOpenNumeric = {
+                                                                                                        onOpenNumeric(habit)
+                                                },
+                                                onToggleDone = {
+                                                    if (canCompleteSelectedDate) {
+                                                        props.onSetExplicitState(habit, selectedIso, HabitDayState.PENDING)
+                                                    }
+                                                },
+                                                onSwipeDone = {
+                                                    if (habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) {
+                                                        props.onLogHabitValue(habit, selectedIso, HabitScheduleEngine.effectiveTargetValue(habit))
+                                                    } else {
+                                                        props.onSetExplicitState(habit, selectedIso, HabitDayState.COMPLETED)
+                                                    }
+                                                }
+                                            )
+                                            if (canCompleteSelectedDate) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                                                    horizontalArrangement = Arrangement.End
+                                                ) {
+                                                    Surface(
+                                                        shape = RoundedCornerShape(999.dp),
+                                                        color = colors.surfaceMuted,
+                                                        border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(999.dp))
+                                                            .clickable {
+                                                                haptics.buttonPress()
+                                                                props.onSetExplicitState(habit, selectedIso, HabitDayState.PENDING)
+                                                            }
+                                                    ) {
+                                                        Text(stringResource(R.string.ui_restore_to_pending),
+                                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                            color = colors.accent,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -994,7 +1504,7 @@ fun TasksScreen(
 
             if (isFutureSelected) {
                 item(key = "future_date_banner") {
-                    ExecutingCard(onClick = { showFutureDateSheet = true }, accentBorder = true) {
+                    ExecutingCard(onClick = { onShowFutureDateSheet() }, accentBorder = true) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1006,13 +1516,8 @@ fun TasksScreen(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.textPrimary
                                 )
-                                Text(
-                                    text = "Long-press any date or tap here to add a task or apply a template.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
                             }
-                            Text("+ Add", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                            Text(stringResource(R.string.ui_add_3), style = MaterialTheme.typography.labelLarge, color = colors.accent)
                         }
                     }
                 }
@@ -1020,7 +1525,7 @@ fun TasksScreen(
 
             if (pastIncompleteOnceTasks.isNotEmpty()) {
                 item(key = "rollover_banner") {
-                    ExecutingCard(onClick = { showRolloverDialog = true }, accentBorder = true) {
+                    ExecutingCard(onClick = { onShowRolloverDialog() }, accentBorder = true) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1038,7 +1543,7 @@ fun TasksScreen(
                                     color = colors.textSecondary
                                 )
                             }
-                            Text("Review →", color = colors.accent, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.ui_review), color = colors.accent, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -1053,17 +1558,18 @@ fun TasksScreen(
                 }
                 val dayIncomplete = remember(dayTasks, logsForSelectedDate, selectedDate, today) {
                     dayTasks.filter {
-                        HabitScheduleEngine.resolveDayState(it, selectedDate, logsForSelectedDate[it.id], today) != HabitDayState.COMPLETED
+                        val st = HabitScheduleEngine.resolveDayState(it, selectedDate, logsForSelectedDate[it.id], today)
+                        st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
                     }
                 }
-                val dayTrackerLogsById = remember(trackerLogs, selectedIso) {
-                    trackerLogs.filter { it.dateIso == selectedIso }.associateBy { it.trackerId }
+                val dayTrackerLogsById = remember(props.trackerLogs, selectedIso) {
+                    props.trackerLogs.filter { it.dateIso == selectedIso }.associateBy { it.trackerId }
                 }
-                val enabledTrackers = remember(trackers) { trackers.filter { it.isEnabled } }
-                val moodTracker = remember(trackers) { trackers.firstOrNull { it.key == "mood" } }
+                val enabledTrackers = remember(props.trackers) { props.trackers.filter { it.isEnabled } }
+                val moodTracker = remember(props.trackers) { props.trackers.firstOrNull { it.key == "mood" } }
                 val moodValue = moodTracker?.let { dayTrackerLogsById[it.id]?.value?.toInt() }
-                val dayJournals = remember(journalEntries, selectedIso) {
-                    journalEntries.filter { it.dateIso == selectedIso }
+                val dayJournals = remember(props.journalEntries, selectedIso) {
+                    props.journalEntries.filter { it.dateIso == selectedIso }
                 }
 
                 var showDetailsExpanded by rememberSaveable(selectedIso) { mutableStateOf(false) }
@@ -1122,7 +1628,7 @@ fun TasksScreen(
                                     val valTxt = if (tl == null) "Not recorded" else if (tr.key == "mood") {
                                         MoodEmojis.emojiFor(kotlin.math.round(tl.value).toInt())
                                     } else {
-                                        val n = if (tl.value % 1.0 == 0.0) tl.value.toInt().toString() else String.format("%.1f", tl.value)
+                                        val n = if (tl.value % 1.0 == 0.0) tl.value.toInt().toString() else String.format(java.util.Locale.US, "%.1f", tl.value)
                                         if (tr.unit.isNotBlank()) "$n ${tr.unit}" else n
                                     }
                                     Row(
@@ -1141,7 +1647,7 @@ fun TasksScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(ExecutingRadii.sm))
                                         .background(colors.surfaceRecessed)
-                                        .clickable { onOpenJournal() }
+                                        .clickable { props.onOpenJournal() }
                                         .padding(horizontal = 10.dp, vertical = 8.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
@@ -1150,7 +1656,7 @@ fun TasksScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        if (appLockEnabled) {
+                                        if (props.appLockEnabled) {
                                             Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(14.dp))
                                         }
                                         Text(
@@ -1159,8 +1665,7 @@ fun TasksScreen(
                                             color = colors.textPrimary
                                         )
                                     }
-                                    Text(
-                                        text = "View →",
+                                    Text(stringResource(R.string.ui_view_2),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colors.accent
                                     )
@@ -1170,31 +1675,63 @@ fun TasksScreen(
                     }
                 }
             }
-            }
-        }
-    }
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TasksScreenModals(
+    props: TasksScreenProps,
+    colors: `in`.evorez.executing.ui.theme.ExecutingColors,
+    haptics: `in`.evorez.executing.platform.haptics.ExecutingHapticsController,
+    today: LocalDate,
+    selectedDate: LocalDate,
+    selectedIso: String,
+    logsByHabit: Map<Long, List<HabitLogEntity>>,
+    dayTasks: List<HabitEntity>,
+    timedTasks: List<HabitEntity>,
+    pastIncompleteOnceTasks: List<HabitEntity>,
+    tasksWidgetLayout: List<`in`.evorez.executing.ui.components.widgets.UniversalWidgetInstance>,
+    tasksBoardData: UniversalWidgetBoardData,
+    showTaskSheet: Boolean,
+    editingTask: HabitEntity?,
+    sheetDefaultSchedule: ScheduleType,
+    sheetDefaultStartMin: Int?,
+    numericDialogHabit: HabitEntity?,
+    numericDialogDateIso: String,
+    deleteConfirmHabit: HabitEntity?,
+    showRolloverDialog: Boolean,
+    showTemplatesSheet: Boolean,
+    showFutureDateSheet: Boolean,
+    showTasksWidgetGallery: Boolean,
+    tasksReplacingWidgetId: String?,
+    onDismissTaskSheet: () -> Unit,
+    onDismissNumericDialog: () -> Unit,
+    onDismissDeleteConfirm: () -> Unit,
+    onDismissRolloverDialog: () -> Unit,
+    onDismissTemplatesSheet: () -> Unit,
+    onDismissFutureDateSheet: () -> Unit,
+    onOpenNewTaskOnce: () -> Unit,
+    onShowTemplatesSheet: () -> Unit,
+    onDismissWidgetGallery: () -> Unit,
+    onClearReplacingWidgetId: () -> Unit
+) {
     if (showTaskSheet) {
         TaskEditorSheet(
             initial = editingTask,
-            goals = goals,
+            goals = props.goals,
             defaultDateIso = selectedIso,
             defaultScheduleType = sheetDefaultSchedule,
             defaultStartMinutes = sheetDefaultStartMin,
             defaultTopThree = editingTask?.isTopThree ?: false,
-            trackers = trackers,
-            habitLogs = allLogs,
-            trackerLogs = trackerLogs,
-            waterCupSizeMl = settings.waterCupSizeMl,
-            onDismiss = {
-                showTaskSheet = false
-                editingTask = null
-            },
-            onEnsureRemindersEnabled = onEnsureRemindersEnabled,
+            trackers = props.trackers,
+            habitLogs = props.allLogs,
+            trackerLogs = props.trackerLogs,
+            waterCupSizeMl = props.settings.waterCupSizeMl,
+            onDismiss = onDismissTaskSheet,
+            onEnsureRemindersEnabled = props.onEnsureRemindersEnabled,
             onSave = { saved ->
-                onSaveTask(saved)
-                showTaskSheet = false
-                editingTask = null
+                props.onSaveTask(saved)
+                onDismissTaskSheet()
             }
         )
     }
@@ -1204,19 +1741,24 @@ fun TasksScreen(
         if (p4 != null) {
             LaunchedEffect(habit.id, numericDialogDateIso) {
                 p4.openQuickLogForHabit(habit, numericDialogDateIso)
-                numericDialogHabit = null
+                onDismissNumericDialog()
             }
         } else {
-            val cur = logsByHabit[habit.id]?.firstOrNull { it.dateIso == numericDialogDateIso }?.recordedValue ?: 0.0
-            NumericHabitLogDialog(
-                habit = habit,
-                currentValue = cur,
-                onDismiss = { numericDialogHabit = null },
-                onSave = { v ->
+            val habitLogs = logsByHabit[habit.id].orEmpty()
+            QuickLogBottomSheet(
+                target = QuickLogTarget.HabitTarget(
+                    habit = habit,
+                    logs = habitLogs,
+                    linkedTracker = null
+                ),
+                initialDateIso = numericDialogDateIso,
+                waterCupSizeMl = ExecutingTheme.settings.waterCupSizeMl,
+                onDismiss = onDismissNumericDialog,
+                onSaveHabitValue = { h, dIso, v, _ ->
                     haptics.saveSuccess()
-                    onLogHabitValue(habit, numericDialogDateIso, v)
-                    numericDialogHabit = null
-                }
+                    props.onLogHabitValue(h, dIso, v)
+                },
+                onSaveTrackerValue = { _, _, _, _ -> }
             )
         }
     }
@@ -1228,10 +1770,10 @@ fun TasksScreen(
             confirmLabel = "Delete",
             isDestructive = true,
             onConfirm = {
-                onDeleteTask(habit.id)
-                deleteConfirmHabit = null
+                props.onDeleteTask(habit.id)
+                onDismissDeleteConfirm()
             },
-            onDismiss = { deleteConfirmHabit = null }
+            onDismiss = onDismissDeleteConfirm
         )
     }
 
@@ -1240,10 +1782,10 @@ fun TasksScreen(
             mutableStateListOf<Long>().apply { addAll(pastIncompleteOnceTasks.map { it.id }) }
         }
         AlertDialog(
-            onDismissRequest = { showRolloverDialog = false },
+            onDismissRequest = onDismissRolloverDialog,
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("Move Unfinished Tasks", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_move_unfinished_tasks), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Select tasks to roll over to ${formatFriendlyDate(selectedDate, today)}:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
@@ -1270,16 +1812,16 @@ fun TasksScreen(
             confirmButton = {
                 Button(
                     onClick = {
-                        onRolloverTasks(selectedIds.toList(), selectedIso)
-                        showRolloverDialog = false
+                        props.onRolloverTasks(selectedIds.toList(), selectedIso)
+                        onDismissRolloverDialog()
                     },
                     enabled = selectedIds.isNotEmpty(),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Move") }
+                ) { Text(stringResource(R.string.ui_move)) }
             },
             dismissButton = {
-                TextButton(onClick = { showRolloverDialog = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = onDismissRolloverDialog) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -1288,17 +1830,17 @@ fun TasksScreen(
         TasksTemplatesSheet(
             selectedIso = selectedIso,
             timedTasks = timedTasks,
-            customTemplates = customTemplates,
-            deletedBuiltInIds = deletedBuiltInTemplateIds,
-            onDismiss = { showTemplatesSheet = false },
+            customTemplates = props.customTemplates,
+            deletedBuiltInIds = props.deletedBuiltInTemplateIds,
+            onDismiss = onDismissTemplatesSheet,
             onApply = { tpl ->
-                onApplyTemplateDay(tpl, selectedIso)
-                showTemplatesSheet = false
+                props.onApplyTemplateDay(tpl, selectedIso)
+                onDismissTemplatesSheet()
             },
-            onSaveCustomTemplate = onSaveCustomTemplate,
-            onDeleteCustomTemplate = onDeleteCustomTemplate,
-            onDeleteBuiltInTemplate = onDeleteBuiltInTemplate,
-            onRestoreDefaultTemplates = onRestoreDefaultTemplates
+            onSaveCustomTemplate = props.onSaveCustomTemplate,
+            onDeleteCustomTemplate = props.onDeleteCustomTemplate,
+            onDeleteBuiltInTemplate = props.onDeleteBuiltInTemplate,
+            onRestoreDefaultTemplates = props.onRestoreDefaultTemplates
         )
     }
 
@@ -1307,23 +1849,23 @@ fun TasksScreen(
             date = selectedDate,
             today = today,
             scheduledCount = dayTasks.size,
-            onDismiss = { showFutureDateSheet = false },
+            onDismiss = onDismissFutureDateSheet,
             onAddTask = {
-                showFutureDateSheet = false
-                openNewTaskSheet(schedule = ScheduleType.ONCE, startMinutes = null)
+                onDismissFutureDateSheet()
+                onOpenNewTaskOnce()
             },
             onApplyTemplate = {
-                showFutureDateSheet = false
-                showTemplatesSheet = true
+                onDismissFutureDateSheet()
+                onShowTemplatesSheet()
             },
             onOpenJournal = {
-                showFutureDateSheet = false
-                onOpenJournal()
+                onDismissFutureDateSheet()
+                props.onOpenJournal()
             }
         )
     }
 
-    if (showTasksWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
+    if (showTasksWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(props.settings)) {
         UniversalWidgetGallerySheet(
             hostEdition = AppEdition.CLASSIC,
             currentLayout = tasksWidgetLayout,
@@ -1332,19 +1874,16 @@ fun TasksScreen(
             replacingWidgetId = tasksReplacingWidgetId,
             onAddWidgetToPlacement = { kind, useOriginStyle, slot ->
                 val next = UniversalWidgetLayoutStore.addWidget(tasksWidgetLayout, kind, useOriginStyle, slot)
-                onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
-                showTasksWidgetGallery = false
+                props.onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                onDismissWidgetGallery()
             },
             onReplaceWidget = { targetId, newKind, useOriginStyle ->
                 val next = UniversalWidgetLayoutStore.replaceWidget(tasksWidgetLayout, targetId, newKind, useOriginStyle)
-                onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
-                tasksReplacingWidgetId = null
-                showTasksWidgetGallery = false
+                props.onUpdateSettings?.invoke { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
+                onClearReplacingWidgetId()
+                onDismissWidgetGallery()
             },
-            onDismiss = {
-                tasksReplacingWidgetId = null
-                showTasksWidgetGallery = false
-            }
+            onDismiss = onDismissWidgetGallery
         )
     }
 }
@@ -1392,8 +1931,8 @@ private fun FutureDateActionsSheet(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Add Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Text("Includes time, reminder & alarm options", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_add_task_2), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_includes_time_reminder_alarm_options), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                     Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                 }
@@ -1407,7 +1946,7 @@ private fun FutureDateActionsSheet(
                 ) {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Apply Day Template", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_apply_day_template), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                         Text("Load a blueprint onto ${formatFriendlyDate(date, today)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                     Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
@@ -1422,8 +1961,8 @@ private fun FutureDateActionsSheet(
                 ) {
                     Icon(Icons.Outlined.EditNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Open Journal", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Text("Write notes or plan ahead", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_open_journal), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_write_notes_or_plan_ahead), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                     Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                 }
@@ -1433,7 +1972,7 @@ private fun FutureDateActionsSheet(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.End)
             ) {
-                Text("View Scheduled Tasks", color = colors.textSecondary)
+                Text(stringResource(R.string.ui_view_scheduled_tasks), color = colors.textSecondary)
             }
             Spacer(modifier = Modifier.height(10.dp))
         }
@@ -1508,7 +2047,7 @@ private fun TasksTemplatesSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Day Templates", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_day_templates), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                     Text("Apply or manage blueprints for ${formatFriendlyDateIso(selectedIso)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1523,9 +2062,9 @@ private fun TasksTemplatesSheet(
                             border = BorderStroke(1.dp, colors.accent.copy(alpha = 0.5f)),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                         ) {
-                            Icon(Icons.Outlined.ContentPaste, contentDescription = "Smart Paste", modifier = Modifier.size(15.dp))
+                            Icon(Icons.Outlined.ContentPaste, contentDescription = stringResource(R.string.a11y_smart_paste), modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Smart Paste", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.a11y_smart_paste), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     Button(
@@ -1534,13 +2073,13 @@ private fun TasksTemplatesSheet(
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        Text("+ Add", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.ui_add_3), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
 
             if (parsedCustom.isNotEmpty()) {
-                Text("YOUR TEMPLATES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_your_templates), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 parsedCustom.forEach { (entity, tpl) ->
                     ExecutingCard(onClick = { onApply(tpl) }) {
                         Row(
@@ -1559,7 +2098,7 @@ private fun TasksTemplatesSheet(
                                 )
                             }
                             IconButton(onClick = { onDeleteCustomTemplate(entity.id) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete template", tint = colors.danger, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_template), tint = colors.danger, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1571,17 +2110,16 @@ private fun TasksTemplatesSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("BUILT-IN TEMPLATES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_built_in_templates), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 if (deletedBuiltInIds.isNotEmpty()) {
                     TextButton(onClick = onRestoreDefaultTemplates) {
-                        Text("Restore defaults", color = colors.accent)
+                        Text(stringResource(R.string.ui_restore_defaults), color = colors.accent)
                     }
                 }
             }
             if (visibleBuiltIns.isEmpty()) {
                 ExecutingCard(recessed = true) {
-                    Text(
-                        text = "All built-in templates hidden. Tap Restore defaults above to bring them back.",
+                    Text(stringResource(R.string.ui_all_built_in_templates_hidden_tap_restore_defaults_above),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -1603,7 +2141,7 @@ private fun TasksTemplatesSheet(
                                 )
                             }
                             IconButton(onClick = { onDeleteBuiltInTemplate(tpl.id) }, modifier = Modifier.size(34.dp)) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete template", tint = colors.textTertiary, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_template), tint = colors.textTertiary, modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -1620,7 +2158,7 @@ private fun TasksTemplatesSheet(
             onDismissRequest = { showCreateCustom = false },
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("Add Day Template", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_add_day_template), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -1635,7 +2173,7 @@ private fun TasksTemplatesSheet(
                     OutlinedTextField(
                         value = tplName,
                         onValueChange = { tplName = it },
-                        label = { Text("Template Name") },
+                        label = { Text(stringResource(R.string.ui_template_name)) },
                         singleLine = true,
                         shape = RoundedCornerShape(ExecutingRadii.sm),
                         colors = executingTextFieldColors()
@@ -1643,7 +2181,7 @@ private fun TasksTemplatesSheet(
                     OutlinedTextField(
                         value = tplDesc,
                         onValueChange = { tplDesc = it },
-                        label = { Text("Description (optional)") },
+                        label = { Text(stringResource(R.string.ui_description_optional)) },
                         shape = RoundedCornerShape(ExecutingRadii.sm),
                         colors = executingTextFieldColors()
                     )
@@ -1683,10 +2221,10 @@ private fun TasksTemplatesSheet(
                     enabled = tplName.isNotBlank(),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Save Template") }
+                ) { Text(stringResource(R.string.ui_save_template)) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateCustom = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showCreateCustom = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -1735,137 +2273,6 @@ private fun TasksCollapsibleSection(
     }
 }
 
-@Composable
-fun NumericHabitLogDialog(
-    habit: HabitEntity,
-    currentValue: Double,
-    onDismiss: () -> Unit,
-    onSave: (Double) -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val haptics = LocalExecutingHaptics.current
-    val maxTarget = HabitScheduleEngine.effectiveTargetValue(habit).toFloat().coerceAtLeast(1f)
-    var sliderVal by remember(habit.id, currentValue) {
-        mutableFloatStateOf(currentValue.toFloat().coerceIn(0f, maxTarget))
-    }
-    val roundedVal = sliderVal.roundToInt()
-    val targetInt = maxTarget.roundToInt()
-    val effectiveUnit = when {
-        habit.unit.isNotBlank() -> habit.unit
-        habit.type == HabitType.DURATION -> "min"
-        else -> ""
-    }
-    val unitSuffix = if (effectiveUnit.isNotBlank()) " $effectiveUnit" else ""
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(ExecutingRadii.lg),
-        containerColor = colors.surfaceElevated,
-        title = { Text(habit.name, color = colors.textPrimary) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "$roundedVal / $targetInt$unitSuffix",
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontFeatureSettings = "tnum",
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = if (roundedVal >= targetInt) colors.success else colors.accent
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.surfaceRecessed,
-                            border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptics.buttonPress()
-                                    sliderVal = (sliderVal - 1f).coerceIn(0f, maxTarget)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("−", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                            }
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = colors.surfaceRecessed,
-                            border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    haptics.buttonPress()
-                                    sliderVal = (sliderVal + 1f).coerceIn(0f, maxTarget)
-                                }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text("+", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                            }
-                        }
-                    }
-                }
-                Slider(
-                    value = sliderVal,
-                    onValueChange = { next ->
-                        val prevInt = sliderVal.roundToInt()
-                        sliderVal = next
-                        if (next.roundToInt() != prevInt) {
-                            haptics.sliderDetent()
-                        }
-                    },
-                    valueRange = 0f..maxTarget,
-                    colors = SliderDefaults.colors(
-                        thumbColor = colors.accent,
-                        activeTrackColor = colors.accent,
-                        inactiveTrackColor = colors.surfaceRecessed
-                    )
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(ExecutingRadii.pill),
-                        color = colors.successSoft,
-                        border = BorderStroke(ExecutingBorders.hairline, colors.success.copy(alpha = 0.4f)),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(ExecutingRadii.pill))
-                            .clickable {
-                                haptics.habitCheck(true)
-                                onSave(maxTarget.toDouble())
-                            }
-                    ) {
-                        Text(
-                            text = "Complete ($targetInt$unitSuffix)",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.success,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(roundedVal.toDouble()) },
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-            ) { Text("Save") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", color = colors.textSecondary) }
-        }
-    )
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun TasksScreenHabitRow(
@@ -1895,59 +2302,38 @@ private fun TasksScreenHabitRow(
     onSwipeDone: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val haptics = LocalExecutingHaptics.current
+    val reduceMotion = ExecutingTheme.reduceMotion
+    val liteMode = `in`.evorez.executing.ui.theme.LocalAppSettings.current.liteMode
+    val phase4Actions = LocalPhase4Actions.current
     var menuOpen by remember { mutableStateOf(false) }
     val done = state == HabitDayState.COMPLETED
     val partial = state == HabitDayState.PARTIALLY_COMPLETED
     val skipped = state == HabitDayState.INTENTIONALLY_SKIPPED
 
     if (!showArchived && canCompleteDate) {
-        val swipeState = rememberSwipeToDismissBoxState(
-            confirmValueChange = { target ->
-                when (target) {
-                    SwipeToDismissBoxValue.StartToEnd -> {
-                        haptics.habitCheck(true)
-                        onSwipeDone()
-                    }
-                    SwipeToDismissBoxValue.EndToStart -> {
-                        haptics.buttonPress()
-                        onSkip()
-                    }
-                    SwipeToDismissBoxValue.Settled -> Unit
+        ExecutingSwipeActionRow(
+            enabled = true,
+            isCompleted = done,
+            isSkipped = skipped,
+            shape = RoundedCornerShape(14.dp),
+            liteMode = liteMode,
+            reduceMotion = reduceMotion,
+            onSwipeComplete = {
+                if (phase4Actions != null) {
+                    phase4Actions.swipeCompleteHabit(habit, selectedIso)
+                } else {
+                    onSwipeDone()
                 }
-                false
-            }
-        )
-        SwipeToDismissBox(
-            state = swipeState,
-            enableDismissFromStartToEnd = true,
-            enableDismissFromEndToStart = true,
-            backgroundContent = {
-                val dir = swipeState.dismissDirection
-                val isDoneSwipe = dir == SwipeToDismissBoxValue.StartToEnd
-                val bgColor = when (dir) {
-                    SwipeToDismissBoxValue.StartToEnd -> colors.success.copy(alpha = 0.22f)
-                    SwipeToDismissBoxValue.EndToStart -> colors.surfaceMuted
-                    else -> colors.surface
+            },
+            onSwipeSkip = {
+                if (phase4Actions != null) {
+                    phase4Actions.swipeSkipHabit(habit, selectedIso)
+                } else {
+                    onSkip()
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(bgColor)
-                        .padding(horizontal = 20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = if (isDoneSwipe) Arrangement.Start else Arrangement.End
-                ) {
-                    if (dir == SwipeToDismissBoxValue.StartToEnd) {
-                        Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.success, modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text("Done", style = MaterialTheme.typography.labelLarge, color = colors.success)
-                    } else if (dir == SwipeToDismissBoxValue.EndToStart) {
-                        Text("Skip", style = MaterialTheme.typography.labelLarge, color = colors.skipped)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(Icons.Outlined.SkipNext, contentDescription = null, tint = colors.skipped, modifier = Modifier.size(20.dp))
-                    }
-                }
+            },
+            onSwipeUnskip = {
+                phase4Actions?.unskipHabit?.invoke(habit, selectedIso)
             }
         ) {
             TasksScreenHabitRowInner(
@@ -2073,6 +2459,9 @@ private fun TasksScreenHabitRowInner(
         TaskIconTile(
             iconKey = habit.iconKey,
             category = habit.category,
+            emoji = habit.emoji,
+            colorKey = habit.colorKey,
+            customColorHex = habit.customColorHex,
             isCompleted = done,
             size = 34.dp,
             habitName = habit.name
@@ -2119,7 +2508,7 @@ private fun TasksScreenHabitRowInner(
             if (habit.reminderMode == ReminderMode.ALARM) {
                 Icon(
                     imageVector = Icons.Outlined.Alarm,
-                    contentDescription = "Alarm",
+                    contentDescription = stringResource(R.string.a11y_alarm),
                     tint = Color(0xFFFB7185),
                     modifier = Modifier.size(14.dp)
                 )
@@ -2127,7 +2516,7 @@ private fun TasksScreenHabitRowInner(
             } else if (habit.reminderMode == ReminderMode.NOTIFICATION) {
                 Icon(
                     imageVector = Icons.Outlined.Notifications,
-                    contentDescription = "Notification",
+                    contentDescription = stringResource(R.string.a11y_notification),
                     tint = Color(0xFF60A5FA),
                     modifier = Modifier.size(14.dp)
                 )
@@ -2192,7 +2581,7 @@ private fun TasksScreenHabitRowInner(
                 ) {
                     Icon(
                         imageVector = if (habit.isTopThree) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                        contentDescription = "Star priority",
+                        contentDescription = stringResource(R.string.a11y_star_priority),
                         tint = if (habit.isTopThree) colors.accent else colors.textTertiary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -2206,7 +2595,7 @@ private fun TasksScreenHabitRowInner(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
-                        contentDescription = "Edit task",
+                        contentDescription = stringResource(R.string.a11y_edit_task),
                         tint = colors.textSecondary,
                         modifier = Modifier.size(17.dp)
                     )
@@ -2220,7 +2609,7 @@ private fun TasksScreenHabitRowInner(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
-                        contentDescription = "Delete task",
+                        contentDescription = stringResource(R.string.a11y_delete_task),
                         tint = colors.danger,
                         modifier = Modifier.size(17.dp)
                     )
@@ -2231,7 +2620,7 @@ private fun TasksScreenHabitRowInner(
         if (showManageActions) {
             Box {
                 IconButton(onClick = { onMenuOpenChange(true) }, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Task options", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.a11y_task_options), tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                 }
                 DropdownMenu(
                     expanded = menuOpen,
@@ -2250,7 +2639,7 @@ private fun TasksScreenHabitRowInner(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Edit") },
+                            text = { Text(stringResource(R.string.a11y_edit)) },
                             leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 onMenuOpenChange(false)
@@ -2258,7 +2647,7 @@ private fun TasksScreenHabitRowInner(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Duplicate") },
+                            text = { Text(stringResource(R.string.ui_duplicate)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 onMenuOpenChange(false)
@@ -2267,7 +2656,7 @@ private fun TasksScreenHabitRowInner(
                         )
                         if (canMoveUp) {
                             DropdownMenuItem(
-                                text = { Text("Move Up") },
+                                text = { Text(stringResource(R.string.ui_move_up)) },
                                 leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     onMenuOpenChange(false)
@@ -2277,7 +2666,7 @@ private fun TasksScreenHabitRowInner(
                         }
                         if (canMoveDown) {
                             DropdownMenuItem(
-                                text = { Text("Move Down") },
+                                text = { Text(stringResource(R.string.ui_move_down)) },
                                 leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     onMenuOpenChange(false)
@@ -2301,7 +2690,7 @@ private fun TasksScreenHabitRowInner(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete", color = colors.danger) },
+                        text = { Text(stringResource(R.string.a11y_delete), color = colors.danger) },
                         leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp)) },
                         onClick = {
                             onMenuOpenChange(false)
@@ -2336,19 +2725,14 @@ private fun TasksScreenHabitRowInner(
                         shape = CircleShape
                     )
                     .clickable {
-                        if ((habit.type == HabitType.NUMERICAL || habit.type == HabitType.DURATION) && !done) {
-                            haptics.buttonPress()
-                            onOpenNumeric()
-                        } else {
-                            val willComplete = !done
-                            haptics.habitCheck(willComplete)
-                            onToggleDone(willComplete)
-                        }
+                        val willComplete = !done
+                        haptics.habitCheck(willComplete)
+                        onToggleDone(willComplete)
                     },
                 contentAlignment = Alignment.Center
             ) {
                 when {
-                    done -> Icon(Icons.Outlined.Check, contentDescription = "Done", tint = colors.onAccent, modifier = Modifier.size(15.dp))
+                    done -> Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_done), tint = colors.onAccent, modifier = Modifier.size(15.dp))
                     partial -> Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(colors.accent))
                     skipped -> Text("–", style = MaterialTheme.typography.labelLarge, color = colors.skipped)
                 }

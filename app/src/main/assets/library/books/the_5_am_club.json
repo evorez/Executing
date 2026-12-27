@@ -1,0 +1,392 @@
+{
+  "id": "the_5_am_club",
+  "contentVersion": 2,
+  "title": "The 5 AM Club",
+  "subtitle": "Protected Mornings & the 20/20/20 Formula",
+  "author": "Robin Sharma",
+  "category": "DISCIPLINE_AND_HABITS",
+  "publicationYear": "2018",
+  "overview": "A parable-driven blueprint for reclaiming the first quiet hour of the day through structured movement, reflection, and learning—balanced across cognitive, emotional, physical, and values-based development plus deep recovery.",
+  "learningOutcomes": [
+    "Structure your first waking hour into balanced movement, calm reflection, and deliberate learning using the 20/20/20 rhythm.",
+    "Protect pre-work stillness from reactive news, notifications, and other people's urgencies.",
+    "Develop all four personal dimensions—Mindset, Heartset, Healthset, and Soulset—rather than chasing productivity while emotionally depleted.",
+    "Pair intense morning focus blocks with deliberate evening wind-down and sufficient sleep via Twin Cycles of Elite Performance.",
+    "Adapt early-morning principles safely to your own chronotype and sleep budget without sacrificing recovery."
+  ],
+  "coverSpec": {
+    "motifKey": "DAWN_HORIZON_ARC",
+    "primaryHex": 4280167237,
+    "secondaryHex": 4281551214,
+    "accentHex": 4294090059,
+    "inkHex": 4294964970,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational synthesis on Robin Sharma's The 5 AM Club (HarperCollins, 2018); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in December 2018 by HarperCollins, The 5 AM Club presents Robin Sharma's morning-mastery teachings through an allegorical story following a burned-out entrepreneur and a discouraged artist mentored by an eccentric billionaire.",
+        "Though framed as fiction partly set in Mauritius, the book delivers an explicit operational routine centered on guarding the quiet hour before daily demands fragment attention."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Robin Sharma is a Canadian leadership speaker and author of international bestsellers including The Monk Who Sold His Ferrari and The Greatness Guide.",
+        "Across more than two decades of executive coaching, Sharma has popularized structured morning rituals, anti-distraction discipline, and values-centered performance."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why the first waking hour sets cognitive momentum and emotional tone before notifications intrude.",
+        "How the 20/20/20 Formula allocates 20 minutes each to Movement, Reflection, and Growth.",
+        "How Mindset, Heartset, Healthset, and Soulset work together for sustainable output.",
+        "Why high output collapses without Twin Cycles of dedicated rest and protected sleep.",
+        "How to install morning consistency gradually across roughly two months without shock."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Most modern professionals wake directly into reaction: an alarm buzzes, a hand reaches for a glowing phone screen, and within ninety seconds other people's messages, headlines, and anxieties hijack the brain's freshest morning bandwidth. Sharma opens The 5 AM Club by contrasting that fractured start against a protected 'Victory Hour' before external noise begins. His fictional mentor—inspired by a teacher called the Spellbinder—invites a weary entrepreneur and a discouraged painter to test whether reclaiming the opening hour of the day can rescue both their craft and their inner calm before daytime pressures escalate.",
+        "At the practical center of the book sits the 20/20/20 Formula, dividing the first sixty waking minutes into three purposeful twenty-minute pockets. Minutes 0–20 belong to Move: brisk, sweat-inducing exercise that elevates heart rate, clears groggy cortisol spikes, boosts alertness, and lifts baseline mood. Minutes 20–40 belong to Reflect: unhurried journaling, meditation, gratitude, or reviewing primary priorities in complete silence before speaking to anyone else. Minutes 40–60 belong to Grow: reading, studying a core craft, or absorbing structured instruction so daily competence compounds before reactive inboxes ever open.",
+        "Rather than offering another sterile time-management hack, Sharma pairs the Victory Hour with his Four Interior Empires, arguing that pure intellectual willpower fails if emotional wounds or physical exhaustion remain neglected. Mindset encompasses clarity, optimism, and focus; Heartset covers emotional maturity, unprocessed resentment, and gratitude; Healthset guards vitality, strength, and longevity; and Soulset anchors stillness, integrity, and service. Many outwardly driven achievers still feel fragile or cynical because they train Mindset obsessively while ignoring Heartset or Healthset.",
+        "Crucially, the parable emphasizes that peaceful dawn focus begins the previous evening. Under Sharma's Twin Cycles of Elite Performance, high-intensity deep concentration cannot survive without equally intentional deep restoration. Scrolling past midnight and forcing a 5:00 AM alarm simply manufactures chronic sleep debt. A disciplined evening wind-down—powering off feeds early, dimming bedroom lights, laying out workout clothes and notebooks—turns waking up calmly into sustainable energy rather than grim self-punishment."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "To connect morning clarity to meaningful daytime work, Sharma introduces the 90/90/1 protocol: dedicating the first ninety minutes of the formal workday for ninety consecutive days to one single needle-moving project inside a 'Tight Bubble of Total Focus.' Combined with the 60/10 Method—working sixty focused minutes followed by ten minutes of movement or hydration—this shields deep creation from trivial chat interruptions and scattered multitasking.",
+        "Because abrupt schedule shifts routinely trigger mid-week surrender, Sharma outlines a Habit Installation Protocol spanning roughly sixty-six days across three predictable stages. Stage One, Destruction, feels uncomfortable as old snooze and late-night habits break apart. Stage Two, Installation, feels messy and tempting to abandon while neural patterns rewire. Stage Three, Integration, marks the turning point where rising into quiet stillness feels natural and missing it feels strange.",
+        "Within the book's broader workflow architecture, Sharma emphasizes five practical rules for guarding creative focus against digital bloat: eliminate notifications during peak morning craft, track weekly deep-creation hours like an athlete tracks splits, protect dedicated learning blocks every afternoon, schedule uninterrupted family and rest windows with equal rigor, and ruthlessly drop low-value commitments that masquerade as urgent obligations. Rather than idolizing exhaustion, the framework argues that calm boundaries multiply genuine output per hour.",
+        "Throughout the later chapters, Sharma weaves in Ten Tactics of Lifelong Genius—protecting uninterrupted focus bubbles, auditing energy leaks, tracking daily metrics, continuously educating yourself, guarding physical fitness, and preserving unhurried evenings for loved ones and art. His overarching warning is blunt: waking early is pointless if used merely to cram extra shallow emails into a longer day; its real value is carving out serene room for health, honest reflection, and craft before modern noise takes over.",
+        "Sharma deepens the 20/20/20 framework by emphasizing that early morning neurochemistry—lower cortisol noise and quieter prefrontal clearance before alerts erupt—creates ideal conditions for learning and emotional regulation. Sweating vigorously for twenty minutes flushes stress hormones and releases BDNF to prime focus for the rest of the morning.",
+        "Complementing physical vigor, Sharma champions daily journaling, stillness practice, and devouring biographies or timeless texts during the final twenty-minute Growth pocket—building quiet intellectual depth long before competitors finish snoozing alarms."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "To keep afternoon slump from undoing morning wins, Sharma recommends a Second Wind Workout—a brief brisk walk, stretch, or outdoor movement late in the workday that clears mental fog and signals a gentle transition from professional intensity into unhurried family time. Rather than relying on late caffeine or endless scrolling to unwind, pairing deliberate late-afternoon movement with an early, light dinner preserves deep nighttime sleep cycles.",
+        "Another core pillar of the allegory is the concept of the 'Tight Bubble of Total Focus'—an intentional physical and digital perimeter built around high-value craft. Just as elite performers avoid noisy locker rooms before major events, everyday builders protect morning environments from toxic gossip, chaotic news cycles, and fragmented inbox tabs. Combined with weekly Sunday planning—mapping the next five days' primary goals before Monday arrives—morning discipline shifts from frantic improvisation into calm, deliberate execution.",
+        "When stripped of its theatrical billionaire setting, the core architecture is remarkably clear: win the evening so you sleep deeply, claim the first waking hour for body, mind, and study before notifications enter, and channel morning momentum into one primary priority block each day.",
+        "Sharma pairs the morning Victory Hour with the 90/90/1 Rule for workplace execution: dedicating the first ninety minutes of each workday across ninety consecutive days to your single most consequential creative deliverable before opening email or reactive chatter.",
+        "He also emphasizes the Twin Cycles of Elite Performance—alternating intense focused sprints with deliberate deep recovery, nature walks, and screen-free evenings so high output does not burn into chronic exhaustion."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Across the middle narrative of The 5 AM Club, Robin Sharma weaves a fable involving an entrepreneur, an artist, and an eccentric billionaire mentor to unpack his Four Interior Empires: Mindset, Heartset, Healthset, and Soulset. Optimizing purely intellectual productivity—Mindset—fails when unresolved bitterness clouds Heartset, neglected sleep drains Healthset, or endless hustle starves quiet Soulset reflection.",
+        "Sharma also breaks habit installation into a sixty-six-day arc across three twenty-two-day phases: Destruction of entrenched sleep and phone inertia, Installation of uncomfortable new morning grooves, and Integration where the early discipline feels natural and calm.",
+        "Practical micro-rituals reinforce this rhythm: the 60/10 work cadence, the second wind workout after work to decompress stress cleanly, and strict digital sunset windows protecting melatonin and deep rest.",
+        "Sharma illustrates how environment design protects early mornings long before the alarm rings: laying out training gear beside the bed, setting phones to airplane mode across the room, and winding down screens an hour before sleep eliminate morning negotiation entirely.",
+        "He further connects daily pre-dawn solitude to legacy rather than vanity—reminding readers that steady small deposits across health, empathy, and craft compound silently over years into work and character worthy of deep pride."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In its concluding chapters, the book elevates morning solitude from a productivity hack into creative stewardship—protecting quiet pre-dawn hours before family demands and inbox noise pull attention outward. That protected sixty minutes becomes a reliable sanctuary for physical vigor, clarity, and lifelong learning.",
+        "Read critically alongside chronobiology research, forcing strict 5:00 AM wake-ups harms natural night owls or shift workers if it steals essential seven-to-nine-hour sleep; adapting the 20/20/20 structure cleanly to your true biological morning captures every benefit without sleep deprivation.",
+        "Altogether, The 5 AM Club delivers an energizing blueprint for reclaiming the opening hour of each day: protect sleep first, rise into an unhurried sanctuary free of feeds, move intensely, reflect honestly, feed your mind thoughtfully, and carry steadier calm into every room you enter."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "The Victory Hour: Guarding the first sixty waking minutes against feeds, news, and reactive messages establishes calm initiative before competing agendas intrude.",
+        "The 20/20/20 Formula: Dividing the opening hour into 20 minutes of vigorous movement, 20 minutes of quiet reflection/planning, and 20 minutes of deliberate learning builds holistic momentum.",
+        "The Four Interior Empires: Lasting excellence depends on balancing Mindset (thinking), Heartset (emotional health), Healthset (physical stamina), and Soulset (meaning and stillness).",
+        "Twin Cycles of Elite Performance: Peak output requires rhythmic oscillation between intense distraction-free work sprints and guilt-free evening rest and sleep.",
+        "90/90/1 Priority Focus: Dedicating the first 90 minutes of the workday for 90 days to one needle-moving craft project compounds mastery faster than reactive busyness.",
+        "Three-Stage Habit Installation: Expect roughly two months of transition—Destruction, Installation, and Integration—before an early morning ritual stops feeling forced.",
+        "Evening Wind-Down Protocol: Sustainable morning calm is engineered the night before by disconnecting screens early, staging morning gear, and protecting full restorative sleep."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Morning Stillness Carries Asymmetric Leverage: When attention is undisturbed at daybreak, deep planning and creative problem-solving require half the strain they demand in a noisy afternoon.",
+        "Emotional & Physical Neglect Undermine Tactics: Productivity checklists cannot compensate for chronic sleep debt, unprocessed anger, or bodily stagnation; interior balance sustains execution.",
+        "Structure Beats Morning Negotiation: A fixed three-part opening ritual eliminates groggy decision fatigue when willpower is lowest.",
+        "Rest Is Part of Craftsmanship: Treating sleep and evening unplugging as optional luxuries erodes the exact mental sharpness morning discipline seeks to protect."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Adapted 15/15/15 Student Morning: Wake 45 minutes before first commitments, complete 15 minutes of brisk mobility, 15 minutes of reviewing today's top three study aims, and 15 minutes reading challenging coursework.",
+        "Knowledge Worker Pre-Work Anchor: Run 20 minutes of exercise, 20 minutes of journal clarity and priority planning, and 20 minutes of technical study before opening team chat, then enter a 90/90/1 build block.",
+        "Parent or Late-Chronotype Adaptation: Protect the first 30–60 minutes after your healthy, sleep-sufficient wake time—or a quiet pre-shift window—rather than cutting sleep to obey a literal 5:00 AM clock.",
+        "Sunday Weekly Blueprint: Spend twenty calm minutes every Sunday evening reviewing your upcoming week's priorities, scheduling your morning Victory Hour slots, and clearing physical clutter from your desk so Monday begins smoothly.",
+        "Evening Recovery Guardrail: Set a fixed device-off alarm 60 minutes before target bedtime, dim lights, and stage clothes and notebook so mornings start smoothly without friction."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Waking at 5 AM on Five Hours of Sleep: Cutting sleep degrades memory, mood, and immunity; moving bedtime earlier must precede setting an earlier alarm.",
+        "Checking Phone 'Just for the Weather': One stray notification during the Victory Hour instantly snaps attention back into reactive urgency.",
+        "Enforcing Literal 5 AM Across Every Chronotype: Night-owl physiology, newborn care, and shift schedules thrive better protecting a calm first hour relative to healthy rest.",
+        "Spending the Extra Hour on Shallow Email Triage: Waking early only to clear minor messages wastes serene creative bandwidth.",
+        "Dismissing the Tools Because of Flowery Fiction: Readers put off by grand billionaire dialogue miss a practical three-part morning structure worth testing independently."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Chronobiology research demonstrates genuine genetic variation in human circadian preference (chronotypes), alongside real-world caregiving and shift-work demands. Forcing a rigid 5:00 AM wake-up without shifting sleep earlier manufactures chronic sleep deprivation, impairing prefrontal judgment and emotional stability—undermining the very clarity the book promotes.",
+        "The enduring behavioral principle is structural rather than tied to one clock number: guarding an unhurried, screen-free first hour after adequate sleep yields nearly all the cognitive and emotional gains. Readers who find Sharma's allegorical dialogue repetitive can safely extract the 20/20/20 sequence, evening screen curfew, and 90/90/1 focus block directly."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Sleep-First Shift: Audit your current sleep duration and move bedtime earlier by 15 minutes every three days before shifting your wake alarm.",
+        "Exercise 2 — Custom 20/20/20 Blueprint: Write exact activities for Pocket 1 (Move), Pocket 2 (Reflect), and Pocket 3 (Grow), scaled to 10/10/10 if mornings are tight.",
+        "Exercise 3 — Phone-Out-of-Bedroom Night: Charge your phone outside the bedroom for five nights and use a simple standalone alarm clock."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Bedtime Anchor: Set a screen-off curfew 45 minutes before sleep tonight.",
+        "Day 2 — Stage Morning Gear: Set out movement clothes, water, and a notebook before bed.",
+        "Day 3 — Pocket 1 (Move): Complete 15–20 minutes of crisp physical movement before touching a screen.",
+        "Day 4 — Pocket 2 (Reflect): Add 15–20 minutes of calm planning and journaling after movement.",
+        "Day 5 — Pocket 3 (Grow): Complete the full 20/20/20 (or 10/10/10) sequence with focused reading.",
+        "Day 6 — Twin Cycle Check: Protect an intentional afternoon break and guilt-free evening shutdown.",
+        "Day 7 — Calibrate Chronotype: Review energy across the week and lock a realistic wake time preserving 7–8 hours of sleep."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Build a Morning Victory Routine, schedule an Evening Screen Shutdown task, and protect a 90/90/1 deep-focus session before checking feeds."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "How many minutes usually pass between opening your eyes and checking another person's agenda on a screen?",
+        "Which of the Four Interior Empires—Mindset, Heartset, Healthset, or Soulset—have you neglected most recently?",
+        "What wake time lets you protect an unhurried first hour while still honoring full, restorative sleep?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Guard your first waking hour from notifications through structured movement, reflection, and learning.",
+        "Sustainable discipline pairs morning intensity with disciplined evening wind-down and sleep.",
+        "Develop emotional, physical, and values alignment alongside mental productivity.",
+        "Adapt the protected first-hour structure to your healthy chronotype rather than sacrificing sleep."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The 5 AM Club — Robin Sharma (HarperCollins, 2018)",
+        "Why We Sleep — Matthew Walker (Scribner, 2017)",
+        "Deep Work — Cal Newport (Grand Central Publishing, 2016)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "5am_ex1",
+      "title": "Sleep-First Shift",
+      "instructions": "Set a screen-off curfew 45 minutes earlier tonight so an early first hour never steals sleep.",
+      "durationMinutes": 5
+    },
+    {
+      "id": "5am_ex2",
+      "title": "20/20/20 Morning Map",
+      "instructions": "Assign exact Move, Reflect, and Grow activities scaled to 20/20/20 or 10/10/10 minutes.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "5am_ex3",
+      "title": "Phone-Free First Hour",
+      "instructions": "Charge your phone outside the bedroom and use a non-phone alarm for 5 mornings.",
+      "durationMinutes": 5
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Recover",
+      "title": "Evening Screen Curfew",
+      "action": "Power down feeds 45 minutes before target sleep.",
+      "suggestedHabitTitle": "Evening Screen Curfew",
+      "suggestedMinutes": 45
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Stage",
+      "title": "Prep Morning Tools",
+      "action": "Set out workout shoes, water, and journal tonight.",
+      "suggestedHabitTitle": "Morning Gear Prep",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Move",
+      "title": "Pocket 1 Movement",
+      "action": "Start tomorrow with 15–20 min of vigorous movement.",
+      "suggestedHabitTitle": "Victory Hour Move",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Reflect",
+      "title": "Pocket 2 Journaling",
+      "action": "Add 15 min of quiet planning and gratitude.",
+      "suggestedHabitTitle": "Victory Hour Reflect",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Grow",
+      "title": "Pocket 3 Skill Study",
+      "action": "Read or study craft for 20 min before messages.",
+      "suggestedHabitTitle": "Victory Hour Study",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Balance",
+      "title": "Protect Twin Cycles",
+      "action": "Schedule a clean work shutdown and calm evening.",
+      "suggestedHabitTitle": "Clean Work Shutdown",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Calibrate",
+      "title": "Review Sleep & Rhythm",
+      "action": "Verify energy levels and lock a sustainable wake window.",
+      "suggestedHabitTitle": "Morning Rhythm Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "5am_victory_routine",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Execute a balanced Move-Reflect-Grow morning hour before opening messages.",
+      "actionType": "ROUTINE",
+      "suggestedName": "Protected Morning Hour (Move/Reflect/Grow)",
+      "category": "Discipline",
+      "emoji": "🌅",
+      "targetValue": 60.0,
+      "unit": "min",
+      "suggestedMinutes": 60,
+      "scheduleHint": "Morning"
+    },
+    {
+      "lessonKey": "5am_screen_curfew",
+      "sectionId": "s07_application",
+      "lessonSummary": "Protect restorative sleep by disconnecting screens before bed.",
+      "actionType": "HABIT",
+      "suggestedName": "Screen-Free Wind-Down",
+      "category": "Health",
+      "emoji": "🌙",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "Nightly"
+    },
+    {
+      "lessonKey": "5am_90_block",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Dedicate your freshest morning focus block to one primary project.",
+      "actionType": "FOCUS",
+      "suggestedName": "90-Minute Priority Craft",
+      "category": "Focus",
+      "emoji": "🔥",
+      "targetValue": 45.0,
+      "unit": "min",
+      "suggestedMinutes": 45,
+      "scheduleHint": "First block"
+    }
+  ],
+  "reflectionPrompts": [
+    "How does checking notifications within five minutes of waking alter your focus for the next two hours?",
+    "Which Interior Empire—Mindset, Heartset, Healthset, or Soulset—needs attention this week?",
+    "What bedtime curfew would make your morning hour feel calm instead of exhausted?"
+  ],
+  "takeaways": [
+    "Own the first quiet hour of the day before reactive notifications hijack attention.",
+    "Balance movement, reflection, and learning across Mindset, Heartset, Healthset, and Soulset.",
+    "Protect restorative sleep so early discipline fuels health rather than burnout."
+  ],
+  "furtherReading": [
+    "The 5 AM Club — Robin Sharma (2018)",
+    "Why We Sleep — Matthew Walker (2017)",
+    "Essentialism — Greg McKeown (2014)"
+  ]
+}

@@ -125,6 +125,9 @@ fun buildExecutingTypography(
     val headFamily = if (headingOnlyCustomFont) ExecutingFonts.resolve(headingChoice) else ExecutingFonts.resolve(bodyChoice)
     val isMonoBody = bodyFamily == ExecutingFonts.IbmPlexMonoFamily
 
+    // P16 typography: Apple's size-specific tracking rule — large text pulls in, small text opens
+    // up, body copy stays neutral. A single letterSpacing for every size is always wrong somewhere.
+
     fun spScaled(base: Float) = (base * s).sp
 
     return Typography(
@@ -133,7 +136,7 @@ fun buildExecutingTypography(
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(46f),
             lineHeight = spScaled(50f),
-            letterSpacing = (-1.1).sp,
+            letterSpacing = (-1.3).sp,
             fontFeatureSettings = "tnum"
         ),
         displayMedium = TextStyle(
@@ -141,7 +144,7 @@ fun buildExecutingTypography(
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(38f),
             lineHeight = spScaled(42f),
-            letterSpacing = (-0.9).sp,
+            letterSpacing = (-1.05).sp,
             fontFeatureSettings = "tnum"
         ),
         displaySmall = TextStyle(
@@ -149,41 +152,42 @@ fun buildExecutingTypography(
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(32f),
             lineHeight = spScaled(38f),
-            letterSpacing = (-0.7).sp
+            letterSpacing = (-0.8).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = headFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(25f),
             lineHeight = spScaled(31f),
-            letterSpacing = (-0.45).sp
+            letterSpacing = (-0.5).sp
         ),
         headlineSmall = TextStyle(
             fontFamily = headFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(21f),
             lineHeight = spScaled(27f),
-            letterSpacing = (-0.25).sp
+            letterSpacing = (-0.3).sp
         ),
         titleLarge = TextStyle(
             fontFamily = headFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(18.5f),
             lineHeight = spScaled(24f),
-            letterSpacing = (-0.2).sp
+            letterSpacing = (-0.24).sp
         ),
         titleMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(16f),
             lineHeight = spScaled(22f),
-            letterSpacing = (-0.1).sp
+            letterSpacing = (-0.12).sp
         ),
         titleSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = spScaled(14.5f),
-            lineHeight = spScaled(20f)
+            lineHeight = spScaled(20f),
+            letterSpacing = 0f.sp
         ),
         bodyLarge = TextStyle(
             fontFamily = bodyFamily,
@@ -195,34 +199,36 @@ fun buildExecutingTypography(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = spScaled(if (isMonoBody) 13.5f else 14.5f),
-            lineHeight = spScaled(21f)
+            lineHeight = spScaled(21f),
+            letterSpacing = 0.03.sp
         ),
         bodySmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Normal,
             fontSize = spScaled(13.2f),
-            lineHeight = spScaled(18.5f)
+            lineHeight = spScaled(18.5f),
+            letterSpacing = 0.08.sp
         ),
         labelLarge = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(13.5f),
             lineHeight = spScaled(18.5f),
-            letterSpacing = 0.1.sp
+            letterSpacing = 0.06.sp
         ),
         labelMedium = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.Medium,
             fontSize = spScaled(12.5f),
             lineHeight = spScaled(16.5f),
-            letterSpacing = 0.2.sp
+            letterSpacing = 0.16.sp
         ),
         labelSmall = TextStyle(
             fontFamily = bodyFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = spScaled(11.5f),
             lineHeight = spScaled(15.5f),
-            letterSpacing = 0.6.sp
+            letterSpacing = 0.5.sp
         )
     )
 }

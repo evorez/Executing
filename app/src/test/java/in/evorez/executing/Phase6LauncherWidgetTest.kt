@@ -1,5 +1,6 @@
 package `in`.evorez.executing
 
+import `in`.evorez.executing.ui.*
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.compose.ui.graphics.Color
@@ -86,10 +87,10 @@ class Phase6LauncherWidgetTest {
     }
 
     @Test
-    fun all29WidgetKindsAnd10ProvidersHaveMetadataSupportedSizesAndCleanTitles() {
-        assertThat(UniversalWidgetKind.entries).hasSize(29)
+    fun all30WidgetKindsAnd10ProvidersHaveMetadataSupportedSizesAndCleanTitles() {
+        assertThat(UniversalWidgetKind.entries).hasSize(31)
         val specs = LauncherWidgetMetadata.allSpecs()
-        assertThat(specs).hasSize(29)
+        assertThat(specs).hasSize(31)
 
         val editionPrefixes = listOf("Aura ", "Mochi ", "Vertex ", "Neon ", "Lumina ", "Classic ")
         specs.forEach { spec ->

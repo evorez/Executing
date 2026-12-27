@@ -1,6 +1,16 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -28,7 +38,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,9 +48,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -78,6 +89,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +97,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -106,7 +119,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -140,8 +155,12 @@ data class SafeAreaInsets(
     val top: Dp = 0.dp,
     val bottom: Dp = 0.dp,
     val start: Dp = 0.dp,
-    val end: Dp = 0.dp
-)
+    val end: Dp = 0.dp,
+    val imeBottom: Dp = 0.dp
+) {
+    val effectiveBottomWithIme: Dp
+        get() = maxOf(bottom, imeBottom)
+}
 
 val LocalExecutingSafeInsets = staticCompositionLocalOf { SafeAreaInsets() }
 val LocalExecutingBottomClearance = staticCompositionLocalOf { 124.dp }
@@ -231,20 +250,32 @@ fun formatFriendlyDateIso(iso: String, today: LocalDate = LocalDate.now()): Stri
 fun TaskIconTile(
     iconKey: String,
     category: String,
+    modifier: Modifier = Modifier,
     isCompleted: Boolean = false,
-    size: Dp = 36.dp,
+    size: Dp = Dp.Unspecified,
     habitName: String = "",
-    modifier: Modifier = Modifier
+    emoji: String = "",
+    colorKey: String = "ACCENT",
+    customColorHex: Long? = null
 ) {
     val colors = ExecutingTheme.colors
+    val resolvedSize = if (size == Dp.Unspecified) ExecutingTheme.density.iconTileSize else size
     val iconRes = remember(iconKey, category, habitName) { fluentHabitIconRes(iconKey, category, habitName) }
-    val semanticTint = remember(iconKey, category, habitName, colors.isDark, colors.accent) {
-        resolveSemanticCategoryColor(iconKey, category, colors.isDark, colors.accent, habitName)
+    val semanticTint = remember(colorKey, customColorHex, iconKey, category, habitName, colors.isDark, colors.accent) {
+        HabitCustomizationCatalog.resolveHabitColor(
+            colorKey = colorKey,
+            customColorHex = customColorHex,
+            iconKey = iconKey,
+            category = category,
+            isDark = colors.isDark,
+            themeAccent = colors.accent,
+            habitName = habitName
+        )
     }
     val shape = RoundedCornerShape(11.dp)
     Box(
         modifier = modifier
-            .size(size)
+            .size(resolvedSize)
             .clip(shape)
             .background(
                 if (isCompleted) semanticTint.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
@@ -253,12 +284,19 @@ fun TaskIconTile(
             .padding(1.dp),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size((size.value * 0.66f).dp)
-        )
+        if (emoji.isNotBlank()) {
+            Text(
+                text = emoji,
+                fontSize = (size.value * 0.52f).sp
+            )
+        } else {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size((size.value * 0.66f).dp)
+            )
+        }
     }
 }
 
@@ -353,6 +391,117 @@ private fun resolveTaskIcon(iconKey: String, category: String): ImageVector {
 }
 
 /**
+ * Authoritative safe-area inset reader combining [LocalExecutingSafeInsets]
+ * (captured at the Activity root before nested AndroidView/ComposeView boundaries)
+ * with local Compose [WindowInsets], taking the maximum on every edge so nested
+ * screens never lose insets and never double-pad.
+ */
+@Composable
+fun rememberSafeAreaInsets(): SafeAreaInsets {
+    val provided = LocalExecutingSafeInsets.current
+    val dir = LocalLayoutDirection.current
+    val topCutout = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val bottomCutout = WindowInsets.navigationBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val localImeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    return SafeAreaInsets(
+        top = maxOf(provided.top, topCutout.calculateTopPadding()),
+        bottom = maxOf(provided.bottom, bottomCutout.calculateBottomPadding()),
+        start = maxOf(provided.start, topCutout.calculateLeftPadding(dir), bottomCutout.calculateLeftPadding(dir)),
+        end = maxOf(provided.end, topCutout.calculateRightPadding(dir), bottomCutout.calculateRightPadding(dir)),
+        imeBottom = maxOf(provided.imeBottom, localImeBottom)
+    )
+}
+
+private tailrec fun Context.findExecutingActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findExecutingActivity()
+    else -> null
+}
+
+/**
+ * Temporarily overrides status bar and/or navigation bar icon contrast while this screen
+ * is visible (e.g., Obsidian-topped Premium screen in Light mode, FullScreenEditionPreview),
+ * and restores the theme's baseline bar appearance on exit.
+ */
+@Composable
+fun ExecutingSystemBarsEffect(
+    lightStatusBars: Boolean?,
+    lightNavigationBars: Boolean? = null,
+    targetWindow: Window? = null
+) {
+    val view = LocalView.current
+    val defaultLightBars = !ExecutingTheme.colors.isDark
+    DisposableEffect(view, targetWindow, lightStatusBars, lightNavigationBars, defaultLightBars) {
+        val resolvedWindow = targetWindow ?: view.context.findExecutingActivity()?.window
+        val controller = resolvedWindow?.let { w ->
+            runCatching { WindowCompat.getInsetsController(w, view) }.getOrNull()
+        }
+        val prevStatus = controller?.isAppearanceLightStatusBars
+        val prevNav = controller?.isAppearanceLightNavigationBars
+        if (controller != null) {
+            if (lightStatusBars != null) controller.isAppearanceLightStatusBars = lightStatusBars
+            if (lightNavigationBars != null) controller.isAppearanceLightNavigationBars = lightNavigationBars
+        }
+        onDispose {
+            if (controller != null) {
+                if (lightStatusBars != null) {
+                    controller.isAppearanceLightStatusBars = prevStatus ?: defaultLightBars
+                }
+                if (lightNavigationBars != null) {
+                    controller.isAppearanceLightNavigationBars = prevNav ?: defaultLightBars
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Configures a full-screen Compose [Dialog] window so edge-to-edge drawing, display-cutout
+ * spans, transparent system bars, and system bar icon contrast work identically to [MainActivity],
+ * instead of mutating the underlying Activity window or leaving opaque/mis-contrasted Dialog bars.
+ */
+@Composable
+fun ConfigureEdgeToEdgeDialogWindow(
+    lightStatusBars: Boolean,
+    lightNavigationBars: Boolean = lightStatusBars
+) {
+    val view = LocalView.current
+    val dialogWindow = (view.parent as? DialogWindowProvider)?.window
+    DisposableEffect(dialogWindow, view) {
+        if (dialogWindow != null) {
+            WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
+            dialogWindow.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            @Suppress("DEPRECATION")
+            dialogWindow.statusBarColor = android.graphics.Color.TRANSPARENT
+            @Suppress("DEPRECATION")
+            dialogWindow.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                dialogWindow.isStatusBarContrastEnforced = false
+                dialogWindow.isNavigationBarContrastEnforced = false
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                dialogWindow.attributes = dialogWindow.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                dialogWindow.attributes = dialogWindow.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+        }
+        onDispose { }
+    }
+    ExecutingSystemBarsEffect(
+        lightStatusBars = lightStatusBars,
+        lightNavigationBars = lightNavigationBars,
+        targetWindow = dialogWindow
+    )
+}
+
+/**
  * Centralized top & horizontal display-cutout safe-area padding.
  * Uses the maximum of [LocalExecutingSafeInsets] (captured at the Activity root)
  * and local [WindowInsets.statusBars] union [WindowInsets.displayCutout],
@@ -360,20 +509,14 @@ private fun resolveTaskIcon(iconKey: String, category: String): ImageVector {
  */
 @Composable
 fun Modifier.executingTopSafePadding(): Modifier {
-    val provided = LocalExecutingSafeInsets.current
-    val dir = LocalLayoutDirection.current
-    val topSys = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
-    val effectiveTop = maxOf(provided.top, topSys.calculateTopPadding())
-    val effectiveStart = maxOf(provided.start, topSys.calculateLeftPadding(dir))
-    val effectiveEnd = maxOf(provided.end, topSys.calculateRightPadding(dir))
-    return this.padding(top = effectiveTop, start = effectiveStart, end = effectiveEnd)
+    val safe = rememberSafeAreaInsets()
+    return this.padding(top = safe.top, start = safe.start, end = safe.end)
 }
 
 @Composable
 fun Modifier.executingBottomSafePadding(): Modifier {
-    val provided = LocalExecutingSafeInsets.current
-    val localBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    return this.padding(bottom = maxOf(provided.bottom, localBottom))
+    val safe = rememberSafeAreaInsets()
+    return this.padding(bottom = safe.bottom, start = safe.start, end = safe.end)
 }
 
 /**
@@ -454,11 +597,12 @@ fun ExecutingCard(
     val colors = ExecutingTheme.colors
     val settings = ExecutingTheme.settings
     val resolved = ExecutingTheme.resolved
-    val density = settings.cardDensity
-    val defaultPad = if (density == CardDensity.COMPACT) 13.dp else 16.dp
+    val densityTokens = ExecutingTheme.density
+    val defaultPad = densityTokens.cardPadding
     val pad = customPadding ?: PaddingValues(defaultPad)
     val isMochiEdition = settings.appEdition == AppEdition.MOCHI
-    val cornerDp = if (isMochiEdition) 24.dp else ExecutingRadii.md
+    // P3: every card stays inside the 16..20dp iOS band, including the Mochi edition.
+    val cornerDp = if (isMochiEdition) ExecutingRadii.cardLarge else ExecutingRadii.card
     val shape = RoundedCornerShape(cornerDp)
 
     val rawContainerColor = when {
@@ -466,9 +610,14 @@ fun ExecutingCard(
         recessed -> colors.surfaceRecessed
         else -> colors.surface
     }
-    val glassActive = resolved.glassEnabled && !resolved.liteMode && !isMochiEdition && !recessed
+    // P3: the basic appearance uses the flat iOS surface language — clean opaque cards with a
+    // hairline edge instead of the glossy glass gradient. Special editions keep their own
+    // identity (glass / neon / mochi) untouched.
+    val isBasicAppearance = settings.appEdition == AppEdition.CLASSIC
+    val glassActive = resolved.glassEnabled && !resolved.liteMode && !isMochiEdition && !recessed &&
+        !isBasicAppearance
     val fillAlpha = when {
-        resolved.liteMode || !resolved.glassEnabled || isMochiEdition -> 1f
+        isBasicAppearance || resolved.liteMode || !resolved.glassEnabled || isMochiEdition -> 1f
         else -> resolved.effectiveTransparency.coerceIn(0.46f, 0.96f)
     }
     val containerColor = rawContainerColor.copy(alpha = fillAlpha)
@@ -484,6 +633,13 @@ fun ExecutingCard(
 
     val isNeonEdition = settings.appEdition == AppEdition.NEON
     val borderBrush = when {
+        // iOS hairline: 8% ink in light, 8% white in dark. Never a dark/heavy border.
+        isBasicAppearance && !colors.isDark -> Brush.verticalGradient(
+            listOf(Color(0x140F172A), Color(0x0D0F172A))
+        )
+        isBasicAppearance -> Brush.verticalGradient(
+            listOf(Color(0x17FFFFFF), Color(0x0AFFFFFF))
+        )
         resolved.liteMode -> Brush.verticalGradient(
             listOf(
                 if (accentBorder) colors.accentBorder else colors.border,
@@ -530,7 +686,7 @@ fun ExecutingCard(
             isMochiEdition -> if (colors.isDark) 8.dp else 10.dp
             colors.isAmoled -> if (elevated) 5.dp else 3.dp
             colors.isDark -> if (elevated) 7.dp else 5.dp
-            else -> if (elevated) 9.dp else 6.dp
+            else -> if (elevated) 8.dp else 5.dp
         }
     } else {
         0.dp
@@ -539,11 +695,12 @@ fun ExecutingCard(
         if (colors.isDark) Color(0xFF06040D).copy(alpha = 0.52f)
         else Color(0xFF7A63B5).copy(alpha = 0.16f)
     } else if (colors.isDark) {
-        Color.Black.copy(alpha = 0.44f)
+        Color.Black.copy(alpha = 0.42f)
     } else {
-        Color(0xFF0F172A).copy(alpha = 0.08f)
+        // Wide, low-opacity ink shadow: soft iOS drop shadow instead of a hard Material edge.
+        Color(0xFF0F172A).copy(alpha = 0.06f)
     }
-    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode && !colors.isDark) {
+    val sheenStrength = if (resolved.glassEnabled && !resolved.liteMode && !colors.isDark && !isBasicAppearance) {
         val blurNorm = (resolved.effectiveBlurDp / 22f).coerceIn(0f, 1f)
         (0.55f + 0.45f * blurNorm) * resolved.effectiveGlassIntensity
     } else {
@@ -579,7 +736,7 @@ fun ExecutingCard(
                                 colors = listOf(
                                     Color.White.copy(alpha = sheenAlpha),
                                     Color.White.copy(alpha = sheenAlpha * 0.25f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.48f
@@ -653,7 +810,7 @@ fun ExecutingTopBar(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Navigate back",
+                    contentDescription = stringResource(R.string.a11y_navigate_back),
                     tint = colors.textPrimary,
                     modifier = Modifier.size(20.dp)
                 )
@@ -841,26 +998,54 @@ fun ExecutingEmptyState(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
-    ExecutingCard(modifier = modifier, recessed = true) {
+    val resolved = ExecutingTheme.resolved
+    // P3: clean white surface + single CTA (no tinted block crowding light mode).
+    ExecutingCard(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 22.dp, horizontal = 12.dp),
+                .widthIn(max = 420.dp)
+                .padding(vertical = 22.dp, horizontal = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(CircleShape)
-                    .background(colors.surfaceElevated),
+                modifier = Modifier.size(72.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = colors.textPrimary,
-                    modifier = Modifier.size(22.dp)
-                )
+                if (!resolved.liteMode) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(
+                            color = colors.accent.copy(alpha = 0.08f),
+                            radius = size.minDimension * 0.48f
+                        )
+                        drawCircle(
+                            color = colors.accent.copy(alpha = 0.20f),
+                            radius = size.minDimension * 0.44f,
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                width = 1.2.dp.toPx(),
+                                pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                    floatArrayOf(6.dp.toPx(), 5.dp.toPx()),
+                                    0f
+                                )
+                            )
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceElevated)
+                        .border(ExecutingBorders.hairline, colors.border, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
@@ -880,6 +1065,7 @@ fun ExecutingEmptyState(
                 Spacer(modifier = Modifier.height(16.dp))
                 Button(
                     onClick = onAction,
+                    modifier = Modifier.heightIn(min = 48.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.textPrimary,
                         contentColor = colors.background
@@ -902,10 +1088,11 @@ fun SectionHeader(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
+    val vPad = (ExecutingTheme.density.sectionSpacing * 0.4f)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 6.dp),
+            .padding(top = vPad, bottom = vPad),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -938,32 +1125,90 @@ fun ExecutingConfirmDialog(
     onDismiss: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(ExecutingRadii.lg),
-        containerColor = colors.surfaceElevated,
-        titleContentColor = colors.textPrimary,
-        textContentColor = colors.textSecondary,
-        title = { Text(text = title, style = MaterialTheme.typography.titleLarge) },
-        text = { Text(text = message, style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isDestructive) colors.danger else colors.textPrimary,
-                    contentColor = if (isDestructive) colors.onAccent else colors.background
+    // P16: UIAlertController, not AlertDialog. Centred title/message block over a hairline, then
+    // two equal-width actions separated by a hairline — the layout people recognise as iOS.
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.widthIn(min = 270.dp, max = 340.dp),
+            shape = ExecutingIOS.dialogShape(),
+            color = colors.surfaceElevated,
+            tonalElevation = 0.dp
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = colors.textPrimary,
+                        textAlign = TextAlign.Center
+                    )
+                    if (message.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = message,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textSecondary,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(ExecutingBorders.hairline)
+                        .background(colors.border)
                 )
-            ) {
-                Text(confirmLabel)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Row(modifier = Modifier.height(44.dp)) {
+                    IosAlertAction(
+                        label = "Cancel",
+                        color = colors.textPrimary,
+                        modifier = Modifier.weight(1f),
+                        onClick = onDismiss
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(ExecutingBorders.hairline)
+                            .fillMaxHeight()
+                            .background(colors.border)
+                    )
+                    IosAlertAction(
+                        label = confirmLabel,
+                        color = if (isDestructive) colors.danger else colors.accent,
+                        modifier = Modifier.weight(1f),
+                        onClick = onConfirm
+                    )
+                }
             }
         }
-    )
+    }
+}
+
+@Composable
+private fun IosAlertAction(
+    label: String,
+    color: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 @Composable
@@ -1025,11 +1270,13 @@ fun ExecutingSecondaryButton(
     modifier: Modifier = Modifier
 ) {
     val colors = ExecutingTheme.colors
+    // P16: UIKit secondary action — 50dp capsule with a hairline edge, not Material's 40dp box.
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.heightIn(min = ExecutingIOS.controlHeight),
         border = BorderStroke(ExecutingBorders.hairline, colors.border),
-        shape = RoundedCornerShape(ExecutingRadii.pill)
+        shape = RoundedCornerShape(ExecutingRadii.pill),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp)
     ) {
         Text(text = label, color = colors.textPrimary, style = MaterialTheme.typography.labelLarge)
     }
@@ -1148,115 +1395,87 @@ fun ExecutingHeaderBarRow(
 
 /**
  * Shared top-left brand lockup across all themes:
- * Executing's circular app logo + "EXECUTING [Edition]" wordmark with red 'X'.
+ * Executing's original E-check logo + sleek "EXECUTING" wordmark with signature red 'X'.
+ * Responds to tight available widths (320dp/360dp/large font scales) without clipping.
  */
 @Composable
 fun ExecutingTopLeftBrand(
+    modifier: Modifier = Modifier,
     editionSuffix: String? = null,
     textColor: Color = ExecutingTheme.colors.textPrimary,
     redColor: Color = ExecutingBrandRed,
     pillContainerColor: Color = ExecutingTheme.colors.accentSoft,
     pillBorderColor: Color = ExecutingTheme.colors.accentBorder,
     pillTextColor: Color = ExecutingTheme.colors.accent,
-    iconSize: Dp = 30.dp,
-    fontSize: TextUnit = if (editionSuffix.isNullOrBlank()) 15.sp else 14.sp,
-    letterSpacing: TextUnit = if (editionSuffix.isNullOrBlank()) 2.2.sp else 0.7.sp,
-    fontWeight: FontWeight = if (editionSuffix.isNullOrBlank()) FontWeight.Medium else FontWeight.Bold,
+    iconSize: Dp = 36.dp,
+    fontSize: TextUnit = 17.5.sp,
+    letterSpacing: TextUnit = 0.85.sp,
+    fontWeight: FontWeight = FontWeight.ExtraBold,
     stackEditionPillBelow: Boolean = false,
-    modifier: Modifier = Modifier
+    maxWidth: Dp = Dp.Unspecified
 ) {
+    val density = LocalDensity.current
+    val fontScale = density.fontScale.coerceAtLeast(1f)
+    val tightWidth = maxWidth != Dp.Unspecified && maxWidth < 156.dp
+    val veryTightWidth = maxWidth != Dp.Unspecified && maxWidth < 132.dp
+    val resolvedIconSize = when {
+        veryTightWidth -> (iconSize * 0.78f).coerceAtLeast(28.dp)
+        tightWidth -> (iconSize * 0.88f).coerceAtLeast(31.dp)
+        else -> iconSize
+    }
+    val rawWordmarkSp = when {
+        veryTightWidth -> (fontSize.value * 0.78f).coerceAtLeast(12.5f)
+        tightWidth -> (fontSize.value * 0.88f).coerceAtLeast(14f)
+        else -> fontSize.value
+    }
+    // Keep header wordmark legible without overflowing on extreme accessibility font scales
+    val cappedWordmarkSp = if (fontScale > 1.2f) {
+        (rawWordmarkSp / (fontScale / 1.15f)).coerceAtLeast(13f)
+    } else {
+        rawWordmarkSp
+    }
+    val resolvedLetterSpacing = if (tightWidth) 0.4.sp else letterSpacing
+
+    // Suppress unused-parameter warnings while preserving binary-compatible signature
+    @Suppress("UNUSED_VARIABLE")
+    val _ignoredPillColors = Triple(pillContainerColor, pillBorderColor, pillTextColor)
+    @Suppress("UNUSED_VARIABLE")
+    val _ignoredSuffix = editionSuffix to stackEditionPillBelow
+
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(iconSize)
+                .size(resolvedIconSize)
                 .clip(CircleShape)
                 .background(Color(0xFF000000)),
             contentAlignment = Alignment.Center
         ) {
             Image(
                 painter = painterResource(R.drawable.executing_logo),
-                contentDescription = "EXECUTING logo",
+                contentDescription = stringResource(R.string.a11y_executing_logo),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
-                    .size(iconSize * 0.78f)
+                    .size(resolvedIconSize * 0.78f)
                     .clip(CircleShape)
             )
         }
-        if (stackEditionPillBelow && !editionSuffix.isNullOrBlank()) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-                horizontalAlignment = Alignment.Start
-            ) {
-                Text(
-                    text = executingWordmark("EXECUTING", redColor = redColor),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = fontSize,
-                        letterSpacing = letterSpacing,
-                        fontWeight = fontWeight
-                    ),
-                    color = textColor,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = pillContainerColor,
-                    border = BorderStroke(1.dp, pillBorderColor)
-                ) {
-                    Text(
-                        text = editionSuffix,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.35.sp
-                        ),
-                        color = pillTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)
-                    )
-                }
-            }
-        } else {
-            Text(
-                text = executingWordmark("EXECUTING", redColor = redColor),
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = fontSize,
-                    letterSpacing = letterSpacing,
-                    fontWeight = fontWeight
-                ),
-                color = textColor,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            if (!editionSuffix.isNullOrBlank()) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = pillContainerColor,
-                    border = BorderStroke(1.dp, pillBorderColor)
-                ) {
-                    Text(
-                        text = editionSuffix,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = (fontSize.value - 1.5f).coerceAtLeast(9.5f).sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.35.sp
-                        ),
-                        color = pillTextColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                    )
-                }
-            }
-        }
+        Text(
+            text = executingWordmark("EXECUTING", redColor = redColor),
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = cappedWordmarkSp.sp,
+                letterSpacing = resolvedLetterSpacing,
+                fontWeight = fontWeight
+            ),
+            color = textColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
     }
 }
 

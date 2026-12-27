@@ -1,5 +1,7 @@
 package `in`.evorez.executing
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -15,7 +17,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +28,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -71,9 +81,18 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
         syncSystemPowerAndThermalState()
         applyRefreshRatePolicy(viewModel.loadedSettings.value ?: AppSettings())
         credentialStatus = AppLockManager.checkDeviceCredentialStatus(this)
@@ -85,6 +104,7 @@ class MainActivity : FragmentActivity() {
 
         setContent {
             val loadedSettings by viewModel.loadedSettings.collectAsStateWithLifecycle()
+            val startupLocalDataPresent by viewModel.startupLocalDataPresent.collectAsStateWithLifecycle()
             val isUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
 
             DisposableEffect(this@MainActivity) {
@@ -117,12 +137,32 @@ class MainActivity : FragmentActivity() {
             }
 
             val settings = loadedSettings
-            if (settings == null) {
+            val hasInitialLocalData = startupLocalDataPresent
+            if (settings == null || hasInitialLocalData == null) {
+                val systemDark = isSystemInDarkTheme()
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(ComposeColor(0xFF0A0B0E))
-                )
+                        .background(if (systemDark) ComposeColor(0xFF000000) else ComposeColor(0xFFF8FAFC)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(84.dp)
+                            .clip(CircleShape)
+                            .background(ComposeColor(0xFF000000)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.executing_logo),
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .size(66.dp)
+                                .clip(CircleShape)
+                        )
+                    }
+                }
                 return@setContent
             }
 
@@ -161,15 +201,13 @@ class MainActivity : FragmentActivity() {
                 val colors = ExecutingTheme.colors
 
                 LaunchedEffect(colors.isDark) {
-                    val style = if (colors.isDark) {
-                        SystemBarStyle.dark(Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                    }
-                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                     val controller = WindowCompat.getInsetsController(window, window.decorView)
                     controller.isAppearanceLightStatusBars = !colors.isDark
                     controller.isAppearanceLightNavigationBars = !colors.isDark
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        window.isStatusBarContrastEnforced = false
+                        window.isNavigationBarContrastEnforced = false
+                    }
                 }
 
                 if (settings.appLockEnabled && !isUnlocked) {
@@ -178,6 +216,7 @@ class MainActivity : FragmentActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .background(colors.background)
+                            .safeDrawingPadding()
                             .padding(24.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -202,7 +241,7 @@ class MainActivity : FragmentActivity() {
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                                 ) {
-                                    Text("Unlock")
+                                    Text(stringResource(R.string.ui_unlock))
                                 }
                             } else {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -217,7 +256,7 @@ class MainActivity : FragmentActivity() {
                                         },
                                         shape = RoundedCornerShape(ExecutingRadii.pill)
                                     ) {
-                                        Text("Screen Lock Settings")
+                                        Text(stringResource(R.string.ui_screen_lock_settings))
                                     }
                                     Button(
                                         onClick = {
@@ -228,7 +267,7 @@ class MainActivity : FragmentActivity() {
                                         shape = RoundedCornerShape(ExecutingRadii.pill),
                                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                                     ) {
-                                        Text("Disable App Lock")
+                                        Text(stringResource(R.string.ui_disable_app_lock))
                                     }
                                 }
                             }
@@ -238,6 +277,7 @@ class MainActivity : FragmentActivity() {
                     Box(modifier = Modifier.fillMaxSize()) {
                         ExecutingAppShell(
                             viewModel = viewModel,
+                            hasInitialLocalData = hasInitialLocalData,
                             initialDeepLinkRoute = deepLinkRouteState,
                             onConsumeDeepLinkRoute = { deepLinkRouteState = null }
                         )

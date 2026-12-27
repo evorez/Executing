@@ -18,9 +18,14 @@ import `in`.evorez.executing.R
 
 object NotificationChannels {
     const val HABITS_CHANNEL_ID = "executing_habits_v2"
+    const val HABITS_NO_VIBRATE_CHANNEL_ID = "executing_habits_novib_v1"
+    const val HABITS_SILENT_CHANNEL_ID = "executing_habits_silent_v1"
+    const val HABITS_SILENT_VIBRATE_CHANNEL_ID = "executing_habits_silent_vib_v1"
+    const val DYNAMIC_HABIT_SOUND_PREFIX = "executing_hs_"
     const val PLANNER_CHANNEL_ID = "executing_planner_v2"
     const val ALARM_CHANNEL_ID = "executing_alarms_v2"
     const val FOCUS_CHANNEL_ID = "executing_focus"
+    const val FOCUS_ALERT_CHANNEL_ID = "executing_focus_alerts_v2"
     const val REVIEWS_CHANNEL_ID = "executing_reviews_v2"
 
     private val LEGACY_CHANNEL_IDS = listOf(
@@ -32,6 +37,17 @@ object NotificationChannels {
     fun reminderSoundUri(context: Context): Uri =
         Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.executing_chime}")
 
+    fun softBellSoundUri(context: Context): Uri =
+        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.executing_soft_bell}")
+
+    fun zenPulseSoundUri(context: Context): Uri =
+        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${R.raw.executing_zen_pulse}")
+
+    fun notificationAudioAttributes(): AudioAttributes = AudioAttributes.Builder()
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+        .build()
+
     fun ensureCreated(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -39,10 +55,7 @@ object NotificationChannels {
             runCatching { manager.deleteNotificationChannel(legacyId) }
         }
         val reminderSound = reminderSoundUri(context)
-        val reminderAudioAttrs = AudioAttributes.Builder()
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-            .build()
+        val reminderAudioAttrs = notificationAudioAttributes()
         val channels = listOf(
             NotificationChannel(
                 HABITS_CHANNEL_ID,
@@ -51,6 +64,34 @@ object NotificationChannels {
             ).apply {
                 description = "Scheduled notification reminders for your recurring tasks"
                 setSound(reminderSound, reminderAudioAttrs)
+                enableVibration(true)
+            },
+            NotificationChannel(
+                HABITS_NO_VIBRATE_CHANNEL_ID,
+                "Task Reminders (No Vibration)",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Default sound task reminders with vibration turned off"
+                setSound(reminderSound, reminderAudioAttrs)
+                enableVibration(false)
+            },
+            NotificationChannel(
+                HABITS_SILENT_CHANNEL_ID,
+                "Silent Task Reminders",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Silent task reminders without sound or vibration"
+                setSound(null, null)
+                enableVibration(false)
+            },
+            NotificationChannel(
+                HABITS_SILENT_VIBRATE_CHANNEL_ID,
+                "Vibrate-Only Task Reminders",
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = "Silent task reminders with vibration enabled"
+                setSound(null, null)
+                enableVibration(true)
             },
             NotificationChannel(
                 PLANNER_CHANNEL_ID,
@@ -75,7 +116,16 @@ object NotificationChannels {
                 "Focus Timer",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Active focus timer progress and completion alerts"
+                description = "Active focus timer progress"
+            },
+            NotificationChannel(
+                FOCUS_ALERT_CHANNEL_ID,
+                "Focus Completion & Scheduled Focus",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Completion alerts and scheduled focus start prompts"
+                setSound(reminderSound, reminderAudioAttrs)
+                enableVibration(true)
             },
             NotificationChannel(
                 REVIEWS_CHANNEL_ID,

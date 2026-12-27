@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -20,10 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -304,6 +304,11 @@ fun ExecutingTimePickerDialog(
             decorFitsSystemWindows = false
         )
     ) {
+        ConfigureEdgeToEdgeDialogWindow(
+            lightStatusBars = !palette.isDark,
+            lightNavigationBars = !palette.isDark
+        )
+        val safeInsets = rememberSafeAreaInsets()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -313,7 +318,7 @@ fun ExecutingTimePickerDialog(
                         brush = Brush.radialGradient(
                             colors = listOf(
                                 palette.glowPrimary.copy(alpha = if (palette.isDark) 0.24f else 0.14f),
-                                Color.Transparent
+                                palette.glowPrimary.copy(alpha = 0f)
                             ),
                             center = Offset(size.width * 0.78f, size.height * 0.14f),
                             radius = size.width * 0.78f
@@ -325,7 +330,7 @@ fun ExecutingTimePickerDialog(
                         brush = Brush.radialGradient(
                             colors = listOf(
                                 palette.glowSecondary.copy(alpha = if (palette.isDark) 0.12f else 0.08f),
-                                Color.Transparent
+                                palette.glowSecondary.copy(alpha = 0f)
                             ),
                             center = Offset(size.width * 0.22f, size.height * 0.50f),
                             radius = size.width * 0.70f
@@ -338,8 +343,12 @@ fun ExecutingTimePickerDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
+                    .padding(
+                        top = safeInsets.top,
+                        bottom = safeInsets.bottom,
+                        start = safeInsets.start,
+                        end = safeInsets.end
+                    )
                     .imePadding()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 14.dp),
@@ -363,7 +372,7 @@ fun ExecutingTimePickerDialog(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                            contentDescription = "Back",
+                            contentDescription = stringResource(R.string.a11y_back),
                             tint = palette.inkPrimary,
                             modifier = Modifier.size(22.dp)
                         )
@@ -389,8 +398,7 @@ fun ExecutingTimePickerDialog(
                                 modifier = Modifier.size(16.dp)
                             )
                         }
-                        Text(
-                            text = "Executing",
+                        Text(stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontStyle = FontStyle.Italic,
@@ -572,7 +580,7 @@ fun ExecutingTimePickerDialog(
                                 onClearTime()
                             }
                         ) {
-                            Text("Clear", color = palette.accentBright, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.a11y_clear), color = palette.accentBright, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -659,7 +667,7 @@ fun ExecutingTimePickerDialog(
                                         selectedMinute = parsed.coerceIn(0, 59)
                                     }
                                 },
-                                label = { Text("Min (0-59)") },
+                                label = { Text(stringResource(R.string.ui_min_0_59)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Number,
@@ -753,8 +761,7 @@ fun ExecutingTimePickerDialog(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        Text(
-                            text = "Repeat",
+                        Text(stringResource(R.string.ui_repeat),
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary,
                             modifier = Modifier.weight(1f)
@@ -924,8 +931,7 @@ fun ExecutingTimePickerDialog(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Cancel",
+                        Text(stringResource(R.string.a11y_cancel),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
@@ -959,8 +965,7 @@ fun ExecutingTimePickerDialog(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Save",
+                        Text(stringResource(R.string.ui_save),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.onAccent
                         )
@@ -1078,7 +1083,7 @@ private fun GlossyThreeColumnTimeWheel(
                                 Color.Transparent,
                                 palette.cardBorder.copy(alpha = 0.7f),
                                 palette.cardBorder.copy(alpha = 0.7f),
-                                Color.Transparent
+                                palette.cardBorder.copy(alpha = 0f)
                             )
                         )
                     )
@@ -1095,7 +1100,7 @@ private fun GlossyThreeColumnTimeWheel(
                                     Color.Transparent,
                                     palette.cardBorder.copy(alpha = 0.7f),
                                     palette.cardBorder.copy(alpha = 0.7f),
-                                    Color.Transparent
+                                    palette.cardBorder.copy(alpha = 0f)
                                 )
                             )
                         )

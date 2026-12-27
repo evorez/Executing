@@ -1,5 +1,9 @@
 package `in`.evorez.executing.ui.screens.planner
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
+import `in`.evorez.executing.ui.*
+import `in`.evorez.executing.domain.time.DateLabels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -36,6 +40,7 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Today
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -77,12 +82,19 @@ import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.ResolvedTimetableOccurrence
+import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
+import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.ExecutionScoreBreakdown
@@ -96,8 +108,11 @@ import `in`.evorez.executing.ui.components.CalendarCompletionStatus
 import `in`.evorez.executing.ui.components.CalendarDayCellVisual
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.ExecutingTopBar
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
+import `in`.evorez.executing.ui.components.QuickLogBottomSheet
+import `in`.evorez.executing.ui.components.QuickLogTarget
 import `in`.evorez.executing.ui.components.TaskEditorSheet
 import `in`.evorez.executing.ui.components.UniversalExpandableCalendar
 import `in`.evorez.executing.ui.components.UniversalJournalPillChip
@@ -112,7 +127,6 @@ import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
-import `in`.evorez.executing.ui.screens.tasks.NumericHabitLogDialog
 import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingSpacing
@@ -474,7 +488,18 @@ fun CalendarScreen(
     settings: AppSettings = AppSettings(),
     onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null,
     initialDateIso: String? = null,
-    onConsumeInitialDate: () -> Unit = {}
+    onConsumeInitialDate: () -> Unit = {},
+    timetableBatches: List<TimetableBatchEntity> = emptyList(),
+    timetableEntries: List<TimetableEntryEntity> = emptyList(),
+    timetableOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList(),
+    onOpenTimetableImport: (() -> Unit)? = null,
+    onSkipTimetableDate: (Long, String) -> Unit = { _, _ -> },
+    onUnskipTimetableDate: (Long, String) -> Unit = { _, _ -> },
+    onEditTimetableSingle: (Long, String, String, String, String, Int, Int) -> Unit = { _, _, _, _, _, _, _ -> },
+    onEditTimetableFuture: (Long, String, String, String, String, Int, Int, Boolean, Int) -> Unit = { _, _, _, _, _, _, _, _, _ -> },
+    onSetTimetableBatchPaused: (Long, Boolean) -> Unit = { _, _ -> },
+    onSetTimetableBatchArchived: (Long, Boolean) -> Unit = { _, _ -> },
+    onDeleteTimetableBatch: (Long) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -522,6 +547,18 @@ fun CalendarScreen(
     var showFutureActionsSheet by remember { mutableStateOf(false) }
     var showTaskEditor by remember { mutableStateOf(false) }
     var taskEditorDefaultStartMin by remember { mutableStateOf<Int?>(null) }
+    var editingTimetableOccurrence by remember { mutableStateOf<ResolvedTimetableOccurrence?>(null) }
+    var showManageTimetablesDialog by remember { mutableStateOf(false) }
+
+    val dayTimetableOccurrences = remember(selectedDate, timetableBatches, timetableEntries, timetableOverrides) {
+        TimetableScheduleResolver.occurrencesForDate(
+            date = selectedDate,
+            batches = timetableBatches,
+            entries = timetableEntries,
+            overrides = timetableOverrides,
+            includeSkipped = true
+        )
+    }
 
     var preparedData by remember { mutableStateOf<CalendarPreparedData?>(null) }
 
@@ -582,7 +619,7 @@ fun CalendarScreen(
         }
         ExecutingTopBar(
             title = "Calendar",
-            subtitle = "${currentMonth.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${currentMonth.year}",
+            subtitle = DateLabels.monthYear(currentMonth.month, currentMonth.year),
             onBack = onBack,
             actions = {
                 if (phase4Actions != null) {
@@ -590,7 +627,7 @@ fun CalendarScreen(
                         haptics.buttonPress()
                         phase4Actions.openDayClosing()
                     }) {
-                        Text("Close Day", color = colors.accent, style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.ui_close_day), color = colors.accent, style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 UniversalJournalPillChip(
@@ -606,7 +643,7 @@ fun CalendarScreen(
                         },
                         modifier = Modifier.size(38.dp)
                     ) {
-                        Icon(Icons.Outlined.Today, contentDescription = "Jump to Today", tint = colors.accent)
+                        Icon(Icons.Outlined.Today, contentDescription = stringResource(R.string.a11y_jump_to_today), tint = colors.accent)
                     }
                 }
             }
@@ -843,12 +880,11 @@ fun CalendarScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "Add task or schedule for this date",
+                                Text(stringResource(R.string.ui_add_task_or_schedule_for_this_date),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.accent
                                 )
-                                Text("+ Add →", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                Text(stringResource(R.string.ui_add_2), style = MaterialTheme.typography.labelLarge, color = colors.accent)
                             }
                         }
                     }
@@ -885,14 +921,12 @@ fun CalendarScreen(
                     AnimatedVisibility(visible = tasksExpanded) {
                         Column(modifier = Modifier.padding(top = 10.dp)) {
                             if (selectedDay == null) {
-                                Text(
-                                    text = "Loading scheduled tasks…",
+                                Text(stringResource(R.string.ui_loading_scheduled_tasks),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textTertiary
                                 )
                             } else if (selHabitItems.isEmpty()) {
-                                Text(
-                                    text = "No tasks scheduled for this date.",
+                                Text(stringResource(R.string.ui_no_tasks_scheduled_for_this_date),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -924,74 +958,122 @@ fun CalendarScreen(
                                             else -> colors.textTertiary
                                         }
 
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .combinedClickable(
-                                                    onClick = { onOpenHabitDetail(h.id) },
-                                                    onLongClick = {
-                                                        haptics.buttonPress()
-                                                        editingHabit = h
-                                                    }
-                                                )
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalAlignment = Alignment.CenterVertically
+                                        ExecutingSwipeActionRow(
+                                            enabled = canCompleteSelectedDate,
+                                            isCompleted = displayState == HabitDayState.COMPLETED,
+                                            isSkipped = displayState == HabitDayState.INTENTIONALLY_SKIPPED,
+                                            shape = RoundedCornerShape(10.dp),
+                                            liteMode = settings.liteMode,
+                                            reduceMotion = ExecutingTheme.reduceMotion,
+                                            onSwipeComplete = {
+                                                if (phase4Actions != null) {
+                                                    phase4Actions.swipeCompleteHabit(h, selIso)
+                                                } else {
+                                                    onSetHabitState(h, selIso, HabitDayState.COMPLETED)
+                                                }
+                                            },
+                                            onSwipeSkip = {
+                                                if (phase4Actions != null) {
+                                                    phase4Actions.swipeSkipHabit(h, selIso)
+                                                } else {
+                                                    onSetHabitState(h, selIso, HabitDayState.INTENTIONALLY_SKIPPED)
+                                                }
+                                            }
                                         ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = h.name,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        textDecoration = if (displayState == HabitDayState.COMPLETED) TextDecoration.LineThrough else null
-                                                    ),
-                                                    color = if (displayState == HabitDayState.COMPLETED) colors.textSecondary else colors.textPrimary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                                val subText = if (h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) {
-                                                    val effTarget = HabitScheduleEngine.effectiveTargetValue(h).toInt()
-                                                    val recorded = log?.recordedValue
-                                                    val unitTxt = h.unit.ifBlank { if (h.type == HabitType.DURATION) "min" else "" }
-                                                    val p = if (recorded != null) "${recorded.toInt()}/$effTarget $unitTxt".trim()
-                                                    else "Target $effTarget $unitTxt".trim()
-                                                    "$p · $stateLabel"
-                                                } else stateLabel
-                                                Text(subText, style = MaterialTheme.typography.labelSmall, color = stateColor)
-                                            }
-                                            if (canCompleteSelectedDate && displayState != HabitDayState.INTENTIONALLY_SKIPPED && displayState != HabitDayState.COMPLETED) {
-                                                Text(
-                                                    text = "Skip",
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = colors.textTertiary,
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(8.dp))
-                                                        .clickable {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(colors.surfaceRecessed)
+                                                    .combinedClickable(
+                                                        onClick = { onOpenHabitDetail(h.id) },
+                                                        onLongClick = {
                                                             haptics.buttonPress()
-                                                            onSetHabitState(h, selIso, HabitDayState.INTENTIONALLY_SKIPPED)
+                                                            editingHabit = h
                                                         }
-                                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                `in`.evorez.executing.ui.components.TaskIconTile(
+                                                    iconKey = h.iconKey,
+                                                    category = h.category,
+                                                    emoji = h.emoji,
+                                                    colorKey = h.colorKey,
+                                                    customColorHex = h.customColorHex,
+                                                    size = 28.dp
                                                 )
-                                            }
-                                            if (canCompleteSelectedDate) {
-                                                Spacer(modifier = Modifier.width(8.dp))
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (displayState == HabitDayState.COMPLETED) colors.success else colors.surfaceElevated)
-                                                        .border(ExecutingBorders.hairline, stateColor, CircleShape)
-                                                        .clickable {
-                                                            if ((h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) && displayState != HabitDayState.COMPLETED) {
+                                                Spacer(Modifier.width(10.dp))
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = h.name,
+                                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                                            textDecoration = if (displayState == HabitDayState.COMPLETED) TextDecoration.LineThrough else null
+                                                        ),
+                                                        color = if (displayState == HabitDayState.COMPLETED) colors.textSecondary else colors.textPrimary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    val subText = if (h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION) {
+                                                        val effTarget = HabitScheduleEngine.effectiveTargetValue(h).toInt()
+                                                        val recorded = log?.recordedValue
+                                                        val unitTxt = h.unit.ifBlank { if (h.type == HabitType.DURATION) "min" else "" }
+                                                        val p = if (recorded != null) "${recorded.toInt()}/$effTarget $unitTxt".trim()
+                                                        else "Target $effTarget $unitTxt".trim()
+                                                        "$p · $stateLabel"
+                                                    } else stateLabel
+                                                    Text(subText, style = MaterialTheme.typography.labelSmall, color = stateColor)
+                                                }
+                                                if (canCompleteSelectedDate && (h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION)) {
+                                                    Text(stringResource(R.string.ui_log),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colors.accent,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .clickable {
                                                                 haptics.buttonPress()
-                                                                numericHabitEdit = h
-                                                            } else {
+                                                                if (phase4Actions != null) {
+                                                                    phase4Actions.openQuickLogForHabit(h, selIso)
+                                                                } else {
+                                                                    numericHabitEdit = h
+                                                                }
+                                                            }
+                                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                                if (canCompleteSelectedDate && displayState != HabitDayState.INTENTIONALLY_SKIPPED && displayState != HabitDayState.COMPLETED) {
+                                                    Text(stringResource(R.string.ui_skip),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = colors.textTertiary,
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .clickable {
+                                                                haptics.buttonPress()
+                                                                if (phase4Actions != null) {
+                                                                    phase4Actions.swipeSkipHabit(h, selIso)
+                                                                } else {
+                                                                    onSetHabitState(h, selIso, HabitDayState.INTENTIONALLY_SKIPPED)
+                                                                }
+                                                            }
+                                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                                if (canCompleteSelectedDate) {
+                                                    Spacer(modifier = Modifier.width(8.dp))
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(24.dp)
+                                                            .clip(CircleShape)
+                                                            .background(if (displayState == HabitDayState.COMPLETED) colors.success else colors.surfaceElevated)
+                                                            .border(ExecutingBorders.hairline, stateColor, CircleShape)
+                                                            .clickable {
                                                                 haptics.habitCheck(displayState != HabitDayState.COMPLETED)
                                                                 onToggleHabitOnDate(h, selIso)
-                                                            }
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    if (displayState == HabitDayState.COMPLETED) {
-                                                        Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
+                                                            },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (displayState == HabitDayState.COMPLETED) {
+                                                            Icon(Icons.Outlined.Check, contentDescription = null, tint = colors.onAccent, modifier = Modifier.size(13.dp))
+                                                        }
                                                     }
                                                 }
                                             }
@@ -1014,8 +1096,20 @@ fun CalendarScreen(
                 val selFocus = selectedDay?.selFocus.orEmpty()
                 val totalPlanItems = selTasks.size + selBlocks.size + selFocus.size
                 var planExpanded by rememberSaveable { mutableStateOf(true) }
-                val top3 = selTasks.filter { it.isTopThree }
-                val generalTasks = selTasks.filter { !it.isTopThree }
+                val topPriorityResolution = remember(selectedDate, habits, logs, selTasks, settings.skippedTaskKeys, today) {
+                    val logsMap = logs.filter { it.dateIso == selIso }.associateBy { it.habitId }
+                    TopPriorityEngine.resolveForDate(
+                        targetDate = selectedDate,
+                        allHabits = habits,
+                        logsForTargetDate = logsMap,
+                        allTasks = selTasks,
+                        skippedTaskKeys = settings.skippedTaskKeys,
+                        today = today
+                    )
+                }
+                val top3 = topPriorityResolution.topPriorityTasks
+                val top3Ids = top3.map { it.id }.toSet()
+                val generalTasks = selTasks.filter { it.id !in top3Ids }
                 ExecutingCard {
                     Row(
                         modifier = Modifier
@@ -1038,7 +1132,7 @@ fun CalendarScreen(
                     AnimatedVisibility(visible = planExpanded) {
                         Column(modifier = Modifier.padding(top = 10.dp)) {
                     if (selectedDay == null) {
-                        Text("Loading daily plan…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_loading_daily_plan), style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (selTasks.isEmpty() && selBlocks.isEmpty() && selFocus.isEmpty()) {
                         Text(
                             text = if (isFutureDate) "No priorities or timed tasks scheduled for this upcoming date yet."
@@ -1049,83 +1143,207 @@ fun CalendarScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (top3.isNotEmpty()) {
-                                Text("Top Priorities", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                Text(stringResource(R.string.ui_top_priorities), style = MaterialTheme.typography.labelSmall, color = colors.accent)
                                 top3.forEach { t ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable(enabled = canCompleteSelectedDate) {
-                                                haptics.habitCheck(!t.isCompleted)
-                                                onToggleTask(t)
-                                            }
-                                            .padding(vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (canCompleteSelectedDate) {
-                                            Text(
-                                                text = if (t.isCompleted) "✓" else "○",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                color = if (t.isCompleted) colors.success else colors.accent
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                    val isSkipped = !t.isCompleted &&
+                                        "${t.id}|${t.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                                    ExecutingSwipeActionRow(
+                                        enabled = canCompleteSelectedDate,
+                                        isCompleted = t.isCompleted,
+                                        isSkipped = isSkipped,
+                                        shape = RoundedCornerShape(8.dp),
+                                        liteMode = settings.liteMode,
+                                        reduceMotion = ExecutingTheme.reduceMotion,
+                                        onSwipeComplete = {
+                                            if (phase4Actions != null) phase4Actions.swipeCompleteTask(t)
+                                            else onToggleTask(t)
+                                        },
+                                        onSwipeSkip = {
+                                            phase4Actions?.swipeSkipTask?.invoke(t)
+                                        },
+                                        onSwipeUnskip = {
+                                            phase4Actions?.unskipTask?.invoke(t)
                                         }
-                                        Text(
-                                            text = t.title,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                textDecoration = if (t.isCompleted) TextDecoration.LineThrough else null
-                                            ),
-                                            color = if (t.isCompleted) colors.textTertiary else colors.textPrimary
-                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable(enabled = canCompleteSelectedDate) {
+                                                    haptics.habitCheck(!t.isCompleted)
+                                                    onToggleTask(t)
+                                                }
+                                                .padding(vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (canCompleteSelectedDate) {
+                                                Text(
+                                                    text = when {
+                                                        t.isCompleted -> "✓"
+                                                        isSkipped -> "⏭"
+                                                        else -> "○"
+                                                    },
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    color = when {
+                                                        t.isCompleted -> colors.success
+                                                        isSkipped -> colors.skipped
+                                                        else -> colors.accent
+                                                    }
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                            }
+                                            Text(
+                                                text = if (isSkipped) "${t.title} · Skipped" else t.title,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    textDecoration = if (t.isCompleted || isSkipped) TextDecoration.LineThrough else null
+                                                ),
+                                                color = if (t.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (!t.isCompleted && !isSkipped && phase4Actions != null) {
+                                                IconButton(
+                                                    onClick = {
+                                                        haptics.buttonPress()
+                                                        phase4Actions.launchFocusForTask(t)
+                                                    },
+                                                    modifier = Modifier.size(28.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Timer,
+                                                        contentDescription = "Focus on ${t.title}",
+                                                        tint = colors.accent,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                            if (isSkipped && phase4Actions != null) {
+                                                Text(stringResource(R.string.ui_restore),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = colors.accent,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .clickable {
+                                                            haptics.buttonPress()
+                                                            phase4Actions.unskipTask(t)
+                                                        }
+                                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                             if (generalTasks.isNotEmpty()) {
-                                Text("Planned Tasks", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text(stringResource(R.string.ui_planned_tasks), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 generalTasks.forEach { t ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .clickable(enabled = canCompleteSelectedDate) {
-                                                haptics.habitCheck(!t.isCompleted)
-                                                onToggleTask(t)
-                                            }
-                                            .padding(vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (canCompleteSelectedDate) {
-                                            Text(
-                                                text = if (t.isCompleted) "✓" else "○",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = if (t.isCompleted) colors.success else colors.textTertiary
-                                            )
-                                            Spacer(modifier = Modifier.width(8.dp))
+                                    val isSkipped = !t.isCompleted &&
+                                        "${t.id}|${t.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                                    ExecutingSwipeActionRow(
+                                        enabled = canCompleteSelectedDate,
+                                        isCompleted = t.isCompleted,
+                                        isSkipped = isSkipped,
+                                        shape = RoundedCornerShape(8.dp),
+                                        liteMode = settings.liteMode,
+                                        reduceMotion = ExecutingTheme.reduceMotion,
+                                        onSwipeComplete = {
+                                            if (phase4Actions != null) phase4Actions.swipeCompleteTask(t)
+                                            else onToggleTask(t)
+                                        },
+                                        onSwipeSkip = {
+                                            phase4Actions?.swipeSkipTask?.invoke(t)
+                                        },
+                                        onSwipeUnskip = {
+                                            phase4Actions?.unskipTask?.invoke(t)
                                         }
-                                        Text(
-                                            text = t.title,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                textDecoration = if (t.isCompleted) TextDecoration.LineThrough else null
-                                            ),
-                                            color = if (t.isCompleted) colors.textTertiary else colors.textPrimary
-                                        )
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable(enabled = canCompleteSelectedDate) {
+                                                    haptics.habitCheck(!t.isCompleted)
+                                                    onToggleTask(t)
+                                                }
+                                                .padding(vertical = 3.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            if (canCompleteSelectedDate) {
+                                                Text(
+                                                    text = when {
+                                                        t.isCompleted -> "✓"
+                                                        isSkipped -> "⏭"
+                                                        else -> "○"
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = when {
+                                                        t.isCompleted -> colors.success
+                                                        isSkipped -> colors.skipped
+                                                        else -> colors.textTertiary
+                                                    }
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                            }
+                                            Text(
+                                                text = if (isSkipped) "${t.title} · Skipped" else t.title,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    textDecoration = if (t.isCompleted || isSkipped) TextDecoration.LineThrough else null
+                                                ),
+                                                color = if (t.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            if (isSkipped && phase4Actions != null) {
+                                                Text(stringResource(R.string.ui_restore),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = colors.accent,
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .clickable {
+                                                            haptics.buttonPress()
+                                                            phase4Actions.unskipTask(t)
+                                                        }
+                                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                             if (selBlocks.isNotEmpty()) {
                                 ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 2.dp))
-                                Text("Scheduled Times", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text(stringResource(R.string.ui_scheduled_times), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 selBlocks.forEach { b ->
-                                    Text(
-                                        text = "▣ ${formatTimeRange12Hour(b.startMinutes, b.endMinutes)} · ${b.title}",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = colors.textPrimary
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "▣ ${formatTimeRange12Hour(b.startMinutes, b.endMinutes)} · ${b.title}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                            color = if (b.isCompleted) colors.textTertiary else colors.textPrimary,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (!b.isCompleted && phase4Actions != null) {
+                                            IconButton(
+                                                onClick = {
+                                                    haptics.buttonPress()
+                                                    phase4Actions.launchFocusForPlannerBlock(b)
+                                                },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Timer,
+                                                    contentDescription = "Focus on ${b.title}",
+                                                    tint = colors.accent,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             if (selFocus.isNotEmpty()) {
                                 ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 2.dp))
-                                Text("Focus Sessions", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text(stringResource(R.string.ui_focus_sessions), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 selFocus.forEach { f ->
                                     val mins = (f.elapsedSeconds / 60).coerceAtLeast(1)
                                     Text(
@@ -1137,6 +1355,128 @@ fun CalendarScreen(
                             }
                         }
                     }
+                        }
+                    }
+                }
+            }
+
+            // 3b. Student Timetable (Isolated from Habit Stats / Execution Score / Ranks / Top 3)
+            if (timetableBatches.isNotEmpty() || onOpenTimetableImport != null) {
+                item(key = "day_timetable") {
+                    ExecutingCard {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "CLASS TIMETABLE (${dayTimetableOccurrences.count { !it.isSkippedForDate }})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textTertiary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    if (timetableBatches.isNotEmpty()) {
+                                        Text(stringResource(R.string.a11y_manage),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = colors.textSecondary,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { showManageTimetablesDialog = true }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    if (onOpenTimetableImport != null) {
+                                        Text(stringResource(R.string.ui_manage),
+                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = colors.accent,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable { onOpenTimetableImport() }
+                                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            if (dayTimetableOccurrences.isEmpty()) {
+                                Text(
+                                    text = if (timetableBatches.isEmpty()) {
+                                        "Add a class timetable manually without affecting habit scores or streaks."
+                                    } else {
+                                        "No classes scheduled on this day."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.textSecondary
+                                )
+                            } else {
+                                dayTimetableOccurrences.forEach { occ ->
+                                    val barColor = `in`.evorez.executing.domain.engine.TimetableSubjectPalette
+                                        .resolveArgb(occ.colorKey)?.let(::Color) ?: colors.accent
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(colors.surfaceRecessed)
+                                            .clickable { editingTimetableOccurrence = occ }
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(3.dp)
+                                                .height(28.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(if (occ.isSkippedForDate) colors.textTertiary else barColor)
+                                        )
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = buildString {
+                                                    append(occ.subject)
+                                                    if (occ.slotKind.isBreakOrLunch) append(" · ${occ.slotKind.label}")
+                                                    if (occ.isSkippedForDate) append(" · Skipped")
+                                                },
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontWeight = FontWeight.Medium,
+                                                    textDecoration = if (occ.isSkippedForDate) TextDecoration.LineThrough else null
+                                                ),
+                                                color = if (occ.isSkippedForDate) colors.textTertiary else colors.textPrimary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            val meta = buildString {
+                                                append(formatTimeRange12Hour(occ.startMinutes, occ.endMinutes))
+                                                if (occ.room.isNotBlank()) append(" · ${occ.room}")
+                                                if (occ.instructor.isNotBlank()) append(" · ${occ.instructor}")
+                                            }
+                                            Text(
+                                                text = meta,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                        if (occ.isSkippedForDate) {
+                                            Text(stringResource(R.string.ui_restore),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = colors.accent,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onUnskipTimetableDate(occ.entryId, selIso) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        } else {
+                                            Text(stringResource(R.string.ui_skip),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.textTertiary,
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onSkipTimetableDate(occ.entryId, selIso) }
+                                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -1173,9 +1513,9 @@ fun CalendarScreen(
                     AnimatedVisibility(visible = trackersExpanded) {
                         Column(modifier = Modifier.padding(top = 10.dp)) {
                     if (selectedDay == null) {
-                        Text("Loading trackers…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_loading_trackers), style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (enabledTrackers.isEmpty()) {
-                        Text("No trackers enabled.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_no_trackers_enabled), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             enabledTrackers.forEach { tracker ->
@@ -1186,7 +1526,7 @@ fun CalendarScreen(
                                     MoodEmojis.emojiFor(kotlin.math.round(log.value).toInt())
                                 } else {
                                     val numTxt = if (log.value % 1.0 == 0.0) log.value.toInt().toString()
-                                    else String.format("%.1f", log.value)
+                                    else String.format(java.util.Locale.US, "%.1f", log.value)
                                     if (tracker.unit.isNotBlank()) "$numTxt ${tracker.unit}" else numTxt
                                 }
                                 Row(
@@ -1217,7 +1557,7 @@ fun CalendarScreen(
                                             },
                                             modifier = Modifier.size(32.dp)
                                         ) {
-                                            Icon(Icons.Outlined.Edit, contentDescription = "Edit tracker record", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_tracker_record), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                                         }
                                         if (log != null) {
                                             IconButton(
@@ -1227,7 +1567,7 @@ fun CalendarScreen(
                                                 },
                                                 modifier = Modifier.size(32.dp)
                                             ) {
-                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Clear tracker record", tint = colors.danger, modifier = Modifier.size(16.dp))
+                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_clear_tracker_record), tint = colors.danger, modifier = Modifier.size(16.dp))
                                             }
                                         }
                                     }
@@ -1257,8 +1597,7 @@ fun CalendarScreen(
                     ) {
                         Text("JOURNAL & DEBRIEF (${selJournals.size})", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Open Journal",
+                            Text(stringResource(R.string.ui_open_journal),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.accent,
                                 modifier = Modifier
@@ -1280,9 +1619,9 @@ fun CalendarScreen(
                     AnimatedVisibility(visible = journalExpanded) {
                         Column(modifier = Modifier.padding(top = 8.dp)) {
                     if (selectedDay == null) {
-                        Text("Loading journal entries…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_loading_journal_entries), style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (selJournals.isEmpty()) {
-                        Text("No journal or debrief entries recorded on this date.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_no_journal_or_debrief_entries_recorded_on_this_date), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else if (appLockEnabled || !settings.showJournalPreviews) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1334,17 +1673,29 @@ fun CalendarScreen(
     }
 
     numericHabitEdit?.let { habit ->
-        val cur = selectedDay?.selHabits?.firstOrNull { it.habit.id == habit.id }?.log?.recordedValue ?: 0.0
-        NumericHabitLogDialog(
-            habit = habit,
-            currentValue = cur,
-            onDismiss = { numericHabitEdit = null },
-            onSave = { v ->
-                haptics.saveSuccess()
-                onLogHabitValue(habit, selIso, v)
+        if (phase4Actions != null) {
+            LaunchedEffect(habit.id, selIso) {
+                phase4Actions.openQuickLogForHabit(habit, selIso)
                 numericHabitEdit = null
             }
-        )
+        } else {
+            val logsForHabit = selectedDay?.selHabits?.firstOrNull { it.habit.id == habit.id }?.log?.let { listOf(it) }.orEmpty()
+            QuickLogBottomSheet(
+                target = QuickLogTarget.HabitTarget(
+                    habit = habit,
+                    logs = logsForHabit,
+                    linkedTracker = null
+                ),
+                initialDateIso = selIso,
+                waterCupSizeMl = ExecutingTheme.settings.waterCupSizeMl,
+                onDismiss = { numericHabitEdit = null },
+                onSaveHabitValue = { h, dIso, v, _ ->
+                    haptics.saveSuccess()
+                    onLogHabitValue(h, dIso, v)
+                },
+                onSaveTrackerValue = { _, _, _, _ -> }
+            )
+        }
     }
 
     trackerEdit?.let { tracker ->
@@ -1380,10 +1731,10 @@ fun CalendarScreen(
                     enabled = draft.trim().toDoubleOrNull() != null,
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { trackerEdit = null }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { trackerEdit = null }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -1425,8 +1776,8 @@ fun CalendarScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Add Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Includes time, reminder & alarm options", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_add_task_2), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_includes_time_reminder_alarm_options), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                         Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                     }
@@ -1444,8 +1795,8 @@ fun CalendarScreen(
                     ) {
                         Icon(Icons.Outlined.EditNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Open Journal", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Capture notes or intentions", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_open_journal), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_capture_notes_or_intentions), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                         Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                     }
@@ -1454,7 +1805,7 @@ fun CalendarScreen(
                     onClick = { showFutureActionsSheet = false },
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("View Day Summary", color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_view_day_summary), color = colors.textSecondary)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -1506,6 +1857,191 @@ fun CalendarScreen(
             }
         )
     }
+
+    editingTimetableOccurrence?.let { occ ->
+        TimetableOccurrenceEditDialog(
+            occurrence = occ,
+            onDismiss = { editingTimetableOccurrence = null },
+            onSkipDate = {
+                onSkipTimetableDate(occ.entryId, occ.dateIso)
+                editingTimetableOccurrence = null
+            },
+            onSaveSingle = { subj, rm, inst, st, en ->
+                onEditTimetableSingle(occ.entryId, occ.dateIso, subj, rm, inst, st, en)
+                editingTimetableOccurrence = null
+            },
+            onSaveFuture = { subj, rm, inst, st, en ->
+                onEditTimetableFuture(occ.entryId, occ.dateIso, subj, rm, inst, st, en, true, 10)
+                editingTimetableOccurrence = null
+            }
+        )
+    }
+
+    if (showManageTimetablesDialog) {
+        AlertDialog(
+            onDismissRequest = { showManageTimetablesDialog = false },
+            containerColor = colors.surface,
+            title = { Text(stringResource(R.string.ui_manage_timetables), color = colors.textPrimary) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (timetableBatches.isEmpty()) {
+                        Text(stringResource(R.string.ui_no_timetables_created_yet), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    } else {
+                        timetableBatches.forEach { batch ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.surfaceRecessed)
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = batch.name,
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textPrimary
+                                )
+                                    Text(
+                                    text = buildString {
+                                        append("From ${batch.startDateIso}")
+                                        if (batch.endDateIso != null) append(" to ${batch.endDateIso}")
+                                        if (batch.isPaused) append(" · Paused")
+                                        if (batch.isArchived) append(" · Archived")
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.textSecondary
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = { onSetTimetableBatchPaused(batch.id, !batch.isPaused) }) {
+                                        Text(if (batch.isPaused) "Resume" else "Pause", color = colors.accent)
+                                    }
+                                    TextButton(onClick = { onSetTimetableBatchArchived(batch.id, !batch.isArchived) }) {
+                                        Text(if (batch.isArchived) "Unarchive" else "Archive", color = colors.textSecondary)
+                                    }
+                                    TextButton(onClick = { onDeleteTimetableBatch(batch.id) }) {
+                                        Text(stringResource(R.string.a11y_delete), color = colors.danger)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showManageTimetablesDialog = false }) {
+                    Text(stringResource(R.string.a11y_done), color = colors.accent)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun TimetableOccurrenceEditDialog(
+    occurrence: ResolvedTimetableOccurrence,
+    onDismiss: () -> Unit,
+    onSkipDate: () -> Unit,
+    onSaveSingle: (subject: String, room: String, instructor: String, startMin: Int, endMin: Int) -> Unit,
+    onSaveFuture: (subject: String, room: String, instructor: String, startMin: Int, endMin: Int) -> Unit
+) {
+    val colors = ExecutingTheme.colors
+    var subject by remember(occurrence) { mutableStateOf(occurrence.subject) }
+    var room by remember(occurrence) { mutableStateOf(occurrence.room) }
+    var instructor by remember(occurrence) { mutableStateOf(occurrence.instructor) }
+    var startMin by remember(occurrence) { mutableStateOf(occurrence.startMinutes) }
+    var endMin by remember(occurrence) { mutableStateOf(occurrence.endMinutes) }
+    var applyFuture by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        title = { Text("Edit Class (${occurrence.dateIso})", color = colors.textPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = subject,
+                    onValueChange = { subject = it.take(120) },
+                    label = { Text(stringResource(R.string.ui_subject)) },
+                    singleLine = true,
+                    colors = executingTextFieldColors(),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = room,
+                        onValueChange = { room = it.take(40) },
+                        label = { Text(stringResource(R.string.ui_room)) },
+                        singleLine = true,
+                        colors = executingTextFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = instructor,
+                        onValueChange = { instructor = it.take(60) },
+                        label = { Text(stringResource(R.string.ui_instructor)) },
+                        singleLine = true,
+                        colors = executingTextFieldColors(),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { startMin = (startMin - 15).coerceAtLeast(0) }) {
+                        Text("-15m (${formatTime12Hour(startMin)})", color = colors.accent)
+                    }
+                    TextButton(onClick = { endMin = (endMin + 15).coerceAtMost(1440) }) {
+                        Text("+15m (${formatTime12Hour(endMin)})", color = colors.accent)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (!applyFuture) colors.accentSoft else colors.surfaceElevated,
+                        border = BorderStroke(1.dp, if (!applyFuture) colors.accent else colors.border),
+                        modifier = Modifier.clickable { applyFuture = false }
+                    ) {
+                        Text(stringResource(R.string.ui_this_date_only),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (applyFuture) colors.accentSoft else colors.surfaceElevated,
+                        border = BorderStroke(1.dp, if (applyFuture) colors.accent else colors.border),
+                        modifier = Modifier.clickable { applyFuture = true }
+                    ) {
+                        Text(stringResource(R.string.ui_this_future),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textPrimary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val cleanSubj = subject.trim().ifBlank { occurrence.subject }
+                    if (applyFuture) onSaveFuture(cleanSubj, room, instructor, startMin, endMin)
+                    else onSaveSingle(cleanSubj, room, instructor, startMin, endMin)
+                },
+                shape = RoundedCornerShape(ExecutingRadii.pill),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
+            ) { Text(stringResource(R.string.ui_save)) }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onSkipDate) {
+                    Text(stringResource(R.string.ui_skip_date), color = colors.danger)
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
+                }
+            }
+        }
+    )
 }
 
 @Composable

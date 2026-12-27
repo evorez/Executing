@@ -121,6 +121,7 @@ fun EditionFloatingPillShell(
     val parentComposition = rememberCompositionContext()
     val composeDensity = LocalDensity.current
     val providedSafeBottomPx = with(composeDensity) { LocalExecutingSafeInsets.current.bottom.roundToPx() }
+    val providedSafeEndPx = with(composeDensity) { LocalExecutingSafeInsets.current.end.roundToPx() }
     val localNavBottomPx = WindowInsets.navigationBars.getBottom(composeDensity)
     val navBarBottomInsetPx = maxOf(providedSafeBottomPx, localNavBottomPx)
     val navBarBottomInsetDp = with(composeDensity) { navBarBottomInsetPx.toDp() }
@@ -135,7 +136,10 @@ fun EditionFloatingPillShell(
         scrollAccum.floatValue = 0f
     }
 
-    val effectiveVisible = showNavBar && (isNavVisible || !settings.autoHideNavOnScroll)
+    // P3: hide the pill while the keyboard (IME) is up — no inset jank, no floating pill on top
+    // of the keyboard.
+    val imeVisible = LocalExecutingSafeInsets.current.imeBottom > 8.dp
+    val effectiveVisible = showNavBar && !imeVisible && (isNavVisible || !settings.autoHideNavOnScroll)
     val bottomClearance = EditionNavbarLayout.bottomClearanceDp(
         navBarBottomInsetDp = navBarBottomInsetDp,
         showNavLabels = settings.showNavLabels,
@@ -355,7 +359,7 @@ fun EditionFloatingPillShell(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.BOTTOM or Gravity.END
                 ).apply {
-                    rightMargin = horizMarginPx
+                    rightMargin = horizMarginPx + providedSafeEndPx
                     bottomMargin = fabBottomMarginInit
                 }
                 visibility = if (showFabState.value) View.VISIBLE else View.GONE

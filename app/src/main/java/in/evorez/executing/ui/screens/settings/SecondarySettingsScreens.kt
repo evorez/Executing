@@ -1,9 +1,13 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.annotation.StringRes
+
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -42,6 +46,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -49,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import androidx.compose.runtime.DisposableEffect
@@ -73,6 +79,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.FragmentActivity
@@ -144,8 +151,7 @@ fun NotificationsSettingsScreen(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             border = BorderStroke(ExecutingBorders.standard, colors.border)
                         ) {
-                            Text(
-                                text = "Allow Notification Permission",
+                            Text(stringResource(R.string.ui_allow_notification_permission),
                                 color = colors.textPrimary
                             )
                         }
@@ -155,8 +161,7 @@ fun NotificationsSettingsScreen(
 
             item {
                 ExecutingCard {
-                    Text(
-                        "REMINDER TYPES",
+                    Text(stringResource(R.string.ui_reminder_types),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.textSecondary
                     )
@@ -177,12 +182,52 @@ fun NotificationsSettingsScreen(
                         onUpdateSettings { it.copy(morningPlanningReminderEnabled = v) }
                     }
                     ExecutingHairlineDivider()
+                    val summaryMin = settings.morningSummaryTimeMinutes.coerceIn(0, 1439)
+                    SettingsSwitchRow("Morning Summary (${fmtTime(summaryMin)})", settings.morningSummaryEnabled) { v ->
+                        onUpdateSettings { it.copy(morningSummaryEnabled = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    SettingsSwitchRow("At-Risk Habit Alerts", settings.atRiskPredictorAlertsEnabled) { v ->
+                        onUpdateSettings { it.copy(atRiskPredictorAlertsEnabled = v) }
+                    }
+                    if (settings.morningSummaryEnabled) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                val nextMin = (summaryMin + 30) % 1440
+                                onUpdateSettings { it.copy(morningSummaryTimeMinutes = nextMin) }
+                            },
+                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                        ) {
+                            Text("Morning Summary Time: ${fmtTime(summaryMin)}", color = colors.textPrimary)
+                        }
+                    }
+                    ExecutingHairlineDivider()
                     SettingsSwitchRow("Daily Debrief (${fmtTime(settings.dailyDebriefTimeMinutes)})", settings.dailyDebriefReminderEnabled) { v ->
                         onUpdateSettings { it.copy(dailyDebriefReminderEnabled = v) }
                     }
                     ExecutingHairlineDivider()
                     SettingsSwitchRow("Weekly Review (${fmtTime(settings.weeklyReviewTimeMinutes)})", settings.weeklyReviewReminderEnabled) { v ->
                         onUpdateSettings { it.copy(weeklyReviewReminderEnabled = v) }
+                    }
+                    ExecutingHairlineDivider()
+                    val eveningMin = settings.eveningInboxReviewTimeMinutes.coerceIn(0, 1439)
+                    SettingsSwitchRow("Evening Inbox Review (${fmtTime(eveningMin)})", settings.eveningInboxReviewEnabled) { v ->
+                        onUpdateSettings { it.copy(eveningInboxReviewEnabled = v) }
+                    }
+                    if (settings.eveningInboxReviewEnabled) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        OutlinedButton(
+                            onClick = {
+                                val nextMin = (eveningMin + 30) % 1440
+                                onUpdateSettings {
+                                    it.copy(eveningInboxReviewTimeMinutes = nextMin)
+                                }
+                            },
+                            shape = RoundedCornerShape(ExecutingRadii.pill)
+                        ) {
+                            Text("Inbox Review Time: ${fmtTime(eveningMin)}", color = colors.textPrimary)
+                        }
                     }
                 }
             }
@@ -210,6 +255,27 @@ fun NotificationsSettingsScreen(
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
                                 Text("End: ${fmtTime(settings.quietHoursEndMinutes)}", color = colors.textPrimary)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val dayLabels = listOf("M", "T", "W", "T", "F", "S", "S")
+                            dayLabels.forEachIndexed { idx, lbl ->
+                                val bit = 1 shl idx
+                                val active = (settings.quietHoursWeekdaysMask and bit) != 0
+                                `in`.evorez.executing.ui.components.ExecutingPillChip(
+                                    label = lbl,
+                                    selected = active,
+                                    onClick = {
+                                        onUpdateSettings { cur ->
+                                            val toggled = if (active) cur.quietHoursWeekdaysMask and bit.inv() else cur.quietHoursWeekdaysMask or bit
+                                            cur.copy(quietHoursWeekdaysMask = if (toggled == 0) bit else toggled)
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
@@ -240,14 +306,13 @@ fun PrivacySecurityScreen(
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    Text(
-                        "PRIVACY GUARANTEES",
+                    Text(stringResource(R.string.ui_privacy_guarantees),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "• No accounts, ads, third-party tracking, or analytics.\n• Journal entries never appear in notifications.\n• Journal text previews stay hidden outside the journal unless you enable them below.\n• Google Drive cloud backup is user-controlled in Backup & Restore.",
+                        text = "• Google Sign-In & private Google Drive appDataFolder backup only — zero ads, third-party tracking, telemetry, or analytics.\n• Core features work offline after initial sign-in.\n• Journal entries never appear in notifications or automatic uploads without your cloud-backup consent.\n• Journal text previews stay hidden outside the journal unless you enable them below.",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -309,19 +374,19 @@ fun PrivacySecurityScreen(
 
 private data class AboutLinkItem(
     @DrawableRes val iconRes: Int,
-    val contentDescription: String,
+    @StringRes val contentDescriptionRes: Int,
     val url: String
 )
 
 private val aboutLinks = listOf(
     AboutLinkItem(
         iconRes = R.drawable.ic_brand_telegram,
-        contentDescription = "Telegram",
+        contentDescriptionRes = R.string.a11y_telegram,
         url = "https://t.me/evorezlabs"
     ),
     AboutLinkItem(
         iconRes = R.drawable.ic_brand_website,
-        contentDescription = "Website",
+        contentDescriptionRes = R.string.a11y_website,
         url = "https://evorez.in"
     )
 )
@@ -337,6 +402,10 @@ fun AboutScreen(
     val context = LocalContext.current
     val density = LocalDensity.current
     val bottomClearance = LocalExecutingBottomClearance.current
+
+    // P13.1 support: the owner can read (and copy) the last crash / billing notes from the device,
+    // which is the only way to diagnose a release-only crash without logcat.
+    var diagnosticsText by remember { mutableStateOf<String?>(null) }
 
     val heroProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val linkProgress = remember { List(aboutLinks.size) { Animatable(if (reducedMotion) 1f else 0f) } }
@@ -447,7 +516,7 @@ fun AboutScreen(
                                         colors = listOf(
                                             colors.accent.copy(alpha = glowAlpha),
                                             colors.accent.copy(alpha = glowAlpha * 0.35f),
-                                            Color.Transparent
+                                            colors.accent.copy(alpha = 0f)
                                         ),
                                         radius = maxRadius
                                     ),
@@ -462,7 +531,7 @@ fun AboutScreen(
                             }
                             Image(
                                 painter = painterResource(R.drawable.evorez_profile),
-                                contentDescription = "EVOREZ avatar",
+                                contentDescription = stringResource(R.string.a11y_evorez_avatar),
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(88.dp)
@@ -471,8 +540,7 @@ fun AboutScreen(
                             )
                         }
 
-                        Text(
-                            text = "EVOREZ",
+                        Text(stringResource(R.string.ui_evorez),
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.8.sp
@@ -505,7 +573,7 @@ fun AboutScreen(
                     aboutLinks.forEachIndexed { index, item ->
                         AboutClayIconButton(
                             iconRes = item.iconRes,
-                            contentDescription = item.contentDescription,
+                            contentDescription = stringResource(item.contentDescriptionRes),
                             entranceProgress = linkProgress[index].value,
                             onClick = {
                                 haptics.buttonPress()
@@ -546,8 +614,7 @@ fun AboutScreen(
                             color = colors.accentSoft,
                             border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
                         ) {
-                            Text(
-                                text = "DM me",
+                            Text(stringResource(R.string.ui_dm_me),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = colors.accent,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -556,7 +623,104 @@ fun AboutScreen(
                     }
                 }
             }
+
+            // P13.1: device-side diagnostics (crash log + Google Play Billing notes).
+            item(key = "about_diagnostics") {
+                ExecutingCard(
+                    elevated = false,
+                    customPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    onClick = {
+                        haptics.buttonPress()
+                        diagnosticsText = collectDiagnostics(context)
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.ui_diagnostics),
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
+                            Text(stringResource(R.string.ui_crash_google_play_billing_notes_from_this_device),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(stringResource(R.string.ui_view),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.accent
+                        )
+                    }
+                }
+            }
         }
+
+        diagnosticsText?.let { text ->
+            AlertDialog(
+                onDismissRequest = { diagnosticsText = null },
+                title = {
+                    Text(stringResource(R.string.ui_diagnostics),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                    )
+                },
+                text = {
+                    Text(
+                        text = text,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 16,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        haptics.buttonPress()
+                        copyToClipboard(context, text)
+                    }) {
+                        Text(stringResource(R.string.ui_copy), fontWeight = FontWeight.Bold)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { diagnosticsText = null }) {
+                        Text(stringResource(R.string.a11y_close))
+                    }
+                }
+            )
+        }
+    }
+}
+
+/** Reads the device-side crash/billing notes. Never throws, always returns something readable. */
+private fun collectDiagnostics(context: Context): String {
+    fun read(name: String): String? = runCatching {
+        val file = java.io.File(context.filesDir, name)
+        if (!file.exists()) null else file.readText()
+    }.getOrNull()
+
+    val crash = read("last_crash.txt")
+    val billing = read("billing_diagnostics.txt")
+    return buildString {
+        appendLine("Executing ${runCatching { BuildConfig.VERSION_NAME }.getOrDefault("?")} " +
+            "(${runCatching { BuildConfig.VERSION_CODE }.getOrDefault(0)})")
+        appendLine("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        appendLine()
+        appendLine("--- last_crash.txt ---")
+        appendLine(crash?.trim()?.takeLast(4000) ?: "none")
+        appendLine()
+        appendLine("--- billing_diagnostics.txt ---")
+        appendLine(billing?.trim()?.takeLast(4000) ?: "none")
+    }
+}
+
+/** Copies [text] to the clipboard. Never throws (a missing clipboard service is not a crash). */
+private fun copyToClipboard(context: Context, text: String) {
+    runCatching {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Executing diagnostics", text))
     }
 }
 
@@ -641,7 +805,7 @@ private fun AboutClayIconButton(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.90f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.48f

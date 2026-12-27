@@ -1,0 +1,393 @@
+{
+  "id": "ikigai",
+  "contentVersion": 2,
+  "title": "Ikigai",
+  "subtitle": "Everyday Purpose, Flow, Moai & Cultural Nuance",
+  "author": "Héctor García & Francesc Miralles",
+  "category": "PHILOSOPHY_AND_RELATIONSHIPS",
+  "publicationYear": "2017",
+  "overview": "Héctor García and Francesc Miralles's exploration of Ogimi, Okinawa—connecting gentle daily purpose, unhurried movement, deep community ties (*moai*), Viktor Frankl's logotherapy, and Mihaly Csikszentmihalyi's flow, while clarifying Japanese cultural meaning versus Western career Venn myths.",
+  "learningOutcomes": [
+    "Separate the authentic Japanese sense of *ikigai* (quiet everyday reason to rise warmly each morning) from the viral Western career-monetization Venn diagram.",
+    "Understand how 'living in flow' turns everyday study, craft, gardening, or service into steady intrinsic satisfaction.",
+    "Value lifelong community circles (*moai*) and modest daily movement over isolating hustle or sedentary retirement.",
+    "Apply gentle eating proportion (*hara hachi bu*—pausing around 80% fullness) alongside unhurried sleep and greenery.",
+    "Cultivate *wabi-sabi* and anti-fragile adaptability so aging and change remain peaceful rather than anxious."
+  ],
+  "coverSpec": {
+    "motifKey": "SUNRISE_MOAI_RINGS",
+    "primaryHex": 4279908402,
+    "secondaryHex": 4281030991,
+    "accentHex": 4294214751,
+    "inkHex": 4294966262,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Héctor García & Francesc Miralles's Ikigai (Penguin Life, 2017); includes authentic cultural and demographic nuances.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Originally published in Spanish in 2016 and translated into English by Penguin Life in 2017, Ikigai: The Japanese Secret to a Long and Happy Life draws on interviews in Ogimi, a rural village in northern Okinawa known for unusually active older residents.",
+        "Blending travel storytelling with Mihaly Csikszentmihalyi's psychology of Flow, Viktor Frankl's logotherapy, Morita therapy, and Japanese craft traditions, the book explores how quiet purpose, neighborhood belonging, and unhurried daily rhythms support vitality."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Héctor García is a Spanish software engineer and writer who has lived in Tokyo for over a decade documenting Japanese workplace and community culture.",
+        "Francesc Miralles is a Barcelona-based novelist, essayist, and specialist in psychology and contemplative traditions who partnered with García on Ogimi field interviews."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why genuine Japanese *ikigai* rarely depends on monetizing your hobby into a high-stress startup.",
+        "How Ogimi elders pair light daily routines, gardening, and neighborhood *moai* friendships without abrupt retirement shocks.",
+        "How Csikszentmihalyi's Flow and Frankl's Logotherapy connect ordinary craft to resilience.",
+        "How *hara hachi bu*, plant-rich modest eating, and gentle low-intensity movement beat extreme bursts.",
+        "Which demographic and Blue Zone claims around longevity require healthy scientific skepticism."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "García and Miralles begin with a gentle puzzle observed in northern Okinawa: in the quiet village of Ogimi, residents in their eighties and nineties stay remarkably engaged—tending small vegetable patches, weaving textiles, greeting neighbors along narrow lanes, and gathering in lifelong friendship circles rather than retreating behind lonely closed doors. Asking elders what carried them warmly through long decades surfaced the Japanese word *ikigai*: roughly 'a reason for living' or the quiet daily spark that makes getting out of bed worthwhile.",
+        "Early chapters gently clear away a common Western misconception right away, even while noting the popular four-circle diagram. In authentic Japanese everyday life (studied closely by Japanese psychiatrist Mieko Kamiya and modern researchers), *ikigai* has nothing to do with squeezing passion, profession, mission, and high salary inside one exhausting monetization Venn diagram. An elderly craftsman polishing wooden bowls, a grandparent tending morning tea and tomatoes, or a teacher encouraging quiet pupils experiences rich *ikigai* precisely because it gives small daily joy, connection, and dignity—whether or not it pays market dividends.",
+        "Equally illuminating is Chapter 2's focus on stress and healthy aging. Rather than promoting frantic youth-chasing biohacks, the authors contrast chronic cortisol-flooded hurry—multitasking under constant digital alerts—against unhurried rhythm. Small, modest physical movement integrated naturally throughout the day (walking hills, squatting in gardens, stretching together on morning radio broadcasts) avoids both sedentary decline and harsh joint punishment.",
+        "Chapter 3 bridges Okinawa to Vienna via Viktor Frankl's Logotherapy and Shoma Morita's Japanese clinical psychology. Drawing on Frankl's *Man's Search for Meaning*, human beings endure remarkable hardship when anchored in responsibility toward loved ones, unfinished craft, or service outside private ego. Morita therapy complements that insight pragmatically: rather than waiting helplessly for anxious feelings to disappear before acting, accept shyness or sadness neutrally as passing weather and take the concrete constructive step right ahead of your hands.",
+        "Chapter 4 turns directly to Mihaly Csikszentmihalyi's Flow—the absorbed state where challenge matches current skill slightly above comfort without tipping into panic. Whether brewing espresso attentively, debugging code quietly, or pruning bonsai, single-tasking without fragmented phones turns ordinary hours into deeply refreshing absorption. Multitasking, by contrast, shatters immersion and leaves workers drained without pride.",
+        "Chapters 5 and 6 draw portraits straight from Ogimi interviews alongside enduring Japanese master artisans (*takumi*), such as lifelong sushi chefs, ceramicists, and carpenters. Noticeably, almost none of the elders retired abruptly into empty television routines; instead, they kept lighter, playful versions of daily usefulness ('never truly retire from contributing'). Meanwhile, *moai*—informal lifelong social groups pooling emotional support, shared meals, and small emergency aid—protected elders against the silent epidemic of late-life loneliness."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Chapter 7 translates traditional dietary and physical habits cautiously for modern kitchens: *hara hachi bu* (pausing gently around eighty percent fullness rather than stuffing past comfort), diverse colorful vegetables, tea rituals, fermented soy, and modest portions. Rather than obsessing over magic superfoods, consistency, unhurried meals shared with friends, and steady hydration carry most of the everyday benefit.",
+        "Chapter 8 focuses on gentle daily movement—Tai Chi, yoga, walking, and *Radio Taiso* group calisthenics—emphasizing consistency, joint mobility, and calm breathing over competitive intensity. Chapter 9 connects resilience to *wabi-sabi* (finding quiet grace in imperfection and aging rather than chasing brittle eternal perfection) and antifragility—staying curious and adaptable when life rearranges plans unexpectedly.",
+        "In closing, the authors gather ten grounded lifestyle reminders: stay active playfully, slow down hurried pacing, eat lightly (*hara hachi bu*), surround yourself with loyal friends (*moai*), move gently daily, smile warmly, reconnect with nature outdoors, practice quiet gratitude, live attentively in the present hour, and follow *ikigai* patiently in small daily joys.",
+        "García and Miralles also devote thoughtful pages to how technology and hurried urban work break deep focus, urging readers to design micro-rituals of attention. Setting clear start and stop markers around creative study—such as preparing morning tea slowly, silencing alert chimes, and focusing strictly on one tangible piece of work—protects Flow far more reliably than squeezing errands into fractured ten-minute gaps.",
+        "Equally practical is their discussion of *ichigo ichie* (treasuring each gathering as a one-of-a-kind moment that will never repeat identically). Treating an ordinary family dinner or conversation with a neighbor as irreplaceable shifts attention gently away from distracted phones straight into genuine warmth."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In looking at Japanese craft guilds and community workshops, the authors highlight how intergenerational mentoring keeps both older and younger residents vital: seasoned artisans share unhurried judgment while younger learners bring curiosity, eliminating the lonely wall modern cities often build between age groups.",
+        "The authors also note how natural curiosity across changing decades keeps mental clarity supple: picking up a new instrument, cooking unfamiliar seasonal ingredients, or learning modest neighborhood crafts prevents stagnation without competitive anxiety.",
+        "And through simple daily gratitude for morning sunlight, clean water, and trusted company, ordinary routines feel deeply abundant without requiring status extravagance.",
+        "By nurturing small daily rituals of movement, friendly belonging, and attentive craft, purpose stops feeling like an elusive peak and becomes the quiet texture of ordinary life.",
+        "Read critically alongside modern demographic science—separating inspiring lifestyle habits from exaggerated longevity statistics—Ikigai reminds achievement-obsessed readers that a meaningful life is built less by dramatic climbs than by tending gardens, crafts, and friendships gently every morning.",
+        "Through interviews with centenarians in Ogimi, Okinawa, García and Miralles observe that longevity there is rarely pursued through clinical biohacking or solitary gym punishment. Instead, purposeful elders tend small gardens, gather daily inside tight social circles called moai, and stay engaged with neighborhood life well into their nineties.",
+        "The authors trace practical lessons from Okinawa's elders around micro-purpose: even retired craftspeople maintain daily creative routines—weeding vegetables, carving wood, cooking for grandchildren, or practicing calligraphy—rather than treating later decades as passive stagnation. Having an immediate reason to greet sunrise keeps both mood and mobility resilient.",
+        "Complementing daily craft is slow, unhurried savoring of ordinary rituals—watching morning light, sharing unscreened meals, and walking without headphones. Protecting sensory presence dissolves the modern illusion that fulfillment only happens on rare vacations."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Beyond Okinawa's sunlit habits, the book connects daily purpose directly to Mihaly Csikszentmihalyi's psychology of flow and Viktor Frankl's logotherapy. Meaning does not arrive purely through abstract introspection; it crystallizes when skill meets slightly stretching challenge inside concrete craft—gardening, woodworking, coding, cooking, or caregiving—where self-consciousness drops away and time flows effortlessly.",
+        "Equally essential is gentle, lifelong movement paired with mindful nourishment rather than extreme bursts of strain. Traditional habits like hara hachi bu—stopping meals around eighty percent fullness—alongside varied plant-rich dishes, daily walking, tai chi, and steady sleep rhythms protect vitality across decades without sparking burnout or injury.",
+        "The authors also highlight wabi-sabi and antifragile resilience drawn from Japanese philosophy. Accepting imperfection, impermanence, and quiet aging with grace prevents bitter resistance against change, while cultivating emotional adaptability ensures unexpected setbacks bend rather than break one's sense of direction."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In its concluding synthesis, Ikigai dispels the Western anxiety that life purpose must look like a dramatic startup mission or global stage appearance. For most people across generations, ikigai resides close to the ground: brewing morning tea mindfully, mastering a useful trade, mentoring younger neighbors, and protecting unhurried time with loved ones.",
+        "From an evidence perspective, modern demographic scholarship cautions against romanticizing single Blue Zone statistics without accounting for economic shifts and healthcare factors; nevertheless, the behavioral triad of social belonging, low-grade daily movement, active curiosity, and modest eating carries strong support across geriatric and behavioral research.",
+        "Taken together, Ikigai offers a gentle yet durable antidote to hurry and alienation. When you slow down enough to notice what absorbs your attention cleanly, stay useful to your community, move gently every day, and keep learning in small steps, purpose becomes a lived rhythm rather than an anxious riddle."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Authentic Everyday Ikigai: Small daily sources of joy, craft, connection, and usefulness—not forced pressure to monetize every hobby.",
+        "Moai (Lifelong Belonging Circles): Intentional small groups of friends who check in, share burdens, and stay connected across decades.",
+        "Flow Through Single-Task Craft: Protect distraction-free blocks where skill meets clear challenge without phone fragmentation.",
+        "Hara Hachi Bu (80% Fullness): Pause gently before overeating so digestion, energy, and afternoon clarity stay light.",
+        "Never Abruptly Retire Into Isolation: Keep lighter evolving ways to learn, garden, mentor, or serve throughout life.",
+        "Morita Acceptance & Action: Feel passing anxiety without fighting it endlessly—proceed calmly with today's constructive duty.",
+        "Wabi-Sabi & Gentle Movement: Embrace ordinary imperfection and daily low-intensity walking/stretching rather than extreme bursts."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Loneliness Taxes Health as Heavily as Physical Neglect: Investing weekly time in steady friends (*moai*) protects both mood and longevity.",
+        "Meaning Lives in Small Repeatable Mornings: Waiting for one grandiose calling misses dozens of quiet joys right in your kitchen and neighborhood.",
+        "Slowness Improves Quality Without Reducing Care: Hurried multitasking steals satisfaction even from tasks you originally loved.",
+        "Monetizing Every Hobby Can Kill Play: Keeping at least one uncommodified creative craft preserves pure joy."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Build a Small Moai Circle: Commit to a standing weekly tea walk, study dinner, or honest check-in call with three to five steady friends.",
+        "Unmonetized Joy Craft: Keep one tactile hobby—sketching, cooking, gardening, music, woodworking—strictly for calm absorption, never metrics.",
+        "80-Percent Pause at Dinner: Put forks down halfway through meals for two minutes to check actual fullness before reaching for seconds.",
+        "Single-Task Flow Hour: Silence notifications during one favorite creative or study craft weekly purely for unhurried immersion.",
+        "Ichigo-Ichie Family Meal: Keep phones completely off the dining table three evenings this week so shared conversation feels genuinely unhurried.",
+        "15-Minute Nature Walk: Step outdoors daily beneath trees or open sky without audio feeds to reset hurried pace."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Accepting the Western 4-Circle Career Diagram as Ancient Japanese Tradition: That viral business Venn diagram was adapted in 2014 by entrepreneur Marc Winn from Dan Buettner/Andrés Zuzunaga—not ancient Okinawa.",
+        "Treating Observational Longevity Stories as Controlled Science: Rural poverty, historical record gaps, and complex genetics all complicate Blue Zone statistics.",
+        "Using 'Ikigai' to Guilt Yourself Into Finding One Grand Destiny: Purpose shifts naturally across life seasons; modest daily care suffices.",
+        "Turning *Hara Hachi Bu* Into Restrictive Eating Obsession: It is gentle mindful listening to fullness cues—never rigid calorie shaming."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Ikigai offers refreshing calm against frantic hustle culture, yet thoughtful readers should distinguish inspiring cultural habits from loose marketing claims. First, the famous four-circle Venn diagram ('What you love / good at / world needs / paid for') printed in many Western summaries is a modern 2014 Western career adaptation (Marc Winn merging Andrés Zuzunaga's 'Purpose' diagram), *not* traditional Japanese philosophy, where *ikigai* often lives in quiet non-paid family, garden, and community joys.",
+        "Second, demographic researchers (including Saul Newman's widely discussed analyses) have raised critical questions about historical birth-record accuracy and reporting anomalies across several 'Blue Zone' longevity regions, and Okinawa's modern dietary/health profile has shifted heavily across generations. Keep what clearly holds independent scientific grounding—close friendships, gentle movement, plant-forward balanced eating, and purposeful engagement—without treating village anecdotes as medical proof."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Small-Joys Ikigai List: Write five quiet everyday moments this week (no career prestige or money involved) that genuinely made mornings feel worthwhile.",
+        "Exercise 2 — Moai Invitation: Message two steady friends today to set a recurring monthly or biweekly walk, meal, or shared craft hour.",
+        "Exercise 3 — 30-Minute Unhurried Flow: Choose one hands-on activity tonight and practice it slowly with your phone parked in another room."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Small Sparks: List three simple daily routines that quietly lift your morning.",
+        "Day 2 — Slow Meal: Practice *hara hachi bu* calmly at dinner without screens.",
+        "Day 3 — Moai Check-In: Reach out warmly to one steady friend for unhurried conversation.",
+        "Day 4 — Flow Craft: Spend 30 uninterrupted minutes immersed in a favorite skill or hobby.",
+        "Day 5 — Gentle Movement: Walk briskly outdoors for 20 minutes noticing trees and sky.",
+        "Day 6 — Morita Action: Notice a lingering mild hesitation and take one kind practical step anyway.",
+        "Day 7 — Wabi-Sabi Rest: Release perfectionism around one imperfect home or creative project."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Create a Daily 15-Min Nature Walk or Flow Craft Habit, schedule a Monthly Moai Friend Gathering Task, and log a Small Daily Joys Reflection."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which quiet daily activities give you calm absorption even when nobody applauds or pays for them?",
+        "Who belongs in your personal *moai* circle—and when did you last nurture those friendships unhurriedly?",
+        "Where could slowing down by twenty percent today restore craft, warmth, and ease?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Cultivate *ikigai* in modest daily purpose, unhurried flow, and lifelong helpfulness rather than chasing monetization hype.",
+        "Invest steadily in close community circles (*moai*), gentle daily movement, and balanced *hara hachi bu* habits.",
+        "Appreciate inspiring cultural wisdom while applying healthy scientific nuance to longevity and Western diagram myths."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Ikigai — Héctor García & Francesc Miralles (Penguin Life, 2017)",
+        "Man's Search for Meaning — Viktor E. Frankl (1946)",
+        "Flow — Mihaly Csikszentmihalyi (Harper & Row, 1990)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "iki_ex1",
+      "title": "Small Daily Joys Inventory",
+      "instructions": "List 5 unmonetized everyday routines or crafts that make mornings feel quietly meaningful.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "iki_ex2",
+      "title": "Moai Circle Outreach",
+      "instructions": "Invite 2–4 trusted friends into a recurring low-pressure monthly walk, tea, or meal.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "iki_ex3",
+      "title": "30-Min Screen-Free Flow",
+      "instructions": "Practice one tactile craft, reading, or coding problem slowly with zero notifications.",
+      "durationMinutes": 30
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Purpose",
+      "title": "Notice Small Sparks",
+      "action": "Write 3 quiet everyday activities that bring genuine warmth.",
+      "suggestedHabitTitle": "Small-Joys Ikigai Log",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Balance",
+      "title": "Mindful 80% Meal",
+      "action": "Eat dinner screen-free and pause gently before fullness.",
+      "suggestedHabitTitle": "Hara Hachi Bu Dinner",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Belong",
+      "title": "Nurture Your Moai",
+      "action": "Call or walk with a steady friend without checking the clock.",
+      "suggestedHabitTitle": "Moai Friend Check-In",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Absorb",
+      "title": "Single-Task Flow",
+      "action": "Protect 30 unhurried minutes on a beloved skill or hobby.",
+      "suggestedHabitTitle": "Screen-Free Flow Craft",
+      "suggestedMinutes": 30
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Move",
+      "title": "Gentle Outdoor Walk",
+      "action": "Walk 20 min outdoors without podcasts or feeds.",
+      "suggestedHabitTitle": "Nature Pace Walk",
+      "suggestedMinutes": 20
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Morita",
+      "title": "Act Gently Anyway",
+      "action": "Take one calm step on an avoided chore without fighting mood.",
+      "suggestedHabitTitle": "Morita Calm Action",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Grace",
+      "title": "Honor Wabi-Sabi",
+      "action": "Appreciate imperfect progress kindly and rest cleanly.",
+      "suggestedHabitTitle": "Wabi-Sabi Gratitude",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "iki_nature_habit",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Sustain gentle daily vitality and calm pacing with an unplugged outdoor walk.",
+      "actionType": "HABIT",
+      "suggestedName": "20-Min Unplugged Nature Walk",
+      "category": "Health",
+      "emoji": "🌿",
+      "targetValue": 20.0,
+      "unit": "min",
+      "suggestedMinutes": 20,
+      "scheduleHint": "Daily"
+    },
+    {
+      "lessonKey": "iki_moai_task",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Build durable community belonging by scheduling an unhurried friend check-in.",
+      "actionType": "TASK",
+      "suggestedName": "Schedule recurring Moai tea/walk with friends",
+      "category": "Relationships",
+      "emoji": "🍵",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "iki_flow_craft",
+      "sectionId": "s07_application",
+      "lessonSummary": "Enter refreshing single-task Flow on a hobby or core creative skill.",
+      "actionType": "FOCUS",
+      "suggestedName": "Unhurried Single-Task Flow Craft",
+      "category": "Focus",
+      "emoji": "🎨",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "What small daily ritual or craft makes ordinary mornings feel worth waking up for?",
+    "How can you invest more steady warmth in your closest *moai* friendships this season?",
+    "Where has rushing turned a naturally joyful activity into joyless checklist friction?"
+  ],
+  "takeaways": [
+    "Authentic *ikigai* thrives in modest daily craft, service, and small joys rather than career hype.",
+    "Nurture lifelong *moai* friendships, gentle daily movement, and unhurried single-task Flow.",
+    "Keep evidence-based perspective on longevity claims while practicing timeless community habits."
+  ],
+  "furtherReading": [
+    "Ikigai — Héctor García & Francesc Miralles (2017)",
+    "Flow — Mihaly Csikszentmihalyi (1990)",
+    "Man's Search for Meaning — Viktor E. Frankl (1946)"
+  ]
+}

@@ -1,33 +1,58 @@
 package `in`.evorez.executing.data.repository
 
+import `in`.evorez.executing.ui.*
 import androidx.room.withTransaction
+import `in`.evorez.executing.data.db.BookAppliedActionEntity
+import `in`.evorez.executing.data.db.BookBookmarkEntity
+import `in`.evorez.executing.data.db.BookHighlightEntity
+import `in`.evorez.executing.data.db.BookReadingSessionEntity
+import `in`.evorez.executing.data.db.BookReadingStateEntity
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.CustomTemplateEntity
+import `in`.evorez.executing.data.db.DiaryAttachmentEntity
+import `in`.evorez.executing.data.db.DiaryBookmarkEntity
+import `in`.evorez.executing.data.db.DiaryDecorationEntity
+import `in`.evorez.executing.data.db.DiaryDraftEntity
+import `in`.evorez.executing.data.db.DiaryEntryMetaEntity
+import `in`.evorez.executing.data.db.DiaryNotebookEntity
+import `in`.evorez.executing.data.db.DiarySketchEntity
+import `in`.evorez.executing.data.db.DiaryTemplateEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.data.db.GuidedProgramEnrollmentEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.InboxItemEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.MilestoneEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
+import `in`.evorez.executing.data.db.RewardLedgerEntryEntity
 import `in`.evorez.executing.data.db.RewardRecordEntity
 import `in`.evorez.executing.data.db.RoutineEntity
+import `in`.evorez.executing.data.db.RoutineHabitCrossRef
 import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.templates.TemplateHabitItem
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.EntitlementAuthority
 import `in`.evorez.executing.domain.engine.EntitlementFeatureConfig
+import `in`.evorez.executing.domain.entitlement.EntitlementManager
 import `in`.evorez.executing.domain.engine.EntitlementResolver
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.ExecutingClock
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.PlayBillingEntitlementSnapshot
@@ -41,19 +66,25 @@ import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.engine.RewardVerificationProvider
 import `in`.evorez.executing.domain.engine.RewardsEngine
 import `in`.evorez.executing.domain.engine.SystemExecutingClock
+import `in`.evorez.executing.domain.model.AccessTier
 import `in`.evorez.executing.domain.model.FocusSessionPhase
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.InboxItemKind
+import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalStyle
 import `in`.evorez.executing.domain.model.ReminderMode
+import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardVerificationStatus
 import `in`.evorez.executing.domain.model.ScheduleType
+import `in`.evorez.executing.domain.model.TimetableInputSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 
@@ -119,6 +150,19 @@ data class SmartPasteUndoOutcome(
     val protectedCount: Int
 )
 
+data class InboxConversionUndoSnapshot(
+    val restoredInboxItems: List<InboxItemEntity> = emptyList(),
+    val createdHabitIds: List<Long> = emptyList(),
+    val createdJournalId: Long? = null,
+    val previousJournalSnapshot: JournalEntryEntity? = null,
+    val updatedPreviousInboxItems: List<InboxItemEntity> = emptyList()
+)
+
+data class TimetableImportOutcome(
+    val batchId: Long,
+    val entryIds: List<Long>
+)
+
 class ExecutingRepository(
     private val db: ExecutingDatabase,
     private val clock: ExecutingClock = SystemExecutingClock,
@@ -137,7 +181,16 @@ class ExecutingRepository(
     private val templateDao = db.customTemplateDao()
     private val reviewDao = db.reviewRecordDao()
     private val rewardDao = db.rewardDao()
+    private val inboxDao = db.inboxDao()
+    private val timetableDao = db.timetableDao()
+    private val voiceJournalDao = db.voiceJournalDao()
+    private val commitmentChallengeDao = db.commitmentChallengeDao()
+    private val guidedProgramDao = db.guidedProgramDao()
+    private val rewardLedgerDao = db.rewardLedgerDao()
+    private val libraryDao = db.libraryDao()
+    private val diaryDao = db.diaryDao()
     private val rewardTransactionMutex = Mutex()
+    private val diaryDefaultNotebookMutex = Mutex()
 
     // --- Habits ---
     fun observeActiveHabits(): Flow<List<HabitEntity>> = habitDao.observeActiveHabits()
@@ -271,7 +324,7 @@ class ExecutingRepository(
             return habitDao.insert(habit)
         }
         return db.withTransaction {
-            val newId = habitDao.insert(habit.copy(notes = "", description = ""))
+            val newId = habitDao.insert(habit.copy(notes = "", description = "", commitmentText = ""))
             habitDao.update(fieldProtector.protectHabit(habit.copy(id = newId)))
             newId
         }
@@ -352,19 +405,29 @@ class ExecutingRepository(
             val existing = habitLogDao.getLog(freshHabit.id, dateIso)
             val isCurrentlyDone = existing?.state == HabitDayState.COMPLETED
             val nextState = if (isCurrentlyDone) HabitDayState.PENDING else HabitDayState.COMPLETED
-            val nextValue = if (isCurrentlyDone) 0.0 else freshHabit.targetValue.coerceAtLeast(1.0)
+            val effectiveTarget = HabitScheduleEngine.effectiveTargetValue(freshHabit)
+            val nextValue = if (isCurrentlyDone) {
+                0.0
+            } else if (freshHabit.type == HabitType.NUMERICAL || freshHabit.type == HabitType.DURATION) {
+                maxOf(existing?.recordedValue ?: 0.0, effectiveTarget)
+            } else {
+                effectiveTarget
+            }
             if (nextState == HabitDayState.PENDING && existing?.note.isNullOrBlank()) {
                 habitLogDao.deleteForHabitOnDate(freshHabit.id, dateIso)
             } else {
                 habitLogDao.upsert(
-                    HabitLogEntity(
-                        id = existing?.id ?: 0,
-                        habitId = freshHabit.id,
-                        dateIso = dateIso,
-                        state = nextState,
-                        recordedValue = nextValue,
-                        note = existing?.note.orEmpty(),
-                        updatedAtMillis = clock.nowMillis()
+                    fieldProtector.protectHabitLog(
+                        HabitLogEntity(
+                            id = existing?.id ?: 0,
+                            habitId = freshHabit.id,
+                            dateIso = dateIso,
+                            state = nextState,
+                            recordedValue = nextValue,
+                            note = existing?.note.orEmpty(),
+                            updatedAtMillis = clock.nowMillis()
+                        ),
+                        existingRaw = existing
                     )
                 )
             }
@@ -427,7 +490,8 @@ class ExecutingRepository(
         value: Double,
         note: String = "",
         highestObservedDate: LocalDate? = null,
-        waterCupSizeMl: Int = 250
+        waterCupSizeMl: Int = 250,
+        allowClearNote: Boolean = false
     ): HabitMutationOutcome {
         val eligibility = HabitScheduleEngine.checkCompletionEligibility(dateIso, clock.today(), highestObservedDate)
         if (!eligibility.allowed) {
@@ -445,7 +509,8 @@ class ExecutingRepository(
                 sanitized = sanitized,
                 note = note,
                 existing = existing,
-                waterCupSizeMl = waterCupSizeMl
+                waterCupSizeMl = waterCupSizeMl,
+                allowClearNote = allowClearNote
             )
         }
     }
@@ -457,13 +522,19 @@ class ExecutingRepository(
         sanitized: Double,
         note: String,
         existing: HabitLogEntity?,
-        waterCupSizeMl: Int
+        waterCupSizeMl: Int,
+        allowClearNote: Boolean = false
     ): HabitMutationOutcome {
         val state = HabitScheduleEngine.evaluateLogState(habit, sanitized)
-        if (state == HabitDayState.PENDING && note.isBlank() && existing?.note.isNullOrBlank()) {
+        val effectiveNoteBlank = if (allowClearNote) note.isBlank() else (note.isBlank() && existing?.note.isNullOrBlank())
+        if (state == HabitDayState.PENDING && effectiveNoteBlank) {
             habitLogDao.deleteForHabitOnDate(habit.id, dateIso)
         } else {
-            val rawNote = if (note.isNotBlank()) note else existing?.note.orEmpty()
+            val rawNote = when {
+                note.isNotBlank() -> note
+                allowClearNote -> ""
+                else -> existing?.note.orEmpty()
+            }
             habitLogDao.upsert(
                 fieldProtector.protectHabitLog(
                     HabitLogEntity(
@@ -475,7 +546,7 @@ class ExecutingRepository(
                         note = rawNote,
                         updatedAtMillis = clock.nowMillis()
                     ),
-                    existingRaw = if (note.isBlank()) existing else null
+                    existingRaw = if (!allowClearNote && note.isBlank()) existing else null
                 )
             )
         }
@@ -764,13 +835,17 @@ class ExecutingRepository(
                 session.phase == FocusSessionPhase.WORK &&
                 HabitScheduleEngine.checkCompletionEligibility(session.dateIso, clock.today(), highestObservedDate).allowed
             ) {
-                val mins = (session.elapsedSeconds / 60).coerceAtLeast(1)
+                val mins = if (session.completed) {
+                    (session.elapsedSeconds / 60).coerceAtLeast(1)
+                } else {
+                    (session.elapsedSeconds / 60).coerceAtLeast(0)
+                }
                 val habit = habitDao.getHabit(hid)
                 if (habit != null) {
                     val existing = habitLogDao.getLog(hid, session.dateIso)
                     val parsedDate = runCatching { LocalDate.parse(session.dateIso) }.getOrNull()
                     when (habit.type) {
-                        HabitType.DURATION -> {
+                        HabitType.DURATION -> if (mins > 0) {
                             val total = (existing?.recordedValue ?: 0.0) + mins.toDouble()
                             val nextState = HabitScheduleEngine.evaluateLogState(habit, total)
                             habitLogDao.upsert(
@@ -803,7 +878,7 @@ class ExecutingRepository(
                                 }
                             }
                         }
-                        HabitType.BOOLEAN -> {
+                        HabitType.BOOLEAN -> if (session.completed) {
                             habitLogDao.upsert(
                                 HabitLogEntity(
                                     id = existing?.id ?: 0,
@@ -826,6 +901,7 @@ class ExecutingRepository(
 
     // --- Routines ---
     fun observeRoutines(): Flow<List<RoutineWithHabits>> = routineDao.observeRoutinesWithHabits()
+    fun observeRoutineCrossRefs(): Flow<List<RoutineHabitCrossRef>> = routineDao.observeCrossRefs()
 
     suspend fun saveRoutine(routine: RoutineEntity, habitIds: List<Long>): Long {
         return db.withTransaction {
@@ -834,6 +910,17 @@ class ExecutingRepository(
                 routine.id
             }
             routineDao.replaceRoutineHabits(id, habitIds)
+            id
+        }
+    }
+
+    suspend fun saveRoutineWithSteps(routine: RoutineEntity, steps: List<RoutineHabitCrossRef>): Long {
+        return db.withTransaction {
+            val id = if (routine.id == 0L) routineDao.insertRoutine(routine) else {
+                routineDao.updateRoutine(routine)
+                routine.id
+            }
+            routineDao.replaceRoutineSteps(id, steps)
             id
         }
     }
@@ -918,6 +1005,8 @@ class ExecutingRepository(
         }
     }
 
+    suspend fun getTask(id: Long): TaskEntity? = taskDao.getTask(id)?.let { fieldProtector.unprotectTask(it) }
+
     suspend fun toggleTaskGuarded(
         task: TaskEntity,
         highestObservedDate: LocalDate? = null
@@ -997,6 +1086,9 @@ class ExecutingRepository(
             guardedBlock.id
         }
     }
+    suspend fun getPlannerBlock(id: Long): PlannerBlockEntity? =
+        plannerDao.getBlock(id)?.let(fieldProtector::unprotectPlannerBlock)
+
     suspend fun deletePlannerBlock(id: Long) = plannerDao.delete(id)
 
     suspend fun togglePlannerBlockGuarded(
@@ -1814,11 +1906,13 @@ class ExecutingRepository(
         selectedHabitNames: Set<String>,
         selectedBlockTitles: Set<String>,
         importRoutine: Boolean,
-        targetDateIso: String = clock.today().toString()
+        targetDateIso: String = clock.today().toString(),
+        linkedHabitIdsByItemName: Map<String, Long> = emptyMap()
     ): Int {
         return db.withTransaction {
             val existingHabits = habitDao.getActiveHabits()
             val existingByName = existingHabits.associateBy { it.name.trim().lowercase() }
+            val existingById = existingHabits.associateBy { it.id }
             var order = existingHabits.size
             val routineHabitIds = mutableListOf<Long>()
             var importedCount = 0
@@ -1826,7 +1920,8 @@ class ExecutingRepository(
             template.habits
                 .filter { it.name in selectedHabitNames }
                 .forEach { item ->
-                    val existing = existingByName[item.name.trim().lowercase()]
+                    val explicitLinkId = linkedHabitIdsByItemName[item.name]?.takeIf { it in existingById }
+                    val existing = explicitLinkId?.let { existingById[it] } ?: existingByName[item.name.trim().lowercase()]
                     if (existing != null) {
                         routineHabitIds += existing.id
                     } else {
@@ -1836,11 +1931,13 @@ class ExecutingRepository(
                                 description = item.description,
                                 category = item.category,
                                 iconKey = item.iconKey,
+                                colorKey = item.colorKey,
                                 type = item.type,
                                 targetValue = item.targetValue,
                                 unit = item.unit,
                                 scheduleType = item.scheduleType,
                                 scheduleDaysMask = item.scheduleDaysMask,
+                                frequencyTarget = item.frequencyTarget.coerceIn(1, 7),
                                 startDateIso = targetDateIso,
                                 startTimeMinutes = item.startTimeMinutes,
                                 durationMinutes = item.durationMinutes.coerceIn(5, 720),
@@ -1857,8 +1954,10 @@ class ExecutingRepository(
                 }
 
             val existingTimedKeys = habitDao.getActiveHabits()
-                .filter { it.startTimeMinutes != null && HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
-                .map { blockDedupKey(it.name, it.startTimeMinutes!!) }
+                .filter { HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
+                .mapNotNull { habit ->
+                    habit.startTimeMinutes?.let { blockDedupKey(habit.name, it) }
+                }
                 .toMutableSet()
             template.timeBlocks
                 .filter { it.title in selectedBlockTitles }
@@ -1903,8 +2002,10 @@ class ExecutingRepository(
             val activeHabits = habitDao.getActiveHabits()
             var order = activeHabits.size
             val existingTimedKeys = activeHabits
-                .filter { it.startTimeMinutes != null && HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
-                .map { blockDedupKey(it.name, it.startTimeMinutes!!) }
+                .filter { HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
+                .mapNotNull { habit ->
+                    habit.startTimeMinutes?.let { blockDedupKey(habit.name, it) }
+                }
                 .toMutableSet()
             var addedCount = 0
             template.timeBlocks.forEach { b ->
@@ -1952,8 +2053,9 @@ class ExecutingRepository(
         rankingState: DisciplineRankingState,
         consumedRewardClaims: Set<String> = emptySet(),
         billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
-        featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
-        entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority
+        featureConfig: EntitlementFeatureConfig = EntitlementManager.FEATURE_CONFIG,
+        entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority,
+        localEditionPass: `in`.evorez.executing.domain.engine.TemporaryEditionPassState? = null
     ): List<RewardRecordEntity> = rewardTransactionMutex.withLock {
         val nowMillis = clock.nowMillis()
         db.withTransaction {
@@ -1963,7 +2065,8 @@ class ExecutingRepository(
                 billingSnapshot = billingSnapshot,
                 featureConfig = featureConfig,
                 authority = entitlementAuthority,
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
+                localEditionPass = localEditionPass
             )
             val reconciled = RewardsEngine.reconcileRecords(
                 existingRecords = current,
@@ -1983,9 +2086,12 @@ class ExecutingRepository(
         rewardId: String,
         consumedRewardClaims: Set<String> = emptySet(),
         billingSnapshot: PlayBillingEntitlementSnapshot = PlayBillingEntitlementSnapshot(),
-        featureConfig: EntitlementFeatureConfig = EntitlementFeatureConfig(),
+        featureConfig: EntitlementFeatureConfig = EntitlementManager.FEATURE_CONFIG,
         entitlementAuthority: EntitlementAuthority = ProductionEntitlementAuthority,
         verificationProvider: RewardVerificationProvider = ProductionRewardVerificationProvider,
+        localEditionPass: `in`.evorez.executing.domain.engine.TemporaryEditionPassState? = null,
+        claimAsAlternative: Boolean = false,
+        durationHourOverrides: Map<String, Int> = emptyMap(),
         onClaimConsumed: suspend (String) -> Unit = {}
     ): RewardClaimResult = rewardTransactionMutex.withLock {
         val definition = RewardRegistry.findById(rewardId)
@@ -1994,7 +2100,9 @@ class ExecutingRepository(
             return@withLock RewardClaimResult.AutoUnlockedNotManuallyClaimable(rewardId)
         }
         val requestedTier = definition.entitlementTier
-            ?: return@withLock RewardClaimResult.Rejected(rewardId, "Reward has no entitlement tier")
+        if (requestedTier == null && definition.grantedEdition == null) {
+            return@withLock RewardClaimResult.Rejected(rewardId, "Reward has no entitlement tier")
+        }
 
         val nowMillis = clock.nowMillis()
         db.withTransaction {
@@ -2023,14 +2131,44 @@ class ExecutingRepository(
                 )
             }
 
+            if (claimAsAlternative) {
+                val cosmetic = `in`.evorez.executing.domain.engine.AlternativeRewardCatalog
+                    .findById(definition.alternativeCosmeticId)
+                    ?: return@withTransaction RewardClaimResult.Rejected(
+                        rewardId,
+                        "No alternative cosmetic available for this reward"
+                    )
+                val completedRecord = existing.copy(
+                    status = RewardLifecycleStatus.COMPLETED,
+                    claimedAtMillis = nowMillis,
+                    activatedAtMillis = nowMillis,
+                    expiresAtMillis = null,
+                    verificationStatus = RewardVerificationStatus.LOCAL_MILESTONE_VERIFIED,
+                    verificationProofId = null,
+                    updatedAtMillis = nowMillis
+                )
+                rewardDao.upsert(completedRecord)
+                onClaimConsumed(rewardId)
+                return@withTransaction RewardClaimResult.ActivatedAlternative(
+                    record = completedRecord,
+                    cosmetic = cosmetic
+                )
+            }
+
             val currentEntitlement = EntitlementResolver.resolve(
                 rewardRecords = allRecords,
                 billingSnapshot = billingSnapshot,
                 featureConfig = featureConfig,
                 authority = entitlementAuthority,
-                nowMillis = nowMillis
+                nowMillis = nowMillis,
+                localEditionPass = localEditionPass
             )
-            if (EntitlementResolver.shouldPreserveUnactivatedReward(requestedTier, currentEntitlement)) {
+            if (EntitlementResolver.shouldPreserveUnactivatedReward(
+                    rewardTier = requestedTier,
+                    activeEntitlementState = currentEntitlement,
+                    grantedEdition = definition.grantedEdition
+                )
+            ) {
                 if (existing.status != RewardLifecycleStatus.EARNED) {
                     rewardDao.upsert(
                         existing.copy(
@@ -2045,12 +2183,35 @@ class ExecutingRepository(
                 )
             }
 
+            // Local Edition Discovery Passes (e.g. 24h Lumina) in pre-billing mode activate locally
+            // without granting AccessTier.FULL_PREMIUM or bypassing Play Billing verification.
+            if (definition.rewardType == RewardType.TEMPORARY_EDITION &&
+                !entitlementAuthority.isTrustedAuthorityAvailable
+            ) {
+                val durationMs = RewardRegistry.durationMillisFor(definition, durationHourOverrides)
+                if (durationMs <= 0L) {
+                    return@withTransaction RewardClaimResult.Rejected(rewardId, "Invalid pass duration")
+                }
+                val activeRecord = existing.copy(
+                    status = RewardLifecycleStatus.ACTIVE,
+                    claimedAtMillis = nowMillis,
+                    activatedAtMillis = nowMillis,
+                    expiresAtMillis = nowMillis + durationMs,
+                    verificationStatus = RewardVerificationStatus.LOCAL_MILESTONE_VERIFIED,
+                    verificationProofId = null,
+                    updatedAtMillis = nowMillis
+                )
+                rewardDao.upsert(activeRecord)
+                onClaimConsumed(rewardId)
+                return@withTransaction RewardClaimResult.Activated(activeRecord)
+            }
+
             val verificationOutcome = verificationProvider.verifyRewardClaim(
                 RewardClaimVerificationRequest(
                     rewardId = rewardId,
                     milestoneId = definition.milestoneId,
-                    requestedTier = requestedTier,
-                    durationDays = definition.durationDays,
+                    requestedTier = requestedTier ?: AccessTier.PREMIUM_LITE,
+                    durationDays = definition.durationDays.coerceAtLeast(1),
                     earnedAtMillis = existing.earnedAtMillis ?: nowMillis,
                     requestedAtMillis = nowMillis
                 )
@@ -2074,7 +2235,8 @@ class ExecutingRepository(
 
                 is RewardClaimVerificationOutcome.Verified -> {
                     val activatedAt = verificationOutcome.verifiedAtMillis.coerceAtLeast(nowMillis)
-                    val expiresAt = activatedAt + (definition.durationDays.toLong() * EntitlementResolver.MILLIS_PER_DAY)
+                    val durationMs = RewardRegistry.durationMillisFor(definition, durationHourOverrides)
+                    val expiresAt = activatedAt + durationMs
                     val activeRecord = existing.copy(
                         status = RewardLifecycleStatus.ACTIVE,
                         claimedAtMillis = nowMillis,
@@ -2106,4 +2268,1039 @@ class ExecutingRepository(
             }
         }
     }
+
+    // --- Brain Dump Inbox ---
+
+    fun observeInboxItems(): Flow<List<InboxItemEntity>> = inboxDao.observeAllItems()
+        .map { list -> list.map(fieldProtector::unprotectInboxItem) }
+        .flowOn(Dispatchers.Default)
+
+    fun observeInboxCount(): Flow<Int> = inboxDao.observeCount()
+
+    suspend fun getAllInboxItems(): List<InboxItemEntity> =
+        inboxDao.getAllItems().map(fieldProtector::unprotectInboxItem)
+
+    private suspend fun insertInboxProtected(item: InboxItemEntity): Long {
+        if (!fieldProtector.isEncryptionEnabled) {
+            return inboxDao.insert(item)
+        }
+        return db.withTransaction {
+            val newId = inboxDao.insert(item.copy(content = "", note = ""))
+            inboxDao.update(fieldProtector.protectInboxItem(item.copy(id = newId)))
+            newId
+        }
+    }
+
+    suspend fun saveInboxItem(item: InboxItemEntity): Long {
+        val cleanContent = InboxEngine.sanitizeText(item.content, InboxEngine.MAX_ITEM_CHARS)
+        if (cleanContent.isBlank()) return -1L
+        val cleanNote = InboxEngine.sanitizeText(item.note, InboxEngine.MAX_NOTE_CHARS)
+        val cleanSourceLabel = InboxEngine.sanitizeText(item.sourceLabel, 80)
+        val now = System.currentTimeMillis()
+        val normalized = item.copy(
+            content = cleanContent,
+            note = cleanNote,
+            sourceLabel = cleanSourceLabel,
+            updatedAtMillis = now
+        )
+        return if (normalized.id == 0L) {
+            insertInboxProtected(normalized.copy(createdAtMillis = item.createdAtMillis.takeIf { it > 0L } ?: now))
+        } else {
+            val existingRaw = inboxDao.getItem(normalized.id)
+            inboxDao.update(fieldProtector.protectInboxItem(normalized, existingRaw = existingRaw))
+            normalized.id
+        }
+    }
+
+    suspend fun addInboxItemsBatch(items: List<InboxItemEntity>): List<Long> {
+        if (items.isEmpty()) return emptyList()
+        return db.withTransaction {
+            items.mapNotNull { raw ->
+                val clean = InboxEngine.sanitizeText(raw.content, InboxEngine.MAX_ITEM_CHARS)
+                if (clean.isBlank()) null
+                else insertInboxProtected(raw.copy(id = 0L, content = clean))
+            }
+        }
+    }
+
+    suspend fun toggleInboxPin(itemId: Long) {
+        val raw = inboxDao.getItem(itemId) ?: return
+        inboxDao.update(raw.copy(isPinned = !raw.isPinned, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteInboxItem(itemId: Long): InboxItemEntity? {
+        val existing = inboxDao.getItem(itemId)?.let(fieldProtector::unprotectInboxItem) ?: return null
+        inboxDao.deleteById(itemId)
+        return existing
+    }
+
+    suspend fun deleteInboxItems(itemIds: List<Long>): List<InboxItemEntity> {
+        if (itemIds.isEmpty()) return emptyList()
+        return db.withTransaction {
+            val snapshots = itemIds.distinct().mapNotNull { id ->
+                inboxDao.getItem(id)?.let(fieldProtector::unprotectInboxItem)
+            }
+            if (snapshots.isNotEmpty()) {
+                inboxDao.deleteByIds(snapshots.map { it.id })
+            }
+            snapshots
+        }
+    }
+
+    suspend fun restoreInboxItems(items: List<InboxItemEntity>) {
+        if (items.isEmpty()) return
+        db.withTransaction {
+            items.forEach { item ->
+                if (fieldProtector.isEncryptionEnabled) {
+                    val insertedId = inboxDao.insert(item.copy(content = "", note = ""))
+                    inboxDao.update(fieldProtector.protectInboxItem(item.copy(id = insertedId)))
+                } else {
+                    inboxDao.insert(item)
+                }
+            }
+        }
+    }
+
+    suspend fun bulkSetInboxKind(itemIds: List<Long>, kind: InboxItemKind): List<InboxItemEntity> {
+        if (itemIds.isEmpty()) return emptyList()
+        return db.withTransaction {
+            val previous = mutableListOf<InboxItemEntity>()
+            val now = System.currentTimeMillis()
+            itemIds.distinct().forEach { id ->
+                val raw = inboxDao.getItem(id) ?: return@forEach
+                val unprotected = fieldProtector.unprotectInboxItem(raw)
+                previous += unprotected
+                inboxDao.update(
+                    fieldProtector.protectInboxItem(
+                        unprotected.copy(itemKind = kind, updatedAtMillis = now),
+                        existingRaw = raw
+                    )
+                )
+            }
+            previous
+        }
+    }
+
+    suspend fun convertInboxItemsToTasks(
+        items: List<InboxItemEntity>,
+        targetDateIso: String,
+        category: String = "Planning",
+        isTopThree: Boolean = false,
+        removeInboxSource: Boolean = true
+    ): InboxConversionUndoSnapshot {
+        if (items.isEmpty()) return InboxConversionUndoSnapshot()
+        return db.withTransaction {
+            val baseOrder = habitDao.getActiveHabits().size
+            val createdIds = mutableListOf<Long>()
+            val removedSnapshots = mutableListOf<InboxItemEntity>()
+            items.forEachIndexed { idx, item ->
+                val title = InboxEngine.sanitizeText(item.content.lines().firstOrNull().orEmpty(), 240)
+                    .ifBlank { InboxEngine.sanitizeText(item.content, 240) }
+                if (title.isBlank()) return@forEachIndexed
+                val extraNotes = buildString {
+                    val tail = item.content.lines().drop(1).joinToString("\n").trim()
+                    if (tail.isNotEmpty()) append(tail)
+                    if (item.note.isNotBlank()) {
+                        if (isNotEmpty()) append("\n")
+                        append(item.note.trim())
+                    }
+                }
+                val newHabitId = insertHabitProtected(
+                    HabitEntity(
+                        name = title,
+                        description = extraNotes,
+                        category = category.ifBlank { "Planning" },
+                        iconKey = "check",
+                        colorKey = "ACCENT",
+                        type = HabitType.BOOLEAN,
+                        scheduleType = ScheduleType.ONCE,
+                        startDateIso = targetDateIso,
+                        isTopThree = isTopThree,
+                        notes = extraNotes,
+                        sortOrder = baseOrder + idx
+                    )
+                )
+                createdIds += newHabitId
+                if (removeInboxSource && item.id > 0L) {
+                    val live = inboxDao.getItem(item.id)?.let(fieldProtector::unprotectInboxItem)
+                    if (live != null) {
+                        removedSnapshots += live
+                        inboxDao.deleteById(live.id)
+                    }
+                }
+            }
+            InboxConversionUndoSnapshot(
+                restoredInboxItems = removedSnapshots,
+                createdHabitIds = createdIds
+            )
+        }
+    }
+
+    suspend fun convertInboxItemToHabit(
+        item: InboxItemEntity,
+        scheduleType: ScheduleType = ScheduleType.DAILY,
+        scheduleDaysMask: Int = 0b1111111,
+        category: String = "Discipline",
+        removeInboxSource: Boolean = true
+    ): InboxConversionUndoSnapshot {
+        val title = InboxEngine.sanitizeText(item.content.lines().firstOrNull().orEmpty(), 200)
+            .ifBlank { InboxEngine.sanitizeText(item.content, 200) }
+        if (title.isBlank()) return InboxConversionUndoSnapshot()
+        return db.withTransaction {
+            val baseOrder = habitDao.getActiveHabits().size
+            val todayIso = clock.today().toString()
+            val extraNotes = buildString {
+                val tail = item.content.lines().drop(1).joinToString("\n").trim()
+                if (tail.isNotEmpty()) append(tail)
+                if (item.note.isNotBlank()) {
+                    if (isNotEmpty()) append("\n")
+                    append(item.note.trim())
+                }
+            }
+            // Habits converted from Inbox NEVER invent artificial completions
+            val createdId = insertHabitProtected(
+                HabitEntity(
+                    name = title,
+                    description = extraNotes,
+                    category = category.ifBlank { "Discipline" },
+                    iconKey = "check",
+                    colorKey = "ACCENT",
+                    type = HabitType.BOOLEAN,
+                    scheduleType = scheduleType,
+                    scheduleDaysMask = scheduleDaysMask,
+                    startDateIso = todayIso,
+                    notes = extraNotes,
+                    sortOrder = baseOrder
+                )
+            )
+            val removed = if (removeInboxSource && item.id > 0L) {
+                inboxDao.getItem(item.id)?.let(fieldProtector::unprotectInboxItem)?.also {
+                    inboxDao.deleteById(it.id)
+                }
+            } else null
+            InboxConversionUndoSnapshot(
+                restoredInboxItems = listOfNotNull(removed),
+                createdHabitIds = listOf(createdId)
+            )
+        }
+    }
+
+    suspend fun convertInboxItemsToJournal(
+        items: List<InboxItemEntity>,
+        dateIso: String = clock.today().toString(),
+        removeInboxSource: Boolean = true
+    ): InboxConversionUndoSnapshot {
+        if (items.isEmpty()) return InboxConversionUndoSnapshot()
+        return db.withTransaction {
+            val now = System.currentTimeMillis()
+            val combinedText = items.joinToString("\n\n") { item ->
+                buildString {
+                    append(item.content.trim())
+                    if (item.note.isNotBlank()) append("\n${item.note.trim()}")
+                }
+            }.trim()
+            if (combinedText.isBlank()) return@withTransaction InboxConversionUndoSnapshot()
+
+            // Create a dedicated new journal entry for the day so existing journal entries are NEVER silently overwritten
+            val firstLine = items.first().content.lines().firstOrNull().orEmpty().trim()
+            val title = if (items.size == 1 && firstLine.length <= 64) firstLine else "Captured Thoughts"
+            val entryId = insertJournalProtected(
+                JournalEntryEntity(
+                    dateIso = dateIso,
+                    title = title,
+                    content = combinedText,
+                    style = JournalStyle.PERSONAL_THOUGHTS,
+                    tagsCsv = "inbox",
+                    isDailyDebrief = false,
+                    createdAtMillis = now,
+                    updatedAtMillis = now
+                )
+            )
+            val removed = if (removeInboxSource) {
+                items.mapNotNull { item ->
+                    if (item.id > 0L) {
+                        inboxDao.getItem(item.id)?.let(fieldProtector::unprotectInboxItem)?.also {
+                            inboxDao.deleteById(it.id)
+                        }
+                    } else null
+                }
+            } else emptyList()
+            InboxConversionUndoSnapshot(
+                restoredInboxItems = removed,
+                createdJournalId = entryId
+            )
+        }
+    }
+
+    suspend fun undoInboxConversion(snapshot: InboxConversionUndoSnapshot) {
+        db.withTransaction {
+            snapshot.createdHabitIds.forEach { habitId ->
+                habitDao.deleteById(habitId)
+            }
+            snapshot.createdJournalId?.let { jId ->
+                journalDao.delete(jId)
+            }
+            snapshot.previousJournalSnapshot?.let { prevJ ->
+                journalDao.upsert(fieldProtector.protectJournalEntry(prevJ))
+            }
+            snapshot.updatedPreviousInboxItems.forEach { prevItem ->
+                val raw = inboxDao.getItem(prevItem.id)
+                inboxDao.update(fieldProtector.protectInboxItem(prevItem, existingRaw = raw))
+            }
+            snapshot.restoredInboxItems.forEach { item ->
+                if (fieldProtector.isEncryptionEnabled) {
+                    val insertedId = inboxDao.insert(item.copy(content = "", note = ""))
+                    inboxDao.update(fieldProtector.protectInboxItem(item.copy(id = insertedId)))
+                } else {
+                    inboxDao.insert(item)
+                }
+            }
+        }
+    }
+
+    // --- Student Timetable (Isolated from Habit Stats / Scores / Ranks) ---
+
+    fun observeTimetableBatches(): Flow<List<TimetableBatchEntity>> = timetableDao.observeBatches()
+        .map { list -> list.map(fieldProtector::unprotectTimetableBatch) }
+        .flowOn(Dispatchers.Default)
+
+    fun observeTimetableEntries(): Flow<List<TimetableEntryEntity>> = timetableDao.observeAllEntries()
+        .map { list -> list.map(fieldProtector::unprotectTimetableEntry) }
+        .flowOn(Dispatchers.Default)
+
+    fun observeTimetableOverrides(): Flow<List<TimetableOccurrenceOverrideEntity>> = timetableDao.observeAllOverrides()
+        .map { list -> list.map(fieldProtector::unprotectTimetableOverride) }
+        .flowOn(Dispatchers.Default)
+
+    suspend fun importTimetableBatch(
+        batch: TimetableBatchEntity,
+        entries: List<TimetableEntryEntity>
+    ): TimetableImportOutcome {
+        return db.withTransaction {
+            val batchId = if (fieldProtector.isEncryptionEnabled) {
+                val id = timetableDao.insertBatch(batch.copy(id = 0L, name = ""))
+                timetableDao.updateBatch(fieldProtector.protectTimetableBatch(batch.copy(id = id)))
+                id
+            } else {
+                timetableDao.insertBatch(batch.copy(id = 0L))
+            }
+            val entryIds = entries.mapNotNull { entry ->
+                if (entry.subject.isBlank() || entry.endMinutes <= entry.startMinutes) return@mapNotNull null
+                val scoped = entry.copy(id = 0L, batchId = batchId)
+                if (fieldProtector.isEncryptionEnabled) {
+                    val eid = timetableDao.insertEntry(scoped.copy(subject = "", room = "", instructor = "", notes = ""))
+                    timetableDao.updateEntry(fieldProtector.protectTimetableEntry(scoped.copy(id = eid)))
+                    eid
+                } else {
+                    timetableDao.insertEntry(scoped)
+                }
+            }
+            TimetableImportOutcome(batchId = batchId, entryIds = entryIds)
+        }
+    }
+
+    suspend fun replaceTimetableBatch(
+        batchId: Long,
+        name: String,
+        startDateIso: String,
+        endDateIso: String?,
+        entries: List<TimetableEntryEntity>
+    ): TimetableImportOutcome {
+        return db.withTransaction {
+            val rawExisting = timetableDao.getBatch(batchId) ?: return@withTransaction TimetableImportOutcome(0L, emptyList())
+            val existing = fieldProtector.unprotectTimetableBatch(rawExisting)
+            val now = System.currentTimeMillis()
+            val updatedBatch = existing.copy(
+                name = name.trim().ifBlank { existing.name },
+                sourceType = TimetableInputSource.MANUAL,
+                startDateIso = startDateIso,
+                endDateIso = endDateIso,
+                updatedAtMillis = now
+            )
+            timetableDao.updateBatch(
+                if (fieldProtector.isEncryptionEnabled) {
+                    fieldProtector.protectTimetableBatch(updatedBatch, existingRaw = rawExisting)
+                } else {
+                    updatedBatch
+                }
+            )
+            val oldEntries = timetableDao.getEntriesForBatch(batchId)
+            oldEntries.forEach { timetableDao.deleteEntry(it.id) }
+            val entryIds = entries.mapNotNull { entry ->
+                if (entry.subject.isBlank() || entry.endMinutes <= entry.startMinutes) return@mapNotNull null
+                val scoped = entry.copy(
+                    id = 0L,
+                    batchId = batchId,
+                    effectiveFromDateIso = entry.effectiveFromDateIso.ifBlank { startDateIso },
+                    effectiveUntilDateIso = entry.effectiveUntilDateIso ?: endDateIso,
+                    createdAtMillis = now,
+                    updatedAtMillis = now
+                )
+                if (fieldProtector.isEncryptionEnabled) {
+                    val eid = timetableDao.insertEntry(scoped.copy(subject = "", room = "", instructor = "", notes = ""))
+                    timetableDao.updateEntry(fieldProtector.protectTimetableEntry(scoped.copy(id = eid)))
+                    eid
+                } else {
+                    timetableDao.insertEntry(scoped)
+                }
+            }
+            TimetableImportOutcome(batchId = batchId, entryIds = entryIds)
+        }
+    }
+
+    suspend fun setTimetableBatchPaused(batchId: Long, paused: Boolean) {
+        val existing = timetableDao.getBatch(batchId) ?: return
+        timetableDao.updateBatch(existing.copy(isPaused = paused, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun setTimetableBatchArchived(batchId: Long, archived: Boolean) {
+        val existing = timetableDao.getBatch(batchId) ?: return
+        timetableDao.updateBatch(existing.copy(isArchived = archived, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteTimetableBatch(batchId: Long) {
+        timetableDao.deleteBatch(batchId)
+    }
+
+    suspend fun setTimetableEntryPaused(entryId: Long, paused: Boolean) {
+        val existing = timetableDao.getEntry(entryId) ?: return
+        timetableDao.updateEntry(existing.copy(isPaused = paused, updatedAtMillis = System.currentTimeMillis()))
+    }
+
+    suspend fun skipTimetableOccurrenceForDate(entryId: Long, dateIso: String) {
+        val existing = timetableDao.getOverride(entryId, dateIso)
+        val now = System.currentTimeMillis()
+        val ov = (existing?.let(fieldProtector::unprotectTimetableOverride)
+            ?: TimetableOccurrenceOverrideEntity(entryId = entryId, dateIso = dateIso))
+            .copy(isSkipped = true, updatedAtMillis = now)
+        timetableDao.upsertOverride(fieldProtector.protectTimetableOverride(ov, existingRaw = existing))
+    }
+
+    suspend fun unskipTimetableOccurrenceForDate(entryId: Long, dateIso: String) {
+        val existing = timetableDao.getOverride(entryId, dateIso) ?: return
+        val unp = fieldProtector.unprotectTimetableOverride(existing)
+        if (unp.overrideSubject == null && unp.overrideRoom == null && unp.overrideInstructor == null &&
+            unp.overrideStartMinutes == null && unp.overrideEndMinutes == null
+        ) {
+            timetableDao.deleteOverride(entryId, dateIso)
+        } else {
+            timetableDao.upsertOverride(
+                fieldProtector.protectTimetableOverride(
+                    unp.copy(isSkipped = false, updatedAtMillis = System.currentTimeMillis()),
+                    existingRaw = existing
+                )
+            )
+        }
+    }
+
+    suspend fun editTimetableSingleOccurrence(
+        entryId: Long,
+        dateIso: String,
+        subject: String,
+        room: String,
+        instructor: String,
+        startMinutes: Int,
+        endMinutes: Int
+    ) {
+        val safeStart = startMinutes.coerceIn(0, 1438)
+        val safeEnd = endMinutes.coerceIn(safeStart + 5, 1440)
+        val existing = timetableDao.getOverride(entryId, dateIso)
+        val ov = TimetableOccurrenceOverrideEntity(
+            id = existing?.id ?: 0L,
+            entryId = entryId,
+            dateIso = dateIso,
+            isSkipped = false,
+            overrideSubject = subject.trim(),
+            overrideRoom = room.trim(),
+            overrideInstructor = instructor.trim(),
+            overrideStartMinutes = safeStart,
+            overrideEndMinutes = safeEnd,
+            updatedAtMillis = System.currentTimeMillis()
+        )
+        timetableDao.upsertOverride(fieldProtector.protectTimetableOverride(ov, existingRaw = existing))
+    }
+
+    suspend fun editTimetableFutureOccurrences(
+        entryId: Long,
+        fromDateIso: String,
+        subject: String,
+        room: String,
+        instructor: String,
+        startMinutes: Int,
+        endMinutes: Int,
+        reminderEnabled: Boolean,
+        reminderOffsetMinutes: Int
+    ) {
+        val raw = timetableDao.getEntry(entryId) ?: return
+        val existing = fieldProtector.unprotectTimetableEntry(raw)
+        val safeStart = startMinutes.coerceIn(0, 1438)
+        val safeEnd = endMinutes.coerceIn(safeStart + 5, 1440)
+        val now = System.currentTimeMillis()
+
+        db.withTransaction {
+            if (fromDateIso <= existing.effectiveFromDateIso) {
+                val updated = existing.copy(
+                    subject = subject.trim(),
+                    room = room.trim(),
+                    instructor = instructor.trim(),
+                    startMinutes = safeStart,
+                    endMinutes = safeEnd,
+                    reminderEnabled = reminderEnabled,
+                    reminderOffsetMinutes = reminderOffsetMinutes.coerceIn(0, 120),
+                    updatedAtMillis = now
+                )
+                timetableDao.updateEntry(fieldProtector.protectTimetableEntry(updated, existingRaw = raw))
+            } else {
+                val yesterdayIso = runCatching { LocalDate.parse(fromDateIso).minusDays(1).toString() }.getOrDefault(existing.effectiveFromDateIso)
+                timetableDao.updateEntry(
+                    raw.copy(
+                        effectiveUntilDateIso = yesterdayIso,
+                        updatedAtMillis = now
+                    )
+                )
+                val replacement = existing.copy(
+                    id = 0L,
+                    subject = subject.trim(),
+                    room = room.trim(),
+                    instructor = instructor.trim(),
+                    startMinutes = safeStart,
+                    endMinutes = safeEnd,
+                    effectiveFromDateIso = fromDateIso,
+                    reminderEnabled = reminderEnabled,
+                    reminderOffsetMinutes = reminderOffsetMinutes.coerceIn(0, 120),
+                    createdAtMillis = now,
+                    updatedAtMillis = now
+                )
+                if (fieldProtector.isEncryptionEnabled) {
+                    val newId = timetableDao.insertEntry(replacement.copy(subject = "", room = "", instructor = "", notes = ""))
+                    timetableDao.updateEntry(fieldProtector.protectTimetableEntry(replacement.copy(id = newId)))
+                } else {
+                    timetableDao.insertEntry(replacement)
+                }
+            }
+        }
+    }
+
+    // --- Voice Journal Attachments ---
+    fun observeAllVoiceAttachments(): Flow<List<VoiceJournalAttachmentEntity>> =
+        voiceJournalDao.observeAllAttachments()
+            .map { list -> list.map(fieldProtector::unprotectVoiceAttachment) }
+            .flowOn(Dispatchers.Default)
+
+    suspend fun getVoiceAttachmentsForJournal(journalEntryId: Long): List<VoiceJournalAttachmentEntity> =
+        voiceJournalDao.getForEntry(journalEntryId)
+            .map(fieldProtector::unprotectVoiceAttachment)
+
+    suspend fun getAllVoiceAttachments(): List<VoiceJournalAttachmentEntity> =
+        voiceJournalDao.getAllAttachments()
+            .map(fieldProtector::unprotectVoiceAttachment)
+
+    suspend fun addVoiceAttachment(attachment: VoiceJournalAttachmentEntity): Long {
+        return if (!fieldProtector.isEncryptionEnabled) {
+            voiceJournalDao.upsert(attachment)
+        } else {
+            db.withTransaction {
+                val newId = voiceJournalDao.upsert(attachment.copy(title = ""))
+                voiceJournalDao.update(fieldProtector.protectVoiceAttachment(attachment.copy(id = newId)))
+                newId
+            }
+        }
+    }
+
+    suspend fun updateVoiceAttachment(attachment: VoiceJournalAttachmentEntity) {
+        val existingRaw = voiceJournalDao.getAttachment(attachment.id)
+        voiceJournalDao.update(fieldProtector.protectVoiceAttachment(attachment, existingRaw = existingRaw))
+    }
+
+    suspend fun deleteVoiceAttachment(id: Long) = voiceJournalDao.deleteById(id)
+
+    // --- Commitment Challenges ---
+    fun observeAllCommitments(): Flow<List<CommitmentChallengeEntity>> =
+        commitmentChallengeDao.observeAllChallenges()
+            .map { list -> list.map(fieldProtector::unprotectCommitmentChallenge) }
+            .flowOn(Dispatchers.Default)
+
+    suspend fun getAllCommitments(): List<CommitmentChallengeEntity> =
+        commitmentChallengeDao.getAllChallenges()
+            .map(fieldProtector::unprotectCommitmentChallenge)
+
+    suspend fun saveCommitment(challenge: CommitmentChallengeEntity): Long {
+        return if (challenge.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                commitmentChallengeDao.upsert(challenge)
+            } else {
+                db.withTransaction {
+                    val newId = commitmentChallengeDao.upsert(challenge.copy(commitmentText = ""))
+                    commitmentChallengeDao.update(fieldProtector.protectCommitmentChallenge(challenge.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = commitmentChallengeDao.getChallenge(challenge.id)
+            commitmentChallengeDao.update(fieldProtector.protectCommitmentChallenge(challenge, existingRaw = existingRaw))
+            challenge.id
+        }
+    }
+
+    suspend fun insertNewCommitments(challenges: List<CommitmentChallengeEntity>) {
+        if (challenges.isEmpty()) return
+        db.withTransaction {
+            challenges.forEach { c ->
+                val existing = commitmentChallengeDao.getForHabitAndDate(c.habitId, c.missedDateIso)
+                if (existing == null) {
+                    if (!fieldProtector.isEncryptionEnabled) {
+                        commitmentChallengeDao.insertIgnore(c)
+                    } else {
+                        val newId = commitmentChallengeDao.insertIgnore(c.copy(commitmentText = ""))
+                        if (newId > 0L) {
+                            commitmentChallengeDao.update(fieldProtector.protectCommitmentChallenge(c.copy(id = newId)))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- Guided Programs ---
+    fun observeAllProgramEnrollments(): Flow<List<GuidedProgramEnrollmentEntity>> =
+        guidedProgramDao.observeAllEnrollments()
+
+    suspend fun upsertProgramEnrollment(enrollment: GuidedProgramEnrollmentEntity): Long =
+        guidedProgramDao.upsert(enrollment)
+
+    // --- Variable Reward Ledger ---
+    fun observeAllRewardLedgerEntries(): Flow<List<RewardLedgerEntryEntity>> =
+        rewardLedgerDao.observeAllEntries()
+
+    suspend fun getAllRewardLedgerEntries(): List<RewardLedgerEntryEntity> =
+        rewardLedgerDao.getAllEntries()
+
+    suspend fun insertRewardLedgerEntry(entry: RewardLedgerEntryEntity): Long =
+        rewardLedgerDao.insertIgnore(entry)
+
+    suspend fun upsertRewardLedgerEntry(entry: RewardLedgerEntryEntity) =
+        rewardLedgerDao.upsert(entry)
+
+    suspend fun revokeRewardLedgerByKey(ledgerKey: String) =
+        rewardLedgerDao.setRevoked(ledgerKey, true, clock.nowMillis())
+
+    // --- EXECUTING Library (User Reading State, Highlights, Bookmarks, Sessions & Applied Actions) ---
+    fun observeBookReadingStates(): Flow<List<BookReadingStateEntity>> =
+        libraryDao.observeAllReadingStates()
+
+    fun observeBookHighlights(): Flow<List<BookHighlightEntity>> =
+        libraryDao.observeAllHighlights()
+            .map { list -> list.map(fieldProtector::unprotectBookHighlight) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeBookBookmarks(): Flow<List<BookBookmarkEntity>> =
+        libraryDao.observeAllBookmarks()
+            .map { list -> list.map(fieldProtector::unprotectBookBookmark) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeBookReadingSessions(): Flow<List<BookReadingSessionEntity>> =
+        libraryDao.observeAllReadingSessions()
+
+    fun observeBookAppliedActions(): Flow<List<BookAppliedActionEntity>> =
+        libraryDao.observeAllAppliedActions()
+
+    suspend fun toggleBookFavourite(bookId: String) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                isFavourite = !(existing?.isFavourite ?: false),
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun markBookOpened(bookId: String, contentVersion: Int, defaultDepth: String) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId, readingDepth = defaultDepth)).copy(
+                lastOpenedAtMillis = now,
+                lastContentVersion = contentVersion,
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun setBookReadingDepth(bookId: String, depthName: String) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                readingDepth = depthName,
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun saveBookAnchor(
+        bookId: String,
+        sectionId: String,
+        paragraphIndex: Int,
+        charOffset: Int,
+        progressPercent: Float,
+        contentVersion: Int,
+        readingDepth: String
+    ) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                lastOpenedAtMillis = now,
+                readingDepth = readingDepth,
+                anchorSectionId = sectionId,
+                anchorParagraphIndex = paragraphIndex.coerceAtLeast(0),
+                anchorCharOffset = charOffset.coerceAtLeast(0),
+                progressPercent = progressPercent.coerceIn(0f, 100f),
+                lastContentVersion = contentVersion,
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun setBookCompletedExplicit(bookId: String, completed: Boolean) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                isCompleted = completed,
+                completedAtMillis = if (completed) now else null,
+                progressPercent = if (completed) 100f else (existing?.progressPercent ?: 0f),
+                updatedAtMillis = now
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun markBookUnread(bookId: String) = libraryDao.markUnread(bookId)
+
+    suspend fun clearReadingHistory() = libraryDao.clearReadingHistory()
+
+    suspend fun saveBookHighlight(highlight: BookHighlightEntity): Long {
+        return if (highlight.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                libraryDao.upsertHighlight(highlight)
+            } else {
+                db.withTransaction {
+                    val newId = libraryDao.upsertHighlight(highlight.copy(selectedText = "", note = ""))
+                    libraryDao.updateHighlight(fieldProtector.protectBookHighlight(highlight.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = libraryDao.getHighlight(highlight.id)
+            libraryDao.updateHighlight(fieldProtector.protectBookHighlight(highlight, existingRaw = existingRaw))
+            highlight.id
+        }
+    }
+
+    suspend fun deleteBookHighlight(id: Long) = libraryDao.deleteHighlight(id)
+
+    suspend fun saveBookBookmark(bookmark: BookBookmarkEntity): Long {
+        return if (bookmark.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                libraryDao.upsertBookmark(bookmark)
+            } else {
+                db.withTransaction {
+                    val newId = libraryDao.upsertBookmark(bookmark.copy(title = "", previewSnippet = ""))
+                    libraryDao.updateBookmark(fieldProtector.protectBookBookmark(bookmark.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = libraryDao.getBookmark(bookmark.id)
+            libraryDao.updateBookmark(fieldProtector.protectBookBookmark(bookmark, existingRaw = existingRaw))
+            bookmark.id
+        }
+    }
+
+    suspend fun deleteBookBookmark(id: Long) = libraryDao.deleteBookmark(id)
+
+    suspend fun recordReadingSession(
+        bookId: String,
+        dateIso: String,
+        durationSeconds: Long,
+        startedAtMillis: Long,
+        endedAtMillis: Long
+    ) {
+        if (durationSeconds <= 0L) return
+        db.withTransaction {
+            libraryDao.insertReadingSession(
+                BookReadingSessionEntity(
+                    bookId = bookId,
+                    dateIso = dateIso,
+                    durationSeconds = durationSeconds,
+                    startedAtMillis = startedAtMillis,
+                    endedAtMillis = endedAtMillis
+                )
+            )
+            val existing = libraryDao.getReadingState(bookId)
+            val next = (existing ?: BookReadingStateEntity(bookId = bookId)).copy(
+                totalReadingSeconds = (existing?.totalReadingSeconds ?: 0L) + durationSeconds,
+                updatedAtMillis = endedAtMillis
+            )
+            libraryDao.upsertReadingState(next)
+        }
+    }
+
+    suspend fun findAppliedLesson(bookId: String, lessonKey: String): BookAppliedActionEntity? =
+        libraryDao.findAppliedAction(bookId, lessonKey)
+
+    suspend fun recordAppliedLesson(action: BookAppliedActionEntity): Long =
+        libraryDao.insertAppliedActionIgnore(action)
+
+    // --- P1-B10.2A Digital Diary & Stationery ---
+
+    fun observeAllDiaryNotebooks(): Flow<List<DiaryNotebookEntity>> =
+        diaryDao.observeAllNotebooks()
+            .map { list -> list.map(fieldProtector::unprotectDiaryNotebook) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryEntryMeta(): Flow<List<DiaryEntryMetaEntity>> =
+        diaryDao.observeAllEntryMeta()
+            .map { list -> list.map(fieldProtector::unprotectDiaryEntryMeta) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryAttachments(): Flow<List<DiaryAttachmentEntity>> =
+        diaryDao.observeAllAttachments()
+            .map { list -> list.map(fieldProtector::unprotectDiaryAttachment) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryDecorations(): Flow<List<DiaryDecorationEntity>> =
+        diaryDao.observeAllDecorations()
+            .map { list -> list.map(fieldProtector::unprotectDiaryDecoration) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiarySketches(): Flow<List<DiarySketchEntity>> =
+        diaryDao.observeAllSketches()
+            .map { list -> list.map(fieldProtector::unprotectDiarySketch) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryBookmarks(): Flow<List<DiaryBookmarkEntity>> =
+        diaryDao.observeAllBookmarks()
+            .map { list -> list.map(fieldProtector::unprotectDiaryBookmark) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryTemplates(): Flow<List<DiaryTemplateEntity>> =
+        diaryDao.observeAllTemplates()
+            .map { list -> list.map(fieldProtector::unprotectDiaryTemplate) }
+            .flowOn(Dispatchers.Default)
+
+    fun observeAllDiaryDrafts(): Flow<List<DiaryDraftEntity>> =
+        diaryDao.observeAllDrafts()
+            .map { list -> list.map(fieldProtector::unprotectDiaryDraft) }
+            .flowOn(Dispatchers.Default)
+
+    suspend fun ensureDefaultDiaryNotebook(): DiaryNotebookEntity = diaryDefaultNotebookMutex.withLock {
+        db.withTransaction {
+            val existing = diaryDao.getAllNotebooks()
+            val bySlug = existing.firstOrNull { it.slug == `in`.evorez.executing.domain.model.DiaryDefaultNotebookPreset.MY_DIARY.slug }
+            val chosen = bySlug ?: existing.firstOrNull()
+            if (chosen != null) {
+                return@withTransaction fieldProtector.unprotectDiaryNotebook(chosen)
+            }
+            val now = clock.nowMillis()
+            val preset = `in`.evorez.executing.domain.model.DiaryDefaultNotebookPreset.MY_DIARY
+            val entity = DiaryNotebookEntity(
+                slug = preset.slug,
+                title = preset.title,
+                subtitle = preset.subtitle,
+                coverId = preset.coverId,
+                ribbonColorHex = `in`.evorez.executing.domain.model.DiaryCoverCatalog.findById(preset.coverId).defaultRibbonHex,
+                lastActivityAtMillis = now,
+                createdAtMillis = now,
+                updatedAtMillis = now
+            )
+            val id = saveDiaryNotebook(entity)
+            entity.copy(id = id)
+        }
+    }
+
+    suspend fun saveDiaryNotebook(notebook: DiaryNotebookEntity): Long {
+        val now = clock.nowMillis()
+        val updated = notebook.copy(updatedAtMillis = now)
+        return if (updated.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertNotebook(updated)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertNotebook(updated.copy(title = "", subtitle = ""))
+                    diaryDao.updateNotebook(fieldProtector.protectDiaryNotebook(updated.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getNotebook(updated.id)
+            diaryDao.upsertNotebook(fieldProtector.protectDiaryNotebook(updated, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiaryNotebook(
+        notebookId: Long,
+        moveEntriesToNotebookId: Long? = null
+    ) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val metas = diaryDao.getAllEntryMeta().filter { it.notebookId == notebookId }
+            if (moveEntriesToNotebookId != null && moveEntriesToNotebookId != notebookId) {
+                diaryDao.reassignEntriesNotebook(notebookId, moveEntriesToNotebookId, now)
+            } else {
+                metas.forEach { m ->
+                    journalDao.delete(m.journalEntryId)
+                }
+            }
+            diaryDao.deleteNotebook(notebookId)
+        }
+    }
+
+    suspend fun saveDiaryEntryWithMeta(
+        entry: JournalEntryEntity,
+        meta: DiaryEntryMetaEntity
+    ): Long {
+        val now = clock.nowMillis()
+        return db.withTransaction {
+            val savedId = saveJournalEntry(entry)
+            val resolvedMeta = meta.copy(
+                journalEntryId = savedId,
+                updatedAtMillis = now
+            )
+            val existingMetaRaw = diaryDao.getEntryMeta(savedId)
+            diaryDao.upsertEntryMeta(fieldProtector.protectDiaryEntryMeta(resolvedMeta, existingRaw = existingMetaRaw))
+            val notebook = diaryDao.getNotebook(resolvedMeta.notebookId)
+            if (notebook != null) {
+                diaryDao.updateNotebook(
+                    notebook.copy(
+                        lastOpenedEntryId = savedId,
+                        lastActivityAtMillis = now,
+                        updatedAtMillis = now
+                    )
+                )
+            }
+            savedId
+        }
+    }
+
+    suspend fun saveDiaryEntryMeta(meta: DiaryEntryMetaEntity) {
+        val updated = meta.copy(updatedAtMillis = clock.nowMillis())
+        val existingRaw = diaryDao.getEntryMeta(updated.journalEntryId)
+        diaryDao.upsertEntryMeta(fieldProtector.protectDiaryEntryMeta(updated, existingRaw = existingRaw))
+    }
+
+    suspend fun moveDiaryEntryToNotebook(entryId: Long, targetNotebookId: Long) {
+        val now = clock.nowMillis()
+        db.withTransaction {
+            val existing = diaryDao.getEntryMeta(entryId)?.let(fieldProtector::unprotectDiaryEntryMeta)
+                ?: DiaryEntryMetaEntity(journalEntryId = entryId, notebookId = targetNotebookId)
+            saveDiaryEntryMeta(existing.copy(notebookId = targetNotebookId, updatedAtMillis = now))
+            val targetNb = diaryDao.getNotebook(targetNotebookId)
+            if (targetNb != null) {
+                diaryDao.updateNotebook(targetNb.copy(lastActivityAtMillis = now, updatedAtMillis = now))
+            }
+        }
+    }
+
+    suspend fun saveDiaryAttachment(attachment: DiaryAttachmentEntity): Long {
+        val now = clock.nowMillis()
+        val updated = attachment.copy(updatedAtMillis = now)
+        return if (updated.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertAttachment(updated)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertAttachment(updated.copy(caption = ""))
+                    diaryDao.updateAttachment(fieldProtector.protectDiaryAttachment(updated.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getAttachment(updated.id)
+            diaryDao.upsertAttachment(fieldProtector.protectDiaryAttachment(updated, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiaryAttachment(id: Long) = diaryDao.deleteAttachment(id)
+
+    suspend fun saveDiaryDecoration(decoration: DiaryDecorationEntity): Long {
+        val now = clock.nowMillis()
+        val updated = decoration.copy(updatedAtMillis = now)
+        return if (updated.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertDecoration(updated)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertDecoration(updated.copy(textContent = ""))
+                    diaryDao.updateDecoration(fieldProtector.protectDiaryDecoration(updated.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getDecoration(updated.id)
+            diaryDao.upsertDecoration(fieldProtector.protectDiaryDecoration(updated, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiaryDecoration(id: Long) = diaryDao.deleteDecoration(id)
+
+    suspend fun saveDiarySketch(sketch: DiarySketchEntity): Long {
+        val now = clock.nowMillis()
+        val updated = sketch.copy(updatedAtMillis = now)
+        return if (updated.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertSketch(updated)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertSketch(updated.copy(title = "", strokesJson = "[]"))
+                    diaryDao.updateSketch(fieldProtector.protectDiarySketch(updated.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getSketch(updated.id)
+            diaryDao.upsertSketch(fieldProtector.protectDiarySketch(updated, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiarySketch(id: Long) = diaryDao.deleteSketch(id)
+
+    suspend fun saveDiaryBookmark(bookmark: DiaryBookmarkEntity): Long {
+        return if (bookmark.id == 0L) {
+            if (!fieldProtector.isEncryptionEnabled) {
+                diaryDao.upsertBookmark(bookmark)
+            } else {
+                db.withTransaction {
+                    val newId = diaryDao.upsertBookmark(bookmark.copy(label = ""))
+                    diaryDao.updateBookmark(fieldProtector.protectDiaryBookmark(bookmark.copy(id = newId)))
+                    newId
+                }
+            }
+        } else {
+            val existingRaw = diaryDao.getBookmark(bookmark.id)
+            diaryDao.upsertBookmark(fieldProtector.protectDiaryBookmark(bookmark, existingRaw = existingRaw))
+        }
+    }
+
+    suspend fun deleteDiaryBookmark(id: Long) = diaryDao.deleteBookmark(id)
+
+    suspend fun saveDiaryTemplate(template: DiaryTemplateEntity) {
+        val updated = template.copy(updatedAtMillis = clock.nowMillis())
+        diaryDao.upsertTemplate(fieldProtector.protectDiaryTemplate(updated))
+    }
+
+    suspend fun deleteDiaryTemplate(id: String) = diaryDao.deleteTemplate(id)
+
+    suspend fun saveDiaryDraft(draft: DiaryDraftEntity) {
+        val updated = draft.copy(updatedAtMillis = clock.nowMillis())
+        diaryDao.upsertDraft(fieldProtector.protectDiaryDraft(updated))
+    }
+
+    suspend fun deleteDiaryDraft(draftKey: String) = diaryDao.deleteDraft(draftKey)
 }

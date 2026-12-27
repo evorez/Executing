@@ -118,11 +118,15 @@ enum class BaseAppearance(val label: String, val subtitle: String) {
     SYSTEM("System", "Automatically follow Android light or dark mode")
 }
 
+/**
+ * P3: a fresh install (no stored value), a signed-out device and an unknown legacy value all
+ * resolve to the new Light default. Dark stays available, it is simply no longer the default.
+ */
 fun migrateBaseAppearance(raw: String?): BaseAppearance = when (raw?.uppercase()) {
     "AMOLED", "OBSIDIAN_AMOLED", "EVOREZ_DARK", "PURPLE_TWILIGHT" -> BaseAppearance.AMOLED
     "WHITE", "PORCELAIN_WHITE", "PAPER_LEDGER" -> BaseAppearance.WHITE
     "SYSTEM" -> BaseAppearance.SYSTEM
-    else -> BaseAppearance.AMOLED
+    else -> BaseAppearance.WHITE
 }
 
 object BaseAppearanceSerializer : KSerializer<BaseAppearance> {
@@ -140,7 +144,7 @@ object BaseAppearanceSerializer : KSerializer<BaseAppearance> {
 
 @Serializable
 enum class AccentPalette(val label: String, val hexPreview: String) {
-    SAPPHIRE("Blue", "#2E7BFF"),
+    SAPPHIRE("Sapphire Blue", "#007AFF"),
     OCEAN_BLUE("Ocean Blue", "#0EA5E9"),
     AMETHYST("Purple", "#9456FF"),
     ROSE_PINK("Pink", "#EC4899"),
@@ -186,7 +190,21 @@ enum class NavStyle(val label: String, val description: String) {
 @Serializable
 enum class CardDensity(val label: String) {
     COMPACT("Compact"),
-    COMFORTABLE("Comfortable")
+    COMFORTABLE("Comfortable"),
+    SPACIOUS("Spacious")
+}
+
+@Serializable
+enum class MarkdownExportScope(val label: String) {
+    SINGLE_ENTRY("Current Journal Entry"),
+    DAILY_JOURNAL("Daily Journal"),
+    DAILY_EXECUTION("Daily Execution Summary"),
+    WEEKLY_REVIEW("Weekly Review"),
+    MONTHLY_REVIEW("Monthly Review"),
+    CUSTOM_RANGE("Custom Date Range"),
+    ALL_JOURNALS("All Journal Entries"),
+    HABIT_HISTORY("Habit History"),
+    FOCUS_SUMMARY("Focus Summaries")
 }
 
 @Serializable
@@ -280,7 +298,17 @@ fun todayIso(): String = LocalDate.now().toString()
 enum class RewardType {
     BADGE,
     TEMPORARY_PREMIUM,
-    PERMANENT_COSMETIC
+    PERMANENT_COSMETIC,
+    TEMPORARY_EDITION,
+    TEMPORARY_COSMETIC
+}
+
+@Serializable
+enum class CosmeticCategory(val label: String) {
+    PROFILE_FRAME("Profile Frame"),
+    COMPLETION_EFFECT("Completion Effect"),
+    ACCENT_PALETTE("Accent Palette"),
+    AURA("Signature Aura")
 }
 
 @Serializable
@@ -328,22 +356,81 @@ enum class RewardVerificationStatus {
     REJECTED
 }
 
+@Serializable
+enum class LuminaGlowStyle(val label: String) {
+    WHITE("White"),
+    ACCENT("Accent"),
+    OFF("Off")
+}
+
 object MoodEmojis {
     val entries: List<Pair<Int, String>> = listOf(
         1 to "😞",
         2 to "🙁",
         3 to "😐",
         4 to "🙂",
-        5 to "😄"
+        5 to "😁"
     )
 
     val descendingEntries: List<Pair<Int, String>> = entries.reversed()
 
     fun emojiFor(level: Int): String = when (level.coerceIn(1, 5)) {
-        5 -> "😄"
+        5 -> "😁"
         4 -> "🙂"
         3 -> "😐"
         2 -> "🙁"
         else -> "😞"
     }
+
+    fun labelFor(level: Int): String = when (level.coerceIn(1, 5)) {
+        5 -> "Great"
+        4 -> "Good"
+        3 -> "Neutral"
+        2 -> "Low"
+        else -> "Very low"
+    }
 }
+
+@Serializable
+enum class InboxSourceType(val label: String) {
+    MANUAL("Typed"),
+    SHARE("Shared"),
+    QUICK_TILE("Quick Tile"),
+    WIDGET("Widget"),
+    SMART_PASTE("Smart Paste"),
+    SHORTCUT("Shortcut")
+}
+
+@Serializable
+enum class InboxItemKind(val label: String) {
+    THOUGHT("Thought"),
+    TASK_DRAFT("Task Draft"),
+    READ_LATER("Read Later"),
+    LINK("Link")
+}
+
+@Serializable
+enum class QuickCaptureDestination(val label: String) {
+    INBOX("Inbox"),
+    TASK("Task"),
+    JOURNAL("Journal"),
+    READ_LATER("Read Later")
+}
+
+@Serializable
+enum class ShareDefaultDestination(val label: String) {
+    ASK("Always Ask"),
+    INBOX("Save to Inbox"),
+    TASK("Create Task"),
+    JOURNAL("Save to Journal"),
+    READ_LATER("Read Later")
+}
+
+@Serializable
+enum class TimetableInputSource(val label: String) {
+    IMAGE_GALLERY("Photo / Screenshot"),
+    IMAGE_CAMERA("Camera"),
+    TEXT_PASTE("Pasted Schedule"),
+    MANUAL("Manual Grid")
+}
+

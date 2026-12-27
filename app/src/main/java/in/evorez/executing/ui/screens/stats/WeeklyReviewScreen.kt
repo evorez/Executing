@@ -1,5 +1,8 @@
 package `in`.evorez.executing.ui.screens.stats
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
+import `in`.evorez.executing.domain.time.DateLabels
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
@@ -86,7 +89,7 @@ fun WeeklyReviewScreen(
 
     var isMonthlyMode by remember { mutableStateOf(false) }
     val startDate = if (isMonthlyMode) today.withDayOfMonth(1) else today.minusDays(6)
-    val periodLabel = if (isMonthlyMode) "${today.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${today.year}" else "Last 7 Days ($startDate – $today)"
+    val periodLabel = if (isMonthlyMode) DateLabels.monthYear(today) else "Last 7 Days ($startDate – $today)"
 
     val logsByHabit = remember(logs) { logs.groupBy { it.habitId } }
 
@@ -188,7 +191,7 @@ fun WeeklyReviewScreen(
 
             item {
                 ExecutingCard(elevated = true) {
-                    Text("EXECUTION SUMMARY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_execution_summary), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -231,12 +234,12 @@ fun WeeklyReviewScreen(
 
             item {
                 ExecutingCard {
-                    Text("REFLECTION & NEXT PRIORITIES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_reflection_next_priorities), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedTextField(
                         value = reflectionText,
                         onValueChange = { reflectionText = it },
-                        label = { Text("Period Reflection") },
+                        label = { Text(stringResource(R.string.ui_period_reflection)) },
                         minLines = 3,
                         shape = RoundedCornerShape(ExecutingRadii.sm),
                         colors = executingTextFieldColors(),
@@ -246,7 +249,7 @@ fun WeeklyReviewScreen(
                     OutlinedTextField(
                         value = nextPrioritiesText,
                         onValueChange = { nextPrioritiesText = it },
-                        label = { Text("Next Period Priorities") },
+                        label = { Text(stringResource(R.string.ui_next_period_priorities)) },
                         minLines = 2,
                         shape = RoundedCornerShape(ExecutingRadii.sm),
                         colors = executingTextFieldColors(),
@@ -271,17 +274,16 @@ fun WeeklyReviewScreen(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                     ) {
-                        Text("Save Review")
+                        Text(stringResource(R.string.ui_save_review))
                     }
                 }
             }
 
             item {
                 ExecutingCard {
-                    Text("EXPORT & SHARE REPORT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_export_share_report), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "Generated locally. Private reflection notes stay excluded unless toggled on.",
+                    Text(stringResource(R.string.ui_generated_locally_private_reflection_notes_stay_excluded),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -365,7 +367,7 @@ fun WeeklyReviewScreen(
                             modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
-                            Text("Share PNG", color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_share_png), color = colors.textPrimary)
                         }
                         Button(
                             onClick = {
@@ -410,7 +412,7 @@ fun WeeklyReviewScreen(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                         ) {
-                            Text("Share PDF")
+                            Text(stringResource(R.string.ui_share_pdf))
                         }
                     }
                 }

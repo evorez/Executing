@@ -35,7 +35,10 @@ data class OnboardingStarterDraft(
     val iconKey: String = "bolt",
     val colorKey: String = "ACCENT",
     val priorityId: String = "",
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val scheduleType: `in`.evorez.executing.domain.model.ScheduleType = `in`.evorez.executing.domain.model.ScheduleType.DAILY,
+    val scheduleDaysMask: Int = 0b1111111,
+    val frequencyTarget: Int = 1
 )
 
 data class OnboardingEditionSpec(
@@ -93,15 +96,7 @@ object OnboardingEngine {
     }
 
     fun isEditionUnlocked(edition: AppEdition, entitlementState: EntitlementState): Boolean {
-        if (!entitlementState.enforceThemeLocks || edition == AppEdition.CLASSIC) return true
-        val specialIndex = listOf(
-            AppEdition.VERTEX,
-            AppEdition.NEON,
-            AppEdition.LUMINA,
-            AppEdition.MOCHI,
-            AppEdition.AURA
-        ).indexOf(edition)
-        return specialIndex >= 0 && specialIndex < entitlementState.unlockedSpecialEditionsLimit
+        return entitlementState.isEditionAccessible(edition)
     }
 
     fun editionCatalog(entitlementState: EntitlementState = EntitlementState()): List<OnboardingEditionSpec> {
@@ -378,13 +373,20 @@ object OnboardingEngine {
 
         val chosen = selectedPriorityIds.distinct().take(MAX_PRIORITY_SELECTIONS)
         if (chosen.isEmpty()) {
-            return listOf(
-                poolByPriority[OnboardingPriorityArea.FOCUS_PRODUCTIVITY.id]!!.first(),
-                poolByPriority[OnboardingPriorityArea.HEALTH_FITNESS.id]!![1],
-                poolByPriority[OnboardingPriorityArea.STUDY_LEARNING.id]!!.first(),
-                poolByPriority[OnboardingPriorityArea.DISCIPLINE.id]!!.first(),
-                poolByPriority[OnboardingPriorityArea.SLEEP_RECOVERY.id]!!.first()
+            // No priority picked yet: one starter per core area, second entry for health when present.
+            // Missing pools are skipped instead of crashing the first onboarding render.
+            val fallbackOrder = listOf(
+                OnboardingPriorityArea.FOCUS_PRODUCTIVITY.id,
+                OnboardingPriorityArea.HEALTH_FITNESS.id,
+                OnboardingPriorityArea.STUDY_LEARNING.id,
+                OnboardingPriorityArea.DISCIPLINE.id,
+                OnboardingPriorityArea.SLEEP_RECOVERY.id
             )
+            val fallback = fallbackOrder.mapIndexedNotNull { index, id ->
+                val pool = poolByPriority[id] ?: return@mapIndexedNotNull null
+                if (index == 1) pool.getOrNull(1) ?: pool.firstOrNull() else pool.firstOrNull()
+            }.distinctBy { it.id }
+            if (fallback.isNotEmpty()) return fallback
         }
 
         // Round-robin across selected priorities so recommendations represent every selected area up front
@@ -462,8 +464,34 @@ object OnboardingEngine {
                 d.iconKey,
                 d.colorKey,
                 d.priorityId,
-                d.isCustom.toString()
+                d.isCustom.toString(),
+                d.scheduleType.name,
+                d.scheduleDaysMask.toString(),
+                d.frequencyTarget.toString()
             ).joinToString("|")
+        }
+    }
+
+    fun starterDraftsForPersonaPack(packId: String): List<OnboardingStarterDraft> {
+        if (packId == "custom") return emptyList()
+        val pack = `in`.evorez.executing.data.templates.BuiltInTemplates.PERSONA_PACKS
+            .firstOrNull { it.id == packId } ?: return emptyList()
+        return pack.habits.mapIndexed { idx, item ->
+            OnboardingStarterDraft(
+                id = "pack_${pack.id}_$idx",
+                name = item.name,
+                category = item.category,
+                type = item.type,
+                targetValue = item.targetValue,
+                unit = item.unit,
+                durationMinutes = item.durationMinutes,
+                iconKey = item.iconKey,
+                colorKey = item.colorKey,
+                priorityId = pack.id,
+                scheduleType = item.scheduleType,
+                scheduleDaysMask = item.scheduleDaysMask,
+                frequencyTarget = item.frequencyTarget
+            )
         }
     }
 
@@ -473,6 +501,9 @@ object OnboardingEngine {
             val parts = line.split("|")
             if (parts.size < 11) return@mapNotNull null
             val type = runCatching { HabitType.valueOf(parts[3]) }.getOrDefault(HabitType.BOOLEAN)
+            val schedType = parts.getOrNull(11)?.let {
+                runCatching { `in`.evorez.executing.domain.model.ScheduleType.valueOf(it) }.getOrNull()
+            } ?: `in`.evorez.executing.domain.model.ScheduleType.DAILY
             OnboardingStarterDraft(
                 id = parts[0],
                 name = parts[1],
@@ -484,7 +515,10 @@ object OnboardingEngine {
                 iconKey = parts[7],
                 colorKey = parts[8],
                 priorityId = parts[9],
-                isCustom = parts[10].toBooleanStrictOrNull() ?: false
+                isCustom = parts[10].toBooleanStrictOrNull() ?: false,
+                scheduleType = schedType,
+                scheduleDaysMask = parts.getOrNull(12)?.toIntOrNull() ?: 0b1111111,
+                frequencyTarget = parts.getOrNull(13)?.toIntOrNull() ?: 1
             )
         }.toList()
     }

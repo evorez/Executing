@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.vertex
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,6 +25,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
@@ -51,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -61,10 +65,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -137,7 +144,7 @@ private val VertexSwatches = listOf(
 fun VertexTaskCreatorSheet(
     initial: HabitEntity? = null,
     defaultDateIso: String = LocalDate.now().toString(),
-    defaultScheduleType: ScheduleType = ScheduleType.DAILY,
+    defaultScheduleType: ScheduleType = ScheduleType.ONCE,
     trackers: List<PersonalTrackerEntity> = emptyList(),
     habitLogs: List<HabitLogEntity> = emptyList(),
     trackerLogs: List<TrackerLogEntity> = emptyList(),
@@ -164,6 +171,12 @@ fun VertexTaskCreatorSheet(
     var saveErrorMessage by remember { mutableStateOf<String?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
     var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
+    val titleFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(initial == null) {
+        if (initial == null) {
+            runCatching { titleFocusRequester.requestFocus() }
+        }
+    }
     val initialCategoryMatch = remember(initial) {
         VertexCategories.firstOrNull { it.name.equals(initial?.category, ignoreCase = true) }
     }
@@ -174,6 +187,11 @@ fun VertexTaskCreatorSheet(
     var selectedColorKey by remember(initial) {
         mutableStateOf(initial?.colorKey ?: VertexSwatches.first().key)
     }
+    var customIconKey by remember(initial) { mutableStateOf(initial?.iconKey.orEmpty()) }
+    var emoji by remember(initial) { mutableStateOf(initial?.emoji.orEmpty()) }
+    var customColorHex by remember(initial) { mutableStateOf(initial?.customColorHex) }
+    var reminderSoundUri by remember(initial) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
+    var reminderVibrationEnabled by remember(initial) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
     var linkedTrackerId by remember(initial) { mutableStateOf(initial?.linkedTrackerId) }
     var pendingLinkConflict by remember { mutableStateOf<Triple<HabitEntity, PersonalTrackerEntity, LinkConflictSummary>?>(null) }
     val phase4Actions = LocalPhase4Actions.current
@@ -292,33 +310,23 @@ fun VertexTaskCreatorSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (initial == null && phase4Actions != null) {
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = palette.cardSoft,
-                            border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.5f)),
-                            modifier = Modifier.clickable {
+                        IconButton(
+                            onClick = {
                                 haptics.buttonPress()
                                 onDismiss()
                                 phase4Actions.openSmartPaste(selectedDateIso)
-                            }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.cardSoft)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ContentPaste,
-                                    contentDescription = "Paste Multiple",
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Paste Multiple",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = palette.accent
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.ContentPaste,
+                                contentDescription = stringResource(R.string.a11y_paste_multiple),
+                                tint = palette.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                     IconButton(
@@ -330,7 +338,7 @@ fun VertexTaskCreatorSheet(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.a11y_close),
                             tint = palette.inkSecondary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -340,8 +348,7 @@ fun VertexTaskCreatorSheet(
 
             // Live PREVIEW
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "PREVIEW",
+                Text(stringResource(R.string.ui_preview_2),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp
@@ -362,10 +369,13 @@ fun VertexTaskCreatorSheet(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         VertexCategoryTile(
-                            iconKey = selectedCategory.iconKey,
+                            iconKey = customIconKey.ifBlank { selectedCategory.iconKey },
                             category = selectedCategory.name,
                             size = 42.dp,
-                            habitName = title
+                            habitName = title,
+                            emoji = emoji,
+                            colorKey = selectedColorKey,
+                            customColorHex = customColorHex
                         )
                         Column(
                             modifier = Modifier.weight(1f),
@@ -411,9 +421,26 @@ fun VertexTaskCreatorSheet(
             }
 
             // Habit / Task Name
+            val appSettings = `in`.evorez.executing.ui.theme.LocalAppSettings.current
+            `in`.evorez.executing.ui.components.HabitAppearanceRow(
+                habitName = title.ifBlank { "Habit" },
+                category = selectedCategory.name,
+                iconKey = customIconKey.ifBlank { selectedCategory.iconKey },
+                emoji = emoji,
+                colorKey = selectedColorKey,
+                customColorHex = customColorHex,
+                recentEmojis = appSettings.recentHabitEmojis,
+                recentColorHexes = appSettings.recentHabitColorHexes,
+                onApply = { newIcon, newEmoji, newColorKey, newCustomHex ->
+                    customIconKey = newIcon
+                    emoji = newEmoji
+                    selectedColorKey = newColorKey
+                    customColorHex = newCustomHex
+                }
+            )
+
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Habit or Task Name",
+                Text(stringResource(R.string.ui_habit_or_task_name),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
@@ -427,15 +454,16 @@ fun VertexTaskCreatorSheet(
                         value = title,
                         onValueChange = { title = it },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         textStyle = MaterialTheme.typography.bodyLarge.copy(color = palette.inkPrimary),
                         cursorBrush = SolidColor(palette.accent),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .focusRequester(titleFocusRequester)
                             .padding(horizontal = 14.dp, vertical = 14.dp),
                         decorationBox = { inner ->
                             if (title.isEmpty()) {
-                                Text(
-                                    text = "e.g., Deep work sprint, Drink water...",
+                                Text(stringResource(R.string.ui_what_needs_to_get_done),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = palette.inkMuted
                                 )
@@ -448,8 +476,7 @@ fun VertexTaskCreatorSheet(
 
             // Schedule (Hourly, Today, Daily, Weekly, Monthly, Yearly)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Schedule",
+                Text(stringResource(R.string.ui_schedule_2),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
@@ -607,8 +634,7 @@ fun VertexTaskCreatorSheet(
                             )
                         }
                         Column {
-                            Text(
-                                text = "Time & Reminder",
+                            Text(stringResource(R.string.ui_time_reminder_2),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.inkPrimary
                             )
@@ -632,7 +658,7 @@ fun VertexTaskCreatorSheet(
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Clear", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
+                            Text(stringResource(R.string.a11y_clear), style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
                         }
                     }
                     Switch(
@@ -651,11 +677,19 @@ fun VertexTaskCreatorSheet(
                     )
                 }
             }
+            if (reminderEnabled) {
+                `in`.evorez.executing.ui.components.HabitSoundPickerRow(
+                    soundUriToken = reminderSoundUri,
+                    vibrationEnabled = reminderVibrationEnabled,
+                    isAlarmMode = reminderMode == ReminderMode.ALARM,
+                    onSoundChanged = { reminderSoundUri = it },
+                    onVibrationChanged = { reminderVibrationEnabled = it }
+                )
+            }
 
             // Goal Target
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Goal Target",
+                Text(stringResource(R.string.ui_goal_target),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
@@ -743,7 +777,7 @@ fun VertexTaskCreatorSheet(
                                         .background(palette.cardBg)
                                         .border(1.dp, palette.cardBorder, CircleShape)
                                 ) {
-                                    Icon(Icons.Outlined.Remove, contentDescription = "Decrease", tint = palette.inkPrimary, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.a11y_decrease), tint = palette.inkPrimary, modifier = Modifier.size(16.dp))
                                 }
                                 IconButton(
                                     onClick = {
@@ -755,7 +789,7 @@ fun VertexTaskCreatorSheet(
                                         .clip(CircleShape)
                                         .background(palette.accent)
                                 ) {
-                                    Icon(Icons.Outlined.Add, contentDescription = "Increase", tint = palette.onAccent, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_increase), tint = palette.onAccent, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
@@ -765,8 +799,7 @@ fun VertexTaskCreatorSheet(
 
             // Category grid
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Category",
+                Text(stringResource(R.string.ui_category_2),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
@@ -865,13 +898,11 @@ fun VertexTaskCreatorSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Pin to Top 3 Priorities",
+                            Text(stringResource(R.string.ui_pin_to_top_3_priorities),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.inkPrimary
                             )
-                            Text(
-                                text = "Feature this item in your daily Top 3.",
+                            Text(stringResource(R.string.ui_feature_this_item_in_your_daily_top_3),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
@@ -891,8 +922,7 @@ fun VertexTaskCreatorSheet(
 
                     // Color swatches
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Color",
+                        Text(stringResource(R.string.ui_color),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
@@ -935,8 +965,7 @@ fun VertexTaskCreatorSheet(
                         val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
                         if (compatible.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = "Link to Personal Tracker (Optional)",
+                                Text(stringResource(R.string.ui_link_to_personal_tracker_optional),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.inkPrimary
                                 )
@@ -1000,10 +1029,10 @@ fun VertexTaskCreatorSheet(
                             HabitType.NUMERICAL -> initial?.unit.orEmpty()
                             HabitType.BOOLEAN, HabitType.AVOIDANCE -> ""
                         }
-                        val resolvedIconKey = if (initial != null && !categoryModified && initial.iconKey.isNotBlank()) {
-                            initial.iconKey
-                        } else {
-                            `in`.evorez.executing.ui.components.inferHabitIconKey(
+                        val resolvedIconKey = when {
+                            customIconKey.isNotBlank() -> customIconKey
+                            initial != null && !categoryModified && initial.iconKey.isNotBlank() -> initial.iconKey
+                            else -> `in`.evorez.executing.ui.components.inferHabitIconKey(
                                 name = trimmed,
                                 category = resolvedCategory,
                                 currentKey = selectedCategory.iconKey
@@ -1051,7 +1080,9 @@ fun VertexTaskCreatorSheet(
                             name = trimmed,
                             category = resolvedCategory,
                             iconKey = resolvedIconKey,
+                            emoji = emoji.trim(),
                             colorKey = selectedColorKey,
+                            customColorHex = customColorHex,
                             type = mappedType,
                             targetValue = if (goalKind == VertexGoalKind.NONE) 1.0 else targetValue.toDouble(),
                             unit = finalUnit,
@@ -1064,6 +1095,8 @@ fun VertexTaskCreatorSheet(
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            reminderSoundUri = reminderSoundUri,
+                            reminderVibrationEnabled = reminderVibrationEnabled,
                             isTopThree = isTopThree,
                             linkedTrackerId = resolvedTrackerId
                         )
@@ -1221,12 +1254,12 @@ fun VertexTaskCreatorSheet(
                         showDatePicker = false
                     }
                 ) {
-                    Text("Select", color = palette.accent, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_select), color = palette.accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         ) {
@@ -1238,8 +1271,8 @@ fun VertexTaskCreatorSheet(
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
-            text = { Text("Your current draft will be lost if you close now.", color = palette.inkSecondary) },
+            title = { Text(stringResource(R.string.ui_discard_unsaved_changes), color = palette.inkPrimary) },
+            text = { Text(stringResource(R.string.ui_your_current_draft_will_be_lost_if_you_close_now), color = palette.inkSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1247,12 +1280,12 @@ fun VertexTaskCreatorSheet(
                         onDismiss()
                     }
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_discard), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep Editing", color = palette.accent)
+                    Text(stringResource(R.string.ui_keep_editing), color = palette.accent)
                 }
             }
         )

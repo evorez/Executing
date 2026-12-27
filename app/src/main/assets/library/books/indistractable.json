@@ -1,0 +1,391 @@
+{
+  "id": "indistractable",
+  "contentVersion": 2,
+  "title": "Indistractable",
+  "subtitle": "Internal Triggers, Timeboxing & Pacts",
+  "author": "Nir Eyal with Julie Li",
+  "category": "PRODUCTIVITY_AND_FOCUS",
+  "publicationYear": "2019",
+  "overview": "Behavioral designer Nir Eyal's four-part framework showing why distraction stems chiefly from escaping uncomfortable internal triggers rather than phones alone—and how timeboxing, pruning alerts, and precommitment pacts restore intentional living.",
+  "learningOutcomes": [
+    "Distinguish 'traction' (intentional actions moving toward values) from 'distraction' (unplanned pulls away from them).",
+    "Recognize that time management is fundamentally emotional pain management triggered by boredom, uncertainty, or stress.",
+    "Replace unstructured to-do lists with realistic weekly timeboxes covering Personal Care, Relationships, and Work.",
+    "Systematically hack back external triggers across notifications, feeds, email rhythms, and workplace interruptions.",
+    "Seal stubborn leaks using Effort Pacts, Price Pacts, and Identity Pacts without relying on brittle willpower."
+  ],
+  "coverSpec": {
+    "motifKey": "TRACTION_COMPASS_NEEDLE",
+    "primaryHex": 4279968827,
+    "secondaryHex": 4281023070,
+    "accentHex": 4294929239,
+    "inkHex": 4294507260,
+    "titleStyleKey": "SANS"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational synthesis on Nir Eyal & Julie Li's Indistractable (BenBella Books, 2019); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in September 2019 by BenBella Books and co-authored with Julie Li, Indistractable flips conventional digital-detox advice on its head: banning gadgets alone fails whenever the deeper emotional discomfort driving escape goes unexamined.",
+        "Structured around a clear four-pillar model—Master Internal Triggers, Make Time for Traction, Hack Back External Triggers, and Prevent Distraction with Pacts—the book applies behavioral design to individuals, workplaces, and families."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Nir Eyal is a behavioral designer, writer, and former Stanford lecturer who previously authored Hooked on habit-forming product design before turning his research toward helping people avoid unwanted distraction.",
+        "Julie Li collaborated closely as co-author on research synthesis and practical behavioral framing across Indistractable."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why distraction cannot be spotted unless you first planned what you intended to do with that hour.",
+        "How internal triggers—boredom, anxiety, loneliness, fatigue—drive far more interruptions than external pings.",
+        "How the Ten-Minute Rule and urge surfing weaken impulse loops without rigid suppression.",
+        "Why calendar timeboxing aligns daily hours with personal values across You, Relationships, and Work.",
+        "How Effort, Price, and Identity Pacts make distraction inconvenient before temptation strikes."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Eyal opens with an essential vocabulary shift: the opposite of distraction is not focus—it is traction. Traction encompasses every deliberate action pulling you toward your values and planned commitments, whether deep analytical work, unhurried dinner with family, or even sixty minutes of guilt-free streaming you explicitly chose in advance. Distraction, conversely, is any unplanned pull away from what you decided mattered. You cannot genuinely call an interruption a distraction unless you first defined what traction looked like for that slot.",
+        "From there, Pillar 1—Master Internal Triggers—delivers the book's central psychological thesis: all motivation seeks escape from discomfort, making time management fundamentally pain management. External pings receive the blame, yet studies of office workers reveal we interrupt ourselves nearly as often as alerts do—opening news tabs or messaging threads the instant a problem feels boring, confusing, lonely, or anxiety-provoking. Simply blaming smartphones misses the internal urge whispering for quick relief.",
+        "Rather than fighting urges with harsh self-criticism, Eyal offers four calm cognitive shifts. First, notice the uncomfortable sensation curiously and record it instead of obeying immediately. Second, practice 'surfing the urge' with the Ten-Minute Rule: tell yourself you are free to indulge that distracting check in ten minutes, then observe the wave crest and recede while returning briefly to your task. Third, reimagine the internal trigger, the task itself (treating tedious chores like playful puzzle rounds), and your own temperament—rejecting the fatalistic label of having 'no willpower' when cognitive stamina works differently from a fragile battery.",
+        "Pillar 2, Make Time for Traction, argues that endless unscheduled to-do lists secretly breed distraction because an unanchored list ignores time constraints and fuels guilt. Eyal advocates values-first weekly timeboxing across three concentric domains: You (sleep, health, reflection—placed at the core), Relationships (protected family and friendship time), and Work (both focused creative blocks and reactive logistics). Crucially, measure success by controlling *inputs* (did I stay present during my planned 45-minute writing block?) rather than uncontrollable *outputs*."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Weekly schedule-syncing keeps that calendar realistic: taking fifteen minutes alongside a manager or partner to align shared expectations turns vague availability into respected focus windows. When both parties know which hours belong to uninterrupted craft and when replies arrive, guilt over stepping away from chat vanishes.",
+        "Pillar 3, Hack Back External Triggers, audits every ping competing for attention. Eyal urges asking one ruthless question of every alert: Is this trigger serving me, or am I serving it? Turning off non-human notifications, sweeping distracting icons off phone home screens, batching email instead of keeping an inbox pinned open, using simple visual cues like a desk screen-blocker or focus card when deep work runs, and pruning passive group feeds remove countless unnecessary switches.",
+        "Even well-tuned calendars face acute moments of evening fatigue or deadline stress, which Pillar 4—Prevent Distraction with Pacts—addresses through precommitment. An Effort Pact adds slight deliberate friction between impulse and distraction, such as timed blockers, logging out of entertainment apps, or focusing beside an accountability partner. A Price Pact puts modest real stakes on keeping a promise (used carefully only after the first three pillars are solid, never as self-punishment). Most enduringly, an Identity Pact shifts self-concept: calling yourself 'indistractable'—someone who keeps promises made to yourself—turns daily alignment into pride.",
+        "In hacking back external triggers across modern screens, Eyal examines four hidden time sinks often overlooked: group chat channels, open-plan colleague tap-ins, endless email threads, and cluttered desktop tabs. Rather than blaming software outright, he recommends practical environmental boundaries—sending fewer unnecessary replies yourself (since every email sent breeds two back), putting visual focus cards or headphones on at open desks, scheduling fixed office hours for quick questions, and rearranging phone home screens so only deliberate tools appear without pull-to-refresh feeds.",
+        "Eyal also highlights practical digital hygiene inside household and workplace environments: charging phones outside the bedroom overnight, pruning red notification badges to human-to-human contacts only, and treating calendar reviews like financial budgets. When attention has clear boundaries, both deep projects and unhurried presence with loved ones stop competing in silent resentment."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Equally illuminating is Eyal's analysis of the workplace and family dimensions of distraction. In organizations, employees stay constantly glued to chat tools not out of weak character, but because managers reward instant replies over thoughtful craft; cultivating psychological safety allows teams to discuss burnout and schedule clear quiet hours openly. At home, parents model attention far louder than lectures—making screen-free dinners and collaborative autonomy agreements with children far more effective than unilateral bans.",
+        "In examining social contagion around distraction, Eyal also addresses how friendships and peer norms reinforce either fragmented presence or genuine focus: choosing friends who honor phone-free meals and shared activities lowers social pressure to glance constantly at notifications, turning traction into an effortless group norm.",
+        "Together, the four pillars turn daily attention from a fragile defensive battle into an intentional architecture built on self-awareness, honest calendars, and calm environmental defaults.",
+        "Closing sections extend these four pillars cleanly into workplace culture (creating psychological safety so staff can silence non-urgent pings without fear) and family life (empowering children with autonomous time agreements rather than endless battles). Taken as a complete operating system, Indistractable replaces phone-shaming with calm self-understanding, intentional calendar design, and gentle friction.",
+        "Eyal sharpens this insight by separating traction—intentional actions moving you toward chosen values—from distraction, any movement pulling you away from what you planned to do. Reading an inspiring essay or organizing files still counts as distraction if you had scheduled focused work or family presence during that exact block.",
+        "Eyal deepens his model of internal triggers by unpacking how boredom, loneliness, and uncertainty drive reflexive phone checking far more than notification bells do. By pausing to label the passing urge—observing discomfort without acting on it for ten calm minutes—the compulsion crest fades naturally while long-term values stay intact.",
+        "On the calendar side, Eyal highlights regular weekly syncs between partners, managers, and teammates around shared timeboxes. When everyone can see when deep craft blocks, household logistics, and rest windows occur, invisible expectations cease sparking friction."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Once internal emotional triggers are named and reimagined with curiosity rather than shame, Eyal presents the remaining three pillars of becoming indistractable: making time for traction, hacking back external triggers, and preventing distraction with pacts. Timeboxing—converting vague daily to-do lists into an explicit schedule spanning work, rest, and relationships—provides the essential baseline needed to tell traction apart from drift.",
+        "In hacking back external triggers, Eyal urges ruthless pruning across phones, open offices, Slack channels, and endless tabs. Disabling non-human push notifications, scheduling dedicated office hours, using visual desk cues to signal uninterrupted focus, and turning group chat from a constant firehose into asynchronous summaries dramatically cuts reactive context-switching.",
+        "Finally, Eyal outlines three types of precommitment pacts—effort pacts, price pacts, and identity pacts—to fortify resolve before temptation arrives. Adding small friction like site blockers, staking modest monetary accountability on deep blocks, and framing oneself publicly as an indistractable person reinforce intention once fatigue sets in."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In the final chapters, Eyal extends his framework to workplaces and families—arguing that distracted teams often suffer from psychological unsafety rather than bad apps. When leaders punish slow replies or fail to clarify priorities, employees remain glued to chat feeds out of anxiety. Fixing team communication norms restores collective focus far faster than banning phones alone.",
+        "A balanced appraisal notes that even strong personal pacts confront an attention economy engineered by thousands of behavioral researchers to capture eyeballs. Recognizing that struggle without falling into helplessness empowers readers to treat digital environments like kitchens full of junk food: redesign the default shelf before relying on willpower.",
+        "Ultimately, Indistractable places agency back in your hands by shifting the focus from device shaming to emotional awareness and calendar integrity. Decide deliberately how your hours belong, surf uncomfortable internal urges for ten patient minutes, silence needless chimes, and honor the promises you make to yourself."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Traction vs. Distraction: Any activity—even leisure—is traction if intentionally scheduled; anything unplanned pulling you off commitment is distraction.",
+        "Time Management Is Pain Management: Most self-interruptions escape boredom, uncertainty, or anxiety rather than stemming solely from phone bells.",
+        "The Ten-Minute Rule & Urge Surfing: Delay impulsive switching for ten calm minutes while observing the discomfort pass rather than obeying immediately.",
+        "Values-First Timeboxing: Schedule You, Relationships, and Work onto a realistic weekly calendar and judge success by honest time-input follow-through.",
+        "Audit External Triggers Ruthlessly: Disable non-human alerts, hide addictive icons, batch email replies, and establish shared focus-signal cues at desks.",
+        "Three Precommitment Pacts: Layer Effort Pacts (friction), selective Price Pacts (stakes), and Identity Pacts (self-trust) only after addressing internal triggers.",
+        "Schedule Syncing With Stakeholders: Proactively share your weekly timebox blocks with managers or family so boundaries create alignment rather than conflict."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Unplanned Days Invite Endless Drift: Without an explicit timebox naming what you choose to do now, every open tab feels equally justified.",
+        "Self-Blame Feeds the Escape Loop: Feeling ashamed over 'weak willpower' generates fresh discomfort that immediately drives people back toward comforting distractions.",
+        "Intentional Leisure Prevents Guilt: Putting rest, games, or shows deliberately on the calendar eliminates sneaking entertainment awkwardly during work blocks.",
+        "Controllable Inputs Outlast Outcome Anxiety: Measuring whether you showed up earnestly for a scheduled 45-minute block builds steady self-trust far faster than obsessing over unpredictable final metrics.",
+        "Culture Enables Focus: Individual hacks struggle inside chaotic teams unless leaders clarify response expectations and protect quiet blocks."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Student Exam Prep: Before checking feeds during a tough textbook chapter, set a ten-minute timer, write down the exact point of confusion, and re-engage for ten calm minutes.",
+        "Weekly Three-Domain Timebox: Block sleep, exercise, family dinner, and deep study on Sunday evening before filling leftover slots with routine admin.",
+        "Notification Purge: Disable badges and lock-screen banners on every app except direct human calls/messages and calendar reminders.",
+        "Workplace Office Hours: Agree with teammates on two daily check-in windows for ad-hoc questions while marking morning calendar blocks as deep focus.",
+        "Effort Pact Focus Sprint: Close all extra browser profiles, place the phone across the room, and work alongside a peer on video or in a quiet library."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Jumping Straight to Price Pacts & App Blockers: Installing strict blockers without understanding boredom or anxiety triggers simply shifts distraction from feeds to snacking or busywork.",
+        "Packing Timeboxes With Zero Buffer: Leaving zero transition slack causes one overrun meeting to wreck the entire afternoon calendar.",
+        "Treating Leisure as Evil: Refusing to schedule genuine downtime forces your brain to steal restless breaks via mid-task scrolling.",
+        "Measuring Output Instead of Input During Timeboxes: Judging a focus block as failed if a bug or essay took longer than hoped rather than honoring uninterrupted presence.",
+        "Skipping Schedule Syncs: Silently muting team messages without agreeing on reply windows frustrates collaborators."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Indistractable offers an empowering, compassionate reframing of distraction around internal emotional triggers and values-led timeboxing. Critics note, however, that emphasizing individual responsibility can understate real power asymmetries: addictive variable-reward algorithms engineered by large platforms and always-on employer norms exert heavy pressure that solo effort pacts only partially offset.",
+        "Additionally, strict calendar timeboxing or monetary Price Pacts can induce shame or rigidity for people managing ADHD, sensory overload, unpredictable caregiving crises, or burnout unless kept flexible and forgiving."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Internal Trigger Tracker: Keep a small notepad beside your keyboard for two days and jot the exact emotion felt right before every unplanned tab switch.",
+        "Exercise 2 — Three-Domain Weekly Timebox: Draft next week's calendar starting with sleep/health, key relationships, and top two work blocks.",
+        "Exercise 3 — Ten-Minute Urge Surf: Practice delaying your next boredom scroll by ten calm minutes three times today."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Track Triggers: Note the uncomfortable feeling preceding three distractions today.",
+        "Day 2 — Practice 10-Min Rule: Surf one boredom urge for ten minutes without fighting angrily.",
+        "Day 3 — Purge Alerts: Silence non-human badges and banners across phone and desktop.",
+        "Day 4 — Build Timebox: Block sleep, rest, relationships, and two priority work blocks for tomorrow.",
+        "Day 5 — Schedule Sync: Share focus hours and reply windows with a teammate or family member.",
+        "Day 6 — Install Effort Pact: Add physical or login friction to your top distraction leak.",
+        "Day 7 — Identity Review: Revise your calendar honestly and affirm keeping promises to yourself."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Build a 10-Minute Urge Surf habit, schedule a Weekly Timebox & Sync task, and launch a distraction-shielded Traction Focus sprint."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "What uncomfortable emotion—boredom, uncertainty, or fear of inadequacy—most often precedes your impulse to check feeds?",
+        "If your weekly calendar genuinely reflected your stated values across health, loved ones, and craft, what would move?",
+        "Which external notifications pretend to be urgent while quietly eroding your calm?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Distraction is rarely caused solely by technology—it usually begins as an attempt to escape uncomfortable internal triggers.",
+        "Define traction first through realistic values-based timeboxing across health, relationships, and work.",
+        "Pair the Ten-Minute Rule and pruned notifications with Effort and Identity Pacts."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Indistractable — Nir Eyal with Julie Li (BenBella Books, 2019)",
+        "Deep Work — Cal Newport (Grand Central Publishing, 2016)",
+        "Stolen Focus — Johann Hari (Crown, 2022)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "ind_ex1",
+      "title": "Internal Trigger Log",
+      "instructions": "Record the exact feeling (boredom, overwhelm, loneliness) right before three unplanned distraction switches.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "ind_ex2",
+      "title": "Three-Domain Timebox Draft",
+      "instructions": "Block You, Relationships, and Work priorities onto next week's schedule before adding errands.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "ind_ex3",
+      "title": "Notification Audit",
+      "instructions": "Disable banners and badges on every non-human app for seven days.",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Trigger",
+      "title": "Log Internal Urges",
+      "action": "Write down the feeling preceding three unplanned tab switches.",
+      "suggestedHabitTitle": "Internal Trigger Tracker",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Surf",
+      "title": "Use 10-Minute Rule",
+      "action": "Delay one boredom urge by ten calm minutes.",
+      "suggestedHabitTitle": "10-Min Urge Surf",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Quiet",
+      "title": "Hack Back Alerts",
+      "action": "Disable non-human phone badges and desktop popups.",
+      "suggestedHabitTitle": "Notification Cleanup",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Timebox",
+      "title": "Schedule Values First",
+      "action": "Block sleep, exercise, loved ones, and core craft.",
+      "suggestedHabitTitle": "Values Timebox Draft",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Sync",
+      "title": "Align Expectations",
+      "action": "Tell a teammate or partner when you are deep vs available.",
+      "suggestedHabitTitle": "Focus Window Sync",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Pact",
+      "title": "Add Effort Friction",
+      "action": "Log out of distracting feeds or move phone out of reach.",
+      "suggestedHabitTitle": "Effort Pact Setup",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Review",
+      "title": "Calibrate Input Follow-Through",
+      "action": "Review timebox realism and adjust slack buffers.",
+      "suggestedHabitTitle": "Weekly Traction Review",
+      "suggestedMinutes": 15
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "ind_urge_surf",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Delay distraction urges for 10 calm minutes while noticing the underlying discomfort.",
+      "actionType": "HABIT",
+      "suggestedName": "10-Minute Urge Surf Pause",
+      "category": "Focus",
+      "emoji": "🌊",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Daily"
+    },
+    {
+      "lessonKey": "ind_timebox_task",
+      "sectionId": "s07_application",
+      "lessonSummary": "Replace open-ended lists with a realistic values-first weekly timebox.",
+      "actionType": "TASK",
+      "suggestedName": "Draft 3-domain weekly timebox & sync",
+      "category": "Planning",
+      "emoji": "🗓️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 15,
+      "scheduleHint": "Sunday"
+    },
+    {
+      "lessonKey": "ind_traction_focus",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Judge success by staying present on a scheduled 35-minute traction input.",
+      "actionType": "FOCUS",
+      "suggestedName": "Scheduled Traction Block",
+      "category": "Focus",
+      "emoji": "🧭",
+      "targetValue": 35.0,
+      "unit": "min",
+      "suggestedMinutes": 35,
+      "scheduleHint": "Work session"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which subtle discomfort most reliably triggers your urge to switch tasks or check a feed?",
+    "What non-negotiable personal or family block deserves explicit space on your calendar this week?",
+    "Which external notifications could you silence permanently without harming real relationships?"
+  ],
+  "takeaways": [
+    "Distraction is usually an attempt to escape uncomfortable internal triggers like boredom or anxiety.",
+    "Schedule values-aligned traction via realistic timeboxing across You, Relationships, and Work.",
+    "Prune noisy alerts and seal habits with Effort and Identity Pacts."
+  ],
+  "furtherReading": [
+    "Indistractable — Nir Eyal with Julie Li (2019)",
+    "Deep Work — Cal Newport (2016)",
+    "Atomic Habits — James Clear (2018)"
+  ]
+}

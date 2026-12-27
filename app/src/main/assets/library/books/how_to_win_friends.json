@@ -1,0 +1,392 @@
+{
+  "id": "how_to_win_friends",
+  "contentVersion": 2,
+  "title": "How to Win Friends and Influence People",
+  "subtitle": "Empathy, Genuine Interest & Respectful Persuasion",
+  "author": "Dale Carnegie",
+  "category": "PHILOSOPHY_AND_RELATIONSHIPS",
+  "publicationYear": "1936",
+  "overview": "Dale Carnegie's 1936 interpersonal classic—still remarkably practical today—teaching how dropping needless criticism, listening attentively, understanding others' viewpoints, and saving face transform cooperation at work and home.",
+  "learningOutcomes": [
+    "Replace futile criticism and shaming with curiosity and constructive feedback that preserves dignity.",
+    "Build instant warmth by practicing sincere interest in others, remembering names, and listening attentively.",
+    "Earn voluntary alignment by framing proposals around the other person's real needs rather than ego-clashes.",
+    "De-escalate disagreements cleanly by avoiding pointless win-lose arguments and admitting your own errors quickly.",
+    "Practice sincere appreciation over hollow flattery so relationships feel trustworthy rather than transactional."
+  ],
+  "coverSpec": {
+    "motifKey": "WARM_BRIDGE_ARCHES",
+    "primaryHex": 4284100116,
+    "secondaryHex": 4286858782,
+    "accentHex": 4294688548,
+    "inkHex": 4294966260,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational synthesis on Dale Carnegie's How to Win Friends and Influence People (Simon & Schuster, 1936); distinguishes sincere care from fake flattery.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "First published in October 1936 by Simon & Schuster after fourteen years of evening adult-education workshops at the New York YMCA, Dale Carnegie's How to Win Friends and Influence People distilled thirty practical principles across four sections: Handling People, Making People Like You, Winning People to Your Way of Thinking, and Leading Without Resentment.",
+        "Despite a famously dated 1930s title, its enduring core rests on everyday empathy: people rarely change behavior under public humiliation, whereas feeling genuinely heard, appreciated, and respected unlocks cooperation."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Dale Carnegie (1888–1955) was a Missouri-born teacher, public-speaking instructor, and writer who founded Dale Carnegie Training to help ordinary working adults overcome shyness and communicate clearly.",
+        "His classes emphasized practical warmth, storytelling, and respectful dialogue over slick corporate jargon."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why 'don't criticize, condemn, or complain' targets ego-defensiveness rather than banning honest accountability.",
+        "How honest appreciation differs sharply from cheap flattery.",
+        "How attentive listening, remembering names, and talking in terms of the other person's interests build rapport effortlessly.",
+        "Why admitting your own mistakes quickly and letting others save face disarm stubborn conflict.",
+        "How modern readers guard against turning Carnegie's warmth into insincere people-pleasing or manipulation."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Carnegie opens Part One with an unflinching insight into human pride: almost nobody wakes up believing they are a villain. Even hardened criminals rationalize their choices internally, so blasting someone with blunt condemnation rarely inspires reform—it merely puts their pride on trial and sparks defensive counterattacks. Principle 1 ('Don't criticize, condemn, or complain') does not prohibit setting standards or enforcing boundaries; rather, it rejects venting spiteful blame before understanding context.",
+        "Principle 2 identifies one of humanity's deepest hungers: the desire to feel genuinely important and seen. Rather than offering cheap, exaggerated flattery—which thoughtful people smell instantly and resent—Carnegie advocates *honest, specific appreciation*. Noticing an unglamorous effort a teammate, parent, or clerk made silently and thanking them specifically satisfies dignity authentically. Principle 3 ('Arouse an eager want') notes cleanly that while you naturally care about your own goals, everyone else wakes up caring about *their* needs—so frame requests clearly around mutual benefit.",
+        "Part Two focuses on simple everyday warmth—six habits that make social spaces welcoming without theatrical charm. Be genuinely interested in other people rather than desperately trying to prove how impressive you are; smile sincerely so interactions start softly rather than stiffly; remember and use a person's name attentively because it honors their distinct identity; become an uncommon listener who invites others to speak freely about what excites them; talk cleanly in terms of the listener's interests; and leave conversations making others feel honestly respected.",
+        "Part Three translates empathy into thoughtful persuasion across twelve principles. Principle 1 ('The only way to get the best of an argument is to avoid it') recognizes that winning a heated debate by cornering someone's pride leaves them secretly resentful and unconvinced. Show respect for differing opinions—never blurting 'You're wrong!' bluntly—and when *you* are mistaken, admit it swiftly and emphatically yourself, disarming critics instantly before tension escalates.",
+        "Equally practical are Carnegie's Socratic dialogue habits: begin softly in a friendly tone rather than swinging accusations; get the other person nodding 'Yes, yes' on shared common ground early before addressing thorny disagreements; let the other person do most of the talking while voicing concerns cleanly; let them feel genuine co-ownership over the solution rather than having orders shoved onto them; and try sincerely to see the puzzle from their exact shoes ('Why does this look completely reasonable from their vantage point?').",
+        "Rounding out Part Three, Carnegie encourages appealing to nobler motives (inviting people to live up to fair standards), dramatizing ideas vividly instead of droning dry spreadsheets, and throwing down constructive, spirited challenges when healthy competition inspires pride in craft."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Part Four ('Be a Leader') tackles the delicate art of correcting errors without crushing morale or sparking silent sabotage. Begin difficult coaching with sincere recognition of what already works well; call attention to mistakes indirectly when subtle guidance suffices rather than embarrassing novices publicly; mention your own similar early stumbles first so correction feels collegial rather than arrogant; ask guiding questions instead of barking blunt orders ('What do you think if we tried X?') to invite ownership; and above all, *let the other person save face*.",
+        "Because people protect dignity fiercely, trampling someone's pride in front of peers buys lasting resentment over small procedural fixes. Conversely, praising every slight genuine improvement warmly, giving teammates a fine reputation to live up to, and making faults seem fixable with encouragement turns hesitant learners into steady contributors.",
+        "Carnegie devotes memorable stories across Parts One and Two to ordinary people transforming tense everyday encounters—a bank clerk warming up cold clients, an engineer disarming hostile city inspectors, or a parent praising small quiet improvements rather than nagging endlessly. In each vignette, empathy works not as soft weakness, but as intelligent removal of unnecessary friction so people want to cooperate.",
+        "Equally illuminating is Carnegie's attention to storytelling and tangible visualization in Part Three. Dry abstractions rarely stir action, whereas painting a concrete human picture—showing clearly *how* a change relieves someone's daily frustration—makes alignment effortless. Throwing down constructive challenges similarly appeals to healthy pride in mastery rather than fear.",
+        "In Part Four's leadership stories, Carnegie highlights Abraham Lincoln's famous unsent letters: writing blunt frustration out on paper to clear your chest, then locking the drawer calmly rather than mailing poison into a relationship. Pausing before permanent words lets calmer wisdom guide repair."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Finally, Carnegie reminds readers that sincere warmth begins with simple daily self-discipline: greeting service workers kindly, keeping promises in minor matters, and cultivating genuine curiosity about people from completely different backgrounds than your own.",
+        "Across every chapter, Carnegie insists that durable persuasion never relies on clever tricks—it springs from remembering that every human being across the table carries private worries, hopes for respect, and an unspoken wish to feel genuinely understood.",
+        "When sincere attentiveness becomes a quiet daily reflex rather than a performance, trust grows naturally across family tables, classrooms, and engineering teams alike.",
+        "Above all, Carnegie invites readers to inspect their own tone before judging anyone else's resistance—recognizing that calm respect and patient listening soften almost every guarded door faster than cleverness or sharp debate alone.",
+        "Read thoughtfully nearly ninety years after 1936, Carnegie's principles endure wherever humans work together—reminding busy technical and ambitious readers alike that listening generously, admitting errors cleanly, and respecting others' dignity move groups vastly farther than sharp cleverness alone.",
+        "Carnegie reinforces this through a simple psychological observation: people rarely persuade others by winning technical debates at the expense of their pride. Backing an opponent into a corner hardens defensiveness; acknowledging shared intentions and offering an honorable off-ramp keeps cooperation intact while still addressing facts cleanly.",
+        "Carnegie underscores that sincere appreciation differs radically from transactional flattery. Flattery offers cheap, self-serving praise tailored to extract favors and quickly rings hollow; appreciation pauses to notice genuine effort, competence, or kindness in another human being and names it specifically without ulterior manipulation.",
+        "Equally memorable is his counsel on handling personal mistakes promptly: admitting your own error quickly, plainly, and emphatically disarms opponents before they launch a lengthy indictment, preserving credibility far better than defensive excuses."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Moving from basic warmth into persuasive leadership, Carnegie details how to win people to your way of thinking without triggering stubborn resistance. Beginning conversations with genuine points of agreement establishes a cooperative rhythm—getting the other person saying 'yes, yes' early—whereas opening with blunt contradiction locks ego into defensive combat before evidence is even heard.",
+        "Equally transformative is letting the other person feel that a constructive solution grew partly from their own insight. People support what they help create; asking thoughtful open-ended questions rather than issuing unilateral directives invites authentic ownership across teams and families. Similarly, dramatizing ideas concretely and appealing to nobler motives—honesty, craftsmanship, fairness—elevates everyday collaboration.",
+        "In the final section on leadership, Carnegie balances encouragement with honest feedback. Calling attention to mistakes indirectly, acknowledging your own imperfections before critiquing someone else, praising specific incremental progress rather than hollow superlatives, and giving a teammate a fine reputation to live up to preserve dignity while steadily raising standards."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Read critically nearly a century after its 1936 debut, Carnegie's core insight stands up remarkably well when separated from superficial sales clichés. Warm curiosity, remembering people's names, listening without interrupting, and avoiding petty scorekeeping reflect timeless emotional intelligence—provided they stem from authentic respect rather than calculated flattery.",
+        "Where modern readers rightly add nuance is in setting firm boundaries: unconditional agreeableness cannot replace clear accountability in abusive dynamics or high-stakes negotiations where tough truths must be spoken directly. Pairing Carnegie's disarming courtesy with transparent standards yields leadership that is both respectful and unmistakably clear.",
+        "In sum, How to Win Friends and Influence People endures because human beings still crave being genuinely heard and appreciated before being directed. Entering rooms curious about others' perspectives rather than desperate to look clever turns friction into lasting goodwill."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Swap Condemnation for Curious Understanding: Harsh public shaming triggers stubborn defense; seek context before correcting.",
+        "Honest Specific Appreciation Over Cheap Flattery: Sincerely notice real effort others put in rather than manufacturing empty compliments.",
+        "Frame Through the Other Person's Perspective: Connect requests cleanly to what genuinely matters to the listener, not merely your own convenience.",
+        "Avoid Win-Lose Arguments & Admit Errors Fast: Never humiliate someone just to prove a point; owning your mistakes quickly melts hostility.",
+        "Listen Generously & Invite Ownership: Let others voice concerns fully and help shape the solution.",
+        "Let People Save Face During Correction: Deliver tough feedback privately, respectfully, and paired with clear belief in their growth."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Listening Is the Rarest Social Superpower: Most people wait impatiently to speak; uncluttered listening builds instant rare trust.",
+        "Dignity Protects Cooperation: Even completely accurate technical feedback fails when delivered in a way that humiliates pride.",
+        "Sincerity Separates Warmth From Manipulation: Mechanical smiling without genuine care feels slimy quickly—intent must stay honest.",
+        "Admitting Fault Shows Quiet Strength: Saying 'I missed that clearly, thank you for catching it' earns more respect than defending flimsy excuses."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Tough-Feedback Sandwich Upgrade: When coaching a peer or student, state appreciation genuinely for real strengths, discuss one fix privately as a shared problem, and ask their view on next steps.",
+        "5-Minute Curious Listening Rep: In your next coffee or family chat, ask two thoughtful follow-up questions before steering conversation back to your own week.",
+        "Fast-Admission Habit: Next time you drop the ball or miss a detail, apologize concisely and propose the fix immediately without defensive spin.",
+        "Perspective-First Email Draft: Before sending a tense request, rewrite the opening two sentences explicitly around what helps the recipient's own goals.",
+        "Unsent-Letter Cooling Rule: Draft sharp frustration offline when angry, sleep overnight, and discard it before sending respectful clarity next morning.",
+        "Specific Thank-You Note: Send one brief message weekly recognizing someone's quiet behind-the-scenes competence specifically."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Performing Fake Transactional Flattery: Using names mechanically or grinning insincerely to extract favors breaks trust fast.",
+        "Avoidance of Necessary Conflict or Boundaries: Misreading 'avoid arguments' as never confronting harassment, dishonesty, or broken agreements.",
+        "Over-Using the 'Praise Then Critique' Formula Mechanically: Predictable praise-critique clichés make coworkers brace distrustfully whenever you open with a compliment.",
+        "Letting Bad Actors Abuse Patience: Gentle persuasion works with reasonable peers—not chronic manipulators exploiting endless goodwill."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "How to Win Friends and Influence People remains remarkably humane compared to cynical hustle manuals, yet modern organizational psychologists point out three clear boundaries. First, performing Carnegie's behaviors strictly as surface sales techniques without genuine respect rapidly reads as manipulative 'toxic positivity' or ingratiation.",
+        "Second, conflict-avoidance rules ('never criticize, avoid arguments') can inadvertently silence healthy candor, whistleblowing, and firm boundaries in unequal power relationships—requiring complementary direct-honesty frameworks like *Radical Candor* or *Crucial Conversations*. Third, its 1936 examples reflect an overwhelmingly male American sales-era setting; updated with inclusive listening and direct clarity, its core empathy endures."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Curious Listening Sprint: Spend one full conversation asking gentle open follow-up questions while noticing the urge to interrupt.",
+        "Exercise 2 — Perspective Translation: Take one recurring disagreement and write three fair sentences explaining why the other side's view makes sense to *them*.",
+        "Exercise 3 — Specific Appreciation Note: Thank one person directly today by naming a concrete helpful detail nobody else acknowledged."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Zero Spiteful Complaints: Catch yourself before venting needlessly and switch to calm curiosity.",
+        "Day 2 — Specific Appreciation: Give one honest, grounded thank-you noticing real effort.",
+        "Day 3 — Remember Names: Pause to encode and use two people's names warmly today.",
+        "Day 4 — Uninterrupted Listening: Listen cleanly in one chat without steering back to yourself.",
+        "Day 5 — Skip Petty Debate: Step gracefully out of one pointless ego argument.",
+        "Day 6 — Own One Slip Fast: Admit a minor mistake plainly without making defensive excuses.",
+        "Day 7 — Respectful Boundary Check: Reflect on balancing genuine warmth alongside clear honest candor."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Build a Specific Appreciation Habit, practice an Active Curious Listening reflection, and schedule one Tough-Conversation Prep Task."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Who in your daily circle quietly deserves specific, sincere appreciation you have never voiced aloud?",
+        "Where did winning a sharp verbal point recently cost you goodwill that mattered more than being technically right?",
+        "How can you pair warm Carnegie empathy with direct, honest candor when firm boundaries are needed?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Lead with genuine curiosity, attentive listening, and honest specific appreciation rather than empty flattery.",
+        "Protect people's dignity—avoid humiliating debates, own mistakes promptly, and let others save face.",
+        "Pair warm empathy with transparent boundaries and direct honesty whenever real accountability is required."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "How to Win Friends and Influence People — Dale Carnegie (1936)",
+        "Nonviolent Communication — Marshall Rosenberg (1999)",
+        "The Courage to Be Disliked — Ichiro Kishimi & Fumitake Koga (2013 / 2018)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "hwf_ex1",
+      "title": "5-Minute Deep Listening",
+      "instructions": "Ask curious follow-up questions in one conversation without jumping into your own story.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "hwf_ex2",
+      "title": "Specific Appreciation Note",
+      "instructions": "Write or voice one concrete thank-you naming exactly how someone's quiet work helped.",
+      "durationMinutes": 5
+    },
+    {
+      "id": "hwf_ex3",
+      "title": "Perspective Reframe Check",
+      "instructions": "Summarize the other person's reasonable concerns neutrally before proposing any compromise.",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Pause",
+      "title": "Drop Petty Critique",
+      "action": "Replace one reflexive complaint with calm curiosity.",
+      "suggestedHabitTitle": "Zero-Critique Check",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Notice",
+      "title": "Specific Appreciation",
+      "action": "Thank one person warmly for a specific unheralded effort.",
+      "suggestedHabitTitle": "Specific Appreciation Note",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Respect",
+      "title": "Remember & Use Names",
+      "action": "Attend carefully to names when meeting or emailing people.",
+      "suggestedHabitTitle": "Name Attention Practice",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Listen",
+      "title": "Listen Generously",
+      "action": "Let someone speak fully on their passion without interrupting.",
+      "suggestedHabitTitle": "Curious Listening Chat",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Ease",
+      "title": "Avoid Ego Argument",
+      "action": "Skip one futile debate where pride outruns shared truth.",
+      "suggestedHabitTitle": "Argument Exit Practice",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Own",
+      "title": "Admit Error Cleanly",
+      "action": "Own a minor slip immediately without defensive spin.",
+      "suggestedHabitTitle": "Swift Error Ownership",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Candor",
+      "title": "Balance Warmth & Boundaries",
+      "action": "Confirm relationships remain sincere, never manipulative.",
+      "suggestedHabitTitle": "Empathy & Candor Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "hwf_appreciate_habit",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Notice and express honest specific gratitude rather than vague generic compliments.",
+      "actionType": "HABIT",
+      "suggestedName": "Send 1 Specific Appreciation Note",
+      "category": "Relationships",
+      "emoji": "💛",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Daily"
+    },
+    {
+      "lessonKey": "hwf_tough_chat_task",
+      "sectionId": "s07_application",
+      "lessonSummary": "Prepare a respectful conversation framed clearly around shared interests and dignity.",
+      "actionType": "TASK",
+      "suggestedName": "Prep 1 empathetic conversation from their view",
+      "category": "Communication",
+      "emoji": "🤝",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 15,
+      "scheduleHint": "This week"
+    },
+    {
+      "lessonKey": "hwf_listening_journal",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Reflect on what changed when listening cleanly without rehearsing comebacks.",
+      "actionType": "JOURNAL",
+      "suggestedName": "Active Listening & Empathy Reflection",
+      "category": "Journal",
+      "emoji": "👂",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "What changes in a tense conversation when you sincerely try seeing the problem from the other person's viewpoint first?",
+    "Who around you would feel visibly lifted today by one specific, honest thank-you?",
+    "How do you keep Carnegie empathy authentic and paired with clear honest boundaries?"
+  ],
+  "takeaways": [
+    "Replace fruitless shaming with curious understanding, generous listening, and specific honest appreciation.",
+    "Avoid bruising pride in pointless arguments—admit your own mistakes swiftly and let others save face.",
+    "Ensure warmth stays sincere and paired with direct candor whenever clear boundaries matter."
+  ],
+  "furtherReading": [
+    "How to Win Friends and Influence People — Dale Carnegie (1936)",
+    "Crucial Conversations — Grenny, Patterson, McMillan, Switzler & Gregory (2002)",
+    "The Courage to Be Disliked — Ichiro Kishimi & Fumitake Koga (2013 / 2018)"
+  ]
+}

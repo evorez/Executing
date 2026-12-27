@@ -1,0 +1,390 @@
+{
+  "id": "cant_hurt_me",
+  "contentVersion": 2,
+  "title": "Can't Hurt Me",
+  "subtitle": "Callousing the Mind, Accountability Mirror & 40% Rule",
+  "author": "David Goggins",
+  "category": "DISCIPLINE_AND_HABITS",
+  "publicationYear": "2018",
+  "overview": "Retired Navy SEAL and ultra-endurance athlete David Goggins's uncompromising memoir-handbook on confronting harsh self-truths, logging Cookie Jar memories of earned grit, embracing voluntary discomfort safely, and pushing beyond premature mental quit points.",
+  "learningOutcomes": [
+    "Face self-limiting excuses honestly using the Accountability Mirror rather than hiding behind comforting rationalizations.",
+    "Recognize the brain's protective 'governor' (the 40% Rule metaphor) before mistaking early fatigue for absolute physical limits.",
+    "Build a mental 'Cookie Jar' of past hardships endured so tough days draw on lived proof rather than fragile hype.",
+    "Practice steady mind-callousing through deliberate uncomfortable reps paired responsibly with recovery and medical common sense.",
+    "Adopt an 'uncommon amongst uncommon' mindset centered on continuous calibration rather than coasting after initial success."
+  ],
+  "coverSpec": {
+    "motifKey": "IRON_MIRROR_SHARDS",
+    "primaryHex": 4279901476,
+    "secondaryHex": 4281152320,
+    "accentHex": 4293870660,
+    "inkHex": 4294507260,
+    "titleStyleKey": "CONDENSED"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on David Goggins's Can't Hurt Me (Lioncrest Publishing, 2018); includes physical safety and injury-prevention caveats.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in December 2018 by Lioncrest Publishing, Can't Hurt Me blends David Goggins's raw memoir—from childhood poverty, abuse, and learning struggles to Navy SEAL Hell Week and 100-mile ultramarathons—with ten structured end-of-chapter challenges.",
+        "Rather than offering gentle affirmation slogans, the book teaches pragmatic self-confrontation: stripping away protective excuses, taking blunt ownership of weaknesses, and building resilient grit step by deliberate step."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "David Goggins (born 1975) is a retired U.S. Navy SEAL, former USAF Tactical Air Control Party member, Army Ranger School honor graduate, and ultra-endurance athlete who set a 24-hour pull-up Guinness World Record.",
+        "He speaks widely on voluntary discomfort, accountability, and cultivating mental endurance through deliberate daily discipline."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "How the Accountability Mirror turns vague shame into concrete written daily targets.",
+        "How 'callousing the mind' through routine discomfort raises tolerance for pressure at work and study.",
+        "How the 40% Rule challenges premature mental surrender—and when real injury requires stopping immediately.",
+        "How the Cookie Jar stores earned resilience for moments when motivation vanishes completely.",
+        "How to apply Goggins's intensity sustainably without mimicking dangerous physical overtraining."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Can't Hurt Me begins in harrowing honesty rather than superhero polish. Growing up under severe domestic abuse, poverty, racism, and undiagnosed learning difficulties in Indiana, Goggins spent his late teens severely overweight—near three hundred pounds—working low-wage pest-control shifts while hiding behind fabricated stories to shield his insecurity. The turning point came not from external rescue, but from catching a Naval recruitment documentary and deciding he could no longer lie peacefully to the person staring back from his bathroom mirror.",
+        "That breakthrough forged Chapter 2's defining exercise: the Accountability Mirror. Instead of chanting vague positive affirmations while avoiding real effort, Goggins plastered blunt, honest Post-it notes directly around his mirror naming every area needing work—weight, missed study hours, timid excuses—paired with tiny immediate tasks. Looking yourself squarely in the eye without softening reality strips away blame and restores control: nobody is coming to save you, yet you hold total ownership over today's next honest rep.",
+        "Chapter 3 introduces 'callousing the mind.' Just as lifting rough iron toughens soft palms over weeks, deliberately choosing small uncomfortable routines—running in cold rain, tackling hated study topics early, cleaning up neglected errands without procrastination—gradually raises your threshold for everyday stress. Crucially, toughness is not proved during one cinematic weekend; it is forged quietly by refusing easy exits on ordinary sluggish Tuesdays.",
+        "To survive brutal SEAL training and extreme endurance races, Goggins flips adversarial pressure into fuel through 'Taking Souls' (Chapter 4). Rather than shrinking before harsh evaluators, skeptical critics, or intimidating standards, he prepared so thoroughly and refused to complain so calmly that pressure visibly lost power over him. Translated into healthy civilian life, Taking Souls means out-preparing tough situations silently—showing up organized, composed, and unshaken when challenges spike.",
+        "Mid-book chapters highlight the critical role of Visualization ('Armored Mind') and the 'Cookie Jar.' Before walking into terrifying moments—academic exams, difficult interviews, or physical trials—Goggins mentally rehearsed every painful mile and failure contingency in advance so shock never hijacked his composure. Whenever mid-trial pain tempted him to quit, he reached mentally into his Cookie Jar: recalling every difficult milestone already survived (losing over a hundred pounds, passing tough tests, finishing prior races) to prove to his panicking brain that discomfort was survivable."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Chapter 6 presents the book's most famous concept: the 40% Rule. Like an electronic speed governor limiting a truck well below engine capacity, the human mind instinctively floods us with fatigue, boredom, and panic signals roughly forty percent into true potential—urging retreat long before genuine breakdown to preserve comfort and safety. Learning to question that *first* voice of surrender—pausing to ask whether you are genuinely injured or merely deeply uncomfortable—unlocks startling hidden reserves in study, creative persistence, and steady training.",
+        "Equally practical is Chapter 8's focus on relentless scheduling and compartmentalization ('Talent Not Required'). Goggins audited every hour of his week brutally to eliminate mindless television, wandering scrolling, and sloppy transitions, blocking work, training, recovery, and family duties into intentional windows. By slicing massive intimidating challenges into tiny manageable checkpoints ('just reach the next aid station,' 'just solve the next two problem sets'), overwhelming tasks lose their paralyzing scale.",
+        "Later chapters examine 'Uncommon Amongst Uncommon' and 'The Empowerment of Failure.' Even after earning elite badges or smashing records, resting proudly on past identity breeds complacency. Real mastery stays permanently humble—seeking harder rooms where you become a beginner again rather than guarding old trophies. And when Goggins initially failed early records—collapsing mid-pull-up attempt or bombing early military hurdles—his refusal to sulk in self-pity turned failure into forensic diagnostics: study exactly what broke (grip mechanics, hydration, pacing), adjust systematically, and return stronger.",
+        "In Chapter 7, Goggins stresses removing the governor not through reckless bravado, but by incrementally raising your baseline standard—adding five percent more distance, one extra disciplined study chapter, or one calmer breath during panic until previously intimidating levels become routine territory.",
+        "Equally memorable is his advice on surrounding noise and excuses: when you stop blaming childhood disadvantages, bad bosses, or unforgiving genetics for every present choice, emotional energy snaps back into your hands. You did not author every unfair early chapter, yet you own how faithfully you build from today forward."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Across all ten chapter challenges, Goggins reminds readers that confidence never grows out of comfy pep talks—it accrues strictly from earned sweat, documented preparation, and keeping quiet promises nobody else watches.",
+        "When you normalize showing up reliably on flat, unglamorous days without applause, endurance stops feeling dramatic and becomes quiet daily character.",
+        "Finally, a sober epilogue reveals Goggins's own medical reckoning: years of ignoring tight fascia and relentless punishment eventually hospitalized him in severe distress until disciplined daily stretching saved his mobility—offering readers a priceless embedded lesson on humility toward physical recovery.",
+        "Taken constructively, Can't Hurt Me is not a mandate to wreck your knees or live without sleep; it is an invitation to stop negotiating softly with avoidable excuses, audit your daily habits ruthlessly, remember every past struggle you already survived, and meet hard meaningful work calmly.",
+        "Goggins illustrates this disciplined confrontation through his concept of armed self-talk—deliberately interrupting catastrophic mental chatter during dark miles when the brain pleads for immediate relief. Instead of denying fatigue, he shifts into interrogative self-talk, asking what small next step remains within reach over the next five minutes. Combined with meticulously logging excuses and training bottlenecks in a brutal daily audit, the method converts vague self-doubt into concrete tactical adjustments."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Moving past his initial physical transformation and Navy SEAL Hell Week, Goggins unpacks how the same mental endurance principles govern setbacks, injuries, and career stagnation. The Accountability Mirror evolves from a weight-loss tool into a lifelong standard of radical honesty: stripping away polished excuses when projects stall, relationships fray, or comfort disguises itself as prudent rest. Rather than waiting for external mentors to validate potential, Goggins models self-auditing under harsh spotlight.",
+        "Two signature practices anchor the second half of the narrative: Taking Souls and the Cookie Jar. Taking Souls reframes unfair obstacles, hostile environments, or skeptical observers as fuel rather than barriers—outworking expectations so completely that doubt collapses under undeniable output. Meanwhile, the Cookie Jar creates an emotional reserve built from past victories over adversity. When acute exhaustion hits mid-task, deliberately recalling a specific moment you previously refused to quit restores composure and perspective.",
+        "Goggins also explores extreme scheduling and the Uncommon Amongst Uncommon mindset. After earning elite credentials, many performers coast into quiet complacency; Goggins confronts that trap by setting fresh, uncomfortable goals—ultramathons, Guinness pull-up attempts, wildland firefighting—that force continuous humility. Yet his candid chapters on broken bones, rhabdomyolysis, and near-fatal heart surgery also reveal the physical price of ignoring recovery until biology forces a halt."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Interpreted thoughtfully, Can't Hurt Me is most powerful when readers distinguish between psychological callousing and reckless bodily self-harm. Goggins's extreme endurance feats grew out of deep childhood trauma and an uncompromising need to prove agency; ordinary readers do not need to run on stress fractures to benefit from his core thesis. The transferable breakthrough is recognizing how early the unconditioned mind pleads for comfort—the Forty Percent Rule—and testing that boundary safely and progressively.",
+        "Another enduring contribution is Goggins's insistence on visualizing failure points ahead of time. Before major races or daunting projects, he catalogs every probable misery—blisters, cold, self-doubt, missed splits—and rehearses exact responses beforehand. When discomfort arrives on schedule, it triggers prepared execution rather than panic, a technique echoed across elite athletics, aviation, and clinical resilience training.",
+        "In its closing perspective, the book leaves readers with a sobering challenge: comfort is seductive, and most regret stems from potential left unopened out of fear of pain or embarrassment. By pairing unvarnished self-honesty with disciplined incremental stretching—while respecting genuine medical limits and rest—you stop negotiating with every passing mood and discover a far steadier reserve of courage."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "The Accountability Mirror: Confront uncomfortable truths honestly in writing and attach immediate small corrective steps instead of protective excuses.",
+        "Callousing the Mind: Build stress tolerance gradually through small daily voluntary discomfort rather than waiting for heroic motivation.",
+        "The 40% Rule Metaphor: Recognize early fatigue and mental panic as a protective governor—distinct from acute medical injury—and test one extra composed rep.",
+        "The Cookie Jar: Catalog past obstacles you legitimately overcame so crisis moments draw upon verified personal proof.",
+        "Armored Mind Visualization: Rehearse obstacles, fatigue, and contingency steps beforehand so surprise pressure does not derail composure.",
+        "After-Action Failure Forensics: Treat every public stumble not as permanent identity shame, but as raw engineering data on what broke.",
+        "Uncommon Amongst Uncommon: Stay humble after wins by choosing fresh learning curves rather than coasting on past status."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Self-Honesty Precedes Every Real Shift: Comforting half-truths protect ego briefly while silently guaranteeing stagnation.",
+        "Small Daily Friction Trains Big Resilience: Choosing stairs, cold mornings, or tough focused hours compounds quietly into calm courage under pressure.",
+        "Past Scars Become Fuel Once Integrated: Hard chapters survived earlier in life turn into steady anchors rather than permanent victim identities.",
+        "Preparation Calms Intimidation: Doing extra quiet homework before tough evaluations strips away nervous helplessness."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Mirror Sticky-Note Focus: Write one concrete personal gap on a sticky note this week paired with one specific 15-minute daily correction.",
+        "Cookie Jar Evidence List: Keep a note on your phone listing five hard challenges you already survived—study exams, grief, tough shifts—to read before daunting days.",
+        "One Uncomfortable Morning Rep: Tackle your hardest study block, difficult phone call, or tidy routine *first* before opening comfort feeds.",
+        "Quiet-Promise Tracking: Log three uncomfortable 20-minute focus or study promises weekly and fulfill them strictly without bragging online.",
+        "Failure Post-Mortem Sheet: After any missed deadline or poor score, write three objective technical fixes before self-criticism begins.",
+        "After-Action Honesty Habit: Spend five quiet minutes every Friday writing what excuse tempted you most and what honest adjustment counters it Monday.",
+        "Scheduled Time Audit: Map one full weekday into clean focused blocks to expose hidden wasted hours between tasks."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Confusing Mental Grit With Ignoring Acute Injury: Running on stress fractures, chest pain, or severe sleep deprivation causes destructive harm—listen to sharp medical pain.",
+        "Treating Brutal Self-Talk as Essential: Goggins's blunt internal tone worked for his background, yet chronic self-hatred triggers burnout and depression in many people.",
+        "Jumping From Sedentary Directly to Extreme Volume: Skipping gradual training progression invites tendon damage and rhabdomyolysis instead of durable conditioning.",
+        "Neglecting Mobility, Sleep & Recovery: As Goggins learned nearly too late through severe tightness, relentless output without stretching and rest breaks the body."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Can't Hurt Me delivers extraordinary emotional force against victimhood and comfort-seeking, yet sports physicians, psychologists, and endurance coaches flag vital boundaries. First, the '40% Rule' is a motivational Navy SEAL rule-of-thumb—not a peer-reviewed physiological constant. Pushing blindly past sharp joint pain, heat illness, dizziness, or rhabdomyolysis risk is medically dangerous.",
+        "Second, Goggins's extreme volume (running on fractured feet, skipping recovery, harsh self-denigration) belongs to an outlier ultra-endurance memoir—not a healthy baseline template for students, parents, or working adults. Sustainable excellence pairs courage against boredom with structured sleep, progressive loading, mobility, and self-respect."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Accountability Mirror Note: Write one blunt excuse you have leaned on lately and pair it with three realistic weekly actions.",
+        "Exercise 2 — Build Your 5-Item Cookie Jar: Write five genuinely hard obstacles you overcame in the past and note what trait got you through each.",
+        "Exercise 3 — Safe Voluntary Discomfort Rep: Choose one safe, healthy challenge today (a brisk cold-weather walk, tackling an avoided email, 30-min tough study) without stalling."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Mirror Truth: Write one honest gap on paper and define the first daily corrective rep.",
+        "Day 2 — Cookie Jar: Record five hard milestones you already survived to anchor confidence.",
+        "Day 3 — Audit Hours: Track one weekday cleanly to spot two hours lost to passive scrolling.",
+        "Day 4 — First Hard Rep: Complete your hardest meaningful task before leisure or notifications.",
+        "Day 5 — Visualize Friction: Rehearse tomorrow's toughest obstacle calmly before sleep.",
+        "Day 6 — Failure Forensics: Review one recent slip clinically to extract two process fixes.",
+        "Day 7 — Recovery & Stretch: Honor intentional mobility, hydration, and full sleep so grit stays sustainable."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Create a Daily First-Hard-Rep Habit, add a Cookie Jar Evidence Log in your journal, and tackle one avoided Accountability Mirror Task."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "What comforting excuse have you been repeating kindly to yourself instead of facing an honest daily habit gap?",
+        "Which past difficult chapter in your Cookie Jar proves you can handle far more steady effort than fear claims?",
+        "How can you pair brave mental persistence with smart physical sleep, mobility, and recovery boundaries?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Replace vague excuses with honest daily accountability and small voluntary reps that callous the mind.",
+        "Use your Cookie Jar of past grit and pre-event visualization to outlast premature mental quit signals.",
+        "Apply grit intelligently—respect medical limits, gradual progression, and recovery so toughness endures."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Can't Hurt Me — David Goggins (Lioncrest Publishing, 2018)",
+        "Discipline Is Destiny — Ryan Holiday (Portfolio, 2022)",
+        "Meditations — Marcus Aurelius (trans. George Long, 1862)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "chm_ex1",
+      "title": "Accountability Mirror Note",
+      "instructions": "Write one honest personal bottleneck without excuses and attach a 15-minute daily fix.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "chm_ex2",
+      "title": "5-Item Cookie Jar Inventory",
+      "instructions": "List five difficult challenges you already overcame to recall during future resistance.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "chm_ex3",
+      "title": "Safe Discomfort Starter Rep",
+      "instructions": "Execute one healthy avoided task first thing in the morning without negotiation.",
+      "durationMinutes": 20
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Truth",
+      "title": "Accountability Mirror",
+      "action": "Name one hidden excuse honestly and pick today's concrete step.",
+      "suggestedHabitTitle": "Accountability Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Evidence",
+      "title": "Fill the Cookie Jar",
+      "action": "Write 5 past tough moments you survived to anchor steadiness.",
+      "suggestedHabitTitle": "Cookie Jar Entry",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Audit",
+      "title": "Expose Lost Hours",
+      "action": "Track your schedule tightly to reclaim 60 wasted minutes.",
+      "suggestedHabitTitle": "Time Leak Audit",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Rep",
+      "title": "Hardest Rep First",
+      "action": "Do your most avoided work block before comfort browsing.",
+      "suggestedHabitTitle": "Hardest Rep First",
+      "suggestedMinutes": 25
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Armor",
+      "title": "Rehearse Tomorrow's Friction",
+      "action": "Visualize staying calm through one stressful upcoming challenge.",
+      "suggestedHabitTitle": "Obstacle Visualization",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Study",
+      "title": "Failure Post-Mortem",
+      "action": "Turn one past slip into two calm engineering fixes.",
+      "suggestedHabitTitle": "After-Action Review",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Recover",
+      "title": "Mobility & Rest Floor",
+      "action": "Stretch, hydrate, and protect full sleep cleanly.",
+      "suggestedHabitTitle": "Recovery & Mobility",
+      "suggestedMinutes": 20
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "chm_hardest_rep",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Build daily mental callouses by completing one uncomfortable priority before comfort apps.",
+      "actionType": "HABIT",
+      "suggestedName": "First Hard Rep of the Day",
+      "category": "Discipline",
+      "emoji": "🔥",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "Morning"
+    },
+    {
+      "lessonKey": "chm_cookie_jar",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Record verified hard things you survived so tough days draw on lived evidence.",
+      "actionType": "JOURNAL",
+      "suggestedName": "Cookie Jar Resilience Entry",
+      "category": "Journal",
+      "emoji": "🏺",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Evening"
+    },
+    {
+      "lessonKey": "chm_mirror_task",
+      "sectionId": "s07_application",
+      "lessonSummary": "Address one uncomfortable avoided duty directly without procrastinating.",
+      "actionType": "TASK",
+      "suggestedName": "Resolve 1 Accountability Mirror task",
+      "category": "Execution",
+      "emoji": "🪞",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 25,
+      "scheduleHint": "Today"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which comforting excuse are you outgrowing right now when you look honestly in the mirror?",
+    "What past tough challenge in your Cookie Jar proves you rarely fold when things get awkward?",
+    "How will you keep intensity smartly bounded by sleep, stretching, and injury safety?"
+  ],
+  "takeaways": [
+    "Face weaknesses bluntly through the Accountability Mirror and replace excuses with small daily reps.",
+    "Outlast early mental fatigue safely using your Cookie Jar and calm contingency rehearsal.",
+    "Pair demanding grit with smart recovery, mobility, and medical respect so discipline endures."
+  ],
+  "furtherReading": [
+    "Can't Hurt Me — David Goggins (2018)",
+    "Discipline Is Destiny — Ryan Holiday (2022)",
+    "Make Your Bed — William H. McRaven (2017)"
+  ]
+}

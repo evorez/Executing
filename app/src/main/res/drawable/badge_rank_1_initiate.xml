@@ -1,32 +1,15 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="96dp"
-    android:height="96dp"
-    android:viewportWidth="96"
-    android:viewportHeight="96">
-    <!-- Rank I: Minimal Steel Shield -->
-    <path
-        android:fillColor="#27303A"
-        android:pathData="M48,8 L80,20 L80,48 C80,67 66,81 48,88 C30,81 16,67 16,48 L16,20 Z" />
-    <path
-        android:fillColor="#64748B"
-        android:pathData="M48,11 L77,22 L77,48 C77,65 64,78 48,84.5 C32,78 19,65 19,48 L19,22 Z" />
-    <!-- Left bevel highlight -->
-    <path
-        android:fillColor="#CBD5E1"
-        android:pathData="M48,11 L19,22 L19,48 C19,65 32,78 48,84.5 Z" />
-    <!-- Inner dark brushed steel plate -->
-    <path
-        android:fillColor="#334155"
-        android:pathData="M48,17 L71,26 L71,48 C71,62 61,72.5 48,78 C35,72.5 25,62 25,48 L25,26 Z" />
-    <!-- Inner split left facet -->
-    <path
-        android:fillColor="#475569"
-        android:pathData="M48,17 L25,26 L25,48 C25,62 35,72.5 48,78 Z" />
-    <!-- Central steel spine & chevron notch -->
-    <path
-        android:fillColor="#E2E8F0"
-        android:pathData="M48,25 L51.5,33 L51.5,64 L48,69 L44.5,64 L44.5,33 Z" />
-    <path
-        android:fillColor="#94A3B8"
-        android:pathData="M48,11 L48,84.5 L49.5,84 L49.5,11.5 Z" />
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Rank I: INITIATE — Forged Steel Shield with Riveted Tabs & Spearhead Blade -->
+    <path android:fillColor="#E2E8F0" android:pathData="M24,22 L16,25 L17,35 L23,34 Z" />
+    <path android:fillColor="#283344" android:pathData="M76,22 L84,25 L83,35 L77,34 Z" />
+    <path android:fillColor="#7B8CA3" android:strokeColor="#E2E8F0" android:strokeWidth="1.5" android:pathData="M50,10 L80,21 L77,55 L66,76 L50,90 L34,76 L23,55 L20,21 Z" />
+    <path android:fillColor="#29FFFFFF" android:pathData="M50,10 L50,90 L34,76 L23,55 L20,21 Z" />
+    <path android:fillColor="#111827" android:strokeColor="#283344" android:strokeWidth="1.4" android:pathData="M50,17 L73,26 L70,54 L61,71 L50,82 L39,71 L30,54 L27,26 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M50,24 L50,74 L44,61 L45,34 Z" />
+    <path android:fillColor="#7B8CA3" android:pathData="M50,24 L55,34 L56,61 L50,74 Z" />
+    <path android:fillColor="#E2E8F0" android:pathData="M36,42 L50,55 L64,42 L61,38 L50,49 L39,38 Z" />
 </vector>

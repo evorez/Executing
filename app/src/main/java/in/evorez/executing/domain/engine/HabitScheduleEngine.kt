@@ -91,7 +91,7 @@ object HabitScheduleEngine {
             HabitType.NUMERICAL, HabitType.DURATION -> {
                 val target = effectiveTargetValue(habit)
                 when {
-                    newValue >= target -> HabitDayState.COMPLETED
+                    newValue + 1e-9 >= target -> HabitDayState.COMPLETED
                     newValue > 0.0 -> HabitDayState.PARTIALLY_COMPLETED
                     else -> HabitDayState.PENDING
                 }
@@ -102,8 +102,10 @@ object HabitScheduleEngine {
     fun effectiveTargetValue(habit: HabitEntity): Double {
         return if (habit.type == HabitType.DURATION && habit.targetValue <= 1.0 && habit.durationMinutes > 1) {
             habit.durationMinutes.toDouble()
+        } else if (habit.targetValue > 0.0 && habit.targetValue.isFinite()) {
+            habit.targetValue
         } else {
-            habit.targetValue.coerceAtLeast(1.0)
+            1.0
         }
     }
 

@@ -3,6 +3,7 @@ package `in`.evorez.executing.domain.engine
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.ScheduleType
 import java.time.LocalDate
@@ -73,14 +74,34 @@ object StreakCalculator {
     fun calculate(
         habit: HabitEntity,
         logs: List<HabitLogEntity>,
-        today: LocalDate = SystemExecutingClock.today()
-    ): HabitStatsSummary = ExecutionStatsCalculator.computeHabitStats(habit, logs, today)
+        today: LocalDate = SystemExecutingClock.today(),
+        rescuedDateIsos: Set<String> = emptySet()
+    ): HabitStatsSummary = ExecutionStatsCalculator.computeHabitStats(habit, logs, today, rescuedDateIsos)
 
     fun calculate(
         habit: HabitEntity,
         logs: List<HabitLogEntity>,
-        clock: ExecutingClock
-    ): HabitStatsSummary = calculate(habit, logs, clock.today())
+        today: LocalDate,
+        settings: AppSettings
+    ): HabitStatsSummary {
+        val habitRescued = if (!habit.streakProtectionEnabled) {
+            emptySet()
+        } else {
+            StreakFreezeEngine.protectedDatesForHabit(
+                habitId = habit.id,
+                history = StreakFreezeEngine.decodeHistory(settings.streakProtectionHistoryJson),
+                fallbackProtectedIsos = settings.streakRescuedDateIsos
+            )
+        }
+        return ExecutionStatsCalculator.computeHabitStats(habit, logs, today, habitRescued)
+    }
+
+    fun calculate(
+        habit: HabitEntity,
+        logs: List<HabitLogEntity>,
+        clock: ExecutingClock,
+        rescuedDateIsos: Set<String> = emptySet()
+    ): HabitStatsSummary = calculate(habit, logs, clock.today(), rescuedDateIsos)
 
     /**
      * Centralized global execution streak calculation across all habits and standalone tasks.

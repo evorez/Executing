@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.vertex
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -27,7 +29,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -198,7 +199,7 @@ fun VertexBackdropCanvas(modifier: Modifier = Modifier) {
 
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.accent.copy(alpha = glowAlphaTop), Color.Transparent),
+                colors = listOf(palette.accent.copy(alpha = glowAlphaTop), palette.accent.copy(alpha = 0f)),
                 center = Offset(w * 0.5f, h * 0.06f),
                 radius = w * 0.85f
             ),
@@ -208,7 +209,7 @@ fun VertexBackdropCanvas(modifier: Modifier = Modifier) {
 
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(palette.accent.copy(alpha = glowAlphaEdge), Color.Transparent),
+                colors = listOf(palette.accent.copy(alpha = glowAlphaEdge), palette.accent.copy(alpha = 0f)),
                 center = Offset(w * 0.05f, h * 0.62f),
                 radius = w * 0.65f
             ),
@@ -242,7 +243,7 @@ fun VertexMountainHeroArt(
         // Atmospheric mist behind peaks
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(glow.copy(alpha = 0.42f), Color.Transparent),
+                colors = listOf(glow.copy(alpha = 0.42f), glow.copy(alpha = 0f)),
                 center = Offset(w * 0.65f, h * 0.30f),
                 radius = h * 0.85f
             ),
@@ -338,18 +339,16 @@ fun VertexTopBrandBar(
         modifier = Modifier.executingTopSafePadding(),
         horizontalPadding = 16.dp,
         verticalPadding = 8.dp,
-        leftContent = {
+        leftContent = { maxLeftWidth ->
             ExecutingTopLeftBrand(
-                editionSuffix = "Vertex",
+                editionSuffix = null,
                 textColor = palette.inkPrimary,
-                pillContainerColor = palette.accent.copy(alpha = if (palette.isDark) 0.18f else 0.12f),
-                pillBorderColor = palette.accent.copy(alpha = 0.42f),
-                pillTextColor = palette.accent,
-                iconSize = 44.dp,
-                fontSize = 20.sp,
-                letterSpacing = 0.5.sp,
+                iconSize = 36.dp,
+                fontSize = 17.5.sp,
+                letterSpacing = 0.75.sp,
                 fontWeight = FontWeight.ExtraBold,
-                stackEditionPillBelow = true
+                stackEditionPillBelow = false,
+                maxWidth = maxLeftWidth
             )
         },
         centerBadge = if (showRankBadge) {
@@ -412,7 +411,7 @@ fun VertexTopBrandBar(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Notifications,
-                        contentDescription = "Notifications",
+                        contentDescription = stringResource(R.string.a11y_notifications),
                         tint = palette.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
@@ -436,7 +435,7 @@ fun VertexTopBrandBar(
                     borderColor = palette.cardBorder,
                     borderWidth = 1.dp,
                     tint = palette.accent,
-                    contentDescription = "Profile & Settings",
+                    contentDescription = stringResource(R.string.a11y_profile_settings),
                     onClick = onSettingsClick
                 )
             }
@@ -530,7 +529,7 @@ fun VertexGlassCard(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.36f * sheenStrength),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.46f
@@ -564,7 +563,7 @@ fun VertexExecutionScoreCard(
                     if (!palette.isDark) {
                         Modifier.background(
                             Brush.horizontalGradient(
-                                listOf(Color.Transparent, palette.accentSoft.copy(alpha = 0.55f))
+                                listOf(palette.accentSoft.copy(alpha = 0f), palette.accentSoft.copy(alpha = 0.55f))
                             )
                         )
                     } else Modifier
@@ -574,8 +573,7 @@ fun VertexExecutionScoreCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Execution Score",
+                Text(stringResource(R.string.a11y_execution_score),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                     color = palette.inkSecondary
                 )
@@ -773,12 +771,23 @@ fun VertexCategoryTile(
     iconKey: String,
     category: String,
     size: Dp = 40.dp,
-    habitName: String = ""
+    habitName: String = "",
+    emoji: String = "",
+    colorKey: String = "",
+    customColorHex: Long? = null
 ) {
     val palette = LocalVertexColors.current
     val style = remember(iconKey, category, habitName, palette.isDark) {
         vertexCategoryStyle(iconKey, category, palette.isDark, habitName)
     }
+    val customTint = remember(colorKey, customColorHex, palette.isDark) {
+        `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+            colorKey = colorKey,
+            customColorHex = customColorHex,
+            isDark = palette.isDark
+        )
+    }
+    val tileBg = customTint?.copy(alpha = if (palette.isDark) 0.24f else 0.16f) ?: style.bgColor
     val iconRes = remember(iconKey, category, habitName) {
         fluentHabitIconRes(iconKey, category, habitName)
     }
@@ -786,15 +795,22 @@ fun VertexCategoryTile(
         modifier = Modifier
             .size(size)
             .clip(RoundedCornerShape(12.dp))
-            .background(style.bgColor),
+            .background(tileBg),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size((size.value * 0.66f).dp)
-        )
+        if (emoji.isNotBlank()) {
+            androidx.compose.material3.Text(
+                text = emoji,
+                fontSize = (size.value * 0.50f).sp
+            )
+        } else {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size((size.value * 0.66f).dp)
+            )
+        }
     }
 }
 
@@ -804,17 +820,54 @@ fun VertexBottomNavBar(
     onSelectTab: (VertexTab) -> Unit,
     modifier: Modifier = Modifier,
     hostedInExternalPill: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = false,
+    isFocusSelected: Boolean = false,
+    onSelectFocus: () -> Unit = {}
 ) {
     val palette = LocalVertexColors.current
     val tabs = VertexTab.entries
-    val items = remember(tabs) {
-        tabs.map { EditionNavItem(it.label, it.unselectedIcon, it.unselectedIcon) }
+    val items = remember(tabs, showFocusTab) {
+        if (!showFocusTab) {
+            tabs.map { EditionNavItem(it.label, it.unselectedIcon, it.unselectedIcon) }
+        } else {
+            listOf(
+                EditionNavItem(VertexTab.HOME.label, VertexTab.HOME.unselectedIcon, VertexTab.HOME.unselectedIcon),
+                EditionNavItem(VertexTab.CALENDAR.label, VertexTab.CALENDAR.unselectedIcon, VertexTab.CALENDAR.unselectedIcon),
+                EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
+                EditionNavItem(VertexTab.STATS.label, VertexTab.STATS.unselectedIcon, VertexTab.STATS.unselectedIcon),
+                EditionNavItem(VertexTab.SETTINGS.label, VertexTab.SETTINGS.unselectedIcon, VertexTab.SETTINGS.unselectedIcon)
+            )
+        }
+    }
+    val selectedIndex = if (!showFocusTab) {
+        tabs.indexOf(selectedTab).coerceAtLeast(0)
+    } else if (isFocusSelected) {
+        2
+    } else {
+        when (selectedTab) {
+            VertexTab.HOME -> 0
+            VertexTab.CALENDAR -> 1
+            VertexTab.STATS -> 3
+            VertexTab.SETTINGS -> 4
+        }
     }
     EditionSlidingNavBar(
         items = items,
-        selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0),
-        onSelectIndex = { idx -> onSelectTab(tabs[idx]) },
+        selectedIndex = selectedIndex,
+        onSelectIndex = { idx ->
+            if (!showFocusTab) {
+                onSelectTab(tabs[idx])
+            } else {
+                when (idx) {
+                    0 -> onSelectTab(VertexTab.HOME)
+                    1 -> onSelectTab(VertexTab.CALENDAR)
+                    2 -> onSelectFocus()
+                    3 -> onSelectTab(VertexTab.STATS)
+                    4 -> onSelectTab(VertexTab.SETTINGS)
+                }
+            }
+        },
         containerColor = palette.navBg,
         containerBorderColor = palette.cardBorder,
         lensFillBrush = SolidColor(palette.accent.copy(alpha = 0.16f)),

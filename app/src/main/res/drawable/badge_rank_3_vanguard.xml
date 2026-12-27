@@ -1,44 +1,17 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="96dp"
-    android:height="96dp"
-    android:viewportWidth="96"
-    android:viewportHeight="96">
-    <!-- Rank III: Silver Crossed Blades -->
-    <path
-        android:fillColor="#1E293B"
-        android:pathData="M48,10 L78,24 L78,56 L48,86 L18,56 L18,24 Z" />
-    <path
-        android:fillColor="#64748B"
-        android:pathData="M48,14 L74,26.5 L74,54.5 L48,81 L22,54.5 L22,26.5 Z" />
-    <path
-        android:fillColor="#334155"
-        android:pathData="M48,19 L69,29.5 L69,52.5 L48,74.5 L27,52.5 L27,29.5 Z" />
-    <!-- Blade 1 (bottom-left to top-right) -->
-    <path
-        android:fillColor="#E2E8F0"
-        android:pathData="M21,71 L25,75 L73,21 L76,14 L69,17 Z" />
-    <path
-        android:fillColor="#94A3B8"
-        android:pathData="M25,75 L76,14 L73,21 Z" />
-    <!-- Blade 2 (bottom-right to top-left) -->
-    <path
-        android:fillColor="#F8FAFC"
-        android:pathData="M75,71 L71,75 L23,21 L20,14 L27,17 Z" />
-    <path
-        android:fillColor="#CBD5E1"
-        android:pathData="M71,75 L20,14 L23,21 Z" />
-    <!-- Crossguards -->
-    <path
-        android:fillColor="#CBD5E1"
-        android:pathData="M20,62 L32,74 L29,77 L17,65 Z" />
-    <path
-        android:fillColor="#CBD5E1"
-        android:pathData="M76,62 L64,74 L67,77 L79,65 Z" />
-    <!-- Central sterling buckler diamond -->
-    <path
-        android:fillColor="#F1F5F9"
-        android:pathData="M48,34 L60,46 L48,58 L36,46 Z" />
-    <path
-        android:fillColor="#64748B"
-        android:pathData="M48,39 L55,46 L48,53 L41,46 Z" />
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Rank III: VANGUARD — Platinum Swept Blade-Wings & Crossed Blades -->
+    <path android:fillColor="#F8FAFC" android:pathData="M29,31 L4,17 L10,40 L26,46 Z" />
+    <path android:fillColor="#B8C4D4" android:pathData="M71,31 L96,17 L90,40 L74,46 Z" />
+    <path android:fillColor="#60A5FA" android:pathData="M27,46 L9,44 L16,59 L28,57 Z" />
+    <path android:fillColor="#2B3648" android:pathData="M73,46 L91,44 L84,59 L72,57 Z" />
+    <path android:fillColor="#B8C4D4" android:strokeColor="#F8FAFC" android:strokeWidth="1.5" android:pathData="M50,12 L76,25 L72,60 L50,89 L28,60 L24,25 Z" />
+    <path android:fillColor="#29FFFFFF" android:pathData="M50,12 L50,89 L28,60 L24,25 Z" />
+    <path android:fillColor="#0F172A" android:strokeColor="#2B3648" android:strokeWidth="1.4" android:pathData="M50,20 L68,30 L65,57 L50,80 L35,57 L32,30 Z" />
+    <path android:fillColor="#F8FAFC" android:pathData="M37,66 L60,31 L64,34 L41,69 Z" />
+    <path android:fillColor="#B8C4D4" android:pathData="M63,66 L40,31 L36,34 L59,69 Z" />
+    <path android:fillColor="#60A5FA" android:strokeColor="#F8FAFC" android:strokeWidth="0.9" android:pathData="M50,36 L58,49 L50,62 L42,49 Z" />
 </vector>

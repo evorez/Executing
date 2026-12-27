@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.mochi
 
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -268,7 +269,7 @@ fun MochiBackdrop(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             Color.White.copy(alpha = 0.28f),
-                            Color.Transparent
+                            Color.White.copy(alpha = 0f)
                         ),
                         center = Offset(size.width * 0.20f, size.height * 0.08f),
                         radius = size.width * 0.65f
@@ -380,7 +381,7 @@ fun MochiClayCard(
                                 brush = Brush.verticalGradient(
                                     colors = listOf(
                                         palette.clayHighlight.copy(alpha = 0.94f * sheenStrength),
-                                        Color.Transparent
+                                        palette.clayHighlight.copy(alpha = 0f)
                                     ),
                                     startY = 0f,
                                     endY = size.height * 0.42f
@@ -443,7 +444,7 @@ fun MochiClayWell(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     palette.clayInnerShadow.copy(alpha = if (palette.isDark) 0.35f else 0.40f),
-                                    Color.Transparent
+                                    palette.clayInnerShadow.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.42f
@@ -526,7 +527,7 @@ fun MochiClayButton(
                             brush = Brush.verticalGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.36f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = size.height * 0.48f
@@ -652,7 +653,7 @@ fun MochiClayCheckmark(
                             brush = Brush.verticalGradient(
                                 listOf(
                                     Color.White.copy(alpha = if (checked) 0.38f else 0.85f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = this.size.height * 0.52f
@@ -767,6 +768,9 @@ fun MochiClayIcon3D(
     size: Dp = 44.dp,
     selected: Boolean = false,
     habitName: String = "",
+    emoji: String = "",
+    colorKey: String = "",
+    customColorHex: Long? = null,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalMochiColors.current
@@ -789,7 +793,14 @@ fun MochiClayIcon3D(
         else -> "check"
     }
 
-    val tileTint = when (kind) {
+    val customTint = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+        colorKey = colorKey,
+        customColorHex = customColorHex,
+        isDark = palette.isDark
+    )
+    val tileTint = if (customTint != null) {
+        customTint.copy(alpha = if (palette.isDark) 0.24f else 0.16f)
+    } else when (kind) {
         "calendar" -> if (palette.isDark) Color(0xFF2E254D) else Color(0xFFEEE8FF)
         "target" -> if (palette.isDark) Color(0xFF2E254D) else Color(0xFFEEE8FF)
         "done_green" -> if (palette.isDark) Color(0xFF1F382B) else Color(0xFFE7F7ED)
@@ -837,7 +848,7 @@ fun MochiClayIcon3D(
                             brush = Brush.verticalGradient(
                                 listOf(
                                     Color.White.copy(alpha = if (palette.isDark) 0.16f else 0.72f),
-                                    Color.Transparent
+                                    Color.White.copy(alpha = 0f)
                                 ),
                                 startY = 0f,
                                 endY = this.size.height * 0.45f
@@ -863,12 +874,19 @@ fun MochiClayIcon3D(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(id = iconRes),
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(size * 0.68f)
-        )
+        if (emoji.isNotBlank()) {
+            androidx.compose.material3.Text(
+                text = emoji,
+                fontSize = (size.value * 0.50f).sp
+            )
+        } else {
+            Image(
+                painter = painterResource(id = iconRes),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(size * 0.68f)
+            )
+        }
     }
 }
 
@@ -928,7 +946,7 @@ fun MochiClayLogo3D(
         )
         // Top glossy highlight
         drawRoundRect(
-            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.Transparent)),
+            brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.42f), Color.White.copy(alpha = 0f))),
             topLeft = Offset(w * 0.20f, h * 0.20f),
             size = Size(w * 0.60f, h * 0.22f),
             cornerRadius = CornerRadius(w * 0.16f, w * 0.16f)
@@ -1488,7 +1506,7 @@ fun MochiClayAvatarFrame(
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
-                        contentDescription = "Profile avatar",
+                        contentDescription = stringResource(R.string.a11y_profile_avatar),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().clip(CircleShape)
                     )
@@ -1524,7 +1542,7 @@ fun MochiClayAvatarFrame(
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Edit profile photo",
+                    contentDescription = stringResource(R.string.a11y_edit_profile_photo),
                     tint = Color.White,
                     modifier = Modifier.size(14.dp)
                 )
@@ -1659,18 +1677,16 @@ fun MochiTopHeader(
         modifier = Modifier.executingTopSafePadding(),
         horizontalPadding = 14.dp,
         verticalPadding = 8.dp,
-        leftContent = {
+        leftContent = { maxLeftWidth ->
             ExecutingTopLeftBrand(
-                editionSuffix = "Mochi",
+                editionSuffix = null,
                 textColor = palette.inkPrimary,
-                pillContainerColor = palette.purpleSoft,
-                pillBorderColor = palette.cardBorder,
-                pillTextColor = palette.purpleBottom,
-                iconSize = 44.dp,
-                fontSize = 20.sp,
-                letterSpacing = 0.5.sp,
+                iconSize = 36.dp,
+                fontSize = 17.5.sp,
+                letterSpacing = 0.75.sp,
                 fontWeight = FontWeight.ExtraBold,
-                stackEditionPillBelow = true
+                stackEditionPillBelow = false,
+                maxWidth = maxLeftWidth
             )
         },
         centerBadge = if (showRankBadge) {
@@ -1715,7 +1731,7 @@ fun MochiTopHeader(
                 ) {
                     Icon(
                         imageVector = if (palette.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                        contentDescription = "Toggle Light or Dark mode",
+                        contentDescription = stringResource(R.string.a11y_toggle_light_or_dark_mode),
                         tint = palette.inkPrimary,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1760,7 +1776,7 @@ fun MochiTopHeader(
                     borderColor = palette.cardBorder,
                     borderWidth = 1.25.dp,
                     tint = palette.purpleBottom,
-                    contentDescription = "Profile & Settings",
+                    contentDescription = stringResource(R.string.a11y_profile_settings),
                     onClick = {
                         haptics.buttonPress()
                         onAvatarClick()
@@ -1781,23 +1797,59 @@ fun MochiBottomNavBar(
     currentTab: MochiTab,
     onSelectTab: (MochiTab) -> Unit,
     useExternalGlassSurface: Boolean = false,
-    onInteractionChanged: (Boolean) -> Unit = {}
+    onInteractionChanged: (Boolean) -> Unit = {},
+    showFocusTab: Boolean = false,
+    isFocusSelected: Boolean = false,
+    onSelectFocus: () -> Unit = {}
 ) {
     val palette = LocalMochiColors.current
-    val navItems = remember {
-        listOf(
-            EditionNavItem("Habits", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
-            EditionNavItem("Plan", ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
-            EditionNavItem("Status", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights),
-            EditionNavItem("Profile", Icons.Outlined.AccountCircle, Icons.Outlined.AccountCircle)
-        )
+    val navItems = remember(showFocusTab) {
+        if (!showFocusTab) {
+            listOf(
+                EditionNavItem("Habits", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+                EditionNavItem("Plan", ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
+                EditionNavItem("Status", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights),
+                EditionNavItem("Profile", Icons.Outlined.AccountCircle, Icons.Outlined.AccountCircle)
+            )
+        } else {
+            listOf(
+                EditionNavItem("Habits", ExecutingNavbarIcons.Habits, ExecutingNavbarIcons.Habits),
+                EditionNavItem("Plan", ExecutingNavbarIcons.Planner, ExecutingNavbarIcons.Planner),
+                EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
+                EditionNavItem("Status", ExecutingNavbarIcons.Insights, ExecutingNavbarIcons.Insights),
+                EditionNavItem("Profile", Icons.Outlined.AccountCircle, Icons.Outlined.AccountCircle)
+            )
+        }
+    }
+
+    val selectedIndex = if (!showFocusTab) {
+        currentTab.ordinal
+    } else if (isFocusSelected) {
+        2
+    } else {
+        when (currentTab) {
+            MochiTab.HABITS -> 0
+            MochiTab.PLAN -> 1
+            MochiTab.STATUS -> 3
+            MochiTab.PROFILE -> 4
+        }
     }
 
     EditionSlidingNavBar(
         items = navItems,
-        selectedIndex = currentTab.ordinal,
+        selectedIndex = selectedIndex,
         onSelectIndex = { idx ->
-            MochiTab.entries.getOrNull(idx)?.let(onSelectTab)
+            if (!showFocusTab) {
+                MochiTab.entries.getOrNull(idx)?.let(onSelectTab)
+            } else {
+                when (idx) {
+                    0 -> onSelectTab(MochiTab.HABITS)
+                    1 -> onSelectTab(MochiTab.PLAN)
+                    2 -> onSelectFocus()
+                    3 -> onSelectTab(MochiTab.STATUS)
+                    4 -> onSelectTab(MochiTab.PROFILE)
+                }
+            }
         },
         containerColor = palette.navBg,
         containerBorderColor = palette.cardBorder,

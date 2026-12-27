@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.mochi
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -21,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -60,10 +61,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,6 +89,7 @@ import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.components.submitHabitEditorSave
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -132,7 +137,7 @@ fun MochiCreateHabitScreen(
 
     val parsedInitialSpec = remember(initial?.id) {
         if (initial == null) {
-            HabitScheduleSpec()
+            HabitScheduleSpec(type = ScheduleType.ONCE)
         } else {
             HabitScheduleSpec(
                 type = initial.scheduleType,
@@ -150,6 +155,11 @@ fun MochiCreateHabitScreen(
 
     var name by rememberSaveable(initial?.id) { mutableStateOf(initial?.name.orEmpty()) }
     var iconKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.iconKey ?: "book") }
+    var emoji by rememberSaveable(initial?.id) { mutableStateOf(initial?.emoji.orEmpty()) }
+    var colorKey by rememberSaveable(initial?.id) { mutableStateOf(initial?.colorKey.orEmpty()) }
+    var customColorHex by rememberSaveable(initial?.id) { mutableStateOf(initial?.customColorHex) }
+    var reminderSoundUri by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
+    var reminderVibrationEnabled by rememberSaveable(initial?.id) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
     var iconManuallyPicked by rememberSaveable(initial?.id) { mutableStateOf(initial != null) }
     var category by rememberSaveable(initial?.id) { mutableStateOf(initial?.category ?: "Reading") }
     var habitType by rememberSaveable(initial?.id) { mutableStateOf(initial?.type ?: HabitType.BOOLEAN) }
@@ -180,7 +190,7 @@ fun MochiCreateHabitScreen(
             if (parsedInitialSpec.type in listOf(ScheduleType.ONCE, ScheduleType.EVERY_N_DAYS, ScheduleType.MONTHLY_FREQUENCY)) {
                 parsedInitialSpec.type
             } else {
-                ScheduleType.EVERY_N_DAYS
+                ScheduleType.ONCE
             }
         )
     }
@@ -209,6 +219,12 @@ fun MochiCreateHabitScreen(
     var showTimePicker by remember { mutableStateOf(false) }
     var isSubmitting by remember { mutableStateOf(false) }
     var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
+    val titleFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(initial == null) {
+        if (initial == null) {
+            runCatching { titleFocusRequester.requestFocus() }
+        }
+    }
 
     val notifPerm = rememberNotificationPermissionController { updater ->
         if (updater(`in`.evorez.executing.data.preferences.AppSettings()).notificationsEnabled) {
@@ -246,11 +262,13 @@ fun MochiCreateHabitScreen(
         showDiscardDialog = true
     }
 
+    val safeInsets = rememberSafeAreaInsets()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .executingTopSafePadding()
-            .imePadding()
+            .padding(start = safeInsets.start, end = safeInsets.end, bottom = safeInsets.imeBottom)
             .graphicsLayer { translationY = slideOffset.value }
             .verticalScroll(rememberScrollState())
             .padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 36.dp),
@@ -277,33 +295,24 @@ fun MochiCreateHabitScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (initial == null && phase4Actions != null) {
-                        Surface(
-                            shape = CircleShape,
-                            color = palette.clayWell,
-                            border = BorderStroke(1.dp, palette.purpleBottom.copy(alpha = 0.45f)),
-                            modifier = Modifier.clickable {
+                        androidx.compose.material3.IconButton(
+                            onClick = {
                                 haptics.buttonPress()
                                 onBack()
                                 phase4Actions.openSmartPaste(defaultDateIso)
-                            }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.clayWell)
+                                .border(1.dp, palette.divider, CircleShape)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ContentPaste,
-                                    contentDescription = "Paste Multiple",
-                                    tint = palette.purpleBottom,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = "Paste Multiple",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = palette.purpleBottom
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Outlined.ContentPaste,
+                                contentDescription = stringResource(R.string.a11y_paste_multiple),
+                                tint = palette.purpleBottom,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                     Surface(
@@ -321,7 +330,7 @@ fun MochiCreateHabitScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close",
+                                contentDescription = stringResource(R.string.a11y_close),
                                 tint = palette.inkPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -333,8 +342,7 @@ fun MochiCreateHabitScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 1. Habit name recessed clay field
-            Text(
-                text = "Habit name",
+            Text(stringResource(R.string.ui_habit_name),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = palette.inkPrimary
             )
@@ -345,8 +353,7 @@ fun MochiCreateHabitScreen(
                 padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 if (name.isEmpty()) {
-                    Text(
-                        text = "e.g. Read a book",
+                    Text(stringResource(R.string.ui_what_needs_to_get_done),
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.inkMuted
                     )
@@ -355,20 +362,20 @@ fun MochiCreateHabitScreen(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = palette.inkPrimary,
                         fontWeight = FontWeight.Medium
                     ),
                     cursorBrush = SolidColor(palette.purpleBottom),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().focusRequester(titleFocusRequester)
                 )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
             // 2. Icon 3D clay tiles row
-            Text(
-                text = "Icon",
+            Text(stringResource(R.string.ui_icon),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = palette.inkPrimary
             )
@@ -380,15 +387,18 @@ fun MochiCreateHabitScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MochiIconChoices.forEach { (key, catLabel) ->
-                    val isSelected = iconKey == key
+                    val isSelected = iconKey == key && emoji.isBlank()
                     MochiClayIcon3D(
                         iconKey = key,
                         category = catLabel,
                         size = 48.dp,
                         selected = isSelected,
+                        colorKey = colorKey,
+                        customColorHex = customColorHex,
                         modifier = Modifier.clickable {
                             haptics.segmentSwitch()
                             iconKey = key
+                            emoji = ""
                             iconManuallyPicked = true
                             category = catLabel
                         }
@@ -396,11 +406,30 @@ fun MochiCreateHabitScreen(
                 }
             }
 
+            Spacer(modifier = Modifier.height(10.dp))
+            val appSettings = `in`.evorez.executing.ui.theme.LocalAppSettings.current
+            `in`.evorez.executing.ui.components.HabitAppearanceRow(
+                habitName = name.ifBlank { "Habit" },
+                category = category,
+                iconKey = iconKey,
+                emoji = emoji,
+                colorKey = colorKey,
+                customColorHex = customColorHex,
+                recentEmojis = appSettings.recentHabitEmojis,
+                recentColorHexes = appSettings.recentHabitColorHexes,
+                onApply = { newIcon, newEmoji, newColorKey, newCustomHex ->
+                    iconKey = newIcon
+                    emoji = newEmoji
+                    colorKey = newColorKey
+                    customColorHex = newCustomHex
+                    iconManuallyPicked = true
+                }
+            )
+
             Spacer(modifier = Modifier.height(16.dp))
 
             // 3. Measurement Type pills
-            Text(
-                text = "Tracking Style",
+            Text(stringResource(R.string.ui_tracking_style),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = palette.inkPrimary
             )
@@ -439,7 +468,7 @@ fun MochiCreateHabitScreen(
                                 padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Column {
-                                    Text("Target", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                                    Text(stringResource(R.string.ui_target), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                                     BasicTextField(
                                         value = targetText,
                                         onValueChange = { v -> targetText = v.filter { it.isDigit() || it == '.' } },
@@ -460,7 +489,7 @@ fun MochiCreateHabitScreen(
                                 padding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Column {
-                                    Text("Unit", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                                    Text(stringResource(R.string.ui_unit), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                                     BasicTextField(
                                         value = unit,
                                         onValueChange = { unit = it },
@@ -499,8 +528,7 @@ fun MochiCreateHabitScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 4. Frequency pills (Daily / Weekly / Custom)
-            Text(
-                text = "Frequency",
+            Text(stringResource(R.string.ui_frequency),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = palette.inkPrimary
             )
@@ -659,8 +687,7 @@ fun MochiCreateHabitScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // 5. Reminder recessed clay row ("Set time" + "08:00 PM")
-            Text(
-                text = "Reminder",
+            Text(stringResource(R.string.ui_reminder_2),
                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = palette.inkPrimary
             )
@@ -749,8 +776,15 @@ fun MochiCreateHabitScreen(
                         },
                         modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)
                     ) {
-                        Text("Clear Time", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
+                        Text(stringResource(R.string.ui_clear_time), style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
                     }
+                    `in`.evorez.executing.ui.components.HabitSoundPickerRow(
+                        soundUriToken = reminderSoundUri,
+                        vibrationEnabled = reminderVibrationEnabled,
+                        isAlarmMode = reminderAlarm,
+                        onSoundChanged = { reminderSoundUri = it },
+                        onVibrationChanged = { reminderVibrationEnabled = it }
+                    )
                 }
             }
 
@@ -793,8 +827,7 @@ fun MochiCreateHabitScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Pin to Top Priorities",
+                        Text(stringResource(R.string.ui_pin_to_top_priorities),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = palette.inkSecondary
                         )
@@ -816,8 +849,7 @@ fun MochiCreateHabitScreen(
                             .copy(type = habitType, unit = unit)
                         val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
                         if (compatible.isNotEmpty()) {
-                            Text(
-                                text = "Link to Personal Tracker (Optional)",
+                            Text(stringResource(R.string.ui_link_to_personal_tracker_optional),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
@@ -950,9 +982,14 @@ fun MochiCreateHabitScreen(
                         startDateIso = selectedDateIso,
                         reminderEnabled = reminderEnabled,
                         reminderMode = resolvedMode,
+                        reminderSoundUri = reminderSoundUri,
+                        reminderVibrationEnabled = reminderVibrationEnabled,
                         startTimeMinutes = if (reminderEnabled) (initial?.startTimeMinutes ?: reminderMinutes) else null,
                         reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                         isTopThree = isTopThree,
+                        emoji = emoji.trim(),
+                        colorKey = colorKey,
+                        customColorHex = customColorHex,
                         iconKey = if (iconManuallyPicked) {
                             iconKey
                         } else {
@@ -1094,12 +1131,12 @@ fun MochiCreateHabitScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("Select", color = palette.purpleBottom, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_select), color = palette.purpleBottom, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         ) {
@@ -1111,8 +1148,8 @@ fun MochiCreateHabitScreen(
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
             containerColor = palette.clayElevated,
-            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
-            text = { Text("Your current draft will be lost if you close now.", color = palette.inkSecondary) },
+            title = { Text(stringResource(R.string.ui_discard_unsaved_changes), color = palette.inkPrimary) },
+            text = { Text(stringResource(R.string.ui_your_current_draft_will_be_lost_if_you_close_now), color = palette.inkSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1120,12 +1157,12 @@ fun MochiCreateHabitScreen(
                         onBack()
                     }
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_discard), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep Editing", color = palette.purpleBottom)
+                    Text(stringResource(R.string.ui_keep_editing), color = palette.purpleBottom)
                 }
             }
         )

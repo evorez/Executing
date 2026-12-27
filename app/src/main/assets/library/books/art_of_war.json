@@ -1,0 +1,392 @@
+{
+  "id": "art_of_war",
+  "contentVersion": 2,
+  "title": "The Art of War",
+  "subtitle": "Preparation, Positioning & Economy of Force",
+  "author": "Sun Tzu",
+  "category": "PHILOSOPHY_AND_RELATIONSHIPS",
+  "publicationYear": "c. 5th century BCE",
+  "overview": "Classical Chinese strategic treatise grounded in Lionel Giles's 1910 translation—highlighting how thorough preparation, situational awareness, resource conservation, and adaptable positioning resolve conflict with minimal waste.",
+  "learningOutcomes": [
+    "Prepare systematically before entering high-stakes projects or negotiations rather than improvising under pressure.",
+    "Assess initiatives across Sun Tzu's five foundational factors: shared purpose, timing, terrain, leadership, and disciplined method.",
+    "Prioritize winning without destructive collision—choosing positioning and prevention over exhausting attrition.",
+    "Conserve time, money, and team morale by avoiding protracted, poorly defined campaigns.",
+    "Apply strategic realism constructively to projects and self-defense without importing zero-sum manipulation into personal relationships."
+  ],
+  "coverSpec": {
+    "motifKey": "BAMBOO_SEAL_GRID",
+    "primaryHex": 4281733652,
+    "secondaryHex": 4284095776,
+    "accentHex": 4292441910,
+    "inkHex": 4294768110,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "PUBLIC_DOMAIN_VERIFIED",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Grounded in Lionel Giles's 1910 public-domain English translation of Sun Tzu's The Art of War (Project Gutenberg #132 / #66706); modern copyrighted editions excluded.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Composed in China around the fifth century BCE and preserved in thirteen terse chapters, Sun Tzu's The Art of War served for over a millennium as the foremost text of classical Chinese military classics.",
+        "This educational commentary draws on Lionel Giles's scholarly 1910 public-domain English translation, translating its principles of preparation, intelligence, and economy of effort for modern personal strategy while setting firm ethical limits."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Attributed to Sun Wu (Sun Tzu), a strategist and general traditionally associated with the State of Wu during the Spring and Autumn period, the treatise reflects centuries of accumulated statecraft and campaign experience.",
+        "Its enduring reach comes from treating conflict as a costly last resort best resolved through foresight, logistics, and clarity."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why victory is determined in planning rooms long before execution begins.",
+        "How the Five Constant Factors reveal whether an ambitious venture is actually ready.",
+        "Why subduing resistance without ruinous fighting represents peak strategic skill.",
+        "How adapting fluidly like water to changing conditions outperforms rigid ego-driven plans.",
+        "Why genuine self-knowledge paired with accurate situational intelligence prevents costly blunders."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Sun Tzu opens Chapter 1, Laying Plans, with sober gravity: strategy governs survival or ruin and must never be entered hastily out of offended pride or hot temper. Before committing scarce resources, a strategist weighs five constant factors: Moral Law (genuine alignment and trust linking people with leadership), Heaven (season, timing, and external climate), Earth (terrain, distances, danger, and feasibility), the Commander (wisdom, sincerity, benevolence, courage, and strictness), and Method and Discipline (organization, clear roles, and steady supply control). Reckless enthusiasm collapses wherever those five fundamentals are skipped.",
+        "Chapter 2, Waging War, moves immediately from glory to economics and endurance. Long, indecisive campaigns exhaust treasuries, rust equipment, and sour team morale; even a nominal triumph becomes ruinous when drawn out endlessly. In modern careers, classrooms, and startups, unfocused sprawling initiatives without clear supply budgets bleed energy quietly until teams burn out. Thorough preparation paired with decisive, bounded execution preserves both health and capital.",
+        "Chapter 3, Attack by Stratagem, delivers the treatise's defining moral paradox: storming heavily fortified walls is the crudest, costliest option; supreme skill lies in resolving resistance without fighting—through superior positioning, sound alliances, and making opposition futile before collision occurs. Equally foundational is Sun Tzu's dual intelligence rule: knowing both external conditions and your own genuine capabilities eliminates blind surprises across a hundred engagements, whereas knowing neither invites predictable ruin.",
+        "Chapters 4 and 5, Tactical Dispositions and Energy, explain asymmetry and momentum. First, make defeat nearly impossible through disciplined fundamentals—clean finances, solid skills, resilient reserves—before scanning patiently for genuine openings to advance. Combining steady conventional methods (*cheng*) with creative timing (*ch'i*) generates decisive leverage akin to heavy round boulders rolled down a steep mountain, where stored potential releases cleanly at the right moment instead of grinding uphill against entrenched strength.",
+        "Chapter 6, Weak Points and Strong, extends that leverage to positioning: rushing head-on into an opponent's deepest fortress wastes force, whereas directing concentrated effort toward unguarded gaps or genuine unmet needs creates rapid progress. Just as flowing water shuns high peaks and seeks low valleys automatically, wise strategy refuses rigid ego battles and shapes itself continuously around real ground conditions."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Chapters 7 through 10—Manoeuvring, Variation of Tactics, The Army on the March, and Terrain—focus on tempo, discipline, and reading real constraints before moving. Pushing exhausted crews on forced marches just to snatch distant glory fractures cohesion before arrival; commanders sustain loyalty by treating subordinates fairly yet holding consistent standards, monitoring subtle warning signs in morale, and declining engagements where geography or timing favors failure.",
+        "Chapters 11 and 12 examine extreme circumstances ('Nine Situations') and destructive risks ('Attack by Fire'), repeatedly warning rulers never to launch campaigns out of anger, because spilled rage cannot bring back ruined cities or broken lives. Only calm, patient calculation justifies major commitments.",
+        "Sun Tzu's treatment of leadership temperament in Chapters 8 and 10 reveals unexpected psychological nuance beneath ancient military prose. He warns explicitly against five fatal character flaws in a commander: recklessness inviting ambush, cowardice inviting capture, quick-tempered pride easily baited into traps, over-delicate sensitivity to reputation, and uncalibrated over-solicitude that paralyzes decisive action. Even brilliant strategic plans collapse when a leader's unchecked ego or panic hijacks execution mid-crisis.",
+        "Similarly, Chapters 4 and 5 draw a crisp line between avoiding loss and seizing triumph: a disciplined strategist first secures an unassailable defensive baseline—reliable habits, adequate reserves, clear boundaries—so bad luck cannot force collapse, and only then waits calmly for genuine external openings. Ambition built on brittle overextension resembles charging uphill with empty carts; durable leverage comes from quiet readiness meeting an authentic opportunity."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Chapter 7 further observes that morale fluctuates sharply across the arc of a long campaign: keen at morning outset, sluggish by midday, and eager for home by evening—meaning seasoned leaders schedule heavy decisions and hard climbs during peak morning spirit rather than driving fatigued teams late into the night. Together with Chapter 11's insight on focused resolve when retreat is closed, Sun Tzu treats timing, psychology, and material preparation as one inseparable discipline.",
+        "Equally relevant to modern careers is Sun Tzu's discipline of declining tempting distractions: roads not to follow, positions not to contest, and commands not to obey blindly when local ground realities contradict rigid headquarters assumptions. True strategic autonomy comes from matching real conditions honestly rather than chasing prestige milestones that drain focus and capital.",
+        "Sun Tzu further likens creative tactical combinations to five musical notes or five primary colors that combine into inexhaustible melodies and patterns: disciplined mastery of core fundamentals frees rather than constrains imagination when unexpected opportunities open.",
+        "Finally, Chapter 13, The Use of Spies, highlights verified ground-level intelligence. Guessing or relying on flattering rumors to save small administrative effort ends up squandering massive resources in blind blunders. Translated constructively for modern life, thorough user feedback, honest metrics, and unvarnished self-appraisal keep ambitious plans grounded in reality rather than ego.",
+        "Equally central to Sun Tzu's operational doctrine is the interplay between normal (zheng) and extraordinary (qi) forces. Normal maneuvers hold the adversary's front in predictable equilibrium—visible banners, clear perimeter defenses, steady supply lines—while extraordinary maneuvers strike unexpectedly along exposed flanks, logistics routes, or timing gaps. Neither mode suffices alone: without steady normal structure, extraordinary gambits devolve into reckless gambles; without creative surprise, predictable routine grinds down in costly attrition."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "As Sun Tzu moves beyond initial planning and resource logistics into active campaigning, the treatise concentrates heavily on terrain, deception, and organizational discipline. Terrain is classified into concrete tactical categories—accessible, entangling, indecisive, narrow, precipitous, and distant—each dictating whether a commander should advance, hold, or disengage. Winning commanders refuse to fight uphill against physical geography or organizational morale; they shape engagements so terrain multiplies their own strengths and exhausts opposing supply lines.",
+        "Intelligence and information asymmetry occupy the climactic closing chapter, Use of Spies. Sun Tzu rejects superstition, omens, and guesswork, arguing that foreknowledge cannot be conjured from spirits or inferred solely from past precedent—it must be obtained through reliable human intelligence and careful verification. Five distinct classes of agents—local, inward, converted, doomed, and surviving—form an integrated network that reveals enemy morale, leadership rifts, and logistical bottlenecks before troops ever clash.",
+        "Equally striking is Sun Tzu's treatment of morale and unit cohesion. A force that is unified around clear standards, fair rewards, and predictable accountability behaves like a single organism, whereas an army governed by erratic threats or unclear orders fractures at the first setback. True command balances stern consistency with genuine care for soldiers' stamina, recognizing that starving or humiliated subordinates cannot sustain disciplined execution under pressure."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In modern strategy—spanning software competition, negotiations, crisis response, and personal focus—The Art of War reads less as a manual for belligerence and more as an antidote to ego-driven overextension. Sun Tzu repeatedly condemns commanders who launch campaigns out of anger, impatience, or wounded pride. Emotional provocation is itself a tactic used by adversaries to lure unguarded opponents onto unfavorable ground; emotional steadiness therefore serves as the first line of strategic defense.",
+        "Another enduring contribution is the primacy of adaptability, captured in the metaphor of water. Water retains no rigid shape; it avoids high obstacles, seeks low openings, and conforms seamlessly to the contours of the earth. Similarly, plans must stay responsive to shifting constraints rather than turning into dogma. A rigid playbook executed blindly against changing realities produces predictable defeat, whereas modular principles allow rapid recalibration.",
+        "Taken together, Sun Tzu's thirteen chapters present an austere philosophy of conservation: conserve treasure, conserve lives, conserve momentum, and resolve conflict at the lowest possible cost. The highest victory leaves no rubble to rebuild and no embittered population to police. Whether leading an organization or structuring daily priorities, the lesson endures: prepare thoroughly in quiet seasons, see realities without wishful distortion, and strike only where preparation already tilts the odds."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Five Constant Factors: Evaluate alignment (purpose), timing, terrain constraints, leadership integrity, and logistical discipline before launching major commitments.",
+        "Win Without Exhausting Attrition: The finest outcome achieves objectives cleanly with preserved energy, goodwill, and resources rather than Pyrrhic victory.",
+        "Secure Defense Before Bold Offense: Build reliable fundamentals—savings, skills, health, backup systems—so volatility cannot wipe you out.",
+        "Concentrate Strength Against Clear Gaps: Avoid fighting entrenched head-on battles; direct focused energy where preparation gives genuine leverage.",
+        "Avoid Angry or Pride-Driven Action: Entering negotiations or major decisions while provoked clouds judgment and sacrifices positioning.",
+        "Adapt Like Water: Hold overarching aims steady while updating tactics flexibly as real conditions shift.",
+        "Know Self & Situation Through Verified Data: Honest appraisal of both personal limits and external constraints prevents arrogant overreach.",
+        "Morale & Consistency Sustain Teams: Fair burdens and clear standards outlast erratic commands and forced marches."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Logistics Decide Ambition: Inspiring visions fail routinely when supply lines—time, sleep, cash, clear roles—are ignored.",
+        "Ego Loves Dramatic Battles; Strategy Loves Quiet Wins: Avoiding unnecessary conflict frees resources for constructive building.",
+        "Information Integrity Protects Peace: Listening to uncomfortable ground truths early avoids catastrophic late surprises.",
+        "Morale Depends on Shared Discipline: Clear, fair standards sustain calm effort under pressure far better than erratic shouting.",
+        "Restraint Separates Strategy From Impulse: Pausing until anger cools protects long-term positioning."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Project Pre-Launch Check: Score a major semester, startup, or career move across the Five Factors (time, skills, teammates, budget, external timing) before committing.",
+        "Negotiation & Conflict De-escalation: Seek mutually workable positioning and early clarity so issues resolve calmly before escalating into costly stalemates.",
+        "Exam or Competition Preparation: Spend most energy strengthening weak fundamentals (defense) and targeting high-weight topics (gaps) rather than cramming everything indiscriminately.",
+        "Pacing & Morale Protection: Break long multi-month projects into bounded sprints with explicit supply recovery so exhaustion never breaks quality.",
+        "Weekly Constraint & Terrain Audit: Every Sunday, review upcoming deadlines, energy reserves, and bottleneck dependencies so Monday starts from ground reality rather than optimistic wishful thinking.",
+        "Pre-Commitment Cool-Down: Wait 24 hours before replying to irritating emails or entering heated disputes so judgment stays clear."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Importing Military Deception Into Friendships & Teams: Sun Tzu addresses hostile wartime adversaries; applying secrecy and misdirection to colleagues, partners, or friends destroys trust.",
+        "Starting Without Supply Lines: Launching ambitious side projects while sleep-deprived and financially overextended ignores Chapter 2's attrition warning.",
+        "Fighting Ego Battles Over Trivia: Treating every minor workplace disagreement as a fortress to storm wastes irreplaceable energy.",
+        "Ignoring Terrain Shift: Refusing to revise a strategy after markets, rules, or schedules change.",
+        "Overlooking Timing & Morale Rhythms: Forcing demanding negotiations or technical builds during peak fatigue rather than matching high-stakes work to steady morning clarity.",
+        "Making Strategy Decisions While Angry: Allowing wounded pride to escalate solvable conflicts into prolonged, costly standoffs."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Composed for warring feudal states twenty-five centuries ago, The Art of War is fundamentally an anti-waste military manual, not a personal relationship handbook. Whenever modern readers treat coworkers, spouses, or clients as military enemies to deceive, they misapply battlefield logic to cooperative human life where long-term trust creates the highest returns.",
+        "Read thoughtfully alongside ethical philosophy, Sun Tzu's enduring contribution is disciplined preparation, humility before terrain and timing, conservation of human energy, and resolving friction early before costly escalation."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Five-Factor Project Score: Evaluate one upcoming goal on Purpose, Timing, Constraints, Leadership/Focus, and Logistics (1–5 each) and fix the lowest score first.",
+        "Exercise 2 — De-escalation Map: Identify one brewing friction in work or life and write a solution that resolves it cleanly without a tug-of-war.",
+        "Exercise 3 — Resource Attrition Check: List one draining, endless commitment you can conclude or reshape this month."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Five Factors: Score your main current project honestly across all five factors.",
+        "Day 2 — Fix Supply Lines: Strengthen sleep, budget, or calendar margins supporting that project.",
+        "Day 3 — Self-Audit: Write three genuine personal strengths and three honest blind spots.",
+        "Day 4 — Avoid One Useless Clash: Step back calmly from one pointless argument or ego turf war.",
+        "Day 5 — Adapt Like Water: Revise one stubborn tactic that clearly isn't fitting current reality.",
+        "Day 6 — Verify Facts: Gather real feedback or ground numbers instead of guessing.",
+        "Day 7 — Economy Review: Confirm how much energy you saved this week through cleaner preparation."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Run a Five-Factor Project Readiness Task, schedule an undisturbed Strategy Preparation Focus block, and build a Weekly Ground-Truth Review habit."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which current struggle in your life is an unnecessary war of attrition you could exit or redesign?",
+        "Before your last major setback, which of the Five Factors—timing, logistics, or self-knowledge—did you overlook?",
+        "Where are you fighting rigidly against shifting reality instead of flowing calmly around the obstacle?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Preparation, logistics, and accurate self-knowledge win outcomes before heavy strain begins.",
+        "Conserve resources by avoiding protracted attrition and resolving friction before unnecessary clashes.",
+        "Adapt tactics fluidly like water while keeping battlefield deception strictly off-limits in trusting relationships."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Art of War — Sun Tzu (trans. Lionel Giles, 1910; Project Gutenberg #132)",
+        "Meditations — Marcus Aurelius (trans. George Long, 1862)",
+        "Essentialism — Greg McKeown (Crown Business, 2014)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "aow_ex1",
+      "title": "Five-Factor Readiness Audit",
+      "instructions": "Score your primary project 1–5 on Purpose, Timing, Terrain/Constraints, Focus, and Logistics.",
+      "durationMinutes": 12
+    },
+    {
+      "id": "aow_ex2",
+      "title": "Attrition Exit List",
+      "instructions": "Name one draining low-return struggle you can wind down or negotiate cleanly.",
+      "durationMinutes": 8
+    },
+    {
+      "id": "aow_ex3",
+      "title": "Ground-Truth Check",
+      "instructions": "Verify two risky assumptions on a current goal using direct feedback or data.",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Plans",
+      "title": "Score Five Factors",
+      "action": "Evaluate your primary goal across purpose, timing, terrain, leadership, and logistics.",
+      "suggestedHabitTitle": "Five-Factor Project Audit",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Supply",
+      "title": "Protect Resources",
+      "action": "Check sleep, budget, and calendar capacity before adding scope.",
+      "suggestedHabitTitle": "Logistics Capacity Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Know Self",
+      "title": "Honest Capability Check",
+      "action": "List top strengths and bottlenecks without ego.",
+      "suggestedHabitTitle": "Capability Self-Audit",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Restraint",
+      "title": "Skip One Ego Fight",
+      "action": "Decline a needless argument and conserve energy.",
+      "suggestedHabitTitle": "Strategic Restraint Pause",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Adapt",
+      "title": "Flow Around Friction",
+      "action": "Update one outdated plan to fit present reality.",
+      "suggestedHabitTitle": "Tactical Adaptation Note",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Verify",
+      "title": "Check Real Data",
+      "action": "Gather direct user, study, or budget numbers.",
+      "suggestedHabitTitle": "Ground-Truth Data Check",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Review",
+      "title": "Economy of Effort",
+      "action": "Review energy saved through foresight this week.",
+      "suggestedHabitTitle": "Weekly Strategy Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "aow_five_factors",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Assess readiness across Purpose, Timing, Terrain, Focus, and Logistics before launching.",
+      "actionType": "TASK",
+      "suggestedName": "Score main project on 5 strategic factors",
+      "category": "Planning",
+      "emoji": "🧭",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 15,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "aow_strategy_focus",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Protect calm uninterrupted preparation time before tactical execution.",
+      "actionType": "FOCUS",
+      "suggestedName": "Strategic Preparation Block",
+      "category": "Focus",
+      "emoji": "♟️",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "Weekly"
+    },
+    {
+      "lessonKey": "aow_weekly_ground",
+      "sectionId": "s07_application",
+      "lessonSummary": "Check real constraints and conserve energy against pointless attrition.",
+      "actionType": "HABIT",
+      "suggestedName": "Weekly Ground-Truth & Pruning Check",
+      "category": "Planning",
+      "emoji": "🪨",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Sunday"
+    }
+  ],
+  "reflectionPrompts": [
+    "Where are you fighting a tiring head-on battle instead of repositioning calmly?",
+    "Which logistical constraint—time, sleep, money, or skill—threatens your current plan most?",
+    "What unnecessary conflict could you dissolve simply by dropping pride?"
+  ],
+  "takeaways": [
+    "Preparation, logistics, and accurate self-knowledge win outcomes before heavy strain begins.",
+    "Conserve resources by avoiding protracted attrition and adapting fluidly to shifting terrain.",
+    "Apply strategic foresight ethically—never import wartime deception into personal trust."
+  ],
+  "furtherReading": [
+    "The Art of War — Sun Tzu (trans. Lionel Giles, 1910)",
+    "Meditations — Marcus Aurelius (trans. George Long, 1862)",
+    "Essentialism — Greg McKeown (2014)"
+  ]
+}

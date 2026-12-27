@@ -47,7 +47,8 @@ object DayClosingEngine {
         focusSessions: List<FocusSessionEntity>,
         trackers: List<PersonalTrackerEntity>,
         trackerLogs: List<TrackerLogEntity>,
-        journalEntries: List<JournalEntryEntity>
+        journalEntries: List<JournalEntryEntity>,
+        skippedTaskKeys: Set<String> = emptySet()
     ): DayClosingSummary {
         val todayIso = today.toString()
         val tomorrowIso = today.plusDays(1).toString()
@@ -65,7 +66,9 @@ object DayClosingEngine {
 
         val todayTasks = tasks.filter { it.dateIso == todayIso }
         val completedTasks = todayTasks.filter { it.isCompleted }
-        val remainingTasks = todayTasks.filter { !it.isCompleted }
+        val remainingTasks = todayTasks.filter {
+            !it.isCompleted && "${it.id}|${it.dateIso}" !in skippedTaskKeys
+        }
 
         // Exclude break phases from focus work duration
         val workSessionsToday = focusSessions.filter {
@@ -92,9 +95,9 @@ object DayClosingEngine {
                 } == true
         }
 
-        // Only unfinished TaskEntity items on or before today (never future tasks!)
+        // Only unfinished TaskEntity items on or before today (never future or skipped tasks!)
         val eligibleRolloverTasks = tasks.filter { t ->
-            !t.isCompleted && t.dateIso <= todayIso
+            !t.isCompleted && t.dateIso <= todayIso && "${t.id}|${t.dateIso}" !in skippedTaskKeys
         }
 
         val tomorrowTopThree = tasks.filter { it.dateIso == tomorrowIso && it.isTopThree }

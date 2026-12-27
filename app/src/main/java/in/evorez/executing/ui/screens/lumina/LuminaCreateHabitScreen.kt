@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.lumina
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -19,7 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.Add
@@ -64,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -74,6 +77,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -81,6 +86,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -102,6 +108,7 @@ import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.TrackerLinkConflictDialog
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.fluentHabitIconRes
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.components.inferHabitIconKey
 import `in`.evorez.executing.ui.components.rememberNotificationPermissionController
 import `in`.evorez.executing.ui.components.submitHabitEditorSave
@@ -173,9 +180,19 @@ fun LuminaCreateHabitScreen(
     var saveErrorMessage by remember { mutableStateOf<String?>(null) }
     var isSubmitting by remember { mutableStateOf(false) }
     var persistedHabitId by rememberSaveable(initial?.id) { mutableStateOf(initial?.id?.takeIf { it > 0L }) }
+    val titleFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(initial == null) {
+        if (initial == null) {
+            runCatching { titleFocusRequester.requestFocus() }
+        }
+    }
     var iconKey by remember(initial) {
         mutableStateOf(initial?.iconKey?.takeIf { it.isNotBlank() } ?: "laptop")
     }
+    var emoji by remember(initial) { mutableStateOf(initial?.emoji.orEmpty()) }
+    var customColorHex by remember(initial) { mutableStateOf(initial?.customColorHex) }
+    var reminderSoundUri by remember(initial) { mutableStateOf(initial?.reminderSoundUri.orEmpty()) }
+    var reminderVibrationEnabled by remember(initial) { mutableStateOf(initial?.reminderVibrationEnabled ?: true) }
     var iconManuallyPicked by remember(initial) { mutableStateOf(initial != null) }
     var showAllIcons by remember { mutableStateOf(false) }
 
@@ -184,10 +201,11 @@ fun LuminaCreateHabitScreen(
             when (initial?.scheduleType) {
                 ScheduleType.HOURLY -> LuminaScheduleChoice.HOURLY
                 ScheduleType.ONCE -> LuminaScheduleChoice.TODAY
+                ScheduleType.DAILY -> LuminaScheduleChoice.DAILY
                 ScheduleType.WEEKLY_FREQUENCY, ScheduleType.SELECTED_WEEKDAYS -> LuminaScheduleChoice.WEEKLY
                 ScheduleType.MONTHLY_FREQUENCY -> LuminaScheduleChoice.MONTHLY
                 ScheduleType.YEARLY -> LuminaScheduleChoice.YEARLY
-                else -> LuminaScheduleChoice.DAILY
+                else -> LuminaScheduleChoice.TODAY
             }
         )
     }
@@ -209,7 +227,7 @@ fun LuminaCreateHabitScreen(
     }
     var hourlyInterval by remember(initial) { mutableIntStateOf((initial?.intervalDays ?: 2).coerceIn(1, 12)) }
     var reminderEnabled by remember(initial) {
-        mutableStateOf(initial?.let { it.reminderEnabled || it.reminderMode != ReminderMode.NONE } ?: true)
+        mutableStateOf(initial?.let { it.reminderEnabled || it.reminderMode != ReminderMode.NONE } ?: false)
     }
     var reminderMode by remember(initial) {
         mutableStateOf(
@@ -321,11 +339,13 @@ fun LuminaCreateHabitScreen(
         showDiscardDialog = true
     }
 
+    val safeInsets = rememberSafeAreaInsets()
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .executingTopSafePadding()
-            .imePadding(),
+            .padding(start = safeInsets.start, end = safeInsets.end, bottom = safeInsets.imeBottom),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 8.dp, bottom = LocalLuminaBottomClearance.current),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
@@ -354,7 +374,7 @@ fun LuminaCreateHabitScreen(
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                                contentDescription = "Back",
+                                contentDescription = stringResource(R.string.a11y_back),
                                 tint = palette.inkPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -366,46 +386,29 @@ fun LuminaCreateHabitScreen(
                             style = MaterialTheme.typography.headlineSmall.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 26.sp
-                        ),
-                        color = palette.inkPrimary
-                    )
-                    Text(
-                        text = if (initial != null) "Update settings while keeping your history and streak." else "Build a better routine, one habit at a time.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkSecondary
-                    )
-                }
+                            ),
+                            color = palette.inkPrimary
+                        )
+                    }
                 }
                 if (initial == null && phase4Actions != null) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.cardBg,
-                        border = BorderStroke(1.dp, palette.violet.copy(alpha = 0.45f)),
+                    androidx.compose.material3.IconButton(
+                        onClick = {
+                            haptics.buttonPress()
+                            onBack()
+                            phase4Actions.openSmartPaste(defaultDateIso)
+                        },
                         modifier = Modifier
-                            .padding(start = 8.dp)
-                            .clickable {
-                                haptics.buttonPress()
-                                onBack()
-                                phase4Actions.openSmartPaste(defaultDateIso)
-                            }
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(palette.cardBg)
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = "Paste Multiple",
-                                tint = palette.violet,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = "Paste Multiple",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = palette.violet
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Outlined.ContentPaste,
+                            contentDescription = stringResource(R.string.a11y_paste_multiple),
+                            tint = palette.violet,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }
@@ -421,20 +424,29 @@ fun LuminaCreateHabitScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    val previewAccentBg = `in`.evorez.executing.ui.components.HabitCustomizationCatalog.resolveHabitColor(
+                        colorKey = colorKey,
+                        customColorHex = customColorHex,
+                        isDark = palette.isDark
+                    )?.copy(alpha = if (palette.isDark) 0.24f else 0.16f) ?: visual.badgeBg
                     Box(
                         modifier = Modifier
                             .size(58.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(visual.badgeBg),
+                            .background(previewAccentBg),
                         contentAlignment = Alignment.Center
                     ) {
                         val previewIconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title, category, "")
-                        Image(
-                            painter = painterResource(id = fluentHabitIconRes(previewIconKey, category, title)),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(38.dp)
-                        )
+                        if (emoji.isNotBlank()) {
+                            Text(text = emoji, fontSize = 26.sp)
+                        } else {
+                            Image(
+                                painter = painterResource(id = fluentHabitIconRes(previewIconKey, category, title)),
+                                contentDescription = null,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(38.dp)
+                            )
+                        }
                     }
 
                     Column(
@@ -525,13 +537,35 @@ fun LuminaCreateHabitScreen(
             }
         }
 
+        // Appearance Row (Emoji, Icon, Accent Color)
+        item {
+            val appSettings = `in`.evorez.executing.ui.theme.LocalAppSettings.current
+            `in`.evorez.executing.ui.components.HabitAppearanceRow(
+                habitName = title.ifBlank { "Habit" },
+                category = category,
+                iconKey = iconKey,
+                emoji = emoji,
+                colorKey = colorKey,
+                customColorHex = customColorHex,
+                recentEmojis = appSettings.recentHabitEmojis,
+                recentColorHexes = appSettings.recentHabitColorHexes,
+                onApply = { newIcon, newEmoji, newColorKey, newCustomHex ->
+                    iconKey = newIcon
+                    emoji = newEmoji
+                    colorKey = newColorKey
+                    customColorHex = newCustomHex
+                    iconManuallyPicked = true
+                }
+            )
+        }
+
         // Habit Name Row
         item {
             LuminaFormRowCard(
                 icon = Icons.Outlined.TextFields,
                 iconTint = palette.violet,
-                title = "Habit Name",
-                subtitle = "What do you want to build?"
+                title = "Name",
+                subtitle = ""
             ) {
                 Row(
                     modifier = Modifier
@@ -545,8 +579,7 @@ fun LuminaCreateHabitScreen(
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
                         if (title.isEmpty()) {
-                            Text(
-                                text = "Deep Work",
+                            Text(stringResource(R.string.ui_what_needs_to_get_done),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.inkMuted
                             )
@@ -555,18 +588,19 @@ fun LuminaCreateHabitScreen(
                             value = title,
                             onValueChange = { title = it },
                             singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = palette.inkPrimary,
                                 fontWeight = FontWeight.Medium
                             ),
                             cursorBrush = SolidColor(palette.violet),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().focusRequester(titleFocusRequester)
                         )
                     }
                     if (title.isNotEmpty()) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Clear",
+                            contentDescription = stringResource(R.string.a11y_clear),
                             tint = palette.inkMuted,
                             modifier = Modifier
                                 .size(16.dp)
@@ -610,13 +644,11 @@ fun LuminaCreateHabitScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Column {
-                                    Text(
-                                        text = "Icon",
+                                    Text(stringResource(R.string.ui_icon),
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = palette.inkPrimary
                                     )
-                                    Text(
-                                        text = "Choose",
+                                    Text(stringResource(R.string.ui_choose),
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = palette.inkSecondary
                                     )
@@ -658,8 +690,7 @@ fun LuminaCreateHabitScreen(
                                     tint = palette.violet,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text(
-                                    text = "Color",
+                                Text(stringResource(R.string.ui_color),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.inkPrimary
                                 )
@@ -749,8 +780,8 @@ fun LuminaCreateHabitScreen(
                         ) {
                             Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                             Column {
-                                Text("Frequency", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("How often?", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_frequency), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_how_often), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -823,8 +854,7 @@ fun LuminaCreateHabitScreen(
                     // Repeat Days pills when Weekly is active
                     AnimatedVisibility(visible = scheduleChoice == LuminaScheduleChoice.WEEKLY) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Repeat Days",
+                            Text(stringResource(R.string.ui_repeat_days),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.inkSecondary
                             )
@@ -862,7 +892,7 @@ fun LuminaCreateHabitScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Repeat interval", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_repeat_interval), style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 LuminaStepCircle(Icons.Outlined.Remove) { if (hourlyInterval > 1) hourlyInterval-- }
                                 Text("Every $hourlyInterval hr", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
@@ -969,7 +999,7 @@ fun LuminaCreateHabitScreen(
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Clear", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.a11y_clear), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     Switch(
@@ -991,6 +1021,16 @@ fun LuminaCreateHabitScreen(
                     )
                 }
             }
+            if (reminderEnabled) {
+                `in`.evorez.executing.ui.components.HabitSoundPickerRow(
+                    soundUriToken = reminderSoundUri,
+                    vibrationEnabled = reminderVibrationEnabled,
+                    isAlarmMode = reminderMode == ReminderMode.ALARM,
+                    onSoundChanged = { reminderSoundUri = it },
+                    onVibrationChanged = { reminderVibrationEnabled = it },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
         }
 
         // Goal Type + Target Value Card
@@ -1008,8 +1048,8 @@ fun LuminaCreateHabitScreen(
                         ) {
                             Icon(Icons.Outlined.TrackChanges, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                             Column {
-                                Text("Goal Type", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("How will you track?", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_goal_type_2), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_how_will_you_track), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1044,8 +1084,7 @@ fun LuminaCreateHabitScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "Target Value",
+                            Text(stringResource(R.string.ui_target_value),
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = palette.inkSecondary
                             )
@@ -1183,8 +1222,8 @@ fun LuminaCreateHabitScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Pin to Top 3 Priorities", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Feature this habit in daily Top 3.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_pin_to_top_3_priorities), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_feature_this_habit_in_daily_top_3), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                             }
                             Switch(
                                 checked = isTopThree,
@@ -1212,8 +1251,8 @@ fun LuminaCreateHabitScreen(
                             ) {
                                 Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                                 Column {
-                                    Text("Smart Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                    Text("Gentle nudges around your routine.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                    Text(stringResource(R.string.ui_smart_reminders), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text(stringResource(R.string.ui_gentle_nudges_around_your_routine), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                                 }
                             }
                             Switch(
@@ -1243,8 +1282,8 @@ fun LuminaCreateHabitScreen(
                             ) {
                                 Icon(Icons.Outlined.HourglassEmpty, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                                 Column {
-                                    Text("Focus Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                    Text("Pair this habit with Focus timer.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                    Text(stringResource(R.string.ui_focus_mode), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text(stringResource(R.string.ui_pair_this_habit_with_focus_timer), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                                 }
                             }
                             Switch(
@@ -1274,8 +1313,8 @@ fun LuminaCreateHabitScreen(
                             ) {
                                 Icon(Icons.Outlined.Edit, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                                 Column {
-                                    Text("Notes", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                    Text("Motivation or tips", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                    Text(stringResource(R.string.ui_notes), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text(stringResource(R.string.ui_motivation_or_tips), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                                 }
                             }
                             Box(
@@ -1287,7 +1326,7 @@ fun LuminaCreateHabitScreen(
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 if (notes.isEmpty()) {
-                                    Text("No distractions. Stay steady.", style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+                                    Text(stringResource(R.string.ui_no_distractions_stay_steady), style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
                                 }
                                 BasicTextField(
                                     value = notes,
@@ -1312,8 +1351,8 @@ fun LuminaCreateHabitScreen(
                     item {
                         LuminaGlassCard(cornerRadius = 20.dp) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Link to Personal Tracker", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("Optional · Sync logs while keeping separate goals.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_link_to_personal_tracker), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_optional_sync_logs_while_keeping_separate_goals), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
                                         val selected = linkedTrackerId == tr?.id
@@ -1364,8 +1403,8 @@ fun LuminaCreateHabitScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                         Column {
-                            Text("Schedule Summary", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("A quick look at how this habit will run.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_schedule_summary), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_a_quick_look_at_how_this_habit_will_run), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     Row(
@@ -1374,7 +1413,7 @@ fun LuminaCreateHabitScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(repeatSummary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Cadence", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_cadence), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -1382,11 +1421,11 @@ fun LuminaCreateHabitScreen(
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
-                            Text("Reminder", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_reminder_2), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(targetChipLabel, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Per session", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_per_session), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                 }
@@ -1444,7 +1483,9 @@ fun LuminaCreateHabitScreen(
                             description = notes.trim().ifEmpty { base.description },
                             category = category,
                             iconKey = if (iconManuallyPicked) iconKey else inferHabitIconKey(title.trim(), category, ""),
+                            emoji = emoji.trim(),
                             colorKey = colorKey,
+                            customColorHex = customColorHex,
                             type = resolvedType,
                             targetValue = when (resolvedType) {
                                 HabitType.DURATION, HabitType.NUMERICAL -> targetValue.toDouble()
@@ -1461,6 +1502,8 @@ fun LuminaCreateHabitScreen(
                             reminderEnabled = reminderEnabled,
                             reminderTimeMinutes = if (reminderEnabled) reminderMinutes else null,
                             reminderMode = if (reminderEnabled) reminderMode else ReminderMode.NONE,
+                            reminderSoundUri = reminderSoundUri,
+                            reminderVibrationEnabled = reminderVibrationEnabled,
                             isTopThree = isTopThree,
                             notes = notes.trim(),
                             linkedTrackerId = resolvedTrackerId
@@ -1614,12 +1657,12 @@ fun LuminaCreateHabitScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("Select", color = palette.violet, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_select), color = palette.violet, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         ) {
@@ -1631,8 +1674,8 @@ fun LuminaCreateHabitScreen(
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
-            text = { Text("Your current draft will be lost if you go back now.", color = palette.inkSecondary) },
+            title = { Text(stringResource(R.string.ui_discard_unsaved_changes), color = palette.inkPrimary) },
+            text = { Text(stringResource(R.string.ui_your_current_draft_will_be_lost_if_you_go_back_now), color = palette.inkSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1640,12 +1683,12 @@ fun LuminaCreateHabitScreen(
                         onBack()
                     }
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_discard), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep Editing", color = palette.violet)
+                    Text(stringResource(R.string.ui_keep_editing), color = palette.violet)
                 }
             }
         )

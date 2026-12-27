@@ -1,5 +1,8 @@
 package `in`.evorez.executing.platform.notifications
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -101,8 +104,8 @@ class AlarmActivity : FragmentActivity() {
         setContent {
             val settings by (app?.preferences?.settingsFlow?.collectAsState(initial = AppSettings())
                 ?: remember { mutableStateOf(AppSettings()) })
-            val activeAlarm by AlarmRingingService.activeAlarm.collectAsState()
-            val isUnlocked by AppLockManager.isUnlocked.collectAsState()
+            val activeAlarm by AlarmRingingService.activeAlarm.collectAsStateWithLifecycle()
+            val isUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
             var authError by remember { mutableStateOf<String?>(null) }
 
             LaunchedEffect(settings.appLockEnabled, settings.hideNotificationContent) {
@@ -211,8 +214,7 @@ class AlarmActivity : FragmentActivity() {
                                     Spacer(modifier = Modifier.height(24.dp))
                                     MochiClayAlarmClock3D(size = 116.dp, animate = !ExecutingTheme.reduceMotion)
                                     Spacer(modifier = Modifier.height(20.dp))
-                                    Text(
-                                        text = "Time to Execute!",
+                                    Text(stringResource(R.string.ui_time_to_execute),
                                         style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold),
                                         color = mochiPalette.inkPrimary,
                                         textAlign = TextAlign.Center
@@ -260,7 +262,7 @@ class AlarmActivity : FragmentActivity() {
                                 ) {
                                     if (authError != null) {
                                         Text(
-                                            text = authError!!,
+                                            text = authError.orEmpty(),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.warning,
                                             textAlign = TextAlign.Center,
@@ -327,8 +329,7 @@ class AlarmActivity : FragmentActivity() {
                                 }
                             }
                             Spacer(modifier = Modifier.height(24.dp))
-                            Text(
-                                text = "TASK ALARM",
+                            Text(stringResource(R.string.ui_task_alarm),
                                 style = MaterialTheme.typography.labelMedium.copy(
                                     letterSpacing = 1.6.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -358,7 +359,7 @@ class AlarmActivity : FragmentActivity() {
                         ) {
                             if (authError != null) {
                                 Text(
-                                    text = authError!!,
+                                    text = authError.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.warning,
                                     textAlign = TextAlign.Center,
@@ -395,7 +396,7 @@ class AlarmActivity : FragmentActivity() {
                                 ) {
                                     Icon(Icons.Rounded.Snooze, contentDescription = null, tint = colors.textPrimary, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.size(6.dp))
-                                    Text("Snooze 10m", color = colors.textPrimary, fontWeight = FontWeight.Medium)
+                                    Text(stringResource(R.string.ui_snooze_10m), color = colors.textPrimary, fontWeight = FontWeight.Medium)
                                 }
 
                                 OutlinedButton(
@@ -406,7 +407,7 @@ class AlarmActivity : FragmentActivity() {
                                 ) {
                                     Icon(Icons.Rounded.Close, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.size(6.dp))
-                                    Text("Stop", color = colors.textSecondary, fontWeight = FontWeight.Medium)
+                                    Text(stringResource(R.string.ui_stop), color = colors.textSecondary, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }

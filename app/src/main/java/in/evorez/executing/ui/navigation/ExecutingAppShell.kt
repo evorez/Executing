@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.navigation
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +28,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -33,10 +36,12 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,11 +63,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -77,6 +84,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalContext
+import `in`.evorez.executing.data.cloud.findActivityOrNull
+import `in`.evorez.executing.data.workspace.LegacyDataImporter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -89,6 +102,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import `in`.evorez.executing.widget.HomescreenWidgetsSettingsScreen
+import `in`.evorez.executing.data.backup.ExecutionFlexCardData
+import `in`.evorez.executing.data.backup.FlexCardCategory
+import `in`.evorez.executing.data.backup.FlexThemeMode
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
@@ -96,19 +112,27 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.preferences.withResetAppearance
 import `in`.evorez.executing.domain.engine.DayClosingEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
+import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.OnboardingEngine
 import `in`.evorez.executing.domain.engine.SmartNextKind
+import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.model.AccentPalette
+import `in`.evorez.executing.domain.engine.WelcomeBackAction
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.CardDensity
 import `in`.evorez.executing.domain.model.FontChoice
+import `in`.evorez.executing.domain.model.MarkdownExportScope
+import `in`.evorez.executing.ui.screens.settings.MarkdownExportSheet
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.domain.model.HabitType
+import `in`.evorez.executing.domain.model.InboxSourceType
 import `in`.evorez.executing.domain.model.JournalFontStyle
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.ExecutingViewModel
+import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.ui.components.CompletionCelebrationOverlay
@@ -129,6 +153,7 @@ import `in`.evorez.executing.ui.components.LocalExecutingSafeInsets
 import `in`.evorez.executing.ui.components.LocalSharedTransitionScope
 import `in`.evorez.executing.ui.components.SafeAreaInsets
 import `in`.evorez.executing.ui.components.TaskEditorSheet
+import `in`.evorez.executing.ui.components.inbox.QuickCaptureSheet
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteDraft
 import `in`.evorez.executing.ui.components.smartpaste.SmartPasteSheet
 import `in`.evorez.executing.ui.components.executingTextFieldColors
@@ -137,10 +162,12 @@ import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetEditSession
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetSessionOverlay
+import `in`.evorez.executing.ui.screens.focus.FocusControllerCallbacks
 import `in`.evorez.executing.ui.screens.focus.FocusScreen
 import `in`.evorez.executing.ui.screens.habits.HabitDetailScreen
 import `in`.evorez.executing.ui.screens.habits.RoutinesScreen
 import `in`.evorez.executing.ui.screens.home.HomeScreen
+import `in`.evorez.executing.ui.screens.inbox.InboxScreen
 import `in`.evorez.executing.ui.screens.journal.DailyDebriefScreen
 import `in`.evorez.executing.ui.screens.journal.JournalScreen
 import `in`.evorez.executing.ui.screens.onboarding.OnboardingScreen
@@ -152,6 +179,7 @@ import `in`.evorez.executing.ui.screens.rewards.RanksAndRewardsScreen
 import `in`.evorez.executing.ui.screens.rewards.StreakDetailsScreen
 import `in`.evorez.executing.ui.screens.tasks.TasksScreen
 import `in`.evorez.executing.ui.screens.templates.TemplatesScreen
+import `in`.evorez.executing.ui.screens.timetable.TimetableImportScreen
 import `in`.evorez.executing.ui.screens.settings.AboutScreen
 import `in`.evorez.executing.ui.screens.settings.AppearanceStudioScreen
 import `in`.evorez.executing.ui.screens.settings.BackupRestoreScreen
@@ -162,6 +190,8 @@ import `in`.evorez.executing.ui.screens.settings.PrivacySecurityScreen
 import `in`.evorez.executing.ui.screens.settings.SettingsScreen
 import `in`.evorez.executing.ui.screens.stats.StatsScreen
 import `in`.evorez.executing.ui.screens.stats.WeeklyReviewScreen
+import `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthState
+import `in`.evorez.executing.ui.screens.rewards.LocalHomePersonalGrowthState
 import `in`.evorez.executing.ui.screens.aura.AuraEditionRoot
 import `in`.evorez.executing.ui.screens.lumina.LuminaEditionRoot
 import `in`.evorez.executing.ui.screens.mochi.MochiBackdrop
@@ -190,7 +220,7 @@ import kotlin.math.roundToInt
 private const val SUB_SCREEN_DIM_ALPHA = 0.30f
 
 @Composable
-private fun ScreenTransitionContainer(
+internal fun ScreenTransitionContainer(
     scope: AnimatedContentScope,
     entry: NavBackStackEntry,
     activeEntry: NavBackStackEntry?,
@@ -251,16 +281,19 @@ private fun ScreenTransitionContainer(
 @Composable
 fun ExecutingAppShell(
     viewModel: ExecutingViewModel,
+    hasInitialLocalData: Boolean = false,
     initialDeepLinkRoute: String? = null,
     onConsumeDeepLinkRoute: () -> Unit = {}
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val cloudUiState by viewModel.cloudUiState.collectAsStateWithLifecycle()
     val currentDate by viewModel.currentDate.collectAsStateWithLifecycle()
     val activeHabits by viewModel.activeHabits.collectAsStateWithLifecycle()
     val archivedHabits by viewModel.archivedHabits.collectAsStateWithLifecycle()
     val allHabits by viewModel.allHabits.collectAsStateWithLifecycle()
     val allLogs by viewModel.allLogs.collectAsStateWithLifecycle()
     val routines by viewModel.routines.collectAsStateWithLifecycle()
+    val routineCrossRefs by viewModel.routineCrossRefs.collectAsStateWithLifecycle()
     val goals by viewModel.goals.collectAsStateWithLifecycle()
     val allTasks by viewModel.allTasks.collectAsStateWithLifecycle()
     val allBlocks by viewModel.allBlocks.collectAsStateWithLifecycle()
@@ -270,6 +303,11 @@ fun ExecutingAppShell(
     val focusSessions by viewModel.focusSessions.collectAsStateWithLifecycle()
     val customTemplates by viewModel.customTemplates.collectAsStateWithLifecycle()
     val reviews by viewModel.reviews.collectAsStateWithLifecycle()
+    val inboxItems by viewModel.inboxItems.collectAsStateWithLifecycle()
+    val inboxCount by viewModel.inboxCount.collectAsStateWithLifecycle()
+    val timetableBatches by viewModel.timetableBatches.collectAsStateWithLifecycle()
+    val timetableEntries by viewModel.timetableEntries.collectAsStateWithLifecycle()
+    val timetableOverrides by viewModel.timetableOverrides.collectAsStateWithLifecycle()
     val executionStreak by viewModel.executionStreak.collectAsStateWithLifecycle()
     val rankingState by viewModel.rankingState.collectAsStateWithLifecycle()
     val rewardsSnapshot by viewModel.rewardsSnapshot.collectAsStateWithLifecycle()
@@ -280,6 +318,12 @@ fun ExecutingAppShell(
     val pendingRankCelebration by viewModel.pendingRankCelebration.collectAsStateWithLifecycle()
     val pendingRankCelebrationQueue by viewModel.pendingRankCelebrationQueue.collectAsStateWithLifecycle()
     val restoreEpoch by viewModel.restoreEpoch.collectAsStateWithLifecycle()
+    val voiceAttachments by viewModel.voiceAttachments.collectAsStateWithLifecycle()
+    val commitments by viewModel.commitments.collectAsStateWithLifecycle()
+    val programEnrollments by viewModel.programEnrollments.collectAsStateWithLifecycle()
+    val rewardLedgerEntries by viewModel.rewardLedgerEntries.collectAsStateWithLifecycle()
+    val streakFreezeState by viewModel.streakFreezeState.collectAsStateWithLifecycle()
+    val lastVariableRewardOutcome by viewModel.lastVariableRewardOutcome.collectAsStateWithLifecycle()
 
     val colors = ExecutingTheme.colors
     val resolved = ExecutingTheme.resolved
@@ -287,12 +331,14 @@ fun ExecutingAppShell(
     val composeDensity = LocalDensity.current
     val layoutDir = LocalLayoutDirection.current
     val topCutoutPadding = WindowInsets.statusBars.union(WindowInsets.displayCutout).asPaddingValues()
-    val bottomBarPadding = WindowInsets.navigationBars.asPaddingValues()
+    val bottomBarPadding = WindowInsets.navigationBars.union(WindowInsets.displayCutout).asPaddingValues()
+    val imeBottomPadding = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val safeInsets = SafeAreaInsets(
         top = topCutoutPadding.calculateTopPadding(),
         bottom = bottomBarPadding.calculateBottomPadding(),
-        start = topCutoutPadding.calculateLeftPadding(layoutDir),
-        end = topCutoutPadding.calculateRightPadding(layoutDir)
+        start = maxOf(topCutoutPadding.calculateLeftPadding(layoutDir), bottomBarPadding.calculateLeftPadding(layoutDir)),
+        end = maxOf(topCutoutPadding.calculateRightPadding(layoutDir), bottomBarPadding.calculateRightPadding(layoutDir)),
+        imeBottom = imeBottomPadding
     )
     val navBarBottomInsetPx = WindowInsets.navigationBars.getBottom(composeDensity)
 
@@ -304,11 +350,18 @@ fun ExecutingAppShell(
     val parentComposition = rememberCompositionContext()
 
     var showQuickHabitSheet by remember { mutableStateOf(false) }
+    var showQuickCaptureSheet by rememberSaveable { mutableStateOf(false) }
     var quickNumericRequest by remember { mutableStateOf<Pair<HabitEntity, String>?>(null) }
     var quickTrackerRequest by remember { mutableStateOf<Pair<PersonalTrackerEntity, String>?>(null) }
     var showDayClosingSheet by remember { mutableStateOf(false) }
+    var showMarkdownExportSheet by remember { mutableStateOf(false) }
+    var markdownInitialScope by remember { mutableStateOf(MarkdownExportScope.DAILY_EXECUTION) }
+    var markdownSingleEntryId by remember { mutableStateOf<Long?>(null) }
+    var flexCardCategory by remember { mutableStateOf<FlexCardCategory?>(null) }
     var smartPasteRequest by rememberSaveable { mutableStateOf<String?>(null) }
     val smartPasteDraft by viewModel.smartPasteDraft.collectAsStateWithLifecycle()
+    val welcomeBackSuggestion by viewModel.welcomeBackSuggestion.collectAsStateWithLifecycle()
+    val isAppUnlocked by `in`.evorez.executing.platform.security.AppLockManager.isUnlocked.collectAsStateWithLifecycle()
     var deepLinkStatsTab by remember { mutableStateOf<Int?>(null) }
     var deepLinkStatsSection by remember { mutableStateOf<String?>(null) }
     var deepLinkCalendarDateIso by remember { mutableStateOf<String?>(null) }
@@ -383,11 +436,17 @@ fun ExecutingAppShell(
                 }
                 "focus" -> navigateWidgetScreen(Routes.FOCUS)
                 "add_task" -> showQuickHabitSheet = true
+                "quick_capture" -> showQuickCaptureSheet = true
+                "inbox" -> navigateWidgetScreen(Routes.INBOX)
+                "inbox_review" -> navigateWidgetScreen(Routes.INBOX_REVIEW)
+                "smart_paste" -> smartPasteRequest = currentDate.toString()
+                "timetable_import" -> navigateWidgetScreen(Routes.TIMETABLE_IMPORT)
                 "journal" -> navigateWidgetScreen(Routes.JOURNAL)
                 "daily_debrief" -> navigateWidgetScreen(Routes.DAILY_DEBRIEF)
                 "goals" -> navigateWidgetScreen(Routes.GOALS)
                 "ranks_rewards" -> navigateWidgetScreen(Routes.RANKS_REWARDS)
                 "streak_details" -> navigateWidgetScreen(Routes.STREAK_DETAILS)
+                "library" -> navigateWidgetScreen(Routes.LIBRARY)
             }
             is ValidatedDeepLink.Calendar -> {
                 deepLinkCalendarDateIso = parsedDeepLink.dateIso
@@ -420,12 +479,14 @@ fun ExecutingAppShell(
         setOf(
             Routes.ABOUT,
             Routes.LICENSES,
+            Routes.AUTH_GATE,
             Routes.ONBOARDING,
             Routes.SETTINGS,
             Routes.APPEARANCE_STUDIO,
             Routes.HOMESCREEN_WIDGETS,
             Routes.FONT_STUDIO,
             Routes.NOTIFICATIONS_SETTINGS,
+            Routes.ACCOUNT_CLOUD_BACKUP,
             Routes.PRIVACY_SECURITY
         )
     }
@@ -470,9 +531,10 @@ fun ExecutingAppShell(
     val primaryTabRoutes = remember { PrimaryTab.entries.map { it.route }.toSet() }
     val usesUnifiedShell = settings.appEdition == AppEdition.CLASSIC
     val showBottomBar = settings.onboardingCompleted &&
-        currentRoute in primaryTabRoutes &&
-        usesUnifiedShell
+        usesUnifiedShell &&
+        (currentRoute in primaryTabRoutes || (currentRoute == Routes.FOCUS && settings.focusShowInNavbar))
     val selectedTab = PrimaryTab.entries.firstOrNull { it.route == currentRoute } ?: PrimaryTab.HOME
+    val isFocusRoute = currentRoute == Routes.FOCUS
 
     LaunchedEffect(settings.appEdition, currentRoute) {
         if (!usesUnifiedShell &&
@@ -525,11 +587,25 @@ fun ExecutingAppShell(
         navigateToPrimaryTab(PrimaryTab.HOME)
     }
 
+    LaunchedEffect(isAppUnlocked, settings.onboardingCompleted) {
+        if (isAppUnlocked && settings.onboardingCompleted) {
+            viewModel.onGenuineForegroundVisit(isUnlocked = true)
+        }
+    }
+
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_START || event == Lifecycle.Event.ON_RESUME) {
+            if (event == Lifecycle.Event.ON_START) {
                 viewModel.refreshCurrentDate()
+                viewModel.ensureFocusRecoveryOnStart()
+            } else if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshCurrentDate()
+                if (`in`.evorez.executing.platform.security.AppLockManager.isUnlocked.value) {
+                    viewModel.onGenuineForegroundVisit(isUnlocked = true)
+                }
+            } else if (event == Lifecycle.Event.ON_STOP) {
+                viewModel.lockAllLockedNotebooksOnBackground()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -545,6 +621,7 @@ fun ExecutingAppShell(
     val allHabitsState = rememberUpdatedState(allHabits)
     val allLogsState = rememberUpdatedState(allLogs)
     val routinesState = rememberUpdatedState(routines)
+    val routineCrossRefsState = rememberUpdatedState(routineCrossRefs)
     val goalsState = rememberUpdatedState(goals)
     val allTasksState = rememberUpdatedState(allTasks)
     val allBlocksState = rememberUpdatedState(allBlocks)
@@ -554,6 +631,11 @@ fun ExecutingAppShell(
     val focusSessionsState = rememberUpdatedState(focusSessions)
     val customTemplatesState = rememberUpdatedState(customTemplates)
     val reviewsState = rememberUpdatedState(reviews)
+    val inboxItemsState = rememberUpdatedState(inboxItems)
+    val inboxCountState = rememberUpdatedState(inboxCount)
+    val timetableBatchesState = rememberUpdatedState(timetableBatches)
+    val timetableEntriesState = rememberUpdatedState(timetableEntries)
+    val timetableOverridesState = rememberUpdatedState(timetableOverrides)
     val executionStreakState = rememberUpdatedState(executionStreak)
     val rankingStateHolder = rememberUpdatedState(rankingState)
     val rewardsSnapshotState = rememberUpdatedState(rewardsSnapshot)
@@ -563,10 +645,17 @@ fun ExecutingAppShell(
     val isMaxAuraActiveState = rememberUpdatedState(isMaxAuraActive)
     val pendingRankCelebrationState = rememberUpdatedState(pendingRankCelebration)
     val pendingRankCelebrationQueueState = rememberUpdatedState(pendingRankCelebrationQueue)
+    val voiceAttachmentsState = rememberUpdatedState(voiceAttachments)
+    val commitmentsState = rememberUpdatedState(commitments)
+    val programEnrollmentsState = rememberUpdatedState(programEnrollments)
+    val rewardLedgerEntriesState = rememberUpdatedState(rewardLedgerEntries)
+    val streakFreezeStateHolder = rememberUpdatedState(streakFreezeState)
+    val lastVariableRewardOutcomeState = rememberUpdatedState(lastVariableRewardOutcome)
     val showBottomBarState = rememberUpdatedState(showBottomBar)
     val isNavVisibleState = rememberUpdatedState(isNavVisible)
     val isNavInteractingState = rememberUpdatedState(isNavInteracting)
     val selectedTabState = rememberUpdatedState(selectedTab)
+    val isFocusRouteState = rememberUpdatedState(isFocusRoute)
     val colorsState = rememberUpdatedState(colors)
     val resolvedState = rememberUpdatedState(resolved)
 
@@ -634,6 +723,7 @@ fun ExecutingAppShell(
                     val liveAllHabits = allHabitsState.value
                     val liveAllLogs = allLogsState.value
                     val liveRoutines = routinesState.value
+                    val liveRoutineCrossRefs = routineCrossRefsState.value
                     val liveGoals = goalsState.value
                     val liveAllTasks = allTasksState.value
                     val liveAllBlocks = allBlocksState.value
@@ -643,6 +733,11 @@ fun ExecutingAppShell(
                     val liveFocusSessions = focusSessionsState.value
                     val liveCustomTemplates = customTemplatesState.value
                     val liveReviews = reviewsState.value
+                    val liveInboxItems = inboxItemsState.value
+                    val liveInboxCount = inboxCountState.value
+                    val liveTimetableBatches = timetableBatchesState.value
+                    val liveTimetableEntries = timetableEntriesState.value
+                    val liveTimetableOverrides = timetableOverridesState.value
                     val liveExecutionStreak = executionStreakState.value
                     val liveRankingState = rankingStateHolder.value
                     val liveRewardsSnapshot = rewardsSnapshotState.value
@@ -652,9 +747,26 @@ fun ExecutingAppShell(
                     val liveIsMaxAuraActive = isMaxAuraActiveState.value
                     val livePendingRankCelebration = pendingRankCelebrationState.value
                     val livePendingRankCelebrationQueue = pendingRankCelebrationQueueState.value
+                    val liveVoiceAttachments = voiceAttachmentsState.value
+                    val liveCommitments = commitmentsState.value
+                    val liveProgramEnrollments = programEnrollmentsState.value
+                    val liveRewardLedgerEntries = rewardLedgerEntriesState.value
+                    val liveStreakFreezeState = streakFreezeStateHolder.value
+                    val liveLastVariableRewardOutcome = lastVariableRewardOutcomeState.value
                     val liveShowBottomBar = showBottomBarState.value
                     val liveNavVisible = isNavVisibleState.value
-                    val startDest = if (liveSettings.onboardingCompleted) PrimaryTab.HOME.route else Routes.ONBOARDING
+                    val startDest = remember(hasInitialLocalData) {
+                        when (
+                            `in`.evorez.executing.domain.engine.AuthStartupPolicy.resolveStartupDestination(
+                                settings = settingsState.value,
+                                hasPopulatedLocalData = hasInitialLocalData
+                            )
+                        ) {
+                            `in`.evorez.executing.domain.engine.StartupDestination.AUTH_GATE -> Routes.AUTH_GATE
+                            `in`.evorez.executing.domain.engine.StartupDestination.ONBOARDING -> Routes.ONBOARDING
+                            `in`.evorez.executing.domain.engine.StartupDestination.HOME -> PrimaryTab.HOME.route
+                        }
+                    }
 
                     // Track 100% daily task/habit completion transitions across all 5 editions
                     val shellHaptics = LocalExecutingHaptics.current
@@ -677,18 +789,62 @@ fun ExecutingAppShell(
                     val allTodayComplete = liveSettings.onboardingCompleted &&
                         scheduledTodayCount.second > 0 &&
                         scheduledTodayCount.first == scheduledTodayCount.second
-                    val habitCurrentStreaks = remember(liveActiveHabits, liveAllLogs, celebrationToday) {
+                    val habitCurrentStreaks = remember(
+                        liveActiveHabits,
+                        liveAllLogs,
+                        celebrationToday,
+                        liveSettings.streakRescuedDateIsos,
+                        liveSettings.streakProtectionHistoryJson
+                    ) {
                         val byHabit = liveAllLogs.groupBy { it.habitId }
+                        val freezeHistory = StreakFreezeEngine.decodeHistory(liveSettings.streakProtectionHistoryJson)
                         liveActiveHabits.associate { h ->
+                            val habitRescued = if (h.streakProtectionEnabled) {
+                                StreakFreezeEngine.protectedDatesForHabit(
+                                    habitId = h.id,
+                                    history = freezeHistory,
+                                    fallbackProtectedIsos = liveSettings.streakRescuedDateIsos
+                                )
+                            } else {
+                                emptySet()
+                            }
                             h.id to StreakCalculator.calculate(
                                 h,
                                 byHabit[h.id].orEmpty(),
-                                celebrationToday
+                                celebrationToday,
+                                habitRescued
                             ).currentStreak
                         }
                     }
                     val currentBestStreak = remember(habitCurrentStreaks) {
                         habitCurrentStreaks.values.maxOrNull() ?: 0
+                    }
+                    val totalGenuineCompletions = remember(liveAllLogs) {
+                        liveAllLogs.count { it.state == HabitDayState.COMPLETED }
+                    }
+                    val eligibleFeedbackBand = remember(
+                        liveSettings.onboardingCompleted,
+                        liveSettings.feedbackPromptDismissed,
+                        liveSettings.lastFeedbackPromptMilestoneCount,
+                        totalGenuineCompletions,
+                        currentBestStreak
+                    ) {
+                        if (
+                            `in`.evorez.executing.domain.engine.FeedbackPromptPolicy.shouldShow(
+                                onboardingCompleted = liveSettings.onboardingCompleted,
+                                feedbackPromptDismissed = liveSettings.feedbackPromptDismissed,
+                                lastPromptedMilestoneBand = liveSettings.lastFeedbackPromptMilestoneCount,
+                                totalGenuineCompletions = totalGenuineCompletions,
+                                maxStreakDays = currentBestStreak
+                            )
+                        ) {
+                            `in`.evorez.executing.domain.engine.FeedbackPromptPolicy.currentMilestoneBand(
+                                totalGenuineCompletions = totalGenuineCompletions,
+                                maxStreakDays = currentBestStreak
+                            )
+                        } else {
+                            null
+                        }
                     }
                     var prevProgressPair by remember(celebrationToday, restoreEpoch) { mutableStateOf<Pair<Int, Int>?>(null) }
                     var prevHabitStreaks by remember(celebrationToday, restoreEpoch) { mutableStateOf<Map<Long, Int>?>(null) }
@@ -858,115 +1014,60 @@ fun ExecutingAppShell(
                         )
                     }
 
-                    val phase4Actions = remember(viewModel, navController, celebrationTodayIso, liveFeaturedBadgeRank) {
-                        Phase4Actions(
-                            openQuickLogForHabit = { habit, dateIso ->
-                                quickNumericRequest = habit to dateIso
-                            },
-                            openQuickLogForTracker = { tracker, dateIso ->
-                                quickTrackerRequest = tracker to dateIso
-                            },
-                            incrementHabitQuickly = { habit, dateIso, delta ->
-                                viewModel.incrementHabitQuickly(habit, dateIso, delta)
-                            },
-                            incrementTrackerQuickly = { trackerId, dateIso, delta ->
-                                viewModel.incrementTrackerQuickly(trackerId, dateIso, delta)
-                            },
-                            launchFocusForHabit = { habit, currentRecorded ->
-                                viewModel.prepareFocusForHabit(habit, currentRecorded)
-                                navController.navigate(Routes.FOCUS) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            openDayClosing = {
-                                showDayClosingSheet = true
-                            },
-                            dismissSmartNextAction = { key ->
-                                viewModel.dismissSmartNextAction(key)
-                            },
-                            executeSmartNextAction = { rec ->
-                                when (rec.kind) {
-                                    SmartNextKind.FOCUS_SESSION -> {
-                                        // Open existing Focus experience directly without overwriting or duplicating the active/paused session
-                                        navController.navigate(Routes.FOCUS) {
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                    SmartNextKind.HABIT -> {
-                                        val h = rec.habit ?: return@Phase4Actions
-                                        when (h.type) {
-                                            HabitType.DURATION -> {
-                                                viewModel.prepareFocusForHabit(h, rec.currentValue)
-                                                navController.navigate(Routes.FOCUS) {
-                                                    launchSingleTop = true
-                                                }
-                                            }
-                                            HabitType.NUMERICAL -> {
-                                                val step = LinkedTrackerEngine.quickStepForHabit(
-                                                    h,
-                                                    rec.linkedTracker,
-                                                    settingsState.value.waterCupSizeMl
-                                                )
-                                                viewModel.incrementHabitQuickly(h, currentDateState.value.toString(), step)
-                                            }
-                                            HabitType.BOOLEAN, HabitType.AVOIDANCE -> {
-                                                viewModel.toggleHabit(h, currentDateState.value.toString())
-                                            }
-                                        }
-                                    }
-                                    SmartNextKind.TASK -> rec.task?.let { viewModel.toggleTask(it) }
-                                    SmartNextKind.PLANNER_BLOCK -> rec.block?.let { viewModel.togglePlannerBlock(it) }
-                                    SmartNextKind.DAY_CLOSING -> showDayClosingSheet = true
-                                }
-                            },
-                            openSmartNextDetails = { rec ->
-                                when (rec.kind) {
-                                    SmartNextKind.FOCUS_SESSION -> {
-                                        navController.navigate(Routes.FOCUS) {
-                                            launchSingleTop = true
-                                        }
-                                    }
-                                    SmartNextKind.HABIT -> rec.habit?.let { h ->
-                                        if (h.type == HabitType.NUMERICAL) {
-                                            quickNumericRequest = h to currentDateState.value.toString()
-                                        } else {
-                                            navController.navigate(Routes.habitDetail(h.id))
-                                        }
-                                    }
-                                    SmartNextKind.TASK -> navController.navigate(Routes.CALENDAR)
-                                    SmartNextKind.PLANNER_BLOCK -> navController.navigate(Routes.CALENDAR)
-                                    SmartNextKind.DAY_CLOSING -> showDayClosingSheet = true
-                                }
-                            },
-                            linkHabitToTracker = { habitId, trackerId, strategy, refDateIso ->
-                                viewModel.linkHabitToTracker(habitId, trackerId, strategy, refDateIso)
-                            },
-                            unlinkHabitFromTracker = { habitId ->
-                                viewModel.unlinkHabitFromTracker(habitId)
-                            },
-                            openStreakDetails = {
-                                navController.navigate(Routes.STREAK_DETAILS) {
-                                    launchSingleTop = true
-                                }
-                            },
-                            openSmartPaste = { dateIso ->
-                                smartPasteRequest = dateIso ?: currentDateState.value.toString()
-                            },
-                            saveHabitGuarded = { habit ->
-                                viewModel.saveHabitGuarded(habit)
-                            },
-                            saveTaskGuarded = { task ->
-                                viewModel.saveTaskGuarded(task)
-                            },
-                            savePlannerBlockGuarded = { block ->
-                                viewModel.savePlannerBlockGuarded(block)
-                            },
-                            linkHabitToTrackerGuarded = { habitId, trackerId, strategy, refDateIso ->
-                                viewModel.linkHabitToTrackerGuarded(habitId, trackerId, strategy, refDateIso)
-                            },
+                    val shouldPromptEveningInbox = remember(
+                        liveInboxCount,
+                        liveSettings.eveningInboxReviewEnabled,
+                        liveSettings.eveningInboxReviewTimeMinutes,
+                        liveSettings.lastEveningReviewPromptDateIso,
+                        liveSettings.quietHoursEnabled,
+                        liveSettings.quietHoursStartMinutes,
+                        liveSettings.quietHoursEndMinutes,
+                        liveSettings.activeFocusRunning,
+                        celebrationTodayIso
+                    ) {
+                        val nowTime = java.time.LocalTime.now()
+                        InboxEngine.shouldShowEveningReviewPrompt(
+                            eveningReviewEnabled = liveSettings.eveningInboxReviewEnabled,
+                            inboxCount = liveInboxCount,
+                            reviewTimeMinutes = liveSettings.eveningInboxReviewTimeMinutes,
+                            nowMinutes = nowTime.hour * 60 + nowTime.minute,
+                            todayIso = celebrationTodayIso,
+                            lastPromptedDateIso = liveSettings.lastEveningReviewPromptDateIso,
+                            isFocusRunning = liveSettings.activeFocusRunning,
+                            quietHoursEnabled = liveSettings.quietHoursEnabled,
+                            quietStartMinutes = liveSettings.quietHoursStartMinutes,
+                            quietEndMinutes = liveSettings.quietHoursEndMinutes
+                        )
+                    }
+
+                    val phase4Actions = remember(
+                        viewModel,
+                        navController,
+                        celebrationTodayIso,
+                        liveFeaturedBadgeRank,
+                        liveSettings.skippedTaskKeys,
+                        liveRankingState.highestEarnedRank,
+                        liveIsMaxAuraActive,
+                        liveInboxCount,
+                        shouldPromptEveningInbox
+                    ) {
+                        buildShellPhase4Actions(
+                            viewModel = viewModel,
+                            navController = navController,
+                            settingsState = settingsState,
+                            currentDateState = currentDateState,
+                            liveInboxCount = liveInboxCount,
+                            shouldPromptEveningInbox = shouldPromptEveningInbox,
+                            skippedTaskKeys = liveSettings.skippedTaskKeys,
                             featuredBadgeRank = liveFeaturedBadgeRank,
                             highestEarnedRank = liveRankingState.highestEarnedRank,
-                            isMaxAuraActive = liveIsMaxAuraActive
+                            isMaxAuraActive = liveIsMaxAuraActive,
+                            onOpenQuickNumeric = { h, d -> quickNumericRequest = h to d },
+                            onOpenQuickTracker = { t, d -> quickTrackerRequest = t to d },
+                            onOpenDayClosing = { showDayClosingSheet = true },
+                            onOpenSmartPaste = { d -> smartPasteRequest = d },
+                            onOpenQuickCapture = { showQuickCaptureSheet = true },
+                            onOpenFlexCard = { cat -> flexCardCategory = cat }
                         )
                     }
 
@@ -982,7 +1083,26 @@ fun ExecutingAppShell(
                             LocalSharedTransitionScope provides this,
                             LocalAllowTaskSharedElements provides allowTaskSharedElements,
                             LocalUniversalWidgetSession provides widgetSession,
-                            LocalPhase4Actions provides phase4Actions
+                            LocalPhase4Actions provides phase4Actions,
+                            LocalHomePersonalGrowthState provides HomePersonalGrowthState(
+                                activeCommitments = liveCommitments,
+                                lastVariableRewardOutcome = liveLastVariableRewardOutcome,
+                                onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
+                                onDismissCommitment = { viewModel.dismissCommitmentChallenge(it) },
+                                onDismissVariableReward = { viewModel.dismissVariableRewardOutcome() },
+                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
+                                feedbackMilestoneBand = eligibleFeedbackBand,
+                                onRecordFeedbackMilestone = { band, _ ->
+                                    viewModel.updateSettings { s ->
+                                        s.copy(lastFeedbackPromptMilestoneCount = maxOf(s.lastFeedbackPromptMilestoneCount, band))
+                                    }
+                                },
+                                onDismissFeedbackPermanently = {
+                                    viewModel.updateSettings { s ->
+                                        s.copy(feedbackPromptDismissed = true)
+                                    }
+                                }
+                            )
                         ) {
                             Box(
                                 modifier = Modifier
@@ -990,15 +1110,119 @@ fun ExecutingAppShell(
                                     .background(liveColors.background)
                                     .nestedScroll(navScrollConnection)
                             ) {
+                                val sharedFocusCallbacks = remember(viewModel, liveAllBlocks, ctx) {
+                                    FocusControllerCallbacks(
+                                        plannerBlocks = liveAllBlocks,
+                                        onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
+                                            viewModel.startOrResumeFocus(m, p, sec, hId, tId, gId, lbl)
+                                        },
+                                        onPause = { viewModel.pauseFocus() },
+                                        onFinish = { completed, updateHabit, completeTask ->
+                                            viewModel.finishFocusSession(completed, updateHabit, completeTask)
+                                        },
+                                        onCancel = { viewModel.cancelFocusSession() },
+                                        onExtendFocus = { mins -> viewModel.extendActiveFocusMinutes(mins) },
+                                        onSkipBreak = { viewModel.skipActiveFocusBreak() },
+                                        onSelectProfile = { profile -> viewModel.selectFocusProfile(profile) },
+                                        onSetDefaultProfile = { id -> viewModel.setDefaultFocusProfile(id) },
+                                        onSaveProfile = { profile -> viewModel.saveFocusProfile(profile) },
+                                        onDeleteProfile = { id -> viewModel.deleteFocusProfile(id) },
+                                        onSaveSchedule = { rule -> viewModel.saveFocusSchedule(rule) },
+                                        onDeleteSchedule = { id -> viewModel.deleteFocusSchedule(id) },
+                                        onSkipScheduleToday = { id -> viewModel.skipFocusScheduleToday(id) },
+                                        onSetAmbientSound = { sound, vol -> viewModel.setFocusAmbientSound(sound, vol) },
+                                        onShowToast = { msg ->
+                                            android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
+                                        }
+                                    )
+                                }
+
                                 fun isTabSwitch(from: String?, to: String?): Boolean =
-                                    from != null && to != null && from in primaryTabRoutes && to in primaryTabRoutes
+                                    from != null && to != null &&
+                                        (from in primaryTabRoutes || from == Routes.FOCUS) &&
+                                        (to in primaryTabRoutes || to == Routes.FOCUS)
 
                                 fun isOnboardingFlow(from: String?, to: String?): Boolean =
-                                    from == Routes.ONBOARDING || to == Routes.ONBOARDING
+                                    from == Routes.ONBOARDING || to == Routes.ONBOARDING ||
+                                        from == Routes.AUTH_GATE || to == Routes.AUTH_GATE
 
                                 Box(
                                     modifier = Modifier.fillMaxSize()
                                 ) {
+                                val activeEntryState = rememberUpdatedState(activeEntry)
+                                val visibleEntriesState = rememberUpdatedState(visibleEntries)
+                                val prevCommittedRouteState = rememberUpdatedState(prevCommittedRoute)
+                                val sharedFocusCallbacksState = rememberUpdatedState(sharedFocusCallbacks)
+                                val deepLinkStatsTabState = rememberUpdatedState(deepLinkStatsTab)
+                                val deepLinkStatsSectionState = rememberUpdatedState(deepLinkStatsSection)
+                                val deepLinkCalendarDateIsoState = rememberUpdatedState(deepLinkCalendarDateIso)
+                                val deepLinkTrackerKeyState = rememberUpdatedState(deepLinkTrackerKey)
+                                val shellNavScope = remember(navController, viewModel) {
+                                    ExecutingShellNavScope(
+                                        viewModel = viewModel,
+                                        navController = navController,
+                                        primaryTabRoutes = primaryTabRoutes,
+                                        activeEntryState = activeEntryState,
+                                        visibleEntriesState = visibleEntriesState,
+                                        prevCommittedRouteState = prevCommittedRouteState,
+                                        reduceMotionState = reduceMotionState,
+                                        colorsState = colorsState,
+                                        settingsState = settingsState,
+                                        currentDateState = currentDateState,
+                                        activeHabitsState = activeHabitsState,
+                                        archivedHabitsState = archivedHabitsState,
+                                        allHabitsState = allHabitsState,
+                                        allLogsState = allLogsState,
+                                        routinesState = routinesState,
+                                        routineCrossRefsState = routineCrossRefsState,
+                                        goalsState = goalsState,
+                                        allTasksState = allTasksState,
+                                        allBlocksState = allBlocksState,
+                                        journalEntriesState = journalEntriesState,
+                                        trackersState = trackersState,
+                                        trackerLogsState = trackerLogsState,
+                                        focusSessionsState = focusSessionsState,
+                                        customTemplatesState = customTemplatesState,
+                                        reviewsState = reviewsState,
+                                        inboxItemsState = inboxItemsState,
+                                        timetableBatchesState = timetableBatchesState,
+                                        timetableEntriesState = timetableEntriesState,
+                                        timetableOverridesState = timetableOverridesState,
+                                        executionStreakState = executionStreakState,
+                                        rankingState = rankingStateHolder,
+                                        rewardsSnapshotState = rewardsSnapshotState,
+                                        entitlementState = entitlementStateHolder,
+                                        streakIntelligenceState = streakIntelligenceState,
+                                        featuredBadgeRankState = featuredBadgeRankState,
+                                        voiceAttachmentsState = voiceAttachmentsState,
+                                        commitmentsState = commitmentsState,
+                                        programEnrollmentsState = programEnrollmentsState,
+                                        rewardLedgerEntriesState = rewardLedgerEntriesState,
+                                        streakFreezeState = streakFreezeStateHolder,
+                                        lastVariableRewardOutcomeState = lastVariableRewardOutcomeState,
+                                        focusCallbacksState = sharedFocusCallbacksState,
+                                        deepLinkStatsTabState = deepLinkStatsTabState,
+                                        deepLinkStatsSectionState = deepLinkStatsSectionState,
+                                        deepLinkCalendarDateIsoState = deepLinkCalendarDateIsoState,
+                                        deepLinkTrackerKeyState = deepLinkTrackerKeyState,
+                                        onConsumeStatsFocus = {
+                                            deepLinkStatsTab = null
+                                            deepLinkStatsSection = null
+                                        },
+                                        onConsumeCalendarDate = { deepLinkCalendarDateIso = null },
+                                        onConsumeTrackerKey = { deepLinkTrackerKey = null },
+                                        navigateToPrimaryTab = { navigateToPrimaryTab(it) },
+                                        onOpenQuickHabitSheet = { showQuickHabitSheet = true },
+                                        onOpenQuickCaptureSheet = { showQuickCaptureSheet = true },
+                                        onOpenQuickNumeric = { h, d -> quickNumericRequest = h to d },
+                                        onOpenSmartPaste = { d -> smartPasteRequest = d },
+                                        onOpenMarkdownExport = { scope, entryId ->
+                                            markdownInitialScope = scope
+                                            markdownSingleEntryId = entryId
+                                            showMarkdownExportSheet = true
+                                        }
+                                    )
+                                }
                                 NavHost(
                                     navController = navController,
                                     startDestination = startDest,
@@ -1088,853 +1312,8 @@ fun ExecutingAppShell(
                                         }
                                     }
                                 ) {
-                                composable(Routes.ONBOARDING) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        OnboardingScreen(
-                                            currentBase = liveSettings.baseAppearance,
-                                            currentAccent = liveSettings.accentPalette,
-                                            onPreviewAppearance = { base, accent ->
-                                                viewModel.updateSettings { it.copy(baseAppearance = base, accentPalette = accent) }
-                                            },
-                                            onComplete = { base, accent, name, chosenHabits, enableNotif ->
-                                                viewModel.completeOnboarding(base, accent, name, chosenHabits, enableNotif) { res ->
-                                                    if (res.isSuccess) {
-                                                        navController.navigate(PrimaryTab.HOME.route) {
-                                                            popUpTo(Routes.ONBOARDING) { inclusive = true }
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            onSkip = {
-                                                viewModel.updateSettings { it.copy(onboardingCompleted = true) }
-                                                navController.navigate(PrimaryTab.HOME.route) {
-                                                    popUpTo(Routes.ONBOARDING) { inclusive = true }
-                                                }
-                                            }
-                                        )
-                                    }
+                                    registerExecutingRoutes(shellNavScope)
                                 }
-
-                                composable(PrimaryTab.HOME.route) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        when (liveSettings.appEdition) {
-                                            AppEdition.VERTEX -> VertexEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allHabits = liveAllHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                allTasks = liveAllTasks,
-                                                onToggleTask = { viewModel.toggleTask(it) },
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onDeleteHabit = { viewModel.deleteHabit(it) },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenLicenses = { navController.navigate(Routes.LICENSES) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                trackers = liveTrackers,
-                                                trackerLogs = liveTrackerLogs,
-                                                journalEntries = liveJournalEntries,
-                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                                rankingState = liveRankingState,
-                                                rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
-                                            )
-
-                                            AppEdition.NEON -> NeonEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                allHabits = liveAllHabits,
-                                                allTasks = liveAllTasks,
-                                                allBlocks = liveAllBlocks,
-                                                routines = liveRoutines,
-                                                journalEntries = liveJournalEntries,
-                                                trackers = liveTrackers,
-                                                trackerLogs = liveTrackerLogs,
-                                                focusSessions = liveFocusSessions,
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onDeleteHabit = { viewModel.deleteHabit(it) },
-                                                onArchiveHabit = { id, arch -> viewModel.setHabitArchived(id, arch) },
-                                                onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
-                                                onToggleTask = { viewModel.toggleTask(it) },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                                onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) },
-                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                                rankingState = liveRankingState,
-                                                rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
-                                            )
-
-                                            AppEdition.LUMINA -> LuminaEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allHabits = liveAllHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                focusSessions = liveFocusSessions,
-                                                allTasks = liveAllTasks,
-                                                onToggleTask = { viewModel.toggleTask(it) },
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onDeleteHabit = { viewModel.deleteHabit(it) },
-                                                onStartOrResumeFocus = { mode, phase, sec, hid, label ->
-                                                    viewModel.startOrResumeFocus(mode, phase, sec, hid, null, null, label)
-                                                },
-                                                onPauseFocus = { viewModel.pauseFocus() },
-                                                onFinishFocus = { completed, updateHabit ->
-                                                    viewModel.finishFocusSession(completed, updateHabit)
-                                                },
-                                                onCancelFocus = { viewModel.cancelFocusSession() },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) },
-                                                trackers = liveTrackers,
-                                                trackerLogs = liveTrackerLogs,
-                                                journalEntries = liveJournalEntries,
-                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                                rankingState = liveRankingState,
-                                                rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
-                                            )
-
-                                            AppEdition.MOCHI -> MochiEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allHabits = liveAllHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                allTasks = liveAllTasks,
-                                                trackers = liveTrackers,
-                                                trackerLogs = liveTrackerLogs,
-                                                journalEntries = liveJournalEntries,
-                                                focusSessions = liveFocusSessions,
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onDeleteHabit = { viewModel.deleteHabit(it) },
-                                                onToggleTask = { viewModel.toggleTask(it) },
-                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                                onStartOrResumeFocus = { mode, phase, sec, hid, label ->
-                                                    viewModel.startOrResumeFocus(mode, phase, sec, hid, null, null, label)
-                                                },
-                                                onPauseFocus = { viewModel.pauseFocus() },
-                                                onFinishFocus = { completed, updateHabit ->
-                                                    viewModel.finishFocusSession(completed, updateHabit)
-                                                },
-                                                onCancelFocus = { viewModel.cancelFocusSession() },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                                onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                                onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) },
-                                                rankingState = liveRankingState,
-                                                rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
-                                            )
-
-                                            AppEdition.AURA -> AuraEditionRoot(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allHabits = liveAllHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                allTasks = liveAllTasks,
-                                                allBlocks = liveAllBlocks,
-                                                focusSessions = liveFocusSessions,
-                                                trackers = liveTrackers,
-                                                trackerLogs = liveTrackerLogs,
-                                                journalEntries = liveJournalEntries,
-                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d.toString()) },
-                                                onOpenNumericLog = { h, d -> quickNumericRequest = h to d.toString() },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onDeleteHabit = { viewModel.deleteHabit(it.id) },
-                                                onToggleTask = { viewModel.toggleTask(it) },
-                                                onSaveTask = { viewModel.saveTask(it) },
-                                                onDeleteTask = { viewModel.deleteTask(it) },
-                                                onSavePlannerBlock = { viewModel.savePlannerBlock(it) },
-                                                onDeletePlannerBlock = { viewModel.deletePlannerBlock(it) },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                onOpenBackup = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onUpdateSettings = { viewModel.updateSettings(it) },
-                                                rankingState = liveRankingState,
-                                                rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
-                                            )
-
-                                            AppEdition.CLASSIC -> HomeScreen(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allHabits = liveAllHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                allTasks = liveAllTasks,
-                                                allBlocks = liveAllBlocks,
-                                                trackers = liveTrackers,
-                                                trackerLogs = liveTrackerLogs,
-                                                reviews = liveReviews,
-                                                journalEntries = liveJournalEntries,
-                                                onToggleHabit = { viewModel.toggleHabit(it) },
-                                                onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
-                                                onLogHabitDelta = { h, delta ->
-                                                    viewModel.incrementHabitQuickly(h, currentDateState.value.toString(), delta)
-                                                },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onOpenHabitCreator = { showQuickHabitSheet = true },
-                                                onOpenHabitNumericLog = { h -> quickNumericRequest = h to LocalDate.now().toString() },
-                                                onOpenTasks = { navigateToPrimaryTab(PrimaryTab.TASKS) },
-                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                                onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                                                onOpenStats = { navigateToPrimaryTab(PrimaryTab.STATS) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                                                onLogMood = { level ->
-                                                    val moodTracker = liveTrackers.firstOrNull { it.key == "mood" }
-                                                    if (moodTracker != null) {
-                                                        viewModel.logTrackerValue(moodTracker.id, LocalDate.now().toString(), level.toDouble())
-                                                    }
-                                                },
-                                                onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                                onSaveHabit = { viewModel.saveHabit(it) },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onUpdateSettings = { viewModel.updateSettings(it) },
-                                                onOpenAppearanceStudio = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                                rankingState = liveRankingState,
-                                                rewardsSnapshot = liveRewardsSnapshot,
-                                                onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                                onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                composable(PrimaryTab.TASKS.route) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        TasksScreen(
-                                            activeHabits = liveActiveHabits,
-                                            archivedHabits = liveArchivedHabits,
-                                            allLogs = liveAllLogs,
-                                            goals = liveGoals,
-                                            customTemplates = liveCustomTemplates,
-                                            deletedBuiltInTemplateIds = liveSettings.deletedBuiltInTemplateIds,
-                                            journalEntries = liveJournalEntries,
-                                            trackers = liveTrackers,
-                                            trackerLogs = liveTrackerLogs,
-                                            appLockEnabled = liveSettings.appLockEnabled,
-                                            onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                            onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
-                                            onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
-                                            onSaveTask = { viewModel.saveHabit(it) },
-                                            onDuplicateHabit = { viewModel.duplicateHabit(it) },
-                                            onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
-                                            onArchiveHabit = { id, arch -> viewModel.setHabitArchived(id, arch) },
-                                            onDeleteTask = { viewModel.deleteHabit(it) },
-                                            onReorderHabits = { viewModel.reorderHabits(it) },
-                                            onRolloverTasks = { ids, target -> viewModel.rolloverOnceTasks(ids, target) },
-                                            onApplyTemplateDay = { tpl, dateIso ->
-                                                viewModel.applyTemplateDay(tpl, dateIso)
-                                            },
-                                            onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
-                                            onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
-                                            onDeleteBuiltInTemplate = { id ->
-                                                viewModel.updateSettings { s ->
-                                                    s.copy(deletedBuiltInTemplateIds = s.deletedBuiltInTemplateIds + id)
-                                                }
-                                            },
-                                            onRestoreDefaultTemplates = {
-                                                viewModel.updateSettings { s ->
-                                                    s.copy(deletedBuiltInTemplateIds = emptySet())
-                                                }
-                                            },
-                                            onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                            onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                            onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
-                                            onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                            allTasks = liveAllTasks,
-                                            onToggleTask = { viewModel.toggleTask(it) },
-                                            settings = liveSettings,
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(PrimaryTab.STATS.route) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        StatsScreen(
-                                            settings = liveSettings,
-                                            activeHabits = liveActiveHabits,
-                                            allHabits = liveAllHabits,
-                                            allLogs = liveAllLogs,
-                                            routines = liveRoutines,
-                                            goals = liveGoals,
-                                            allTasks = liveAllTasks,
-                                            journalEntries = liveJournalEntries,
-                                            trackers = liveTrackers,
-                                            trackerLogs = liveTrackerLogs,
-                                            focusSessions = liveFocusSessions,
-                                            onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                            onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                            onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                            onUpdateScoreWeights = { w -> viewModel.updateSettings { it.copy(scoreWeights = w) } },
-                                            onUpdateSettings = { viewModel.updateSettings(it) },
-                                            initialPeriodTab = deepLinkStatsTab,
-                                            initialSection = deepLinkStatsSection,
-                                            onConsumeInitialFocus = {
-                                                deepLinkStatsTab = null
-                                                deepLinkStatsSection = null
-                                            }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.WIDGET_INSIGHTS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-                                            ExecutingTopBar(
-                                                title = "Insights",
-                                                onBack = { navController.popBackStack() }
-                                            )
-                                            StatsScreen(
-                                                settings = liveSettings,
-                                                activeHabits = liveActiveHabits,
-                                                allHabits = liveAllHabits,
-                                                allLogs = liveAllLogs,
-                                                routines = liveRoutines,
-                                                goals = liveGoals,
-                                                allTasks = liveAllTasks,
-                                                journalEntries = liveJournalEntries,
-                                                trackers = liveTrackers,
-                                                trackerLogs = liveTrackerLogs,
-                                                focusSessions = liveFocusSessions,
-                                                onOpenWeeklyReview = { navController.navigate(Routes.WEEKLY_REVIEW) },
-                                                onOpenFocus = { navController.navigate(Routes.FOCUS) },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                onOpenTrackers = { navController.navigate(Routes.TRACKERS) },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onUpdateScoreWeights = { w -> viewModel.updateSettings { it.copy(scoreWeights = w) } },
-                                                onUpdateSettings = { viewModel.updateSettings(it) },
-                                                initialPeriodTab = deepLinkStatsTab,
-                                                initialSection = deepLinkStatsSection,
-                                                onConsumeInitialFocus = {
-                                                    deepLinkStatsTab = null
-                                                    deepLinkStatsSection = null
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                composable(Routes.WIDGET_TASKS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
-                                            ExecutingTopBar(
-                                                title = "Tasks & Habits",
-                                                onBack = { navController.popBackStack() }
-                                            )
-                                            TasksScreen(
-                                                activeHabits = liveActiveHabits,
-                                                archivedHabits = liveArchivedHabits,
-                                                allLogs = liveAllLogs,
-                                                goals = liveGoals,
-                                                customTemplates = liveCustomTemplates,
-                                                deletedBuiltInTemplateIds = liveSettings.deletedBuiltInTemplateIds,
-                                                journalEntries = liveJournalEntries,
-                                                trackers = liveTrackers,
-                                                trackerLogs = liveTrackerLogs,
-                                                appLockEnabled = liveSettings.appLockEnabled,
-                                                onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                                onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
-                                                onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
-                                                onSaveTask = { viewModel.saveHabit(it) },
-                                                onDuplicateHabit = { viewModel.duplicateHabit(it) },
-                                                onToggleTopThree = { viewModel.toggleHabitTopThree(it) },
-                                                onArchiveHabit = { id, arch -> viewModel.setHabitArchived(id, arch) },
-                                                onDeleteTask = { viewModel.deleteHabit(it) },
-                                                onReorderHabits = { viewModel.reorderHabits(it) },
-                                                onRolloverTasks = { ids, target -> viewModel.rolloverOnceTasks(ids, target) },
-                                                onApplyTemplateDay = { tpl, dateIso -> viewModel.applyTemplateDay(tpl, dateIso) },
-                                                onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
-                                                onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
-                                                onDeleteBuiltInTemplate = { id ->
-                                                    viewModel.updateSettings { s ->
-                                                        s.copy(deletedBuiltInTemplateIds = s.deletedBuiltInTemplateIds + id)
-                                                    }
-                                                },
-                                                onRestoreDefaultTemplates = {
-                                                    viewModel.updateSettings { s ->
-                                                        s.copy(deletedBuiltInTemplateIds = emptySet())
-                                                    }
-                                                },
-                                                onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                                onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                                onOpenRoutines = { navController.navigate(Routes.ROUTINES) },
-                                                onOpenCalendar = { navController.navigate(Routes.CALENDAR) },
-                                                onOpenGoals = { navController.navigate(Routes.GOALS) },
-                                                onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                                allTasks = liveAllTasks,
-                                                onToggleTask = { viewModel.toggleTask(it) },
-                                                settings = liveSettings,
-                                                onUpdateSettings = { viewModel.updateSettings(it) }
-                                            )
-                                        }
-                                    }
-                                }
-
-                                composable(
-                                    route = Routes.HABIT_DETAIL,
-                                    arguments = listOf(navArgument("habitId") { type = NavType.LongType })
-                                ) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        val habitId = entry.arguments?.getLong("habitId") ?: -1L
-                                        val habit = liveAllHabits.firstOrNull { it.id == habitId }
-                                        val hLogs = liveAllLogs.filter { it.habitId == habitId }
-                                        HabitDetailScreen(
-                                            habit = habit,
-                                            logs = hLogs,
-                                            goals = liveGoals,
-                                            trackers = liveTrackers,
-                                            trackerLogs = liveTrackerLogs,
-                                            onBack = { navController.popBackStack() },
-                                            onToggleDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                            onLogValueDate = { h, d, v -> viewModel.logHabitValue(h, d, v) },
-                                            onSetExplicitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
-                                            onSaveHabit = { viewModel.saveHabit(it) },
-                                            onArchive = { id, arch -> viewModel.setHabitArchived(id, arch) },
-                                            onDelete = { viewModel.deleteHabit(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.ROUTINES) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        RoutinesScreen(
-                                            routines = liveRoutines,
-                                            activeHabits = liveActiveHabits,
-                                            allLogs = liveAllLogs,
-                                            onBack = { navController.popBackStack() },
-                                            onSaveRoutine = { r, ids -> viewModel.saveRoutine(r, ids) },
-                                            onDeleteRoutine = { viewModel.deleteRoutine(it) },
-                                            onToggleHabit = { viewModel.toggleHabit(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.GOALS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        GoalsScreen(
-                                            goals = liveGoals,
-                                            habits = liveActiveHabits,
-                                            logs = liveAllLogs,
-                                            tasks = liveAllTasks,
-                                            onBack = { navController.popBackStack() },
-                                            onOpenGoalDetail = { id -> navController.navigate(Routes.goalDetail(id)) },
-                                            onSaveGoal = { g, milestones -> viewModel.saveGoal(g, milestones) }
-                                        )
-                                    }
-                                }
-
-                                composable(
-                                    route = Routes.GOAL_DETAIL,
-                                    arguments = listOf(navArgument("goalId") { type = NavType.LongType })
-                                ) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        val goalId = entry.arguments?.getLong("goalId") ?: -1L
-                                        val gwm = liveGoals.firstOrNull { it.goal.id == goalId }
-                                        GoalDetailScreen(
-                                            goalWithMilestones = gwm,
-                                            habits = liveActiveHabits,
-                                            logs = liveAllLogs,
-                                            tasks = liveAllTasks,
-                                            onBack = { navController.popBackStack() },
-                                            onSaveGoal = { viewModel.saveGoal(it) },
-                                            onAddMilestone = { id, title -> viewModel.addMilestone(id, title) },
-                                            onToggleMilestone = { viewModel.toggleMilestone(it) },
-                                            onDeleteMilestone = { viewModel.deleteMilestone(it) },
-                                            onDeleteGoal = { viewModel.deleteGoal(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.CALENDAR) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        CalendarScreen(
-                                            habits = liveAllHabits,
-                                            logs = liveAllLogs,
-                                            tasks = liveAllTasks,
-                                            blocks = liveAllBlocks,
-                                            journalEntries = liveJournalEntries,
-                                            trackers = liveTrackers,
-                                            trackerLogs = liveTrackerLogs,
-                                            focusSessions = liveFocusSessions,
-                                            goals = liveGoals,
-                                            scoreWeights = liveSettings.scoreWeights,
-                                            appLockEnabled = liveSettings.appLockEnabled,
-                                            onBack = { navController.popBackStack() },
-                                            onToggleHabitOnDate = { h, d -> viewModel.toggleHabit(h, d) },
-                                            onLogHabitValue = { h, d, v -> viewModel.logHabitValue(h, d, v) },
-                                            onSetHabitState = { h, d, st -> viewModel.setHabitState(h, d, st) },
-                                            onToggleTask = { viewModel.toggleTask(it) },
-                                            onSaveTask = { viewModel.saveHabit(it) },
-                                            onOpenHabitDetail = { id -> navController.navigate(Routes.habitDetail(id)) },
-                                            onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-                                            onLogTrackerValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                            onDeleteTrackerLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
-                                            onOpenJournal = { navController.navigate(Routes.JOURNAL) },
-                                            settings = liveSettings,
-                                            onUpdateSettings = { viewModel.updateSettings(it) },
-                                            initialDateIso = deepLinkCalendarDateIso,
-                                            onConsumeInitialDate = { deepLinkCalendarDateIso = null }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.FOCUS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        FocusScreen(
-                                            settings = liveSettings,
-                                            habits = liveActiveHabits,
-                                            tasks = liveAllTasks,
-                                            goals = liveGoals,
-                                            sessions = liveFocusSessions,
-                                            onBack = { navController.popBackStack() },
-                                            onStartOrResume = { m, p, sec, hId, tId, gId, lbl ->
-                                                viewModel.startOrResumeFocus(m, p, sec, hId, tId, gId, lbl)
-                                            },
-                                            onPause = { viewModel.pauseFocus() },
-                                            onFinish = { completed, updateHabit -> viewModel.finishFocusSession(completed, updateHabit) },
-                                            onCancel = { viewModel.cancelFocusSession() },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.JOURNAL) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        JournalScreen(
-                                            entries = liveJournalEntries,
-                                            onBack = { navController.popBackStack() },
-                                            onSaveEntryImmediate = { viewModel.saveJournalEntryImmediate(it) },
-                                            onDeleteEntry = { viewModel.deleteJournalEntry(it) },
-                                            onOpenDebrief = { navController.navigate(Routes.DAILY_DEBRIEF) },
-                                            onUpdateJournalFont = { font ->
-                                                viewModel.updateSettings { s -> s.copy(journalFont = font) }
-                                            }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.DAILY_DEBRIEF) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        DailyDebriefScreen(
-                                            habits = liveActiveHabits,
-                                            logs = liveAllLogs,
-                                            entries = liveJournalEntries,
-                                            onBack = { navController.popBackStack() },
-                                            onSaveDebrief = { d, w, s, l, imp, mood, done ->
-                                                viewModel.saveDailyDebrief(d, w, s, l, imp, mood, done)
-                                            }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.TRACKERS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        TrackersScreen(
-                                            trackers = liveTrackers,
-                                            trackerLogs = liveTrackerLogs,
-                                            onBack = { navController.popBackStack() },
-                                            onSetEnabled = { t, e -> viewModel.setTrackerEnabled(t, e) },
-                                            onLogValue = { id, d, v -> viewModel.logTrackerValue(id, d, v) },
-                                            onDeleteLog = { id, d -> viewModel.deleteTrackerLog(id, d) },
-                                            onUpdateTarget = { t, target -> viewModel.updateTrackerTarget(t, target) },
-                                            onSaveCustomTracker = { viewModel.saveCustomTracker(it) },
-                                            onDeleteCustomTracker = { viewModel.deleteCustomTracker(it) },
-                                            initialTrackerKey = deepLinkTrackerKey,
-                                            onConsumeInitialTrackerKey = { deepLinkTrackerKey = null }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.TEMPLATES) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        TemplatesScreen(
-                                            activeHabits = liveActiveHabits,
-                                            customTemplates = liveCustomTemplates,
-                                            deletedBuiltInIds = liveSettings.deletedBuiltInTemplateIds,
-                                            onBack = { navController.popBackStack() },
-                                            onImportTemplate = { tpl, h, b, r -> viewModel.importTemplate(tpl, h, b, r) },
-                                            onSaveCustomTemplate = { viewModel.saveCustomTemplate(it) },
-                                            onDuplicateCustomTemplate = { viewModel.duplicateCustomTemplate(it) },
-                                            onDeleteCustomTemplate = { viewModel.deleteCustomTemplate(it) },
-                                            onDeleteBuiltInTemplate = { id ->
-                                                viewModel.updateSettings { s ->
-                                                    s.copy(deletedBuiltInTemplateIds = s.deletedBuiltInTemplateIds + id)
-                                                }
-                                            },
-                                            onRestoreDefaultTemplates = {
-                                                viewModel.updateSettings { s ->
-                                                    s.copy(deletedBuiltInTemplateIds = emptySet())
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.WEEKLY_REVIEW) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        WeeklyReviewScreen(
-                                            habits = liveActiveHabits,
-                                            logs = liveAllLogs,
-                                            tasks = liveAllTasks,
-                                            goals = liveGoals,
-                                            focusSessions = liveFocusSessions,
-                                            existingReviews = liveReviews,
-                                            onBack = { navController.popBackStack() },
-                                            onSaveReview = { viewModel.saveWeeklyReview(it) },
-                                            onExportPng = { viewModel.exportReportPng(it) },
-                                            onExportPdf = { viewModel.exportReportPdf(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.SETTINGS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        SettingsScreen(
-                                            settings = liveSettings,
-                                            onBack = { navController.popBackStack() },
-                                            onOpenAppearance = { navController.navigate(Routes.APPEARANCE_STUDIO) },
-                                            onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
-                                            onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS_SETTINGS) },
-                                            onOpenBackupRestore = { navController.navigate(Routes.BACKUP_RESTORE) },
-                                            onOpenPrivacySecurity = { navController.navigate(Routes.PRIVACY_SECURITY) },
-                                            onOpenAbout = { navController.navigate(Routes.ABOUT) },
-                                            onOpenTemplates = { navController.navigate(Routes.TEMPLATES) },
-                                            onUpdateSettings = { viewModel.updateSettings(it) },
-                                            onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) },
-                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
-                                            onOpenHomescreenWidgets = { navController.navigate(Routes.HOMESCREEN_WIDGETS) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.HOMESCREEN_WIDGETS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        HomescreenWidgetsSettingsScreen(
-                                            settings = liveSettings,
-                                            onBack = { navController.popBackStack() },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.RANKS_REWARDS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        RanksAndRewardsScreen(
-                                            executionStreak = liveExecutionStreak,
-                                            rankingState = liveRankingState,
-                                            rewardsSnapshot = liveRewardsSnapshot,
-                                            entitlementState = liveEntitlementState,
-                                            onBack = { navController.popBackStack() },
-                                            onClaimReward = { rewardId -> viewModel.claimReward(rewardId) },
-                                            onOpenPremiumPlans = { navController.navigate(Routes.PREMIUM_PLANS) },
-                                            onOpenStreakDetails = {
-                                                navController.navigate(Routes.STREAK_DETAILS) {
-                                                    launchSingleTop = true
-                                                }
-                                            },
-                                            featuredBadgeRank = liveFeaturedBadgeRank,
-                                            onSelectFeaturedBadge = { rank -> viewModel.setFeaturedBadgeRank(rank) },
-                                            maxAuraEnabled = liveSettings.maxAuraEnabled,
-                                            onToggleMaxAura = { enabled -> viewModel.setMaxAuraEnabled(enabled) },
-                                            activeEdition = liveSettings.appEdition
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.STREAK_DETAILS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        StreakDetailsScreen(
-                                            intelligence = liveStreakIntelligence,
-                                            rankingState = liveRankingState,
-                                            onBack = { navController.popBackStack() },
-                                            onOpenRanksAndRewards = {
-                                                navController.navigate(Routes.RANKS_REWARDS) {
-                                                    launchSingleTop = true
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.PREMIUM_PLANS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        PremiumPlansScreen(
-                                            entitlementState = liveEntitlementState,
-                                            onBack = { navController.popBackStack() },
-                                            onOpenRanksAndRewards = { navController.navigate(Routes.RANKS_REWARDS) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.APPEARANCE_STUDIO) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        AppearanceStudioScreen(
-                                            settings = liveSettings,
-                                            onBack = { navController.popBackStack() },
-                                            onOpenFontStudio = { navController.navigate(Routes.FONT_STUDIO) },
-                                            onUpdateSettings = { viewModel.updateSettings(it) },
-                                            onResetAppearance = {
-                                                viewModel.updateSettings { it.withResetAppearance() }
-                                            }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.FONT_STUDIO) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        FontStudioScreen(
-                                            settings = liveSettings,
-                                            onBack = { navController.popBackStack() },
-                                            onUpdateSettings = { viewModel.updateSettings(it) },
-                                            onResetFonts = {
-                                                viewModel.updateSettings {
-                                                    it.copy(
-                                                        fontChoice = FontChoice.DEFAULT,
-                                                        fontScaleMultiplier = 1.0f,
-                                                        headingFontChoice = FontChoice.DEFAULT,
-                                                        headingOnlyCustomFont = false,
-                                                        notebookJournalTypography = true,
-                                                        journalFont = JournalFontStyle.DEFAULT
-                                                    )
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.NOTIFICATIONS_SETTINGS) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        NotificationsSettingsScreen(
-                                            settings = liveSettings,
-                                            onBack = { navController.popBackStack() },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.BACKUP_RESTORE) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        BackupRestoreScreen(
-                                            habitCount = liveAllHabits.size,
-                                            logCount = liveAllLogs.size,
-                                            journalCount = liveJournalEntries.size,
-                                            onBack = { navController.popBackStack() },
-                                            onCreateEncryptedBackup = { pwdChars -> viewModel.buildEncryptedBackup(pwdChars) },
-                                            onCreateBackupJson = { viewModel.buildBackupJson() },
-                                            onCreateCsv = { viewModel.buildCsvExport() },
-                                            onInspectBackupFormat = { raw -> viewModel.inspectBackupFormat(raw) },
-                                            onValidateEncryptedBackup = { raw, pwdChars ->
-                                                viewModel.validateEncryptedBackup(raw, pwdChars)
-                                            },
-                                            onValidateBackup = { viewModel.validateBackup(it) },
-                                            onRestoreEncryptedBackup = { raw, pwdChars ->
-                                                viewModel.restoreEncryptedBackup(raw, pwdChars)
-                                            },
-                                            onRestoreBackup = { viewModel.restoreBackup(it) },
-                                            onRecordLocalBackupSaved = { viewModel.recordLocalBackupTimestamp() },
-                                            onClearAllData = {
-                                                viewModel.updateSmartPasteDraft(null)
-                                                viewModel.clearAllData()
-                                            },
-                                            settings = liveSettings,
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.PRIVACY_SECURITY) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        PrivacySecurityScreen(
-                                            settings = liveSettings,
-                                            onBack = { navController.popBackStack() },
-                                            onUpdateSettings = { viewModel.updateSettings(it) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.ABOUT) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        AboutScreen(
-                                            onBack = { navController.popBackStack() },
-                                            onOpenLicenses = { navController.navigate(Routes.LICENSES) }
-                                        )
-                                    }
-                                }
-
-                                composable(Routes.LICENSES) { entry ->
-                                    ScreenTransitionContainer(this, entry, activeEntry, visibleEntries, primaryTabRoutes, prevCommittedRoute, liveReduceMotion) {
-                                        LicensesScreen(onBack = { navController.popBackStack() })
-                                    }
-                                }
-                            }
                             }
 
                             // Overlay positioning cleanly above raised nav/gesture bar in ALL 5 themes
@@ -1971,8 +1350,29 @@ fun ExecutingAppShell(
                                 onDismiss = { showCompletionCelebration = false }
                             )
 
+                            val voiceRecordingActive by `in`.evorez.executing.platform.journal.VoiceRecordingSessionTracker
+                                .isRecordingActive.collectAsStateWithLifecycle()
+                            val isDeferringRankCelebration = showCompletionCelebration ||
+                                liveSettings.activeFocusRunning ||
+                                activeRoute == Routes.FOCUS ||
+                                activeRoute == Routes.JOURNAL ||
+                                activeRoute == Routes.DAILY_DEBRIEF ||
+                                activeRoute == Routes.AUTH_GATE ||
+                                activeRoute == Routes.ONBOARDING ||
+                                voiceRecordingActive
+                            val displayedRankCelebration = if (!isDeferringRankCelebration) {
+                                livePendingRankCelebration
+                            } else {
+                                null
+                            }
+                            LaunchedEffect(displayedRankCelebration?.id) {
+                                if (displayedRankCelebration != null) {
+                                    viewModel.markRankCelebrationPresented(displayedRankCelebration)
+                                }
+                            }
+
                             RankUnlockCelebrationOverlay(
-                                unlockedRank = if (!showCompletionCelebration) livePendingRankCelebration else null,
+                                unlockedRank = displayedRankCelebration,
                                 liteMode = liveSettings.liteMode,
                                 reducedMotion = liveReduceMotion,
                                 remainingQueuedCount = (livePendingRankCelebrationQueue.size - 1).coerceAtLeast(0),
@@ -2060,7 +1460,18 @@ fun ExecutingAppShell(
                         selectedTab = selectedTabState.value,
                         onSelectTab = { navigateToPrimaryTab(it) },
                         useExternalGlassSurface = true,
-                        onInteractionChanged = { interacting -> isNavInteracting = interacting }
+                        onInteractionChanged = { interacting -> isNavInteracting = interacting },
+                        showFocusTab = settingsState.value.focusShowInNavbar,
+                        isFocusSelected = isFocusRouteState.value,
+                        onSelectFocus = {
+                            isNavVisible = true
+                            scrollAccum.floatValue = 0f
+                            navController.navigate(Routes.FOCUS) {
+                                popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        }
                     )
                 }
             }
@@ -2147,7 +1558,11 @@ fun ExecutingAppShell(
             val useGlass = resolved.glassEnabled
             val liteBgArgb = colors.surfaceElevated.copy(alpha = 1f).toArgb()
             val liteBorderArgb = colors.border.toArgb()
-            val effectiveVisible = showBottomBar && (isNavVisible || !settings.autoHideNavOnScroll || selectedTab == PrimaryTab.HOME)
+            // P3: while the keyboard is open the floating pill steps aside instead of being
+            // squeezed by the IME; content keeps its own ime-aware padding.
+            val imeVisible = safeInsets.imeBottom > 8.dp
+            val effectiveVisible = showBottomBar && !imeVisible &&
+                (isNavVisible || !settings.autoHideNavOnScroll || selectedTab == PrimaryTab.HOME)
             val effectiveBubbleIntensity = if (useGlass) {
                 (LiquidGlassLiveState.liveBubbleIntensityOverride ?: resolved.effectiveGlassIntensity).coerceIn(0f, 1f)
             } else {
@@ -2311,148 +1726,185 @@ fun ExecutingAppShell(
         }
     )
 
-    if (showQuickHabitSheet) {
-        TaskEditorSheet(
-            initial = null,
-            goals = goals,
-            defaultScheduleType = ScheduleType.DAILY,
-            defaultTopThree = false,
-            trackers = trackers,
-            habitLogs = allLogs,
-            trackerLogs = trackerLogs,
-            waterCupSizeMl = settings.waterCupSizeMl,
-            onDismiss = {
-                showQuickHabitSheet = false
-            },
-            onEnsureRemindersEnabled = { viewModel.ensureRemindersEnabled() },
-            onSave = {
-                viewModel.saveHabit(it)
-                showQuickHabitSheet = false
-            }
-        )
-    }
-
-    quickNumericRequest?.let { (habit, targetDateIso) ->
-        val linkedTracker = habit.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
-        QuickLogBottomSheet(
-            target = QuickLogTarget.HabitTarget(
-                habit = habit,
-                logs = allLogs,
-                linkedTracker = linkedTracker
-            ),
-            initialDateIso = targetDateIso,
-            waterCupSizeMl = settings.waterCupSizeMl,
-            onDismiss = { quickNumericRequest = null },
-            onSaveHabitValue = { h, dIso, v, note ->
-                viewModel.logHabitValue(h, dIso, v, note)
-            },
-            onSaveTrackerValue = { tId, dIso, v, note ->
-                viewModel.logTrackerValue(tId, dIso, v, note)
-            },
-            onLaunchFocusForHabit = { h, curVal ->
-                viewModel.prepareFocusForHabit(h, curVal)
-                navController.navigate(Routes.FOCUS) {
-                    launchSingleTop = true
-                }
-            }
-        )
-    }
-
-    quickTrackerRequest?.let { (tracker, targetDateIso) ->
-        val linkedCount = activeHabits.count { it.linkedTrackerId == tracker.id }
-        QuickLogBottomSheet(
-            target = QuickLogTarget.TrackerTarget(
-                tracker = tracker,
-                logs = trackerLogs,
-                linkedHabitsCount = linkedCount
-            ),
-            initialDateIso = targetDateIso,
-            waterCupSizeMl = settings.waterCupSizeMl,
-            onDismiss = { quickTrackerRequest = null },
-            onSaveHabitValue = { h, dIso, v, note ->
-                viewModel.logHabitValue(h, dIso, v, note)
-            },
-            onSaveTrackerValue = { tId, dIso, v, note ->
-                viewModel.logTrackerValue(tId, dIso, v, note)
-            },
-            onClearTrackerLog = { tId, dIso ->
-                viewModel.deleteTrackerLog(tId, dIso)
-            }
-        )
-    }
-
-    if (showDayClosingSheet) {
-        val summary = remember(
-            currentDate,
-            allHabits,
-            allLogs,
-            allTasks,
-            focusSessions,
-            trackers,
-            trackerLogs,
-            journalEntries
-        ) {
-            DayClosingEngine.buildSummary(
-                today = currentDate,
-                habits = allHabits,
-                habitLogs = allLogs,
-                tasks = allTasks,
-                focusSessions = focusSessions,
-                trackers = trackers,
-                trackerLogs = trackerLogs,
-                journalEntries = journalEntries
-            )
+    ExecutingAppShellOverlays(
+        viewModel = viewModel,
+        navController = navController,
+        colors = colors,
+        settings = settings,
+        currentDate = currentDate,
+        activeHabits = activeHabits,
+        allHabits = allHabits,
+        allLogs = allLogs,
+        routines = routines,
+        goals = goals,
+        allTasks = allTasks,
+        journalEntries = journalEntries,
+        trackers = trackers,
+        trackerLogs = trackerLogs,
+        focusSessions = focusSessions,
+        executionStreak = executionStreak,
+        rankingState = rankingState,
+        entitlementState = entitlementState,
+        showQuickHabitSheet = showQuickHabitSheet,
+        onDismissQuickHabitSheet = { showQuickHabitSheet = false },
+        quickNumericRequest = quickNumericRequest,
+        onDismissQuickNumeric = { quickNumericRequest = null },
+        quickTrackerRequest = quickTrackerRequest,
+        onDismissQuickTracker = { quickTrackerRequest = null },
+        showDayClosingSheet = showDayClosingSheet,
+        onDismissDayClosing = { showDayClosingSheet = false },
+        flexCardCategory = flexCardCategory,
+        onDismissFlexCard = { flexCardCategory = null },
+        welcomeBackSuggestion = welcomeBackSuggestion,
+        showQuickCaptureSheet = showQuickCaptureSheet,
+        onDismissQuickCapture = { showQuickCaptureSheet = false },
+        smartPasteRequest = smartPasteRequest,
+        smartPasteDraft = smartPasteDraft,
+        onDismissSmartPaste = { smartPasteRequest = null },
+        showMarkdownExportSheet = showMarkdownExportSheet,
+        markdownInitialScope = markdownInitialScope,
+        markdownSingleEntryId = markdownSingleEntryId,
+        onDismissMarkdownExport = {
+            showMarkdownExportSheet = false
+            markdownSingleEntryId = null
         }
-        DayClosingSheet(
-            summary = summary,
-            onDismiss = { showDayClosingSheet = false },
-            onSaveDebriefAndClose = { reflectionText, moodLevel, tomorrowTopThree, replaceExistingTopThree, rolloverOnceIds, rolloverTaskIds ->
-                if (reflectionText.isNotBlank() || moodLevel != null) {
-                    viewModel.saveDailyDebrief(
-                        dateIso = summary.dateIso,
-                        wentWell = reflectionText,
-                        struggled = "",
-                        learned = "",
-                        improveTomorrow = "",
-                        moodLevel = moodLevel
-                    )
-                }
-                if (replaceExistingTopThree || tomorrowTopThree.isNotEmpty()) {
-                    viewModel.saveTomorrowTopThree(
-                        tomorrowIso = summary.tomorrowIso,
-                        titles = tomorrowTopThree,
-                        replaceExisting = replaceExistingTopThree
-                    )
-                }
-                if (rolloverOnceIds.isNotEmpty() || rolloverTaskIds.isNotEmpty()) {
-                    viewModel.rolloverDayClosingSelection(rolloverOnceIds, rolloverTaskIds, summary.tomorrowIso)
-                }
-                viewModel.markDayClosingCompleted(summary.dateIso)
-                showDayClosingSheet = false
+    )
+
+    // Sprint 1: Google Sign-In is the only way into the authenticated area. The dev-only
+    // "unconfigured OAuth" escape hatch is honoured exclusively in debug builds.
+    val sessionAuthenticated = settings.cloudAccountV1.isSignedIn ||
+        (`in`.evorez.executing.BuildConfig.DEBUG && settings.cloudAccountV1.unconfiguredAuthBypassed)
+
+    // Sprint 1 (Option B): a sign-in that switches workspace relaunches the process, so the Drive
+    // discovery / restore offer owed by that sign-in is resumed exactly once here instead of being
+    // lost. The CHECKING status is the marker the sign-in handler persisted before restarting.
+    var postSignInDiscoveryResumed by rememberSaveable { mutableStateOf(false) }
+    // Captured during composition: LocalContext.current is a @Composable read and must not be
+    // called from inside LaunchedEffect's coroutine.
+    val hostActivity = LocalContext.current.findActivityOrNull()
+    LaunchedEffect(sessionAuthenticated, settings.cloudAccountV1.lastCloudStatus) {
+        val cloud = settings.cloudAccountV1
+        if (!postSignInDiscoveryResumed &&
+            sessionAuthenticated &&
+            cloud.driveAuthorized &&
+            cloud.lastCloudStatus == `in`.evorez.executing.domain.model.CloudBackupSyncStatus.CHECKING.name
+        ) {
+            postSignInDiscoveryResumed = true
+            if (hostActivity != null) {
+                viewModel.cloudController.requestDriveAuthorizationAndDiscover(hostActivity)
+            }
+        }
+    }
+
+    // Sprint 1 (Option B) — the one-time "import your pre-isolation data?" offer. It runs after the
+    // workspace is bound (i.e. after the post-sign-in relaunch), shows once per process, and only
+    // when the legacy file really holds unclaimed rows and the user has never answered. Declining
+    // records a permanent device-wide flag, so the question is never asked again for any account.
+    val legacyImportContext = LocalContext.current
+    val legacyImportScope = rememberCoroutineScope()
+    var legacyImportChecked by rememberSaveable { mutableStateOf(false) }
+    var legacyImportPromptVisible by remember { mutableStateOf(false) }
+    var legacyImportInFlight by remember { mutableStateOf(false) }
+    LaunchedEffect(sessionAuthenticated) {
+        if (!legacyImportChecked && sessionAuthenticated) {
+            legacyImportChecked = true
+            legacyImportPromptVisible = withContext(Dispatchers.IO) {
+                runCatching { LegacyDataImporter.shouldOfferImport(legacyImportContext) }.getOrDefault(false)
+            }
+        }
+    }
+    if (legacyImportPromptVisible) {
+        AlertDialog(
+            onDismissRequest = { if (!legacyImportInFlight) legacyImportPromptVisible = false },
+            title = { Text(stringResource(R.string.ui_import_existing_local_data)) },
+            text = {
+                Text(
+                    "This device still holds data that was created before accounts were separated. " +
+                        "Import it into this account? Your data is copied, not moved."
+                )
+            },
+            confirmButton = {
+                Button(
+                    enabled = !legacyImportInFlight,
+                    onClick = {
+                        legacyImportInFlight = true
+                        legacyImportScope.launch {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    LegacyDataImporter.importIntoCurrentWorkspace(legacyImportContext)
+                                }
+                            }
+                            legacyImportInFlight = false
+                            legacyImportPromptVisible = false
+                        }
+                    }
+                ) { Text(if (legacyImportInFlight) "Importing…" else "Import into this account") }
+            },
+            dismissButton = {
+                Button(
+                    enabled = !legacyImportInFlight,
+                    onClick = {
+                        legacyImportScope.launch {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    LegacyDataImporter.declineImportForever(legacyImportContext)
+                                }
+                            }
+                            legacyImportPromptVisible = false
+                        }
+                    }
+                ) { Text(stringResource(R.string.ui_no_never_ask_again)) }
             }
         )
     }
 
-    smartPasteRequest?.let { initialDateIso ->
-        SmartPasteSheet(
-            activeHabits = activeHabits,
-            allTasks = allTasks,
-            initialDateIso = initialDateIso,
-            maxActiveTasksLimit = entitlementState.maxActiveTasks,
-            initialDraft = smartPasteDraft,
-            onDraftChanged = viewModel::updateSmartPasteDraft,
-            onDismiss = { smartPasteRequest = null },
-            onSubmit = { titles, bulkSettings, saveAsTemplate, importAsTasks, templateName, templateDescription, onDone ->
-                viewModel.submitSmartPaste(
-                    titles = titles,
-                    bulkSettings = bulkSettings,
-                    saveAsTemplate = saveAsTemplate,
-                    importAsTasks = importAsTasks,
-                    templateName = templateName,
-                    templateDescription = templateDescription,
-                    onCompleted = onDone
-                )
+    LaunchedEffect(settings.onboardingCompleted, sessionAuthenticated, currentRoute) {
+        // Previously this ignored authentication entirely, so a signed-out upgrade could be pushed
+        // from the sign-in screen straight into HOME (a login bypass).
+        if (sessionAuthenticated && currentRoute == Routes.AUTH_GATE && settings.onboardingCompleted) {
+            navController.navigate(PrimaryTab.HOME.route) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
             }
-        )
+        }
     }
+
+    LaunchedEffect(sessionAuthenticated, currentRoute) {
+        // An explicit sign-out must leave the authenticated area immediately: clear the whole back
+        // stack so Android Back can never return to the previous dashboard.
+        if (!sessionAuthenticated && currentRoute != null && currentRoute != Routes.AUTH_GATE) {
+            navController.navigate(Routes.AUTH_GATE) {
+                popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    LaunchedEffect(cloudUiState.pendingPostAuthNavigation, currentRoute) {
+        val pending = cloudUiState.pendingPostAuthNavigation ?: return@LaunchedEffect
+        if (currentRoute == Routes.AUTH_GATE) return@LaunchedEffect
+        viewModel.cloudController.clearPendingNavigation()
+        when (pending) {
+            `in`.evorez.executing.domain.engine.StartupDestination.ONBOARDING -> {
+                navController.navigate(Routes.ONBOARDING) {
+                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                }
+            }
+            `in`.evorez.executing.domain.engine.StartupDestination.HOME -> {
+                navController.navigate(PrimaryTab.HOME.route) {
+                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                }
+            }
+            `in`.evorez.executing.domain.engine.StartupDestination.AUTH_GATE -> {
+                navController.navigate(Routes.AUTH_GATE) {
+                    popUpTo(navController.graph.startDestinationId) { inclusive = true }
+                }
+            }
+        }
+    }
+
+    `in`.evorez.executing.ui.screens.auth.CloudAccountModalHost(
+        controller = viewModel.cloudController,
+        uiState = cloudUiState
+    )
 }

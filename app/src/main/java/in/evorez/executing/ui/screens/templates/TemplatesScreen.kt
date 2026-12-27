@@ -1,9 +1,15 @@
 package `in`.evorez.executing.ui.screens.templates
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,28 +55,38 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.CustomTemplateEntity
+import `in`.evorez.executing.data.db.GuidedProgramEnrollmentEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.templates.BuiltInTemplates
 import `in`.evorez.executing.data.templates.StarterTemplate
 import `in`.evorez.executing.data.templates.TemplateHabitItem
+import `in`.evorez.executing.domain.engine.GuidedProgramDefinition
 import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
+import `in`.evorez.executing.domain.model.HabitType
 import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
+import `in`.evorez.executing.ui.components.ExecutingPillChip
 import `in`.evorez.executing.ui.components.ExecutingTopBar
+import `in`.evorez.executing.ui.components.HabitCustomizationCatalog
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.SectionHeader
 import `in`.evorez.executing.ui.components.executingTextFieldColors
+import `in`.evorez.executing.ui.components.fluentHabitIconRes
 import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -88,11 +105,15 @@ fun TemplatesScreen(
     deletedBuiltInIds: Set<String> = emptySet(),
     onBack: () -> Unit,
     onImportTemplate: (StarterTemplate, Set<String>, Set<String>, Boolean) -> Unit,
+    onImportTemplateWithLinks: ((StarterTemplate, Set<String>, Set<String>, Boolean, Map<String, Long>) -> Unit)? = null,
     onSaveCustomTemplate: (CustomTemplateEntity) -> Unit,
     onDuplicateCustomTemplate: (Long) -> Unit = {},
     onDeleteCustomTemplate: (Long) -> Unit,
     onDeleteBuiltInTemplate: (String) -> Unit = {},
-    onRestoreDefaultTemplates: () -> Unit = {}
+    onRestoreDefaultTemplates: () -> Unit = {},
+    programEnrollments: List<GuidedProgramEnrollmentEntity> = emptyList(),
+    onStartProgram: (GuidedProgramDefinition, Int, String, List<Long>, Int) -> Unit = { _, _, _, _, _ -> },
+    onUpdateProgramEnrollment: (GuidedProgramEnrollmentEntity) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val reducedMotion = ExecutingTheme.reduceMotion
@@ -101,6 +122,7 @@ fun TemplatesScreen(
     var previewTemplate by remember { mutableStateOf<StarterTemplate?>(null) }
     var editingCustom by remember { mutableStateOf<Pair<CustomTemplateEntity, StarterTemplate>?>(null) }
     var showCreateCustom by remember { mutableStateOf(false) }
+    var showProgramsTab by remember { mutableStateOf(false) }
 
     val parsedCustom = remember(customTemplates) {
         customTemplates.mapNotNull { entity ->
@@ -126,16 +148,16 @@ fun TemplatesScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentPaste,
-                            contentDescription = "Smart Paste",
+                            contentDescription = stringResource(R.string.a11y_smart_paste),
                             tint = colors.accent,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Smart Paste", color = colors.accent, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.a11y_smart_paste), color = colors.accent, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 IconButton(onClick = { showCreateCustom = true }, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Outlined.Add, contentDescription = "Save current tasks as template", tint = colors.accent)
+                    Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_save_current_tasks_as_template), tint = colors.accent)
                 }
             }
         )
@@ -145,6 +167,35 @@ fun TemplatesScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomClearance),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item(key = "templates_mode_toggle") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ExecutingPillChip(
+                        label = "Blueprints",
+                        selected = !showProgramsTab,
+                        onClick = { showProgramsTab = false },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExecutingPillChip(
+                        label = "Guided Programs (8)",
+                        selected = showProgramsTab,
+                        onClick = { showProgramsTab = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            if (showProgramsTab) {
+                item(key = "guided_programs_section") {
+                    GuidedProgramsSection(
+                        activeHabits = activeHabits,
+                        enrollments = programEnrollments,
+                        onStartProgram = onStartProgram,
+                        onUpdateEnrollment = onUpdateProgramEnrollment
+                    )
+                }
+            } else {
             if (phase4Actions != null) {
                 item(key = "smart_paste_entry") {
                     ExecutingCard(
@@ -174,20 +225,18 @@ fun TemplatesScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.ContentPaste,
-                                            contentDescription = "Smart Paste",
+                                            contentDescription = stringResource(R.string.a11y_smart_paste),
                                             tint = colors.accent,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     }
                                 }
                                 Column {
-                                    Text(
-                                        text = "Smart Paste",
+                                    Text(stringResource(R.string.a11y_smart_paste),
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = colors.textPrimary
                                     )
-                                    Text(
-                                        text = "Turn checklists, lists, or pasted text into tasks or reusable templates offline",
+                                    Text(stringResource(R.string.ui_turn_checklists_lists_or_pasted_text_into_tasks_or_reusab),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary
                                     )
@@ -234,7 +283,7 @@ fun TemplatesScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.Edit,
-                                        contentDescription = "Edit template",
+                                        contentDescription = stringResource(R.string.a11y_edit_template),
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -245,7 +294,7 @@ fun TemplatesScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.ContentCopy,
-                                        contentDescription = "Duplicate template",
+                                        contentDescription = stringResource(R.string.a11y_duplicate_template),
                                         tint = colors.textSecondary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -256,7 +305,7 @@ fun TemplatesScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Delete template",
+                                        contentDescription = stringResource(R.string.a11y_delete_template),
                                         tint = colors.danger,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -282,13 +331,12 @@ fun TemplatesScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "All starter blueprints hidden.",
+                            Text(stringResource(R.string.ui_all_starter_blueprints_hidden),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
                             TextButton(onClick = onRestoreDefaultTemplates) {
-                                Text("Restore defaults", color = colors.accent)
+                                Text(stringResource(R.string.ui_restore_defaults), color = colors.accent)
                             }
                         }
                     }
@@ -328,11 +376,12 @@ fun TemplatesScreen(
                                 Text(tpl.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             }
                             IconButton(onClick = { onDeleteBuiltInTemplate(tpl.id) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete starter template", tint = colors.textTertiary)
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = stringResource(R.string.a11y_delete_starter_template), tint = colors.textTertiary)
                             }
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -340,10 +389,14 @@ fun TemplatesScreen(
     previewTemplate?.let { tpl ->
         TemplatePreviewSheet(
             template = tpl,
-            existingHabitNames = activeHabits.map { it.name.trim().lowercase() }.toSet(),
+            activeHabits = activeHabits,
             onDismiss = { previewTemplate = null },
-            onImport = { selHabits, selBlocks, includeRoutine ->
-                onImportTemplate(tpl, selHabits, selBlocks, includeRoutine)
+            onImport = { editedTpl, selHabits, selBlocks, includeRoutine, linkedMap ->
+                if (onImportTemplateWithLinks != null) {
+                    onImportTemplateWithLinks(editedTpl, selHabits, selBlocks, includeRoutine, linkedMap)
+                } else {
+                    onImportTemplate(editedTpl, selHabits, selBlocks, includeRoutine)
+                }
                 previewTemplate = null
             }
         )
@@ -368,12 +421,12 @@ fun TemplatesScreen(
             onDismissRequest = { showCreateCustom = false },
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("Save Workspace as Template", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_save_workspace_as_template), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Saves your ${activeHabits.size} active tasks as a reusable offline blueprint.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Template Name") }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.ui_template_name)) }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text(stringResource(R.string.ui_description)) }, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
                 }
             },
             confirmButton = {
@@ -418,10 +471,10 @@ fun TemplatesScreen(
                     enabled = name.isNotBlank() && activeHabits.isNotEmpty(),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateCustom = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showCreateCustom = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -457,11 +510,11 @@ private fun EditCustomTemplateSheet(
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Edit Template", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+            Text(stringResource(R.string.ui_edit_template), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Template Name") },
+                label = { Text(stringResource(R.string.ui_template_name)) },
                 singleLine = true,
                 shape = RoundedCornerShape(ExecutingRadii.sm),
                 colors = executingTextFieldColors(),
@@ -470,7 +523,7 @@ private fun EditCustomTemplateSheet(
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Description (optional)") },
+                label = { Text(stringResource(R.string.ui_description_optional)) },
                 shape = RoundedCornerShape(ExecutingRadii.sm),
                 colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
@@ -503,7 +556,7 @@ private fun EditCustomTemplateSheet(
                         enabled = idx > 0,
                         modifier = Modifier.size(30.dp)
                     ) {
-                        Icon(Icons.Outlined.ArrowUpward, contentDescription = "Move up", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.ArrowUpward, contentDescription = stringResource(R.string.a11y_move_up), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                     }
                     IconButton(
                         onClick = {
@@ -515,13 +568,13 @@ private fun EditCustomTemplateSheet(
                         enabled = idx < items.lastIndex,
                         modifier = Modifier.size(30.dp)
                     ) {
-                        Icon(Icons.Outlined.ArrowDownward, contentDescription = "Move down", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.ArrowDownward, contentDescription = stringResource(R.string.a11y_move_down), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                     }
                     IconButton(
                         onClick = { items.removeAt(idx) },
                         modifier = Modifier.size(30.dp)
                     ) {
-                        Icon(Icons.Outlined.Close, contentDescription = "Remove task", tint = colors.danger, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_remove_task), tint = colors.danger, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -534,7 +587,7 @@ private fun EditCustomTemplateSheet(
                 OutlinedTextField(
                     value = newTaskTitle,
                     onValueChange = { newTaskTitle = it },
-                    placeholder = { Text("Add task to template...") },
+                    placeholder = { Text(stringResource(R.string.ui_add_task_to_template)) },
                     singleLine = true,
                     shape = RoundedCornerShape(ExecutingRadii.sm),
                     colors = executingTextFieldColors(),
@@ -557,7 +610,7 @@ private fun EditCustomTemplateSheet(
                     enabled = newTaskTitle.isNotBlank(),
                     shape = RoundedCornerShape(ExecutingRadii.pill)
                 ) {
-                    Text("Add")
+                    Text(stringResource(R.string.a11y_add))
                 }
             }
 
@@ -588,7 +641,7 @@ private fun EditCustomTemplateSheet(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
-                Text("Save Changes")
+                Text(stringResource(R.string.ui_save_changes))
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -599,14 +652,23 @@ private fun EditCustomTemplateSheet(
 @Composable
 private fun TemplatePreviewSheet(
     template: StarterTemplate,
-    existingHabitNames: Set<String>,
+    activeHabits: List<HabitEntity>,
     onDismiss: () -> Unit,
-    onImport: (Set<String>, Set<String>, Boolean) -> Unit
+    onImport: (StarterTemplate, Set<String>, Set<String>, Boolean, Map<String, Long>) -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val selectedHabits = remember(template) {
-        mutableStateListOf<String>().apply { addAll(template.habits.map { it.name }) }
+    val existingHabitNames = remember(activeHabits) {
+        activeHabits.map { it.name.trim().lowercase() }.toSet()
     }
+    val editableHabits = remember(template) {
+        mutableStateListOf<TemplateHabitItem>().apply { addAll(template.habits) }
+    }
+    val selectedIndices = remember(template) {
+        mutableStateListOf<Int>().apply { addAll(template.habits.indices) }
+    }
+    val linkedHabitsByIdx = remember(template) { mutableStateMapOf<Int, Long>() }
+    var expandedAppearanceIdx by remember(template) { mutableStateOf<Int?>(null) }
+    var expandedLinkIdx by remember(template) { mutableStateOf<Int?>(null) }
     val selectedBlocks = remember(template) {
         mutableStateListOf<String>().apply { addAll(template.timeBlocks.map { it.title }) }
     }
@@ -628,24 +690,301 @@ private fun TemplatePreviewSheet(
             Text(template.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
 
             ExecutingHairlineDivider()
-            Text("TASKS (DUPLICATES SKIPPED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-            template.habits.forEach { item ->
-                val checked = item.name in selectedHabits
+            Text(stringResource(R.string.ui_tasks_edit_name_icon_color_target_schedule_or_link_existi), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            editableHabits.forEachIndexed { idx, item ->
+                val checked = idx in selectedIndices
+                val linkedHabit = linkedHabitsByIdx[idx]?.let { lid -> activeHabits.firstOrNull { it.id == lid } }
                 val alreadyExists = item.name.trim().lowercase() in existingHabitNames
-                Row(
+                val resolvedColor = remember(item.colorKey, colors.accent, colors.isDark) {
+                    HabitCustomizationCatalog.resolveHabitColor(
+                        colorKey = item.colorKey,
+                        customColorHex = null,
+                        iconKey = item.iconKey,
+                        category = item.category,
+                        isDark = colors.isDark,
+                        themeAccent = colors.accent,
+                        habitName = item.name
+                    )
+                }
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { if (checked) selectedHabits.remove(item.name) else selectedHabits.add(item.name) },
-                    verticalAlignment = Alignment.CenterVertically
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.surface.copy(alpha = 0.45f))
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Checkbox(checked = checked, onCheckedChange = { if (checked) selectedHabits.remove(item.name) else selectedHabits.add(item.name) })
-                    Column {
-                        Text(item.name, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                        Text(
-                            text = if (alreadyExists) "Already in your workspace (will link, not duplicate)" else item.description,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (alreadyExists) colors.warning else colors.textSecondary
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { if (checked) selectedIndices.remove(idx) else selectedIndices.add(idx) }
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(resolvedColor.copy(alpha = 0.16f))
+                                .border(1.dp, resolvedColor.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                                .clickable {
+                                    expandedAppearanceIdx = if (expandedAppearanceIdx == idx) null else idx
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = fluentHabitIconRes(item.iconKey)),
+                                contentDescription = stringResource(R.string.a11y_customize_icon_and_color),
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = item.name,
+                                onValueChange = { editableHabits[idx] = item.copy(name = it) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(ExecutingRadii.sm),
+                                colors = executingTextFieldColors(),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                text = when {
+                                    linkedHabit != null -> "Linked to existing: ${linkedHabit.name}"
+                                    alreadyExists -> "Already in your workspace (will link, not duplicate)"
+                                    else -> item.description
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (linkedHabit != null || alreadyExists) colors.warning else colors.textSecondary
+                            )
+                        }
+                    }
+
+                    if (expandedAppearanceIdx == idx) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            HabitCustomizationCatalog.ICON_OPTIONS.take(10).forEach { opt ->
+                                val selectedIcon = item.iconKey.equals(opt.key, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (selectedIcon) resolvedColor.copy(alpha = 0.2f) else colors.surface)
+                                        .border(
+                                            1.dp,
+                                            if (selectedIcon) resolvedColor else colors.borderSubtle,
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .clickable { editableHabits[idx] = item.copy(iconKey = opt.key) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(id = fluentHabitIconRes(opt.key)),
+                                        contentDescription = opt.label,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(start = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ExecutingPillChip(
+                                label = "Default",
+                                selected = item.colorKey.equals("ACCENT", ignoreCase = true),
+                                onClick = { editableHabits[idx] = item.copy(colorKey = "ACCENT") }
+                            )
+                            HabitCustomizationCatalog.COLOR_SWATCHES.forEach { sw ->
+                                val selectedColor = item.colorKey.equals(sw.key, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(sw.argb))
+                                        .border(
+                                            width = if (selectedColor) 2.5.dp else 1.dp,
+                                            color = if (selectedColor) colors.textPrimary else Color.White.copy(alpha = 0.25f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable { editableHabits[idx] = item.copy(colorKey = sw.key) }
+                                )
+                            }
+                        }
+                    }
+
+                    if (activeHabits.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            TextButton(
+                                onClick = { expandedLinkIdx = if (expandedLinkIdx == idx) null else idx },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Text(
+                                    text = if (linkedHabit != null) "Linked: ${linkedHabit.name} (change)" else "Link existing task",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.accent
+                                )
+                            }
+                            if (linkedHabit != null) {
+                                TextButton(
+                                    onClick = { linkedHabitsByIdx.remove(idx) },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(stringResource(R.string.ui_create_new_instead), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                }
+                            }
+                        }
+                        if (expandedLinkIdx == idx) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState())
+                                    .padding(start = 12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                activeHabits.forEach { existing ->
+                                    ExecutingPillChip(
+                                        label = existing.name,
+                                        selected = linkedHabitsByIdx[idx] == existing.id,
+                                        onClick = {
+                                            linkedHabitsByIdx[idx] = existing.id
+                                            expandedLinkIdx = null
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (item.type == HabitType.DURATION || item.type == HabitType.NUMERICAL) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(stringResource(R.string.ui_target), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                val step = if (item.type == HabitType.DURATION) 5.0 else 1.0
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextVal = (item.targetValue - step).coerceAtLeast(1.0)
+                                        editableHabits[idx] = item.copy(
+                                            targetValue = nextVal,
+                                            durationMinutes = if (item.type == HabitType.DURATION) nextVal.toInt() else item.durationMinutes
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                ) { Text("-") }
+                                val unitTxt = item.unit.ifBlank { if (item.type == HabitType.DURATION) "min" else "" }
+                                Text(
+                                    text = "${item.targetValue.toInt()} $unitTxt".trim(),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colors.textPrimary
+                                )
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextVal = (item.targetValue + step).coerceAtMost(999.0)
+                                        editableHabits[idx] = item.copy(
+                                            targetValue = nextVal,
+                                            durationMinutes = if (item.type == HabitType.DURATION) nextVal.toInt() else item.durationMinutes
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(ExecutingRadii.pill),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp)
+                                ) { Text("+") }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(start = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        val isDaily = item.scheduleType == ScheduleType.DAILY
+                        val isWeekdays = item.scheduleType == ScheduleType.SELECTED_WEEKDAYS && item.scheduleDaysMask == 0b0011111
+                        val is5x = item.scheduleType == ScheduleType.WEEKLY_FREQUENCY && item.frequencyTarget == 5
+                        val is3x = item.scheduleType == ScheduleType.WEEKLY_FREQUENCY && item.frequencyTarget == 3
+                        val isOnce = item.scheduleType == ScheduleType.ONCE
+                        ExecutingPillChip(
+                            label = "Daily",
+                            selected = isDaily,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.DAILY,
+                                    scheduleDaysMask = 0b1111111,
+                                    frequencyTarget = 1
+                                )
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "Weekdays",
+                            selected = isWeekdays,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.SELECTED_WEEKDAYS,
+                                    scheduleDaysMask = 0b0011111,
+                                    frequencyTarget = 1
+                                )
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "5x/wk",
+                            selected = is5x,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.WEEKLY_FREQUENCY,
+                                    scheduleDaysMask = 0b1111111,
+                                    frequencyTarget = 5
+                                )
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "3x/wk",
+                            selected = is3x,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.WEEKLY_FREQUENCY,
+                                    scheduleDaysMask = 0b1111111,
+                                    frequencyTarget = 3
+                                )
+                            }
+                        )
+                        ExecutingPillChip(
+                            label = "Once",
+                            selected = isOnce,
+                            onClick = {
+                                editableHabits[idx] = item.copy(
+                                    scheduleType = ScheduleType.ONCE,
+                                    scheduleDaysMask = 0b1111111,
+                                    frequencyTarget = 1
+                                )
+                            }
                         )
                     }
                 }
@@ -653,7 +992,7 @@ private fun TemplatePreviewSheet(
 
             if (template.timeBlocks.isNotEmpty()) {
                 ExecutingHairlineDivider()
-                Text("TIMED TASKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_timed_tasks), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 template.timeBlocks.forEach { b ->
                     val checked = b.title in selectedBlocks
                     Row(
@@ -677,13 +1016,35 @@ private fun TemplatePreviewSheet(
             }
 
             Button(
-                onClick = { onImport(selectedHabits.toSet(), selectedBlocks.toSet(), importRoutine) },
-                enabled = selectedHabits.isNotEmpty() || selectedBlocks.isNotEmpty(),
+                onClick = {
+                    val cleanHabits = editableHabits.mapNotNull { h ->
+                        val trimmed = h.name.trim()
+                        if (trimmed.isEmpty()) null else h.copy(name = trimmed)
+                    }
+                    val chosenNames = selectedIndices
+                        .mapNotNull { editableHabits.getOrNull(it)?.name?.trim()?.takeIf { n -> n.isNotEmpty() } }
+                        .toSet()
+                    val linkedMap = selectedIndices
+                        .mapNotNull { idx ->
+                            val name = editableHabits.getOrNull(idx)?.name?.trim()?.takeIf { it.isNotEmpty() }
+                            val lid = linkedHabitsByIdx[idx]
+                            if (name != null && lid != null) name to lid else null
+                        }
+                        .toMap()
+                    onImport(
+                        template.copy(habits = cleanHabits),
+                        chosenNames,
+                        selectedBlocks.toSet(),
+                        importRoutine,
+                        linkedMap
+                    )
+                },
+                enabled = selectedIndices.isNotEmpty() || selectedBlocks.isNotEmpty(),
                 modifier = Modifier.fillMaxWidth().height(50.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
-                Text("Import Selected")
+                Text(stringResource(R.string.ui_import_selected))
             }
             Spacer(modifier = Modifier.height(20.dp))
         }

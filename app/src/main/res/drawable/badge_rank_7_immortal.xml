@@ -1,44 +1,21 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="96dp"
-    android:height="96dp"
-    android:viewportWidth="96"
-    android:viewportHeight="96">
-    <!-- Rank VII: Crimson Infinity Crest -->
-    <!-- Swept outer crimson crest horns -->
-    <path
-        android:fillColor="#4C0519"
-        android:pathData="M48,8 L82,22 L76,62 L48,89 L20,62 L14,22 Z" />
-    <path
-        android:fillColor="#BE123C"
-        android:pathData="M48,12 L78,24.5 L72.5,60 L48,84.5 L23.5,60 L18,24.5 Z" />
-    <path
-        android:fillColor="#F43F5E"
-        android:pathData="M48,12 L18,24.5 L23.5,60 L48,84.5 Z" />
-    <!-- Inner dark crimson-obsidian chamber -->
-    <path
-        android:fillColor="#2A040E"
-        android:pathData="M48,19 L72,29 L67.5,57 L48,77 L28.5,57 L24,29 Z" />
-    <!-- Apex crimson blade diamond -->
-    <path
-        android:fillColor="#FDA4AF"
-        android:pathData="M48,22 L53,30 L48,37 L43,30 Z" />
-    <!-- Geometric Infinity Lemniscate -->
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M34,40 C27,40 24,44 24,49 C24,54 28,58 34,58 C40,58 44,52 48,49 C52,46 56,40 62,40 C68,40 72,44 72,49 C72,54 68,58 62,58 C56,58 52,52 48,49 C44,46 40,40 34,40 Z"
-        android:strokeColor="#FB7185"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="5.2" />
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M34,40 C27,40 24,44 24,49 C24,54 28,58 34,58 C40,58 44,52 48,49 C52,46 56,40 62,40 C68,40 72,44 72,49 C72,54 68,58 62,58 C56,58 52,52 48,49 C44,46 40,40 34,40 Z"
-        android:strokeColor="#FFE4E6"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="1.8" />
-    <!-- Lower ruby keystone -->
-    <path
-        android:fillColor="#F43F5E"
-        android:pathData="M48,62 L54,67.5 L48,73 L42,67.5 Z" />
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Rank VII: IMMORTAL — Dark Titanium Citadel & Luminous Emerald Star Prism -->
+    <path android:fillColor="#1E293B" android:pathData="M29,25 L2,15 L5.5,23.5 L30,36 Z" />
+    <path android:fillColor="#1E293B" android:pathData="M71,25 L98,15 L94.5,23.5 L70,36 Z" />
+    <path android:fillColor="#A7F3D0" android:pathData="M29,35 L4,28 L7.5,36.5 L30,46 Z" />
+    <path android:fillColor="#34D399" android:pathData="M71,35 L96,28 L92.5,36.5 L70,46 Z" />
+    <path android:fillColor="#10B981" android:pathData="M30,45 L8,42 L11.5,50.5 L30,56 Z" />
+    <path android:fillColor="#10B981" android:pathData="M70,45 L92,42 L88.5,50.5 L70,56 Z" />
+    <path android:fillColor="#0F172A" android:pathData="M30,54 L14,54 L17.5,62 L30,64 Z" />
+    <path android:fillColor="#0F172A" android:pathData="M70,54 L86,54 L82.5,62 L70,64 Z" />
+    <path android:fillColor="#A7F3D0" android:pathData="M40,20 L45,11 L50,5 L55,11 L60,20 Z" />
+    <path android:fillColor="#1E293B" android:strokeColor="#A7F3D0" android:strokeWidth="1.5" android:pathData="M50,16 L76,28 L77,58 L64,78 L50,90 L36,78 L23,58 L24,28 Z" />
+    <path android:fillColor="#26FFFFFF" android:pathData="M50,16 L50,90 L36,78 L23,58 L24,28 Z" />
+    <path android:fillColor="#061412" android:strokeColor="#10B981" android:strokeWidth="1.2" android:pathData="M50,23 L69,33 L69,56 L59,72 L50,81 L41,72 L31,56 L31,33 Z" />
+    <path android:fillColor="#10B981" android:strokeColor="#A7F3D0" android:strokeWidth="0.9" android:pathData="M50,31 L55,46 L68,52 L55,58 L50,74 L45,58 L32,52 L45,46 Z" />
+    <path android:fillColor="#A7F3D0" android:pathData="M50,39 L57,52 L50,65 L43,52 Z" />
 </vector>

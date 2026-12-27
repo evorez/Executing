@@ -1,5 +1,6 @@
 package `in`.evorez.executing
 
+import `in`.evorez.executing.ui.*
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import `in`.evorez.executing.data.backup.BackupManager
@@ -174,7 +175,7 @@ class RewardsAndEntitlementEngineTest {
 
     @Test
     fun `official reward registry matches every milestone reward and duration`() = runTest {
-        assertThat(RewardRegistry.ALL_REWARDS).hasSize(13)
+        assertThat(RewardRegistry.ALL_REWARDS).hasSize(18)
 
         val ranking365 = seedStreakDays(365)
         val synced = repo.syncRewardsWithRanking(ranking365)
@@ -204,7 +205,7 @@ class RewardsAndEntitlementEngineTest {
         assertThat(byId[RewardRegistry.REWARD_365D_FULL_PREMIUM]!!.definition.durationDays).isEqualTo(30)
         assertThat(byId[RewardRegistry.REWARD_365D_FULL_PREMIUM]!!.definition.entitlementTier).isEqualTo(AccessTier.FULL_PREMIUM)
 
-        assertThat(snapshot.claimableRewardsCount).isEqualTo(4)
+        assertThat(snapshot.claimableRewardsCount).isEqualTo(8)
     }
 
     @Test

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -82,8 +84,7 @@ fun rememberUniversalProfilePhotoController(
             containerColor = colors.surfaceElevated,
             titleContentColor = colors.textPrimary,
             title = {
-                Text(
-                    text = "Profile Photo",
+                Text(stringResource(R.string.ui_profile_photo),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
                 )
             },
@@ -129,7 +130,7 @@ fun rememberUniversalProfilePhotoController(
             },
             confirmButton = {
                 TextButton(onClick = { showActionMenu = false }) {
-                    Text("Close", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_close), color = colors.textSecondary)
                 }
             }
         )
@@ -148,7 +149,7 @@ fun rememberUniversalProfilePhotoController(
                 ) {
                     Image(
                         bitmap = avatarBitmap.asImageBitmap(),
-                        contentDescription = "Profile photo preview",
+                        contentDescription = stringResource(R.string.a11y_profile_photo_preview),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .size(220.dp)
@@ -163,10 +164,10 @@ fun rememberUniversalProfilePhotoController(
                             showFullViewer = false
                             pickPhoto()
                         }) {
-                            Text("Replace", color = colors.accent)
+                            Text(stringResource(R.string.ui_replace), color = colors.accent)
                         }
                         TextButton(onClick = { showFullViewer = false }) {
-                            Text("Done", color = colors.textSecondary)
+                            Text(stringResource(R.string.a11y_done), color = colors.textSecondary)
                         }
                     }
                 }

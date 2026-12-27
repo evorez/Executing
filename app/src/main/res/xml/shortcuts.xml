@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="quick_capture"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_executing"
+        android:shortcutShortLabel="@string/shortcut_quick_capture_short"
+        android:shortcutLongLabel="@string/shortcut_quick_capture_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="in.evorez.executing"
+            android:targetClass="in.evorez.executing.MainActivity">
+            <extra android:name="navigate_to" android:value="quick_capture" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="brain_dump_inbox"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_executing"
+        android:shortcutShortLabel="@string/shortcut_inbox_short"
+        android:shortcutLongLabel="@string/shortcut_inbox_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="in.evorez.executing"
+            android:targetClass="in.evorez.executing.MainActivity">
+            <extra android:name="navigate_to" android:value="inbox" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="import_timetable"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_executing"
+        android:shortcutShortLabel="@string/shortcut_timetable_short"
+        android:shortcutLongLabel="@string/shortcut_timetable_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="in.evorez.executing"
+            android:targetClass="in.evorez.executing.MainActivity">
+            <extra android:name="navigate_to" android:value="timetable_import" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="quick_focus"
+        android:enabled="true"
+        android:icon="@drawable/ic_stat_executing"
+        android:shortcutShortLabel="@string/shortcut_focus_short"
+        android:shortcutLongLabel="@string/shortcut_focus_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="in.evorez.executing"
+            android:targetClass="in.evorez.executing.MainActivity">
+            <extra android:name="navigate_to" android:value="focus" />
+        </intent>
+    </shortcut>
+</shortcuts>

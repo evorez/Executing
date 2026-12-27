@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.theme
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +66,11 @@ object ExecutingTheme {
         @Composable
         @ReadOnlyComposable
         get() = ExecutingMotionTokens.tokensFor(LocalMotionPolicy.current)
+
+    val density: ExecutingDensityTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalExecutingDensity.current
 }
 
 /**
@@ -222,21 +228,34 @@ fun ExecutingTheme(
         scaleMultiplier = 1.0f
     )
 
+    // P16 iOS base appearance: Material's 28dp sheet/dialog steps are the loudest "Android" tell
+    // left in the chrome, so the theme hands out the UIKit band instead.
     val shapes = Shapes(
-        extraSmall = RoundedCornerShape(ExecutingRadii.md),
-        small = RoundedCornerShape(ExecutingRadii.md),
-        medium = RoundedCornerShape(ExecutingRadii.lg),
-        large = RoundedCornerShape(ExecutingRadii.xl)
+        extraSmall = RoundedCornerShape(ExecutingRadii.sm),
+        small = RoundedCornerShape(ExecutingRadii.sm),
+        medium = RoundedCornerShape(ExecutingRadii.card),
+        large = ExecutingIOS.sheetShape(),
+        extraLarge = ExecutingIOS.dialogShape()
     )
+
+    val densityTokens = androidx.compose.runtime.remember(settings.cardDensity) {
+        ExecutingDensityTokens.forDensity(settings.cardDensity)
+    }
+
+    // P16: one ripple-free interaction language for the whole app. Components that pass
+    // LocalIndication.current explicitly inherit it too; only hand-rolled ripple() calls opt out.
+    val iosIndication = androidx.compose.runtime.remember { ExecutingIOS.indication() }
 
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides scaledDensity,
+        LocalIndication provides iosIndication,
         LocalExecutingColors provides colors,
         LocalAppSettings provides settings,
         LocalResolvedAppearance provides resolved,
         LocalMotionPolicy provides motionPolicy,
         LocalReduceMotion provides effectiveReduceMotion,
-        LocalExecutingHaptics provides hapticsController
+        LocalExecutingHaptics provides hapticsController,
+        LocalExecutingDensity provides densityTokens
     ) {
         MaterialTheme(
             colorScheme = materialScheme,

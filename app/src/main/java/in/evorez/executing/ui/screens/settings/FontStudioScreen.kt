@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,7 +56,12 @@ fun FontStudioScreen(
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
 
-    var fontScaleDraft by remember(settings.fontScaleMultiplier) { mutableFloatStateOf(settings.fontScaleMultiplier) }
+    // The slider below asserts 0.85..1.25; a stored or imported value outside it would park the
+    // thumb at the end while the label printed the real number, and the first press would rewrite
+    // it. Clamp where the control reads, so the thumb and the label agree.
+    var fontScaleDraft by remember(settings.fontScaleMultiplier) {
+        mutableFloatStateOf(settings.fontScaleMultiplier.coerceIn(0.85f, 1.25f))
+    }
     var lastDetentBucket by remember(settings.fontScaleMultiplier) {
         mutableIntStateOf((settings.fontScaleMultiplier * 20f).roundToInt())
     }
@@ -68,7 +75,7 @@ fun FontStudioScreen(
                     haptics.buttonPress()
                     onResetFonts()
                 }) {
-                    Text("Reset", color = colors.accent)
+                    Text(stringResource(R.string.a11y_reset), color = colors.accent)
                 }
             }
         )
@@ -81,8 +88,7 @@ fun FontStudioScreen(
             item(key = "specimen") {
                 val ratio = (fontScaleDraft / settings.fontScaleMultiplier.coerceAtLeast(0.5f)).coerceIn(0.75f, 1.4f)
                 ExecutingCard(elevated = true) {
-                    Text(
-                        text = "Less intention. More execution.",
+                    Text(stringResource(R.string.brand_philosophy),
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontSize = MaterialTheme.typography.headlineSmall.fontSize * ratio
                         ),
@@ -130,7 +136,7 @@ fun FontStudioScreen(
                                     color = colors.textPrimary
                                 )
                                 if (selected) {
-                                    Icon(Icons.Rounded.Check, contentDescription = "Active", tint = colors.accent, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.a11y_active), tint = colors.accent, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -141,7 +147,7 @@ fun FontStudioScreen(
             item(key = "text_scale") {
                 ExecutingCard {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Size", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_size_2), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                         Text(
                             text = "${(fontScaleDraft * 100).roundToInt()}%",
                             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),

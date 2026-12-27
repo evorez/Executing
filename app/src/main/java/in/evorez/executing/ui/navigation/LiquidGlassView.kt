@@ -104,10 +104,12 @@ class NavOuterGlowView @JvmOverloads constructor(
         val r = minOf(glowRect.width(), glowRect.height()) * 0.5f
 
         shadowPaint.style = Paint.Style.FILL
+        // P3: one soft, wide ambient shadow. Lower alpha than before so the pill never shows a
+        // second grey/dark band underneath it, in light or dark mode.
         shadowPaint.color = if (isDark) {
-            Color.argb(115, 0, 0, 0)
+            Color.argb(92, 0, 0, 0)
         } else {
-            Color.argb(38, 22, 26, 36)
+            Color.argb(26, 22, 26, 36)
         }
         canvas.drawRoundRect(glowRect, r, r, shadowPaint)
 

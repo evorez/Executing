@@ -174,8 +174,8 @@ class UnifiedAppearanceTest {
 
         val reset = user.withResetAppearance()
         assertEquals(AppEdition.CLASSIC, reset.appEdition)
-        assertEquals(BaseAppearance.AMOLED, reset.baseAppearance)
-        assertEquals(AccentPalette.CRIMSON, reset.accentPalette)
+        assertEquals(BaseAppearance.WHITE, reset.baseAppearance)
+        assertEquals(AccentPalette.SAPPHIRE, reset.accentPalette)
         assertFalse(reset.liteMode)
         assertEquals(1.0f, reset.blurIntensity, 0.001f)
         assertEquals(0.85f, reset.surfaceTransparency, 0.001f)

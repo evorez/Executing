@@ -1,0 +1,393 @@
+{
+  "id": "richest_man_in_babylon",
+  "contentVersion": 2,
+  "title": "The Richest Man in Babylon",
+  "subtitle": "Seven Cures, Five Laws of Gold & Thrift",
+  "author": "George S. Clason",
+  "category": "MONEY_AND_SUCCESS",
+  "publicationYear": "1926",
+  "overview": "Timeless 1926 public-domain parables set in ancient Babylon distilling foundational financial habits: keeping at least one-tenth of every paycheck, budgeting living expenses, safeguarding principal, avoiding reckless shortcuts, and paying debts systematically.",
+  "learningOutcomes": [
+    "Apply the foundational principle 'A part of all I earn is mine to keep' by reserving at least 10% immediately.",
+    "Control living expenditures cleanly by separating necessary costs from elastic desires.",
+    "Apply the Five Laws of Gold to protect principal from get-rich-quick schemes and unqualified advice.",
+    "Use the structured debt-repayment ratio (70% living, 20% debt payoff, 10% kept) to restore dignity and solvency.",
+    "Invest continuously in your own earning craftsmanship alongside compounding reserves."
+  ],
+  "coverSpec": {
+    "motifKey": "BABYLON_ZIGGURAT_COIN",
+    "primaryHex": 4283052308,
+    "secondaryHex": 4285418016,
+    "accentHex": 4294231120,
+    "inkHex": 4294965482,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "PUBLIC_DOMAIN_VERIFIED",
+  "isIntroFreeTierCandidate": true,
+  "provenanceSummary": "Grounded in George S. Clason's 1926 US public-domain edition of The Richest Man in Babylon (Wikisource / Internet Archive); educational commentary only.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Compiled in 1926 from popular thrift pamphlets first issued by George S. Clason between 1920 and 1924 for banks and insurance firms, The Richest Man in Babylon uses stylized parables of ancient Babylonian craftsmen and merchants to teach enduring stewardship.",
+        "Because the original 1926 edition sits in the U.S. public domain, this synthesis draws directly on Clason's verified parables—Seven Cures for a Lean Purse, Five Laws of Gold, and the Clay Tablets from Babylon."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "George Samuel Clason (1874–1957) was an American soldier, map publisher, and writer who founded the Clason Map Company and authored short, vivid financial parables distributed widely across North America.",
+        "His storytelling style turned dry budgeting arithmetic into memorable character dialogues built around discipline, craftsmanship, and patience."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why Bansir the chariot-builder worked tirelessly for decades while keeping zero wealth—until Arkad taught him to pay himself one-tenth first.",
+        "How Clason's Seven Cures for a Lean Purse convert modest wages into compounding stability.",
+        "Why the Five Laws of Gold warn fiercely against speculative hype and unvetted advisors.",
+        "How Dabasir the camel-trader cleared crushing debt steadily through a 70/20/10 budget.",
+        "How modern readers translate ancient parables alongside inflation, taxes, and diversified finance."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "The book opens with Bansir, a skilled chariot-maker, and his musician friend Kobbi staring at their empty purses despite years of honest sweat. Seeking wisdom from their childhood companion Arkad—now renowned as Babylon's wealthiest citizen—they learn Arkad's defining rule: 'A part of all I earn is mine to keep.' For years, ordinary workers pay the baker, cloth-maker, landlord, and merchant everything they earn while saving nothing for themselves. Reserving at least one coin out of every ten received before paying anyone else begins filling the purse effortlessly.",
+        "To make that rule operational for struggling citizens summoned by the King, Arkad delivers his Seven Cures for a Lean Purse. Cure 1, Start thy purse to fattening, sets the baseline: save at least ten percent of every incoming payment consistently regardless of wage size. Cure 2, Control thy expenditures, answers the inevitable objection ('What if my bills take 100 percent?'): humans confuse *necessary expenses* with *desires*, which mysteriously expand to match every raise unless consciously budgeted around nine-tenths.",
+        "Cure 3, Make thy gold multiply, moves saved coins from idle pockets into productive work—earning steady returns that compound quietly like a multiplying flock. Cure 4, Guard thy treasures from loss, stresses principal preservation above chasing dazzling yields: before committing savings anywhere, consult people genuinely experienced in managing that specific field, and never entrust gold to untested ventures—recalling Arkad's own early loss trusting a brickmaker to buy rare jewels.",
+        "Cure 5, Make of thy dwelling a profitable investment, encourages reducing perpetual rent vulnerability over time through prudent home stability suited to family means. Cure 6, Insure a future income, plans ahead thoughtfully for aging, illness, and dependents through reliable reserves and protection. Finally, Cure 7, Increase thy ability to earn, links wealth directly back to daily craftsmanship: cultivating sharper skill, reliability, and clear intention raises the stream feeding the purse.",
+        "Later chapters widen into equally crisp parables. 'Meet the Goddess of Good Luck' confronts passive wishfulness: luck rarely favors gamblers hoping for windfalls at gaming tables, whereas opportunity rewards people prepared with ready reserves and prompt decisive action—contrasting procrastinators who miss solid trades while hesitating endlessly."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "The Five Laws of Gold distills Arkad's wisdom into timeless risk filters taught to his son Nomasir: gold comes gladly to anyone saving at least one-tenth steadily; labors profitably for wise owners; clings to cautious counsel; slips away quickly from fields where the owner lacks competence or ignores experienced advice; and vanishes almost overnight when chased through impossible high-return fantasies, tricksters, or naive greed.",
+        "Equally beloved is 'The Clay Tablets from Babylon,' chronicling Dabasir's recovery from reckless debt and slavery. Returning home determined to regain honor, Dabasir negotiates patiently with creditors using a strict rule: live cleanly within seventy percent of income, dedicate twenty percent steadily and honorably to retiring debts in fair installments, and still keep ten percent untouched for himself so hope and reserves grow alongside debt payoff.",
+        "In 'The Gold Lender of Babylon,' Mathon illustrates why character and honest repayment intent matter even more than flashy promises when managing credit. Lending thoughtfully to industrious builders with sound collateral strengthens communities, whereas lending to reckless dreamers chasing sudden windfalls destroys both friendships and hard-earned reserves—teaching ordinary citizens never to borrow lightly for consumption.",
+        "Equally memorable is 'The Walls of Babylon,' in which old warrior Banzar reassures terrified citizens during a siege that strong city walls protect lives just as sensible insurance, emergency savings, and disciplined cash buffers shield households from sudden illness, bad harvests, or economic downturns. Wealth without protection leaves families fragile.",
+        "In 'The Camel Trader of Babylon,' Dabasir reflects on why debt enslaves minds far beyond money itself: hiding from creditors breeds shame and passivity, whereas facing debts openly with a written schedule restores personal pride immediately. When a person resolves cleanly to honor obligations coin by coin, energy returns to build anew.",
+        "Clason illustrates wisdom over impulsiveness through the parable of the Five Laws of Gold, contrasting two youths handed identical bags of coin and clay tablets. One squanders gold chasing unverified speculations with strangers, while the disciplined brother preserves principal under seasoned craftspeople and steadily expands both enterprise and estate.",
+        "Equally grounded is his counsel on debt dignity and family protection: carrying high-interest burdens enslaves future mornings before sunrise, whereas steady surplus plus prudent insurance shields households from sudden illness or crop failure."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Across every tale, Clason reminds ordinary earners that modest patience outlasts clever gambling. Whether saving copper coins from bread-making or expanding a merchant caravan, compounding turns quiet everyday discipline into enduring peace of mind long after flashy spenders vanish.",
+        "Finally, 'The Luckiest Man in Babylon' contrasts Sharru Nada—who worked steadily out of bondage through reliable trade skill—against entitlement and passivity, concluding that joyful work itself is a faithful friend across changing seasons.",
+        "When Nomasir returns years later having lost his first bag of gold through naive optimism before eventually tripling his stake through patient discipline, Arkad affirms that wisdom earned from a modest early lesson protects a fortune for decades—making the Clay Tablets of prudence vastly more valuable than inherited coins.",
+        "Closing parables—such as 'The Gold Lender of Babylon' (evaluating character and collateral carefully before lending) and 'The Camel Trader' ('Where the determination is, the way can be found')—reinforce self-respect in honest work: work well done is never beneath dignity, and small steady margins beat dramatic speculation across every century.",
+        "Clason deepens Arkad's seven cures through unforgettable parables—warning against entrusting hard-earned savings to flashy speculators outside their proven competence, as when Nomasir lost initial gold on untested jewel rumors before learning rigorous due diligence.",
+        "Equally vivid is the Five Laws of Gold, underscoring that money stays loyal to patient owners who invest beside knowledgeable custodians, avoid get-rich-quick traps, and compound steady modest returns rather than chasing fantastical promises."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Beyond Arkad's core savings rules, the middle parables examine debt repayment, steady work, and personal honor through the story of Dabasir the camel trader. Crushed by reckless borrowing and reduced to slavery, Dabasir escapes ruin only when he faces creditors transparently—allocating ten percent to savings, seventy percent to modest living, and twenty percent systematically toward clearing every outstanding debt.",
+        "That concrete 10-70-20 division transforms paralyzing shame into measurable monthly progress. Rather than hiding from obligations or praying for windfalls, steady proportional repayment restores self-respect alongside financial solvency.",
+        "Clason also celebrates dignity in craft through the tablets of Babylon and the armor maker stories: wealth is never sustained solely by clever accounting; reliable workmanship, keeping promises, and protecting family security against unexpected calamity complete a prosperous life.",
+        "Clason illustrates through the Gold Lender of Babylon how discerning stewardship requires matching risk directly to verifiable collateral and character rather than trusting sentimental promises. Guarding hard-won principal safely while compounding steady yields preserves family freedom across generations."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In its concluding parables, The Richest Man in Babylon connects material discipline directly to generational resilience. Saving a tenth first, guarding principal carefully against speculative fads, owning one's dwelling wisely, insuring future income, and continuously sharpening earning skills create stability across centuries—even as ancient clay tablets yield to modern digital ledgers.",
+        "Read critically in a modern context, a flat ten-percent savings rate may need upward adjustment for late starters or high-cost cities, and modern diversified index funds plus employer retirement accounts replace ancient merchant caravans; yet the behavioral core remains untouched.",
+        "Taken as a whole, Clason's slim classic succeeds because timeless wisdom wears simple stories best: live deliberately below your means, keep part of all you earn working faithfully for you, pay debts honorably, seek sober counsel, and treat disciplined persistence as the truest luck."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "A Part of All I Earn Is Mine to Keep: Pay yourself at least 10% immediately upon receiving income before bills and discretionary desires consume everything.",
+        "Separate Needs From Elastic Desires: Without a conscious budget ceiling, wants expand automatically to swallow every promotion.",
+        "Guard Principal Before Chasing Yield (Laws of Gold): Seek counsel strictly from proven domain practitioners and reject get-rich-quick promises.",
+        "70 / 20 / 10 Debt Recovery Framework: Live modestly on 70%, systematically retire debts with 20%, and keep 10% building forward dignity.",
+        "Act Promptly When Prepared Opportunity Appears: Procrastination costs solid opportunities just as badly as reckless gambling.",
+        "Increase Your Ability to Earn: Continuous skill refinement and honest craft expand the top-line stream feeding your savings.",
+        "Dignity in Honest Labor & Promises: Keep commitments transparently with creditors and clients to rebuild trusted reputation."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Small Percentages Consistently Kept Outlast Large Incomes Spent: Earning more never builds stability until a fixed fraction stays behind every month.",
+        "Greed for Rapid Shortcuts Is the Oldest Trap: Modern digital hype schemes echo the exact brickmaker-buying-jewels error Clason mocked in 1926.",
+        "Debt Recovery Needs Structured Hope: Allowing 10% to accumulate quietly alongside 20% debt reduction prevents demoralizing austerity.",
+        "Prompt Action Separates Prepared Builders From Dreamers: Keeping liquid reserves ready lets you move steadily when genuine opportunities appear."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Payday 10% Floor: Transfer at least 10% of every freelance payout, allowance, or salary straight into a separate reserve account the day it arrives.",
+        "Needs vs. Desires Budget Audit: Print thirty days of bank statements and highlight genuine fixed survival needs separately from optional convenience desires.",
+        "70/20/10 Debt Reset: If paying off balances, allocate fixed monthly percentages to living essentials, systematic debt reduction, and small protective savings.",
+        "Emergency Wall Reserve: Maintain three to six months of plain living reserves before chasing illiquid investments, echoing Babylon's protective city walls.",
+        "Advisor Competence Check: Before buying any financial product or joining a business venture, ask whether the person advising you actually understands and succeeds safely inside that exact domain.",
+        "Skill-Up Hour: Dedicate two weekly hours specifically to strengthening your highest-earning craft so Cure 7 compounds alongside savings."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Treating 10% as an Upper Ceiling in High-Cost Eras: Saving 10% is a great starting floor, yet older starters or high-inflation environments often require higher rates once debts clear.",
+        "Leaving Saved Cash Unprotected Against Inflation: Clason's era lacked modern low-cost index funds and inflation dynamics—saved reserves beyond emergency cash need prudent long-term protection.",
+        "Neglecting High-Interest Credit Math: Paying 22% credit-card interest while earning 3% on savings loses net ground unless debt payoff stays prioritized.",
+        "Confusing Fable Settings With Historical Scholarship: Read the Babylonian setting purely as memorable moral parable rather than literal archaeology."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Richest Man in Babylon remains remarkably durable nearly a century after its 1926 publication because human temptations—impulse spending, debt spirals, procrastination, and gullibility toward quick-profit rumors—have scarcely changed. Its fictional Babylonian setting is purely an instructional storytelling device, not historical archaeology.",
+        "For modern readers, Clason's 1920s pamphlets naturally omit contemporary realities including compound inflation, progressive tax accounts, health insurance traps, high-interest revolving consumer debt, and diversified index investing. Educational commentary only—not personalized financial advice—Clason's Seven Cures work best as behavioral bedrock paired with modern financial mechanics."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Ten-Percent Reserve Rule: Set up an automatic 10% payday split (or smaller starter percentage if tight, scaling upward) into an untouched savings account.",
+        "Exercise 2 — Desires vs. Needs Highlight: Review this month's expenses and flag three elastic wants that snuck into 'essential' territory.",
+        "Exercise 3 — Five-Laws Risk Filter: Run any tempting new investment or side-hustle pitch through Arkad's Five Laws before committing a single unit of currency."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Keep One-Tenth: Set up or test transferring 10% (or a concrete starter %) from your next income inflow.",
+        "Day 2 — Needs vs. Wants: Audit last week's spending to separate core essentials from expandable desires.",
+        "Day 3 — Guard Principal: List any speculative hype pitches or risky loans to reject firmly.",
+        "Day 4 — Debt Plan Check: If carrying balances, draft a transparent repayment schedule honoring fair installments.",
+        "Day 5 — Cure 7 Craft: Invest 30 focused minutes upgrading a primary earning skill.",
+        "Day 6 — Opportunity Readiness: Identify one valuable goal you delayed through overthinking and prepare its next step.",
+        "Day 7 — Stewardship Review: Confirm how calm consistency beats dramatic shortcuts this week."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Build a Payday 10% Keep-First Habit, schedule a Needs-vs-Desires Budget Audit Task, and run a Cure-7 Earning Skill Focus sprint."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "What fraction of everything you earned over the last twelve months actually stayed with you today?",
+        "Which 'essential' recurring expense in your life is actually a dressed-up desire that crept in after a past raise?",
+        "Where have impatient shortcuts tempted you away from steady, well-vetted compounding?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Keep at least one-tenth of everything you earn first, then budget living cleanly within the rest.",
+        "Protect principal fiercely—seek proven counsel and avoid get-rich-quick shortcuts.",
+        "Pair structured debt repayment with continuous growth in your own earning craftsmanship."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Richest Man in Babylon — George S. Clason (1926; Wikisource public domain)",
+        "The Psychology of Money — Morgan Housel (Harriman House, 2020)",
+        "The Millionaire Next Door — Thomas J. Stanley & William D. Danko (1996)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "rmb_ex1",
+      "title": "10% Keep-First Setup",
+      "instructions": "Establish an automatic 10% transfer (or starter percentage) into a protected reserve on every inflow.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "rmb_ex2",
+      "title": "Needs vs. Desires Audit",
+      "instructions": "Review thirty days of spending and distinguish fixed necessities from elastic wants.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "rmb_ex3",
+      "title": "Five Laws Risk Filter",
+      "instructions": "Check any tempting money pitch against domain competence, verified counsel, and principal safety.",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Keep",
+      "title": "Reserve One-Tenth",
+      "action": "Set aside at least 10% of incoming earnings into a separate reserve.",
+      "suggestedHabitTitle": "Keep 10% First",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Control",
+      "title": "Audit Needs vs. Desires",
+      "action": "Trim three expandable wants masquerading as essentials.",
+      "suggestedHabitTitle": "Needs-vs-Desires Check",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Guard",
+      "title": "Apply Five Laws Filter",
+      "action": "Reject speculative hype lacking sound experienced counsel.",
+      "suggestedHabitTitle": "Principal Guard Audit",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Repay",
+      "title": "Structure Debt Plan",
+      "action": "Map fair systematic debt payoff alongside modest savings.",
+      "suggestedHabitTitle": "70/20/10 Balance Check",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Craft",
+      "title": "Cure 7 Skill Growth",
+      "action": "Invest 30 minutes strengthening your top earning skill.",
+      "suggestedHabitTitle": "Earning Craft Sprint",
+      "suggestedMinutes": 30
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Prepare",
+      "title": "Readiness Over Procrastination",
+      "action": "Act promptly on one well-prepared career or study opportunity.",
+      "suggestedHabitTitle": "Prepared Opportunity Step",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Review",
+      "title": "Weekly Stewardship Check",
+      "action": "Verify living comfortably within nine-tenths of income.",
+      "suggestedHabitTitle": "Babylon Stewardship Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "rmb_keep_tenth",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Reserve at least 10% of every inflow before paying bills or wants.",
+      "actionType": "HABIT",
+      "suggestedName": "Keep 10% First Stewardship Check",
+      "category": "Finance",
+      "emoji": "🪙",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Payday / Weekly"
+    },
+    {
+      "lessonKey": "rmb_budget_audit",
+      "sectionId": "s07_application",
+      "lessonSummary": "Separate fixed survival needs from elastic desires across 30 days of spending.",
+      "actionType": "TASK",
+      "suggestedName": "Audit 30-day Needs vs Desires expenses",
+      "category": "Finance",
+      "emoji": "🧾",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "This weekend"
+    },
+    {
+      "lessonKey": "rmb_cure7_skill",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Raise earning capacity steadily via Cure 7 skill practice.",
+      "actionType": "FOCUS",
+      "suggestedName": "Cure 7 Craft Mastery Block",
+      "category": "Growth",
+      "emoji": "🔨",
+      "targetValue": 30.0,
+      "unit": "min",
+      "suggestedMinutes": 30,
+      "scheduleHint": "Work session"
+    }
+  ],
+  "reflectionPrompts": [
+    "If you consistently kept 10% of everything earned starting this month, how would life look in five years?",
+    "Which recurring 'essential' expense could you gracefully trim without losing real joy?",
+    "What skill investment represents your highest-return Cure 7 focus this quarter?"
+  ],
+  "takeaways": [
+    "Pay yourself at least one-tenth first and manage living expenses cleanly within nine-tenths.",
+    "Guard principal fiercely against speculative promises by consulting competent counsel.",
+    "Combine steady debt retirement with lifelong growth in your earning craftsmanship."
+  ],
+  "furtherReading": [
+    "The Richest Man in Babylon — George S. Clason (1926)",
+    "The Psychology of Money — Morgan Housel (2020)",
+    "Rich Dad Poor Dad — Robert T. Kiyosaki & Sharon L. Lechter (1997)"
+  ]
+}

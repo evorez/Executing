@@ -1,5 +1,7 @@
 package `in`.evorez.executing.widget
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.MoodEmojis
 import `in`.evorez.executing.ui.components.DisciplineRankBadge
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
 import kotlin.math.PI
@@ -282,6 +286,13 @@ fun LauncherWidgetComposePreview(
                         centered = centered
                     )
 
+                    UniversalWidgetKind.DISCIPLINE_HEATMAP,
+                    UniversalWidgetKind.VS_PAST_YOU -> PreviewDisciplineHeatmapWidget(
+                        palette = palette,
+                        sample = sample,
+                        showSecondary = showSecondary
+                    )
+
                     UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
                     UniversalWidgetKind.JOURNAL_REFLECTION -> PreviewJournalIntention(
                         palette = palette,
@@ -405,8 +416,7 @@ private fun PreviewExecutionScore(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "Execution Score",
+                            Text(stringResource(R.string.a11y_execution_score),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.textPrimary,
@@ -854,7 +864,7 @@ private fun PreviewDailyProgress(
                         color = palette.textPrimary
                     )
                     if (showSecondary) {
-                        Text("Done today", fontSize = 10.sp, color = palette.textSecondary)
+                        Text(stringResource(R.string.ui_done_today), fontSize = 10.sp, color = palette.textSecondary)
                     }
                 }
                 ComposeRing(frac, palette, 40.dp, "${sample.completionPct}%")
@@ -953,8 +963,7 @@ private fun PreviewTrackerWidget(
                     maxLines = 1
                 )
                 if (showSecondary) {
-                    Text(
-                        text = "Details masked • Tap to view",
+                    Text(stringResource(R.string.ui_details_masked_tap_to_view),
                         fontSize = 10.sp,
                         color = palette.textSecondary,
                         maxLines = 1
@@ -971,7 +980,7 @@ private fun PreviewTrackerWidget(
             sample.hydrationCount / sample.hydrationTarget.toFloat()
         )
         LauncherTrackerOption.MOOD -> Triple(
-            "${sample.moodScore}/5",
+            "${`in`.evorez.executing.domain.model.MoodEmojis.emojiFor(sample.moodScore)} ${`in`.evorez.executing.domain.model.MoodEmojis.labelFor(sample.moodScore)}",
             "Steady & focused",
             sample.moodScore / 5f
         )
@@ -1062,8 +1071,7 @@ private fun PreviewWeeklyActivity(
                 maxLines = 1
             )
             if (showSecondary) {
-                Text(
-                    text = "Today",
+                Text(stringResource(R.string.a11y_today),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.accent
@@ -1244,6 +1252,72 @@ private fun PreviewGoalsWidget(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+@Composable
+private fun PreviewDisciplineHeatmapWidget(
+    palette: LauncherWidgetPalette,
+    sample: LauncherWidgetPreviewSamples.SyntheticPreviewState,
+    showSecondary: Boolean
+) {
+    val cells = remember {
+        listOf(
+            0.2f, 0.8f, 0.5f, 1.0f, 0.9f, 0.4f, 0.7f,
+            0.9f, 1.0f, 0.6f, 0.0f, 0.8f, 1.0f, 0.85f,
+            0.5f, 0.9f, 1.0f, 0.7f, 0.95f, 0.6f, 0.9f,
+            1.0f, 0.8f, 0.9f, 1.0f, 0.75f, 0.9f, 1.0f
+        )
+    }
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        if (showSecondary) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.ui_discipline_heatmap),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                    maxLines = 1
+                )
+                Text(
+                    text = "${sample.consistency30Pct}%",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.accent
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            cells.chunked(7).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    row.forEach { frac ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(10.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(
+                                    when {
+                                        frac <= 0.01f -> palette.trackBg
+                                        frac < 0.45f -> palette.accent.copy(alpha = 0.35f)
+                                        frac < 0.80f -> palette.accent.copy(alpha = 0.68f)
+                                        else -> palette.accent
+                                    }
+                                )
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1510,7 +1584,7 @@ private fun PreviewPeakWindow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.NotificationsActive, null, tint = palette.accent, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Peak Window", fontSize = 10.sp, color = palette.textSecondary, maxLines = 1)
+                Text(stringResource(R.string.ui_peak_window), fontSize = 10.sp, color = palette.textSecondary, maxLines = 1)
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -1522,8 +1596,7 @@ private fun PreviewPeakWindow(
             maxLines = 1
         )
         if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1 && showSecondary) {
-            Text(
-                text = "Based on recent completions",
+            Text(stringResource(R.string.ui_based_on_recent_completions),
                 fontSize = 10.sp,
                 color = palette.textSecondary,
                 maxLines = 1

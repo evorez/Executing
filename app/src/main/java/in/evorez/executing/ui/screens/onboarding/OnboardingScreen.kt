@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.onboarding
 
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
@@ -25,6 +27,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,11 +41,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -66,13 +67,11 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -118,7 +117,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
@@ -140,12 +138,15 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.ExecutingViewModel
 import `in`.evorez.executing.ui.components.ExecutingBrandRed
+import `in`.evorez.executing.ui.components.ExecutingSystemBarsEffect
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.executingWordmark
+import `in`.evorez.executing.ui.components.premium.EditionCompactThumbnail
+import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import `in`.evorez.executing.ui.screens.settings.EncryptedBackupDecryptPasswordDialog
 import `in`.evorez.executing.ui.screens.settings.readableBackupMessage
-import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingMotionTokens
+import `in`.evorez.executing.ui.theme.ExecutingBorders
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import `in`.evorez.executing.ui.theme.rememberLifecycleAnimationActive
@@ -165,10 +166,12 @@ data class OnboardingHabitPreset(
     val durationMinutes: Int = 20,
     val iconKey: String = "bolt",
     val colorKey: String = "ACCENT",
-    val isQuitHabit: Boolean = false
+    val isQuitHabit: Boolean = false,
+    val scheduleType: `in`.evorez.executing.domain.model.ScheduleType = `in`.evorez.executing.domain.model.ScheduleType.DAILY,
+    val scheduleDaysMask: Int = 0b1111111,
+    val frequencyTarget: Int = 1
 )
 
-private val ObsidianBg = Color(0xFF07070A)
 private val ObsidianSurface = Color(0xFF111218)
 private val CrimsonPrimary = Color(0xFFC81E3A)
 private val CrimsonGlow = Color(0xFFE02848)
@@ -194,24 +197,45 @@ fun OnboardingScreen(
             runCatching { ViewModelProvider(activity)[ExecutingViewModel::class.java] }.getOrNull()
         }
     }
-    val liveSettings = viewModel?.settings?.collectAsState()?.value
-    val entitlementState = viewModel?.entitlementState?.collectAsState()?.value ?: EntitlementState()
+    val liveSettings = if (viewModel != null) viewModel.settings.collectAsStateWithLifecycle().value else null
+    val entitlementState = if (viewModel != null) viewModel.entitlementState.collectAsStateWithLifecycle().value else EntitlementState()
 
     val haptics = LocalExecutingHaptics.current
     val scope = rememberCoroutineScope()
     val colors = ExecutingTheme.colors
     val reduceMotion = ExecutingTheme.reduceMotion
 
-    // 0 = Page 1 (The Beginning), 1 = Page 2 (Your Priorities), 2 = Page 3 (Make It Yours), 3 = Page 4 (Your First Mission)
+    // 0: Welcome, 1: Demo, 2: Personalization, 3: Style, 4: First Plan, 5: Ready
     var currentPage by rememberSaveable { mutableIntStateOf(0) }
-    var selectedPriorityIds by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var priorityLimitMessage by remember { mutableStateOf<String?>(null) }
+    var restoredInterruptedStep by rememberSaveable { mutableStateOf(false) }
+    var selectedGoalIds by rememberSaveable { mutableStateOf(setOf<String>()) }
+
+    LaunchedEffect(liveSettings?.onboardingLastStep, liveSettings?.onboardingCompleted) {
+        val s = liveSettings ?: return@LaunchedEffect
+        if (!restoredInterruptedStep && !s.onboardingCompleted) {
+            restoredInterruptedStep = true
+            if (s.onboardingLastStep in 1..4) {
+                currentPage = s.onboardingLastStep
+            }
+            if (s.onboardingPersonaIds.isNotEmpty() && selectedGoalIds.isEmpty()) {
+                selectedGoalIds = s.onboardingPersonaIds
+            }
+        }
+    }
+    LaunchedEffect(currentPage) {
+        val s = liveSettings
+        if (s != null && !s.onboardingCompleted && s.onboardingLastStep != currentPage) {
+            viewModel?.updateSettings { cur ->
+                if (!cur.onboardingCompleted) cur.copy(onboardingLastStep = currentPage) else cur
+            }
+        }
+    }
 
     var selectedEdition by rememberSaveable { mutableStateOf(liveSettings?.appEdition ?: AppEdition.CLASSIC) }
     var selectedBase by rememberSaveable { mutableStateOf(currentBase) }
     var selectedAccent by rememberSaveable { mutableStateOf(currentAccent) }
 
-    // Page 4 draft habits & selections preserved across rotation and back navigation
+    // Screen 5 draft habits & selections preserved across rotation and back navigation
     var savedDraftsEncoded by rememberSaveable { mutableStateOf("") }
     val draftHabits = remember {
         mutableStateListOf<OnboardingStarterDraft>().apply {
@@ -219,16 +243,17 @@ fun OnboardingScreen(
         }
     }
     var selectedHabitIds by rememberSaveable { mutableStateOf(listOf<String>()) }
+    var selectedPersonaId by rememberSaveable { mutableStateOf("recommended") }
     var initializedRecommendationsKey by rememberSaveable { mutableStateOf<String?>(null) }
     var isSubmitting by rememberSaveable { mutableStateOf(false) }
-    val onboardingError = viewModel?.onboardingError?.collectAsState()?.value
+    val onboardingError = if (viewModel != null) viewModel.onboardingError.collectAsStateWithLifecycle().value else null
     LaunchedEffect(onboardingError) {
         if (onboardingError != null) {
             isSubmitting = false
         }
     }
 
-    // Page 1 backup restore state
+    // Screen 1 backup restore state
     var backupStatusError by remember { mutableStateOf<String?>(null) }
     var pendingPlainJson by remember { mutableStateOf<String?>(null) }
     var pendingPlainPreview by remember { mutableStateOf<BackupPreview?>(null) }
@@ -238,10 +263,10 @@ fun OnboardingScreen(
     var decryptError by remember { mutableStateOf<String?>(null) }
     var isBackupBusy by remember { mutableStateOf(false) }
 
-    val priorityKey = remember(selectedPriorityIds) { selectedPriorityIds.joinToString(",") }
-    LaunchedEffect(priorityKey) {
-        if (initializedRecommendationsKey != priorityKey || draftHabits.isEmpty()) {
-            val generated = OnboardingEngine.recommendationsForPriorities(selectedPriorityIds)
+    val personaGoalsKey = remember(selectedGoalIds) { selectedGoalIds.sorted().joinToString(",") }
+    LaunchedEffect(personaGoalsKey) {
+        if (selectedPersonaId == "recommended" && (initializedRecommendationsKey != personaGoalsKey || draftHabits.isEmpty())) {
+            val generated = OnboardingV2Catalog.starterDraftsForSelectedPersonas(selectedGoalIds)
             val customKeep = draftHabits.filter { it.isCustom }
             draftHabits.clear()
             draftHabits.addAll(generated)
@@ -249,7 +274,7 @@ fun OnboardingScreen(
             selectedHabitIds = OnboardingEngine.defaultSelectedIds(generated) +
                 customKeep.map { it.id }
             savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
-            initializedRecommendationsKey = priorityKey
+            initializedRecommendationsKey = personaGoalsKey
         }
     }
 
@@ -331,11 +356,25 @@ fun OnboardingScreen(
             fallback = colors
         )
     }
+    val isStyledStep = currentPage == 4 || currentPage == 5
     val containerBrush = when {
-        isPage1 -> Brush.verticalGradient(listOf(ObsidianBg, Color(0xFF0D090D), ObsidianBg))
-        currentPage == 3 -> Brush.verticalGradient(listOf(page4Style.bgTop, page4Style.bgBottom))
+        // Page 1 follows the live theme now: the airy wash comes from AiryBackdrop. The old
+        // hardcoded obsidian gradient kept the page dark in Base Light, which rendered the
+        // theme-coloured headline (near-black) on navy — invisible text in white mode.
+        isPage1 -> Brush.verticalGradient(listOf(colors.background, colors.surfaceRecessed))
+        isStyledStep -> Brush.verticalGradient(listOf(page4Style.bgTop, page4Style.bgBottom))
         else -> Brush.verticalGradient(listOf(colors.background, colors.surfaceRecessed))
     }
+
+    val safeInsets = rememberSafeAreaInsets()
+    val effectiveDarkBar = when {
+        isStyledStep -> isDarkPreview
+        else -> colors.isDark
+    }
+    ExecutingSystemBarsEffect(
+        lightStatusBars = !effectiveDarkBar,
+        lightNavigationBars = !effectiveDarkBar
+    )
 
     Box(
         modifier = Modifier
@@ -349,18 +388,21 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .imePadding()
+                .padding(
+                    top = safeInsets.top,
+                    start = safeInsets.start,
+                    end = safeInsets.end,
+                    bottom = safeInsets.effectiveBottomWithIme
+                )
         ) {
-            // Top bar: Back (pages 2-4) + Step Progress + Skip
+            // Top bar: Back (steps 2-6) + Step Progress + Skip
             OnboardingTopChrome(
                 currentPage = currentPage,
-                totalPages = OnboardingEngine.TOTAL_PAGES,
-                onDarkObsidian = isPage1,
-                overridePrimaryInk = if (currentPage == 3) page4Style.inkPrimary else null,
-                overrideMutedInk = if (currentPage == 3) page4Style.inkSecondary else null,
-                overrideAccent = if (currentPage == 3) page4Style.accent else null,
+                totalPages = OnboardingV2Catalog.TOTAL_STEPS,
+                onDarkObsidian = false,
+                overridePrimaryInk = if (isStyledStep) page4Style.inkPrimary else null,
+                overrideMutedInk = if (isStyledStep) page4Style.inkSecondary else null,
+                overrideAccent = if (isStyledStep) page4Style.accent else null,
                 canGoBack = currentPage > 0 && !isSubmitting,
                 onBack = {
                     haptics.buttonPress()
@@ -392,7 +434,7 @@ fun OnboardingScreen(
                     label = "onboardingPage"
                 ) { page ->
                     when (page) {
-                        0 -> OnboardingPage1Beginning(
+                        0 -> OnboardingScreen1WelcomeV2(
                             isBackupBusy = isBackupBusy,
                             backupError = backupStatusError,
                             onDismissError = { backupStatusError = null },
@@ -416,33 +458,42 @@ fun OnboardingScreen(
                             }
                         )
 
-                        1 -> OnboardingPage2Priorities(
-                            selectedPriorityIds = selectedPriorityIds,
-                            limitMessage = priorityLimitMessage,
-                            onTogglePriority = { areaId ->
-                                haptics.buttonPress()
-                                val res = OnboardingEngine.togglePriority(selectedPriorityIds, areaId)
-                                selectedPriorityIds = res.selectedIds
-                                priorityLimitMessage = if (res.limitReached) {
-                                    "You can choose up to 3 priorities. Tap a selected area to swap."
-                                } else {
-                                    null
-                                }
-                            },
+                        1 -> OnboardingScreen2DemoV2(
                             onContinue = {
                                 haptics.buttonPress()
                                 currentPage = 2
-                            },
-                            onSkip = {
-                                if (!isSubmitting) {
-                                    haptics.buttonPress()
-                                    isSubmitting = true
-                                    onSkip()
-                                }
                             }
                         )
 
-                        2 -> OnboardingPage3MakeItYours(
+                        2 -> OnboardingScreen3PersonalizationV2(
+                            selectedGoalIds = selectedGoalIds,
+                            onToggleGoal = { goalId ->
+                                haptics.buttonPress()
+                                val next = if (goalId in selectedGoalIds) {
+                                    selectedGoalIds - goalId
+                                } else {
+                                    selectedGoalIds + goalId
+                                }
+                                selectedGoalIds = next
+                                viewModel?.updateSettings { it.copy(onboardingPersonaIds = next) }
+                            },
+                            onContinue = {
+                                haptics.buttonPress()
+                                selectedPersonaId = "recommended"
+                                currentPage = 3
+                            },
+                            onSkipRecommendations = {
+                                haptics.buttonPress()
+                                selectedGoalIds = emptySet()
+                                selectedPersonaId = "custom"
+                                draftHabits.clear()
+                                selectedHabitIds = emptyList()
+                                savedDraftsEncoded = ""
+                                currentPage = 3
+                            }
+                        )
+
+                        3 -> OnboardingScreen4StyleV2(
                             entitlementState = entitlementState,
                             selectedEdition = selectedEdition,
                             selectedBase = selectedBase,
@@ -450,7 +501,9 @@ fun OnboardingScreen(
                             onSelectEdition = { edition ->
                                 haptics.segmentSwitch()
                                 selectedEdition = edition
-                                viewModel?.updateSettings { it.copy(appEdition = edition) }
+                                if (OnboardingEngine.isEditionUnlocked(edition, entitlementState)) {
+                                    viewModel?.updateSettings { it.copy(appEdition = edition) }
+                                }
                             },
                             onSelectBase = { base ->
                                 haptics.segmentSwitch()
@@ -466,19 +519,33 @@ fun OnboardingScreen(
                             },
                             onContinue = {
                                 haptics.buttonPress()
-                                currentPage = 3
+                                currentPage = 4
                             }
                         )
 
-                        else -> OnboardingPage4FirstMission(
+                        4 -> OnboardingPage4FirstMission(
                             selectedEdition = selectedEdition,
                             selectedBase = selectedBase,
                             editionStyle = page4Style,
+                            selectedPersonaId = selectedPersonaId,
                             draftHabits = draftHabits,
                             selectedHabitIds = selectedHabitIds,
                             isSubmitting = isSubmitting,
                             onboardingError = onboardingError,
                             onDismissError = { viewModel?.clearOnboardingError() },
+                            onSelectPersona = { personaId ->
+                                haptics.segmentSwitch()
+                                selectedPersonaId = personaId
+                                val nextDrafts = when (personaId) {
+                                    "recommended" -> OnboardingV2Catalog.starterDraftsForSelectedPersonas(selectedGoalIds)
+                                    "custom" -> emptyList()
+                                    else -> OnboardingEngine.starterDraftsForPersonaPack(personaId)
+                                }
+                                draftHabits.clear()
+                                draftHabits.addAll(nextDrafts)
+                                selectedHabitIds = nextDrafts.map { it.id }
+                                savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                            },
                             onToggleHabit = { habitId ->
                                 haptics.buttonPress()
                                 selectedHabitIds = if (habitId in selectedHabitIds) {
@@ -502,6 +569,29 @@ fun OnboardingScreen(
                                     savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
                                 }
                             },
+                            onChangeSchedule = { habitId, schedType, mask, freq ->
+                                haptics.segmentSwitch()
+                                val idx = draftHabits.indexOfFirst { it.id == habitId }
+                                if (idx >= 0) {
+                                    draftHabits[idx] = draftHabits[idx].copy(
+                                        scheduleType = schedType,
+                                        scheduleDaysMask = mask,
+                                        frequencyTarget = freq
+                                    )
+                                    savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                                }
+                            },
+                            onChangeAppearance = { habitId, iconKey, colorKey ->
+                                haptics.segmentSwitch()
+                                val idx = draftHabits.indexOfFirst { it.id == habitId }
+                                if (idx >= 0) {
+                                    draftHabits[idx] = draftHabits[idx].copy(
+                                        iconKey = iconKey,
+                                        colorKey = colorKey
+                                    )
+                                    savedDraftsEncoded = OnboardingEngine.encodeStarterDrafts(draftHabits)
+                                }
+                            },
                             onAddCustomHabit = { customName ->
                                 val trimmed = customName.trim()
                                 if (trimmed.isNotEmpty() && draftHabits.none { it.name.equals(trimmed, ignoreCase = true) }) {
@@ -521,13 +611,25 @@ fun OnboardingScreen(
                                 }
                             },
                             onStartEmpty = {
-                                if (!isSubmitting) {
-                                    haptics.buttonPress()
-                                    isSubmitting = true
-                                    viewModel?.clearOnboardingError()
-                                    onComplete(selectedBase, selectedAccent, "", emptyList(), false)
-                                }
+                                haptics.buttonPress()
+                                selectedHabitIds = emptyList()
+                                currentPage = 5
                             },
+                            onStartExecuting = {
+                                haptics.buttonPress()
+                                currentPage = 5
+                            }
+                        )
+
+                        else -> OnboardingScreen6ReadyV2(
+                            entitlementState = entitlementState,
+                            selectedEdition = selectedEdition,
+                            selectedBase = selectedBase,
+                            selectedAccent = selectedAccent,
+                            chosenHabits = draftHabits.filter { it.id in selectedHabitIds && it.name.trim().isNotEmpty() },
+                            isSubmitting = isSubmitting,
+                            onboardingError = onboardingError,
+                            onDismissError = { viewModel?.clearOnboardingError() },
                             onStartExecuting = {
                                 if (!isSubmitting) {
                                     haptics.buttonPress()
@@ -546,7 +648,10 @@ fun OnboardingScreen(
                                                 durationMinutes = draft.durationMinutes,
                                                 iconKey = draft.iconKey,
                                                 colorKey = draft.colorKey,
-                                                isQuitHabit = draft.type == HabitType.AVOIDANCE
+                                                isQuitHabit = draft.type == HabitType.AVOIDANCE,
+                                                scheduleType = draft.scheduleType,
+                                                scheduleDaysMask = draft.scheduleDaysMask,
+                                                frequencyTarget = draft.frequencyTarget
                                             )
                                         }
                                     onComplete(selectedBase, selectedAccent, "", chosenPresets, false)
@@ -682,7 +787,7 @@ private fun OnboardingTopChrome(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = stringResource(R.string.a11y_back),
                         tint = primaryInk
                     )
                 }
@@ -703,8 +808,7 @@ private fun OnboardingTopChrome(
                 onClick = onSkip,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(
-                    text = "Skip",
+                Text(stringResource(R.string.ui_skip),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = mutedInk
                 )
@@ -725,6 +829,7 @@ private fun OnboardingTopChrome(
 
 @Composable
 private fun OnboardingPage1Atmosphere(reduceMotion: Boolean) {
+    val colors = ExecutingTheme.colors
     val active = rememberLifecycleAnimationActive()
     val pulse = if (!reduceMotion && active) {
         val transition = rememberInfiniteTransition(label = "page1CrimsonGlow")
@@ -748,8 +853,10 @@ private fun OnboardingPage1Atmosphere(reduceMotion: Boolean) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    CrimsonPrimary.copy(alpha = 0.24f * pulse),
-                    CrimsonDeep.copy(alpha = 0.11f),
+                    // Derived from the live accent token: airy Sapphire wash in Base Light,
+                    // native edition/dark glow everywhere else.
+                    colors.accent.copy(alpha = 0.13f * pulse),
+                    colors.accent.copy(alpha = 0.05f),
                     Color.Transparent
                 ),
                 center = Offset(w * 0.5f, h * 0.24f),
@@ -762,8 +869,8 @@ private fun OnboardingPage1Atmosphere(reduceMotion: Boolean) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    CrimsonGlow.copy(alpha = 0.10f),
-                    Color.Transparent
+                    colors.accent.copy(alpha = 0.07f),
+                    colors.accent.copy(alpha = 0f)
                 ),
                 center = Offset(w * 0.84f, h * 0.72f),
                 radius = w * 0.55f
@@ -782,6 +889,7 @@ private fun OnboardingPage1Beginning(
     onGetStarted: () -> Unit,
     onRestoreBackup: () -> Unit
 ) {
+    val colors = ExecutingTheme.colors
     val policy = ExecutingTheme.motionPolicy
     val heroReveal = remember { Animatable(if (policy.isOff) 1f else 0f) }
     LaunchedEffect(policy.isOff) {
@@ -794,6 +902,10 @@ private fun OnboardingPage1Beginning(
             )
         }
     }
+
+    // P3 Part 2: the welcome page is built strictly from semantic theme tokens, so Base Light
+    // (WHITE + Sapphire) reads as the airy iOS look while Dark / AMOLED and the special editions
+    // keep their own palette with zero white flashes or crimson leftovers.
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -804,7 +916,6 @@ private fun OnboardingPage1Beginning(
     ) {
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Crafted lightweight native geometric horizon + ascending wing/path art with brand logo
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -812,137 +923,87 @@ private fun OnboardingPage1Beginning(
                 .graphicsLayer {
                     val v = heroReveal.value
                     alpha = v
-                    val s = 0.94f + 0.06f * v
+                    val s = 0.96f + 0.04f * v
                     scaleX = s
                     scaleY = s
                 },
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Token-derived halo + logo tile (no hardcoded black disc, no crimson canvas art).
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp),
+                modifier = Modifier.size(112.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val cx = size.width * 0.5f
-                    val cy = size.height * 0.54f
-                    val horizonY = size.height * 0.74f
-
-                    // Precision horizon line
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            listOf(
-                                Color.Transparent,
-                                CrimsonPrimary.copy(alpha = 0.55f),
-                                Color.White.copy(alpha = 0.28f),
-                                CrimsonPrimary.copy(alpha = 0.55f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(size.width * 0.08f, horizonY),
-                        end = Offset(size.width * 0.92f, horizonY),
-                        strokeWidth = 1.5.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-
-                    // Left & right stylized rising precision arcs (subtle wing/trajectory motif)
-                    val leftArc = Path().apply {
-                        moveTo(cx - 28.dp.toPx(), cy + 6.dp.toPx())
-                        quadraticTo(
-                            cx - 86.dp.toPx(),
-                            cy - 34.dp.toPx(),
-                            cx - 124.dp.toPx(),
-                            horizonY - 12.dp.toPx()
-                        )
-                    }
-                    val rightArc = Path().apply {
-                        moveTo(cx + 28.dp.toPx(), cy + 6.dp.toPx())
-                        quadraticTo(
-                            cx + 86.dp.toPx(),
-                            cy - 34.dp.toPx(),
-                            cx + 124.dp.toPx(),
-                            horizonY - 12.dp.toPx()
-                        )
-                    }
-                    drawPath(
-                        path = leftArc,
-                        brush = Brush.linearGradient(listOf(CrimsonGlow.copy(alpha = 0.85f), CrimsonDeep.copy(alpha = 0.15f))),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                    drawPath(
-                        path = rightArc,
-                        brush = Brush.linearGradient(listOf(CrimsonGlow.copy(alpha = 0.85f), CrimsonDeep.copy(alpha = 0.15f))),
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-                    )
-
-                    // Concentric precision target rings
+                    drawCircle(color = colors.accent.copy(alpha = 0.07f))
                     drawCircle(
-                        color = CrimsonPrimary.copy(alpha = 0.24f),
-                        radius = 74.dp.toPx(),
-                        center = Offset(cx, cy),
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-                    drawCircle(
-                        color = Color.White.copy(alpha = 0.12f),
-                        radius = 54.dp.toPx(),
-                        center = Offset(cx, cy),
+                        color = colors.accent.copy(alpha = 0.18f),
+                        radius = size.minDimension * 0.34f,
                         style = Stroke(width = 1.dp.toPx())
                     )
                 }
-
                 Box(
                     modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF000000))
-                        .border(1.5.dp, CrimsonGlow.copy(alpha = 0.55f), CircleShape),
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(ExecutingRadii.cardLarge))
+                        .background(colors.surface)
+                        .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.cardLarge)),
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
                         painter = painterResource(R.drawable.executing_logo),
-                        contentDescription = "Executing logo",
+                        contentDescription = stringResource(R.string.a11y_executing_logo_2),
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
+                            .size(48.dp)
+                            .clip(RoundedCornerShape(ExecutingRadii.sm))
                     )
                 }
             }
 
+            Spacer(modifier = Modifier.height(18.dp))
+
+            Text(stringResource(R.string.ui_executing),
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 14.sp,
+                    letterSpacing = 3.2.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = colors.textTertiary
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Text(
+                text = "Less intention.\nMore execution.",
+                style = MaterialTheme.typography.displaySmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 40.sp,
+                    letterSpacing = (-0.5).sp
+                ),
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(stringResource(R.string.ui_build_better_habits_organize_your_day_and_turn_goals_into),
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            // Honest value pillars only. No fabricated user counts, no fake star ratings.
             Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = executingWordmark("EXECUTING", redColor = ExecutingBrandRed),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = 15.sp,
-                        letterSpacing = 3.2.sp,
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = Color(0xFFE7E8EE)
-                )
-
-                Text(
-                    text = "Less intention.\nMore execution.",
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = 40.sp,
-                        letterSpacing = (-0.5).sp
-                    ),
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                )
-
-                Text(
-                    text = "Build better habits, organize your day and turn your goals into progress.",
-                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp),
-                    color = Color(0xFFB5B8C5),
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                )
+                OnboardingValuePillar(icon = Icons.Outlined.CenterFocusStrong, label = "Distraction-free focus")
+                OnboardingValuePillar(icon = Icons.Outlined.Lock, label = "Encrypted, local-first")
+                OnboardingValuePillar(icon = Icons.Outlined.CheckCircle, label = "Built for daily execution")
             }
         }
 
@@ -955,25 +1016,29 @@ private fun OnboardingPage1Beginning(
         ) {
             if (backupError != null) {
                 Surface(
-                    shape = RoundedCornerShape(ExecutingRadii.md),
-                    color = CrimsonDeep.copy(alpha = 0.45f),
-                    border = BorderStroke(1.dp, CrimsonGlow.copy(alpha = 0.6f))
+                    shape = RoundedCornerShape(ExecutingRadii.card),
+                    color = colors.dangerSoft,
+                    border = BorderStroke(ExecutingBorders.hairline, colors.danger.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
                             text = backupError,
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White,
+                            color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onDismissError, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss", tint = Color.White)
+                            Icon(
+                                Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.a11y_dismiss),
+                                tint = colors.textSecondary
+                            )
                         }
                     }
                 }
@@ -984,15 +1049,16 @@ private fun OnboardingPage1Beginning(
                 enabled = !isBackupBusy,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp),
+                    .heightIn(min = 54.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = CrimsonPrimary,
-                    contentColor = Color.White
+                    containerColor = colors.accent,
+                    contentColor = colors.onAccent,
+                    disabledContainerColor = colors.accent.copy(alpha = 0.45f),
+                    disabledContentColor = colors.onAccent.copy(alpha = 0.75f)
                 )
             ) {
-                Text(
-                    text = "Get Started",
+                Text(stringResource(R.string.ui_get_started),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1008,12 +1074,12 @@ private fun OnboardingPage1Beginning(
                 enabled = !isBackupBusy,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
+                    .heightIn(min = 52.dp),
                 shape = RoundedCornerShape(ExecutingRadii.pill),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                border = BorderStroke(ExecutingBorders.hairline, colors.border),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = ObsidianSurface.copy(alpha = 0.85f),
-                    contentColor = Color(0xFFE7E8EE)
+                    containerColor = Color.Transparent,
+                    contentColor = colors.textSecondary
                 )
             ) {
                 Icon(
@@ -1031,480 +1097,46 @@ private fun OnboardingPage1Beginning(
     }
 }
 
+/** One honest, token-driven value pillar row (laurel badge + label). */
 @Composable
-private fun OnboardingPage2Priorities(
-    selectedPriorityIds: List<String>,
-    limitMessage: String?,
-    onTogglePriority: (String) -> Unit,
-    onContinue: () -> Unit,
-    onSkip: () -> Unit
+private fun OnboardingValuePillar(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String
 ) {
     val colors = ExecutingTheme.colors
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ExecutingRadii.card),
+        color = colors.surface,
+        border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
+        shadowElevation = if (ExecutingTheme.resolved.shadowsEnabled) 1.dp else 0.dp
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = "Your Priorities",
-                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.accent
-                )
-                Surface(
-                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                    color = colors.accentSoft,
-                    border = BorderStroke(1.dp, colors.accentBorder)
-                ) {
-                    val policy = ExecutingTheme.motionPolicy
-                    AnimatedContent(
-                        targetState = selectedPriorityIds.size,
-                        transitionSpec = {
-                            if (policy.isOff) {
-                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                            } else {
-                                fadeIn(ExecutingMotionTokens.microSpec(policy)) togetherWith
-                                    fadeOut(ExecutingMotionTokens.microSpec(policy))
-                            }
-                        },
-                        label = "priorityCount"
-                    ) { count ->
-                        Text(
-                            text = "$count / ${OnboardingEngine.MAX_PRIORITY_SELECTIONS} selected",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = colors.accent,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = "What matters most to you?",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = colors.textPrimary
-            )
-
-            Text(
-                text = "Choose up to three areas to personalize your experience.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-
-            AnimatedVisibility(visible = limitMessage != null) {
-                Surface(
-                    shape = RoundedCornerShape(ExecutingRadii.md),
-                    color = colors.accentSoft,
-                    border = BorderStroke(1.dp, colors.accentBorder)
-                ) {
-                    Text(
-                        text = limitMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                        color = colors.textPrimary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    )
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OnboardingPriorityArea.entries.forEach { area ->
-                    val isSelected = area.id in selectedPriorityIds
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 58.dp)
-                            .clip(RoundedCornerShape(ExecutingRadii.md))
-                            .semantics {
-                                selected = isSelected
-                                contentDescription = "${area.title}, ${if (isSelected) "selected" else "not selected"}"
-                            }
-                            .clickable(role = Role.Checkbox) { onTogglePriority(area.id) },
-                        shape = RoundedCornerShape(ExecutingRadii.md),
-                        color = if (isSelected) colors.accentSoft else colors.surfaceElevated,
-                        border = BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
-                            color = if (isSelected) colors.accent else colors.border
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isSelected) colors.accent else colors.surface),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = priorityIcon(area),
-                                    contentDescription = null,
-                                    tint = if (isSelected) colors.onAccent else colors.accent,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = area.title,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = colors.textPrimary
-                                )
-                                Text(
-                                    text = area.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.textSecondary
-                                )
-                            }
-
-                            val checkScale by animateFloatAsState(
-                                targetValue = if (isSelected) 1f else 0.85f,
-                                animationSpec = ExecutingMotionTokens.pressSpring(ExecutingTheme.motionPolicy),
-                                label = "priorityCheckScale"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .graphicsLayer {
-                                        scaleX = checkScale
-                                        scaleY = checkScale
-                                    }
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) colors.accent else Color.Transparent)
-                                    .border(
-                                        width = 1.5.dp,
-                                        color = if (isSelected) colors.accent else colors.border,
-                                        shape = CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Check,
-                                        contentDescription = null,
-                                        tint = colors.onAccent,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Button(
-                onClick = onContinue,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
-            ) {
-                Text(
-                    text = if (selectedPriorityIds.isEmpty()) "Continue without selecting" else "Continue",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
-            }
-
-            TextButton(
-                onClick = onSkip,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .heightIn(min = 48.dp)
-            ) {
-                Text("Skip setup and go to Home", color = colors.textSecondary)
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun OnboardingPage3MakeItYours(
-    entitlementState: EntitlementState,
-    selectedEdition: AppEdition,
-    selectedBase: BaseAppearance,
-    selectedAccent: AccentPalette,
-    onSelectEdition: (AppEdition) -> Unit,
-    onSelectBase: (BaseAppearance) -> Unit,
-    onSelectAccent: (AccentPalette) -> Unit,
-    onContinue: () -> Unit
-) {
-    val colors = ExecutingTheme.colors
-    val editions = remember(entitlementState) { OnboardingEngine.editionCatalog(entitlementState) }
-    val initialPage = remember(editions, selectedEdition) {
-        editions.indexOfFirst { it.edition == selectedEdition }.coerceAtLeast(0)
-    }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { editions.size })
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(pagerState.settledPage) {
-        val focusedSpec = editions.getOrNull(pagerState.settledPage)
-        if (focusedSpec != null && focusedSpec.isUnlocked && focusedSpec.edition != selectedEdition) {
-            onSelectEdition(focusedSpec.edition)
-        }
-    }
-
-    val isDarkPreview = when (selectedBase) {
-        BaseAppearance.AMOLED -> true
-        BaseAppearance.WHITE -> false
-        BaseAppearance.SYSTEM -> isSystemInDarkTheme()
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 560.dp)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text(
-                text = "Make It Yours",
-                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.accent
-            )
-            Text(
-                text = "Choose your experience.",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = colors.textPrimary
-            )
-            Text(
-                text = "One system. Six ways to make it yours.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.textSecondary
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        HorizontalPager(
-            state = pagerState,
-            beyondViewportPageCount = 1,
-            contentPadding = PaddingValues(horizontal = 28.dp),
-            pageSpacing = 14.dp,
-            modifier = Modifier.fillMaxWidth()
-        ) { pageIndex ->
-            val spec = editions[pageIndex]
-            val isSelected = spec.edition == selectedEdition
-            val pagePolicy = ExecutingTheme.motionPolicy
-            val pageOffset = ((pagerState.currentPage - pageIndex) + pagerState.currentPageOffsetFraction)
-                .let { kotlin.math.abs(it).coerceIn(0f, 1f) }
-            Box(
-                modifier = Modifier.graphicsLayer {
-                    if (!pagePolicy.isOff) {
-                        val s = 1f - 0.06f * pageOffset
-                        scaleX = s
-                        scaleY = s
-                        alpha = 1f - 0.24f * pageOffset
-                    }
-                }
-            ) {
-                OnboardingEditionCard(
-                    spec = spec,
-                    isSelected = isSelected,
-                    isDarkPreview = isDarkPreview,
-                    accentColor = accentPreviewColor(selectedAccent),
-                    onClick = {
-                        scope.launch { pagerState.animateScrollToPage(pageIndex) }
-                        if (spec.isUnlocked) {
-                            onSelectEdition(spec.edition)
-                        }
-                    }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Carousel page dots (>= 48dp touch height)
         Row(
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            editions.forEachIndexed { idx, spec ->
-                val active = pagerState.currentPage == idx
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .widthIn(min = 28.dp)
-                        .clip(RoundedCornerShape(999.dp))
-                        .semantics {
-                            contentDescription = "Preview ${spec.title} edition"
-                            selected = active
-                        }
-                        .clickable {
-                            scope.launch { pagerState.animateScrollToPage(idx) }
-                            if (spec.isUnlocked) onSelectEdition(spec.edition)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .height(7.dp)
-                            .width(if (active) 20.dp else 7.dp)
-                            .clip(CircleShape)
-                            .background(if (active) colors.accent else colors.border)
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // Light / Dark / System + Accent Tone controls
-        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .widthIn(max = 560.dp)
-                .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(ExecutingRadii.lg),
-                color = colors.surfaceElevated,
-                border = BorderStroke(1.dp, colors.border)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = "Appearance",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textPrimary
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            BaseAppearance.WHITE to "Light",
-                            BaseAppearance.AMOLED to "Dark",
-                            BaseAppearance.SYSTEM to "System"
-                        ).forEach { (base, label) ->
-                            val picked = selectedBase == base
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                    .clickable { onSelectBase(base) },
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                color = if (picked) colors.accent else colors.surface,
-                                border = BorderStroke(1.dp, if (picked) colors.accent else colors.border)
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 10.dp)) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (picked) colors.onAccent else colors.textPrimary
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Text(
-                        text = "Accent Tone",
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.textPrimary
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        AccentPalette.entries.forEach { accent ->
-                            val picked = selectedAccent == accent
-                            val swatchColor = accentPreviewColor(accent)
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .semantics {
-                                        contentDescription = "${accent.label} accent"
-                                        selected = picked
-                                    }
-                                    .clickable { onSelectAccent(accent) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(swatchColor)
-                                        .border(
-                                            width = if (picked) 2.5.dp else 1.dp,
-                                            color = if (picked) colors.textPrimary else Color.White.copy(alpha = 0.25f),
-                                            shape = CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (picked) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Check,
-                                            contentDescription = null,
-                                            tint = Color.White,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Button(
-                onClick = onContinue,
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(ExecutingRadii.pill),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colors.accent,
-                    contentColor = colors.onAccent
-                )
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.accentSoft),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "Continue with ${editions.firstOrNull { it.edition == selectedEdition }?.title ?: "Classic"}",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
             }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textPrimary
+            )
         }
     }
 }
@@ -1573,7 +1205,7 @@ private fun OnboardingEditionCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(13.dp), tint = colors.textSecondary)
-                            Text("Pro", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_pro_2), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                         }
                     }
                 } else if (isSelected) {
@@ -1587,7 +1219,7 @@ private fun OnboardingEditionCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.onAccent)
-                            Text("Selected", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.onAccent)
+                            Text(stringResource(R.string.a11y_selected), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.onAccent)
                         }
                     }
                 }
@@ -1600,7 +1232,7 @@ private fun OnboardingEditionCard(
  * Lightweight miniature component preview representing each of the 6 Editions without
  * mounting full Home screen graphs in the pager.
  */
-private data class OnboardingEditionSurfaceStyle(
+internal data class OnboardingEditionSurfaceStyle(
     val bgTop: Color,
     val bgBottom: Color,
     val cardBg: Color,
@@ -1615,7 +1247,7 @@ private data class OnboardingEditionSurfaceStyle(
     val headerFont: FontFamily
 )
 
-private fun onboardingEditionSurfaceStyle(
+internal fun onboardingEditionSurfaceStyle(
     edition: AppEdition,
     isDark: Boolean,
     accentColor: Color,
@@ -1717,329 +1349,13 @@ private fun onboardingEditionSurfaceStyle(
 private fun OnboardingEditionMiniPreview(
     edition: AppEdition,
     isDark: Boolean,
-    accentColor: Color
+    @Suppress("UNUSED_PARAMETER") accentColor: Color
 ) {
-    val colors = ExecutingTheme.colors
-    val style = remember(edition, isDark, accentColor, colors) {
-        onboardingEditionSurfaceStyle(edition, isDark, accentColor, colors)
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(186.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Brush.verticalGradient(listOf(style.bgTop, style.bgBottom)))
-            .border(1.dp, style.accent.copy(alpha = 0.34f), RoundedCornerShape(16.dp))
-            .padding(12.dp)
-    ) {
-        when (edition) {
-            AppEdition.CLASSIC -> {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Today", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            listOf("M", "T", "W", "T").forEachIndexed { idx, d ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(18.dp)
-                                        .clip(CircleShape)
-                                        .background(if (idx == 2) style.accent else style.cardBg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(d, fontSize = 8.sp, fontWeight = FontWeight.Bold, color = if (idx == 2) Color.White else style.inkSecondary)
-                                }
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, style.border, RoundedCornerShape(14.dp))
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Box(modifier = Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                drawArc(style.accent.copy(alpha = 0.18f), 0f, 360f, false, style = Stroke(3.5.dp.toPx()))
-                                drawArc(style.accent, -90f, 240f, false, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
-                            }
-                            Text("67%", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.inkPrimary)
-                        }
-                        Column {
-                            Text("2 of 3 complete", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary)
-                            Text("Classic · Organized Flow", fontSize = 10.sp, color = style.inkSecondary)
-                        }
-                    }
-                    MiniPreviewRow(title = "Morning Walk · 15 min", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 12.dp)
-                }
-            }
-
-            AppEdition.VERTEX -> {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "EXECUTION // TODAY",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
-                            color = style.inkPrimary
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(style.accentSoft)
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text("TOP 3", fontSize = 9.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = style.accent)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        listOf("RATE" to "75%", "STREAK" to "7D").forEach { (k, v) ->
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(style.cardBg)
-                                    .border(1.dp, style.border, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 10.dp, vertical = 7.dp)
-                            ) {
-                                Text(k, fontSize = 8.sp, fontFamily = FontFamily.Monospace, color = style.inkSecondary)
-                                Text(v, style = MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold), color = style.accent)
-                            }
-                        }
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, style.border, RoundedCornerShape(8.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(modifier = Modifier.width(3.dp).height(18.dp).background(style.accent))
-                        Text("Deep Focus Sprint", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary, modifier = Modifier.weight(1f))
-                        Text("25M", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = style.accent)
-                    }
-                }
-            }
-
-            AppEdition.NEON -> {
-                val neonMagenta = Color(0xFFFF2E93)
-                val neonLime = Color(0xFF39FF88)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("MISSION HUD", style = MaterialTheme.typography.labelLarge.copy(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold), color = style.accent)
-                        Text("LVL 04 · ACTIVE", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = neonLime)
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, Brush.horizontalGradient(listOf(style.accent, neonMagenta)), RoundedCornerShape(10.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("ENERGY SYNC", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = style.inkSecondary)
-                            Text("67%", fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = style.accent)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Color.White.copy(alpha = 0.08f))
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(0.67f)
-                                    .height(6.dp)
-                                    .background(Brush.horizontalGradient(listOf(neonLime, style.accent, neonMagenta)))
-                            )
-                        }
-                    }
-                    MiniPreviewRow(title = "Night Study Block · 30m", done = false, accent = neonMagenta, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 10.dp)
-                }
-            }
-
-            AppEdition.LUMINA -> {
-                val luminaIndigo = Color(0xFF6366F1)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Lumina Today", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary)
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(Brush.horizontalGradient(listOf(style.accent, luminaIndigo)))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text("Flow", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(72.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(style.cardBg)
-                                .border(1.dp, style.border, RoundedCornerShape(18.dp))
-                                .padding(8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        drawArc(style.accent.copy(alpha = 0.16f), 0f, 360f, false, style = Stroke(4.dp.toPx()))
-                                        drawArc(style.accent, -90f, 250f, false, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
-                                    }
-                                    Text("70%", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.accent)
-                                }
-                                Text("Bento\nPulse", fontSize = 10.sp, lineHeight = 12.sp, fontWeight = FontWeight.SemiBold, color = style.inkPrimary)
-                            }
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(72.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(style.cardBg)
-                                .border(1.dp, style.border, RoundedCornerShape(18.dp))
-                                .padding(10.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text("NEXT UP", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = style.accent)
-                            Text("Deep Work", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = style.inkPrimary, maxLines = 1)
-                        }
-                    }
-                    MiniPreviewRow(title = "Hydrate · 2 / 3 glasses", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 18.dp)
-                }
-            }
-
-            AppEdition.MOCHI -> {
-                val mochiLavender = Color(0xFF9B7BFF)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Hey there!", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = style.inkPrimary)
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(mochiLavender.copy(alpha = 0.2f))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                        ) {
-                            Text("7d streak", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = mochiLavender)
-                        }
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, style.border, RoundedCornerShape(22.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text("Soft Clay Progress · 2/3", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = style.inkPrimary)
-                        LinearProgressIndicator(
-                            progress = { 0.67f },
-                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(999.dp)),
-                            color = style.accent,
-                            trackColor = style.accent.copy(alpha = 0.16f)
-                        )
-                    }
-                    MiniPreviewRow(title = "Stretch · 5 min", done = true, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 20.dp)
-                }
-            }
-
-            AppEdition.AURA -> {
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Column {
-                        Text("GOOD MORNING", fontSize = 8.sp, letterSpacing = 1.4.sp, fontWeight = FontWeight.SemiBold, color = style.inkSecondary)
-                        Text("Today.", style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold), color = style.inkPrimary)
-                    }
-                    Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(style.border))
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(style.cardBg)
-                            .border(1.dp, style.border, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Read 15 minutes", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = style.inkPrimary)
-                            Text("Quiet Focus", fontSize = 9.sp, color = style.accent)
-                        }
-                        LinearProgressIndicator(
-                            progress = { 0.67f },
-                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(999.dp)),
-                            color = style.accent,
-                            trackColor = style.border
-                        )
-                    }
-                    MiniPreviewRow(title = "Evening Reflection", done = false, accent = style.accent, cardBg = style.cardBg, ink = style.inkPrimary, muted = style.inkSecondary, radius = 14.dp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiniPreviewRow(
-    title: String,
-    done: Boolean,
-    accent: Color,
-    cardBg: Color,
-    ink: Color,
-    muted: Color,
-    radius: androidx.compose.ui.unit.Dp
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(radius))
-            .background(cardBg)
-            .padding(horizontal = 10.dp, vertical = 7.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(if (done) accent else Color.Transparent)
-                    .border(1.5.dp, accent, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                if (done) {
-                    Icon(Icons.Outlined.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(9.dp))
-                }
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (done) muted else ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
+    EditionCompactThumbnail(
+        edition = edition,
+        isDark = isDark,
+        height = 186.dp
+    )
 }
 
 @Composable
@@ -2047,14 +1363,18 @@ private fun OnboardingPage4FirstMission(
     selectedEdition: AppEdition,
     selectedBase: BaseAppearance,
     editionStyle: OnboardingEditionSurfaceStyle,
+    selectedPersonaId: String,
     draftHabits: List<OnboardingStarterDraft>,
     selectedHabitIds: List<String>,
     isSubmitting: Boolean,
     onboardingError: String?,
     onDismissError: () -> Unit,
+    onSelectPersona: (String) -> Unit,
     onToggleHabit: (String) -> Unit,
     onRenameHabit: (String, String) -> Unit,
     onAdjustTarget: (String, Int) -> Unit,
+    onChangeSchedule: (String, `in`.evorez.executing.domain.model.ScheduleType, Int, Int) -> Unit,
+    onChangeAppearance: (String, String, String) -> Unit,
     onAddCustomHabit: (String) -> Unit,
     onStartEmpty: () -> Unit,
     onStartExecuting: () -> Unit
@@ -2070,6 +1390,7 @@ private fun OnboardingPage4FirstMission(
     }
     var editingHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingText by rememberSaveable { mutableStateOf("") }
+    var expandedHabitId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddCustom by rememberSaveable { mutableStateOf(false) }
     var customHabitName by rememberSaveable { mutableStateOf("") }
 
@@ -2091,8 +1412,7 @@ private fun OnboardingPage4FirstMission(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Your First Mission",
+                Text(stringResource(R.string.ui_your_first_mission),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = editionStyle.accent
                 )
@@ -2110,8 +1430,7 @@ private fun OnboardingPage4FirstMission(
                 }
             }
 
-            Text(
-                text = "Your journey starts today.",
+            Text(stringResource(R.string.ui_start_small),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontFamily = editionStyle.headerFont,
                     fontWeight = FontWeight.Bold
@@ -2119,8 +1438,7 @@ private fun OnboardingPage4FirstMission(
                 color = editionStyle.inkPrimary
             )
 
-            Text(
-                text = "Start small. Stay consistent.",
+            Text(stringResource(R.string.ui_toggle_rename_or_customize_your_starter_plan_you_can_edit),
                 style = MaterialTheme.typography.bodyMedium,
                 color = editionStyle.inkSecondary
             )
@@ -2138,20 +1456,12 @@ private fun OnboardingPage4FirstMission(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(editionStyle.accent),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Verified,
-                            contentDescription = null,
-                            tint = editionStyle.onAccent,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
+                    `in`.evorez.executing.ui.components.DisciplineRankBadge(
+                        rank = `in`.evorez.executing.domain.engine.DisciplineRank.INITIATE,
+                        size = 48.dp,
+                        unlocked = true,
+                        showLockIndicator = false
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = milestone.title,
@@ -2162,6 +1472,40 @@ private fun OnboardingPage4FirstMission(
                             text = "${milestone.subtitle} · Unlocks after ${milestone.targetDays} qualifying days",
                             style = MaterialTheme.typography.bodySmall,
                             color = editionStyle.inkSecondary
+                        )
+                    }
+                }
+            }
+
+            // Persona Starter Pack selector (no extra questionnaire)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val personaChoices = listOf(
+                    "recommended" to "Recommended",
+                    "student" to "Student",
+                    "developer" to "Developer",
+                    "fitness" to "Fitness",
+                    "creator" to "Creator",
+                    "minimalist" to "Minimalist",
+                    "custom" to "Build Your Own"
+                )
+                personaChoices.forEach { (pid, label) ->
+                    val active = selectedPersonaId == pid
+                    Surface(
+                        shape = RoundedCornerShape(ExecutingRadii.pill),
+                        color = if (active) editionStyle.accent else editionStyle.cardAltBg,
+                        border = BorderStroke(1.dp, if (active) editionStyle.accent else editionStyle.border),
+                        modifier = Modifier.clickable { onSelectPersona(pid) }
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (active) editionStyle.onAccent else editionStyle.inkPrimary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
                     }
                 }
@@ -2266,7 +1610,7 @@ private fun OnboardingPage4FirstMission(
                                         },
                                         modifier = Modifier.size(48.dp)
                                     ) {
-                                        Icon(Icons.Outlined.Check, contentDescription = "Save name", tint = editionStyle.accent)
+                                        Icon(Icons.Outlined.Check, contentDescription = stringResource(R.string.a11y_save_name), tint = editionStyle.accent)
                                     }
                                 } else {
                                     Column(
@@ -2281,10 +1625,15 @@ private fun OnboardingPage4FirstMission(
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                             color = editionStyle.inkPrimary
                                         )
+                                        val schedSuffix = when {
+                                            draft.scheduleType == `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS && draft.scheduleDaysMask == 0b0011111 -> "weekdays"
+                                            draft.scheduleType == `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY -> "${draft.frequencyTarget}x/wk"
+                                            else -> "daily"
+                                        }
                                         val targetLabel = when (draft.type) {
-                                            HabitType.DURATION -> "${draft.durationMinutes} min daily"
-                                            HabitType.NUMERICAL -> "${draft.targetValue.toInt()} ${draft.unit} daily".trim()
-                                            else -> "${draft.category} · Daily"
+                                            HabitType.DURATION -> "${draft.durationMinutes} min · $schedSuffix"
+                                            HabitType.NUMERICAL -> "${draft.targetValue.toInt()} ${draft.unit} · $schedSuffix".trim()
+                                            else -> "${draft.category} · $schedSuffix"
                                         }
                                         Text(
                                             text = targetLabel,
@@ -2301,7 +1650,7 @@ private fun OnboardingPage4FirstMission(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Outlined.Edit,
-                                            contentDescription = "Edit habit name",
+                                            contentDescription = stringResource(R.string.a11y_edit_habit_name),
                                             tint = editionStyle.inkSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -2315,8 +1664,7 @@ private fun OnboardingPage4FirstMission(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.End
                                 ) {
-                                    Text(
-                                        text = "Target:",
+                                    Text(stringResource(R.string.ui_target_2),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = editionStyle.inkSecondary
                                     )
@@ -2332,7 +1680,7 @@ private fun OnboardingPage4FirstMission(
                                                 .background(editionStyle.cardAltBg),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Outlined.Remove, contentDescription = "Decrease target", tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.Remove, contentDescription = stringResource(R.string.a11y_decrease_target), tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
                                         }
                                     }
                                     Text(
@@ -2351,7 +1699,169 @@ private fun OnboardingPage4FirstMission(
                                                 .background(editionStyle.cardAltBg),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            Icon(Icons.Outlined.Add, contentDescription = "Increase target", tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
+                                            Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.a11y_increase_target), tint = editionStyle.inkPrimary, modifier = Modifier.size(16.dp))
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (isSelected && !isEditing) {
+                                val isExpanded = expandedHabitId == draft.id
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 48.dp, end = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        `in`.evorez.executing.ui.components.TaskIconTile(
+                                            iconKey = draft.iconKey,
+                                            category = draft.category,
+                                            habitName = draft.name,
+                                            colorKey = draft.colorKey,
+                                            size = 24.dp
+                                        )
+                                        Text(
+                                            text = when (draft.scheduleType) {
+                                                `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS -> "Weekdays"
+                                                `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY -> "${draft.frequencyTarget}x/wk"
+                                                else -> "Daily"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = editionStyle.inkSecondary
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            expandedHabitId = if (isExpanded) null else draft.id
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                        modifier = Modifier.heightIn(min = 32.dp)
+                                    ) {
+                                        Text(
+                                            text = if (isExpanded) "Hide options" else "Customize",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = editionStyle.accent
+                                        )
+                                    }
+                                }
+
+                                AnimatedVisibility(visible = isExpanded) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 48.dp, end = 4.dp, top = 4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            listOf(
+                                                Triple("Daily", `in`.evorez.executing.domain.model.ScheduleType.DAILY, 0b1111111 to 1),
+                                                Triple("Weekdays", `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS, 0b0011111 to 1),
+                                                Triple("5x/wk", `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY, 0b1111111 to 5),
+                                                Triple("3x/wk", `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY, 0b1111111 to 3)
+                                            ).forEach { (label, st, maskFreq) ->
+                                                val isSchedActive = draft.scheduleType == st &&
+                                                    (st != `in`.evorez.executing.domain.model.ScheduleType.WEEKLY_FREQUENCY || draft.frequencyTarget == maskFreq.second) &&
+                                                    (st != `in`.evorez.executing.domain.model.ScheduleType.SELECTED_WEEKDAYS || draft.scheduleDaysMask == maskFreq.first)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(14.dp))
+                                                        .background(if (isSchedActive) editionStyle.accentSoft else editionStyle.cardAltBg)
+                                                        .border(
+                                                            1.dp,
+                                                            if (isSchedActive) editionStyle.accent else editionStyle.border,
+                                                            RoundedCornerShape(14.dp)
+                                                        )
+                                                        .clickable {
+                                                            onChangeSchedule(draft.id, st, maskFreq.first, maskFreq.second)
+                                                        }
+                                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = label,
+                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                        color = if (isSchedActive) editionStyle.accent else editionStyle.inkSecondary
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Icon choices
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            listOf("water", "book", "bolt", "walk", "meditate", "dumbbell", "moon", "focus").forEach { iconOpt ->
+                                                val activeIcon = draft.iconKey.equals(iconOpt, ignoreCase = true)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(if (activeIcon) editionStyle.accentSoft else editionStyle.cardAltBg)
+                                                        .border(
+                                                            1.dp,
+                                                            if (activeIcon) editionStyle.accent else editionStyle.border,
+                                                            RoundedCornerShape(10.dp)
+                                                        )
+                                                        .clickable {
+                                                            onChangeAppearance(draft.id, iconOpt, draft.colorKey)
+                                                        },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    `in`.evorez.executing.ui.components.TaskIconTile(
+                                                        iconKey = iconOpt,
+                                                        category = draft.category,
+                                                        habitName = draft.name,
+                                                        colorKey = draft.colorKey,
+                                                        size = 22.dp
+                                                    )
+                                                }
+                                            }
+                                        }
+
+                                        // Color swatches
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            listOf(
+                                                "ACCENT" to editionStyle.accent,
+                                                "EMERALD" to Color(0xFF10B981),
+                                                "SKY" to Color(0xFF0EA5E9),
+                                                "AMBER" to Color(0xFFF59E0B),
+                                                "VIOLET" to Color(0xFF8B5CF6),
+                                                "ROSE" to Color(0xFFF43F5E)
+                                            ).forEach { (colorKeyOpt, dotColor) ->
+                                                val activeColor = draft.colorKey.equals(colorKeyOpt, ignoreCase = true)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(dotColor)
+                                                        .border(
+                                                            width = if (activeColor) 2.dp else 1.dp,
+                                                            color = if (activeColor) editionStyle.inkPrimary else Color.Transparent,
+                                                            shape = CircleShape
+                                                        )
+                                                        .clickable {
+                                                            onChangeAppearance(draft.id, draft.iconKey, colorKeyOpt)
+                                                        }
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -2377,7 +1887,7 @@ private fun OnboardingPage4FirstMission(
                         OutlinedTextField(
                             value = customHabitName,
                             onValueChange = { customHabitName = it },
-                            placeholder = { Text("e.g., Morning Mobility") },
+                            placeholder = { Text(stringResource(R.string.ui_e_g_morning_mobility)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(
@@ -2403,7 +1913,7 @@ private fun OnboardingPage4FirstMission(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             colors = ButtonDefaults.buttonColors(containerColor = editionStyle.accent, contentColor = editionStyle.onAccent)
                         ) {
-                            Text("Add")
+                            Text(stringResource(R.string.a11y_add))
                         }
                     }
                 }
@@ -2419,7 +1929,7 @@ private fun OnboardingPage4FirstMission(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add Custom Habit")
+                    Text(stringResource(R.string.ui_add_custom_habit))
                 }
             }
 
@@ -2443,7 +1953,7 @@ private fun OnboardingPage4FirstMission(
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = onDismissError, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Dismiss error", tint = editionStyle.inkPrimary)
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.a11y_dismiss_error), tint = editionStyle.inkPrimary)
                         }
                     }
                 }
@@ -2464,7 +1974,7 @@ private fun OnboardingPage4FirstMission(
                 )
             ) {
                 Text(
-                    text = if (isSubmitting) "Starting…" else "Start Executing",
+                    text = if (isSubmitting) "Starting…" else "Continue",
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -2478,8 +1988,7 @@ private fun OnboardingPage4FirstMission(
                     .align(Alignment.CenterHorizontally)
                     .heightIn(min = 48.dp)
             ) {
-                Text(
-                    text = "Start without adding habits",
+                Text(stringResource(R.string.ui_start_without_adding_habits),
                     style = MaterialTheme.typography.labelLarge,
                     color = editionStyle.inkSecondary
                 )
@@ -2523,8 +2032,7 @@ private fun OnboardingBackupConfirmDialog(
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = colors.textPrimary
                 )
-                Text(
-                    text = "Your restored settings and edition will be preserved, and you'll land straight on your Home dashboard.",
+                Text(stringResource(R.string.ui_your_restored_settings_and_edition_will_be_preserved_and),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -2542,13 +2050,13 @@ private fun OnboardingBackupConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isBusy) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
             }
         }
     )
 }
 
-private fun accentPreviewColor(accent: AccentPalette): Color {
+internal fun accentPreviewColor(accent: AccentPalette): Color {
     return runCatching { Color(android.graphics.Color.parseColor(accent.hexPreview)) }
         .getOrElse { CrimsonPrimary }
 }

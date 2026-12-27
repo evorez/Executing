@@ -1,0 +1,392 @@
+{
+  "id": "psychology_of_money",
+  "contentVersion": 2,
+  "title": "The Psychology of Money",
+  "subtitle": "Behavior, Patience & Margin of Safety",
+  "author": "Morgan Housel",
+  "category": "MONEY_AND_SUCCESS",
+  "publicationYear": "2020",
+  "overview": "Morgan Housel's acclaimed behavioral finance essays showing why long-term financial security depends far more on humility, patience, invisible savings, and room for error than on spreadsheet intelligence or forecasting brilliance.",
+  "learningOutcomes": [
+    "Recognize how personal history shapes risk tolerance so you judge others' choices—and your own biases—with clarity.",
+    "Distinguish luck from skill when evaluating extreme wealth or failure, avoiding reckless overconfidence.",
+    "Define 'enough' early to stop shifting goalposts from eroding existing security and peace of mind.",
+    "Appreciate why staying financially solvent across decades unlocks compounding far better than chasing peak annual returns.",
+    "Separate quiet, invisible wealth (savings and time autonomy) from loud status spending, while preserving a strong margin of safety."
+  ],
+  "coverSpec": {
+    "motifKey": "COMPOUND_COIN_ARC",
+    "primaryHex": 4279514667,
+    "secondaryHex": 4280242497,
+    "accentHex": 4292453441,
+    "inkHex": 4294245367,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": true,
+  "provenanceSummary": "Original independent educational commentary on Morgan Housel's The Psychology of Money (Harriman House, 2020); educational only, not financial advice.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Published in September 2020 by Harriman House and expanded from a viral 2018 essay, The Psychology of Money uses nineteen short narrative chapters plus a postscript to explore how emotions, ego, pride, and lived history drive financial decisions.",
+        "Rather than offering portfolio formulas, stock picks, or tax strategies, Housel examines the human temperament behind why disciplined savers quietly thrive while brilliant insiders sometimes go broke."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Morgan Housel is a partner at The Collaborative Fund and a former financial columnist at The Wall Street Journal and The Motley Fool.",
+        "A multiple-time winner of the Society of American Business Editors and Writers Best in Business Award, he specializes in translating market history and behavioral finance into accessible stories."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why 'No One's Crazy'—people who lived through high inflation, crashes, or booms weigh risk from fundamentally different mental worlds.",
+        "Why Getting Wealthy (optimism and risk) requires almost the opposite temperament of Staying Wealthy (humility and survival).",
+        "How compounding rewards endurance over flashiness, and why tail events drive disproportionate long-term outcomes.",
+        "Why real wealth is what you don't spend—buying freedom over your own schedule rather than status cars.",
+        "Why leaving Room for Error and picking a 'reasonable' plan you can stick to beats a fragile 'rational' spreadsheet optimization."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Finance is traditionally taught like physics—equations, risk models, and tidy spreadsheets—yet actual money decisions happen around kitchen tables where upbringing, ego, fear, and social comparison collide. Housel opens with 'No One's Crazy': every generation lives through an absurdly small, unrepresentative sliver of economic history. Someone who entered adulthood during roaring bull markets naturally views stocks differently from someone raised during runaway inflation or severe layoffs. Recognizing that personal history silently anchors risk tolerance replaces smug judgment with curiosity about our own blind spots.",
+        "In 'Luck & Risk,' Housel pairs two humbling twin forces: outcomes never arise purely from effort or intelligence. Just as Bill Gates happened to attend Lakeside School—one of the rare high schools globally with an early computer terminal—while his equally gifted friend Kent Evans died tragically in a mountaineering accident, tiny uncontrollable turns amplify trajectories. Remembering luck during winning streaks fosters humility, while remembering risk during setbacks fosters resilience and stops readers from blindly imitating extreme outliers.",
+        "One of the book's sharpest ethical warnings appears in 'Never Enough.' When social comparison pushes goalposts endlessly upward, people gamble what they already have and genuinely need for additional money they do not need. Housel illustrates this by contrasting ordinary Vermont janitor and gas-station attendant Ronald Read—who lived modestly, saved steadily in durable equities, and left millions to his local library and hospital—against Harvard-educated Merrill Lynch executive Richard Fuscone, whose heavy borrowing and lavish illiquid spending collapsed into bankruptcy during 2008.",
+        "Through 'Confounding Compounding,' Housel highlights a counterintuitive arithmetic reality: over ninety percent of Warren Buffett's lifetime net worth accumulated after his sixty-fifth birthday, not simply because his annual return outpaced every short-term trader, but because he began investing seriously in childhood and remained solvent across roughly three-quarters of a century. That insight drives 'Getting Wealthy vs. Staying Wealthy': building capital rewards bold optimism, whereas keeping it demands frugality, humility, and paranoia against ruin so no single downturn wipes you out."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "In 'Tails, You Win,' Housel shows that a tiny minority of choices, ventures, or holdings generate the vast majority of lifetime upside—meaning you can be wrong half the time and still flourish provided losses stay survivable. Crucially, 'Wealth Is What You Don't See' exposes the Man in the Car Paradox: onlookers rarely admire the driver of an expensive luxury car; they simply picture themselves sitting in the driver's seat. True wealth is unspent capital quietly stored in reserves, paying the highest dividend of all in 'Freedom'—waking up able to control your calendar, choose meaningful work, and pause when family health demands.",
+        "Looking forward, Housel defends saving money without needing a rigid purchase label—treating cash reserves as flexible insurance against surprises and career pivots—and warns under 'You'll Change' against locking yourself into rigid ten-year lifestyle assumptions when values evolve markedly across decades. Under 'Reasonable > Rational,' he contends that an imperfect, slightly conservative plan you can sleep comfortably with during a crash far outperforms a coldly 'optimal' mathematical strategy you panic-sell at the worst moment.",
+        "Later chapters examine 'Nothing's Free'—arguing that market volatility, boredom, and uncertainty are the fair admission fee for long-term growth rather than a punitive fine—alongside 'You & Me,' warning retail savers not to copy price cues from short-term algorithmic traders playing an entirely different time horizon. 'The Seduction of Pessimism' explains why dire collapse predictions always sound smarter and grab sharper headlines than slow, quiet compounding.",
+        "In 'Surprise!' and 'Room for Error,' Housel confronts over-reliance on neat historical backtests: the most consequential economic shocks—wars, pandemics, sudden technological shifts—share one trait, namely that nobody anticipated them before they struck. Relying solely on past averages leaves budgets brittle whenever an unprecedented shock appears. Maintaining an unencumbered cash reserve and avoiding debt obligations that demand uninterrupted high earnings turn unpredictable disruptions into survivable detours rather than catastrophic forced sales.",
+        "Housel also illustrates compounding's counterintuitive math through Warren Buffett's fortune: although Buffett is famously skilled, over ninety-five percent of his net worth accumulated after age sixty-five purely because he started early and avoided ruinous blowups across eight uninterrupted decades. Time multiplied modest consistent returns into historic outcomes.",
+        "Equally memorable is Housel's reflection on 'the man in the car paradox': observers rarely admire luxury car owners personally—instead, they imagine themselves driving the car to win admiration, exposing how status spending chases applause nobody actually bestows."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Similarly, in 'You'll Change,' Housel draws on psychologist Daniel Gilbert's End of History Illusion: people reliably recognize how deeply their tastes and ambitions changed over the last ten years while vastly underestimating how differently they will feel ten years ahead. Avoiding extreme all-or-nothing financial commitments—whether punishing extreme frugality that starves present health or debt-fueled lifestyle lock-in—leaves future decades flexible enough for shifting family needs and personal reinvention.",
+        "In his closing 'Confessions,' Housel shares how his own family applies these principles in practice: maintaining low fixed living costs, prioritizing unencumbered cash reserves, and choosing low-fee broad investments so financial anxiety stays quiet while attention remains free for family and creative work. That personal epilogue reinforces his central theme—a financial habit is successful when it reliably buys calm mornings rather than merely maximizing a theoretical spreadsheet score.",
+        "Finally, 'All Together Now' distills Housel's practical personal philosophy: save calmly like a pessimist while investing optimistically for the long run, cultivate humility when things go right and forgiveness when surprises hit, avoid extreme debt leverage that erases Room for Error, and measure true prosperity in quiet autonomy over your mornings rather than loud status possessions.",
+        "Housel sharpens this behavioral lens through the contrast between getting rich—which rewards bold optimism and concentration—and staying rich, which demands humility, cash buffers, paranoia about ruin, and survival across unforeseen shocks. Knowing when 'enough' is reached prevents reckless bets that risk irreplaceable peace for unneeded extras.",
+        "He also exposes the seductive power of narrative optimism and pessimism: financial crashes feel devastating while recovery compounds quietly, so pessimism always sounds smarter in headlines even while long-horizon compounding favors steady endurance."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "In the middle and later chapters, Morgan Housel unpacks why reasonable financial plans routinely outperform hyper-optimized spreadsheet models. Humans are not cold rational calculators; a portfolio or savings rate you can actually sleep through during a thirty-percent drawdown beats a mathematically optimal strategy abandoned in panic at the market bottom.",
+        "Equally powerful is Housel's treatment of tails, room for error, and freedom as wealth's highest dividend. Across ventures and investments, a tiny handful of outliers drive most long-term gains, while keeping generous cash margins ensures temporary storms never force catastrophic liquidation. Above all, owning your own morning schedule without frantic debt obligations yields more daily happiness than luxury status goods.",
+        "Housel also illustrates how our financial goals shift over decades—a warning he calls the End of History Illusion. Locking into rigid lifestyles or illiquid commitments at twenty-five often traps forty-year-old priorities; moderate habits and flexible savings preserve future options gracefully."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In his closing confessions and synthesis, Housel turns personal—sharing his own family's simple index-fund approach, debt-free housing preference, and quiet disdain for chasing neighborly prestige. Rather than prescribing a universal ticker formula, he urges readers to design personal money rules calibrated to their real temperament and family obligations.",
+        "Read critically, the book's emphasis on long-term equity compounding presupposes stable income above basic survival needs; households facing acute medical debt or structural instability must first stabilize cash flow and safety nets before long-horizon investing takes center stage.",
+        "Taken together, The Psychology of Money endures as a calm, deeply humane masterwork: save steadily without needing a dramatic purchase excuse, respect luck and risk with humility, buy margin of safety for unpredictable seasons, and measure wealth ultimately by unhurried control over your own time."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Behavior Beats Formulas: Financial stewardship hinges on controlling greed, fear, impatience, and status comparison far more than memorizing complex ratios.",
+        "Luck & Risk Siblings: Never assume extreme success proves pure genius or failure proves laziness; separate repeatable habits from unpredictable tailwinds.",
+        "Define 'Enough' Early: Without a conscious ceiling on lifestyle inflation, rising income merely funds bigger obligations while leaving anxiety unchanged.",
+        "Endurance Powers Compounding: Modest, uninterrupted savings left untouched for decades defeat erratic high-risk swings that eventually blow up.",
+        "Wealth Is Invisible Freedom: Rich is current visible spending; Wealth is unspent optionality buying control over your calendar and peace of mind.",
+        "Volatility as Admission Fee: Accepting periodic downturns as normal fees rather than surprises keeps you from selling low in panic.",
+        "Margin of Safety & Reasonable Plans: Hold cash buffers and avoid brittle leverage so inevitable surprises never force panic exits; pick habits you can live with peacefully.",
+        "Save Without a Specific Label: Holding unallocated liquid savings gives you leverage to walk away from toxic roles or seize unexpected opportunities."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Time Sovereignty Outranks Luxury Signals: Buying small daily autonomy—being able to take a sick day, leave a toxic client, or slow down—delivers lasting happiness more reliably than status goods.",
+        "Survival Is an Underrated Edge: Avoiding catastrophic ruin matters more than catching every hot trend or beating peers this quarter.",
+        "Pessimism Sounds Smarter Than Optimism: Scary headlines grab urgent attention, while quiet compounding looks boring until decades pass.",
+        "Your Future Self Will Shift Priorities: Over-locking yourself into extreme lifestyle or career assumptions ignores how deeply tastes and family responsibilities evolve over ten years.",
+        "Playing Your Own Game Prevents Panic: Knowing your genuine time horizon inoculates you against copying short-term speculators."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Savings-Rate Habit: Automate a realistic transfer into a separate reserve account each payday—even without a flashy goal—purely to build quiet time-flexibility.",
+        "Margin of Safety Buffer: Keep an emergency cushion covering essential living costs so an unexpected job shift or repair never forces high-interest debt.",
+        "Lifestyle Creep Check: Before upgrading cars, gadgets, or recurring subscriptions after a raise, pause 30 days and ask whether you want the object or the imagined admiration.",
+        "Endurance Over Timing: Prefer steady, boring monthly saving habits over chasing volatile short-term hype or concentrated bets.",
+        "Sleep-Well Budget Rule: Adjust housing, debt, and monthly obligations downward until one unexpected bad quarter causes inconvenience rather than panic."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Confusing High Income With Wealth: Spending every raise on visible status symbols leaves zero net resilience.",
+        "Zero Margin for Error: Budgeting so tightly or borrowing so aggressively that one bad quarter breaks the entire plan.",
+        "Copying Outliers Blindly: Mistaking one lucky concentrated bet for a safe repeatable blueprint.",
+        "Playing Another Player's Game: Taking advice from short-term day traders when your actual horizon is twenty-year family stability.",
+        "Assuming Past High Returns Repeat Smoothly: Projecting boom-year gains linearly into every future budget leaves zero slack when ordinary multi-year plateaus hit.",
+        "Abandoning Plans During Downturns: Selecting an aggressive plan purely from spreadsheet math without testing whether you can emotionally tolerate volatility."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Psychology of Money is a brilliantly written collection of behavioral-finance essays—not a step-by-step financial-planning manual. Readers looking for debt-payoff order, asset-allocation mechanics, tax rules, or country-specific retirement frameworks will need practical local guidance alongside it. This summary is strictly educational commentary and not personalized financial advice.",
+        "Critics also note that while Housel frames his lessons as timeless, many of his illustrative market examples lean heavily on twentieth-century U.S. equity compounding and broad economic stability—conditions that vary across countries, currencies, and inflationary regimes. Still, his core behavioral pillars—humility, living below your means, avoiding ruinous debt, and valuing time autonomy—translate remarkably well."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — Define 'Enough' List: Write three specific markers of financial peace that would let you feel settled without chasing status upgrades.",
+        "Exercise 2 — Margin of Safety Audit: Calculate how many months of bare essential expenses your liquid reserves currently cover.",
+        "Exercise 3 — Invisible vs. Visible Spend Check: Review last month's discretionary spending and tag which purchases bought genuine calm versus fleeting status."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Money Story Reflection: Write five sentences on how your family's attitude toward money shaped your current caution or impulses.",
+        "Day 2 — Subscription & Status Audit: Cancel or pause one recurring status expense you barely value.",
+        "Day 3 — Margin Check: Tally essential monthly bills versus liquid buffer to know your exact safety runway.",
+        "Day 4 — Automate One Reserve: Set up even a tiny automatic payday transfer into a dedicated emergency/freedom reserve.",
+        "Day 5 — Define Enough: Write your personal boundary against lifestyle creep on future raises.",
+        "Day 6 — Patience Perspective: Map where consistent habits over 5–10 years outperform rushed shortcuts.",
+        "Day 7 — Calm Check-In: Review your plan to verify it feels 'reasonable' enough to sleep calmly through uncertainty."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Install a recurring Payday Savings Transfer check habit, schedule an Essential Runway Audit task, and record a reflective Journal entry on what 'enough' means to you."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "How did the financial climate of your childhood quietly shape what feels 'safe' or 'scary' to you today?",
+        "What would one extra month of unallocated savings buffer change about your daily stress and career choices?",
+        "Which purchase are you considering right now mostly for how others might perceive it?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Long-term financial peace depends more on humility, patience, and behavior than technical brilliance.",
+        "True wealth is invisible unspent savings buying control over your time.",
+        "Leave wide room for error and choose steady, reasonable habits you can stick with for decades."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Psychology of Money — Morgan Housel (Harriman House, 2020)",
+        "The Richest Man in Babylon — George S. Clason (1926)",
+        "Thinking, Fast and Slow — Daniel Kahneman (FSG, 2011)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "pom_ex1",
+      "title": "Define Your 'Enough' Ceiling",
+      "instructions": "Write three concrete indicators of personal financial peace that do not depend on comparing with peers.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "pom_ex2",
+      "title": "Margin of Safety Runway Check",
+      "instructions": "Divide your current liquid buffer by bare essential monthly expenses to measure real room for error.",
+      "durationMinutes": 12
+    },
+    {
+      "id": "pom_ex3",
+      "title": "Status vs. Freedom Expense Tag",
+      "instructions": "Review ten recent non-essential purchases and mark whether each bought time freedom or external image.",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Awareness",
+      "title": "Trace Your Money Story",
+      "action": "Write how early memories shaped your spending or saving instincts.",
+      "suggestedHabitTitle": "Money History Reflection",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Trim",
+      "title": "Cut One Status Leak",
+      "action": "Pause or cancel one discretionary subscription adding little calm.",
+      "suggestedHabitTitle": "Subscription Cleanup",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Buffer",
+      "title": "Measure Safety Margin",
+      "action": "Calculate essential monthly burn vs emergency reserves.",
+      "suggestedHabitTitle": "Runway Safety Check",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Automate",
+      "title": "Automate Quiet Saving",
+      "action": "Schedule an automatic reserve transfer aligned with income.",
+      "suggestedHabitTitle": "Payday Reserve Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Boundary",
+      "title": "Write 'Enough' Rules",
+      "action": "Decide what portion of any future raise goes directly to reserves.",
+      "suggestedHabitTitle": "Define Enough Note",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Horizon",
+      "title": "Long-Game Audit",
+      "action": "Verify no short-term debt or hype bet threatens long survival.",
+      "suggestedHabitTitle": "Risk Survival Check",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Peace",
+      "title": "Confirm Reasonable Plan",
+      "action": "Ensure your saving habit feels sustainable without panic.",
+      "suggestedHabitTitle": "Weekly Calm Finance Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "pom_reserve_habit",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Review expenses and protect a steady invisible savings reserve each week.",
+      "actionType": "HABIT",
+      "suggestedName": "Weekly Margin-of-Safety Check",
+      "category": "Finance",
+      "emoji": "🛡️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Weekly"
+    },
+    {
+      "lessonKey": "pom_runway_task",
+      "sectionId": "s07_application",
+      "lessonSummary": "Calculate your essential monthly living runway to spot fragility early.",
+      "actionType": "TASK",
+      "suggestedName": "Audit essential monthly expenses & buffer",
+      "category": "Finance",
+      "emoji": "📊",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "This weekend"
+    },
+    {
+      "lessonKey": "pom_enough_journal",
+      "sectionId": "s06_themes",
+      "lessonSummary": "Clarify what 'enough' and time freedom look like in your life.",
+      "actionType": "JOURNAL",
+      "suggestedName": "What 'Enough' Means to Me",
+      "category": "Journal",
+      "emoji": "✍️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Evening"
+    }
+  ],
+  "reflectionPrompts": [
+    "What personal life experiences make you either overly cautious or overly optimistic with money?",
+    "How much of your current weekly spending buys true autonomy versus social signaling?",
+    "What cash buffer size would noticeably improve your peace of mind during uncertainty?"
+  ],
+  "takeaways": [
+    "Financial success is overwhelmingly behavioral—humility, patience, and survival beat cleverness.",
+    "Real wealth is invisible unspent reserves that give you control over your own time.",
+    "Leave wide room for error and adopt reasonable habits you can hold for decades."
+  ],
+  "furtherReading": [
+    "The Psychology of Money — Morgan Housel (2020)",
+    "The Richest Man in Babylon — George S. Clason (1926)",
+    "Your Money or Your Life — Vicki Robin & Joe Dominguez (1992)"
+  ]
+}

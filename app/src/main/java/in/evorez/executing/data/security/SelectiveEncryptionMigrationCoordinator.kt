@@ -2,15 +2,21 @@ package `in`.evorez.executing.data.security
 
 import android.content.Context
 import androidx.room.withTransaction
+import `in`.evorez.executing.data.db.CommitmentChallengeEntity
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
+import `in`.evorez.executing.data.db.InboxItemEntity
 import `in`.evorez.executing.data.db.JournalEntryEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
 import `in`.evorez.executing.data.db.ReviewRecordEntity
 import `in`.evorez.executing.data.db.TaskEntity
+import `in`.evorez.executing.data.db.TimetableBatchEntity
+import `in`.evorez.executing.data.db.TimetableEntryEntity
+import `in`.evorez.executing.data.db.TimetableOccurrenceOverrideEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
+import `in`.evorez.executing.data.db.VoiceJournalAttachmentEntity
 import `in`.evorez.executing.platform.security.DecryptResult
 import `in`.evorez.executing.platform.security.SelectiveCryptoContext
 import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
@@ -99,9 +105,27 @@ class SelectiveEncryptionMigrationCoordinator(
         val tasks = db.taskDao().getAllTasks()
         val goals = db.goalDao().getAllGoals()
         val blocks = db.plannerBlockDao().getAllBlocks()
+        val inboxItems = db.inboxDao().getAllItems()
+        val timetableBatches = db.timetableDao().getAllBatches()
+        val timetableEntries = db.timetableDao().getAllEntries()
+        val timetableOverrides = db.timetableDao().getAllOverrides()
+        val voiceAttachments = db.voiceJournalDao().getAllAttachments()
+        val commitments = db.commitmentChallengeDao().getAllChallenges()
+        val diaryNotebooks = db.diaryDao().getAllNotebooks()
+        val diaryEntryMeta = db.diaryDao().getAllEntryMeta()
+        val diaryAttachments = db.diaryDao().getAllAttachments()
+        val diaryDecorations = db.diaryDao().getAllDecorations()
+        val diarySketches = db.diaryDao().getAllSketches()
+        val diaryBookmarks = db.diaryDao().getAllBookmarks()
+        val diaryTemplates = db.diaryDao().getAllTemplates()
+        val diaryDrafts = db.diaryDao().getAllDrafts()
 
         val hasAnyEncrypted = detectAnyEncryptedRecords(
-            journals, reviews, habitLogs, trackerLogs, habits, tasks, goals, blocks
+            journals, reviews, habitLogs, trackerLogs, habits, tasks, goals, blocks,
+            inboxItems, timetableBatches, timetableEntries, timetableOverrides,
+            voiceAttachments, commitments,
+            diaryNotebooks, diaryEntryMeta, diaryAttachments, diaryDecorations,
+            diarySketches, diaryBookmarks, diaryTemplates, diaryDrafts
         )
 
         // If encrypted records already exist, NEVER regenerate a missing key over them.
@@ -142,6 +166,20 @@ class SelectiveEncryptionMigrationCoordinator(
         val updatedTasks = ArrayList<TaskEntity>()
         val updatedGoals = ArrayList<GoalEntity>()
         val updatedBlocks = ArrayList<PlannerBlockEntity>()
+        val updatedInbox = ArrayList<InboxItemEntity>()
+        val updatedTtBatches = ArrayList<TimetableBatchEntity>()
+        val updatedTtEntries = ArrayList<TimetableEntryEntity>()
+        val updatedTtOverrides = ArrayList<TimetableOccurrenceOverrideEntity>()
+        val updatedVoice = ArrayList<VoiceJournalAttachmentEntity>()
+        val updatedCommitments = ArrayList<CommitmentChallengeEntity>()
+        val updatedDiaryNotebooks = ArrayList<`in`.evorez.executing.data.db.DiaryNotebookEntity>()
+        val updatedDiaryEntryMeta = ArrayList<`in`.evorez.executing.data.db.DiaryEntryMetaEntity>()
+        val updatedDiaryAttachments = ArrayList<`in`.evorez.executing.data.db.DiaryAttachmentEntity>()
+        val updatedDiaryDecorations = ArrayList<`in`.evorez.executing.data.db.DiaryDecorationEntity>()
+        val updatedDiarySketches = ArrayList<`in`.evorez.executing.data.db.DiarySketchEntity>()
+        val updatedDiaryBookmarks = ArrayList<`in`.evorez.executing.data.db.DiaryBookmarkEntity>()
+        val updatedDiaryTemplates = ArrayList<`in`.evorez.executing.data.db.DiaryTemplateEntity>()
+        val updatedDiaryDrafts = ArrayList<`in`.evorez.executing.data.db.DiaryDraftEntity>()
 
         try {
             journals.forEach { entry ->
@@ -214,13 +252,18 @@ class SelectiveEncryptionMigrationCoordinator(
                 val result = encryptAndVerifyFields(
                     listOf(
                         h.notes to SelectiveFieldProtector.CTX_HABIT_NOTES.copy(recordKey = keyTag),
-                        h.description to SelectiveFieldProtector.CTX_HABIT_DESC.copy(recordKey = keyTag)
+                        h.description to SelectiveFieldProtector.CTX_HABIT_DESC.copy(recordKey = keyTag),
+                        h.commitmentText to SelectiveFieldProtector.CTX_HABIT_COMMITMENT.copy(recordKey = keyTag)
                     ),
                     hasExistingEncryptedData = hasAnyEncrypted
                 )
                 if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
                 if (result.encryptedCount > 0) {
-                    updatedHabits += h.copy(notes = result.values[0], description = result.values[1])
+                    updatedHabits += h.copy(
+                        notes = result.values[0],
+                        description = result.values[1],
+                        commitmentText = result.values[2]
+                    )
                     migratedCount++
                 }
             }
@@ -257,6 +300,205 @@ class SelectiveEncryptionMigrationCoordinator(
                 if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
                 if (res.didEncrypt) {
                     updatedBlocks += b.copy(notes = res.value)
+                    migratedCount++
+                }
+            }
+
+            inboxItems.forEach { item ->
+                val keyTag = SelectiveFieldProtector.inboxKey(item)
+                val result = encryptAndVerifyFields(
+                    listOf(
+                        item.content to SelectiveFieldProtector.CTX_INBOX_CONTENT.copy(recordKey = keyTag),
+                        item.note to SelectiveFieldProtector.CTX_INBOX_NOTE.copy(recordKey = keyTag)
+                    ),
+                    hasExistingEncryptedData = hasAnyEncrypted
+                )
+                if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
+                if (result.encryptedCount > 0) {
+                    updatedInbox += item.copy(content = result.values[0], note = result.values[1])
+                    migratedCount++
+                }
+            }
+
+            timetableBatches.forEach { batch ->
+                val keyTag = SelectiveFieldProtector.timetableBatchKey(batch)
+                val res = encryptAndVerifyOne(batch.name, SelectiveFieldProtector.CTX_TT_BATCH_NAME.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedTtBatches += batch.copy(name = res.value)
+                    migratedCount++
+                }
+            }
+
+            timetableEntries.forEach { entry ->
+                val keyTag = SelectiveFieldProtector.timetableEntryKey(entry)
+                val result = encryptAndVerifyFields(
+                    listOf(
+                        entry.subject to SelectiveFieldProtector.CTX_TT_ENTRY_SUBJECT.copy(recordKey = keyTag),
+                        entry.room to SelectiveFieldProtector.CTX_TT_ENTRY_ROOM.copy(recordKey = keyTag),
+                        entry.instructor to SelectiveFieldProtector.CTX_TT_ENTRY_INSTRUCTOR.copy(recordKey = keyTag),
+                        entry.notes to SelectiveFieldProtector.CTX_TT_ENTRY_NOTES.copy(recordKey = keyTag)
+                    ),
+                    hasExistingEncryptedData = hasAnyEncrypted
+                )
+                if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
+                if (result.encryptedCount > 0) {
+                    updatedTtEntries += entry.copy(
+                        subject = result.values[0],
+                        room = result.values[1],
+                        instructor = result.values[2],
+                        notes = result.values[3]
+                    )
+                    migratedCount++
+                }
+            }
+
+            timetableOverrides.forEach { ov ->
+                val keyTag = SelectiveFieldProtector.timetableOverrideKey(ov)
+                val subj = ov.overrideSubject?.let { encryptAndVerifyOne(it, SelectiveFieldProtector.CTX_TT_OV_SUBJECT.copy(recordKey = keyTag), hasAnyEncrypted) }
+                val room = ov.overrideRoom?.let { encryptAndVerifyOne(it, SelectiveFieldProtector.CTX_TT_OV_ROOM.copy(recordKey = keyTag), hasAnyEncrypted) }
+                val inst = ov.overrideInstructor?.let { encryptAndVerifyOne(it, SelectiveFieldProtector.CTX_TT_OV_INSTRUCTOR.copy(recordKey = keyTag), hasAnyEncrypted) }
+                if (subj?.wasAlreadyEncrypted == true || room?.wasAlreadyEncrypted == true || inst?.wasAlreadyEncrypted == true) {
+                    skippedAlreadyEncrypted++
+                }
+                if (subj?.didEncrypt == true || room?.didEncrypt == true || inst?.didEncrypt == true) {
+                    updatedTtOverrides += ov.copy(
+                        overrideSubject = subj?.value ?: ov.overrideSubject,
+                        overrideRoom = room?.value ?: ov.overrideRoom,
+                        overrideInstructor = inst?.value ?: ov.overrideInstructor
+                    )
+                    migratedCount++
+                }
+            }
+
+            voiceAttachments.forEach { att ->
+                val keyTag = SelectiveFieldProtector.voiceAttachmentKey(att)
+                val res = encryptAndVerifyOne(att.title, SelectiveFieldProtector.CTX_VOICE_TRANSCRIPT.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedVoice += att.copy(title = res.value)
+                    migratedCount++
+                }
+            }
+
+            commitments.forEach { c ->
+                val keyTag = SelectiveFieldProtector.commitmentKey(c)
+                val res = encryptAndVerifyOne(c.commitmentText, SelectiveFieldProtector.CTX_COMMITMENT_TEXT.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedCommitments += c.copy(commitmentText = res.value)
+                    migratedCount++
+                }
+            }
+
+            diaryNotebooks.forEach { nb ->
+                val keyTag = SelectiveFieldProtector.diaryNotebookKey(nb)
+                val result = encryptAndVerifyFields(
+                    listOf(
+                        nb.title to SelectiveFieldProtector.CTX_DIARY_NB_TITLE.copy(recordKey = keyTag),
+                        nb.subtitle to SelectiveFieldProtector.CTX_DIARY_NB_SUBTITLE.copy(recordKey = keyTag)
+                    ),
+                    hasExistingEncryptedData = hasAnyEncrypted
+                )
+                if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
+                if (result.encryptedCount > 0) {
+                    updatedDiaryNotebooks += nb.copy(title = result.values[0], subtitle = result.values[1])
+                    migratedCount++
+                }
+            }
+
+            diaryEntryMeta.forEach { m ->
+                val keyTag = SelectiveFieldProtector.diaryEntryMetaKey(m)
+                val res = encryptAndVerifyOne(m.sourceHighlightText, SelectiveFieldProtector.CTX_DIARY_META_HL.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedDiaryEntryMeta += m.copy(sourceHighlightText = res.value)
+                    migratedCount++
+                }
+            }
+
+            diaryAttachments.forEach { a ->
+                val keyTag = SelectiveFieldProtector.diaryAttachmentKey(a)
+                val res = encryptAndVerifyOne(a.caption, SelectiveFieldProtector.CTX_DIARY_ATT_CAPTION.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedDiaryAttachments += a.copy(caption = res.value)
+                    migratedCount++
+                }
+            }
+
+            diaryDecorations.forEach { d ->
+                val keyTag = SelectiveFieldProtector.diaryDecorationKey(d)
+                val res = encryptAndVerifyOne(d.textContent, SelectiveFieldProtector.CTX_DIARY_DEC_TEXT.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedDiaryDecorations += d.copy(textContent = res.value)
+                    migratedCount++
+                }
+            }
+
+            diarySketches.forEach { s ->
+                val keyTag = SelectiveFieldProtector.diarySketchKey(s)
+                val result = encryptAndVerifyFields(
+                    listOf(
+                        s.title to SelectiveFieldProtector.CTX_DIARY_SKETCH_TITLE.copy(recordKey = keyTag),
+                        s.strokesJson to SelectiveFieldProtector.CTX_DIARY_SKETCH_STROKES.copy(recordKey = keyTag)
+                    ),
+                    hasExistingEncryptedData = hasAnyEncrypted
+                )
+                if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
+                if (result.encryptedCount > 0) {
+                    updatedDiarySketches += s.copy(title = result.values[0], strokesJson = result.values[1])
+                    migratedCount++
+                }
+            }
+
+            diaryBookmarks.forEach { b ->
+                val keyTag = SelectiveFieldProtector.diaryBookmarkKey(b)
+                val res = encryptAndVerifyOne(b.label, SelectiveFieldProtector.CTX_DIARY_BM_LABEL.copy(recordKey = keyTag), hasAnyEncrypted)
+                if (res.wasAlreadyEncrypted) skippedAlreadyEncrypted++
+                if (res.didEncrypt) {
+                    updatedDiaryBookmarks += b.copy(label = res.value)
+                    migratedCount++
+                }
+            }
+
+            diaryTemplates.forEach { t ->
+                val keyTag = SelectiveFieldProtector.diaryTemplateKey(t)
+                val result = encryptAndVerifyFields(
+                    listOf(
+                        t.name to SelectiveFieldProtector.CTX_DIARY_TPL_NAME.copy(recordKey = keyTag),
+                        t.subtitle to SelectiveFieldProtector.CTX_DIARY_TPL_SUB.copy(recordKey = keyTag),
+                        t.promptsJson to SelectiveFieldProtector.CTX_DIARY_TPL_PROMPTS.copy(recordKey = keyTag),
+                        t.bodyTemplate to SelectiveFieldProtector.CTX_DIARY_TPL_BODY.copy(recordKey = keyTag)
+                    ),
+                    hasExistingEncryptedData = hasAnyEncrypted
+                )
+                if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
+                if (result.encryptedCount > 0) {
+                    updatedDiaryTemplates += t.copy(
+                        name = result.values[0],
+                        subtitle = result.values[1],
+                        promptsJson = result.values[2],
+                        bodyTemplate = result.values[3]
+                    )
+                    migratedCount++
+                }
+            }
+
+            diaryDrafts.forEach { d ->
+                val keyTag = SelectiveFieldProtector.diaryDraftKey(d)
+                val result = encryptAndVerifyFields(
+                    listOf(
+                        d.title to SelectiveFieldProtector.CTX_DIARY_DRAFT_TITLE.copy(recordKey = keyTag),
+                        d.content to SelectiveFieldProtector.CTX_DIARY_DRAFT_CONTENT.copy(recordKey = keyTag),
+                        d.tagsCsv to SelectiveFieldProtector.CTX_DIARY_DRAFT_TAGS.copy(recordKey = keyTag)
+                    ),
+                    hasExistingEncryptedData = hasAnyEncrypted
+                )
+                if (result.alreadyEncryptedCount > 0) skippedAlreadyEncrypted++
+                if (result.encryptedCount > 0) {
+                    updatedDiaryDrafts += d.copy(title = result.values[0], content = result.values[1], tagsCsv = result.values[2])
                     migratedCount++
                 }
             }
@@ -299,6 +541,20 @@ class SelectiveEncryptionMigrationCoordinator(
             updatedTasks.forEach { db.taskDao().update(it) }
             updatedGoals.forEach { db.goalDao().updateGoal(it) }
             updatedBlocks.forEach { db.plannerBlockDao().update(it) }
+            updatedInbox.forEach { db.inboxDao().update(it) }
+            updatedTtBatches.forEach { db.timetableDao().updateBatch(it) }
+            updatedTtEntries.forEach { db.timetableDao().updateEntry(it) }
+            updatedTtOverrides.forEach { db.timetableDao().updateOverride(it) }
+            updatedVoice.forEach { db.voiceJournalDao().update(it) }
+            updatedCommitments.forEach { db.commitmentChallengeDao().update(it) }
+            updatedDiaryNotebooks.forEach { db.diaryDao().updateNotebook(it) }
+            updatedDiaryEntryMeta.forEach { db.diaryDao().updateEntryMeta(it) }
+            updatedDiaryAttachments.forEach { db.diaryDao().updateAttachment(it) }
+            updatedDiaryDecorations.forEach { db.diaryDao().updateDecoration(it) }
+            updatedDiarySketches.forEach { db.diaryDao().updateSketch(it) }
+            updatedDiaryBookmarks.forEach { db.diaryDao().updateBookmark(it) }
+            updatedDiaryTemplates.forEach { db.diaryDao().upsertTemplate(it) }
+            updatedDiaryDrafts.forEach { db.diaryDao().upsertDraft(it) }
         }
 
         journalFile.delete()
@@ -324,6 +580,20 @@ class SelectiveEncryptionMigrationCoordinator(
         val tasks = db.taskDao().getAllTasks()
         val goals = db.goalDao().getAllGoals()
         val blocks = db.plannerBlockDao().getAllBlocks()
+        val inboxItems = db.inboxDao().getAllItems()
+        val timetableBatches = db.timetableDao().getAllBatches()
+        val timetableEntries = db.timetableDao().getAllEntries()
+        val timetableOverrides = db.timetableDao().getAllOverrides()
+        val voiceAttachments = db.voiceJournalDao().getAllAttachments()
+        val commitments = db.commitmentChallengeDao().getAllChallenges()
+        val diaryNotebooks = db.diaryDao().getAllNotebooks()
+        val diaryEntryMeta = db.diaryDao().getAllEntryMeta()
+        val diaryAttachments = db.diaryDao().getAllAttachments()
+        val diaryDecorations = db.diaryDao().getAllDecorations()
+        val diarySketches = db.diaryDao().getAllSketches()
+        val diaryBookmarks = db.diaryDao().getAllBookmarks()
+        val diaryTemplates = db.diaryDao().getAllTemplates()
+        val diaryDrafts = db.diaryDao().getAllDrafts()
 
         val decJournals = ArrayList<JournalEntryEntity>()
         for (entry in journals) {
@@ -364,7 +634,10 @@ class SelectiveEncryptionMigrationCoordinator(
             val keyTag = SelectiveFieldProtector.habitKey(h)
             val n = decryptOrAbort(h.notes, SelectiveFieldProtector.CTX_HABIT_NOTES.copy(recordKey = keyTag)) ?: return@withLock false
             val d = decryptOrAbort(h.description, SelectiveFieldProtector.CTX_HABIT_DESC.copy(recordKey = keyTag)) ?: return@withLock false
-            if (n != h.notes || d != h.description) decHabits += h.copy(notes = n, description = d)
+            val c = decryptOrAbort(h.commitmentText, SelectiveFieldProtector.CTX_HABIT_COMMITMENT.copy(recordKey = keyTag)) ?: return@withLock false
+            if (n != h.notes || d != h.description || c != h.commitmentText) {
+                decHabits += h.copy(notes = n, description = d, commitmentText = c)
+            }
         }
         val decTasks = ArrayList<TaskEntity>()
         for (task in tasks) {
@@ -385,6 +658,112 @@ class SelectiveEncryptionMigrationCoordinator(
             val n = decryptOrAbort(b.notes, SelectiveFieldProtector.CTX_BLOCK_NOTES.copy(recordKey = keyTag)) ?: return@withLock false
             if (n != b.notes) decBlocks += b.copy(notes = n)
         }
+        val decInbox = ArrayList<InboxItemEntity>()
+        for (item in inboxItems) {
+            val keyTag = SelectiveFieldProtector.inboxKey(item)
+            val c = decryptOrAbort(item.content, SelectiveFieldProtector.CTX_INBOX_CONTENT.copy(recordKey = keyTag)) ?: return@withLock false
+            val n = decryptOrAbort(item.note, SelectiveFieldProtector.CTX_INBOX_NOTE.copy(recordKey = keyTag)) ?: return@withLock false
+            if (c != item.content || n != item.note) decInbox += item.copy(content = c, note = n)
+        }
+        val decBatches = ArrayList<TimetableBatchEntity>()
+        for (batch in timetableBatches) {
+            val keyTag = SelectiveFieldProtector.timetableBatchKey(batch)
+            val name = decryptOrAbort(batch.name, SelectiveFieldProtector.CTX_TT_BATCH_NAME.copy(recordKey = keyTag)) ?: return@withLock false
+            if (name != batch.name) decBatches += batch.copy(name = name)
+        }
+        val decEntries = ArrayList<TimetableEntryEntity>()
+        for (entry in timetableEntries) {
+            val keyTag = SelectiveFieldProtector.timetableEntryKey(entry)
+            val s = decryptOrAbort(entry.subject, SelectiveFieldProtector.CTX_TT_ENTRY_SUBJECT.copy(recordKey = keyTag)) ?: return@withLock false
+            val r = decryptOrAbort(entry.room, SelectiveFieldProtector.CTX_TT_ENTRY_ROOM.copy(recordKey = keyTag)) ?: return@withLock false
+            val i = decryptOrAbort(entry.instructor, SelectiveFieldProtector.CTX_TT_ENTRY_INSTRUCTOR.copy(recordKey = keyTag)) ?: return@withLock false
+            val n = decryptOrAbort(entry.notes, SelectiveFieldProtector.CTX_TT_ENTRY_NOTES.copy(recordKey = keyTag)) ?: return@withLock false
+            if (s != entry.subject || r != entry.room || i != entry.instructor || n != entry.notes) {
+                decEntries += entry.copy(subject = s, room = r, instructor = i, notes = n)
+            }
+        }
+        val decOverrides = ArrayList<TimetableOccurrenceOverrideEntity>()
+        for (ov in timetableOverrides) {
+            val keyTag = SelectiveFieldProtector.timetableOverrideKey(ov)
+            val s = ov.overrideSubject?.let { decryptOrAbort(it, SelectiveFieldProtector.CTX_TT_OV_SUBJECT.copy(recordKey = keyTag)) ?: return@withLock false }
+            val r = ov.overrideRoom?.let { decryptOrAbort(it, SelectiveFieldProtector.CTX_TT_OV_ROOM.copy(recordKey = keyTag)) ?: return@withLock false }
+            val i = ov.overrideInstructor?.let { decryptOrAbort(it, SelectiveFieldProtector.CTX_TT_OV_INSTRUCTOR.copy(recordKey = keyTag)) ?: return@withLock false }
+            if (s != ov.overrideSubject || r != ov.overrideRoom || i != ov.overrideInstructor) {
+                decOverrides += ov.copy(overrideSubject = s, overrideRoom = r, overrideInstructor = i)
+            }
+        }
+
+        val decVoice = ArrayList<VoiceJournalAttachmentEntity>()
+        for (att in voiceAttachments) {
+            val keyTag = SelectiveFieldProtector.voiceAttachmentKey(att)
+            val tn = decryptOrAbort(att.title, SelectiveFieldProtector.CTX_VOICE_TRANSCRIPT.copy(recordKey = keyTag)) ?: return@withLock false
+            if (tn != att.title) decVoice += att.copy(title = tn)
+        }
+        val decCommitments = ArrayList<CommitmentChallengeEntity>()
+        for (c in commitments) {
+            val keyTag = SelectiveFieldProtector.commitmentKey(c)
+            val ct = decryptOrAbort(c.commitmentText, SelectiveFieldProtector.CTX_COMMITMENT_TEXT.copy(recordKey = keyTag)) ?: return@withLock false
+            if (ct != c.commitmentText) decCommitments += c.copy(commitmentText = ct)
+        }
+        val decDiaryNotebooks = ArrayList<`in`.evorez.executing.data.db.DiaryNotebookEntity>()
+        for (nb in diaryNotebooks) {
+            val keyTag = SelectiveFieldProtector.diaryNotebookKey(nb)
+            val t = decryptOrAbort(nb.title, SelectiveFieldProtector.CTX_DIARY_NB_TITLE.copy(recordKey = keyTag)) ?: return@withLock false
+            val s = decryptOrAbort(nb.subtitle, SelectiveFieldProtector.CTX_DIARY_NB_SUBTITLE.copy(recordKey = keyTag)) ?: return@withLock false
+            if (t != nb.title || s != nb.subtitle) decDiaryNotebooks += nb.copy(title = t, subtitle = s)
+        }
+        val decDiaryMeta = ArrayList<`in`.evorez.executing.data.db.DiaryEntryMetaEntity>()
+        for (m in diaryEntryMeta) {
+            val keyTag = SelectiveFieldProtector.diaryEntryMetaKey(m)
+            val hl = decryptOrAbort(m.sourceHighlightText, SelectiveFieldProtector.CTX_DIARY_META_HL.copy(recordKey = keyTag)) ?: return@withLock false
+            if (hl != m.sourceHighlightText) decDiaryMeta += m.copy(sourceHighlightText = hl)
+        }
+        val decDiaryAttachments = ArrayList<`in`.evorez.executing.data.db.DiaryAttachmentEntity>()
+        for (a in diaryAttachments) {
+            val keyTag = SelectiveFieldProtector.diaryAttachmentKey(a)
+            val cap = decryptOrAbort(a.caption, SelectiveFieldProtector.CTX_DIARY_ATT_CAPTION.copy(recordKey = keyTag)) ?: return@withLock false
+            if (cap != a.caption) decDiaryAttachments += a.copy(caption = cap)
+        }
+        val decDiaryDecorations = ArrayList<`in`.evorez.executing.data.db.DiaryDecorationEntity>()
+        for (d in diaryDecorations) {
+            val keyTag = SelectiveFieldProtector.diaryDecorationKey(d)
+            val txt = decryptOrAbort(d.textContent, SelectiveFieldProtector.CTX_DIARY_DEC_TEXT.copy(recordKey = keyTag)) ?: return@withLock false
+            if (txt != d.textContent) decDiaryDecorations += d.copy(textContent = txt)
+        }
+        val decDiarySketches = ArrayList<`in`.evorez.executing.data.db.DiarySketchEntity>()
+        for (s in diarySketches) {
+            val keyTag = SelectiveFieldProtector.diarySketchKey(s)
+            val t = decryptOrAbort(s.title, SelectiveFieldProtector.CTX_DIARY_SKETCH_TITLE.copy(recordKey = keyTag)) ?: return@withLock false
+            val st = decryptOrAbort(s.strokesJson, SelectiveFieldProtector.CTX_DIARY_SKETCH_STROKES.copy(recordKey = keyTag)) ?: return@withLock false
+            if (t != s.title || st != s.strokesJson) decDiarySketches += s.copy(title = t, strokesJson = st)
+        }
+        val decDiaryBookmarks = ArrayList<`in`.evorez.executing.data.db.DiaryBookmarkEntity>()
+        for (b in diaryBookmarks) {
+            val keyTag = SelectiveFieldProtector.diaryBookmarkKey(b)
+            val lbl = decryptOrAbort(b.label, SelectiveFieldProtector.CTX_DIARY_BM_LABEL.copy(recordKey = keyTag)) ?: return@withLock false
+            if (lbl != b.label) decDiaryBookmarks += b.copy(label = lbl)
+        }
+        val decDiaryTemplates = ArrayList<`in`.evorez.executing.data.db.DiaryTemplateEntity>()
+        for (t in diaryTemplates) {
+            val keyTag = SelectiveFieldProtector.diaryTemplateKey(t)
+            val n = decryptOrAbort(t.name, SelectiveFieldProtector.CTX_DIARY_TPL_NAME.copy(recordKey = keyTag)) ?: return@withLock false
+            val sub = decryptOrAbort(t.subtitle, SelectiveFieldProtector.CTX_DIARY_TPL_SUB.copy(recordKey = keyTag)) ?: return@withLock false
+            val pr = decryptOrAbort(t.promptsJson, SelectiveFieldProtector.CTX_DIARY_TPL_PROMPTS.copy(recordKey = keyTag)) ?: return@withLock false
+            val bd = decryptOrAbort(t.bodyTemplate, SelectiveFieldProtector.CTX_DIARY_TPL_BODY.copy(recordKey = keyTag)) ?: return@withLock false
+            if (n != t.name || sub != t.subtitle || pr != t.promptsJson || bd != t.bodyTemplate) {
+                decDiaryTemplates += t.copy(name = n, subtitle = sub, promptsJson = pr, bodyTemplate = bd)
+            }
+        }
+        val decDiaryDrafts = ArrayList<`in`.evorez.executing.data.db.DiaryDraftEntity>()
+        for (d in diaryDrafts) {
+            val keyTag = SelectiveFieldProtector.diaryDraftKey(d)
+            val t = decryptOrAbort(d.title, SelectiveFieldProtector.CTX_DIARY_DRAFT_TITLE.copy(recordKey = keyTag)) ?: return@withLock false
+            val c = decryptOrAbort(d.content, SelectiveFieldProtector.CTX_DIARY_DRAFT_CONTENT.copy(recordKey = keyTag)) ?: return@withLock false
+            val tg = decryptOrAbort(d.tagsCsv, SelectiveFieldProtector.CTX_DIARY_DRAFT_TAGS.copy(recordKey = keyTag)) ?: return@withLock false
+            if (t != d.title || c != d.content || tg != d.tagsCsv) {
+                decDiaryDrafts += d.copy(title = t, content = c, tagsCsv = tg)
+            }
+        }
 
         db.withTransaction {
             decJournals.forEach { db.journalDao().upsert(it) }
@@ -395,6 +774,20 @@ class SelectiveEncryptionMigrationCoordinator(
             decTasks.forEach { db.taskDao().update(it) }
             decGoals.forEach { db.goalDao().updateGoal(it) }
             decBlocks.forEach { db.plannerBlockDao().update(it) }
+            decInbox.forEach { db.inboxDao().update(it) }
+            decBatches.forEach { db.timetableDao().updateBatch(it) }
+            decEntries.forEach { db.timetableDao().updateEntry(it) }
+            decOverrides.forEach { db.timetableDao().updateOverride(it) }
+            decVoice.forEach { db.voiceJournalDao().update(it) }
+            decCommitments.forEach { db.commitmentChallengeDao().update(it) }
+            decDiaryNotebooks.forEach { db.diaryDao().updateNotebook(it) }
+            decDiaryMeta.forEach { db.diaryDao().updateEntryMeta(it) }
+            decDiaryAttachments.forEach { db.diaryDao().updateAttachment(it) }
+            decDiaryDecorations.forEach { db.diaryDao().updateDecoration(it) }
+            decDiarySketches.forEach { db.diaryDao().updateSketch(it) }
+            decDiaryBookmarks.forEach { db.diaryDao().updateBookmark(it) }
+            decDiaryTemplates.forEach { db.diaryDao().upsertTemplate(it) }
+            decDiaryDrafts.forEach { db.diaryDao().upsertDraft(it) }
         }
         runCatching { journalFile.delete() }
         true
@@ -468,7 +861,21 @@ class SelectiveEncryptionMigrationCoordinator(
         habits: List<HabitEntity>,
         tasks: List<TaskEntity>,
         goals: List<GoalEntity>,
-        blocks: List<PlannerBlockEntity>
+        blocks: List<PlannerBlockEntity>,
+        inboxItems: List<InboxItemEntity> = emptyList(),
+        timetableBatches: List<TimetableBatchEntity> = emptyList(),
+        timetableEntries: List<TimetableEntryEntity> = emptyList(),
+        timetableOverrides: List<TimetableOccurrenceOverrideEntity> = emptyList(),
+        voiceAttachments: List<VoiceJournalAttachmentEntity> = emptyList(),
+        commitments: List<CommitmentChallengeEntity> = emptyList(),
+        diaryNotebooks: List<`in`.evorez.executing.data.db.DiaryNotebookEntity> = emptyList(),
+        diaryEntryMeta: List<`in`.evorez.executing.data.db.DiaryEntryMetaEntity> = emptyList(),
+        diaryAttachments: List<`in`.evorez.executing.data.db.DiaryAttachmentEntity> = emptyList(),
+        diaryDecorations: List<`in`.evorez.executing.data.db.DiaryDecorationEntity> = emptyList(),
+        diarySketches: List<`in`.evorez.executing.data.db.DiarySketchEntity> = emptyList(),
+        diaryBookmarks: List<`in`.evorez.executing.data.db.DiaryBookmarkEntity> = emptyList(),
+        diaryTemplates: List<`in`.evorez.executing.data.db.DiaryTemplateEntity> = emptyList(),
+        diaryDrafts: List<`in`.evorez.executing.data.db.DiaryDraftEntity> = emptyList()
     ): Boolean {
         return journals.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.title) ||
@@ -484,7 +891,8 @@ class SelectiveEncryptionMigrationCoordinator(
             SelectiveCryptoEngine.isEncryptedPayload(it.note)
         } || habits.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.notes) ||
-                SelectiveCryptoEngine.isEncryptedPayload(it.description)
+                SelectiveCryptoEngine.isEncryptedPayload(it.description) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.commitmentText)
         } || tasks.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.notes)
         } || goals.any {
@@ -492,6 +900,42 @@ class SelectiveEncryptionMigrationCoordinator(
                 SelectiveCryptoEngine.isEncryptedPayload(it.description)
         } || blocks.any {
             SelectiveCryptoEngine.isEncryptedPayload(it.notes)
+        } || inboxItems.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.content) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.note)
+        } || timetableBatches.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.name)
+        } || timetableEntries.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.subject) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.room) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.instructor) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.notes)
+        } || timetableOverrides.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.overrideSubject) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.overrideRoom) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.overrideInstructor)
+        } || voiceAttachments.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.title)
+        } || commitments.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.commitmentText)
+        } || diaryNotebooks.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.title) || SelectiveCryptoEngine.isEncryptedPayload(it.subtitle)
+        } || diaryEntryMeta.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.sourceHighlightText)
+        } || diaryAttachments.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.caption)
+        } || diaryDecorations.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.textContent)
+        } || diarySketches.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.title) || SelectiveCryptoEngine.isEncryptedPayload(it.strokesJson)
+        } || diaryBookmarks.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.label)
+        } || diaryTemplates.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.name) || SelectiveCryptoEngine.isEncryptedPayload(it.subtitle) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.promptsJson) || SelectiveCryptoEngine.isEncryptedPayload(it.bodyTemplate)
+        } || diaryDrafts.any {
+            SelectiveCryptoEngine.isEncryptedPayload(it.title) || SelectiveCryptoEngine.isEncryptedPayload(it.content) ||
+                SelectiveCryptoEngine.isEncryptedPayload(it.tagsCsv)
         }
     }
 

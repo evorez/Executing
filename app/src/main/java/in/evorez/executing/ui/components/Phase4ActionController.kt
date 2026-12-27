@@ -1,10 +1,13 @@
 package `in`.evorez.executing.ui.components
 
+import `in`.evorez.executing.ui.*
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
+import `in`.evorez.executing.data.db.GoalEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PersonalTrackerEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
+import `in`.evorez.executing.data.db.RoutineWithHabits
 import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
@@ -22,6 +25,10 @@ data class Phase4Actions(
     val incrementHabitQuickly: (HabitEntity, String, Double) -> Unit = { _, _, _ -> },
     val incrementTrackerQuickly: (Long, String, Double) -> Unit = { _, _, _ -> },
     val launchFocusForHabit: (HabitEntity, Double) -> Unit = { _, _ -> },
+    val launchFocusForTask: (TaskEntity) -> Unit = {},
+    val launchFocusForPlannerBlock: (PlannerBlockEntity) -> Unit = {},
+    val launchFocusForRoutine: (RoutineWithHabits) -> Unit = {},
+    val launchFocusForGoal: (GoalEntity) -> Unit = {},
     val openCreateHabitFromTemplate: (String) -> Unit = {},
     val openDayClosing: () -> Unit = {},
     val dismissSmartNextAction: (String) -> Unit = {},
@@ -31,13 +38,36 @@ data class Phase4Actions(
     val unlinkHabitFromTracker: (Long) -> Unit = {},
     val openStreakDetails: () -> Unit = {},
     val openSmartPaste: (String?) -> Unit = {},
+    val openQuickCapture: () -> Unit = {},
+    val openInbox: () -> Unit = {},
+    val openEveningInboxReview: () -> Unit = {},
+    val openTimetableImport: () -> Unit = {},
+    val dismissEveningInboxReviewToday: () -> Unit = {},
+    val inboxCount: Int = 0,
+    val shouldPromptEveningInboxReview: Boolean = false,
     val saveHabitGuarded: (suspend (HabitEntity) -> Result<Long>)? = null,
     val saveTaskGuarded: (suspend (TaskEntity) -> Result<Long>)? = null,
     val savePlannerBlockGuarded: (suspend (PlannerBlockEntity) -> Result<Long>)? = null,
     val linkHabitToTrackerGuarded: (suspend (Long, Long, LinkResolutionStrategy, String) -> Result<Unit>)? = null,
+    val swipeCompleteHabit: (HabitEntity, String) -> Unit = { _, _ -> },
+    val swipeSkipHabit: (HabitEntity, String) -> Unit = { _, _ -> },
+    val unskipHabit: (HabitEntity, String) -> Unit = { _, _ -> },
+    val swipeCompleteTask: (TaskEntity) -> Unit = {},
+    val swipeSkipTask: (TaskEntity) -> Unit = {},
+    val unskipTask: (TaskEntity) -> Unit = {},
+    val skippedTaskKeys: Set<String> = emptySet(),
     val featuredBadgeRank: DisciplineRank? = null,
     val highestEarnedRank: DisciplineRank = DisciplineRank.UNRANKED,
-    val isMaxAuraActive: Boolean = false
+    val isMaxAuraActive: Boolean = false,
+    val dismissAtRiskHabit: (String) -> Unit = {},
+    val openHabitDetailById: (Long) -> Unit = {},
+    val toggleFavoriteQuote: (String) -> Unit = {},
+    val refreshDailyQuote: () -> Unit = {},
+    val hideDailyQuotes: () -> Unit = {},
+    val openFlexCard: (`in`.evorez.executing.data.backup.FlexCardCategory) -> Unit = {},
+    val openLibrary: () -> Unit = {},
+    val openAccountCloudBackup: () -> Unit = {},
+    val saveAccountabilityConfig: (Long, `in`.evorez.executing.domain.engine.AccountabilityCommitmentConfig) -> Unit = { _, _ -> }
 )
 
 val LocalPhase4Actions = staticCompositionLocalOf<Phase4Actions?> { null }

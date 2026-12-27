@@ -1,0 +1,393 @@
+{
+  "id": "power_of_now",
+  "contentVersion": 2,
+  "title": "The Power of Now",
+  "subtitle": "Presence, Observing Thought & Surrender",
+  "author": "Eckhart Tolle",
+  "category": "PSYCHOLOGY_AND_MINDSET",
+  "publicationYear": "1997",
+  "overview": "Eckhart Tolle's modern contemplative classic structured as a Q&A guide to stepping back from compulsive mental rumination, distinguishing practical scheduling from anxious 'psychological time,' and grounding attention in present sensory awareness.",
+  "learningOutcomes": [
+    "Observe compulsive internal chatter ('watching the thinker') rather than treating every stray anxious thought as truth.",
+    "Separate useful Clock Time (practical planning and learning from error) from ruminative Psychological Time (regret and worry).",
+    "Anchor restless attention quickly inside bodily sensation, breath, and immediate sensory surroundings.",
+    "Recognize the 'pain-body' metaphor as accumulated reactive emotion seeking fresh conflict—and dissolve it with neutral observation.",
+    "Practice constructive surrender: releasing futile emotional resistance to already-present reality before taking clear action."
+  ],
+  "coverSpec": {
+    "motifKey": "STILLNESS_RIPPLE_POINT",
+    "primaryHex": 4279511610,
+    "secondaryHex": 4280172631,
+    "accentHex": 4294688548,
+    "inkHex": 4294835191,
+    "titleStyleKey": "SERIF"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on Eckhart Tolle's The Power of Now (Namaste 1997 / New World Library 1999); distinguishes contemplative practice from clinical therapy.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Self-published in 1997 by Namaste Publishing and republished widely by New World Library in 1999, Eckhart Tolle's The Power of Now uses a question-and-answer format to synthesize mindfulness traditions into everyday attention exercises.",
+        "Rather than offering productivity techniques or empirical clinical research, it addresses how compulsive mental storytelling manufactures unnecessary suffering—and how ordinary present-moment awareness quiets reactivity."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Eckhart Tolle (born Ulrich Leonard Tölle in Germany in 1948) studied philosophy and literature before an intense personal crisis in his late twenties led him toward contemplative teaching and writing.",
+        "He speaks internationally on presence, non-identification with thought, and mindfulness outside sectarian dogma."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why 'you are not your mind'—how stepping back as an observer weakens compulsive anxious loops.",
+        "How Clock Time (scheduling a train or learning from error) differs sharply from Psychological Time (obsessive regret and dread).",
+        "How breathing and inner-body sensation anchor wandering attention during tense days.",
+        "How Tolle's 'pain-body' metaphor describes triggered emotional drama feeding on fresh conflict.",
+        "Why accepting present reality calmly empowers clearer action than bitter inner resistance—while avoiding spiritual bypassing."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Tolle opens with an autobiographical awakening from years of severe depression, introducing the book's defining distinction: almost all chronic inner turmoil comes from identifying totally with an unceasing mental voice—an involuntary stream of rehearsing past grievances and projecting future catastrophes. Because we rarely notice the gap between *awareness* and *thinking*, every anxious judgment feels like absolute reality. Learning to pause and 'watch the thinker'—asking quietly, 'What thought will my mind produce next?'—creates instant spacious distance.",
+        "Crucially, Tolle does not reject practical intellect; he targets *compulsive* mind-identification where thinking runs us instead of serving as a clean tool when needed. Just as you pick up a wrench to tighten a bolt and set it calmly back down, thinking excels at solving technical problems, writing schedules, and learning skills—yet turns exhausting when spinning aimlessly at 3:00 AM over conversations from five years ago.",
+        "Chapter 3 introduces one of the book's most practically helpful distinctions: Clock Time versus Psychological Time. Clock Time uses past lessons and future plans pragmatically—booking appointments, preparing exam notes, honoring commitments, noticing what broke yesterday so tomorrow runs smoother. Psychological Time, conversely, lives obsessively *inside* imagined past shame or future dread as an emotional identity, treating the present moment merely as an annoying obstacle to rush past toward an imagined future salvation.",
+        "Because life only ever actually occurs *right now*—past memories happened in a former now, and future plans arrive inside a future now—habitually treating the present as an enemy guarantees chronic dissatisfaction regardless of achievements reached. Bringing full unhurried care to the ordinary step directly ahead transforms waiting rooms, dishwashing, and daily commutes from wasted friction into calm groundedness.",
+        "To help readers interrupt spiraling rumination without fighting thoughts head-on, Tolle emphasizes somatic portals into presence: feel one conscious full breath entering and leaving, notice physical weight resting on a chair, or sense subtle warmth and tingling inside your hands and feet ('inner body awareness'). Shifting attention away from abstract narrative toward direct sensory experience immediately drains fuel from hypothetical worry."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "In examining interpersonal conflict, Tolle introduces the 'pain-body' as a metaphor for accumulated old emotional hurt that periodically flares up when triggered—seeking more drama, sharp remarks, or defensive retaliation to stay alive. Observing a flare-up calmly ('Here is an old wave of irritation rising in me') without obeying it or shaming yourself keeps ordinary disagreements from spiraling into destructive fights.",
+        "Later chapters examine Acceptance and Surrender—easily misunderstood terms Tolle defines with care. Surrender never means passive resignation to injustice, mistreatment, or staying in harmful situations. Rather, it means dropping futile *inner emotional resistance* to facts that have already occurred in this instant. Once you stop screaming internally 'This shouldn't be happening!', wasted panic subsides and clear practical action—fixing the problem, speaking up calmly, or walking away—becomes vastly sharper.",
+        "Tolle devotes sustained attention to how subtle ego-patterns disguise themselves even inside self-improvement and busy achievement. The ego survives by complaining silently about traffic, endlessly comparing status with neighbors, or insisting it is uniquely right—feeding off separation and conflict. Spotting that subtle urge to complain or take offense instantly removes its unconscious grip, freeing considerable daily goodwill.",
+        "Another practical teaching centers on what Tolle terms the three healthy responses to any unwelcome situation: remove yourself from it, take concrete action to change it, or accept the present reality completely without poisoning yourself with bitter inner resistance. What creates chronic misery is choosing a fourth, unworkable path—remaining stuck physically in the situation while fighting it furiously inside your own head day after day.",
+        "He also distinguishes true joy—a calm, resilient appreciation arising effortlessly from attentive living—from anxious excitement or fleeting sensory thrills that always swing back toward boredom or craving. Even during demanding work or caregiving, releasing frantic mental impatience restores poise without dulling energy or competence.",
+        "Tolle also cautions against turning spiritual awakening into another subtle ego trophy—comparing oneself against peers or chasing dramatic emotional highs. Authentic presence looks remarkably ordinary: washing dishes attentively, listening without interrupting, breathing steadily during traffic delays, and meeting discomfort with quiet, unhurried curiosity.",
+        "When presence steadies daily perception, decisions stop emerging from reactive fear or compulsive craving. You address unpaid bills, difficult conversations, or creative deadlines cleanly and directly, then return effortlessly to stillness rather than dragging mental noise from task to task."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Finally, Tolle reminds readers that presence is never a distant degree earned after decades of retreat; it is an ordinary capacity available in the space of one conscious breath right before answering an email, greeting a family member, or stepping out a door.",
+        "In practical daily work, Tolle shows that conscious presence actually eliminates wasted friction: instead of multitasking frantically while resenting the clock, bringing full calm attention to one problem at a time yields cleaner prose, steadier listening, and far lower evening exhaustion.",
+        "To make mindfulness repeatable across ordinary busyness, Tolle emphasizes simple daily portals—noticing the subtle silence surrounding ambient room sounds, feeling the weight of footsteps while walking down a hallway, or pausing for one unhurried breath whenever you unlock a doorway. Those small anchors require zero extra calendar hours while gently interrupting habitual hurry.",
+        "Closing dialogues connect presence to relationships and ordinary work: listening to another human being without silently rehearsing your clever rebuttal, pausing to notice stillness underneath noise, and honoring every mundane duty cleanly without treating today as disposable filler. Read pragmatically alongside grounded psychology, The Power of Now offers accessible daily mindfulness anchors for stepping out of anxious autopilot.",
+        "Tolle further identifies the 'pain-body'—an accumulated emotional field of past hurts that periodically feeds on fresh drama, grievance, or anxious rumination. Watching that emotional surge purely as weather passing through rather than believing every urgent story it spins quietly starves the cycle of fuel.",
+        "He draws a crisp distinction between practical clock time—booking flights, meeting deadlines, learning from an error—and psychological time, which traps identity inside obsessive guilt about yesterday or fearful projection into tomorrow."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Moving deeper into daily practice, Eckhart Tolle offers concrete portals into stillness that require neither monasteries nor complicated dogma. Anchoring attention in the inner body—feeling quiet aliveness inside hands, breath, and posture—cuts straight through compulsive mental chatter. Sensory immersion in ordinary tasks, listening deeply to a friend without rehearsing replies, and observing brief spaces between thoughts anchor presence amidst busy schedules.",
+        "Tolle also reframes surrender, often misunderstood as weak resignation. True acceptance means acknowledging what this exact moment already contains without wasted inner resistance—freeing clear, unclouded energy to act decisively, leave an unhealthy situation, or mend a mistake cleanly.",
+        "In relationships, presence transforms reactivity into genuine listening. When two people relate primarily from egoic wounds and defensive expectations, intimacy decays into subtle power struggles; bringing calm awareness into tense exchanges opens space for honesty without blame.",
+        "Tolle also observes how silence and spaciousness act as quiet teachers amid modern noise. Stepping outside to watch wind move through branches or letting two seconds of calm silence follow a demanding remark interrupts unconscious momentum before defensive habits hijack the moment."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In the concluding chapters, Tolle explores impermanence, mortality, and quiet joy—distinguishing fleeting external pleasure from underlying peace that does not vanish when circumstances shift. Recognizing that every passing form fades eventually softens clinging without dulling appreciation for present beauty.",
+        "Evaluated from a grounded perspective, Tolle's spiritual vocabulary speaks metaphorically rather than clinically; readers navigating acute trauma or medical conditions benefit from pairing contemplative presence with evidence-based care, while applying his attention discipline cleanly to break everyday rumination.",
+        "Ultimately, The Power of Now invites an immediate, repeatable experiment: step back one pace from the narrator inside your head, feel your breath and feet on the floor, accept the reality of right now without drama, and respond from clear stillness rather than compulsive noise."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Watch the Thinker: Notice compulsive internal narration as passing mental weather rather than treating every anxious sentence as undeniable fact or identity.",
+        "Clock Time vs. Psychological Time: Use practical planning and goal-setting cleanly (Clock Time) while dropping obsessive emotional identification with regret and dread (Psychological Time).",
+        "Somatic Presence Portals: Anchor runaway thoughts rapidly by sensing one conscious breath, posture weight, or physical sensations in hands and feet.",
+        "Observing the 'Pain-Body' Metaphor: Recognize sudden disproportionate defensiveness or craving for drama as triggered emotional residue—watch it neutrally without feeding it.",
+        "Present-First Action: Either enjoy the task at hand, accept what cannot shift right now, or take concrete action to change it—drop futile complaining.",
+        "Constructive Surrender vs. Resignation: Accept present facts internally *first* so clear practical change or firm boundaries happen without frantic rage.",
+        "Presence in Listening: Give loved ones and colleagues uncluttered attention free of constant mental rebuttal drafting."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Thinking Is a Servant, Not an Identity: Quiet pauses between thoughts restore clarity far faster than arguing with anxious loops.",
+        "Treating Now as a Means Destroys Satisfaction: Whenever happiness sits permanently behind 'next milestone,' arriving at success simply moves the finish line again.",
+        "Neutral Observation Disarms Reactivity: Simply noticing anger rising without attacking yourself or others breaks automatic escalation.",
+        "Stillness Enhances Practical Execution: Far from breeding laziness, unhurried presence removes scattered worry and sharpens focus on the single task before you."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Three-Breath Desk Transition: Before switching between meetings or opening challenging work, take three slow sensory breaths feeling feet flat on the floor.",
+        "Clock-vs-Psychological Worry Check: When stressed about next month's outcome, write concrete Clock-Time preparation tasks due today, then step cleanly out of speculative dread.",
+        "Conflict De-escalation Pause: Notice defensive heat rising during a disagreement, sense physical tension in shoulders or chest for ten seconds, and answer calmly.",
+        "Mindful Ordinary Chore: Treat one daily routine—washing dishes, brewing tea, walking to class—as a phone-free sensory presence reset.",
+        "Active Listening Practice: In one conversation today, listen fully until the other person finishes before formulating your response."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Spiritual Bypassing Around Real Harm: Using 'just stay present and accept' to rationalize staying in abusive relationships, unsafe workplaces, or neglecting needed therapy.",
+        "Treating Metaphors as Literal Science: Interpreting 'pain-body' or 'Unmanifested' as medical diagnoses rather than contemplative metaphors.",
+        "Abandoning Practical Planning Completely: Confusing Tolle's critique of Psychological Time with neglecting calendars, budgets, or Clock-Time preparation.",
+        "Remaining Passive Inside Unhealthy Situations: Confusing inner non-resistance with staying silently in fixable or harmful environments when leaving or speaking up is clearly warranted.",
+        "Fighting Thoughts Angrily: Trying forcefully to erase every thought creates fresh tension; gentle noticing and returning to breath works better."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Power of Now is a contemplative spiritual teaching rooted in non-dual mindfulness traditions—not a peer-reviewed clinical manual or empirical psychology study. While mindfulness-based awareness and cognitive defusion align broadly with modern Acceptance and Commitment Therapy (ACT) and Mindfulness-Based Cognitive Therapy (MBCT), Tolle's metaphysical vocabulary ('pain-body,' 'Enlightenment,' 'the Unmanifested') reflects spiritual philosophy rather than biomedical science.",
+        "Clinicians also emphasize two safety caveats: first, avoiding 'spiritual bypassing,' where acceptance slogans are misapplied to tolerate abuse or ignore practical boundaries; second, for some individuals with acute trauma histories, intense inward body-scanning without professional trauma-informed support can feel overwhelming, making gentle external grounding (sight, sound, movement) safer."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — One-Minute Observer Pause: Set a gentle timer twice today to notice physical breath and sound without labeling or planning.",
+        "Exercise 2 — Clock vs. Psychological Split: Write one active worry, extract the concrete Clock-Time action scheduled this week, and drop the remaining repetitive daydream.",
+        "Exercise 3 — Unhurried Listening Test: Hold complete attentive presence during one five-minute conversation without checking watches or rehearsing replies."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Watch the Thinker: Catch three repetitive worry loops today and label them gently as 'thinking.'",
+        "Day 2 — Sensory Transitions: Take three conscious breaths between every major work block.",
+        "Day 3 — Clock Time Only: Turn one vague future anxiety into two concrete calendar steps and release it.",
+        "Day 4 — Mindful Walk or Chore: Perform one daily ten-minute routine completely free of audio feeds.",
+        "Day 5 — Spot Reactivity: Notice one defensive spike physically in your body before speaking.",
+        "Day 6 — Present Listening: Give one friend or family member undivided screen-free listening.",
+        "Day 7 — Stillness Check: Reflect on how brief sensory grounding affected stress across the week."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Install a 3-Minute Sensory Presence Pause habit, convert one vague anxiety into a Clock-Time Task, and run an unhurried single-task Focus block."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "How much of your daily fatigue comes from solving actual problems right now versus rehearsing imaginary future arguments?",
+        "Which ordinary daily activity could become a calm sensory anchor instead of rushed background filler?",
+        "Where do you need clearer practical boundaries alongside inner acceptance—not passive resignation?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Step back from compulsive mental narration—thoughts are useful tools, not your total identity.",
+        "Use Clock Time cleanly for practical plans while stepping out of anxious Psychological Time.",
+        "Ground attention quickly in breath and sensory presence, pairing inner acceptance with clear wise action."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "The Power of Now — Eckhart Tolle (Namaste 1997 / New World Library 1999)",
+        "Meditations — Marcus Aurelius (trans. George Long, 1862)",
+        "Wherever You Go, There You Are — Jon Kabat-Zinn (Hyperion, 1994)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "pon_ex1",
+      "title": "Three-Breath Sensory Reset",
+      "instructions": "Pause three times today to feel three slow breaths and physical contact with the floor or chair.",
+      "durationMinutes": 5
+    },
+    {
+      "id": "pon_ex2",
+      "title": "Clock vs. Psychological Split",
+      "instructions": "Extract actionable Clock-Time tasks from one future worry and drop repetitive speculation.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "pon_ex3",
+      "title": "Screen-Free Listening Sprint",
+      "instructions": "Listen attentively to someone for ten minutes without planning a rebuttal while they speak.",
+      "durationMinutes": 10
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Observe",
+      "title": "Notice Thought Loops",
+      "action": "Label three anxious mental stories gently as 'just thinking.'",
+      "suggestedHabitTitle": "Thought Observer Pause",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Ground",
+      "title": "Breath Transitions",
+      "action": "Take three conscious breaths before starting any new task.",
+      "suggestedHabitTitle": "3-Breath Task Transition",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Clock Time",
+      "title": "Plan Concrete Next Step",
+      "action": "Turn one vague dread into a single dated calendar action.",
+      "suggestedHabitTitle": "Clock-Time Action Clarify",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Sensory",
+      "title": "Single Mindful Routine",
+      "action": "Walk or do a chore for 10 min with zero headphones or phone.",
+      "suggestedHabitTitle": "Sensory Presence Walk",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Equanimity",
+      "title": "Observe Body Before Reply",
+      "action": "Pause five seconds noticing chest/jaw tension before answering stress.",
+      "suggestedHabitTitle": "Somatic Reactivity Pause",
+      "suggestedMinutes": 5
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Listen",
+      "title": "Undivided Conversation",
+      "action": "Give one person uninterrupted presence without checking notifications.",
+      "suggestedHabitTitle": "Undivided Listening",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Review",
+      "title": "Stillness Audit",
+      "action": "Reflect on how stepping out of Psychological Time shifted clarity.",
+      "suggestedHabitTitle": "Weekly Presence Review",
+      "suggestedMinutes": 10
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "pon_presence_pause",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Interrupt compulsive autopilot with a brief daily sensory breath pause.",
+      "actionType": "HABIT",
+      "suggestedName": "3-Min Sensory Presence Pause",
+      "category": "Mindfulness",
+      "emoji": "🌿",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 5,
+      "scheduleHint": "Midday"
+    },
+    {
+      "lessonKey": "pon_clock_time_task",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Convert lingering future worry into one concrete Clock-Time action step.",
+      "actionType": "TASK",
+      "suggestedName": "Convert 1 anxious worry into Clock-Time step",
+      "category": "Planning",
+      "emoji": "🕰️",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 10,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "pon_single_focus",
+      "sectionId": "s07_application",
+      "lessonSummary": "Practice calm, unhurried absorption on one single task at a time.",
+      "actionType": "FOCUS",
+      "suggestedName": "Unhurried Single-Task Focus",
+      "category": "Focus",
+      "emoji": "🧘",
+      "targetValue": 25.0,
+      "unit": "min",
+      "suggestedMinutes": 25,
+      "scheduleHint": "Afternoon"
+    }
+  ],
+  "reflectionPrompts": [
+    "What recurring thought pattern steals your peace even when nothing dangerous is happening right in this room?",
+    "How does separating practical Clock Time from anxious Psychological Time feel on your toughest deadline?",
+    "Where can inner calm help you take firmer practical action instead of passive complaining?"
+  ],
+  "takeaways": [
+    "Observe compulsive thought loops neutrally rather than mistaking narration for identity.",
+    "Keep practical Clock-Time planning sharp while releasing obsessive Psychological Time.",
+    "Ground wandering attention in breath and physical sensation, pairing calm acceptance with wise action."
+  ],
+  "furtherReading": [
+    "The Power of Now — Eckhart Tolle (1997 / 1999)",
+    "Full Catastrophe Living — Jon Kabat-Zinn (1990)",
+    "Meditations — Marcus Aurelius (trans. George Long, 1862)"
+  ]
+}

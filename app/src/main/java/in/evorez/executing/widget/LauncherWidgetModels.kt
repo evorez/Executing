@@ -126,7 +126,7 @@ enum class LauncherTrackerOption(
     val defaultUnit: String
 ) {
     WATER("water", "Hydration", "L"),
-    MOOD("mood", "Mood", "/5"),
+    MOOD("mood", "Mood", ""),
     SLEEP("sleep", "Sleep", "hrs"),
     ENERGY("energy", "Energy", "/5");
 
@@ -244,7 +244,13 @@ data class LauncherWidgetConfig(
     val selectedGoalId: Long? = null,
     val selectedTrackerKey: String? = null,
     val selectedQuickActions: List<String> = LauncherQuickActionOption.DEFAULT_IDS,
-    val hideSensitiveOverride: Boolean? = null
+    val hideSensitiveOverride: Boolean? = null,
+    /** P4 heatmap #30: 0 = auto (follows widget width), otherwise 12 / 26 / 52 weeks. */
+    val heatmapRangeWeeks: Int = 0,
+    /** P4 heatmap #30: [LauncherHeatmapPalette] key. */
+    val heatmapPaletteKey: String = LauncherHeatmapPalette.ACCENT.key,
+    /** P4 heatmap #30: null = overall discipline; otherwise a single habit's completion grid. */
+    val heatmapHabitId: Long? = null
 ) {
     val isFullyTransparent: Boolean
         get() = backgroundOpacity <= 0.02f
@@ -273,7 +279,9 @@ data class LauncherWidgetConfig(
             contentAlignment = LauncherWidgetContentAlignment.fromKey(contentAlignment).key,
             dataSource = LauncherWidgetDataSource.fromKey(dataSource).key,
             selectedQuickActions = validActions,
-            selectedTrackerKey = validTracker
+            selectedTrackerKey = validTracker,
+            heatmapRangeWeeks = LauncherHeatmapRange.normalizeWeeks(heatmapRangeWeeks),
+            heatmapPaletteKey = LauncherHeatmapPalette.fromKey(heatmapPaletteKey).key
         )
     }
 
@@ -292,6 +300,78 @@ data class LauncherWidgetConfig(
                 null
             }
         )
+    }
+}
+
+/**
+ * P4 — Discipline Heatmap (#30) options. Kept as its own model so the widget config, the in-app
+ * gallery and the launcher renderer all read the same values.
+ */
+@Serializable
+enum class LauncherHeatmapPalette(val key: String, val label: String) {
+    ACCENT("accent", "Sapphire accent"),
+    GREEN("green", "Contribution green"),
+    MONO("mono", "High contrast mono");
+
+    companion object {
+        fun fromKey(key: String?): LauncherHeatmapPalette =
+            entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: ACCENT
+    }
+}
+
+enum class LauncherHeatmapRange(val weeks: Int, val label: String) {
+    AUTO(0, "Auto (fit width)"),
+    W12(12, "12 weeks"),
+    W26(26, "26 weeks"),
+    W52(52, "52 weeks");
+
+    companion object {
+        fun normalizeWeeks(weeks: Int): Int = when {
+            weeks <= 0 -> 0
+            weeks <= 12 -> 12
+            weeks <= 26 -> 26
+            else -> 52
+        }
+
+        /** Resolves the concrete column count, falling back to a width-appropriate density. */
+        fun resolveWeeks(configuredWeeks: Int, availableWidthDp: Int): Int {
+            if (configuredWeeks > 0) return normalizeWeeks(configuredWeeks)
+            return when {
+                availableWidthDp >= 300 -> 26
+                availableWidthDp >= 220 -> 12
+                else -> 8
+            }
+        }
+    }
+}
+
+/**
+ * Pure calendar math for the GitHub-style contribution grid used by widget #30 and the Insights
+ * heatmap, so the two can never disagree about which day a cell represents.
+ *
+ * Columns are ISO weeks (Monday → Sunday); the last column always contains [today].
+ */
+object DisciplineHeatmapGrid {
+
+    /** Weekday index used for the rows: Monday = 0 … Sunday = 6. */
+    fun rowIndexFor(date: java.time.LocalDate): Int = date.dayOfWeek.value - 1
+
+    /**
+     * Dates for a grid of [weeks] columns × 7 rows, column-major (index = column * 7 + row),
+     * ending with the week that contains [today] — future days of the current week are included and
+     * must render as "empty", exactly like GitHub.
+     */
+    fun datesFor(
+        today: java.time.LocalDate,
+        weeks: Int
+    ): List<java.time.LocalDate> {
+        val safeWeeks = weeks.coerceIn(1, 53)
+        val lastMonday = today.minusDays(rowIndexFor(today).toLong())
+        val firstMonday = lastMonday.minusWeeks((safeWeeks - 1).toLong())
+        return (0 until safeWeeks).flatMap { column ->
+            val weekStart = firstMonday.plusWeeks(column.toLong())
+            (0 until 7).map { row -> weekStart.plusDays(row.toLong()) }
+        }
     }
 }
 
@@ -729,6 +809,33 @@ object LauncherWidgetMetadata {
                 LauncherWidgetSizeTier.STANDARD_4X2
             ),
             isRecommended = true
+        ),
+        UniversalWidgetKind.DISCIPLINE_HEATMAP to LauncherWidgetSpec(
+            kind = UniversalWidgetKind.DISCIPLINE_HEATMAP,
+            displayTitle = "Discipline Heatmap",
+            shortSummary = "28-day execution intensity grid & daily consistency pulse",
+            categories = setOf(LauncherGalleryCategory.RECOMMENDED, LauncherGalleryCategory.PROGRESS),
+            defaultSize = LauncherWidgetSizeTier.WIDE_4X1,
+            supportedSizes = listOf(
+                LauncherWidgetSizeTier.SQUARE_2X2,
+                LauncherWidgetSizeTier.WIDE_4X1,
+                LauncherWidgetSizeTier.STANDARD_4X2,
+                LauncherWidgetSizeTier.EXPANDED_4X4
+            ),
+            isRecommended = true
+        ),
+        UniversalWidgetKind.VS_PAST_YOU to LauncherWidgetSpec(
+            kind = UniversalWidgetKind.VS_PAST_YOU,
+            displayTitle = "Vs Past You",
+            shortSummary = "7-day personal trajectory against your prior 7 days",
+            categories = setOf(LauncherGalleryCategory.PROGRESS),
+            defaultSize = LauncherWidgetSizeTier.WIDE_4X1,
+            supportedSizes = listOf(
+                LauncherWidgetSizeTier.SQUARE_2X2,
+                LauncherWidgetSizeTier.WIDE_4X1,
+                LauncherWidgetSizeTier.STANDARD_4X2
+            ),
+            isRecommended = false
         )
     )
 

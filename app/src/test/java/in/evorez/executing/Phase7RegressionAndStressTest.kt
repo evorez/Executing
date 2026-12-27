@@ -1,5 +1,6 @@
 package `in`.evorez.executing
 
+import `in`.evorez.executing.ui.*
 import android.content.Context
 import android.content.Intent
 import androidx.glance.appwidget.action.ActionCallback
@@ -199,8 +200,8 @@ class Phase7RegressionAndStressTest {
             val instance = clazz.getDeclaredConstructor().newInstance()
             assertThat(instance).isNotNull()
         }
-        assertThat(UniversalWidgetKind.entries).hasSize(29)
-        assertThat(LauncherWidgetMetadata.allSpecs()).hasSize(29)
+        assertThat(UniversalWidgetKind.entries).hasSize(31)
+        assertThat(LauncherWidgetMetadata.allSpecs()).hasSize(31)
         assertThat(LauncherWidgetBindingStore.allReceiverClasses()).hasSize(10)
     }
 
@@ -312,9 +313,13 @@ class Phase7RegressionAndStressTest {
     }
 
     @Test
-    fun `room migrations list covers v1 through v4 cleanly`() {
+    fun `room migrations list covers v1 through v9 cleanly`() {
         val versions = DatabaseMigrations.ALL_MIGRATIONS.map { it.startVersion to it.endVersion }
-        assertThat(versions).containsExactly(1 to 2, 2 to 3, 3 to 4).inOrder()
+        assertThat(versions)
+            .containsExactly(1 to 2, 2 to 3, 3 to 4, 4 to 5, 5 to 6, 6 to 7, 7 to 8, 8 to 9, 9 to 10)
+            .inOrder()
+        // v9 -> v10 is the account-scoping migration and must stay non-destructive and complete.
+        assertThat(DatabaseMigrations.ACCOUNT_SCOPED_TABLES).hasSize(36)
     }
 
     @Test

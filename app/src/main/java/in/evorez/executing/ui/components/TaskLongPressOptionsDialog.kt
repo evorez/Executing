@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -20,7 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -152,12 +153,13 @@ private fun rememberLongPressMenuTheme(): LongPressMenuTheme {
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 fun TaskLongPressOptionsDialog(
     habit: HabitEntity,
     onDismiss: () -> Unit,
     onEdit: () -> Unit,
-    onDetails: () -> Unit,
+    onDetails: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     val menuTheme = rememberLongPressMenuTheme()
@@ -192,10 +194,13 @@ fun TaskLongPressOptionsDialog(
                             .border(1.dp, menuTheme.optionBorder, RoundedCornerShape(13.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (edition == AppEdition.VERTEX) {
+                        if (edition == AppEdition.VERTEX || habit.emoji.isNotBlank()) {
                             TaskIconTile(
                                 iconKey = habit.iconKey,
                                 category = habit.category,
+                                emoji = habit.emoji,
+                                colorKey = habit.colorKey,
+                                customColorHex = habit.customColorHex,
                                 isCompleted = false,
                                 size = 32.dp,
                                 habitName = habit.name
@@ -212,21 +217,14 @@ fun TaskLongPressOptionsDialog(
                         }
                     }
 
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = habit.name,
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                            color = menuTheme.inkPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = habit.category.ifBlank { "Task Options" },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = menuTheme.inkSecondary,
-                            maxLines = 1
-                        )
-                    }
+                    Text(
+                        text = habit.name,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = menuTheme.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
 
                     Box(
                         modifier = Modifier
@@ -242,7 +240,7 @@ fun TaskLongPressOptionsDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,
-                            contentDescription = "Close",
+                            contentDescription = stringResource(R.string.a11y_close),
                             tint = menuTheme.inkSecondary,
                             modifier = Modifier.size(16.dp)
                         )
@@ -253,12 +251,10 @@ fun TaskLongPressOptionsDialog(
                 LongPressOptionRow(
                     icon = Icons.Outlined.Edit,
                     title = "Edit",
-                    subtitle = "Update schedule, target & reminder",
                     bgColor = menuTheme.optionBg,
                     borderColor = menuTheme.optionBorder,
                     iconTint = menuTheme.accent,
                     titleColor = menuTheme.inkPrimary,
-                    subtitleColor = menuTheme.inkSecondary,
                     onClick = {
                         haptics.buttonPress()
                         onDismiss()
@@ -266,33 +262,14 @@ fun TaskLongPressOptionsDialog(
                     }
                 )
 
-                // Details Option
-                LongPressOptionRow(
-                    icon = Icons.Outlined.Info,
-                    title = "Details",
-                    subtitle = "View streaks, calendar & insights",
-                    bgColor = menuTheme.optionBg,
-                    borderColor = menuTheme.optionBorder,
-                    iconTint = menuTheme.accent,
-                    titleColor = menuTheme.inkPrimary,
-                    subtitleColor = menuTheme.inkSecondary,
-                    onClick = {
-                        haptics.buttonPress()
-                        onDismiss()
-                        onDetails()
-                    }
-                )
-
                 // Delete Option
                 LongPressOptionRow(
                     icon = Icons.Outlined.DeleteOutline,
                     title = "Delete",
-                    subtitle = "Remove this task permanently",
                     bgColor = menuTheme.dangerBg,
                     borderColor = menuTheme.dangerBorder,
                     iconTint = menuTheme.danger,
                     titleColor = menuTheme.danger,
-                    subtitleColor = menuTheme.danger.copy(alpha = 0.78f),
                     onClick = {
                         haptics.buttonPress()
                         onDismiss()
@@ -310,12 +287,10 @@ fun TaskLongPressOptionsDialog(
 private fun LongPressOptionRow(
     icon: ImageVector,
     title: String,
-    subtitle: String,
     bgColor: Color,
     borderColor: Color,
     iconTint: Color,
     titleColor: Color,
-    subtitleColor: Color,
     onClick: () -> Unit
 ) {
     Surface(
@@ -347,20 +322,12 @@ private fun LongPressOptionRow(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = titleColor
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = subtitleColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = titleColor,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }

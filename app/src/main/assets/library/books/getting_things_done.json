@@ -1,0 +1,392 @@
+{
+  "id": "getting_things_done",
+  "contentVersion": 2,
+  "title": "Getting Things Done",
+  "subtitle": "Capture, Clarify & Trusted Workflow",
+  "author": "David Allen",
+  "category": "PRODUCTIVITY_AND_FOCUS",
+  "publicationYear": "2001",
+  "overview": "David Allen's classic personal workflow system built to clear mental clutter ('mind like water') by capturing every open commitment outside your head, clarifying concrete next physical actions, organizing by context, and maintaining trust through Weekly Reviews.",
+  "learningOutcomes": [
+    "Empty cognitive RAM by capturing all open personal and work loops into reliable external inboxes.",
+    "Clarify ambiguous entries into crisp next physical actions, Projects, Waiting For items, or Reference.",
+    "Use the Two-Minute Rule during processing to eliminate quick tiny tasks immediately instead of storing them.",
+    "Choose work calmly in the moment using Context, Available Time, Energy, and Priority.",
+    "Keep your entire system trustworthy across changing weeks through the three-part Weekly Review."
+  ],
+  "coverSpec": {
+    "motifKey": "GTD_WATER_RIPPLES",
+    "primaryHex": 4279186759,
+    "secondaryHex": 4279915115,
+    "accentHex": 4281193663,
+    "inkHex": 4293983738,
+    "titleStyleKey": "SANS"
+  },
+  "rightsStatus": "COPYRIGHTED_COMMENTARY_OWNER_REVIEW",
+  "isIntroFreeTierCandidate": false,
+  "provenanceSummary": "Original independent educational commentary on David Allen's Getting Things Done (Penguin Books, 2001 / rev. 2015); zero copyrighted text reproduced.",
+  "sections": [
+    {
+      "id": "s01_about_book",
+      "sectionType": "ABOUT_BOOK",
+      "title": "01. About the Book",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "First published in 2001 and thoroughly revised in 2015 by Penguin Books, David Allen's Getting Things Done (GTD) transformed modern personal organization by treating stress not as too much work, but as too many unclarified, untracked commitments nagging at working memory.",
+        "Rather than prescribing rigid daily schedules, GTD offers a five-stage operational workflow designed to keep your mind clear enough to stay fully present in whatever task or conversation sits before you."
+      ]
+    },
+    {
+      "id": "s02_about_author",
+      "sectionType": "ABOUT_AUTHOR",
+      "title": "02. About the Author",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "David Allen is an American productivity consultant, speaker, and founder of the David Allen Company whose decades of executive coaching shaped GTD across corporations, students, and knowledge workers.",
+        "His martial-arts–inspired metaphor of 'mind like water' emphasizes proportional, calm responsiveness instead of chronic reactivity."
+      ]
+    },
+    {
+      "id": "s03_learn",
+      "sectionType": "WHAT_YOU_WILL_LEARN",
+      "title": "03. What You Will Learn",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Why 'your mind is for having ideas, not holding them'—and how uncaptured open loops create ambient anxiety.",
+        "How the Five Steps (Capture, Clarify, Organize, Reflect, Engage) convert chaos into clear choices.",
+        "Why distinguishing a multi-step Project from its single next physical action dissolves procrastination.",
+        "How Context, Time, Energy, and Priority guide smart in-the-moment decisions.",
+        "Why the Weekly Review is the non-negotiable linchpin keeping a task system alive."
+      ]
+    },
+    {
+      "id": "s04_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04. Book Summary — Part I: Foundational Thesis",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Allen opens with a foundational insight from cognitive psychology and martial arts: an overloaded mind does not fail because you have too many obligations—it panics because unrecorded commitments ('open loops') keep pinging your subconscious at 2:00 AM with zero actionable clarity. Trying to remember to renew a passport, answer a friend, and fix a bug solely inside your head wastes scarce attention and creates low-grade dread. GTD aims for 'mind like water': responding cleanly and proportionally to incoming demands without carrying residual tension.",
+        "That state emerges systematically through five repeatable phases. Phase 1, Capture, demands gathering 100 percent of everything pulling on your attention—errands, creative sparks, stalled emails, repairs—into a small number of trusted physical or digital inboxes via a thorough 'mind sweep.' Crucially, Capture does not organize or judge yet; it simply stops leaks from staying trapped in short-term memory.",
+        "Phase 2, Clarify, processes each captured note top-to-bottom without putting ambiguous items back in the inbox. Ask first: 'Is it actionable?' If NO, either Trash it, store it in Reference, or park it on a Someday/Maybe list so dreams stay guilt-free without cluttering today's plate. If YES, ask two sharp questions: 'What is the desired outcome?' (if it takes more than one step, log it as a Project) and 'What is the very next physical action?'—such as 'Call Dr. Rao to book checkup' instead of vague 'Health.' If that physical step takes under two minutes, execute it immediately via Allen's Two-Minute Rule rather than spending longer tracking it.",
+        "Phase 3, Organize, routes clarified outputs into clean buckets your mind trusts: Calendar strictly for hard date- or time-specific commitments (protecting it as sacred territory); Next Actions sorted by practical Context (at computer, errands, calls, low energy) so you never scan irrelevant chores; Projects list tracking active multi-step outcomes; Waiting For tracking delegated items or replies owed by others; and Someday/Maybe.",
+        "Phase 4, Reflect, keeps the system credible when life moves fast. Brief daily calendar and action-list scans orient mornings, while the Weekly Review acts as GTD's essential engine. Once a week—ideally Friday afternoon or Sunday—you Get Clear (empty inboxes back to zero), Get Current (update Projects, Next Actions, Waiting For, and upcoming calendars), and Get Creative (review Someday/Maybe for fresh ideas). Without this weekly reset, lists rot silently and your brain stops trusting them, sliding right back into anxious mental juggling."
+      ]
+    },
+    {
+      "id": "s04_2_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04B. Book Summary — Part II: Core Mechanisms",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Phase 5, Engage, guides what to actually do right now using the Four-Criteria Model: Context (what tools/location do I have?), Time available (ten minutes or ninety?), Energy available (fresh or tired?), and Priority (given the first three constraints, what delivers highest payoff?). Choosing thoughtfully beats blindly grinding through an ungrouped checklist.",
+        "To connect daily Next Actions with bigger life meaning, Allen adds the Six Horizons of Focus—moving upward from Runway (current actions) and 10,000 ft (Projects) through 20,000 ft (Areas of Responsibility), 30,000 ft (1–2 year goals), 40,000 ft (3–5 year vision), to 50,000 ft (Life Purpose and Principles). Pairing bottom-up inbox clearing with top-down horizon clarity ensures clean execution actually points somewhere worthwhile.",
+        "To keep daily work from turning into reactive firefighting when interruptions erupt, Allen outlines the Threefold Model for Evaluating Daily Work: doing predefined work already organized on your Next Actions list, handling unplanned work as it arrives intentionally, or spending dedicated blocks defining work by clearing backlogged inboxes. Seeing all three modes explicitly frees you from guilt when a true emergency bumps scheduled tasks—you simply re-clarify and re-engage calmly.",
+        "Equally powerful is Allen's insight into why people leave huge personal goals vague: without an explicit Desired Outcome statement paired with the very next physical step, the brain resists ambiguity and escapes to easy busywork. Even monumental multi-year initiatives calm down the instant they sit visibly on a Projects list beside a clear next physical verb.",
+        "Allen further refines daily decision-making through a four-criteria model for choosing work in the moment: current physical context, available time window, present mental energy level, and highest relative priority. Instead of fighting complex systems when drained at four in the afternoon, matching low-energy errands or light administrative calls to fatigue preserves momentum without forcing creative breakthroughs on empty fuel."
+      ]
+    },
+    {
+      "id": "s04_3_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04C. Book Summary — Part III: Dynamics & Trade-Offs",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Crucially, Allen distinguishes true relaxation from avoidance: once all active commitments sit safely inside your external system, stepping away to read fiction, walk outside, or share dinner carries zero lingering guilt because nothing important is slipping silently through the cracks.",
+        "Allen illustrates that natural planning follows how our brains already organize an enjoyable dinner party: clarify the core purpose, picture a vivid successful outcome, brainstorm freely without premature filtering, identify core components and sequences, and lock down the immediate next physical step. Even daunting multi-month initiatives become approachable through those five calm minutes.",
+        "By separating high-altitude reflection from low-friction daily lists, GTD empowers ordinary people to handle complex responsibilities smoothly without carrying chronic background stress.",
+        "Allen also highlights Natural Planning (Purpose, Vision, Brainstorming, Organizing, Next Actions) for tackling complex creative initiatives calmly rather than jumping straight into scattered tasks. Overall, GTD shines not as perfectionistic bureaucracy, but as an external safety net freeing creative attention for deep work and present relationships.",
+        "Crucially, Allen distinguishes between projects—any desired outcome requiring more than one concrete step—and next actions, the literal physical movement needed next. Staring at a vague label like 'taxes' or 'kitchen' stalls the brain; writing 'locate W-2 PDF in Downloads' unlocks immediate execution without resistance.",
+        "Allen emphasizes that stress stems less from having too much to do than from breaking implicit promises made to yourself. Every unrecorded errand or vague commitment sits in open-loop psychic RAM, pinging anxiety whenever you try to rest. Externalizing every single open loop into a physical or digital inbox collapses diffuse dread into concrete, reviewable choices.",
+        "He also champions the Two-Minute Rule during inbox processing: if clarifying an item reveals it takes under two minutes, execute it immediately instead of filing and re-reading it five times later. Combined with a crisp Waiting For tracker for delegated deliverables, nothing silently slips through the cracks."
+      ]
+    },
+    {
+      "id": "s04_4_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04D. Book Summary — Part IV: Execution Architecture",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Beyond capturing and clarifying loose inputs, David Allen insists that a trusted system lives or dies by how cleanly it organizes reminders and how faithfully it undergoes the Weekly Review. Reminders belong in context-driven lists—Calls, Computer, Errands, Waiting For, Someday/Maybe—paired with a sacred calendar reserved strictly for time-specific appointments and hard day-specific deliverables rather than wish lists.",
+        "The Weekly Review serves as the keystone habit holding the entire GTD architecture together. Once every seven days, you clear inboxes to zero, inspect upcoming and past calendar windows, audit every active project for a current next action, and prune stale Someday/Maybe items. Without this weekly reset, lists quietly rot, trust erodes, and the brain reverts to anxious mental hoarding.",
+        "Allen also frames decision-making through the Six-Level Horizon of Focus—moving upward from ground-level runway actions to current projects, areas of responsibility, one-to-two-year goals, long-term vision, and core life purpose. Grounding upper-horizon priorities ensures you do not execute low-value tasks efficiently while neglecting what genuinely matters."
+      ]
+    },
+    {
+      "id": "s04_5_summary",
+      "sectionType": "BOOK_SUMMARY",
+      "title": "04E. Book Summary — Part V: Synthesis & Modern Scope",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "In his closing synthesis, Allen compares optimal productivity to the martial-arts state of mind like water: responding proportionately to surprises without panic or rigid clinging. When every commitment rests safely inside an external system you review regularly, your intuition can choose cleanly in the moment—whether tackling a hard deliverable, answering a colleague, or resting guilt-free.",
+        "Evaluated critically, GTD's comprehensive capture discipline can initially feel daunting if over-engineered with complex software tags or dozens of micro-lists. Keeping tools radically simple—a single inbox, plain context lists, and a reliable thirty-minute Friday review—preserves the psychological relief without turning maintenance into another chore.",
+        "Altogether, Getting Things Done reframes personal organization from moral guilt to cognitive hygiene. Your mind is built for generating ideas, recognizing patterns, and exercising judgment—not acting as a leaky mental sticky note. Externalize the backlog cleanly, clarify the very next physical step, and regain calm creative presence."
+      ]
+    },
+    {
+      "id": "s05_concepts",
+      "sectionType": "KEY_CONCEPTS",
+      "title": "05. Key Concepts",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Capture 100% Externally: Your brain excels at pattern recognition and creativity, not reminding you at midnight to buy batteries; empty every open loop into trusted inboxes.",
+        "Next Physical Action Clarity: Vague labels like 'Taxes' stall execution; concrete verbs like 'Download bank PDF and email accountant' remove mental friction instantly.",
+        "Two-Minute Processing Rule: While clarifying inboxes, immediately finish any action taking under two minutes—it costs less effort than filing and tracking it.",
+        "Sacred Calendar Discipline: Reserve the calendar solely for hard appointments and day-specific commitments rather than wishful daily to-do bloat.",
+        "Organize by Context & Waiting For: Group next actions by required tool or setting and keep delegated replies in a dedicated Waiting For list so nothing slips silently.",
+        "The Weekly Review (Clear, Current, Creative): Spend 30–45 minutes weekly resetting inboxes and checking every active project so your brain continues trusting the system.",
+        "Six Horizons of Focus & Four-Criteria Choice: Pick tasks matching current Context, Time, Energy, and Priority while periodically aligning daily runway work with long-term values."
+      ]
+    },
+    {
+      "id": "s06_themes",
+      "sectionType": "THEMATIC_INSIGHTS",
+      "title": "06. Thematic Insights",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Trust Requires Complete Capture: If your system holds 80 percent of your commitments and your head holds the scariest 20 percent, anxiety persists.",
+        "Ambiguity Masquerades as Laziness: Most avoided items are simply unclarified Projects waiting for one tiny physical first step.",
+        "Maintenance Beats One-Time Setup: An imperfect plain notebook reviewed every Friday beats an elaborate app ignored after week two.",
+        "System Completeness Builds Psychological Safety: When your brain trusts that every promise—from buying lightbulbs to drafting a major thesis—has a clean home outside memory, nocturnal anxiety drops markedly.",
+        "Low-Energy Slots Still Hold Value: Tagging quick low-energy errands keeps tired afternoons productive without forcing deep analysis."
+      ]
+    },
+    {
+      "id": "s07_application",
+      "sectionType": "REAL_LIFE_APPLICATION",
+      "title": "07. Real-Life Application",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Sunday Mind Sweep: Spend 20 minutes dumping every personal errand, overdue message, repair, and project worry onto paper before sorting into Next Actions or Trash.",
+        "Two-Minute Inbox Clearing: During daily email processing, knock out quick under-two-minute replies immediately and turn longer requests into clear Next Actions.",
+        "Student Assignment Tracker: Convert vague syllabus entries ('History Essay') into explicit physical steps ('Outline 3 thesis claims in Google Doc').",
+        "Low-Energy Context List: Maintain an explicit list of quick errands, file cleanups, or brief phone calls specifically for sluggish late afternoons when heavy analysis stalls.",
+        "Friday 30-Minute Weekly Review: Clear desktop downloads and notes, inspect Waiting For replies, review next week's calendar, and pick three top priorities."
+      ]
+    },
+    {
+      "id": "s08_mistakes",
+      "sectionType": "COMMON_MISTAKES",
+      "title": "08. Common Mistakes",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Treating GTD as 'Do Everything' Instead of Saying No: Capturing 200 items without pruning Someday/Maybe or declining low-value work creates an overwhelming backlog.",
+        "Skipping the Weekly Review: Letting Next Actions go stale for three weeks destroys system trust.",
+        "Writing Projects on Next-Action Lists: Leaving abstract nouns ('Website redesign') unclarified guarantees procrastination.",
+        "Leaving Ambiguous Items in Inboxes: Scanning the same half-read emails ten times without deciding whether they are Trash, Waiting For, or a Next Action drains daily willpower.",
+        "Over-Engineering Folders & Tags: Spending weeks customizing apps instead of processing inboxes and working."
+      ]
+    },
+    {
+      "id": "s09_critical",
+      "sectionType": "CRITICAL_PERSPECTIVE",
+      "title": "09. Critical Perspective",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "GTD remains one of the clearest workflow architectures ever created for relieving cognitive overload and clarifying ambiguous tasks. Its primary limitation is maintenance overhead: without consistent Weekly Reviews, expansive capture lists can balloon into intimidating museums of forgotten wishes.",
+        "Critics also rightly note that GTD emphasizes *processing completeness* more than *ruthless strategic subtraction*—meaning it excels at clearing decks cleanly, yet pairs best with prioritization frameworks like Essentialism or The ONE Thing to decide which projects deserve declining altogether."
+      ]
+    },
+    {
+      "id": "s10_exercises",
+      "sectionType": "PRACTICAL_EXERCISES",
+      "title": "10. Practical Exercises",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Exercise 1 — 15-Minute Mind Sweep: Write down every unclosed personal, study, financial, and home loop currently floating in your head.",
+        "Exercise 2 — Ambiguous-to-Physical Rewrite: Pick five vague tasks on your current list and rewrite each as an unmistakable physical verb.",
+        "Exercise 3 — Starter Weekly Review: Block 30 minutes this Friday to clear inboxes and verify your active Projects."
+      ]
+    },
+    {
+      "id": "s11_seven_day",
+      "sectionType": "SEVEN_DAY_PLAN",
+      "title": "11. Seven-Day Action Plan",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Day 1 — Mind Sweep: Empty every nagging open loop onto paper or a trusted capture list.",
+        "Day 2 — Clarify Actionability: Sort captured items into Trash, Reference, Someday/Maybe, or Actionable.",
+        "Day 3 — Two-Minute Blitz: Clear every under-two-minute item on the spot.",
+        "Day 4 — Physical Next Actions: Rewrite every active project with one unmistakable next physical verb.",
+        "Day 5 — Waiting For & Calendar Audit: Clean wishful bloat off your calendar and log delegated replies.",
+        "Day 6 — Context & Energy Engage: Pick tasks today based on available time, tools, and energy.",
+        "Day 7 — Weekly Review: Run a full 30-minute Clear, Current, and Creative reset."
+      ]
+    },
+    {
+      "id": "s12_apply",
+      "sectionType": "APPLY_TO_EXECUTING",
+      "title": "12. Apply to Executing",
+      "minDepth": "STANDARD",
+      "paragraphs": [
+        "Run a Mind Sweep Capture task, install a recurring Friday Weekly Review habit, and execute a 25-minute Next-Actions Processing sprint."
+      ]
+    },
+    {
+      "id": "s13_reflection",
+      "sectionType": "PERSONAL_REFLECTION",
+      "title": "13. Personal Reflection",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Which two or three unrecorded open loops keep resurfacing quietly when you try to relax?",
+        "Which 'stuck project' on your list actually just lacks a clear physical five-minute next step?",
+        "What day and 30-minute slot each week can protect your Weekly Review reliably?"
+      ]
+    },
+    {
+      "id": "s14_takeaways",
+      "sectionType": "KEY_TAKEAWAYS",
+      "title": "14. Key Takeaways",
+      "minDepth": "QUICK",
+      "paragraphs": [
+        "Get commitments out of your head into a trusted external system so attention stays present.",
+        "Clarify every actionable item into its exact next physical step—or finish it immediately if under two minutes.",
+        "Sustain trust across busy weeks with a regular Weekly Review."
+      ]
+    },
+    {
+      "id": "s15_further",
+      "sectionType": "FURTHER_READING",
+      "title": "15. Further Reading",
+      "minDepth": "DEEPER",
+      "paragraphs": [
+        "Getting Things Done — David Allen (Penguin Books, 2001 / rev. 2015)",
+        "Essentialism — Greg McKeown (Crown Business, 2014)",
+        "Deep Work — Cal Newport (Grand Central Publishing, 2016)"
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "gtd_ex1",
+      "title": "15-Minute Mind Sweep",
+      "instructions": "Empty every open loop across work, home, finances, and relationships into one capture sheet.",
+      "durationMinutes": 15
+    },
+    {
+      "id": "gtd_ex2",
+      "title": "Physical Verb Rewrite",
+      "instructions": "Convert five vague list items into crisp physical next actions starting with an action verb.",
+      "durationMinutes": 10
+    },
+    {
+      "id": "gtd_ex3",
+      "title": "30-Minute Weekly Review",
+      "instructions": "Clear inboxes, update Waiting For items, and preview next week's calendar.",
+      "durationMinutes": 30
+    }
+  ],
+  "sevenDayPlan": [
+    {
+      "day": 1,
+      "phaseLabel": "Day 1 — Capture",
+      "title": "Full Mind Sweep",
+      "action": "Dump every nagging open commitment out of your head.",
+      "suggestedHabitTitle": "External Mind Sweep",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 2,
+      "phaseLabel": "Day 2 — Clarify",
+      "title": "Sort Non-Actionables",
+      "action": "Route noise to Trash, Reference, or Someday/Maybe.",
+      "suggestedHabitTitle": "Inbox Triage Pass",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 3,
+      "phaseLabel": "Day 3 — Two-Min",
+      "title": "Clear Quick Wins",
+      "action": "Execute every actionable item taking under two minutes.",
+      "suggestedHabitTitle": "Two-Minute Blitz",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 4,
+      "phaseLabel": "Day 4 — Next Step",
+      "title": "Define Physical Actions",
+      "action": "Assign one concrete physical step to every active project.",
+      "suggestedHabitTitle": "Physical Action Clarify",
+      "suggestedMinutes": 15
+    },
+    {
+      "day": 5,
+      "phaseLabel": "Day 5 — Organize",
+      "title": "Clean Calendar & Waiting",
+      "action": "Remove fake tasks from calendar and track delegated items.",
+      "suggestedHabitTitle": "Waiting-For & Calendar Tidy",
+      "suggestedMinutes": 10
+    },
+    {
+      "day": 6,
+      "phaseLabel": "Day 6 — Engage",
+      "title": "Match Energy & Context",
+      "action": "Choose tasks fitting your energy and tools right now.",
+      "suggestedHabitTitle": "Context-Matched Execution",
+      "suggestedMinutes": 25
+    },
+    {
+      "day": 7,
+      "phaseLabel": "Day 7 — Reflect",
+      "title": "Complete Weekly Review",
+      "action": "Run Get Clear, Get Current, Get Creative.",
+      "suggestedHabitTitle": "Friday Weekly Review",
+      "suggestedMinutes": 30
+    }
+  ],
+  "applyActions": [
+    {
+      "lessonKey": "gtd_weekly_review",
+      "sectionId": "s05_concepts",
+      "lessonSummary": "Reset inboxes and refresh active projects once a week to keep system trust high.",
+      "actionType": "HABIT",
+      "suggestedName": "Weekly GTD System Review",
+      "category": "Planning",
+      "emoji": "🔄",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 25,
+      "scheduleHint": "Weekly"
+    },
+    {
+      "lessonKey": "gtd_mind_sweep",
+      "sectionId": "s04_summary",
+      "lessonSummary": "Empty all open mental loops into a single trusted inbox for clarification.",
+      "actionType": "TASK",
+      "suggestedName": "Run 15-min Mind Sweep & clarify next actions",
+      "category": "Planning",
+      "emoji": "📥",
+      "targetValue": 1.0,
+      "unit": "",
+      "suggestedMinutes": 20,
+      "scheduleHint": "Today"
+    },
+    {
+      "lessonKey": "gtd_two_min_sprint",
+      "sectionId": "s07_application",
+      "lessonSummary": "Process backlog items smoothly using the 2-Minute Rule.",
+      "actionType": "FOCUS",
+      "suggestedName": "Inbox Zero Clarify Sprint",
+      "category": "Focus",
+      "emoji": "⚡",
+      "targetValue": 25.0,
+      "unit": "min",
+      "suggestedMinutes": 25,
+      "scheduleHint": "Afternoon"
+    }
+  ],
+  "reflectionPrompts": [
+    "Which recurring mental reminders are stealing focus simply because they aren't captured externally?",
+    "Where are vague project names keeping you from taking a simple five-minute physical first step?",
+    "How much calmer does your weekend feel after a crisp thirty-minute Weekly Review?"
+  ],
+  "takeaways": [
+    "Capture every open loop into trusted external inboxes so your mind stays clear.",
+    "Clarify ambiguous entries into crisp next physical actions—or finish under-two-minute tasks immediately.",
+    "Preserve long-term trust with a weekly Clear, Current, and Creative review."
+  ],
+  "furtherReading": [
+    "Getting Things Done — David Allen (2001 / rev. 2015)",
+    "Essentialism — Greg McKeown (2014)",
+    "Deep Work — Cal Newport (2016)"
+  ]
+}

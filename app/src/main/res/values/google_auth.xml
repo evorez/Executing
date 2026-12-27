@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Google Cloud OAuth 2.0 Web Client ID for Android Credential Manager Sign in with Google.
+        Public OAuth identifier only — NEVER place OAuth client secrets or private keys here.
+        Android OAuth Client (in.evorez.executing + release SHA-1) is registered in Google Cloud Console.
+    -->
+    <string name="executing_google_web_client_id" translatable="false">584920958681-74m4o49vpe1n718cgs6vhjnt1qpjoluv.apps.googleusercontent.com</string>
+</resources>

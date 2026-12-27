@@ -1,11 +1,16 @@
 package `in`.evorez.executing.widget
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
+import `in`.evorez.executing.domain.time.DateLabels
+import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
@@ -77,6 +82,7 @@ import `in`.evorez.executing.domain.engine.FocusTimerEngine
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.StreakCalculator
+import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.FocusModeType
@@ -112,6 +118,7 @@ object WidgetRefresher {
         DailyProgressWidgetReceiver::class.java,
         TopPrioritiesWidgetReceiver::class.java,
         QuickFocusWidgetReceiver::class.java,
+        QuickInboxWidgetReceiver::class.java,
         AuraGalleryWidgetReceiver::class.java,
         MochiGalleryWidgetReceiver::class.java,
         VertexGalleryWidgetReceiver::class.java,
@@ -125,6 +132,7 @@ object WidgetRefresher {
         DailyProgressWidgetReceiver::class.java.name -> DailyProgressWidget()
         TopPrioritiesWidgetReceiver::class.java.name -> TopPrioritiesWidget()
         QuickFocusWidgetReceiver::class.java.name -> QuickFocusWidget()
+        QuickInboxWidgetReceiver::class.java.name -> QuickInboxWidget()
         AuraGalleryWidgetReceiver::class.java.name -> AuraGalleryWidget()
         MochiGalleryWidgetReceiver::class.java.name -> MochiGalleryWidget()
         VertexGalleryWidgetReceiver::class.java.name -> VertexGalleryWidget()
@@ -239,6 +247,22 @@ object WidgetRefresher {
 
 object WidgetRefreshScheduler {
     private const val MIDNIGHT_WORK_NAME = "executing_widget_midnight_refresh"
+    private const val IMMEDIATE_WORK_NAME = "executing_widget_immediate_refresh"
+
+    /**
+     * Sprint 1 (Option B): repaint every widget in the current (possibly locked) workspace state.
+     * Handed to WorkManager because the workspace transition itself restarts the process.
+     */
+    fun requestImmediateRefresh(context: Context) {
+        val request = OneTimeWorkRequestBuilder<MidnightWidgetRefreshWorker>().build()
+        runCatching {
+            WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+                IMMEDIATE_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
+                request
+            )
+        }
+    }
 
     fun scheduleNextMidnightRefresh(context: Context, forceReplace: Boolean = false) {
         val now = LocalDateTime.now()
@@ -351,6 +375,16 @@ class ToggleHabitWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+                val latestLog = db.habitLogDao().getLog(habitId, todayIso)
+                val completedNow = latestLog?.state == HabitDayState.COMPLETED
+                `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper.onHabitChangedExternally(
+                    context = context,
+                    db = db,
+                    prefs = prefs,
+                    habitId = habitId,
+                    dateIso = todayIso,
+                    completedNow = completedNow
+                )
                 if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
                     ReminderScheduler.rescheduleHabitReminder(context, habitId)
                 }
@@ -392,6 +426,16 @@ class IncrementHabitWidgetAction : ActionCallback {
             )
             if (outcome.applied) {
                 prefs.recordObservedDateIfHigher(todayIso)
+                val latestLog = db.habitLogDao().getLog(habitId, todayIso)
+                val completedNow = latestLog?.state == HabitDayState.COMPLETED
+                `in`.evorez.executing.data.repository.PersonalGrowthSyncHelper.onHabitChangedExternally(
+                    context = context,
+                    db = db,
+                    prefs = prefs,
+                    habitId = habitId,
+                    dateIso = todayIso,
+                    completedNow = completedNow
+                )
                 if (habit.reminderEnabled || habit.reminderMode != ReminderMode.NONE) {
                     ReminderScheduler.rescheduleHabitReminder(context, habitId)
                 }
@@ -422,6 +466,12 @@ class ToggleTaskWidgetAction : ActionCallback {
             val task = db.taskDao().getTask(taskId) ?: return@withLock
             val outcome = ExecutingRepository(db).toggleTaskGuarded(task, highest)
             if (outcome.allowed) {
+                if (!task.isCompleted) {
+                    val skipKey = "${task.id}|${task.dateIso}"
+                    if (skipKey in snapshot.skippedTaskKeys) {
+                        prefs.update { it.copy(skippedTaskKeys = it.skippedTaskKeys - skipKey) }
+                    }
+                }
                 prefs.recordObservedDateIfHigher(task.dateIso)
             } else {
                 showWidgetFeedbackToast(context, blockReasonFeedback(outcome.reason))
@@ -519,57 +569,35 @@ class FocusControlWidgetAction : ActionCallback {
             val prefs = PreferencesRepository(context)
             if (!requireUnlockedForWidgetMutation(context, prefs, "focus")) return@withLock
             val cur = prefs.getSnapshot()
-            val now = System.currentTimeMillis()
             val isTogglePause = op == "PAUSE" || (op == "TOGGLE" && cur.activeFocusRunning)
             if (isTogglePause) {
-                if (cur.activeFocusRunning) {
-                    val elapsed = FocusTimerEngine.computeElapsedMillis(
-                        isRunning = true,
-                        startEpochMs = cur.activeFocusStartEpochMs,
-                        accumulatedMs = cur.activeFocusAccumulatedMs
-                    )
-                    prefs.update {
-                        it.copy(
-                            activeFocusRunning = false,
-                            activeFocusStartEpochMs = 0L,
-                            activeFocusAccumulatedMs = elapsed
-                        )
-                    }
-                    runCatching { FocusForegroundService.stop(context) }
-                }
+                `in`.evorez.executing.platform.focus.FocusSessionCoordinator.pause(context)
             } else if (op == "RESET") {
-                prefs.update {
-                    it.copy(
-                        activeFocusRunning = false,
-                        activeFocusStartEpochMs = 0L,
-                        activeFocusAccumulatedMs = 0L,
-                        activeFocusSessionAnchorMs = 0L
-                    )
-                }
-                runCatching { FocusForegroundService.stop(context) }
+                `in`.evorez.executing.platform.focus.FocusSessionCoordinator.finalizeSession(
+                    context = context,
+                    completed = false,
+                    updateLinkedHabit = true,
+                    completeLinkedTask = false,
+                    emitCompletionAlert = false,
+                    cancelScheduledAutoContinue = true
+                )
             } else {
                 val planned = cur.activeFocusPlannedSeconds.takeIf { it > 0 } ?: (25 * 60)
                 val mode = runCatching { FocusModeType.valueOf(cur.activeFocusMode) }
                     .getOrDefault(FocusModeType.POMODORO)
                 val phase = runCatching { FocusSessionPhase.valueOf(cur.activeFocusPhase) }
                     .getOrDefault(FocusSessionPhase.WORK)
-                prefs.update {
-                    val anchor = if (it.activeFocusAccumulatedMs <= 0L || it.activeFocusSessionAnchorMs <= 0L) {
-                        now
-                    } else {
-                        it.activeFocusSessionAnchorMs
-                    }
-                    it.copy(
-                        activeFocusRunning = true,
-                        activeFocusMode = mode.name,
-                        activeFocusPhase = phase.name,
-                        activeFocusStartEpochMs = now,
-                        activeFocusSessionAnchorMs = anchor,
-                        activeFocusPlannedSeconds = planned,
-                        activeFocusLabel = it.activeFocusLabel.ifBlank { "Deep Focus" }
-                    )
-                }
-                runCatching { FocusForegroundService.start(context) }
+                `in`.evorez.executing.platform.focus.FocusSessionCoordinator.startOrResume(
+                    context = context,
+                    mode = mode,
+                    phase = phase,
+                    plannedSeconds = planned,
+                    linkedHabitId = cur.activeFocusLinkedHabitId.takeIf { it > 0L },
+                    linkedTaskId = cur.activeFocusLinkedTaskId.takeIf { it > 0L },
+                    linkedGoalId = cur.activeFocusLinkedGoalId.takeIf { it > 0L },
+                    linkedBlockId = cur.activeFocusLinkedBlockId.takeIf { it > 0L },
+                    label = cur.activeFocusLabel.ifBlank { "Deep Focus" }
+                )
             }
             WidgetRefresher.refreshForDomains(context, setOf(WidgetRefreshDomain.FOCUS))
         }
@@ -583,6 +611,8 @@ private data class UniversalGlanceSnapshot(
     val scheduledToday: List<HabitEntity>,
     val activeHabits: List<HabitEntity>,
     val completedIds: Set<Long>,
+    val skippedHabitIds: Set<Long> = emptySet(),
+    val skippedTaskKeys: Set<String> = emptySet(),
     val logsByHabitToday: Map<Long, Double>,
     val allLogsByDate: Map<String, Map<Long, HabitLogEntity>>,
     val todayTasks: List<TaskEntity>,
@@ -620,7 +650,10 @@ private suspend fun loadUniversalGlanceSnapshot(
     val todayIso = today.toString()
 
     // Pure focus widget needs zero Room queries or AES decryption
-    if (kind == UniversalWidgetKind.MOCHI_QUICK_FOCUS) {
+    // Pure focus widget needs zero Room queries or AES decryption.
+    // Sprint 1 (Option B): while signed out no workspace is bound, so every widget takes this same
+    // empty/locked snapshot path and never opens an account database.
+    if (kind == UniversalWidgetKind.MOCHI_QUICK_FOCUS || !SessionWorkspaceBinder.isBound(context)) {
         return@coroutineScope UniversalGlanceSnapshot(
             prefs = prefs,
             today = today,
@@ -697,14 +730,17 @@ private suspend fun loadUniversalGlanceSnapshot(
     val completedIds = scheduledToday.filter {
         HabitScheduleEngine.resolveDayState(it, today, todayLogsMap[it.id], today) == HabitDayState.COMPLETED
     }.map { it.id }.toSet()
+    val skippedHabitIds = scheduledToday.filter {
+        HabitScheduleEngine.resolveDayState(it, today, todayLogsMap[it.id], today) == HabitDayState.INTENTIONALLY_SKIPPED
+    }.map { it.id }.toSet()
     val completionPct = if (scheduledToday.isEmpty()) 0 else ((completedIds.size * 100f) / scheduledToday.size).roundToInt()
 
     val logsByHabit = allLogs.groupBy { it.habitId }
     val currentStreak = activeHabits.maxOfOrNull {
-        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).currentStreak
+        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today, prefs).currentStreak
     } ?: 0
     val bestStreak = activeHabits.maxOfOrNull {
-        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today).longestStreak
+        StreakCalculator.calculate(it, logsByHabit[it.id].orEmpty(), today, prefs).longestStreak
     } ?: currentStreak
     val consistency30Pct = ExecutionStatsCalculator.summarizeRange(
         allHabits, allLogs, today.minusDays(29), today, today
@@ -723,7 +759,7 @@ private suspend fun loadUniversalGlanceSnapshot(
 
     val weekStart = today.with(TemporalAdjusters.previousOrSame(prefs.resolvedFirstDayOfWeek()))
     val weekDays = (0..6).map { weekStart.plusDays(it.toLong()) }
-    val weekDayLabels = weekDays.map { it.dayOfWeek.name.take(1) }
+    val weekDayLabels = weekDays.map { DateLabels.weekdayNarrow(it.dayOfWeek) }
     val weekTodayIndex = weekDays.indexOf(today).coerceIn(0, 6)
     val weekDayFractions = weekDays.map { d ->
         if (d.isAfter(today)) {
@@ -782,6 +818,8 @@ private suspend fun loadUniversalGlanceSnapshot(
         scheduledToday = scheduledToday,
         activeHabits = activeHabits,
         completedIds = completedIds,
+        skippedHabitIds = skippedHabitIds,
+        skippedTaskKeys = prefs.skippedTaskKeys,
         logsByHabitToday = todayLogsMap.mapValues { it.value.recordedValue ?: 0.0 },
         allLogsByDate = logsByDate,
         todayTasks = allTasksToday,
@@ -1016,7 +1054,9 @@ private fun UniversalGlanceWidgetContent(
         UniversalWidgetKind.NEON_WEEK_MATRIX,
         UniversalWidgetKind.LUMINA_ENERGY_CURVE -> "insights/week"
 
-        UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY -> "insights/month"
+        UniversalWidgetKind.CLASSIC_MONTHLY_CONSISTENCY,
+        UniversalWidgetKind.DISCIPLINE_HEATMAP,
+        UniversalWidgetKind.VS_PAST_YOU -> "insights/month"
 
         UniversalWidgetKind.AURA_FOCUS_DISCIPLINE,
         UniversalWidgetKind.MOCHI_QUICK_FOCUS -> "focus"
@@ -1196,6 +1236,21 @@ private fun UniversalGlanceWidgetContent(
                 context = context
             )
 
+            UniversalWidgetKind.DISCIPLINE_HEATMAP,
+            UniversalWidgetKind.VS_PAST_YOU -> GlanceDisciplineHeatmapContent(
+                palette = palette,
+                s = s,
+                showSecondary = showSecondary,
+                openRoute = defaultRoute,
+                context = context,
+                weeks = LauncherHeatmapRange.resolveWeeks(
+                    configuredWeeks = config.heatmapRangeWeeks,
+                    availableWidthDp = sizeTier.previewDpSize.width.value.roundToInt()
+                ),
+                paletteKey = config.heatmapPaletteKey,
+                habitId = config.heatmapHabitId
+            )
+
             UniversalWidgetKind.CLASSIC_TODAY_INTENTION,
             UniversalWidgetKind.JOURNAL_REFLECTION -> GlanceJournalIntentionContent(
                 palette = palette,
@@ -1268,7 +1323,7 @@ private fun GlanceExecutionScoreContent(
                 }
                 Image(
                     provider = ImageProvider(ringBmp),
-                    contentDescription = "Execution Score",
+                    contentDescription = stringResource(R.string.a11y_execution_score),
                     modifier = GlanceModifier.size(44.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -1346,7 +1401,7 @@ private fun GlanceExecutionScoreContent(
                     if (sizeTier != LauncherWidgetSizeTier.SQUARE_2X2) {
                         Image(
                             provider = ImageProvider(ringBmp),
-                            contentDescription = "Execution Score Ring",
+                            contentDescription = stringResource(R.string.a11y_execution_score_ring),
                             modifier = GlanceModifier.size(56.dp),
                             contentScale = ContentScale.Fit
                         )
@@ -1363,7 +1418,7 @@ private fun GlanceExecutionScoreContent(
                     )
                     Image(
                         provider = ImageProvider(barsBmp),
-                        contentDescription = "7 day cadence",
+                        contentDescription = stringResource(R.string.a11y_7_day_cadence),
                         modifier = GlanceModifier.fillMaxWidth().height(if (sizeTier == LauncherWidgetSizeTier.EXPANDED_4X4) 84.dp else 48.dp),
                         contentScale = ContentScale.FillBounds
                     )
@@ -1440,7 +1495,7 @@ private fun GlanceStatTrioContent(
                 )
                 Image(
                     provider = ImageProvider(barsBmp),
-                    contentDescription = "Weekly chart",
+                    contentDescription = stringResource(R.string.a11y_weekly_chart),
                     modifier = GlanceModifier.fillMaxWidth().height(86.dp),
                     contentScale = ContentScale.FillBounds
                 )
@@ -1462,21 +1517,38 @@ private fun GlanceChecklistContent(
 ) {
     val openTasksIntent = deepLinkIntent(context, "tasks")
     val addTaskIntent = deepLinkIntent(context, "add_task")
+    val activeWidgetHabits = s.scheduledToday.filter { it.id !in s.skippedHabitIds }
+    val activeWidgetTasks = s.todayTasks.filter { "${it.id}|${it.dateIso}" !in s.skippedTaskKeys }
+    val topResolution = if (dataSource == LauncherWidgetDataSource.TOP_THREE) {
+        TopPriorityEngine.resolveForDate(
+            targetDate = s.today,
+            allHabits = s.activeHabits,
+            logsForTargetDate = s.allLogsByDate[s.todayIso].orEmpty(),
+            allTasks = s.todayTasks,
+            skippedTaskKeys = s.skippedTaskKeys,
+            today = s.today,
+            maxSlots = TopPriorityEngine.DEFAULT_MAX_SLOTS
+        )
+    } else null
     val orderedHabits = when (dataSource) {
-        LauncherWidgetDataSource.TOP_THREE ->
-            s.scheduledToday.filter { it.isTopThree }.ifEmpty { s.scheduledToday }
+        LauncherWidgetDataSource.TOP_THREE -> topResolution?.topPriorityHabits ?: emptyList()
         LauncherWidgetDataSource.TIMED ->
-            s.scheduledToday.filter { it.startTimeMinutes != null }.sortedBy { it.startTimeMinutes }
+            activeWidgetHabits.filter { it.startTimeMinutes != null }.sortedBy { it.startTimeMinutes }
         LauncherWidgetDataSource.PENDING_FIRST ->
-            s.scheduledToday.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree })
+            activeWidgetHabits.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree })
         LauncherWidgetDataSource.ALL ->
-            s.scheduledToday.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree }.thenBy { it.sortOrder })
+            activeWidgetHabits.sortedWith(compareBy<HabitEntity> { it.id in s.completedIds }.thenByDescending { it.isTopThree }.thenBy { it.sortOrder })
     }
-    val orderedTasks = s.todayTasks.sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenByDescending { it.isTopThree })
+    val orderedTasks = if (dataSource == LauncherWidgetDataSource.TOP_THREE) {
+        topResolution?.topPriorityTasks ?: emptyList()
+    } else {
+        activeWidgetTasks.sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenByDescending { it.isTopThree })
+    }
 
     if (hideDetails) {
-        val pendingCount = (s.scheduledToday.size - s.completedIds.size).coerceAtLeast(0) +
-            s.todayTasks.count { !it.isCompleted }
+        val pendingCount = (activeWidgetHabits.size - s.completedIds.size).coerceAtLeast(0) +
+            activeWidgetTasks.count { !it.isCompleted }
+        val statusSuffix = if (s.prefs.appLockEnabled) " • Tap to unlock" else ""
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
@@ -1494,7 +1566,7 @@ private fun GlanceChecklistContent(
                 )
                 Spacer(modifier = GlanceModifier.height(3.dp))
                 Text(
-                    text = "${s.completedIds.size}/${s.scheduledToday.size} habits done • Tap to unlock",
+                    text = "${s.completedIds.size}/${s.scheduledToday.size} habits done$statusSuffix",
                     style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
                     maxLines = 1
                 )
@@ -1513,13 +1585,11 @@ private fun GlanceChecklistContent(
                 .clickable(actionStartActivity(addTaskIntent)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Nothing scheduled yet",
+            Text(stringResource(R.string.ui_nothing_scheduled_yet),
                 style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1
             )
-            Text(
-                text = "Tap to add a habit or task",
+            Text(stringResource(R.string.ui_tap_to_add_a_habit_or_task),
                 style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1
             )
@@ -1615,8 +1685,12 @@ private fun GlanceChecklistContent(
                     }
                 }
             }
-            if (sizeTier != LauncherWidgetSizeTier.WIDE_4X1 && sizeTier != LauncherWidgetSizeTier.SQUARE_2X2) {
-                items(orderedTasks.take(6)) { task ->
+            val remainingTaskSlots = (maxPreviewCount - orderedHabits.take(maxPreviewCount).size).coerceAtLeast(0)
+            val taskLimit = if (dataSource == LauncherWidgetDataSource.TOP_THREE) remainingTaskSlots else 6
+            if ((dataSource == LauncherWidgetDataSource.TOP_THREE && remainingTaskSlots > 0) ||
+                (sizeTier != LauncherWidgetSizeTier.WIDE_4X1 && sizeTier != LauncherWidgetSizeTier.SQUARE_2X2)
+            ) {
+                items(orderedTasks.take(taskLimit)) { task ->
                     Row(
                         modifier = GlanceModifier
                             .fillMaxWidth()
@@ -1671,8 +1745,7 @@ private fun GlanceChecklistContent(
                     modifier = GlanceModifier.defaultWeight(),
                     maxLines = 1
                 )
-                Text(
-                    text = "+ Task",
+                Text(stringResource(R.string.ui_task_2),
                     style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold),
                     modifier = GlanceModifier.clickable(actionStartActivity(addTaskIntent))
                 )
@@ -1696,10 +1769,13 @@ private fun GlanceFocusContent(
     val p = s.prefs
     val mode = runCatching { FocusModeType.valueOf(p.activeFocusMode) }.getOrDefault(FocusModeType.POMODORO)
     val planned = p.activeFocusPlannedSeconds.takeIf { it > 0 } ?: (25 * 60)
-    val elapsedMs = FocusTimerEngine.computeElapsedMillis(
+    val elapsedMs = FocusTimerEngine.computeResilientElapsedMillis(
         isRunning = p.activeFocusRunning,
         startEpochMs = p.activeFocusStartEpochMs,
-        accumulatedMs = p.activeFocusAccumulatedMs
+        startElapsedRealtimeMs = p.activeFocusElapsedRealtimeMs,
+        accumulatedMs = p.activeFocusAccumulatedMs,
+        nowEpochMs = System.currentTimeMillis(),
+        nowElapsedRealtimeMs = SystemClock.elapsedRealtime()
     )
     val displaySec = FocusTimerEngine.computeRemainingSeconds(mode, planned, elapsedMs)
     val formatted = FocusTimerEngine.formatMmSs(displaySec)
@@ -1890,8 +1966,8 @@ private fun GlanceDailyProgressContent(
         sizePx = 152,
         centerText = "${s.completionPct}%"
     )
-    val nextAction = s.scheduledToday.firstOrNull { it.id !in s.completedIds }?.name
-        ?: s.todayTasks.firstOrNull { !it.isCompleted }?.title
+    val nextAction = s.scheduledToday.firstOrNull { it.id !in s.completedIds && it.id !in s.skippedHabitIds }?.name
+        ?: s.todayTasks.firstOrNull { !it.isCompleted && "${it.id}|${it.dateIso}" !in s.skippedTaskKeys }?.title
         ?: "All scheduled items complete"
 
     when (sizeTier) {
@@ -1919,7 +1995,7 @@ private fun GlanceDailyProgressContent(
                 }
                 Image(
                     provider = ImageProvider(ringBmp),
-                    contentDescription = "Today's progress",
+                    contentDescription = stringResource(R.string.a11y_today_s_progress),
                     modifier = GlanceModifier.size(44.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -1934,7 +2010,7 @@ private fun GlanceDailyProgressContent(
             ) {
                 Image(
                     provider = ImageProvider(ringBmp),
-                    contentDescription = "Today's progress",
+                    contentDescription = stringResource(R.string.a11y_today_s_progress),
                     modifier = GlanceModifier.size(64.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -1961,7 +2037,7 @@ private fun GlanceDailyProgressContent(
             ) {
                 Image(
                     provider = ImageProvider(ringBmp),
-                    contentDescription = "Today's progress",
+                    contentDescription = stringResource(R.string.a11y_today_s_progress),
                     modifier = GlanceModifier.size(if (isCompact) 50.dp else 66.dp),
                     contentScale = ContentScale.Fit
                 )
@@ -2020,7 +2096,7 @@ private fun GlanceTrackerContent(
             if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1) {
                 Image(
                     provider = ImageProvider(vesselBmp),
-                    contentDescription = "Hydration progress",
+                    contentDescription = stringResource(R.string.a11y_hydration_progress),
                     modifier = GlanceModifier.size(width = 36.dp, height = 50.dp).clickable(actionStartActivity(openTrackersIntent)),
                     contentScale = ContentScale.Fit
                 )
@@ -2064,7 +2140,7 @@ private fun GlanceTrackerContent(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text("+Cup", style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                Text(stringResource(R.string.ui_cup), style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold))
             }
         }
     } else {
@@ -2086,8 +2162,7 @@ private fun GlanceTrackerContent(
                     )
                     if (showSecondary) {
                         Spacer(modifier = GlanceModifier.height(3.dp))
-                        Text(
-                            text = "Details masked • Tap to view",
+                        Text(stringResource(R.string.ui_details_masked_tap_to_view),
                             style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
                             maxLines = 1
                         )
@@ -2106,7 +2181,7 @@ private fun GlanceTrackerContent(
         }
         val formattedVal = when (trackerOption) {
             LauncherTrackerOption.SLEEP -> String.format(Locale.US, "%.1f hrs", rawValue)
-            LauncherTrackerOption.MOOD -> if (rawValue > 0) "${MoodEmojis.emojiFor(rawValue.roundToInt())} ${rawValue.roundToInt()}/5" else "Not logged"
+            LauncherTrackerOption.MOOD -> if (rawValue > 0) "${MoodEmojis.emojiFor(rawValue.roundToInt())} ${MoodEmojis.labelFor(rawValue.roundToInt())}" else "Not logged"
             else -> "${rawValue.roundToInt()}/${target.roundToInt()}"
         }
         val frac = (rawValue / target.coerceAtLeast(1.0)).toFloat().coerceIn(0f, 1f)
@@ -2189,8 +2264,7 @@ private fun GlanceWeeklyContent(
                 maxLines = 1
             )
             if (showSecondary) {
-                Text(
-                    text = "Today",
+                Text(stringResource(R.string.a11y_today),
                     style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 )
             }
@@ -2198,7 +2272,7 @@ private fun GlanceWeeklyContent(
         Spacer(modifier = GlanceModifier.height(6.dp))
         Image(
             provider = ImageProvider(barsBmp),
-            contentDescription = "Weekly chart",
+            contentDescription = stringResource(R.string.a11y_weekly_chart),
             modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
             contentScale = ContentScale.FillBounds
         )
@@ -2285,7 +2359,8 @@ private fun GlanceRankRewardsContent(
     val emblemBmp = LauncherWidgetVisualRenderer.renderRankEmblemBitmap(
         rank = rank,
         showMaxAura = s.prefs.maxAuraEnabled && !palette.liteMode,
-        sizePx = 128
+        sizePx = 128,
+        context = context
     )
 
     Row(
@@ -2327,6 +2402,76 @@ private fun GlanceRankRewardsContent(
 }
 
 @Composable
+private fun GlanceDisciplineHeatmapContent(
+    palette: LauncherWidgetPalette,
+    s: UniversalGlanceSnapshot,
+    showSecondary: Boolean,
+    openRoute: String,
+    context: Context,
+    weeks: Int = 12,
+    paletteKey: String = "accent",
+    habitId: Long? = null
+) {
+    val openIntent = deepLinkIntent(context, openRoute)
+    // Same calendar grid the Insights heatmap uses: ISO weeks (Mon → Sun), last column = this week.
+    val dates = DisciplineHeatmapGrid.datesFor(s.today, weeks)
+    val habit = habitId?.let { id -> s.activeHabits.firstOrNull { it.id == id } }
+    val fractions = dates.map { d ->
+        if (d.isAfter(s.today)) {
+            0f
+        } else {
+            val dLogs = s.allLogsByDate[d.toString()].orEmpty()
+            if (habit != null) {
+                if (!HabitScheduleEngine.isScheduledOn(habit, d)) 0f
+                else if (HabitScheduleEngine.resolveDayState(habit, d, dLogs[habit.id], s.today) == HabitDayState.COMPLETED) 1f
+                else 0f
+            } else {
+                val scheduled = s.activeHabits.filter { HabitScheduleEngine.isScheduledOn(it, d) }
+                if (scheduled.isEmpty()) 0f
+                else {
+                    val done = scheduled.count { h ->
+                        HabitScheduleEngine.resolveDayState(h, d, dLogs[h.id], s.today) == HabitDayState.COMPLETED
+                    }
+                    done.toFloat() / scheduled.size.toFloat()
+                }
+            }
+        }
+    }
+    val futureRowsInLastColumn = dates.count { it.isAfter(s.today) }
+    val heatmapBmp = LauncherWidgetVisualRenderer.renderHeatmapBitmap(
+        fractions = fractions,
+        palette = palette,
+        weeks = weeks,
+        paletteKey = paletteKey,
+        todayColumnFutureRows = futureRowsInLastColumn
+    )
+    Column(modifier = GlanceModifier.fillMaxSize().clickable(actionStartActivity(openIntent))) {
+        if (showSecondary) {
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (habit != null) habit.name else "Discipline Heatmap",
+                    style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 12.sp, fontWeight = FontWeight.Bold),
+                    modifier = GlanceModifier.defaultWeight(),
+                    maxLines = 1
+                )
+                Text(
+                    text = "${weeks}W",
+                    style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = GlanceModifier.height(6.dp))
+        }
+        Image(
+            provider = ImageProvider(heatmapBmp),
+            contentDescription = "Discipline heatmap, $weeks weeks",
+            modifier = GlanceModifier.fillMaxWidth().defaultWeight(),
+            contentScale = ContentScale.FillBounds
+        )
+    }
+}
+
+@Composable
 private fun GlanceGoalsContent(
     palette: LauncherWidgetPalette,
     s: UniversalGlanceSnapshot,
@@ -2354,8 +2499,8 @@ private fun GlanceGoalsContent(
                 .clickable(actionStartActivity(deepLinkIntent(context, "goals"))),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("No active goals", style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold))
-            Text("Tap to create a goal", style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp))
+            Text(stringResource(R.string.ui_no_active_goals), style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold))
+            Text(stringResource(R.string.ui_tap_to_create_a_goal), style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp))
         }
         return
     }
@@ -2445,7 +2590,9 @@ private fun GlanceScheduleAgendaContent(
     val nowMin = LocalTime.now().hour * 60 + LocalTime.now().minute
 
     if (hideDetails) {
-        val totalCount = s.todayBlocks.size + s.scheduledToday.count { it.startTimeMinutes != null } + s.todayTasks.size
+        val activeCount = s.todayBlocks.size +
+            s.scheduledToday.count { it.startTimeMinutes != null && it.id !in s.skippedHabitIds } +
+            s.todayTasks.count { "${it.id}|${it.dateIso}" !in s.skippedTaskKeys }
         Box(
             modifier = GlanceModifier
                 .fillMaxSize()
@@ -2456,7 +2603,7 @@ private fun GlanceScheduleAgendaContent(
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
-                text = "$totalCount scheduled items today • Tap to view",
+                text = "$activeCount scheduled items today • Tap to view",
                 style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 12.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1
             )
@@ -2468,7 +2615,7 @@ private fun GlanceScheduleAgendaContent(
     val rows = buildList {
         if (remindersOnly) {
             s.scheduledToday
-                .filter { it.reminderEnabled && it.reminderTimeMinutes != null && it.id !in s.completedIds }
+                .filter { it.reminderEnabled && it.reminderTimeMinutes != null && it.id !in s.completedIds && it.id !in s.skippedHabitIds }
                 .sortedBy { it.reminderTimeMinutes }
                 .forEach { h ->
                     val rm = h.reminderTimeMinutes ?: 0
@@ -2478,7 +2625,7 @@ private fun GlanceScheduleAgendaContent(
             s.todayBlocks.forEach { b ->
                 add(AgendaRow(formatTime12Hour(b.startMinutes), b.title, b.isCompleted, b.startMinutes, s.todayIso))
             }
-            s.scheduledToday.filter { it.startTimeMinutes != null }.forEach { h ->
+            s.scheduledToday.filter { it.startTimeMinutes != null && it.id !in s.skippedHabitIds }.forEach { h ->
                 val sm = h.startTimeMinutes ?: 0
                 add(AgendaRow(formatTime12Hour(sm), h.name, h.id in s.completedIds, sm, s.todayIso))
             }
@@ -2503,8 +2650,7 @@ private fun GlanceScheduleAgendaContent(
                 .clickable(actionStartActivity(openCalendarIntent)),
             contentAlignment = Alignment.CenterStart
         ) {
-            Text(
-                text = "Clear schedule ahead • Tap to plan",
+            Text(stringResource(R.string.ui_clear_schedule_ahead_tap_to_plan),
                 style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 12.sp),
                 maxLines = 1
             )
@@ -2669,7 +2815,7 @@ private fun GlanceMonthlyConsistencyContent(
         if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1) {
             Image(
                 provider = ImageProvider(ringBmp),
-                contentDescription = "Monthly consistency",
+                contentDescription = stringResource(R.string.a11y_monthly_consistency),
                 modifier = GlanceModifier.size(52.dp),
                 contentScale = ContentScale.Fit
             )
@@ -2751,8 +2897,7 @@ private fun GlancePeakWindowContent(
         )
         if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1 && showSecondary) {
             Spacer(modifier = GlanceModifier.height(3.dp))
-            Text(
-                text = "Highest completion window",
+            Text(stringResource(R.string.ui_highest_completion_window),
                 style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
                 maxLines = 1
             )
@@ -2851,3 +2996,97 @@ class QuickFocusWidget : ThemedGalleryGlanceWidget(
 )
 
 class QuickFocusWidgetReceiver : BaseGalleryWidgetReceiver(QuickFocusWidget())
+
+class QuickInboxWidget : GlanceAppWidget() {
+
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        setOf(
+            DpSize(110.dp, 56.dp),
+            DpSize(220.dp, 56.dp),
+            DpSize(220.dp, 110.dp)
+        )
+    )
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val prefs = PreferencesRepository(context).getSnapshot()
+        val config = LauncherWidgetConfig.defaultFor(
+            kind = UniversalWidgetKind.CLASSIC_QUICK_ACTIONS,
+            themeKey = LauncherWidgetBindingStore.THEME_FOLLOW_APP
+        )
+        val edition = prefs.appEdition
+        val isDark = LauncherWidgetVisualRenderer.resolveDarkMode(context, config, prefs)
+        val palette = LauncherWidgetVisualRenderer.resolvePalette(edition, isDark, config, prefs)
+        val hideDetails = prefs.hideNotificationContent || prefs.appLockEnabled
+        val items = if (!SessionWorkspaceBinder.isBound(context)) {
+            // Signed out: empty locked state, the inbox database is never opened.
+            emptyList()
+        } else {
+            runCatching {
+                ExecutingDatabase.getInstance(context).inboxDao().getAllItems()
+                    .map(SelectiveFieldProtector()::unprotectInboxItem)
+            }.getOrDefault(emptyList())
+        }
+        val count = items.size
+        val latest = items.firstOrNull { it.isPinned } ?: items.firstOrNull()
+
+        provideContent {
+            val captureIntent = deepLinkIntent(context, "quick_capture")
+            val inboxIntent = deepLinkIntent(context, "inbox")
+            val isWide = LocalSize.current.width >= 190.dp
+            Column(
+                modifier = GlanceModifier
+                    .fillMaxSize()
+                    .background(ColorProvider(palette.surfaceColor))
+                    .cornerRadius(palette.innerRadiusDp.dp)
+                    .padding(11.dp)
+                    .clickable(actionStartActivity(captureIntent)),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = GlanceModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (hideDetails) "Inbox" else "Inbox ($count)",
+                        style = TextStyle(
+                            color = ColorProvider(palette.textPrimary),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        modifier = GlanceModifier.defaultWeight(),
+                        maxLines = 1
+                    )
+                    Text(stringResource(R.string.ui_capture),
+                        style = TextStyle(
+                            color = ColorProvider(palette.accent),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        maxLines = 1
+                    )
+                }
+                if (isWide) {
+                    Spacer(modifier = GlanceModifier.height(4.dp))
+                    val previewText = when {
+                        hideDetails -> "Privacy active · Tap to capture"
+                        latest != null -> latest.content
+                        else -> "Tap to dump a thought or task"
+                    }
+                    Text(
+                        text = previewText,
+                        style = TextStyle(
+                            color = ColorProvider(palette.textSecondary),
+                            fontSize = 11.sp
+                        ),
+                        maxLines = 1,
+                        modifier = GlanceModifier
+                            .fillMaxWidth()
+                            .clickable(actionStartActivity(inboxIntent))
+                    )
+                }
+            }
+        }
+    }
+}
+
+class QuickInboxWidgetReceiver : BaseGalleryWidgetReceiver(QuickInboxWidget())

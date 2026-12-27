@@ -68,58 +68,6 @@ class CyberChamferShape(
 }
 
 /**
- * Glowing futuristic E monogram badge matching Neon: Overdrive branding.
- */
-@Composable
-fun NeonCyberMonogramBadge(
-    size: Dp = 32.dp,
-    modifier: Modifier = Modifier
-) {
-    val palette = LocalNeonColors.current
-    val resolved = ExecutingTheme.resolved
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        palette.violet.copy(alpha = 0.35f),
-                        palette.magenta.copy(alpha = 0.25f),
-                        palette.cyan.copy(alpha = 0.28f)
-                    )
-                )
-            )
-            .border(
-                width = 1.4.dp,
-                brush = Brush.sweepGradient(
-                    listOf(palette.cyan, palette.magenta, palette.violet, palette.cyan)
-                ),
-                shape = CircleShape
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        if (!resolved.liteMode) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(palette.magenta.copy(alpha = 0.26f), Color.Transparent)
-                    ),
-                    radius = this.size.minDimension * 0.55f
-                )
-            }
-        }
-        Text(
-            text = "E",
-            fontFamily = ExecutingFonts.ManropeFamily,
-            fontWeight = FontWeight.ExtraBold,
-            fontSize = (size.value * 0.50f).sp,
-            color = palette.cyan
-        )
-    }
-}
-
-/**
  * Original lightweight vector/Canvas cyberpunk skyline header backdrop:
  * neon towers, atmospheric magenta moon arc, subtle light beams and lit window grids.
  * Automatically becomes a no-op when Lite Mode or Illustrations Disabled is active.
@@ -146,7 +94,7 @@ fun NeonCyberCityHeaderArt(
                 colors = listOf(
                     palette.magenta.copy(alpha = if (isDark) 0.28f else 0.14f),
                     palette.violet.copy(alpha = if (isDark) 0.12f else 0.06f),
-                    Color.Transparent
+                    palette.violet.copy(alpha = 0f)
                 ),
                 center = moonCenter,
                 radius = h * 0.95f
@@ -158,7 +106,7 @@ fun NeonCyberCityHeaderArt(
         // Subtle cyan light beam
         drawLine(
             brush = Brush.linearGradient(
-                colors = listOf(Color.Transparent, palette.cyan.copy(alpha = if (isDark) 0.18f else 0.10f), Color.Transparent),
+                colors = listOf(palette.cyan.copy(alpha = 0f), palette.cyan.copy(alpha = if (isDark) 0.18f else 0.10f), palette.cyan.copy(alpha = 0f)),
                 start = Offset(w * 0.12f, h),
                 end = Offset(w * 0.42f, 0f)
             ),
@@ -241,7 +189,7 @@ fun NeonCyberExecutorAvatar(
         )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(palette.magenta.copy(alpha = 0.65f), palette.violet.copy(alpha = 0.24f), Color.Transparent),
+                listOf(palette.magenta.copy(alpha = 0.65f), palette.violet.copy(alpha = 0.24f), palette.violet.copy(alpha = 0f)),
                 center = Offset(w * 0.70f, h * 0.26f),
                 radius = w * 0.48f
             ),
