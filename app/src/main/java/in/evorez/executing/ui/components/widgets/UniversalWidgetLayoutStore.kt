@@ -7,12 +7,10 @@ import `in`.evorez.executing.ui.screens.mochi.MochiWidgetKind
 import `in`.evorez.executing.ui.screens.mochi.MochiWidgetLayoutStore
 import `in`.evorez.executing.ui.screens.mochi.MochiWidgetMode
 import `in`.evorez.executing.ui.screens.mochi.MochiWidgetSize
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.concurrent.atomic.AtomicInteger
 
-@Serializable
 object UniversalWidgetLayoutStore {
     private val idCounter = AtomicInteger(100)
 

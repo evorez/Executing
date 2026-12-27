@@ -828,5 +828,3 @@ internal fun PreviewPill(text: String, bg: Color, fg: Color) {
         Text(text, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = fg, maxLines = 1)
     }
 }
-
-@Composable

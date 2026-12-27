@@ -789,4 +789,3 @@ fun PremiumFeatureCard(
  * Rich, feature-authentic miniature interactive visual demonstrations (Section 4).
  * Zero identical generic progress bars: each preview demonstrates its real UI surface.
  */
-@Composable

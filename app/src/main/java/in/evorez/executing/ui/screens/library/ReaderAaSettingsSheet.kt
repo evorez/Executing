@@ -837,6 +837,3 @@ fun TextSelectionActionSheet(
         }
     }
 }
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable

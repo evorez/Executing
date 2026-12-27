@@ -2,7 +2,6 @@ package `in`.evorez.executing.ui.screens.rewards
 
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -14,27 +13,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.MilitaryTech
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -44,11 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,32 +44,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import `in`.evorez.executing.domain.engine.DisciplineRank
-import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.MonthlyStreakCalendarData
 import `in`.evorez.executing.domain.engine.StreakCalendarDay
 import `in`.evorez.executing.domain.engine.StreakDateRange
 import `in`.evorez.executing.domain.engine.StreakDayStatus
 import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.StreakFreezeEvaluationResult
-import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
-import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
 import `in`.evorez.executing.domain.engine.StreakRecoveryChallenge
-import `in`.evorez.executing.domain.engine.StreakRecoveryChallengeEngine
-import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
-import `in`.evorez.executing.ui.components.DisciplineBadgePalette
-import `in`.evorez.executing.ui.components.DisciplineRankBadge
-import `in`.evorez.executing.ui.components.executingBottomSafePadding
-import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun MonthlyStreakCalendarCard(
     monthData: MonthlyStreakCalendarData,

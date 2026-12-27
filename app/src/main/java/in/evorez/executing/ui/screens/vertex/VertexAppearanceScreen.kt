@@ -75,6 +75,7 @@ import `in`.evorez.executing.ui.theme.withResetEditionCustomization
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+@Composable
 internal fun VertexAppearanceScreen(
     settings: AppSettings,
     bottomClearance: Dp,
@@ -679,4 +680,3 @@ internal fun VertexDesignEditionScreen(
 }
 
 /* --- 6c. Vertex Notifications (1172.png Screen 4) --- */
-@Composable

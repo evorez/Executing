@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -110,7 +111,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZonedDateTime
 
-@androidx.compose.runtime.Immutable
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 fun FocusScreen(
     settings: AppSettings,
     habits: List<HabitEntity>,
@@ -1486,5 +1488,3 @@ fun FocusScreen(
         )
     }
 }
-
-@Composable

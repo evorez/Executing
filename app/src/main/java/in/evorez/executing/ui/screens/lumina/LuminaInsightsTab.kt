@@ -749,5 +749,3 @@ internal fun LuminaInsightsTab(
         }
     }
 }
-
-@Composable

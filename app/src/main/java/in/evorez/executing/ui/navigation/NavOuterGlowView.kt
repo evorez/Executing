@@ -1,34 +1,14 @@
 package `in`.evorez.executing.ui.navigation
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
-import android.graphics.LinearGradient
-import android.graphics.Matrix
-import android.graphics.Outline
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.RenderEffect
-import android.graphics.RenderNode
-import android.graphics.RuntimeShader
-import android.graphics.Shader
-import android.os.Build
 import android.util.AttributeSet
 import android.view.View
-import android.view.ViewOutlineProvider
-import android.view.ViewTreeObserver
-import android.widget.FrameLayout
-import androidx.annotation.RequiresApi
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * Shared live-preview state for Appearance Studio sliders so dragging the Bubble

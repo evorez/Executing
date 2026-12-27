@@ -1,13 +1,7 @@
 package `in`.evorez.executing.widget
 
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
-import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetKind
-import `in`.evorez.executing.ui.components.widgets.UniversalWidgetSize
-import `in`.evorez.executing.ui.components.widgets.WidgetOriginTheme
-import kotlinx.serialization.Serializable
 
 object LauncherWidgetMetadata {
 

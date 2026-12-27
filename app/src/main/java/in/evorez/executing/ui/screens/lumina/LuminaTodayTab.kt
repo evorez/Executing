@@ -6,6 +6,7 @@ import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import `in`.evorez.executing.domain.time.DateLabels
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -88,6 +89,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LuminaTodayTab(
     settings: AppSettings,
@@ -962,5 +964,3 @@ internal fun LuminaTodayTab(
         }
     }
 }
-
-@Composable

@@ -86,6 +86,7 @@ import `in`.evorez.executing.domain.engine.LibraryRightsRegistry
 import `in`.evorez.executing.domain.model.BookApplyActionTemplate
 import `in`.evorez.executing.domain.model.BookContent
 import `in`.evorez.executing.domain.model.ReadingDepth
+import `in`.evorez.executing.ui.ExecutingViewModel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import kotlin.math.roundToInt

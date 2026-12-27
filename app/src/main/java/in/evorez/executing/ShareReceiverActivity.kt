@@ -69,6 +69,7 @@ import `in`.evorez.executing.platform.inbox.InboxTileService
 import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.platform.security.DeviceCredentialStatus
+import `in`.evorez.executing.ui.ExecutingViewModel
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.executingWordmark

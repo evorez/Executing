@@ -803,5 +803,3 @@ internal fun MochiHomePreviewBody(
         }
     }
 }
-
-@Composable

@@ -1,9 +1,6 @@
 package `in`.evorez.executing.domain.engine
 
 import `in`.evorez.executing.data.db.RewardRecordEntity
-import `in`.evorez.executing.domain.model.AccessTier
-import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.CosmeticCategory
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
 import `in`.evorez.executing.domain.model.RewardVerificationStatus

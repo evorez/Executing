@@ -35,6 +35,7 @@ import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -143,6 +144,7 @@ import kotlin.math.roundToInt
 
 private const val SUB_SCREEN_DIM_ALPHA = 0.30f
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun ExecutingAppShell(
     viewModel: ExecutingViewModel,

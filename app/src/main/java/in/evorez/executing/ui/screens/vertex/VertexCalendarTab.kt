@@ -6,6 +6,7 @@ import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +88,8 @@ import kotlin.math.roundToInt
 import `in`.evorez.executing.ui.components.formatFriendlyDateWithDay
 import java.time.LocalDate
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
 internal fun VertexCalendarTab(
     activeHabits: List<HabitEntity>,
     allHabits: List<HabitEntity> = activeHabits,

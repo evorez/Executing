@@ -6,9 +6,6 @@ import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.CosmeticCategory
 import `in`.evorez.executing.domain.model.RewardLifecycleStatus
 import `in`.evorez.executing.domain.model.RewardType
-import `in`.evorez.executing.domain.model.RewardVerificationStatus
-import java.time.LocalDate
-import java.time.ZoneOffset
 
 data class MilestoneRewardDefinition(
     val rewardId: String,

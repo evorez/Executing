@@ -870,4 +870,3 @@ fun EditionCompactThumbnail(
  * Supports vertical scroll, horizontal edition switching, light/dark toggle,
  * temporary harmless habit check-offs, dynamic system-bar contrast, and safe-area clearance.
  */
-@Composable

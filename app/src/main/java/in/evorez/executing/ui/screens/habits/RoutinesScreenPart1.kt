@@ -5,6 +5,7 @@ import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -862,6 +863,3 @@ internal fun GuidedRoutineRunnerSheet(
         }
     }
 }
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable

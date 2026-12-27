@@ -19,7 +19,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,7 +83,7 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.sin
 
-@Immutable
+@Composable
 fun MochiClayLogo3D(
     size: Dp = 104.dp,
     animateOnMount: Boolean = true,
@@ -842,6 +841,3 @@ fun MochiClayWeekStrip(
         }
     }
 }
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable

@@ -787,5 +787,3 @@ fun isHexColorDark(argbHex: Long): Boolean {
 
 fun recommendedDefaultInkForPaper(paperHex: Long): Long =
     if (isHexColorDark(paperHex)) 0xFFF2F4F8 else 0xFF1B1C20
-
-@Serializable

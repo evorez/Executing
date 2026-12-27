@@ -33,20 +33,27 @@ DECL = re.compile(
 ANNOT = re.compile(r"^(@|/\*\*|\*|//)")
 
 
-def declarations(lines: list[str]) -> tuple[int, list[tuple[int, int, str]]]:  # noqa: D401
-    """(header_end, [(start, end, name)]) where start includes attached annotations and KDoc."""
+def declarations(lines: list[str]) -> tuple[int, list[tuple[int, int, str]]]:
+    """(header_end, [(start, end, name)]); a block owns the annotations and KDoc above it."""
     starts = [i for i, l in enumerate(lines) if DECL.match(l)]
     if not starts:
         return len(lines), []
+
+    prefix = []
+    for k, i in enumerate(starts):
+        floor = starts[k - 1] + 1 if k else 0
+        s = i
+        while s > floor and lines[s - 1].strip() and ANNOT.match(lines[s - 1]) and not DECL.match(lines[s - 1]):
+            s -= 1
+        prefix.append(s)
+
+    # the block ends where the *next* block's annotations begin, so a declaration keeps
+    # its own @Composable / @Entity instead of leaving it orphaned at the end of the file above
     out = []
     for k, i in enumerate(starts):
-        end = starts[k + 1] if k + 1 < len(starts) else len(lines)
-        s = i
-        prev_end = out[-1][1] if out else starts[0]
-        while s > prev_end and lines[s - 1].strip() and ANNOT.match(lines[s - 1]) and not DECL.match(lines[s - 1]):
-            s -= 1
-        out.append((s, end, DECL.match(lines[i]).group(1)))
-    return starts[0], out
+        end = prefix[k + 1] if k + 1 < len(starts) else len(lines)
+        out.append((prefix[k], end, DECL.match(lines[i]).group(1)))
+    return prefix[0], out
 
 
 def prune_imports(header: str, body: str) -> str:
@@ -119,6 +126,20 @@ def main() -> int:
                 if not any(s <= i < e for s, e, _ in decls) and lines[i].strip()]
         first = lost[0] if lost else "?"
         print(f"REFUSING: {len(lost)} line(s) outside every declaration (first at line {first})")
+        return 1
+
+    # reconstruct: concatenating the parts in order must reproduce the original body exactly,
+    # annotations included. Balance and a declaration census both survive a displaced annotation.
+    def promote(text: str) -> str:
+        return "".join("internal " + l[len("private "):] if l.startswith("private ") else l for l in text.splitlines(keepends=True))
+
+    rebuilt = promote("".join("".join(lines[s:e]) for b in buckets for s, e, _ in b))
+    original = promote("".join(lines[header_end:]))
+    if rebuilt != original:
+        for i, (a, b) in enumerate(zip(rebuilt.splitlines(), original.splitlines())):
+            if a != b:
+                print(f"REFUSING: reconstruction diverges at line {i + header_end + 1}: {a[:60]!r} != {b[:60]!r}")
+                break
         return 1
 
     moved_names = {d[2] for b in buckets for d in b}

@@ -2,7 +2,6 @@ package `in`.evorez.executing.platform.notifications
 
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.Manifest
-import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -12,34 +11,22 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.WorkerParameters
 import `in`.evorez.executing.MainActivity
 import `in`.evorez.executing.R
 import `in`.evorez.executing.data.db.ExecutingDatabase
-import `in`.evorez.executing.data.db.HabitEntity
-import `in`.evorez.executing.data.db.HabitLogEntity
-import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.data.repository.ExecutingRepository
 import `in`.evorez.executing.data.security.SelectiveFieldProtector
 import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
-import `in`.evorez.executing.domain.engine.InboxEngine
 import `in`.evorez.executing.domain.engine.MissedQuietReminder
 import `in`.evorez.executing.domain.engine.QuietHoursAndSummaryEngine
 import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
-import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.HabitDayState
-import `in`.evorez.executing.domain.model.ReminderMode
-import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.focus.FocusProtectionRuntime
 import `in`.evorez.executing.platform.focus.FocusSessionCoordinator
-import `in`.evorez.executing.platform.refresh.PlatformRefreshPolicy
 import `in`.evorez.executing.platform.refresh.WidgetRefreshDomain
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.widget.WidgetRefreshScheduler
@@ -47,14 +34,8 @@ import `in`.evorez.executing.widget.WidgetRefresher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import java.time.Duration
 import java.time.LocalDate
-import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
-import java.util.concurrent.TimeUnit
 
 /**
  * Schedules unified task notifications & full-screen alarms, plus morning planning,

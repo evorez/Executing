@@ -7,7 +7,6 @@ import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +72,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
+@Composable
 internal fun VertexHomeTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
@@ -732,6 +732,3 @@ internal enum class VertexTaskFilter(val label: String) {
     TODAY("Today"),
     RECURRING("Recurring")
 }
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable

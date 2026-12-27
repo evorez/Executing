@@ -863,5 +863,3 @@ internal fun FocusAllowedAppsPanel(
         Spacer(Modifier.height(16.dp))
     }
 }
-
-@Composable

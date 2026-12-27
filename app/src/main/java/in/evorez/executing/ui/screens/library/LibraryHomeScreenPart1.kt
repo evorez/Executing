@@ -2,7 +2,6 @@ package `in`.evorez.executing.ui.screens.library
 
 import `in`.evorez.executing.ui.clearLibraryReadingHistory
 import `in`.evorez.executing.ui.loadLibraryCatalogIfNeeded
-import `in`.evorez.executing.ui.toggleBookFavourite
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,6 +12,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton

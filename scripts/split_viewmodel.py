@@ -108,7 +108,16 @@ def members(lines: list[str], dep: list[int]) -> tuple[int, int, list[tuple[int,
             else:
                 j = k - 1 if k > i else i
             is_override = "override" in lines[i].split("fun")[0]
-            decls.append((i, j, FUN.match(lines[i]).group(6), is_override))
+            # annotations above a member belong to it; leaving them behind orphans them inside
+            # the class, which reads as "Expecting a top level declaration" at the closing brace
+            s0 = i
+            while s0 > body + 1 and lines[s0 - 1].strip().startswith("@"):
+                s0 -= 1
+            multline = [k for k in range(s0, i) if lines[k].rstrip().endswith("(")]
+            if multline:
+                print(f"REFUSING: multi-line annotation above {FUN.match(lines[i]).group(6)}")
+                return 1, 1, []
+            decls.append((s0, j, FUN.match(lines[i]).group(6), is_override))
             i = j + 1
         else:
             i += 1

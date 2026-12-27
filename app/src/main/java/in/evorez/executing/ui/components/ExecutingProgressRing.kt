@@ -88,7 +88,7 @@ import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.cos
 import kotlin.math.sin
 
-@Immutable
+@Composable
 fun ExecutingProgressRing(
     progress: Float,
     centerLabel: String,

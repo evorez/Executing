@@ -93,6 +93,7 @@ import `in`.evorez.executing.ui.components.rememberUniversalProfilePhotoControll
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+@Composable
 internal fun VertexMainSettingsTab(
     settings: AppSettings,
     goalsCount: Int,
@@ -694,4 +695,3 @@ internal fun VertexSettingsSubScreenHost(
 }
 
 /* --- 6a. Vertex Appearance (1172.png Screen 2) --- */
-@Composable

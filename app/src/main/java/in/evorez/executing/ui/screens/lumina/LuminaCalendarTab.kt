@@ -6,6 +6,7 @@ import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -94,6 +95,7 @@ import `in`.evorez.executing.ui.theme.resolveAccentOnColor
 import kotlin.math.roundToInt
 import java.time.LocalDate
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LuminaCalendarTab(
     activeHabits: List<HabitEntity>,
@@ -1051,5 +1053,3 @@ internal fun LuminaCalendarTab(
         )
     }
 }
-
-@Composable
