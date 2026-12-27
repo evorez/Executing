@@ -8,9 +8,10 @@
   ships more than one language; Android 12 and below has no system setting to fall back on).
 - `res/values-hi`, `res/values-ur`, `res/values-ru` — 104 strings each: the 95 highest-traffic
   keys by call-site count, plus the switch's own labels.
-- `androidResources { generateLocaleConfig = true }` — AGP 8.1+ writes the LocaleConfig from the
-  `values-*` folders, so Android 13'S Settings → Apps → Executing → Language lists all four
-  languages with no hand-written XML and no manifest edit.
+- `res/xml/locales_config.xml` + `android:localeConfig` — Android 13's Settings → Apps →
+  Executing → Language lists all four languages. Hand-written: AGP 8.7's `generateLocaleConfig`
+  failed in CI (`extractSupportedLocales`) and the job log lives on a host this workspace cannot
+  reach, so the failure was unreadable. Plan B #3 below is what shipped.
 
 Every other key falls back to English automatically, because Android resource resolution is
 per-key. A half-translated app is not a broken app — it is a partly-English one.
@@ -39,9 +40,12 @@ synchronous pref read exists outside DataStore.
 2. **Translation quality is bad for a group of keys** (long Hindi/Russian labels truncating in
    buttons).
    → Delete only those keys from that language file. English returns per key; no code change.
-3. **`generateLocaleConfig` is rejected by an older AGP/CI image.**
-   → Drop the Gradle block, add `res/xml/locales_config.xml` (`<locale android:name="hi"/>` …) and
-   `android:localeConfig="@xml/locales_config"` on `<application>`. Same outcome, manual.
+3. **`generateLocaleConfig` fails (this happened on the first try).**
+   → Shipped: `res/xml/locales_config.xml` (`<locale android:name="hi"/>` …) plus
+   `android:localeConfig="@xml/locales_config"` on `<application>`. The generated task
+   `extractSupportedLocales` failed on this module and its log was unreachable, so the manual file
+   is the answer, not a retry loop. Keep it in step with the `values-*` folders — that is now a
+   checklist item for any new language.
 4. **`recreate()` loses in-flight state on a screen that cannot rebuild it** (a running focus
    session, an open editor).
    → Persist a `restart_pending` flag, apply the locale, and restart on next cold start instead of
