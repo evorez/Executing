@@ -3,7 +3,7 @@ package `in`.evorez.executing.ui
 // Habit actions live in their own file as extensions on ExecutingViewModel.
 // Same module, same public surface: callers are unchanged, the ViewModel file
 // stops carrying 600 lines that belong to one feature.
-// See CLAUDE.md: god classes are split by feature, not rewritten.
+// Slice 1 of the god-ViewModel split (see CLAUDE.md). Next slices: tasks, focus, rewards.
 
 import `in`.evorez.executing.ExecutingApplication
 import `in`.evorez.executing.data.backup.BackupInputFormat
