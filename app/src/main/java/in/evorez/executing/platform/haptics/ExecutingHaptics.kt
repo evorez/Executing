@@ -1,6 +1,5 @@
 package `in`.evorez.executing.platform.haptics
 
-import androidx.compose.runtime.getValue
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
