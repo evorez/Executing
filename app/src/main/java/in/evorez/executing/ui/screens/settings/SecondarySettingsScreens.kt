@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.annotation.StringRes
+
 import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.app.Activity
@@ -372,19 +374,19 @@ fun PrivacySecurityScreen(
 
 private data class AboutLinkItem(
     @DrawableRes val iconRes: Int,
-    val contentDescription: String,
+    @StringRes val contentDescriptionRes: Int,
     val url: String
 )
 
 private val aboutLinks = listOf(
     AboutLinkItem(
         iconRes = R.drawable.ic_brand_telegram,
-        contentDescription = stringResource(R.string.a11y_telegram),
+        contentDescriptionRes = R.string.a11y_telegram,
         url = "https://t.me/evorezlabs"
     ),
     AboutLinkItem(
         iconRes = R.drawable.ic_brand_website,
-        contentDescription = stringResource(R.string.a11y_website),
+        contentDescriptionRes = R.string.a11y_website,
         url = "https://evorez.in"
     )
 )
@@ -571,7 +573,7 @@ fun AboutScreen(
                     aboutLinks.forEachIndexed { index, item ->
                         AboutClayIconButton(
                             iconRes = item.iconRes,
-                            contentDescription = item.contentDescription,
+                            contentDescription = stringResource(item.contentDescriptionRes),
                             entranceProgress = linkProgress[index].value,
                             onClick = {
                                 haptics.buttonPress()
