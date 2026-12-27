@@ -1,5 +1,6 @@
 package `in`.evorez.executing.platform.notifications
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -101,8 +102,8 @@ class AlarmActivity : FragmentActivity() {
         setContent {
             val settings by (app?.preferences?.settingsFlow?.collectAsState(initial = AppSettings())
                 ?: remember { mutableStateOf(AppSettings()) })
-            val activeAlarm by AlarmRingingService.activeAlarm.collectAsState()
-            val isUnlocked by AppLockManager.isUnlocked.collectAsState()
+            val activeAlarm by AlarmRingingService.activeAlarm.collectAsStateWithLifecycle()
+            val isUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
             var authError by remember { mutableStateOf<String?>(null) }
 
             LaunchedEffect(settings.appLockEnabled, settings.hideNotificationContent) {
@@ -260,7 +261,7 @@ class AlarmActivity : FragmentActivity() {
                                 ) {
                                     if (authError != null) {
                                         Text(
-                                            text = authError!!,
+                                            text = authError.orEmpty(),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = colors.warning,
                                             textAlign = TextAlign.Center,
@@ -358,7 +359,7 @@ class AlarmActivity : FragmentActivity() {
                         ) {
                             if (authError != null) {
                                 Text(
-                                    text = authError!!,
+                                    text = authError.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.warning,
                                     textAlign = TextAlign.Center,

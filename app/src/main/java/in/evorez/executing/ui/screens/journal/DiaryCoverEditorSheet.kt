@@ -402,7 +402,7 @@ fun DiaryCoverEditorSheet(
                     }
 
                     if (importError != null) {
-                        Text(importError!!, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        Text(importError.orEmpty(), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     }
 
                     if (customCoverPath.isNotBlank()) {

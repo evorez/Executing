@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
@@ -154,10 +155,10 @@ fun BookReaderScreen(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    val settings by viewModel.settings.collectAsState()
-    val readingStates by viewModel.bookReadingStates.collectAsState()
-    val allHighlights by viewModel.bookHighlights.collectAsState()
-    val allBookmarks by viewModel.bookBookmarks.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val readingStates by viewModel.bookReadingStates.collectAsStateWithLifecycle()
+    val allHighlights by viewModel.bookHighlights.collectAsStateWithLifecycle()
+    val allBookmarks by viewModel.bookBookmarks.collectAsStateWithLifecycle()
 
     val readerPrefs = remember(settings) { settings.toReaderPreferencesState() }
     val theme = remember(readerPrefs) { BookReaderThemeResolver.resolve(readerPrefs) }

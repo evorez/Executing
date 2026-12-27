@@ -1953,8 +1953,10 @@ class ExecutingRepository(
                 }
 
             val existingTimedKeys = habitDao.getActiveHabits()
-                .filter { it.startTimeMinutes != null && HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
-                .map { blockDedupKey(it.name, it.startTimeMinutes!!) }
+                .filter { HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
+                .mapNotNull { habit ->
+                    habit.startTimeMinutes?.let { blockDedupKey(habit.name, it) }
+                }
                 .toMutableSet()
             template.timeBlocks
                 .filter { it.title in selectedBlockTitles }
@@ -1999,8 +2001,10 @@ class ExecutingRepository(
             val activeHabits = habitDao.getActiveHabits()
             var order = activeHabits.size
             val existingTimedKeys = activeHabits
-                .filter { it.startTimeMinutes != null && HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
-                .map { blockDedupKey(it.name, it.startTimeMinutes!!) }
+                .filter { HabitScheduleEngine.isScheduledOn(it, LocalDate.parse(targetDateIso)) }
+                .mapNotNull { habit ->
+                    habit.startTimeMinutes?.let { blockDedupKey(habit.name, it) }
+                }
                 .toMutableSet()
             var addedCount = 0
             template.timeBlocks.forEach { b ->

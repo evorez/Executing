@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.journal
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -110,7 +111,7 @@ fun VoiceJournalEditorSection(
     val haptics = LocalExecutingHaptics.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val isAppUnlocked by AppLockManager.isUnlocked.collectAsState()
+    val isAppUnlocked by AppLockManager.isUnlocked.collectAsStateWithLifecycle()
     val isAppLocked = !isAppUnlocked
 
     val recorder = remember(context) { VoiceJournalRecorder(context) }
@@ -380,8 +381,9 @@ fun VoiceJournalEditorSection(
         }
 
         // Preview card before committing
-        if (recState.phase == VoiceRecorderPhase.PREVIEW && recState.tempFile != null) {
-            val previewFile = recState.tempFile!!
+        val previewSnapshot = recState.tempFile
+        if (recState.phase == VoiceRecorderPhase.PREVIEW && previewSnapshot != null) {
+            val previewFile = previewSnapshot
             val isPreviewPlaying = playState.activeKey == "preview" && playState.isPlaying
             ExecutingCard(elevated = true, accentBorder = true, customPadding = PaddingValues(12.dp)) {
                 Row(
@@ -467,7 +469,7 @@ fun VoiceJournalEditorSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = permissionDeniedMsg!!,
+                        text = permissionDeniedMsg.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary,
                         modifier = Modifier.weight(1f)
@@ -494,8 +496,9 @@ fun VoiceJournalEditorSection(
                 color = colors.textSecondary
             )
         }
-        if (pendingUndoAttachment != null) {
-            val deleted = pendingUndoAttachment!!
+        val undoSnapshot = pendingUndoAttachment
+        if (undoSnapshot != null) {
+            val deleted = undoSnapshot
             ExecutingCard(recessed = true, customPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -616,8 +619,9 @@ fun VoiceJournalEditorSection(
         }
     }
 
-    if (renamingAttachment != null) {
-        val target = renamingAttachment!!
+    val renameSnapshot = renamingAttachment
+    if (renameSnapshot != null) {
+        val target = renameSnapshot
         AlertDialog(
             onDismissRequest = { renamingAttachment = null },
             title = { Text("Rename Voice Note", color = colors.textPrimary) },

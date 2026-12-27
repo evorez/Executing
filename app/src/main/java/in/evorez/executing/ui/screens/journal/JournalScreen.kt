@@ -124,8 +124,9 @@ fun JournalScreen(
         VoiceJournalStorage.calculateStorageUsage(context, voiceAttachments)
     }
 
-    if (editingEntry != null) {
-        val editing = editingEntry!!
+    val editingSnapshot = editingEntry
+    if (editingSnapshot != null) {
+        val editing = editingSnapshot
         JournalEditorView(
             initial = editing,
             todayIso = todayIso,

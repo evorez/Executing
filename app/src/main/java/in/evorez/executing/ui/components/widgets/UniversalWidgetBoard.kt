@@ -515,7 +515,7 @@ fun UniversalWidgetBoardSection(
     val session = LocalUniversalWidgetSession.current
     val canCustomizeWidgets = WidgetCustomizationPolicy.isCustomizationEnabled(data.settings)
     val isSessionEditingHere = canCustomizeWidgets && session != null && session.isEditing && session.editingEdition == hostEdition
-    val activeLayout = if (isSessionEditingHere) session!!.draftLayout else layout
+    val activeLayout = if (isSessionEditingHere) session?.draftLayout ?: layout else layout
     val effectiveEditMode = canCustomizeWidgets && (isSessionEditingHere || editMode)
 
     val responsiveMaxColumns = if (LocalConfiguration.current.screenWidthDp < 340) 1 else 2
@@ -1242,7 +1242,7 @@ private fun UniversalWidgetBoardGridCard(
                                     .padding(bottom = 8.dp)
                             ) {
                                 Text(
-                                    text = resizePreviewSize!!.label,
+                                    text = resizePreviewSize?.label.orEmpty(),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = Color.White,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)

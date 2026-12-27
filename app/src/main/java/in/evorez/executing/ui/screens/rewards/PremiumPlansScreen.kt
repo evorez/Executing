@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.rewards
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -129,9 +130,9 @@ fun PremiumPlansScreen(
         (context.applicationContext as? ExecutingApplication)?.billingGateway
             ?: FakeBillingGateway(initiallyConnected = false)
     }
-    val billingProducts by billingGateway.products.collectAsState()
-    val billingConnection by billingGateway.connectionState.collectAsState()
-    val billingError by billingGateway.lastError.collectAsState()
+    val billingProducts by billingGateway.products.collectAsStateWithLifecycle()
+    val billingConnection by billingGateway.connectionState.collectAsStateWithLifecycle()
+    val billingError by billingGateway.lastError.collectAsStateWithLifecycle()
     val billingConnected = billingConnection == BillingConnectionState.CONNECTED
 
     val selectedPlanId = remember(selectedPlanKey) {

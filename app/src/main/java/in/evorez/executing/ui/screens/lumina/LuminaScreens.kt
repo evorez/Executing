@@ -1650,11 +1650,11 @@ private fun LuminaTodayHabitRow(
         }
     }
 
-    val chipText = when {
-        habit.type == HabitType.DURATION && (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
-            formatTime12Hour((habit.reminderTimeMinutes ?: habit.startTimeMinutes)!!)
-        habit.type == HabitType.NUMERICAL && (habit.reminderTimeMinutes ?: habit.startTimeMinutes) != null ->
-            formatTime12Hour((habit.reminderTimeMinutes ?: habit.startTimeMinutes)!!)
+    val chipText = when (habit.type) {
+        HabitType.DURATION -> (habit.reminderTimeMinutes ?: habit.startTimeMinutes)
+            ?.let { formatTime12Hour(it) }
+        HabitType.NUMERICAL -> (habit.reminderTimeMinutes ?: habit.startTimeMinutes)
+            ?.let { formatTime12Hour(it) }
         else -> null
     }
 

@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.focus
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -277,7 +278,7 @@ fun FocusScreen(
     var editingSchedule by remember { mutableStateOf<FocusScheduleRule?>(null) }
     var showCreateSchedule by remember { mutableStateOf(false) }
     // P5 entitlement gates (EntitlementManager stays the only Free/Premium authority).
-    val entitlementState by EntitlementManager.state.collectAsState()
+    val entitlementState by EntitlementManager.state.collectAsStateWithLifecycle()
     val focusPro = entitlementState.effectiveTier == AccessTier.FULL_PREMIUM
     var proUpsellMessage by remember { mutableStateOf<String?>(null) }
     val openProtectionSheet: () -> Unit = {

@@ -34,7 +34,7 @@ object OverlapDetector {
 
     fun detectTimedTaskOverlaps(tasks: List<HabitEntity>): List<TimeBlockOverlap> {
         val timed = tasks.filter { it.startTimeMinutes != null }
-            .sortedBy { it.startTimeMinutes!! }
+            .sortedBy { it.startTimeMinutes ?: 0 }
         if (timed.size < 2) return emptyList()
         val overlaps = mutableListOf<TimeBlockOverlap>()
         for (i in timed.indices) {

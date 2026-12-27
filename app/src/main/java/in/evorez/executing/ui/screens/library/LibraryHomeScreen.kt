@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.library
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -91,13 +92,13 @@ fun LibraryHomeScreen(
     onOpenBookDetails: (String) -> Unit,
     onOpenReader: (bookId: String, sectionId: String?, paragraphIndex: Int?, charOffset: Int?) -> Unit
 ) {
-    val catalog by viewModel.bookCatalog.collectAsState()
-    val readingStates by viewModel.bookReadingStates.collectAsState()
-    val highlights by viewModel.bookHighlights.collectAsState()
-    val readingSessions by viewModel.bookReadingSessions.collectAsState()
-    val appliedActions by viewModel.bookAppliedActions.collectAsState()
-    val enrollments by viewModel.programEnrollments.collectAsState()
-    val settings by viewModel.settings.collectAsState()
+    val catalog by viewModel.bookCatalog.collectAsStateWithLifecycle()
+    val readingStates by viewModel.bookReadingStates.collectAsStateWithLifecycle()
+    val highlights by viewModel.bookHighlights.collectAsStateWithLifecycle()
+    val readingSessions by viewModel.bookReadingSessions.collectAsStateWithLifecycle()
+    val appliedActions by viewModel.bookAppliedActions.collectAsStateWithLifecycle()
+    val enrollments by viewModel.programEnrollments.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.loadLibraryCatalogIfNeeded()
