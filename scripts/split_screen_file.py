@@ -78,6 +78,14 @@ def main() -> int:
     args = ap.parse_args()
 
     lines = args.file.read_text().splitlines(keepends=True)
+    # a multi-line annotation (`@Entity(` … `)`) belongs to the declaration under it, and the
+    # backward walk in declarations() cannot see its continuation lines - so refuse those files
+    # instead of silently handing the annotation to the previous declaration
+    multiline = [i + 1 for i, l in enumerate(lines) if re.match(r"^@\w+\(\s*$", l)]
+    if multiline:
+        print(f"REFUSING: multi-line annotation at line {multiline[0]} (would move to the wrong declaration)")
+        return 1
+
     header_end, decls = declarations(lines)
     if not decls:
         print("no top-level declarations found")
