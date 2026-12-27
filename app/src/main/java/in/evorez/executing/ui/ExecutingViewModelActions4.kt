@@ -344,7 +344,7 @@ internal fun ExecutingViewModel.reconcilePersonalGrowthState() {
         }
     }
 }
-internal fun ExecutingViewModel.onCompletionGamificationEvent(eventKey: String) {
+internal suspend fun ExecutingViewModel.onCompletionGamificationEvent(eventKey: String) {
     val snap = prefs.getSnapshot()
     val today = clock.today()
     val todayIso = today.toString()
@@ -421,7 +421,7 @@ internal fun ExecutingViewModel.onCompletionGamificationEvent(eventKey: String) 
     }
     reconcilePersonalGrowthState()
 }
-internal fun ExecutingViewModel.revokeGamificationEvent(eventKey: String) {
+internal suspend fun ExecutingViewModel.revokeGamificationEvent(eventKey: String) {
     if (eventKey.startsWith("habit_")) {
         val rest = eventKey.removePrefix("habit_")
         val habitId = rest.substringBefore("_").toLongOrNull()
@@ -577,7 +577,7 @@ internal fun ExecutingViewModel.updateGuidedProgramEnrollment(enrollment: Guided
         }
     }
 }
-internal fun ExecutingViewModel.saveVoiceAttachmentFromTempFile(
+internal suspend fun ExecutingViewModel.saveVoiceAttachmentFromTempFile(
     journalEntryId: Long,
     dateIso: String,
     tempFile: java.io.File,
@@ -628,7 +628,7 @@ internal fun ExecutingViewModel.undoDeleteVoiceAttachment(attachment: VoiceJourn
         repo.addVoiceAttachment(attachment)
     }
 }
-internal fun ExecutingViewModel.runMarkdownFolderExport(
+internal suspend fun ExecutingViewModel.runMarkdownFolderExport(
     treeUri: Uri,
     scope: MarkdownExportScope,
     rangeStart: LocalDate,
@@ -676,7 +676,7 @@ internal fun ExecutingViewModel.runMarkdownFolderExport(
     }
     outcome
 }
-internal fun ExecutingViewModel.generateSingleMarkdownPayload(
+internal suspend fun ExecutingViewModel.generateSingleMarkdownPayload(
     scope: MarkdownExportScope,
     rangeStart: LocalDate,
     rangeEnd: LocalDate,
@@ -721,7 +721,7 @@ internal fun ExecutingViewModel.loadLibraryCatalogIfNeeded() {
         }
     }
 }
-internal fun ExecutingViewModel.loadBookContent(bookId: String): BookContent? =
+internal suspend fun ExecutingViewModel.loadBookContent(bookId: String): BookContent? =
     app.libraryCatalog.getBook(bookId)
 
 fun toggleBookFavourite(bookId: String) {

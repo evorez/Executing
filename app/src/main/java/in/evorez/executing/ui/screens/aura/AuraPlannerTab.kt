@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.aura
 
+import `in`.evorez.executing.ui.swipeCompleteTask
+import `in`.evorez.executing.ui.swipeSkipTask
 import `in`.evorez.executing.ui.unskipTask
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R

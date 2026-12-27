@@ -502,13 +502,13 @@ internal fun ExecutingViewModel.saveWeeklyReview(record: ReviewRecordEntity) {
         _messages.tryEmit("Weekly review saved")
     }
 }
-internal fun ExecutingViewModel.exportReportPng(data: ExecutionReportData): Uri = withContext(Dispatchers.IO) {
+internal suspend fun ExecutingViewModel.exportReportPng(data: ExecutionReportData): Uri = withContext(Dispatchers.IO) {
     ReportExporter.generatePngReportUri(app, data)
 }
-internal fun ExecutingViewModel.exportReportPdf(data: ExecutionReportData): Uri = withContext(Dispatchers.IO) {
+internal suspend fun ExecutingViewModel.exportReportPdf(data: ExecutionReportData): Uri = withContext(Dispatchers.IO) {
     ReportExporter.generatePdfReportUri(app, data)
 }
-internal fun ExecutingViewModel.buildBackupJson(includeVoiceAudio: Boolean = false): String = withContext(Dispatchers.IO) {
+internal suspend fun ExecutingViewModel.buildBackupJson(includeVoiceAudio: Boolean = false): String = withContext(Dispatchers.IO) {
     app.pendingRestoreRecovery.await()
     BackupManager.createBackupJson(
         db = db,
@@ -517,7 +517,7 @@ internal fun ExecutingViewModel.buildBackupJson(includeVoiceAudio: Boolean = fal
         context = app
     )
 }
-internal fun ExecutingViewModel.buildEncryptedBackup(
+internal suspend fun ExecutingViewModel.buildEncryptedBackup(
     passwordChars: CharArray,
     includeVoiceAudio: Boolean = false
 ): String = withContext(Dispatchers.Default) {
@@ -530,10 +530,10 @@ internal fun ExecutingViewModel.buildEncryptedBackup(
         context = app
     )
 }
-internal fun ExecutingViewModel.recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+internal suspend fun ExecutingViewModel.recordLocalBackupTimestamp(millis: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
     prefs.recordLocalBackupTimestamp(millis)
 }
-internal fun ExecutingViewModel.buildCsvExport(): String = withContext(Dispatchers.IO) {
+internal suspend fun ExecutingViewModel.buildCsvExport(): String = withContext(Dispatchers.IO) {
     app.pendingRestoreRecovery.await()
     CsvExporter.exportHabitsAndLogsCsv(db)
 }
@@ -541,7 +541,7 @@ internal fun ExecutingViewModel.inspectBackupFormat(rawText: String): BackupInpu
 
 internal fun ExecutingViewModel.validateBackup(rawJson: String): BackupValidationResult = BackupManager.validateAndPreview(rawJson)
 
-internal fun ExecutingViewModel.validateEncryptedBackup(
+internal suspend fun ExecutingViewModel.validateEncryptedBackup(
     rawEnvelopeText: String,
     passwordChars: CharArray
 ): Result<BackupValidationResult.Valid> = withContext(Dispatchers.Default) {
@@ -550,7 +550,7 @@ internal fun ExecutingViewModel.validateEncryptedBackup(
         passwordChars = passwordChars
     )
 }
-internal fun ExecutingViewModel.restoreBackup(
+internal suspend fun ExecutingViewModel.restoreBackup(
     rawJson: String,
     mode: `in`.evorez.executing.data.backup.RestoreMode = `in`.evorez.executing.data.backup.RestoreMode.REPLACE
 ): Result<BackupPreview> = withContext(Dispatchers.IO) {
@@ -569,7 +569,7 @@ internal fun ExecutingViewModel.restoreBackup(
         }
     }
 }
-internal fun ExecutingViewModel.restoreEncryptedBackup(
+internal suspend fun ExecutingViewModel.restoreEncryptedBackup(
     rawEnvelopeText: String,
     passwordChars: CharArray,
     mode: `in`.evorez.executing.data.backup.RestoreMode = `in`.evorez.executing.data.backup.RestoreMode.REPLACE
@@ -590,7 +590,7 @@ internal fun ExecutingViewModel.restoreEncryptedBackup(
         }
     }
 }
-internal fun ExecutingViewModel.suppressCelebrationsAfterRestore() {
+internal suspend fun ExecutingViewModel.suppressCelebrationsAfterRestore() {
     _pendingRankCelebrationQueue.value = emptyList()
     _restoreEpoch.value = _restoreEpoch.value + 1L
     val today = clock.today()

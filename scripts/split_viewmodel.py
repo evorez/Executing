@@ -162,7 +162,7 @@ def main() -> int:
     for idx, bucket in enumerate(buckets, 1):
         pieces = []
         for s, e, name, _ in bucket:
-            first = FUN.sub(lambda m: f"{m.group(1)}internal fun {m.group(5) or ''}ExecutingViewModel.{m.group(6)}", lines[s], count=1)
+            first = FUN.sub(lambda m: f"internal {'inline ' if m.group(3) else ''}{'suspend ' if m.group(4) else ''}fun {m.group(5) or ''}ExecutingViewModel.{m.group(6)}", lines[s], count=1)
             first = first.lstrip(" ")
             body_lines = [first] + [l[4:] if l.startswith("    ") else l for l in lines[s + 1 : e + 1]]
             pieces.extend(body_lines)

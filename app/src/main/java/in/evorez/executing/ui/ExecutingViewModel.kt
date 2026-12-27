@@ -79,12 +79,15 @@ import `in`.evorez.executing.domain.engine.ExecutionStreakSummary
 import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
+import `in`.evorez.executing.domain.engine.GuidedProgramCatalog
 import `in`.evorez.executing.domain.engine.GuidedProgramDefinition
 import `in`.evorez.executing.domain.engine.GuidedProgramEngine
 import `in`.evorez.executing.domain.engine.GuidedRoutineEngine
 import `in`.evorez.executing.domain.engine.GuidedRoutinePhase
+import `in`.evorez.executing.domain.engine.GuidedRoutineSessionState
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.InboxEngine
+import `in`.evorez.executing.domain.engine.LinkResolutionStrategy
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.MarkdownExportDataset
 import `in`.evorez.executing.domain.engine.MarkdownExportEngine
@@ -99,6 +102,7 @@ import `in`.evorez.executing.domain.engine.StreakFreezeEngine
 import `in`.evorez.executing.domain.engine.StreakFreezeEvaluationResult
 import `in`.evorez.executing.domain.engine.StreakRecoveryChallengeEngine
 import `in`.evorez.executing.domain.engine.TemporaryEditionPassEngine
+import `in`.evorez.executing.domain.engine.TemporaryEditionPassState
 import `in`.evorez.executing.domain.engine.VariableRewardEngine
 import `in`.evorez.executing.domain.engine.VariableRewardOutcome
 import `in`.evorez.executing.domain.engine.WelcomeBackAction
@@ -108,6 +112,7 @@ import `in`.evorez.executing.domain.engine.StreakCalculator
 import `in`.evorez.executing.domain.engine.StreakIntelligenceEngine
 import `in`.evorez.executing.domain.engine.StreakIntelligenceSummary
 import `in`.evorez.executing.domain.engine.SystemExecutingClock
+import `in`.evorez.executing.domain.engine.TimetableScheduleResolver
 import `in`.evorez.executing.domain.entitlement.EntitlementManager
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition

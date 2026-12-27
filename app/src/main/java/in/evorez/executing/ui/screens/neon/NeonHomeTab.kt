@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.neon
 
+import `in`.evorez.executing.ui.swipeCompleteTask
+import `in`.evorez.executing.ui.swipeSkipTask
 import `in`.evorez.executing.ui.dismissSmartNextAction
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R

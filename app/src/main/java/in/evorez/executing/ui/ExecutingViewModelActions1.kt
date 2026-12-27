@@ -285,7 +285,7 @@ internal fun ExecutingViewModel.startEditionEntitlementReconciliation() {
             }
     }
 }
-internal fun ExecutingViewModel.reconcileTemporaryEditionPassExpiry(currentSettings: AppSettings, nowMs: Long) {
+internal suspend fun ExecutingViewModel.reconcileTemporaryEditionPassExpiry(currentSettings: AppSettings, nowMs: Long) {
     val pass = currentSettings.parsedLocalTemporaryEditionPass() ?: return
     val outcome = TemporaryEditionPassEngine.reconcileExpiry(
         pass = pass,
@@ -425,7 +425,7 @@ internal fun ExecutingViewModel.enqueuePlatformRefresh(request: PlatformRefreshR
 internal fun ExecutingViewModel.refreshWidgets(domain: WidgetRefreshDomain) {
     enqueuePlatformRefresh(PlatformRefreshRequest(widgetDomains = setOf(domain)))
 }
-internal fun ExecutingViewModel.reconcileSkippedTaskKeysWithLiveTasks() {
+internal suspend fun ExecutingViewModel.reconcileSkippedTaskKeysWithLiveTasks() {
     runCatching {
         mutationMutex.withLock {
             val snapshot = prefs.getSnapshot()
@@ -513,7 +513,7 @@ internal fun ExecutingViewModel.completeOnboarding(
         onResult(result)
     }
 }
-internal fun ExecutingViewModel.completeOnboardingGuarded(
+internal suspend fun ExecutingViewModel.completeOnboardingGuarded(
     appearance: BaseAppearance,
     accent: AccentPalette,
     userName: String,

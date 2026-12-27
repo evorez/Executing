@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.screens.onboarding
 
+import `in`.evorez.executing.ui.updateSettings
 import `in`.evorez.executing.ui.clearOnboardingError
 import `in`.evorez.executing.ui.inspectBackupFormat
 import `in`.evorez.executing.ui.restoreBackup

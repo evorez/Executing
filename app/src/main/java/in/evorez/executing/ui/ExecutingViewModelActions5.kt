@@ -98,10 +98,10 @@ internal fun ExecutingViewModel.updateReaderPreferences(transform: (ReaderPrefer
         current.withReaderPreferences(transform(current.toReaderPreferencesState()))
     }
 }
-internal fun ExecutingViewModel.findAppliedLesson(bookId: String, lessonKey: String): BookAppliedActionEntity? =
+internal suspend fun ExecutingViewModel.findAppliedLesson(bookId: String, lessonKey: String): BookAppliedActionEntity? =
     repo.findAppliedLesson(bookId, lessonKey)
 
-internal fun ExecutingViewModel.applyBookLesson(
+internal suspend fun ExecutingViewModel.applyBookLesson(
     bookId: String,
     bookTitle: String,
     lessonKey: String,
@@ -329,7 +329,7 @@ internal fun ExecutingViewModel.updateDiarySettings(transform: (`in`.evorez.exec
         }
     }
 }
-internal fun ExecutingViewModel.saveDiaryNotebookImmediate(notebook: DiaryNotebookEntity): Long {
+internal suspend fun ExecutingViewModel.saveDiaryNotebookImmediate(notebook: DiaryNotebookEntity): Long {
     return repo.saveDiaryNotebook(notebook)
 }
 internal fun ExecutingViewModel.saveDiaryNotebook(notebook: DiaryNotebookEntity, onSaved: (Long) -> Unit = {}) {
@@ -413,7 +413,7 @@ internal fun ExecutingViewModel.permanentlyDeleteDiaryNotebook(notebookId: Long,
         _messages.tryEmit("Notebook permanently deleted")
     }
 }
-internal fun ExecutingViewModel.saveDiaryEntryImmediate(
+internal suspend fun ExecutingViewModel.saveDiaryEntryImmediate(
     entry: JournalEntryEntity,
     meta: DiaryEntryMetaEntity
 ): Long = repo.saveDiaryEntryWithMeta(entry, meta)
@@ -450,7 +450,7 @@ internal fun ExecutingViewModel.moveDiaryEntryToNotebook(entryId: Long, targetNo
         _messages.tryEmit("Page moved to notebook")
     }
 }
-internal fun ExecutingViewModel.saveDiaryAttachmentImmediate(attachment: DiaryAttachmentEntity): Long =
+internal suspend fun ExecutingViewModel.saveDiaryAttachmentImmediate(attachment: DiaryAttachmentEntity): Long =
     repo.saveDiaryAttachment(attachment)
 
 fun saveDiaryAttachment(attachment: DiaryAttachmentEntity) {
@@ -468,7 +468,7 @@ internal fun ExecutingViewModel.saveDiaryDecoration(decoration: DiaryDecorationE
 internal fun ExecutingViewModel.deleteDiaryDecoration(id: Long) {
     viewModelScope.launch { repo.deleteDiaryDecoration(id) }
 }
-internal fun ExecutingViewModel.saveDiarySketchImmediate(sketch: DiarySketchEntity): Long =
+internal suspend fun ExecutingViewModel.saveDiarySketchImmediate(sketch: DiarySketchEntity): Long =
     repo.saveDiarySketch(sketch)
 
 fun saveDiarySketch(sketch: DiarySketchEntity) {

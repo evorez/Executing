@@ -83,7 +83,7 @@ internal fun ExecutingViewModel.saveTask(task: TaskEntity) {
         }
     }
 }
-internal fun ExecutingViewModel.saveTaskGuarded(task: TaskEntity): Result<Long> {
+internal suspend fun ExecutingViewModel.saveTaskGuarded(task: TaskEntity): Result<Long> {
     val highest = currentHighestObservedDate()
     return try {
         val id = mutationMutex.withLock {
@@ -422,7 +422,7 @@ internal fun ExecutingViewModel.savePlannerBlock(block: PlannerBlockEntity) {
         }
     }
 }
-internal fun ExecutingViewModel.savePlannerBlockGuarded(block: PlannerBlockEntity): Result<Long> {
+internal suspend fun ExecutingViewModel.savePlannerBlockGuarded(block: PlannerBlockEntity): Result<Long> {
     val highest = currentHighestObservedDate()
     return try {
         val id = mutationMutex.withLock {
@@ -445,7 +445,7 @@ internal fun ExecutingViewModel.deletePlannerBlock(id: Long) {
         refreshWidgets(WidgetRefreshDomain.PLANNER)
     }
 }
-internal fun ExecutingViewModel.saveJournalEntryImmediate(entry: JournalEntryEntity): Long {
+internal suspend fun ExecutingViewModel.saveJournalEntryImmediate(entry: JournalEntryEntity): Long {
     return repo.saveJournalEntry(entry)
 }
 internal fun ExecutingViewModel.deleteJournalEntry(id: Long) {
@@ -499,7 +499,7 @@ internal fun ExecutingViewModel.logTrackerValue(trackerId: Long, dateIso: String
         logTrackerValueAwait(trackerId, dateIso, value, note)
     }
 }
-internal fun ExecutingViewModel.logTrackerValueAwait(
+internal suspend fun ExecutingViewModel.logTrackerValueAwait(
     trackerId: Long,
     dateIso: String,
     value: Double,
