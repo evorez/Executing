@@ -97,3 +97,47 @@ Quality bar: `text_literals` 1,234 → **153**, `big_files` 81 → **80**,
 
 Nothing above is blocked by knowledge. Every one of them is blocked by "this
 sandbox has no Android SDK and the branch is under a push freeze".
+
+
+## Calibration (added after the score was questioned)
+
+A score is only meaningful next to a reference reading on the same instrument, so
+`--root` was added and the scorecard was pointed at Android's own nowinandroid
+(`git clone --depth 1`, 241 files, 20,128 lines, 37 modules):
+
+| axis | this app | nowinandroid | gap |
+|---|---|---|---|
+| Architecture | **0.0** | 9.8 | -9.8 |
+| Tests | 2.9 | 8.4 | -5.5 |
+| Accessibility + i18n | 5.2 | 8.0 | -2.8 |
+| Correctness | 5.6 | 5.6 | 0.0 |
+| Performance | 0.0 | 1.1 | -1.1 |
+| Data | 0.0 | 9.5 | -9.5 |
+| Security | **9.4** | 5.7 | **+3.7** |
+| Build + UI engineering | 2.6 | 7.9 | -5.3 |
+| **overall** | **3.3** | **7.2** | -3.9 |
+
+Two things this proves:
+
+1. **The instrument is not broken.** The reference implementation lands at 7.2,
+   not 9.9, so the anchors reward finished work rather than participation. A
+   top-tier Compose app does not reach 10 on these anchors either.
+2. **The same tree measured before and after this branch** (f113db2 extracted to
+   `/tmp/base`, identical anchors): **2.4 → 3.3**, with Accessibility + i18n
+   **0.4 → 5.2**. The earlier "3.4 → 3.8" was quoted on looser anchors; this is
+   the apples-to-apples number.
+
+### Why 3.3 and not 7
+
+Three axes are pinned at **exactly 0.0** and they carry 19 of 63 weight points:
+
+- **Architecture 0.0** — all three indicators sit *below* their floor: largest
+  file 4,741 (floor 3,000), 27.9% of files over 800 lines (floor 25%), 208
+  functions in one ViewModel (floor 150). Nothing scores until at least one
+  clears its floor.
+- **Data 0.0** — 138 `SELECT *` against a floor of 120.
+- **Performance 0.0** — no baseline profile, zero `ReportDrawn`.
+
+The gap decomposes as: Architecture 1.56 of the 3.9, Tests 0.96, Build 0.59,
+Accessibility 0.49, Data 0.45, Performance 0.10, offset by Security being 0.29
+*better* than the reference.

@@ -107,7 +107,10 @@ which is human work, not a rewrite.
 ## Score (arithmetic, not adjectives)
 
 `python3 scripts/scorecard.py --gaps` scores eight axes from source with stated
-best/worst anchors and prints the points each indicator loses. Quote that table
+best/worst anchors and prints the points each indicator loses.
+`--root /tmp/nia --compare` re-reads the same instrument against nowinandroid,
+which scores 7.2 - that is the ceiling a real app reaches, so "10/10" means
+"beat the reference on every axis", not a number anyone ships. Quote that table
 instead of a raw number; the overall figure is meaningless without the shortfall
 list next to it. Anchors are where the argument should happen: if you think an
 axis is mispriced, change the anchor in the script and say why.
