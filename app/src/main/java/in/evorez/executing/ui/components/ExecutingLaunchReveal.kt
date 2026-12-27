@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -216,8 +217,7 @@ fun ExecutingLaunchRevealOverlay(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                Text(
-                    text = "Less intention. More execution.",
+                Text(stringResource(R.string.brand_philosophy),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                     modifier = Modifier.graphicsLayer { alpha = copyAlpha.value }

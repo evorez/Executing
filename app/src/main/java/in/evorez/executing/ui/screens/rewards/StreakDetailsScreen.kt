@@ -173,13 +173,11 @@ fun StreakDetailsScreen(
                     )
                 }
                 Column {
-                    Text(
-                        text = "Execution Streak",
+                    Text(stringResource(R.string.ui_execution_streak),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
-                    Text(
-                        text = "Genuine consistency & calendar breakdown",
+                    Text(stringResource(R.string.ui_genuine_consistency_calendar_breakdown),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -208,8 +206,7 @@ fun StreakDetailsScreen(
                         tint = colors.accent,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text(
-                        text = "Ranks",
+                    Text(stringResource(R.string.ui_ranks),
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.textPrimary
                     )
@@ -333,8 +330,7 @@ fun StreakDetailsScreen(
                                     tint = colors.accent,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text(
-                                    text = "How streaks & ranks are verified",
+                                Text(stringResource(R.string.ui_how_streaks_ranks_are_verified),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = colors.textPrimary
                                 )
@@ -417,8 +413,7 @@ private fun StreakHeroOverviewCard(
                             tint = colors.accent,
                             modifier = Modifier.size(20.dp)
                         )
-                        Text(
-                            text = "CURRENT EXECUTION STREAK",
+                        Text(stringResource(R.string.ui_current_execution_streak),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp
@@ -514,13 +509,11 @@ private fun StreakHeroOverviewCard(
                         }
                     } else {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "All Discipline Milestones Unlocked",
+                            Text(stringResource(R.string.ui_all_discipline_milestones_unlocked),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "365+ genuine execution days verified · The Executor status active",
+                            Text(stringResource(R.string.ui_365_genuine_execution_days_verified_the_executor_status_a),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -597,8 +590,7 @@ private fun LastSevenDaysCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Last 7 Days",
+                Text(stringResource(R.string.ui_last_7_days),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary
                 )
@@ -894,8 +886,7 @@ private fun MonthlyStreakCalendarCard(
                                         color = colors.accent.copy(alpha = 0.16f),
                                         border = BorderStroke(1.dp, colors.accent)
                                     ) {
-                                        Text(
-                                            text = "TODAY",
+                                        Text(stringResource(R.string.ui_today),
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                                             color = colors.accent,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
@@ -962,8 +953,7 @@ private fun MonthlyStreakCalendarCard(
                             .background(preStyle.fill)
                             .border(1.dp, preStyle.border, CircleShape)
                     )
-                    Text(
-                        text = "Before start",
+                    Text(stringResource(R.string.ui_before_start),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
@@ -1151,8 +1141,7 @@ private fun StreakFreezeRecoveryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "STREAK FREEZE & 48H RECOVERY",
+                    Text(stringResource(R.string.ui_streak_freeze_48h_recovery),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary
                     )
@@ -1189,13 +1178,11 @@ private fun StreakFreezeRecoveryCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Auto-apply on missed scheduled day",
+                        Text(stringResource(R.string.ui_auto_apply_on_missed_scheduled_day),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary
                         )
-                        Text(
-                            text = "Automatically protects active streaks within 48h",
+                        Text(stringResource(R.string.ui_automatically_protects_active_streaks_within_48h),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
@@ -1204,8 +1191,7 @@ private fun StreakFreezeRecoveryCard(
                 }
 
                 if ((eval.eligibleManualRecoveryItems.isNotEmpty() || eval.eligibleManualRecoveryDates.isNotEmpty()) && eval.tokens > 0) {
-                    Text(
-                        text = "RECOVER MISSED DATE (48H WINDOW)",
+                    Text(stringResource(R.string.ui_recover_missed_date_48h_window),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.accent
                     )
@@ -1239,13 +1225,11 @@ private fun StreakFreezeRecoveryCard(
                     val activeDates = recoveryChallenges.map { it.missedDateIso }.toSet()
                     val availableChallengeDates = eval.eligibleManualRecoveryDates.filter { it !in activeDates }
                     if (recoveryChallenges.isNotEmpty() || availableChallengeDates.isNotEmpty()) {
-                        Text(
-                            text = "OPT-IN RECOVERY CHALLENGE (NO FAKE LOGS)",
+                        Text(stringResource(R.string.ui_opt_in_recovery_challenge_no_fake_logs),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.accent
                         )
-                        Text(
-                            text = "Recover streak continuity by completing genuine today/tomorrow actions instead of spending a token. Never generates fake habit logs or rank days.",
+                        Text(stringResource(R.string.ui_recover_streak_continuity_by_completing_genuine_today_tom),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -1289,8 +1273,7 @@ private fun StreakFreezeRecoveryCard(
                 }
 
                 if (eval.history.isNotEmpty()) {
-                    Text(
-                        text = "PROTECTION HISTORY",
+                    Text(stringResource(R.string.ui_protection_history),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary
                     )

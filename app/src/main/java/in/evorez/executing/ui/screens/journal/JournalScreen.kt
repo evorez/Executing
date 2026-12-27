@@ -208,7 +208,7 @@ fun JournalScreen(
                     }
                 }
                 TextButton(onClick = onOpenDebrief) {
-                    Text("Debrief", color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_debrief), color = colors.textPrimary)
                 }
                 IconButton(
                     onClick = {
@@ -259,8 +259,7 @@ fun JournalScreen(
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            text = "All",
+                        Text(stringResource(R.string.ui_all),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isSelected) colors.onAccent else colors.textPrimary
@@ -365,7 +364,7 @@ fun JournalScreen(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = { searchQuery = it },
-            placeholder = { Text("Search entries or tags...") },
+            placeholder = { Text(stringResource(R.string.ui_search_entries_or_tags)) },
             singleLine = true,
             shape = RoundedCornerShape(ExecutingRadii.sm),
             colors = executingTextFieldColors(),
@@ -382,7 +381,7 @@ fun JournalScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Font", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text(stringResource(R.string.ui_font), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             JournalFontStyle.entries.forEach { fontStyle ->
                 ExecutingPillChip(
                     label = fontStyle.label,
@@ -653,7 +652,7 @@ private fun JournalEditorView(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Date", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_date_2), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         ExecutingPillChip(
                             label = "Yesterday",
                             selected = dateIso == yesterdayIso,
@@ -687,7 +686,7 @@ private fun JournalEditorView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Font", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_font), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     JournalFontStyle.entries.forEach { fontStyle ->
                         ExecutingPillChip(
                             label = fontStyle.label,
@@ -734,8 +733,7 @@ private fun JournalEditorView(
                         )
                         ExecutingHairlineDivider()
                         if (content.isBlank()) {
-                            Text(
-                                text = "Nothing written yet. Tap Edit to start writing.",
+                            Text(stringResource(R.string.ui_nothing_written_yet_tap_edit_to_start_writing),
                                 style = editorTextStyle,
                                 color = colors.textTertiary
                             )
@@ -841,7 +839,7 @@ private fun JournalEditorView(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it },
-                        placeholder = { Text("Untitled page", style = editorTitleStyle) },
+                        placeholder = { Text(stringResource(R.string.ui_untitled_page), style = editorTitleStyle) },
                         textStyle = editorTitleStyle,
                         singleLine = true,
                         colors = seamlessFieldColors,
@@ -851,7 +849,7 @@ private fun JournalEditorView(
                     OutlinedTextField(
                         value = content,
                         onValueChange = { content = it },
-                        placeholder = { Text("Begin writing...", style = editorTextStyle) },
+                        placeholder = { Text(stringResource(R.string.ui_begin_writing), style = editorTextStyle) },
                         textStyle = editorTextStyle,
                         colors = seamlessFieldColors,
                         modifier = Modifier
@@ -896,7 +894,7 @@ private fun JournalEditorView(
             OutlinedTextField(
                 value = tags,
                 onValueChange = { tags = it },
-                placeholder = { Text("Tags (comma separated)") },
+                placeholder = { Text(stringResource(R.string.ui_tags_comma_separated)) },
                 singleLine = true,
                 shape = RoundedCornerShape(ExecutingRadii.sm),
                 colors = executingTextFieldColors(),
@@ -908,7 +906,7 @@ private fun JournalEditorView(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Mood", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_mood), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     MoodEmojis.entries.forEach { (m, emoji) ->
                         ExecutingPillChip(

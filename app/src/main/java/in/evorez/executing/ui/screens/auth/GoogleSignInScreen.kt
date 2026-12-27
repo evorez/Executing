@@ -158,8 +158,7 @@ fun GoogleSignInScreen(
                     color = colors.textPrimary
                 )
 
-                Text(
-                    text = "Sign in with Google to restore an existing cloud backup automatically or protect your habits, focus, and journal going forward.",
+                Text(stringResource(R.string.ui_sign_in_with_google_to_restore_an_existing_cloud_backup_a),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                     textAlign = TextAlign.Center
@@ -169,16 +168,14 @@ fun GoogleSignInScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.CloudQueue, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                            Text(
-                                "Private Google Drive app folder only — Executing cannot view your personal Drive files.",
+                            Text(stringResource(R.string.ui_private_google_drive_app_folder_only_executing_cannot_vie),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                            Text(
-                                "Works offline after sign-in. Zero ads, analytics, or third-party tracking.",
+                            Text(stringResource(R.string.ui_works_offline_after_sign_in_zero_ads_analytics_or_third_p),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -246,7 +243,7 @@ fun GoogleSignInScreen(
                     ) {
                         Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Check / Connect Drive Backup")
+                        Text(stringResource(R.string.ui_check_connect_drive_backup))
                     }
                     OutlinedButton(
                         enabled = !uiState.isBusy,
@@ -254,7 +251,7 @@ fun GoogleSignInScreen(
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
-                        Text("Continue Locally Without Drive")
+                        Text(stringResource(R.string.ui_continue_locally_without_drive))
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -268,7 +265,7 @@ fun GoogleSignInScreen(
                             enabled = !uiState.isBusy,
                             onClick = { showSignOutConfirm = true }
                         ) {
-                            Text("Sign Out", color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_sign_out), color = colors.textSecondary)
                         }
                     }
 
@@ -278,7 +275,7 @@ fun GoogleSignInScreen(
                         AlertDialog(
                             onDismissRequest = { showSignOutConfirm = false },
                             containerColor = colors.surfaceElevated,
-                            title = { Text("Sign out of Executing?", color = colors.textPrimary) },
+                            title = { Text(stringResource(R.string.ui_sign_out_of_executing), color = colors.textPrimary) },
                             text = {
                                 Text(
                                     "Your data stays protected on this device and you must sign in with Google again to access it. " +
@@ -297,11 +294,11 @@ fun GoogleSignInScreen(
                                         containerColor = colors.accent,
                                         contentColor = colors.onAccent
                                     )
-                                ) { Text("Sign Out") }
+                                ) { Text(stringResource(R.string.ui_sign_out)) }
                             },
                             dismissButton = {
                                 TextButton(onClick = { showSignOutConfirm = false }) {
-                                    Text("Cancel", color = colors.textSecondary)
+                                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                                 }
                             }
                         )
@@ -325,14 +322,13 @@ fun GoogleSignInScreen(
                             modifier = Modifier.fillMaxWidth().height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
-                            Text("Choose Different Google Account")
+                            Text(stringResource(R.string.ui_choose_different_google_account))
                         }
                     }
 
                     if (!uiState.isOAuthConfigured) {
                         if (uiState.allowUnconfiguredDevBypass) {
-                            Text(
-                                text = "Developer build notice: Google OAuth Web Client ID is not configured yet (see GOOGLE_AUTH_SETUP.md).",
+                            Text(stringResource(R.string.ui_developer_build_notice_google_oauth_web_client_id_is_not),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textTertiary,
                                 textAlign = TextAlign.Center
@@ -343,11 +339,10 @@ fun GoogleSignInScreen(
                                 modifier = Modifier.fillMaxWidth().height(48.dp),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Text("Continue (Unconfigured Dev Build)")
+                                Text(stringResource(R.string.ui_continue_unconfigured_dev_build))
                             }
                         } else {
-                            Text(
-                                text = "Google Sign-In is not configured in this build yet. Add the Web OAuth Client ID (see GOOGLE_AUTH_SETUP.md).",
+                            Text(stringResource(R.string.ui_google_sign_in_is_not_configured_in_this_build_yet_add_th),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.danger,
                                 textAlign = TextAlign.Center
@@ -387,8 +382,7 @@ private fun SignInDiagnosticsHelpCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Trouble signing in?",
+                Text(stringResource(R.string.ui_trouble_signing_in),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.textPrimary
                 )
@@ -411,8 +405,7 @@ private fun SignInDiagnosticsHelpCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
-                    Text(
-                        text = "• Ensure a Google account is signed in under Android Settings, Play Services is up to date, and this APK's package + SHA-1 fingerprint (plus your Gmail if OAuth is in Testing) are registered in Google Cloud Console.",
+                    Text(stringResource(R.string.ui_ensure_a_google_account_is_signed_in_under_android_settin),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )

@@ -229,8 +229,7 @@ fun PremiumPlansScreen(
                                     .clip(CircleShape)
                             )
                         }
-                        Text(
-                            text = "Executing Premium",
+                        Text(stringResource(R.string.ui_executing_premium),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = colors.textPrimary,
                             maxLines = 1,
@@ -245,8 +244,7 @@ fun PremiumPlansScreen(
                         },
                         modifier = Modifier.heightIn(min = 44.dp)
                     ) {
-                        Text(
-                            text = "Continue Free",
+                        Text(stringResource(R.string.ui_continue_free),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.textSecondary
                         )
@@ -434,19 +432,16 @@ fun PremiumPlansScreen(
                         Row(
                             modifier = Modifier.semantics(mergeDescendants = true) { heading() }
                         ) {
-                            Text(
-                                text = "Choose your ",
+                            Text(stringResource(R.string.ui_choose_your),
                                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "experience",
+                            Text(stringResource(R.string.ui_experience),
                                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = colors.accent
                             )
                         }
-                        Text(
-                            text = "Habits, Diary and Library stay yours. Premium adds the shield.",
+                        Text(stringResource(R.string.ui_habits_diary_and_library_stay_yours_premium_adds_the_shie),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -625,8 +620,7 @@ fun PremiumPlansScreen(
                         // P3 Part 2: single "Continue Free" escape lives in the header. The footer
                         // keeps only the honest earned-passes entry point (no duplicate CTA).
                         TextButton(onClick = onOpenRanksAndRewards) {
-                            Text(
-                                text = "Earn Temporary Passes via Ranks",
+                            Text(stringResource(R.string.ui_earn_temporary_passes_via_ranks),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.accent
                             )
@@ -644,8 +638,7 @@ fun PremiumPlansScreen(
                             tint = colors.textTertiary,
                             modifier = Modifier.size(15.dp).padding(top = 2.dp)
                         )
-                        Text(
-                            text = "Private & local-first. Subscriptions and the lifetime unlock are billed and managed by Google Play; cancel anytime in Play Store → Payments & subscriptions.",
+                        Text(stringResource(R.string.ui_private_local_first_subscriptions_and_the_lifetime_unlock),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textTertiary
                         )
@@ -669,8 +662,7 @@ fun PremiumPlansScreen(
         AlertDialog(
             onDismissRequest = { purchaseMessage = null },
             title = {
-                Text(
-                    text = "Google Play",
+                Text(stringResource(R.string.ui_google_play),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },
@@ -679,7 +671,7 @@ fun PremiumPlansScreen(
             },
             confirmButton = {
                 TextButton(onClick = { purchaseMessage = null }) {
-                    Text("OK", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_ok), fontWeight = FontWeight.Bold)
                 }
             }
         )
@@ -689,8 +681,7 @@ fun PremiumPlansScreen(
         AlertDialog(
             onDismissRequest = { restoreMessage = null },
             title = {
-                Text(
-                    text = "Restore Purchases",
+                Text(stringResource(R.string.ui_restore_purchases),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
             },
@@ -699,7 +690,7 @@ fun PremiumPlansScreen(
             },
             confirmButton = {
                 TextButton(onClick = { restoreMessage = null }) {
-                    Text("Close", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_close), fontWeight = FontWeight.Bold)
                 }
             }
         )

@@ -149,8 +149,7 @@ fun NotificationsSettingsScreen(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             border = BorderStroke(ExecutingBorders.standard, colors.border)
                         ) {
-                            Text(
-                                text = "Allow Notification Permission",
+                            Text(stringResource(R.string.ui_allow_notification_permission),
                                 color = colors.textPrimary
                             )
                         }
@@ -160,8 +159,7 @@ fun NotificationsSettingsScreen(
 
             item {
                 ExecutingCard {
-                    Text(
-                        "REMINDER TYPES",
+                    Text(stringResource(R.string.ui_reminder_types),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.textSecondary
                     )
@@ -306,8 +304,7 @@ fun PrivacySecurityScreen(
         ) {
             item {
                 ExecutingCard(elevated = true) {
-                    Text(
-                        "PRIVACY GUARANTEES",
+                    Text(stringResource(R.string.ui_privacy_guarantees),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.textSecondary
                     )
@@ -541,8 +538,7 @@ fun AboutScreen(
                             )
                         }
 
-                        Text(
-                            text = "EVOREZ",
+                        Text(stringResource(R.string.ui_evorez),
                             style = MaterialTheme.typography.headlineMedium.copy(
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.8.sp
@@ -616,8 +612,7 @@ fun AboutScreen(
                             color = colors.accentSoft,
                             border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder)
                         ) {
-                            Text(
-                                text = "DM me",
+                            Text(stringResource(R.string.ui_dm_me),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = colors.accent,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -643,21 +638,18 @@ fun AboutScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Diagnostics",
+                            Text(stringResource(R.string.ui_diagnostics),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Crash & Google Play Billing notes from this device",
+                            Text(stringResource(R.string.ui_crash_google_play_billing_notes_from_this_device),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Text(
-                            text = "View",
+                        Text(stringResource(R.string.ui_view),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.accent
                         )
@@ -670,8 +662,7 @@ fun AboutScreen(
             AlertDialog(
                 onDismissRequest = { diagnosticsText = null },
                 title = {
-                    Text(
-                        text = "Diagnostics",
+                    Text(stringResource(R.string.ui_diagnostics),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                     )
                 },
@@ -688,12 +679,12 @@ fun AboutScreen(
                         haptics.buttonPress()
                         copyToClipboard(context, text)
                     }) {
-                        Text("Copy", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ui_copy), fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { diagnosticsText = null }) {
-                        Text("Close")
+                        Text(stringResource(R.string.a11y_close))
                     }
                 }
             )

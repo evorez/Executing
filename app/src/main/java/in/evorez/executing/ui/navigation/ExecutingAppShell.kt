@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.navigation
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -1814,7 +1816,7 @@ fun ExecutingAppShell(
     if (legacyImportPromptVisible) {
         AlertDialog(
             onDismissRequest = { if (!legacyImportInFlight) legacyImportPromptVisible = false },
-            title = { Text("Import existing local data?") },
+            title = { Text(stringResource(R.string.ui_import_existing_local_data)) },
             text = {
                 Text(
                     "This device still holds data that was created before accounts were separated. " +
@@ -1851,7 +1853,7 @@ fun ExecutingAppShell(
                             legacyImportPromptVisible = false
                         }
                     }
-                ) { Text("No, never ask again") }
+                ) { Text(stringResource(R.string.ui_no_never_ask_again)) }
             }
         )
     }

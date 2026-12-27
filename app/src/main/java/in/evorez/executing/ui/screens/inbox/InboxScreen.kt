@@ -100,8 +100,7 @@ fun EveningInboxReviewPromptCard(
         modifier = modifier.fillMaxWidth()
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Evening Inbox Review",
+            Text(stringResource(R.string.ui_evening_inbox_review),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
             )
@@ -120,7 +119,7 @@ fun EveningInboxReviewPromptCard(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     border = BorderStroke(ExecutingBorders.standard, colors.border)
                 ) {
-                    Text("Skip Tonight", color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_skip_tonight), color = colors.textSecondary)
                 }
                 Button(
                     onClick = onReviewNow,
@@ -189,7 +188,7 @@ fun InboxScreen(
             onBack = onBack,
             actions = {
                 TextButton(onClick = onOpenSmartImport) {
-                    Text("Import", color = colors.accent)
+                    Text(stringResource(R.string.ui_import), color = colors.accent)
                 }
                 IconButton(
                     onClick = onOpenQuickCapture,
@@ -224,14 +223,13 @@ fun InboxScreen(
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = colors.textPrimary
                                 )
-                                Text(
-                                    text = "Schedule what matters for tomorrow, turn repeats into habits, or move reflections to Journal.",
+                                Text(stringResource(R.string.ui_schedule_what_matters_for_tomorrow_turn_repeats_into_habi),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
                             }
                             TextButton(onClick = onDismissEveningReview) {
-                                Text("Done", color = colors.accent)
+                                Text(stringResource(R.string.a11y_done), color = colors.accent)
                             }
                         }
                     }
@@ -242,7 +240,7 @@ fun InboxScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search thoughts, links, or notes...") },
+                    placeholder = { Text(stringResource(R.string.ui_search_thoughts_links_or_notes)) },
                     singleLine = true,
                     colors = executingTextFieldColors(),
                     shape = RoundedCornerShape(ExecutingRadii.md),
@@ -304,7 +302,7 @@ fun InboxScreen(
                                     color = colors.textPrimary
                                 )
                                 TextButton(onClick = { selectedIds = emptySet() }) {
-                                    Text("Clear", color = colors.textSecondary)
+                                    Text(stringResource(R.string.a11y_clear), color = colors.textSecondary)
                                 }
                             }
                             FlowRow(
@@ -317,39 +315,39 @@ fun InboxScreen(
                                         selectedIds = emptySet()
                                     },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) { Text("Today", color = colors.textPrimary) }
+                                ) { Text(stringResource(R.string.a11y_today), color = colors.textPrimary) }
                                 OutlinedButton(
                                     onClick = {
                                         onConvertToTasks(selectedItems, tomorrowIso, false)
                                         selectedIds = emptySet()
                                     },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) { Text("Tomorrow", color = colors.textPrimary) }
+                                ) { Text(stringResource(R.string.ui_tomorrow), color = colors.textPrimary) }
                                 OutlinedButton(
                                     onClick = { pickDateItems = selectedItems },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) { Text("Pick Date", color = colors.textPrimary) }
+                                ) { Text(stringResource(R.string.ui_pick_date), color = colors.textPrimary) }
                                 OutlinedButton(
                                     onClick = {
                                         onConvertToJournal(selectedItems, todayIso)
                                         selectedIds = emptySet()
                                     },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) { Text("Journal", color = colors.textPrimary) }
+                                ) { Text(stringResource(R.string.ui_journal), color = colors.textPrimary) }
                                 OutlinedButton(
                                     onClick = {
                                         onBulkSetKind(selectedItems.map { it.id }, InboxItemKind.READ_LATER)
                                         selectedIds = emptySet()
                                     },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) { Text("Read Later", color = colors.textPrimary) }
+                                ) { Text(stringResource(R.string.ui_read_later), color = colors.textPrimary) }
                                 OutlinedButton(
                                     onClick = {
                                         onBulkDelete(selectedItems.map { it.id })
                                         selectedIds = emptySet()
                                     },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) { Text("Delete", color = colors.danger) }
+                                ) { Text(stringResource(R.string.a11y_delete), color = colors.danger) }
                             }
                         }
                     }
@@ -438,12 +436,12 @@ fun InboxScreen(
                         pickDateItems = null
                     }
                 ) {
-                    Text("Select", color = colors.accent, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_select), color = colors.accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pickDateItems = null }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
             }
         ) {
@@ -455,7 +453,7 @@ fun InboxScreen(
         AlertDialog(
             onDismissRequest = { habitConvertItem = null },
             containerColor = colors.surface,
-            title = { Text("Convert to Habit", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_convert_to_habit), color = colors.textPrimary) },
             text = {
                 Text(
                     text = "Create a recurring habit from \"${item.content.take(60)}\". Past days remain untouched with zero artificial completions.",
@@ -471,12 +469,12 @@ fun InboxScreen(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Daily Habit") }
+                ) { Text(stringResource(R.string.ui_daily_habit)) }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { habitConvertItem = null }) {
-                        Text("Cancel", color = colors.textSecondary)
+                        Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                     }
                     OutlinedButton(
                         onClick = {
@@ -484,7 +482,7 @@ fun InboxScreen(
                             habitConvertItem = null
                         },
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Weekly", color = colors.textPrimary) }
+                    ) { Text(stringResource(R.string.ui_weekly), color = colors.textPrimary) }
                 }
             }
         )
@@ -688,13 +686,13 @@ private fun InboxEditDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
-        title = { Text("Edit Inbox Item", color = colors.textPrimary) },
+        title = { Text(stringResource(R.string.ui_edit_inbox_item), color = colors.textPrimary) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = content,
                     onValueChange = { content = it.take(InboxEngine.MAX_ITEM_CHARS) },
-                    label = { Text("Text") },
+                    label = { Text(stringResource(R.string.ui_text)) },
                     minLines = 2,
                     maxLines = 4,
                     colors = executingTextFieldColors(),
@@ -703,7 +701,7 @@ private fun InboxEditDialog(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(InboxEngine.MAX_NOTE_CHARS) },
-                    label = { Text("Note") },
+                    label = { Text(stringResource(R.string.ui_note)) },
                     maxLines = 3,
                     colors = executingTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -748,11 +746,11 @@ private fun InboxEditDialog(
                 },
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.ui_save)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
             }
         }
     )

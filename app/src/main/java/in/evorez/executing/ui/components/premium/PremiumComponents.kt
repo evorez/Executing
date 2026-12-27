@@ -1,5 +1,6 @@
 package `in`.evorez.executing.ui.components.premium
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
@@ -292,8 +293,7 @@ fun LaunchOfferBanner(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             PremiumBadge(text = model.eyebrow, isLaunch = true)
-            Text(
-                text = "Introductory pricing",
+            Text(stringResource(R.string.ui_introductory_pricing),
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                 color = palette.champagneGoldText
             )
@@ -554,14 +554,12 @@ fun ExpandableComparisonSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                Text(
-                    text = "Compare Free & Premium",
+                Text(stringResource(R.string.ui_compare_free_premium),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                     color = colors.textPrimary,
                     modifier = Modifier.semantics { heading() }
                 )
-                Text(
-                    text = "Core tracking, encrypted backup, App Lock & earned ranks stay free.",
+                Text(stringResource(R.string.ui_core_tracking_encrypted_backup_app_lock_earned_ranks_stay),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -597,8 +595,7 @@ fun ExpandableComparisonSection(
                         }
                     }
                 }
-                Text(
-                    text = "All features remain accessible in early access. Specific Premium boundaries are provisional.",
+                Text(stringResource(R.string.ui_all_features_remain_accessible_in_early_access_specific_p),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textTertiary
                 )
@@ -675,8 +672,7 @@ fun PremiumFaqSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            text = "Frequently Asked Questions",
+        Text(stringResource(R.string.ui_frequently_asked_questions),
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
             color = colors.textPrimary,
             modifier = Modifier.semantics { heading() }.padding(bottom = 4.dp)
@@ -888,8 +884,7 @@ fun PremiumFeaturePreview(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text(
-                                text = "AaBb · Precision Display",
+                            Text(stringResource(R.string.ui_aabb_precision_display),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = colors.textPrimary
                             )
@@ -942,13 +937,11 @@ fun PremiumFeaturePreview(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Execution Heatmap",
+                        Text(stringResource(R.string.ui_execution_heatmap),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = colors.textPrimary
                         )
-                        Text(
-                            text = "88 · 14d Streak",
+                        Text(stringResource(R.string.ui_88_14d_streak),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFeatureSettings = "tnum"
@@ -1118,8 +1111,7 @@ fun TemporaryAccessCard(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     border = BorderStroke(ExecutingBorders.hairline, luminaStyle.accent.copy(alpha = 0.5f))
                 ) {
-                    Text(
-                        text = "View Ranks & Earned Progress",
+                    Text(stringResource(R.string.ui_view_ranks_earned_progress),
                         color = luminaStyle.accent,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -1355,8 +1347,7 @@ fun PremiumUpgradeSheet(
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = palette.champagneGoldText
                     )
-                    Text(
-                        text = "Purchases coming soon. Your current setup and edits stay intact.",
+                    Text(stringResource(R.string.ui_purchases_coming_soon_your_current_setup_and_edits_stay_i),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -1375,7 +1366,7 @@ fun PremiumUpgradeSheet(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                     shape = RoundedCornerShape(ExecutingRadii.pill)
                 ) {
-                    Text("Not Now", color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_not_now), color = colors.textSecondary)
                 }
                 Button(
                     onClick = {
@@ -1390,7 +1381,7 @@ fun PremiumUpgradeSheet(
                         contentColor = ExecutingPremiumTokens.ObsidianCore
                     )
                 ) {
-                    Text("Explore Plans", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_explore_plans), fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))

@@ -112,14 +112,12 @@ fun VsPastYouInsightCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column {
-                Text(
-                    text = "VS PAST YOU",
+                Text(stringResource(R.string.ui_vs_past_you),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.accent
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "Personal Trajectory",
+                Text(stringResource(R.string.ui_personal_trajectory),
                     style = MaterialTheme.typography.titleMedium,
                     color = colors.textPrimary
                 )
@@ -133,8 +131,7 @@ fun VsPastYouInsightCard(
                         actions.openFlexCard(`in`.evorez.executing.data.backup.FlexCardCategory.VS_PAST_YOU)
                     }
                 ) {
-                    Text(
-                        text = "Flex Card",
+                    Text(stringResource(R.string.ui_flex_card),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.accent,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -255,22 +252,19 @@ fun AtRiskHabitsInsightCard(
     val highlighted = remember(assessments) { assessments.filter { it.tier != RiskTier.STABLE } }
 
     ExecutingCard(modifier = modifier, customPadding = PaddingValues(16.dp)) {
-        Text(
-            text = "AT-RISK PREDICTOR",
+        Text(stringResource(R.string.ui_at_risk_predictor),
             style = MaterialTheme.typography.labelSmall,
             color = colors.warning
         )
         Spacer(Modifier.height(4.dp))
-        Text(
-            text = "Habit Stability Check",
+        Text(stringResource(R.string.ui_habit_stability_check),
             style = MaterialTheme.typography.titleMedium,
             color = colors.textPrimary
         )
         Spacer(Modifier.height(8.dp))
         when {
             assessments.isEmpty() -> {
-                Text(
-                    text = "No open habits with enough history are flagged today.",
+                Text(stringResource(R.string.ui_no_open_habits_with_enough_history_are_flagged_today),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )

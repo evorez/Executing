@@ -631,7 +631,7 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Filter tasks by name or note...") },
+                placeholder = { Text(stringResource(R.string.ui_filter_tasks_by_name_or_note)) },
                 singleLine = true,
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = executingTextFieldColors(),
@@ -1164,8 +1164,7 @@ private fun LazyListScope.tasksScreenDayItems(
                                                         classicPhase4.unskipTask(task)
                                                     }
                                             ) {
-                                                Text(
-                                                    text = "Restore",
+                                                Text(stringResource(R.string.ui_restore),
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                     color = colors.accent,
                                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1486,8 +1485,7 @@ private fun LazyListScope.tasksScreenDayItems(
                                                                 props.onSetExplicitState(habit, selectedIso, HabitDayState.PENDING)
                                                             }
                                                     ) {
-                                                        Text(
-                                                            text = "Restore to Pending",
+                                                        Text(stringResource(R.string.ui_restore_to_pending),
                                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                             color = colors.accent,
                                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1519,7 +1517,7 @@ private fun LazyListScope.tasksScreenDayItems(
                                     color = colors.textPrimary
                                 )
                             }
-                            Text("+ Add", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                            Text(stringResource(R.string.ui_add_3), style = MaterialTheme.typography.labelLarge, color = colors.accent)
                         }
                     }
                 }
@@ -1545,7 +1543,7 @@ private fun LazyListScope.tasksScreenDayItems(
                                     color = colors.textSecondary
                                 )
                             }
-                            Text("Review →", color = colors.accent, style = MaterialTheme.typography.labelLarge)
+                            Text(stringResource(R.string.ui_review), color = colors.accent, style = MaterialTheme.typography.labelLarge)
                         }
                     }
                 }
@@ -1667,8 +1665,7 @@ private fun LazyListScope.tasksScreenDayItems(
                                             color = colors.textPrimary
                                         )
                                     }
-                                    Text(
-                                        text = "View →",
+                                    Text(stringResource(R.string.ui_view_2),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = colors.accent
                                     )
@@ -1788,7 +1785,7 @@ private fun TasksScreenModals(
             onDismissRequest = onDismissRolloverDialog,
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("Move Unfinished Tasks", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_move_unfinished_tasks), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Select tasks to roll over to ${formatFriendlyDate(selectedDate, today)}:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
@@ -1821,10 +1818,10 @@ private fun TasksScreenModals(
                     enabled = selectedIds.isNotEmpty(),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Move") }
+                ) { Text(stringResource(R.string.ui_move)) }
             },
             dismissButton = {
-                TextButton(onClick = onDismissRolloverDialog) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = onDismissRolloverDialog) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -1934,8 +1931,8 @@ private fun FutureDateActionsSheet(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Add Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Text("Includes time, reminder & alarm options", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_add_task_2), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_includes_time_reminder_alarm_options), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                     Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                 }
@@ -1949,7 +1946,7 @@ private fun FutureDateActionsSheet(
                 ) {
                     Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Apply Day Template", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_apply_day_template), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                         Text("Load a blueprint onto ${formatFriendlyDate(date, today)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                     Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
@@ -1964,8 +1961,8 @@ private fun FutureDateActionsSheet(
                 ) {
                     Icon(Icons.Outlined.EditNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Open Journal", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                        Text("Write notes or plan ahead", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_open_journal), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_write_notes_or_plan_ahead), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                     Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                 }
@@ -1975,7 +1972,7 @@ private fun FutureDateActionsSheet(
                 onClick = onDismiss,
                 modifier = Modifier.align(Alignment.End)
             ) {
-                Text("View Scheduled Tasks", color = colors.textSecondary)
+                Text(stringResource(R.string.ui_view_scheduled_tasks), color = colors.textSecondary)
             }
             Spacer(modifier = Modifier.height(10.dp))
         }
@@ -2050,7 +2047,7 @@ private fun TasksTemplatesSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Day Templates", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_day_templates), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                     Text("Apply or manage blueprints for ${formatFriendlyDateIso(selectedIso)}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2067,7 +2064,7 @@ private fun TasksTemplatesSheet(
                         ) {
                             Icon(Icons.Outlined.ContentPaste, contentDescription = stringResource(R.string.a11y_smart_paste), modifier = Modifier.size(15.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Smart Paste", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.a11y_smart_paste), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     Button(
@@ -2076,13 +2073,13 @@ private fun TasksTemplatesSheet(
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                     ) {
-                        Text("+ Add", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.ui_add_3), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
 
             if (parsedCustom.isNotEmpty()) {
-                Text("YOUR TEMPLATES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_your_templates), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 parsedCustom.forEach { (entity, tpl) ->
                     ExecutingCard(onClick = { onApply(tpl) }) {
                         Row(
@@ -2113,17 +2110,16 @@ private fun TasksTemplatesSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("BUILT-IN TEMPLATES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_built_in_templates), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 if (deletedBuiltInIds.isNotEmpty()) {
                     TextButton(onClick = onRestoreDefaultTemplates) {
-                        Text("Restore defaults", color = colors.accent)
+                        Text(stringResource(R.string.ui_restore_defaults), color = colors.accent)
                     }
                 }
             }
             if (visibleBuiltIns.isEmpty()) {
                 ExecutingCard(recessed = true) {
-                    Text(
-                        text = "All built-in templates hidden. Tap Restore defaults above to bring them back.",
+                    Text(stringResource(R.string.ui_all_built_in_templates_hidden_tap_restore_defaults_above),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -2162,7 +2158,7 @@ private fun TasksTemplatesSheet(
             onDismissRequest = { showCreateCustom = false },
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("Add Day Template", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_add_day_template), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -2177,7 +2173,7 @@ private fun TasksTemplatesSheet(
                     OutlinedTextField(
                         value = tplName,
                         onValueChange = { tplName = it },
-                        label = { Text("Template Name") },
+                        label = { Text(stringResource(R.string.ui_template_name)) },
                         singleLine = true,
                         shape = RoundedCornerShape(ExecutingRadii.sm),
                         colors = executingTextFieldColors()
@@ -2185,7 +2181,7 @@ private fun TasksTemplatesSheet(
                     OutlinedTextField(
                         value = tplDesc,
                         onValueChange = { tplDesc = it },
-                        label = { Text("Description (optional)") },
+                        label = { Text(stringResource(R.string.ui_description_optional)) },
                         shape = RoundedCornerShape(ExecutingRadii.sm),
                         colors = executingTextFieldColors()
                     )
@@ -2225,10 +2221,10 @@ private fun TasksTemplatesSheet(
                     enabled = tplName.isNotBlank(),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Save Template") }
+                ) { Text(stringResource(R.string.ui_save_template)) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateCustom = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showCreateCustom = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -2643,7 +2639,7 @@ private fun TasksScreenHabitRowInner(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Edit") },
+                            text = { Text(stringResource(R.string.a11y_edit)) },
                             leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 onMenuOpenChange(false)
@@ -2651,7 +2647,7 @@ private fun TasksScreenHabitRowInner(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Duplicate") },
+                            text = { Text(stringResource(R.string.ui_duplicate)) },
                             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 onMenuOpenChange(false)
@@ -2660,7 +2656,7 @@ private fun TasksScreenHabitRowInner(
                         )
                         if (canMoveUp) {
                             DropdownMenuItem(
-                                text = { Text("Move Up") },
+                                text = { Text(stringResource(R.string.ui_move_up)) },
                                 leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     onMenuOpenChange(false)
@@ -2670,7 +2666,7 @@ private fun TasksScreenHabitRowInner(
                         }
                         if (canMoveDown) {
                             DropdownMenuItem(
-                                text = { Text("Move Down") },
+                                text = { Text(stringResource(R.string.ui_move_down)) },
                                 leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp)) },
                                 onClick = {
                                     onMenuOpenChange(false)
@@ -2694,7 +2690,7 @@ private fun TasksScreenHabitRowInner(
                         }
                     )
                     DropdownMenuItem(
-                        text = { Text("Delete", color = colors.danger) },
+                        text = { Text(stringResource(R.string.a11y_delete), color = colors.danger) },
                         leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp)) },
                         onClick = {
                             onMenuOpenChange(false)

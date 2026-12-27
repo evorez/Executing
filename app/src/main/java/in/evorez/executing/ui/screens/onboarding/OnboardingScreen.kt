@@ -808,8 +808,7 @@ private fun OnboardingTopChrome(
                 onClick = onSkip,
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text(
-                    text = "Skip",
+                Text(stringResource(R.string.ui_skip),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = mutedInk
                 )
@@ -964,8 +963,7 @@ private fun OnboardingPage1Beginning(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            Text(
-                text = "EXECUTING",
+            Text(stringResource(R.string.ui_executing),
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontSize = 14.sp,
                     letterSpacing = 3.2.sp,
@@ -989,8 +987,7 @@ private fun OnboardingPage1Beginning(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            Text(
-                text = "Build better habits, organize your day, and turn goals into progress.",
+            Text(stringResource(R.string.ui_build_better_habits_organize_your_day_and_turn_goals_into),
                 style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
                 color = colors.textSecondary,
                 textAlign = TextAlign.Center,
@@ -1061,8 +1058,7 @@ private fun OnboardingPage1Beginning(
                     disabledContentColor = colors.onAccent.copy(alpha = 0.75f)
                 )
             ) {
-                Text(
-                    text = "Get Started",
+                Text(stringResource(R.string.ui_get_started),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
@@ -1209,7 +1205,7 @@ private fun OnboardingEditionCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(13.dp), tint = colors.textSecondary)
-                            Text("Pro", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_pro_2), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                         }
                     }
                 } else if (isSelected) {
@@ -1223,7 +1219,7 @@ private fun OnboardingEditionCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.onAccent)
-                            Text("Selected", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.onAccent)
+                            Text(stringResource(R.string.a11y_selected), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.onAccent)
                         }
                     }
                 }
@@ -1416,8 +1412,7 @@ private fun OnboardingPage4FirstMission(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Your First Mission",
+                Text(stringResource(R.string.ui_your_first_mission),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = editionStyle.accent
                 )
@@ -1435,8 +1430,7 @@ private fun OnboardingPage4FirstMission(
                 }
             }
 
-            Text(
-                text = "Start small.",
+            Text(stringResource(R.string.ui_start_small),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontFamily = editionStyle.headerFont,
                     fontWeight = FontWeight.Bold
@@ -1444,8 +1438,7 @@ private fun OnboardingPage4FirstMission(
                 color = editionStyle.inkPrimary
             )
 
-            Text(
-                text = "Toggle, rename, or customize your starter plan. You can edit everything later.",
+            Text(stringResource(R.string.ui_toggle_rename_or_customize_your_starter_plan_you_can_edit),
                 style = MaterialTheme.typography.bodyMedium,
                 color = editionStyle.inkSecondary
             )
@@ -1671,8 +1664,7 @@ private fun OnboardingPage4FirstMission(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.End
                                 ) {
-                                    Text(
-                                        text = "Target:",
+                                    Text(stringResource(R.string.ui_target_2),
                                         style = MaterialTheme.typography.labelMedium,
                                         color = editionStyle.inkSecondary
                                     )
@@ -1895,7 +1887,7 @@ private fun OnboardingPage4FirstMission(
                         OutlinedTextField(
                             value = customHabitName,
                             onValueChange = { customHabitName = it },
-                            placeholder = { Text("e.g., Morning Mobility") },
+                            placeholder = { Text(stringResource(R.string.ui_e_g_morning_mobility)) },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                             keyboardActions = KeyboardActions(
@@ -1921,7 +1913,7 @@ private fun OnboardingPage4FirstMission(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             colors = ButtonDefaults.buttonColors(containerColor = editionStyle.accent, contentColor = editionStyle.onAccent)
                         ) {
-                            Text("Add")
+                            Text(stringResource(R.string.a11y_add))
                         }
                     }
                 }
@@ -1937,7 +1929,7 @@ private fun OnboardingPage4FirstMission(
                 ) {
                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Add Custom Habit")
+                    Text(stringResource(R.string.ui_add_custom_habit))
                 }
             }
 
@@ -1996,8 +1988,7 @@ private fun OnboardingPage4FirstMission(
                     .align(Alignment.CenterHorizontally)
                     .heightIn(min = 48.dp)
             ) {
-                Text(
-                    text = "Start without adding habits",
+                Text(stringResource(R.string.ui_start_without_adding_habits),
                     style = MaterialTheme.typography.labelLarge,
                     color = editionStyle.inkSecondary
                 )
@@ -2041,8 +2032,7 @@ private fun OnboardingBackupConfirmDialog(
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = colors.textPrimary
                 )
-                Text(
-                    text = "Your restored settings and edition will be preserved, and you'll land straight on your Home dashboard.",
+                Text(stringResource(R.string.ui_your_restored_settings_and_edition_will_be_preserved_and),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -2060,7 +2050,7 @@ private fun OnboardingBackupConfirmDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isBusy) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
             }
         }
     )

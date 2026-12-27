@@ -573,8 +573,7 @@ fun VertexExecutionScoreCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Execution Score",
+                Text(stringResource(R.string.a11y_execution_score),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
                     color = palette.inkSecondary
                 )

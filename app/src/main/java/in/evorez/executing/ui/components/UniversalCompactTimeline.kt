@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -406,8 +408,7 @@ fun UniversalCompactTimelineJumpBar(
                 }
                 .padding(horizontal = 11.dp, vertical = 4.dp)
         ) {
-            Text(
-                text = "Today",
+            Text(stringResource(R.string.a11y_today),
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = style.accent
@@ -1096,8 +1097,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             if (dateEditable && phase4Actions != null) {
-                                                Text(
-                                                    text = "Restore",
+                                                Text(stringResource(R.string.ui_restore),
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = style.accent,
@@ -1138,8 +1138,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             if (dateEditable && phase4Actions != null) {
-                                                Text(
-                                                    text = "Restore",
+                                                Text(stringResource(R.string.ui_restore),
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = style.accent,
@@ -1172,8 +1171,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "Mood",
+                                    Text(stringResource(R.string.ui_mood),
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = style.inkSecondary
@@ -1197,8 +1195,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                         color = style.inkMuted
                                     )
                                     if (onOpenJournal != null) {
-                                        Text(
-                                            text = "Open →",
+                                        Text(stringResource(R.string.ui_open),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = style.accent,
@@ -1294,8 +1291,7 @@ fun LazyListScope.universalCompactTimelineItems(
                                     modifier = Modifier.size(13.dp)
                                 )
                             }
-                            Text(
-                                text = "Add task",
+                            Text(stringResource(R.string.ui_add_task),
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = style.inkMuted

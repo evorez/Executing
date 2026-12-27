@@ -1,5 +1,7 @@
 package `in`.evorez.executing
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import android.content.Intent
 import android.os.Bundle
@@ -167,7 +169,7 @@ class ShareReceiverActivity : FragmentActivity() {
                                 OutlinedButton(
                                     onClick = { finish() },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
-                                ) { Text("Cancel", color = colors.textPrimary) }
+                                ) { Text(stringResource(R.string.a11y_cancel), color = colors.textPrimary) }
                                 Button(
                                     onClick = { promptUnlock() },
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
@@ -175,7 +177,7 @@ class ShareReceiverActivity : FragmentActivity() {
                                         containerColor = colors.accent,
                                         contentColor = colors.onAccent
                                     )
-                                ) { Text("Unlock") }
+                                ) { Text(stringResource(R.string.ui_unlock)) }
                             }
                         }
                     }
@@ -231,25 +233,22 @@ class ShareReceiverActivity : FragmentActivity() {
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column {
-                                    Text(
-                                        text = "Share to EXECUTING",
+                                    Text(stringResource(R.string.ui_share_to_executing),
                                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                                         color = colors.textPrimary
                                     )
-                                    Text(
-                                        text = "Offline capture · zero background tracking",
+                                    Text(stringResource(R.string.ui_offline_capture_zero_background_tracking),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary
                                     )
                                 }
                                 TextButton(onClick = { finish() }) {
-                                    Text("Cancel", color = colors.textSecondary)
+                                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                                 }
                             }
 
                             if (!payload.isValid && editableText.isBlank()) {
-                                Text(
-                                    text = "No shareable text was provided by the sending app.",
+                                Text(stringResource(R.string.ui_no_shareable_text_was_provided_by_the_sending_app),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = colors.danger
                                 )
@@ -261,7 +260,7 @@ class ShareReceiverActivity : FragmentActivity() {
                                     editableText = it.take(InboxEngine.MAX_ITEM_CHARS * 4)
                                     errorMsg = null
                                 },
-                                label = { Text("Shared content") },
+                                label = { Text(stringResource(R.string.ui_shared_content)) },
                                 minLines = 3,
                                 maxLines = 7,
                                 colors = executingTextFieldColors(),
@@ -282,7 +281,7 @@ class ShareReceiverActivity : FragmentActivity() {
                             OutlinedTextField(
                                 value = note,
                                 onValueChange = { note = it.take(InboxEngine.MAX_NOTE_CHARS) },
-                                label = { Text("Optional note") },
+                                label = { Text(stringResource(R.string.ui_optional_note)) },
                                 singleLine = false,
                                 maxLines = 3,
                                 colors = executingTextFieldColors(),

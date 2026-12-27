@@ -340,8 +340,7 @@ fun NeonCreateHabitScreen(
                         onClick = { requestClose() },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text(
-                            text = "Cancel",
+                        Text(stringResource(R.string.a11y_cancel),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.cyan
                         )
@@ -488,7 +487,7 @@ fun NeonCreateHabitScreen(
                         cursorBrush = SolidColor(palette.cyan),
                         decorationBox = { inner ->
                             if (title.isEmpty()) {
-                                Text("What needs to get done?", style = MaterialTheme.typography.bodyMedium, color = palette.inkMuted)
+                                Text(stringResource(R.string.ui_what_needs_to_get_done), style = MaterialTheme.typography.bodyMedium, color = palette.inkMuted)
                             }
                             inner()
                         },
@@ -509,8 +508,8 @@ fun NeonCreateHabitScreen(
                     ) {
                         NeonRowLeadIcon(Icons.Outlined.GridView)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Icon", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("Choose an icon", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_icon), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_choose_an_icon), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             NeonIconChoices.take(4).forEach { key ->
@@ -591,8 +590,8 @@ fun NeonCreateHabitScreen(
                     ) {
                         NeonRowLeadIcon(Icons.Outlined.CalendarToday)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Frequency", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("How often do you do it?", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_frequency), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_how_often_do_you_do_it), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -643,7 +642,7 @@ fun NeonCreateHabitScreen(
                     }
                     if (scheduleChoice == NeonScheduleChoice.HOURLY) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Interval:", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_interval), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                             listOf(1, 2, 3, 4, 6).forEach { hrs ->
                                 val active = hourlyInterval == hrs
                                 Surface(
@@ -747,7 +746,7 @@ fun NeonCreateHabitScreen(
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Clear", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.a11y_clear), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     Switch(
@@ -792,8 +791,8 @@ fun NeonCreateHabitScreen(
                     ) {
                         NeonRowLeadIcon(Icons.Outlined.TrackChanges)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Goal Type", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("What are you tracking?", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_goal_type_2), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_what_are_you_tracking), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     FlowRow(
@@ -843,7 +842,7 @@ fun NeonCreateHabitScreen(
                             NeonRowLeadIcon(Icons.Outlined.HourglassEmpty)
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(if (goalType == NeonGoalType.DURATION) "Duration" else "Target Count", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("How much each time?", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_how_much_each_time), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                             }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 NeonCircleIconButton(
@@ -879,7 +878,7 @@ fun NeonCreateHabitScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Unit", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_unit), style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
                                 Box(
                                     modifier = Modifier
                                         .width(155.dp)
@@ -896,7 +895,7 @@ fun NeonCreateHabitScreen(
                                         cursorBrush = SolidColor(palette.cyan),
                                         decorationBox = { inner ->
                                             if (unit.isEmpty()) {
-                                                Text("cups, pages, times", style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+                                                Text(stringResource(R.string.ui_cups_pages_times), style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
                                             }
                                             inner()
                                         },
@@ -921,8 +920,8 @@ fun NeonCreateHabitScreen(
                     ) {
                         NeonRowLeadIcon(Icons.Outlined.Layers)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Category", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("Group your habit.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_category_2), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_group_your_habit), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -994,8 +993,8 @@ fun NeonCreateHabitScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Pin to Top 3 Priorities", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                    Text("Feature this mission in daily Top 3.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                    Text(stringResource(R.string.ui_pin_to_top_3_priorities), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text(stringResource(R.string.ui_feature_this_mission_in_daily_top_3), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                                 }
                                 Switch(
                                     checked = isTopThree,
@@ -1008,7 +1007,7 @@ fun NeonCreateHabitScreen(
                             }
 
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("Color", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_color), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     NeonSwatches.forEach { (key, col) ->
                                         val selected = selectedColorKey == key
@@ -1041,7 +1040,7 @@ fun NeonCreateHabitScreen(
                                 val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
                                 if (compatible.isNotEmpty()) {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("Link to Personal Tracker", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                        Text(stringResource(R.string.ui_link_to_personal_tracker), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
                                                 val active = linkedTrackerId == tr?.id
@@ -1321,12 +1320,12 @@ fun NeonCreateHabitScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("Select", color = palette.cyan, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_select), color = palette.cyan, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         ) {
@@ -1338,8 +1337,8 @@ fun NeonCreateHabitScreen(
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
-            text = { Text("Your current draft will be lost if you exit now.", color = palette.inkSecondary) },
+            title = { Text(stringResource(R.string.ui_discard_unsaved_changes), color = palette.inkPrimary) },
+            text = { Text(stringResource(R.string.ui_your_current_draft_will_be_lost_if_you_exit_now), color = palette.inkSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1347,12 +1346,12 @@ fun NeonCreateHabitScreen(
                         onCancelEdit?.invoke()
                     }
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_discard), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep Editing", color = palette.cyan)
+                    Text(stringResource(R.string.ui_keep_editing), color = palette.cyan)
                 }
             }
         )

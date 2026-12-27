@@ -117,7 +117,7 @@ fun MilestoneFeedbackCard(
                             .heightIn(min = 44.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
-                        Text("Smooth")
+                        Text(stringResource(R.string.ui_smooth))
                     }
                     OutlinedButton(
                         onClick = {
@@ -130,7 +130,7 @@ fun MilestoneFeedbackCard(
                             .heightIn(min = 44.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
-                        Text("Needs polish")
+                        Text(stringResource(R.string.ui_needs_polish))
                     }
                 }
                 Row(
@@ -144,8 +144,7 @@ fun MilestoneFeedbackCard(
                         },
                         modifier = Modifier.heightIn(min = 36.dp)
                     ) {
-                        Text(
-                            text = "Don't ask again",
+                        Text(stringResource(R.string.ui_don_t_ask_again),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )

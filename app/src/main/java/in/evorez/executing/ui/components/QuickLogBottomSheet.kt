@@ -526,8 +526,7 @@ fun QuickLogBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Discard unsaved progress?",
+                        Text(stringResource(R.string.ui_discard_unsaved_progress),
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             color = style.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -537,13 +536,13 @@ fun QuickLogBottomSheet(
                                 onClick = { showDiscardConfirm = false },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Keep", color = style.accent, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.ui_keep), color = style.accent, fontWeight = FontWeight.SemiBold)
                             }
                             TextButton(
                                 onClick = { onDismiss() },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("Discard", color = colors.danger, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.a11y_discard), color = colors.danger, fontWeight = FontWeight.SemiBold)
                             }
                         }
                     }
@@ -618,8 +617,7 @@ fun QuickLogBottomSheet(
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = if (isDone) style.success else style.textPrimary
                             )
-                            Text(
-                                text = "Tip: Tap the checkbox or swipe right on any card to complete in one tap.",
+                            Text(stringResource(R.string.ui_tip_tap_the_checkbox_or_swipe_right_on_any_card_to_comple),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = style.textSecondary,
                                 textAlign = TextAlign.Center
@@ -656,8 +654,7 @@ fun QuickLogBottomSheet(
                                     color = style.textPrimary
                                 )
                             }
-                            Text(
-                                text = "Success means avoiding this habit for the selected day.",
+                            Text(stringResource(R.string.ui_success_means_avoiding_this_habit_for_the_selected_day),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = style.textSecondary
                             )
@@ -681,8 +678,7 @@ fun QuickLogBottomSheet(
                                 ) {
                                     Icon(Icons.Outlined.Check, contentDescription = null, tint = style.success, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        "Clean Day",
+                                    Text(stringResource(R.string.ui_clean_day),
                                         color = if (draftValue >= 1.0) style.success else style.textPrimary,
                                         fontWeight = FontWeight.SemiBold
                                     )
@@ -701,8 +697,7 @@ fun QuickLogBottomSheet(
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
                                 ) {
-                                    Text(
-                                        "Slip Recorded",
+                                    Text(stringResource(R.string.ui_slip_recorded),
                                         color = style.textSecondary,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -959,7 +954,7 @@ fun QuickLogBottomSheet(
                                         },
                                         modifier = Modifier.heightIn(min = 48.dp)
                                     ) {
-                                        Text("Done", color = style.accent, fontWeight = FontWeight.SemiBold)
+                                        Text(stringResource(R.string.a11y_done), color = style.accent, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
@@ -1161,7 +1156,7 @@ fun QuickLogBottomSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Start Focus Timer", color = style.accent, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_start_focus_timer), color = style.accent, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -1206,7 +1201,7 @@ fun QuickLogBottomSheet(
                             noteText = it
                             saveError = null
                         },
-                        label = { Text("Note (optional)") },
+                        label = { Text(stringResource(R.string.ui_note_optional)) },
                         singleLine = true,
                         shape = RoundedCornerShape(ExecutingRadii.sm),
                         colors = executingTextFieldColors(),
@@ -1253,7 +1248,7 @@ fun QuickLogBottomSheet(
                         },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Reset", color = style.textSecondary)
+                        Text(stringResource(R.string.a11y_reset), color = style.textSecondary)
                     }
                     Button(
                         onClick = {
@@ -1316,8 +1311,7 @@ fun QuickLogBottomSheet(
                             .weight(1f)
                             .heightIn(min = 48.dp)
                     ) {
-                        Text(
-                            text = "Save Progress",
+                        Text(stringResource(R.string.ui_save_progress),
                             color = style.textPrimary,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
@@ -1345,8 +1339,7 @@ fun QuickLogBottomSheet(
                     ) {
                         Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Complete",
+                        Text(stringResource(R.string.ui_complete),
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             textAlign = TextAlign.Center
@@ -1391,12 +1384,12 @@ fun QuickLogBottomSheet(
                             showDateDialog = false
                         }
                     ) {
-                        Text("Select", color = style.accent)
+                        Text(stringResource(R.string.ui_select), color = style.accent)
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { showDateDialog = false }) {
-                        Text("Cancel", color = style.textSecondary)
+                        Text(stringResource(R.string.a11y_cancel), color = style.textSecondary)
                     }
                 }
             ) {
@@ -1408,7 +1401,7 @@ fun QuickLogBottomSheet(
                 onDismissRequest = { showDateDialog = false },
                 containerColor = style.sheetBg,
                 shape = RoundedCornerShape(style.cardCornerRadius),
-                title = { Text("Choose Eligible Date", color = style.textPrimary) },
+                title = { Text(stringResource(R.string.ui_choose_eligible_date), color = style.textPrimary) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
@@ -1446,8 +1439,7 @@ fun QuickLogBottomSheet(
                                 }
                             }
                         }
-                        Text(
-                            text = "Future dates and older history are locked to protect streak integrity.",
+                        Text(stringResource(R.string.ui_future_dates_and_older_history_are_locked_to_protect_stre),
                             style = MaterialTheme.typography.labelSmall,
                             color = style.textTertiary
                         )
@@ -1455,7 +1447,7 @@ fun QuickLogBottomSheet(
                 },
                 confirmButton = {
                     TextButton(onClick = { showDateDialog = false }) {
-                        Text("Close", color = style.textSecondary)
+                        Text(stringResource(R.string.a11y_close), color = style.textSecondary)
                     }
                 }
             )

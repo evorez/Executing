@@ -192,8 +192,7 @@ fun ExecutionFlexCardSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column {
-                Text(
-                    "Share Execution Flex Card",
+                Text(stringResource(R.string.ui_share_execution_flex_card),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary
                 )
@@ -226,7 +225,7 @@ fun ExecutionFlexCardSheet(
             }
 
             // Category Pills
-            Text("CATEGORY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text(stringResource(R.string.ui_category), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -275,7 +274,7 @@ fun ExecutionFlexCardSheet(
             }
 
             // Edition Template Selector
-            Text("EDITION TEMPLATE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text(stringResource(R.string.ui_edition_template), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -300,7 +299,7 @@ fun ExecutionFlexCardSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("ACCENT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_accent), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 FLEX_ACCENT_OPTIONS.forEach { argb ->
                     val selected = customAccentArgb == argb
                     val swatchColor = if (argb != null) Color(argb) else colors.accent
@@ -326,7 +325,7 @@ fun ExecutionFlexCardSheet(
             OutlinedTextField(
                 value = displayName,
                 onValueChange = { if (it.length <= 28) displayName = it },
-                label = { Text("Display Name (optional)") },
+                label = { Text(stringResource(R.string.ui_display_name_optional)) },
                 singleLine = true,
                 shape = RoundedCornerShape(ExecutingRadii.sm),
                 colors = executingTextFieldColors(),
@@ -377,7 +376,7 @@ fun ExecutionFlexCardSheet(
                 ) {
                     Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save Image")
+                    Text(stringResource(R.string.ui_save_image))
                 }
 
                 Button(

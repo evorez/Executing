@@ -473,8 +473,7 @@ fun UniversalExpandableCalendar(
                                 tint = style.accent,
                                 modifier = Modifier.size(9.dp)
                             )
-                            Text(
-                                text = "Today",
+                            Text(stringResource(R.string.a11y_today),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, fontSize = 8.5.sp),
                                 color = style.accent
                             )

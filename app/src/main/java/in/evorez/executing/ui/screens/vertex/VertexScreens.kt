@@ -1128,8 +1128,7 @@ private fun VertexHomeTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Weekly Pulse",
+                            Text(stringResource(R.string.ui_weekly_pulse),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.inkPrimary
                             )
@@ -1145,8 +1144,7 @@ private fun VertexHomeTab(
                                             selectedDateIso = todayIso
                                         }
                                 ) {
-                                    Text(
-                                        text = "Today",
+                                    Text(stringResource(R.string.a11y_today),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = palette.accent,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1253,13 +1251,11 @@ private fun VertexHomeTab(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(
-                                text = "Make today count.",
+                            Text(stringResource(R.string.ui_make_today_count),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
-                            Text(
-                                text = "Create a habit, add a task, or paste a list to lock in today's targets.",
+                            Text(stringResource(R.string.ui_create_a_habit_add_a_task_or_paste_a_list_to_lock_in_toda),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.inkSecondary,
                                 textAlign = TextAlign.Center
@@ -1273,19 +1269,19 @@ private fun VertexHomeTab(
                                     ),
                                     shape = RoundedCornerShape(14.dp)
                                 ) {
-                                    Text("Create Habit", fontWeight = FontWeight.Bold)
+                                    Text(stringResource(R.string.ui_create_habit), fontWeight = FontWeight.Bold)
                                 }
                                 OutlinedButton(
                                     onClick = { onCreateNew(ScheduleType.ONCE) },
                                     shape = RoundedCornerShape(14.dp),
                                     border = BorderStroke(1.dp, palette.cardBorder)
                                 ) {
-                                    Text("Add Task", color = palette.accent)
+                                    Text(stringResource(R.string.ui_add_task_2), color = palette.accent)
                                 }
                             }
                             if (phase4Actions != null) {
                                 TextButton(onClick = { phase4Actions.openSmartPaste(selectedDateIso) }) {
-                                    Text("Paste Multiple →", color = palette.accent)
+                                    Text(stringResource(R.string.ui_paste_multiple), color = palette.accent)
                                 }
                             }
                         }
@@ -1352,8 +1348,7 @@ private fun VertexHomeTab(
                                             tint = palette.accent,
                                             modifier = Modifier.size(18.dp)
                                         )
-                                        Text(
-                                            text = "Today's done. Well executed.",
+                                        Text(stringResource(R.string.ui_today_s_done_well_executed),
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                             color = palette.inkPrimary
                                         )
@@ -1366,7 +1361,7 @@ private fun VertexHomeTab(
                                                 shape = RoundedCornerShape(14.dp),
                                                 border = BorderStroke(1.dp, palette.cardBorder)
                                             ) {
-                                                Text("Review Day", color = palette.inkPrimary)
+                                                Text(stringResource(R.string.ui_review_day), color = palette.inkPrimary)
                                             }
                                         }
                                         Button(
@@ -1378,7 +1373,7 @@ private fun VertexHomeTab(
                                             ),
                                             shape = RoundedCornerShape(14.dp)
                                         ) {
-                                            Text("Plan Tomorrow", fontWeight = FontWeight.Bold)
+                                            Text(stringResource(R.string.ui_plan_tomorrow), fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -1727,8 +1722,7 @@ private fun VertexHabitRow(
                             phase4Actions.unskipHabit(habit, dateIso)
                         }
                 ) {
-                    Text(
-                        text = "Restore",
+                    Text(stringResource(R.string.ui_restore),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = palette.accent,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -2060,8 +2054,7 @@ private fun VertexCalendarTab(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkMuted
                             )
-                            Text(
-                                text = "Open Journal →",
+                            Text(stringResource(R.string.ui_open_journal_2),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.accent,
                                 modifier = Modifier.clickable { onOpenJournal() }
@@ -2159,8 +2152,7 @@ private fun VertexCalendarTab(
                                 color = palette.cardSoft,
                                 border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.40f))
                             ) {
-                                Text(
-                                    text = "Today",
+                                Text(stringResource(R.string.a11y_today),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = palette.accent,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -2182,7 +2174,7 @@ private fun VertexCalendarTab(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(16.dp))
-                                Text("Add", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.accent)
+                                Text(stringResource(R.string.a11y_add), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.accent)
                             }
                         }
                         Surface(
@@ -2254,8 +2246,7 @@ private fun VertexCalendarTab(
         if (filteredAllTasks.isEmpty() && selectedDateTasks.isEmpty()) {
             item {
                 VertexGlassCard {
-                    Text(
-                        text = "No tasks here. Tap + Add to schedule one.",
+                    Text(stringResource(R.string.ui_no_tasks_here_tap_add_to_schedule_one),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary,
                         modifier = Modifier.padding(16.dp)
@@ -2322,8 +2313,7 @@ private fun VertexCalendarTab(
                                                         phase4Actions.unskipTask(task)
                                                     }
                                             ) {
-                                                Text(
-                                                    text = "Restore",
+                                                Text(stringResource(R.string.ui_restore),
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                     color = palette.accent,
                                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
@@ -2535,7 +2525,7 @@ private fun VertexCalendarTab(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("CURRENT STREAK", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        Text(stringResource(R.string.ui_current_streak_2), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                         Text(
                             text = "$currentOverallStreak days",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -2548,7 +2538,7 @@ private fun VertexCalendarTab(
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text("LONGEST STREAK", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        Text(stringResource(R.string.ui_longest_streak), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                         Text(
                             text = "$longestStreak days",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
@@ -2579,8 +2569,7 @@ private fun VertexCalendarTab(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Quick actions for this date",
+                    Text(stringResource(R.string.ui_quick_actions_for_this_date),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary
                     )
@@ -2598,7 +2587,7 @@ private fun VertexCalendarTab(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent)
-                            Text("Create Task / Habit for this date", color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_create_task_habit_for_this_date), color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (targetDate != today) {
@@ -2615,7 +2604,7 @@ private fun VertexCalendarTab(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = palette.inkSecondary)
-                                Text("Jump to Today", color = palette.inkPrimary, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.a11y_jump_to_today), color = palette.inkPrimary, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -2623,7 +2612,7 @@ private fun VertexCalendarTab(
             },
             confirmButton = {
                 TextButton(onClick = { longPressedDate = null }) {
-                    Text("Close", color = palette.accent)
+                    Text(stringResource(R.string.a11y_close), color = palette.accent)
                 }
             }
         )
@@ -2692,8 +2681,7 @@ private fun VertexStatsTab(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text(
-                text = "Insights",
+            Text(stringResource(R.string.ui_insights),
                 style = MaterialTheme.typography.headlineMedium.copy(
                     fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.4).sp
@@ -2779,7 +2767,7 @@ private fun VertexStatsTab(
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.flameOrange
                         )
-                        Text("Current Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        Text(stringResource(R.string.ui_current_streak), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                     }
                 }
                 VertexGlassCard(modifier = Modifier.weight(1f)) {
@@ -2789,7 +2777,7 @@ private fun VertexStatsTab(
                             style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
                         )
-                        Text("Best Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                        Text(stringResource(R.string.ui_best_streak), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                     }
                 }
             }
@@ -2802,8 +2790,7 @@ private fun VertexStatsTab(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = "Performance Curve",
+                    Text(stringResource(R.string.ui_performance_curve),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.inkPrimary
                     )
@@ -2864,8 +2851,7 @@ private fun VertexStatsTab(
 
         if (activeHabits.isNotEmpty()) {
             item {
-                Text(
-                    text = "Habit Breakdown",
+                Text(stringResource(R.string.ui_habit_breakdown),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = palette.inkPrimary
                 )
@@ -2975,8 +2961,7 @@ private fun VertexStatsTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "More Insights",
+                        Text(stringResource(R.string.ui_more_insights),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
@@ -3107,7 +3092,7 @@ private fun VertexMainSettingsTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search settings...") },
+                placeholder = { Text(stringResource(R.string.ui_search_settings)) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Outlined.Search,
@@ -3220,8 +3205,7 @@ private fun VertexMainSettingsTab(
 
         // Appearance Toggles + Navigation
         item {
-            Text(
-                text = "APPEARANCE",
+            Text(stringResource(R.string.ui_appearance_2),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -3281,8 +3265,8 @@ private fun VertexMainSettingsTab(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Week Starts On", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("Calendar & weekly charts", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_week_starts_on), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_calendar_weekly_charts), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(1 to "Mon", 7 to "Sun", 0 to "Auto").forEach { (dayVal, label) ->
@@ -3427,7 +3411,7 @@ private fun VertexMainSettingsTab(
             onDismissRequest = { showProfileDialog = false },
             containerColor = palette.cardBg.copy(alpha = 0.98f),
             titleContentColor = palette.inkPrimary,
-            title = { Text("Edit Profile", style = MaterialTheme.typography.titleLarge) },
+            title = { Text(stringResource(R.string.ui_edit_profile), style = MaterialTheme.typography.titleLarge) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -3441,7 +3425,7 @@ private fun VertexMainSettingsTab(
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it },
-                        label = { Text("Your name") },
+                        label = { Text(stringResource(R.string.ui_your_name)) },
                         singleLine = true
                     )
                 }
@@ -3457,12 +3441,12 @@ private fun VertexMainSettingsTab(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.accent, contentColor = palette.onAccent)
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.ui_save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showProfileDialog = false }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         )
@@ -3635,7 +3619,7 @@ private fun VertexAppearanceScreen(
         // Theme Mode (Light / Dark / System)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Theme Mode", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                Text(stringResource(R.string.ui_theme_mode_2), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -3728,8 +3712,7 @@ private fun VertexAppearanceScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Accent Color",
+                        Text(stringResource(R.string.ui_accent_color_2),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
@@ -3749,8 +3732,7 @@ private fun VertexAppearanceScreen(
                                     onUpdateSettings { it.withResetEditionCustomization(AppEdition.VERTEX) }
                                 }
                         ) {
-                            Text(
-                                text = "Reset",
+                            Text(stringResource(R.string.a11y_reset),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = if (isCustomized) previewSwatch else palette.inkMuted,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -3836,7 +3818,7 @@ private fun VertexAppearanceScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Color Vibrancy", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_color_vibrancy), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                             Text(
                                 text = "$vibrancyPercent%",
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
@@ -3893,7 +3875,7 @@ private fun VertexAppearanceScreen(
                     modifier = Modifier.padding(13.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text("Transparency", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                    Text(stringResource(R.string.ui_transparency), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                     Slider(
                         value = transparencyDraft,
                         onValueChange = { transparencyDraft = it },
@@ -3909,13 +3891,13 @@ private fun VertexAppearanceScreen(
                         )
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Subtle", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
-                        Text("Strong", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        Text(stringResource(R.string.ui_subtle), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        Text(stringResource(R.string.ui_strong), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                     }
 
                     HorizontalDivider(color = palette.cardBorder.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 2.dp))
 
-                    Text("Blur Intensity", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                    Text(stringResource(R.string.ui_blur_intensity), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                     Slider(
                         value = blurDraft,
                         onValueChange = { blurDraft = it },
@@ -3931,8 +3913,8 @@ private fun VertexAppearanceScreen(
                         )
                     )
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Low", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
-                        Text("High", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        Text(stringResource(R.string.ui_low), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                        Text(stringResource(R.string.ui_high), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                     }
                 }
             }
@@ -3949,10 +3931,10 @@ private fun VertexAppearanceScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
-                        Text("Font Style", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                        Text(stringResource(R.string.ui_font_style), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         Text(settings.fontChoice.tagline, style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                     }
-                    Text("Aa", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                    Text(stringResource(R.string.ui_aa), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                 }
             }
         }
@@ -3967,14 +3949,14 @@ private fun VertexAppearanceScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Appearance Studio", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                        Text(stringResource(R.string.ui_appearance_studio), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         Text(
                             "Density (${settings.cardDensity.label}), Launcher Icon & Display",
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.inkSecondary
                         )
                     }
-                    Text("Open", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.accent)
+                    Text(stringResource(R.string.ui_open_2), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.accent)
                 }
             }
         }
@@ -4059,7 +4041,7 @@ private fun VertexDesignEditionScreen(
                             ) {
                                 Icon(Icons.Outlined.Check, contentDescription = null, tint = palette.onAccent, modifier = Modifier.size(11.dp))
                             }
-                            Text("Active", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                            Text(stringResource(R.string.a11y_active), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = Color.White)
                         }
                     }
                 }
@@ -4069,7 +4051,7 @@ private fun VertexDesignEditionScreen(
         // Edition Preview strip
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Edition Preview", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                Text(stringResource(R.string.ui_edition_preview), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -4131,7 +4113,7 @@ private fun VertexDesignEditionScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Edition Features", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                    Text(stringResource(R.string.ui_edition_features), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                     val features = when (previewEdition) {
                         AppEdition.VERTEX -> listOf(
                             "Obsidian-Emerald Glass UI",
@@ -4257,7 +4239,7 @@ private fun VertexNotificationsScreen(
         }
 
         item {
-            Text("Notification Types", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+            Text(stringResource(R.string.ui_notification_types), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
         }
 
         item {
@@ -4314,8 +4296,8 @@ private fun VertexNotificationsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Notification Time", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                            Text("Daily debrief time", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_notification_time), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_daily_debrief_time), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Text(
                             text = "${formatTime12Hour(settings.dailyDebriefTimeMinutes)} >",
@@ -4369,8 +4351,7 @@ private fun VertexNotificationsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Saved Quotes",
+                            Text(stringResource(R.string.ui_saved_quotes),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = palette.inkPrimary
                             )
@@ -4537,7 +4518,7 @@ private fun VertexDataBackupScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Local Vault", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_local_vault), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text("$habitsCount active items · $logsCount check-in logs", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                         }
                         Box(
@@ -4558,7 +4539,7 @@ private fun VertexDataBackupScreen(
                         border = BorderStroke(1.5.dp, palette.accent),
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = palette.accentSoft, contentColor = palette.inkPrimary)
                     ) {
-                        Text("Open Backup & Restore", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ui_open_backup_restore), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -4613,21 +4594,18 @@ private fun VertexAboutScreen(
             ) {
                 VertexSlantedBarsLogo(barWidth = 11.dp, barHeight = 32.dp)
                 Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "EXECUTING",
+                Text(stringResource(R.string.ui_executing),
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 2.sp
                     ),
                     color = palette.inkPrimary
                 )
-                Text(
-                    text = "Version 1.6.0 (Vertex Edition)",
+                Text(stringResource(R.string.ui_version_1_6_0_vertex_edition),
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.inkSecondary
                 )
-                Text(
-                    text = "Minimal. Powerful. Yours.",
+                Text(stringResource(R.string.ui_minimal_powerful_yours),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.accent
                 )
@@ -4670,8 +4648,7 @@ private fun VertexAboutScreen(
                         .padding(18.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Thank you for being part of EXECUTING.",
+                    Text(stringResource(R.string.ui_thank_you_for_being_part_of_executing),
                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                         color = palette.inkPrimary
                     )

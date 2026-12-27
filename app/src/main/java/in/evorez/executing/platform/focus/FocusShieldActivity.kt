@@ -1,5 +1,7 @@
 package `in`.evorez.executing.platform.focus
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -383,7 +385,7 @@ private fun FocusShieldContent(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
-                Text("Return to Focus", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_return_to_focus), fontWeight = FontWeight.SemiBold)
             }
 
             if (allowsIntentionalOpen) {
@@ -452,7 +454,7 @@ private fun FocusShieldContent(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
-                                    Text("5 min")
+                                    Text(stringResource(R.string.ui_5_min))
                                 }
                                 OutlinedButton(
                                     onClick = { scope.launch { onIntentionalAllow(10, selectedReason) } },
@@ -460,7 +462,7 @@ private fun FocusShieldContent(
                                     modifier = Modifier.weight(1f),
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
-                                    Text("10 min")
+                                    Text(stringResource(R.string.ui_10_min))
                                 }
                             }
                             FlowRow(
@@ -516,8 +518,7 @@ private fun FocusShieldContent(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = colors.warning, modifier = Modifier.size(18.dp))
-                            Text(
-                                text = "Strict Mode Lock · Hold 4s for Emergency Exit",
+                            Text(stringResource(R.string.ui_strict_mode_lock_hold_4s_for_emergency_exit),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.warning
                             )
@@ -553,7 +554,7 @@ private fun FocusShieldContent(
                             )
                         }
                         TextButton(onClick = onReturnToFocus) {
-                            Text("Never mind, stay focused", color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_never_mind_stay_focused), color = colors.textSecondary)
                         }
                     }
                 }

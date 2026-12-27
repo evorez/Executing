@@ -119,7 +119,7 @@ fun DayClosingSheet(
                 ) {
                     Icon(Icons.Outlined.NightsStay, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
                     Column {
-                        Text("Day Closing", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_day_closing), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                         Text("Calm summary · ${summary.dateIso}", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     }
                 }
@@ -139,7 +139,7 @@ fun DayClosingSheet(
                     modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text("TODAY'S ACTUAL PROGRESS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_today_s_actual_progress), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -180,7 +180,7 @@ fun DayClosingSheet(
 
             // 2. Evening Mood & Optional Reflection
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("EVENING MOOD (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_evening_mood_optional), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -199,7 +199,7 @@ fun DayClosingSheet(
                 OutlinedTextField(
                     value = reflection,
                     onValueChange = { reflection = it },
-                    label = { Text("Brief reflection (optional)") },
+                    label = { Text(stringResource(R.string.ui_brief_reflection_optional)) },
                     shape = RoundedCornerShape(ExecutingRadii.sm),
                     colors = executingTextFieldColors(),
                     maxLines = 4,
@@ -255,7 +255,7 @@ fun DayClosingSheet(
                         OutlinedTextField(
                             value = newPriorityDraft,
                             onValueChange = { newPriorityDraft = it },
-                            label = { Text("Add priority for tomorrow") },
+                            label = { Text(stringResource(R.string.ui_add_priority_for_tomorrow)) },
                             singleLine = true,
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = executingTextFieldColors(),
@@ -282,8 +282,7 @@ fun DayClosingSheet(
             // 4. Explicit-only Rollover of eligible unfinished tasks
             if (summary.eligibleRolloverOnceHabits.isNotEmpty() || summary.eligibleRolloverTasks.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "MOVE UNFINISHED TO TOMORROW (EXPLICIT ONLY)",
+                    Text(stringResource(R.string.ui_move_unfinished_to_tomorrow_explicit_only),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary
                     )
@@ -359,7 +358,7 @@ fun DayClosingSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onDismiss) {
-                    Text("Skip", color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_skip), color = colors.textSecondary)
                 }
                 Button(
                     onClick = {

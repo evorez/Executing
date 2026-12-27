@@ -65,14 +65,12 @@ fun LayoutDensityStudioCard(
     }
 
     ExecutingCard(elevated = true) {
-        Text(
-            text = "LAYOUT DENSITY",
+        Text(stringResource(R.string.ui_layout_density),
             style = MaterialTheme.typography.labelSmall,
             color = colors.textTertiary
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Adjust card padding, row rhythm, and list spacing without shrinking tap targets.",
+        Text(stringResource(R.string.ui_adjust_card_padding_row_rhythm_and_list_spacing_without_s),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary
         )
@@ -136,8 +134,7 @@ fun LayoutDensityStudioCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Preview Card",
+                    Text(stringResource(R.string.ui_preview_card),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         color = colors.textPrimary
                     )
@@ -147,8 +144,7 @@ fun LayoutDensityStudioCard(
                         color = colors.accent
                     )
                 }
-                Text(
-                    text = "Sample task row with comfortable >=48dp touch area.",
+                Text(stringResource(R.string.ui_sample_task_row_with_comfortable_48dp_touch_area),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -178,8 +174,7 @@ fun LauncherIconStudioCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "APP LAUNCHER ICON",
+                Text(stringResource(R.string.ui_app_launcher_icon),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textTertiary
                 )
@@ -206,7 +201,7 @@ fun LauncherIconStudioCard(
                         onUpdateSettings { it.copy(launcherIconKey = LauncherIconVariant.ORIGINAL.key) }
                     }
                 ) {
-                    Text("Reset", color = colors.accent)
+                    Text(stringResource(R.string.a11y_reset), color = colors.accent)
                 }
             }
         }
@@ -290,8 +285,7 @@ fun LauncherIconStudioCard(
         }
 
         ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-        Text(
-            text = "Android launchers may take a few seconds to refresh cached home-screen icons.",
+        Text(stringResource(R.string.ui_android_launchers_may_take_a_few_seconds_to_refresh_cache),
             style = MaterialTheme.typography.labelSmall,
             color = colors.textTertiary
         )

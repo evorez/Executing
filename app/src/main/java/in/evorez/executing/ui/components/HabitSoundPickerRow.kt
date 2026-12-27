@@ -100,7 +100,7 @@ fun HabitSoundPickerRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("REMINDER SOUND", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_reminder_sound), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Text(currentLabel, style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,7 +166,7 @@ fun HabitSoundPickerRow(
                 ) {
                     Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.size(4.dp))
-                    Text("System", style = MaterialTheme.typography.labelSmall, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_system), style = MaterialTheme.typography.labelSmall, color = colors.textPrimary)
                 }
             }
 
@@ -183,7 +183,7 @@ fun HabitSoundPickerRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Vibrate on reminder", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_vibrate_on_reminder), style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                 Switch(checked = vibrationEnabled, onCheckedChange = onVibrationChanged)
             }
         }

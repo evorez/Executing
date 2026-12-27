@@ -274,11 +274,11 @@ fun TimetableImportScreen(
             actions = {
                 if (activeTab == TimetableScreenTab.WEEKLY) {
                     TextButton(onClick = { startNewTimetableDraft() }) {
-                        Text("+ New", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.ui_new_2), color = colors.accent, fontWeight = FontWeight.SemiBold)
                     }
                 } else if (existingBatches.isNotEmpty()) {
                     TextButton(onClick = { activeTab = TimetableScreenTab.WEEKLY }) {
-                        Text("Weekly", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.ui_weekly), color = colors.accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -346,8 +346,7 @@ fun TimetableImportScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "WEEKLY TIMETABLE",
+                                Text(stringResource(R.string.ui_weekly_timetable),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = colors.textTertiary
                                 )
@@ -411,8 +410,7 @@ fun TimetableImportScreen(
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = colors.textPrimary
                                 )
-                                Text(
-                                    text = "Timetable periods appear on your Calendar & Schedule without altering Execution Score, habit streaks, or ranks.",
+                                Text(stringResource(R.string.ui_timetable_periods_appear_on_your_calendar_schedule_withou),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -466,9 +464,9 @@ fun TimetableImportScreen(
                                             }
                                         }
                                         if (occ.isBatchPaused) {
-                                            Text("Paused", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                            Text(stringResource(R.string.ui_paused), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                         } else if (occ.isSkippedForDate) {
-                                            Text("Skipped", style = MaterialTheme.typography.labelSmall, color = colors.danger)
+                                            Text(stringResource(R.string.ui_skipped), style = MaterialTheme.typography.labelSmall, color = colors.danger)
                                         }
                                     }
                                     Text(
@@ -607,20 +605,18 @@ fun TimetableImportScreen(
                 item(key = "manual_metadata") {
                     ExecutingCard(elevated = true) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(
-                                text = "Build Your Weekly Timetable",
+                            Text(stringResource(R.string.ui_build_your_weekly_timetable),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Weekly recurrence within semester dates. Timetable periods never affect Execution Score, habit streaks, or ranks.",
+                            Text(stringResource(R.string.ui_weekly_recurrence_within_semester_dates_timetable_periods),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
                             OutlinedTextField(
                                 value = batchName,
                                 onValueChange = { batchName = it.take(80) },
-                                label = { Text("Timetable / Semester Name") },
+                                label = { Text(stringResource(R.string.ui_timetable_semester_name)) },
                                 singleLine = true,
                                 colors = executingTextFieldColors(),
                                 shape = RoundedCornerShape(ExecutingRadii.sm),
@@ -654,7 +650,7 @@ fun TimetableImportScreen(
                                     onClick = { effectiveUntilIso = null },
                                     contentPadding = PaddingValues(0.dp)
                                 ) {
-                                    Text("Clear end date (keep ongoing)", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                    Text(stringResource(R.string.ui_clear_end_date_keep_ongoing), style = MaterialTheme.typography.labelSmall, color = colors.accent)
                                 }
                             }
                         }
@@ -725,7 +721,7 @@ fun TimetableImportScreen(
                                 ) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Add Class", color = colors.textPrimary)
+                                    Text(stringResource(R.string.ui_add_class), color = colors.textPrimary)
                                 }
 
                                 OutlinedButton(
@@ -753,7 +749,7 @@ fun TimetableImportScreen(
                                 ) {
                                     Icon(Icons.Outlined.Coffee, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Add Break/Lunch", color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(stringResource(R.string.ui_add_break_lunch), color = colors.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
 
@@ -768,7 +764,7 @@ fun TimetableImportScreen(
                                 ) {
                                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Duplicate Day", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(stringResource(R.string.ui_duplicate_day), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                                 TextButton(
                                     onClick = { showCopyMondayDialog = true },
@@ -777,7 +773,7 @@ fun TimetableImportScreen(
                                 ) {
                                     Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Copy Mon to Days", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(stringResource(R.string.ui_copy_mon_to_days), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -894,7 +890,7 @@ fun TimetableImportScreen(
                                 modifier = Modifier.fillMaxWidth().height(44.dp),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Text("Discard Edit & Create New", color = colors.textSecondary)
+                                Text(stringResource(R.string.ui_discard_edit_create_new), color = colors.textSecondary)
                             }
                         }
                     }
@@ -938,7 +934,7 @@ fun TimetableImportScreen(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Choose a day to copy all periods to:", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_choose_a_day_to_copy_all_periods_to), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     DayOfWeek.entries.filter { it.value != editorDay }.forEach { dow ->
                         OutlinedButton(
                             onClick = {
@@ -961,7 +957,7 @@ fun TimetableImportScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showDuplicateDayDialog = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -973,7 +969,7 @@ fun TimetableImportScreen(
         AlertDialog(
             onDismissRequest = { showCopyMondayDialog = false },
             containerColor = colors.surface,
-            title = { Text("Copy Monday to Days", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_copy_monday_to_days), color = colors.textPrimary) },
             text = {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1011,12 +1007,12 @@ fun TimetableImportScreen(
                         showCopyMondayDialog = false
                     }
                 ) {
-                    Text("Copy Schedule", color = colors.accent, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_copy_schedule), color = colors.accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCopyMondayDialog = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -1047,7 +1043,7 @@ fun TimetableImportScreen(
         AlertDialog(
             onDismissRequest = { batchPendingDelete = null },
             containerColor = colors.surface,
-            title = { Text("Delete Timetable?", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_delete_timetable), color = colors.textPrimary) },
             text = { Text("Delete \"${batch.name}\" and all its recurring periods? Habit scores and streaks remain untouched.", color = colors.textSecondary) },
             confirmButton = {
                 TextButton(onClick = {
@@ -1055,12 +1051,12 @@ fun TimetableImportScreen(
                     if (editingBatchId == batch.id) editingBatchId = null
                     batchPendingDelete = null
                 }) {
-                    Text("Delete", color = colors.danger, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_delete), color = colors.danger, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { batchPendingDelete = null }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -1081,10 +1077,10 @@ fun TimetableImportScreen(
                         effectiveFromIso = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toString()
                     }
                     showFromDatePicker = false
-                }) { Text("Select", color = colors.accent, fontWeight = FontWeight.Bold) }
+                }) { Text(stringResource(R.string.ui_select), color = colors.accent, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showFromDatePicker = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showFromDatePicker = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         ) { DatePicker(state = state) }
     }
@@ -1104,10 +1100,10 @@ fun TimetableImportScreen(
                         effectiveUntilIso = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toString()
                     }
                     showUntilDatePicker = false
-                }) { Text("Select", color = colors.accent, fontWeight = FontWeight.Bold) }
+                }) { Text(stringResource(R.string.ui_select), color = colors.accent, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showUntilDatePicker = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showUntilDatePicker = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         ) { DatePicker(state = state) }
     }
@@ -1295,7 +1291,7 @@ private fun ManualPeriodEditorDialog(
                         OutlinedTextField(
                             value = room,
                             onValueChange = { room = it.take(40) },
-                            label = { Text("Classroom (opt.)") },
+                            label = { Text(stringResource(R.string.ui_classroom_opt)) },
                             singleLine = true,
                             colors = executingTextFieldColors(),
                             modifier = Modifier.weight(1f)
@@ -1303,7 +1299,7 @@ private fun ManualPeriodEditorDialog(
                         OutlinedTextField(
                             value = instructor,
                             onValueChange = { instructor = it.take(60) },
-                            label = { Text("Teacher (opt.)") },
+                            label = { Text(stringResource(R.string.ui_teacher_opt)) },
                             singleLine = true,
                             colors = executingTextFieldColors(),
                             modifier = Modifier.weight(1f)
@@ -1371,7 +1367,7 @@ private fun ManualPeriodEditorDialog(
                 }
 
                 // Subject color picker
-                Text("Color", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_color), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1458,12 +1454,12 @@ private fun ManualPeriodEditorDialog(
                     )
                 }
             ) {
-                Text("Save", color = if (canSave) colors.accent else colors.textTertiary, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_save), color = if (canSave) colors.accent else colors.textTertiary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
             }
         }
     )
@@ -1516,7 +1512,7 @@ private fun TimetableWeeklyOccurrenceDialog(
                 OutlinedTextField(
                     value = subject,
                     onValueChange = { subject = it.take(120) },
-                    label = { Text("Subject / Label") },
+                    label = { Text(stringResource(R.string.ui_subject_label)) },
                     singleLine = true,
                     colors = executingTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -1526,7 +1522,7 @@ private fun TimetableWeeklyOccurrenceDialog(
                         OutlinedTextField(
                             value = room,
                             onValueChange = { room = it.take(40) },
-                            label = { Text("Classroom") },
+                            label = { Text(stringResource(R.string.ui_classroom)) },
                             singleLine = true,
                             colors = executingTextFieldColors(),
                             modifier = Modifier.weight(1f)
@@ -1534,7 +1530,7 @@ private fun TimetableWeeklyOccurrenceDialog(
                         OutlinedTextField(
                             value = instructor,
                             onValueChange = { instructor = it.take(60) },
-                            label = { Text("Teacher") },
+                            label = { Text(stringResource(R.string.ui_teacher)) },
                             singleLine = true,
                             colors = executingTextFieldColors(),
                             modifier = Modifier.weight(1f)
@@ -1556,7 +1552,7 @@ private fun TimetableWeeklyOccurrenceDialog(
                         border = BorderStroke(1.dp, if (!applyFuture) colors.accent else colors.border),
                         modifier = Modifier.clickable { applyFuture = false }
                     ) {
-                        Text("This Date Only", style = MaterialTheme.typography.labelSmall, color = colors.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        Text(stringResource(R.string.ui_this_date_only), style = MaterialTheme.typography.labelSmall, color = colors.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                     }
                     Surface(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
@@ -1564,7 +1560,7 @@ private fun TimetableWeeklyOccurrenceDialog(
                         border = BorderStroke(1.dp, if (applyFuture) colors.accent else colors.border),
                         modifier = Modifier.clickable { applyFuture = true }
                     ) {
-                        Text("This & Future", style = MaterialTheme.typography.labelSmall, color = colors.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        Text(stringResource(R.string.ui_this_future), style = MaterialTheme.typography.labelSmall, color = colors.textPrimary, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                     }
                 }
                 if (applyFuture && !occurrence.slotKind.isBreakOrLunch) {
@@ -1573,7 +1569,7 @@ private fun TimetableWeeklyOccurrenceDialog(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Class Reminder", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_class_reminder), style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                         Switch(checked = reminderEnabled, onCheckedChange = { reminderEnabled = it })
                     }
                 }
@@ -1593,12 +1589,12 @@ private fun TimetableWeeklyOccurrenceDialog(
                     }
                 }
             ) {
-                Text("Save", color = colors.accent, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_save), color = colors.accent, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
             }
         }
     )

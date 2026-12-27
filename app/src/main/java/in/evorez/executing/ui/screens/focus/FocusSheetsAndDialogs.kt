@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.focus
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
@@ -131,16 +133,14 @@ fun FocusOnboardingSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Focus & Wellbeing Setup",
+                Text(stringResource(R.string.ui_focus_wellbeing_setup),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary,
                     modifier = Modifier.weight(1f)
                 )
                 FocusProtectionReadinessBadge(readiness = caps.protectionReadiness)
             }
-            Text(
-                text = "Every permission is optional. Executing works offline and never reads passwords, messages, or personal journals.",
+            Text(stringResource(R.string.ui_every_permission_is_optional_executing_works_offline_and),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary
             )
@@ -234,7 +234,7 @@ fun FocusOnboardingSheet(
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(ExecutingRadii.pill)
                 ) {
-                    Text("Skip for now")
+                    Text(stringResource(R.string.ui_skip_for_now))
                 }
                 Button(
                     onClick = {
@@ -245,7 +245,7 @@ fun FocusOnboardingSheet(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
-                    Text("Done")
+                    Text(stringResource(R.string.a11y_done))
                 }
             }
         }
@@ -364,14 +364,14 @@ fun FocusProfileEditorSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Profile Name") },
+                label = { Text(stringResource(R.string.ui_profile_name)) },
                 singleLine = true,
                 enabled = initial?.isBuiltIn != true,
                 colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Text("Timer Mode", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            Text(stringResource(R.string.ui_timer_mode), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusModeType.entries.forEach { m ->
                     ExecutingPillChip(
@@ -399,11 +399,11 @@ fun FocusProfileEditorSheet(
                 Text("Cycles Before Long Break: $cycles", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                 Slider(value = cycles.toFloat(), onValueChange = { cycles = it.roundToInt().coerceIn(2, 6) }, valueRange = 2f..6f)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Auto-start breaks", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_auto_start_breaks), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                     Switch(checked = autoBreaks, onCheckedChange = { autoBreaks = it })
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Auto-start next work block", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_auto_start_next_work_block), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                     Switch(checked = autoNext, onCheckedChange = { autoNext = it })
                 }
             }
@@ -411,14 +411,14 @@ fun FocusProfileEditorSheet(
             if (onSetDefaultProfile != null) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Default Profile (Tile & Quick Start)", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                        Text("Used when starting Focus from the Android Quick Settings Tile.", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_default_profile_tile_quick_start), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_used_when_starting_focus_from_the_android_quick_settings), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                     }
                     Switch(checked = markAsDefault, onCheckedChange = { markAsDefault = it })
                 }
             }
 
-            Text("Distraction Protection", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            Text(stringResource(R.string.a11y_distraction_protection), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FocusBlockerMode.entries.forEach { bm ->
                     ExecutingPillChip(
@@ -432,8 +432,8 @@ fun FocusProfileEditorSheet(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Short-Form Feed Guard (Experimental)", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                    Text("Selective Reels/Shorts detection via optional Accessibility Guard.", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_short_form_feed_guard_experimental), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_selective_reels_shorts_detection_via_optional_accessibili), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 }
                 Switch(checked = shortFormGuard, onCheckedChange = { shortFormGuard = it })
             }
@@ -446,7 +446,7 @@ fun FocusProfileEditorSheet(
             OutlinedTextField(
                 value = appSearch,
                 onValueChange = { appSearch = it },
-                label = { Text("Search installed apps") },
+                label = { Text(stringResource(R.string.ui_search_installed_apps)) },
                 singleLine = true,
                 colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
@@ -542,7 +542,7 @@ fun FocusProfileEditorSheet(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
-                Text("Save Profile")
+                Text(stringResource(R.string.ui_save_profile))
             }
         }
     }
@@ -597,7 +597,7 @@ fun FocusScheduleEditorSheet(
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
-                label = { Text("Window Label") },
+                label = { Text(stringResource(R.string.ui_window_label)) },
                 singleLine = true,
                 colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
@@ -620,7 +620,7 @@ fun FocusScheduleEditorSheet(
             }
             Slider(value = durationHours.toFloat(), onValueChange = { durationHours = it.roundToInt().coerceIn(1, 10) }, valueRange = 1f..10f)
 
-            Text("Repeat Days", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            Text(stringResource(R.string.ui_repeat_days), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 dayLabels.forEach { (iso, text) ->
                     ExecutingPillChip(
@@ -637,7 +637,7 @@ fun FocusScheduleEditorSheet(
                 }
             }
 
-            Text("Linked Focus Profile", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+            Text(stringResource(R.string.ui_linked_focus_profile), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 profiles.forEach { prof ->
                     ExecutingPillChip(
@@ -650,8 +650,8 @@ fun FocusScheduleEditorSheet(
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Auto-ready profile during window", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                    Text("Highlights this schedule on Focus Home when active.", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_auto_ready_profile_during_window), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_highlights_this_schedule_on_focus_home_when_active), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 }
                 Switch(checked = autoActivate, onCheckedChange = { autoActivate = it })
             }
@@ -678,7 +678,7 @@ fun FocusScheduleEditorSheet(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
-                Text("Save Schedule")
+                Text(stringResource(R.string.ui_save_schedule))
             }
         }
     }
@@ -743,13 +743,13 @@ fun FocusCompletionSummaryDialog(
                     color = colors.textPrimary
                 )
                 if (summary.linkedHabitUpdated) {
-                    Text("• Linked task/habit automatically credited.", style = MaterialTheme.typography.bodySmall, color = colors.success)
+                    Text(stringResource(R.string.ui_linked_task_habit_automatically_credited), style = MaterialTheme.typography.bodySmall, color = colors.success)
                 }
                 if (summary.linkedTaskCompleted) {
-                    Text("• Linked priority marked complete.", style = MaterialTheme.typography.bodySmall, color = colors.success)
+                    Text(stringResource(R.string.ui_linked_priority_marked_complete), style = MaterialTheme.typography.bodySmall, color = colors.success)
                 }
                 if (!summary.savedToHistory) {
-                    Text("• Under 10 seconds — not logged to Focus history.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_under_10_seconds_not_logged_to_focus_history), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 } else {
                     Text("• Cycle ${summary.cycleIndex}/${summary.cyclesTotal} recorded to Insights.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
@@ -780,14 +780,14 @@ fun FocusCompletionSummaryDialog(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
-                    Text("Done")
+                    Text(stringResource(R.string.a11y_done))
                 }
             }
         },
         dismissButton = {
             if (summary.nextPhaseSuggestion != null && summary.completedNaturally) {
                 TextButton(onClick = onDismiss) {
-                    Text("Close", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_close), color = colors.textSecondary)
                 }
             }
         }
@@ -833,8 +833,7 @@ fun FocusProUpsellDialog(
                             tint = colors.accent,
                             modifier = Modifier.size(13.dp)
                         )
-                        Text(
-                            text = "PRO",
+                        Text(stringResource(R.string.ui_pro),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = colors.accent
                         )
@@ -854,8 +853,7 @@ fun FocusProUpsellDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary
                 )
-                Text(
-                    text = "Focus timer, Deep Work profile and session history stay free.",
+                Text(stringResource(R.string.ui_focus_timer_deep_work_profile_and_session_history_stay_fr),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.textTertiary
                 )

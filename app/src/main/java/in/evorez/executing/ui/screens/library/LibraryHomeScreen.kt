@@ -182,7 +182,7 @@ fun LibraryHomeScreen(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
-                title = { Text("EXECUTING Library", fontWeight = FontWeight.Bold) },
+                title = { Text(stringResource(R.string.ui_executing_library), fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
@@ -246,7 +246,7 @@ fun LibraryHomeScreen(
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search titles, authors, topics...") },
+                        placeholder = { Text(stringResource(R.string.ui_search_titles_authors_topics)) },
                         singleLine = true,
                         leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                         trailingIcon = {
@@ -279,12 +279,12 @@ fun LibraryHomeScreen(
                             favouritesOnly = false
                             completedOnly = false
                         },
-                        label = { Text("All") }
+                        label = { Text(stringResource(R.string.ui_all)) }
                     )
                     FilterChip(
                         selected = favouritesOnly,
                         onClick = { favouritesOnly = !favouritesOnly },
-                        label = { Text("Favourites") }
+                        label = { Text(stringResource(R.string.ui_favourites)) }
                     )
                     if (completedBooks.isNotEmpty()) {
                         FilterChip(
@@ -347,8 +347,7 @@ fun LibraryHomeScreen(
             if (continueReadingBooks.isNotEmpty() && !hasAnyFilterActive) {
                 item(key = "continue_reading") {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "Continue Reading",
+                        Text(stringResource(R.string.ui_continue_reading),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 18.dp)
@@ -378,7 +377,7 @@ fun LibraryHomeScreen(
                         modifier = Modifier.padding(horizontal = 18.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Active 7-Day Challenges", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ui_active_7_day_challenges), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                         activeBookChallenges.forEach { enr ->
                             val bid = enr.programId.removePrefix(GuidedProgramEngine.BOOK_CHALLENGE_PREFIX)
                             val bookItem = catalog.firstOrNull { it.id == bid }
@@ -435,8 +434,7 @@ fun LibraryHomeScreen(
 
             if (filteredBooks.isEmpty()) {
                 item(key = "empty_filter") {
-                    Text(
-                        text = "No books match your current filter.",
+                    Text(stringResource(R.string.ui_no_books_match_your_current_filter),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 18.dp)
@@ -542,7 +540,7 @@ fun LibraryHomeScreen(
                             }
                         }
                         TextButton(onClick = { viewModel.clearLibraryReadingHistory() }) {
-                            Text("Clear Reading History", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                            Text(stringResource(R.string.ui_clear_reading_history), color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                         }
                     }
                 }
@@ -560,9 +558,8 @@ fun LibraryHomeScreen(
                     .padding(bottom = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text("Reading Insights", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "Active reading minutes only — paused automatically on background, lock, or inactivity. Separate from Focus & XP.",
+                Text(stringResource(R.string.a11y_reading_insights), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_active_reading_minutes_only_paused_automatically_on_backg),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -651,7 +648,7 @@ private fun ContinueReadingCard(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     modifier = Modifier.height(32.dp)
                 ) {
-                    Text("Continue", fontSize = 11.5.sp)
+                    Text(stringResource(R.string.ui_continue), fontSize = 11.5.sp)
                 }
             }
         }

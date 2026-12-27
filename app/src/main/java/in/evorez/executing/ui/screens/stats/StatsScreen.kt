@@ -550,8 +550,7 @@ fun StatsScreen(
                             )
                         }
                         if (periodOffset != 0) {
-                            Text(
-                                text = "Today",
+                            Text(stringResource(R.string.a11y_today),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.accent,
                                 modifier = Modifier
@@ -607,8 +606,7 @@ fun StatsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = "Execution Score",
+                                Text(stringResource(R.string.a11y_execution_score),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = colors.textPrimary
                                 )
@@ -662,8 +660,7 @@ fun StatsScreen(
                                             .padding(horizontal = 9.dp, vertical = 4.dp)
                                     )
                                 } else if (displayScore == null) {
-                                    Text(
-                                        text = "No scheduled tasks or priorities in this period.",
+                                    Text(stringResource(R.string.ui_no_scheduled_tasks_or_priorities_in_this_period),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.textTertiary
                                     )
@@ -801,7 +798,7 @@ fun StatsScreen(
                         }
 
                         Spacer(modifier = Modifier.height(14.dp))
-                        Text("MONTHLY BREAKDOWN", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_monthly_breakdown), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(8.dp))
                         Canvas(
                             modifier = Modifier
@@ -876,7 +873,7 @@ fun StatsScreen(
                         StatsSectionTitle("Eight-week trend")
                         Spacer(modifier = Modifier.height(10.dp))
                         if (eightWeekTrend.all { it.second == null }) {
-                            Text("No scheduled tasks yet.", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                            Text(stringResource(R.string.ui_no_scheduled_tasks_yet), style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                         } else {
                             Canvas(
                                 modifier = Modifier
@@ -1053,8 +1050,7 @@ fun StatsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "More Insights",
+                            Text(stringResource(R.string.ui_more_insights),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = colors.textPrimary
                             )
@@ -1219,7 +1215,7 @@ fun StatsScreen(
                             ) {
                                 Text(today.minusDays(83).format(fmt), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Rest", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                    Text(stringResource(R.string.ui_rest), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                     Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors.surfaceRecessed))
                                     Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors.dangerSoft))
                                     Box(modifier = Modifier.size(8.dp).clip(RoundedCornerShape(2.dp)).background(colors.accent.copy(alpha = 0.4f)))
@@ -1274,7 +1270,7 @@ fun StatsScreen(
                             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Icon(Icons.Outlined.ShowChart, contentDescription = null, tint = colors.accent, modifier = Modifier.size(22.dp))
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text("No Personal Tracker logs in this range", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(stringResource(R.string.ui_no_personal_tracker_logs_in_this_range), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                 Spacer(modifier = Modifier.height(10.dp))
                                 Button(
                                     onClick = {
@@ -1283,7 +1279,7 @@ fun StatsScreen(
                                     },
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                                ) { Text("Open Personal Tracker") }
+                                ) { Text(stringResource(R.string.ui_open_personal_tracker)) }
                             }
                         }
                     }
@@ -1298,8 +1294,7 @@ fun StatsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 StatsSectionTitle("Personal Tracker")
-                                Text(
-                                    text = "Open →",
+                                Text(stringResource(R.string.ui_open),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.accent,
                                     modifier = Modifier
@@ -1327,7 +1322,7 @@ fun StatsScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text(tracker.name, style = MaterialTheme.typography.labelMedium, color = colors.textPrimary)
-                                        Text("No entries · Log →", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                        Text(stringResource(R.string.ui_no_entries_log), style = MaterialTheme.typography.labelSmall, color = colors.accent)
                                     }
                                 } else {
                                     val isMood = tracker.key == "mood"
@@ -1470,11 +1465,10 @@ fun StatsScreen(
             onDismissRequest = { showScoreInfoDialog = false },
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("How Execution Score Works", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_how_execution_score_works), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Your Execution Score (0–100) combines three weighted signals over the selected period:",
+                    Text(stringResource(R.string.ui_your_execution_score_0_100_combines_three_weighted_signal),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -1501,7 +1495,7 @@ fun StatsScreen(
                     onClick = { showScoreInfoDialog = false },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Got it") }
+                ) { Text(stringResource(R.string.ui_got_it)) }
             },
             dismissButton = {
                 TextButton(
@@ -1509,7 +1503,7 @@ fun StatsScreen(
                         showScoreInfoDialog = false
                         showWeightDialog = true
                     }
-                ) { Text("Customize weights", color = colors.accent) }
+                ) { Text(stringResource(R.string.ui_customize_weights), color = colors.accent) }
             }
         )
     }
@@ -1522,10 +1516,10 @@ fun StatsScreen(
             onDismissRequest = { showWeightDialog = false },
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("Execution Score Weights", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_execution_score_weights), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Weights normalize automatically to 100%.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_weights_normalize_automatically_to_100), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     Text("Tasks: $hW", color = colors.textPrimary)
                     Slider(value = hW.toFloat(), onValueChange = { hW = it.roundToInt() }, valueRange = 0f..100f)
                     Text("Top 3 Priorities: $pW", color = colors.textPrimary)
@@ -1542,9 +1536,9 @@ fun StatsScreen(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Apply") }
+                ) { Text(stringResource(R.string.ui_apply)) }
             },
-            dismissButton = { TextButton(onClick = { showWeightDialog = false }) { Text("Cancel", color = colors.textSecondary) } }
+            dismissButton = { TextButton(onClick = { showWeightDialog = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) } }
         )
     }
 

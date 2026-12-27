@@ -579,8 +579,7 @@ fun LuminaCreateHabitScreen(
                 ) {
                     Box(modifier = Modifier.weight(1f)) {
                         if (title.isEmpty()) {
-                            Text(
-                                text = "What needs to get done?",
+                            Text(stringResource(R.string.ui_what_needs_to_get_done),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = palette.inkMuted
                             )
@@ -645,13 +644,11 @@ fun LuminaCreateHabitScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Column {
-                                    Text(
-                                        text = "Icon",
+                                    Text(stringResource(R.string.ui_icon),
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = palette.inkPrimary
                                     )
-                                    Text(
-                                        text = "Choose",
+                                    Text(stringResource(R.string.ui_choose),
                                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                         color = palette.inkSecondary
                                     )
@@ -693,8 +690,7 @@ fun LuminaCreateHabitScreen(
                                     tint = palette.violet,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text(
-                                    text = "Color",
+                                Text(stringResource(R.string.ui_color),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.inkPrimary
                                 )
@@ -784,8 +780,8 @@ fun LuminaCreateHabitScreen(
                         ) {
                             Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                             Column {
-                                Text("Frequency", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("How often?", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_frequency), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_how_often), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -858,8 +854,7 @@ fun LuminaCreateHabitScreen(
                     // Repeat Days pills when Weekly is active
                     AnimatedVisibility(visible = scheduleChoice == LuminaScheduleChoice.WEEKLY) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "Repeat Days",
+                            Text(stringResource(R.string.ui_repeat_days),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.inkSecondary
                             )
@@ -897,7 +892,7 @@ fun LuminaCreateHabitScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Repeat interval", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_repeat_interval), style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 LuminaStepCircle(Icons.Outlined.Remove) { if (hourlyInterval > 1) hourlyInterval-- }
                                 Text("Every $hourlyInterval hr", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
@@ -1004,7 +999,7 @@ fun LuminaCreateHabitScreen(
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Clear", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.a11y_clear), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     Switch(
@@ -1053,8 +1048,8 @@ fun LuminaCreateHabitScreen(
                         ) {
                             Icon(Icons.Outlined.TrackChanges, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                             Column {
-                                Text("Goal Type", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("How will you track?", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_goal_type_2), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_how_will_you_track), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1089,8 +1084,7 @@ fun LuminaCreateHabitScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "Target Value",
+                            Text(stringResource(R.string.ui_target_value),
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = palette.inkSecondary
                             )
@@ -1228,8 +1222,8 @@ fun LuminaCreateHabitScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Pin to Top 3 Priorities", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Feature this habit in daily Top 3.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_pin_to_top_3_priorities), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_feature_this_habit_in_daily_top_3), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                             }
                             Switch(
                                 checked = isTopThree,
@@ -1257,8 +1251,8 @@ fun LuminaCreateHabitScreen(
                             ) {
                                 Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                                 Column {
-                                    Text("Smart Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                    Text("Gentle nudges around your routine.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                    Text(stringResource(R.string.ui_smart_reminders), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text(stringResource(R.string.ui_gentle_nudges_around_your_routine), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                                 }
                             }
                             Switch(
@@ -1288,8 +1282,8 @@ fun LuminaCreateHabitScreen(
                             ) {
                                 Icon(Icons.Outlined.HourglassEmpty, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                                 Column {
-                                    Text("Focus Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                    Text("Pair this habit with Focus timer.", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                    Text(stringResource(R.string.ui_focus_mode), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text(stringResource(R.string.ui_pair_this_habit_with_focus_timer), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                                 }
                             }
                             Switch(
@@ -1319,8 +1313,8 @@ fun LuminaCreateHabitScreen(
                             ) {
                                 Icon(Icons.Outlined.Edit, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                                 Column {
-                                    Text("Notes", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                    Text("Motivation or tips", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
+                                    Text(stringResource(R.string.ui_notes), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                    Text(stringResource(R.string.ui_motivation_or_tips), style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.5.sp), color = palette.inkSecondary)
                                 }
                             }
                             Box(
@@ -1332,7 +1326,7 @@ fun LuminaCreateHabitScreen(
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 if (notes.isEmpty()) {
-                                    Text("No distractions. Stay steady.", style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
+                                    Text(stringResource(R.string.ui_no_distractions_stay_steady), style = MaterialTheme.typography.bodySmall, color = palette.inkMuted)
                                 }
                                 BasicTextField(
                                     value = notes,
@@ -1357,8 +1351,8 @@ fun LuminaCreateHabitScreen(
                     item {
                         LuminaGlassCard(cornerRadius = 20.dp) {
                             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Link to Personal Tracker", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("Optional · Sync logs while keeping separate goals.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_link_to_personal_tracker), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_optional_sync_logs_while_keeping_separate_goals), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf<PersonalTrackerEntity?>(null).plus(compatible).forEach { tr ->
                                         val selected = linkedTrackerId == tr?.id
@@ -1409,8 +1403,8 @@ fun LuminaCreateHabitScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Icon(Icons.Outlined.CalendarToday, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
                         Column {
-                            Text("Schedule Summary", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("A quick look at how this habit will run.", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_schedule_summary), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_a_quick_look_at_how_this_habit_will_run), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     Row(
@@ -1419,7 +1413,7 @@ fun LuminaCreateHabitScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(repeatSummary, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Cadence", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_cadence), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -1427,11 +1421,11 @@ fun LuminaCreateHabitScreen(
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
-                            Text("Reminder", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_reminder_2), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(targetChipLabel, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Per session", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_per_session), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                 }
@@ -1663,12 +1657,12 @@ fun LuminaCreateHabitScreen(
                         showDatePicker = false
                     }
                 ) {
-                    Text("Select", color = palette.violet, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_select), color = palette.violet, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         ) {
@@ -1680,8 +1674,8 @@ fun LuminaCreateHabitScreen(
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
-            text = { Text("Your current draft will be lost if you go back now.", color = palette.inkSecondary) },
+            title = { Text(stringResource(R.string.ui_discard_unsaved_changes), color = palette.inkPrimary) },
+            text = { Text(stringResource(R.string.ui_your_current_draft_will_be_lost_if_you_go_back_now), color = palette.inkSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1689,12 +1683,12 @@ fun LuminaCreateHabitScreen(
                         onBack()
                     }
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_discard), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep Editing", color = palette.violet)
+                    Text(stringResource(R.string.ui_keep_editing), color = palette.violet)
                 }
             }
         )

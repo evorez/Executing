@@ -96,8 +96,7 @@ fun CloudAccountModalHost(
                 onDismissRequest = { controller.dismissModal() },
                 containerColor = colors.surfaceElevated,
                 title = {
-                    Text(
-                        "Decrypt Cloud Backup",
+                    Text(stringResource(R.string.ui_decrypt_cloud_backup),
                         style = MaterialTheme.typography.titleMedium,
                         color = colors.textPrimary
                     )
@@ -112,7 +111,7 @@ fun CloudAccountModalHost(
                         OutlinedTextField(
                             value = password,
                             onValueChange = { password = it },
-                            label = { Text("Backup Password") },
+                            label = { Text(stringResource(R.string.ui_backup_password)) },
                             singleLine = true,
                             visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -133,8 +132,7 @@ fun CloudAccountModalHost(
                                 color = colors.danger
                             )
                         }
-                        Text(
-                            "Forgotten passwords cannot be recovered by Google or EVOREZ LABS.",
+                        Text(stringResource(R.string.ui_forgotten_passwords_cannot_be_recovered_by_google_or_evor),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )
@@ -155,12 +153,12 @@ fun CloudAccountModalHost(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                     ) {
-                        Text("Decrypt & Restore")
+                        Text(stringResource(R.string.ui_decrypt_restore))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { controller.dismissModal() }) {
-                        Text("Cancel", color = colors.textSecondary)
+                        Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                     }
                 }
             )
@@ -186,15 +184,14 @@ fun CloudAccountModalHost(
                 },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            "Your backup will be encrypted locally with AES-256-GCM before uploading to Google Drive. You will need this password to restore on a new device.",
+                        Text(stringResource(R.string.ui_your_backup_will_be_encrypted_locally_with_aes_256_gcm_be),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
                         OutlinedTextField(
                             value = password,
                             onValueChange = { password = it },
-                            label = { Text("Backup Password") },
+                            label = { Text(stringResource(R.string.ui_backup_password)) },
                             singleLine = true,
                             visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -211,7 +208,7 @@ fun CloudAccountModalHost(
                         OutlinedTextField(
                             value = confirmPassword,
                             onValueChange = { confirmPassword = it },
-                            label = { Text("Confirm Password") },
+                            label = { Text(stringResource(R.string.ui_confirm_password)) },
                             singleLine = true,
                             visualTransformation = if (showPwd) VisualTransformation.None else PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -225,8 +222,7 @@ fun CloudAccountModalHost(
                             )
                         }
                         if (mismatch) {
-                            Text(
-                                text = "Passwords do not match.",
+                            Text(stringResource(R.string.ui_passwords_do_not_match),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.danger
                             )
@@ -246,14 +242,12 @@ fun CloudAccountModalHost(
                                 checked = rememberOnDevice,
                                 onCheckedChange = { rememberOnDevice = it }
                             )
-                            Text(
-                                text = "Store wrapped key in Android Keystore on this device for unattended automatic backups",
+                            Text(stringResource(R.string.ui_store_wrapped_key_in_android_keystore_on_this_device_for),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
                         }
-                        Text(
-                            text = "Unrecoverable notice: neither Google nor EVOREZ LABS can recover a forgotten password.",
+                        Text(stringResource(R.string.ui_unrecoverable_notice_neither_google_nor_evorez_labs_can_r),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )
@@ -279,12 +273,12 @@ fun CloudAccountModalHost(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                     ) {
-                        Text("Encrypt & Back Up")
+                        Text(stringResource(R.string.ui_encrypt_back_up))
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { controller.dismissModal() }) {
-                        Text("Cancel", color = colors.textSecondary)
+                        Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                     }
                 }
             )
@@ -341,7 +335,7 @@ fun CloudAccountModalHost(
                                 shape = RoundedCornerShape(ExecutingRadii.pill),
                                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                             ) {
-                                Text("Restore Cloud Backup (Replaces Local)")
+                                Text(stringResource(R.string.ui_restore_cloud_backup_replaces_local))
                             }
                         }
                         OutlinedButton(
@@ -360,7 +354,7 @@ fun CloudAccountModalHost(
                             onClick = { controller.continueLocalSignedInWithoutDrive() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Keep Local Only (Do Not Upload or Restore)", color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_keep_local_only_do_not_upload_or_restore), color = colors.textSecondary)
                         }
                     }
                 },
@@ -374,7 +368,7 @@ fun CloudAccountModalHost(
                 onDismissRequest = { controller.dismissModal() },
                 containerColor = colors.surfaceElevated,
                 title = {
-                    Text("Welcome Back", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_welcome_back), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                 },
                 text = {
                     Text(
@@ -389,7 +383,7 @@ fun CloudAccountModalHost(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                     ) {
-                        Text("Continue to Dashboard")
+                        Text(stringResource(R.string.ui_continue_to_dashboard))
                     }
                 }
             )

@@ -160,7 +160,7 @@ fun DiarySketchCanvasDialog(
                         IconButton(onClick = onDismiss) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_close_sketch))
                         }
-                        Text("Handwriting & Sketch", fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ui_handwriting_sketch), fontWeight = FontWeight.Bold)
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(
@@ -393,13 +393,13 @@ fun DiarySketchCanvasDialog(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) {
-                            Text("Cancel")
+                            Text(stringResource(R.string.a11y_cancel))
                         }
                         Button(
                             onClick = { onSave(encodeDiaryStrokes(strokes)) },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Save Sketch")
+                            Text(stringResource(R.string.ui_save_sketch))
                         }
                     }
                 }
@@ -410,8 +410,8 @@ fun DiarySketchCanvasDialog(
     if (showClearConfirm) {
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
-            title = { Text("Clear Sketch?") },
-            text = { Text("All strokes on this sketch page will be removed.") },
+            title = { Text(stringResource(R.string.ui_clear_sketch)) },
+            text = { Text(stringResource(R.string.ui_all_strokes_on_this_sketch_page_will_be_removed)) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -420,11 +420,11 @@ fun DiarySketchCanvasDialog(
                         showClearConfirm = false
                     }
                 ) {
-                    Text("Clear")
+                    Text(stringResource(R.string.a11y_clear))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showClearConfirm = false }) { Text(stringResource(R.string.a11y_cancel)) }
             }
         )
     }

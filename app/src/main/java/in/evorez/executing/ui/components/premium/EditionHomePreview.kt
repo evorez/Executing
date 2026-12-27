@@ -445,8 +445,7 @@ private fun VertexHomePreviewBody(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = "Today's Execution",
+                        Text(stringResource(R.string.ui_today_s_execution),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary,
                             maxLines = 1
@@ -798,8 +797,7 @@ private fun MochiHomePreviewBody(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Daily Rhythm",
+                        Text(stringResource(R.string.ui_daily_rhythm),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.inkPrimary
                         )
@@ -914,8 +912,7 @@ private fun AuraHomePreviewBody(
                         modifier = Modifier.padding(if (compactMode) 9.dp else 13.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(
-                            text = "EXECUTION",
+                        Text(stringResource(R.string.ui_execution),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = if (compactMode) 8.sp else 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -945,8 +942,7 @@ private fun AuraHomePreviewBody(
                         modifier = Modifier.padding(if (compactMode) 9.dp else 13.dp),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Text(
-                            text = "TODAY",
+                        Text(stringResource(R.string.ui_today),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = if (compactMode) 8.sp else 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -982,8 +978,7 @@ private fun AuraHomePreviewBody(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "5-Day Habit Matrix",
+                        Text(stringResource(R.string.ui_5_day_habit_matrix),
                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
                         )
@@ -1380,8 +1375,7 @@ fun EditionPreviewCard(
                             shape = RoundedCornerShape(999.dp),
                             color = style.accent
                         ) {
-                            Text(
-                                text = "ACTIVE",
+                            Text(stringResource(R.string.ui_active),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -1440,8 +1434,7 @@ fun EditionPreviewCard(
                                 tint = style.accent,
                                 modifier = Modifier.size(13.dp)
                             )
-                            Text(
-                                text = "Explore",
+                            Text(stringResource(R.string.ui_explore),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = style.accent
                             )
@@ -1611,8 +1604,7 @@ fun EditionPreviewCarousel(
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(Modifier.width(5.dp))
-                Text(
-                    text = "Full Preview",
+                Text(stringResource(R.string.ui_full_preview),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary
                 )
@@ -1771,8 +1763,7 @@ fun FullScreenEditionPreview(
                                     color = topBarText,
                                     maxLines = 1
                                 )
-                                Text(
-                                    text = "Read-only sample preview",
+                                Text(stringResource(R.string.ui_read_only_sample_preview),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = topBarMuted,
                                     maxLines = 1
@@ -1937,8 +1928,7 @@ fun FullScreenEditionPreview(
                             tint = style.accent,
                             modifier = Modifier.size(12.dp)
                         )
-                        Text(
-                            text = "Tap habits to try",
+                        Text(stringResource(R.string.ui_tap_habits_to_try),
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                             color = topBarText
                         )
@@ -2029,8 +2019,7 @@ fun FullScreenEditionPreview(
                             border = BorderStroke(1.dp, topBarBorder),
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
                         ) {
-                            Text(
-                                text = "Close Preview",
+                            Text(stringResource(R.string.ui_close_preview),
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                 color = topBarText
                             )

@@ -253,7 +253,7 @@ fun AppearanceStudioScreen(
                     haptics.buttonPress()
                     onResetAppearance()
                 }) {
-                    Text("Reset", color = colors.accent)
+                    Text(stringResource(R.string.a11y_reset), color = colors.accent)
                 }
             }
         )
@@ -272,7 +272,7 @@ fun AppearanceStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("THEME MODE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_theme_mode), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         if (settings.baseAppearance == BaseAppearance.SYSTEM) {
                             Text(
                                 text = "System (${if (resolved.isDark) "Dark" else "Light"})",
@@ -358,8 +358,7 @@ fun AppearanceStudioScreen(
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Text(
-                                text = "Lite Mode",
+                            Text(stringResource(R.string.ui_lite_mode),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = colors.textPrimary
                             )
@@ -441,7 +440,7 @@ fun AppearanceStudioScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("EDITIONS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Text(stringResource(R.string.ui_editions), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             Surface(
                                 shape = RoundedCornerShape(ExecutingRadii.pill),
                                 color = colors.surfaceRecessed,
@@ -561,8 +560,7 @@ fun AppearanceStudioScreen(
                                             fullscreenPreviewEditionKey = previewTarget.edition.name
                                         }
                                     ) {
-                                        Text(
-                                            text = "Full Screen",
+                                        Text(stringResource(R.string.ui_full_screen),
                                             color = previewTarget.borderColor,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -578,7 +576,7 @@ fun AppearanceStudioScreen(
                 val controlsActive = !settings.liteMode
                 val glassSlidersActive = controlsActive && settings.glassEffectsEnabled
                 ExecutingCard(customPadding = PaddingValues(13.dp)) {
-                    Text("GLASS, BLUR & BACKDROPS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_glass_blur_backdrops), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Row(
@@ -588,8 +586,7 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            "Glass & Blur Effects",
+                        Text(stringResource(R.string.ui_glass_blur_effects),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -620,7 +617,7 @@ fun AppearanceStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Optical Depth Tuning", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_optical_depth_tuning), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                             Text(
                                 text = "Blur ${(blurDraft * 100).roundToInt()}% · Opacity ${(transparencyDraft * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.bodySmall,
@@ -637,7 +634,7 @@ fun AppearanceStudioScreen(
                     AnimatedVisibility(visible = showGlassTuning) {
                         Column(modifier = Modifier.padding(top = 8.dp).alpha(if (glassSlidersActive) 1f else 0.45f)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Blur Intensity", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_blur_intensity), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             Text(
                                 text = "${(blurDraft * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
@@ -670,8 +667,7 @@ fun AppearanceStudioScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Bubble Magnification & Refraction",
+                            Text(stringResource(R.string.ui_bubble_magnification_refraction),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -769,9 +765,9 @@ fun AppearanceStudioScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("FOCUS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text(stringResource(R.string.ui_focus), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                 Text("12:30", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                Text("TASKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text(stringResource(R.string.ui_tasks_2), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             }
                             Box(
                                 modifier = Modifier
@@ -821,7 +817,7 @@ fun AppearanceStudioScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Surface Transparency", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_surface_transparency), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                             Text(
                                 text = "${(transparencyDraft * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
@@ -857,8 +853,7 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            "Decorative Backdrops",
+                        Text(stringResource(R.string.ui_decorative_backdrops),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -900,8 +895,7 @@ fun AppearanceStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "ACCENT COLOR",
+                        Text(stringResource(R.string.ui_accent_color),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )
@@ -927,8 +921,7 @@ fun AppearanceStudioScreen(
                                     onUpdateSettings { it.withResetEditionCustomization(activeEdition) }
                                 }
                         ) {
-                            Text(
-                                text = "Reset",
+                            Text(stringResource(R.string.a11y_reset),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = if (isCustomizedForTheme) previewAccent else colors.textTertiary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -1027,8 +1020,7 @@ fun AppearanceStudioScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Color Vibrancy",
+                        Text(stringResource(R.string.ui_color_vibrancy),
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.textPrimary
                         )
@@ -1131,8 +1123,7 @@ fun AppearanceStudioScreen(
                             mutableIntStateOf((settings.luminaGlowIntensity * 20f).roundToInt())
                         }
                         ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 10.dp))
-                        Text(
-                            text = "AMOLED GLOW",
+                        Text(stringResource(R.string.ui_amoled_glow_2),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )
@@ -1178,8 +1169,7 @@ fun AppearanceStudioScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "Glow Intensity",
+                                Text(stringResource(R.string.ui_glow_intensity),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -1216,8 +1206,7 @@ fun AppearanceStudioScreen(
             item(key = "widget_customization_and_motion") {
                 val customizationEnabled = WidgetCustomizationPolicy.isCustomizationEnabled(settings)
                 ExecutingCard(customPadding = PaddingValues(13.dp)) {
-                    Text(
-                        text = "WIDGETS & MOTION",
+                    Text(stringResource(R.string.ui_widgets_motion),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary
                     )
@@ -1228,8 +1217,7 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Widget Customization",
+                        Text(stringResource(R.string.ui_widget_customization),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -1250,8 +1238,7 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "High Refresh Rate",
+                        Text(stringResource(R.string.ui_high_refresh_rate),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -1272,8 +1259,7 @@ fun AppearanceStudioScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Reduced Motion",
+                        Text(stringResource(R.string.ui_reduced_motion),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.textPrimary,
                             modifier = Modifier.weight(1f)
@@ -1297,8 +1283,7 @@ fun AppearanceStudioScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Animation Intensity",
+                            Text(stringResource(R.string.ui_animation_intensity),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = colors.textPrimary,
                                 modifier = Modifier.weight(1f)
@@ -1411,7 +1396,7 @@ fun AppearanceStudioScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                             Column {
-                                Text("Typography & Fonts", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(stringResource(R.string.ui_typography_fonts), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                 Text(
                                     text = "${settings.fontChoice.label} · ${(settings.fontScaleMultiplier * 100).roundToInt()}%",
                                     style = MaterialTheme.typography.bodySmall,
@@ -1451,9 +1436,8 @@ fun AppearanceStudioScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                             Column {
-                                Text("Executing Premium", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text(
-                                    text = "Compare all 6 crafted editions & upcoming options",
+                                Text(stringResource(R.string.ui_executing_premium), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(stringResource(R.string.ui_compare_all_6_crafted_editions_upcoming_options),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )

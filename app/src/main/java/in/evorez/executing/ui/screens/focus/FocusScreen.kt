@@ -651,9 +651,9 @@ fun FocusScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                            Text("Set up Focus Shield & Quick Tile", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                            Text(stringResource(R.string.ui_set_up_focus_shield_quick_tile), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                         }
-                                        Text("Configure", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                        Text(stringResource(R.string.ui_configure), style = MaterialTheme.typography.labelLarge, color = colors.accent)
                                     }
                                 }
                             }
@@ -722,7 +722,7 @@ fun FocusScreen(
                                             },
                                             shape = RoundedCornerShape(ExecutingRadii.pill)
                                         ) {
-                                            Text("Start")
+                                            Text(stringResource(R.string.ui_start))
                                         }
                                     }
                                 }
@@ -875,7 +875,7 @@ fun FocusScreen(
                                             ) {
                                                 Icon(Icons.Outlined.Pause, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(6.dp))
-                                                Text("Pause")
+                                                Text(stringResource(R.string.a11y_pause))
                                             }
                                             Button(
                                                 onClick = {
@@ -888,7 +888,7 @@ fun FocusScreen(
                                             ) {
                                                 Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                                                 Spacer(Modifier.width(6.dp))
-                                                Text("Finish")
+                                                Text(stringResource(R.string.ui_finish))
                                             }
                                         } else {
                                             Button(
@@ -936,7 +936,7 @@ fun FocusScreen(
                                         ) {
                                             if (selectedMode != FocusModeType.STOPWATCH) {
                                                 TextButton(onClick = { effExtend(5) }) {
-                                                    Text("+5 min", color = colors.accent)
+                                                    Text(stringResource(R.string.ui_5_min_2), color = colors.accent)
                                                 }
                                             }
                                             if (selectedPhase != FocusSessionPhase.WORK) {
@@ -944,7 +944,7 @@ fun FocusScreen(
                                                     selectedPhase = FocusSessionPhase.WORK
                                                     effSkipBreak()
                                                 }) {
-                                                    Text("Skip Break", color = colors.textSecondary)
+                                                    Text(stringResource(R.string.ui_skip_break), color = colors.textSecondary)
                                                 }
                                             }
                                         }
@@ -1010,7 +1010,7 @@ fun FocusScreen(
                             SectionHeader(title = "LINK EXECUTION TARGET")
                             ExecutingCard {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Recurring Tasks", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                                    Text(stringResource(R.string.ui_recurring_tasks), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         ExecutingPillChip(
                                             label = "None",
@@ -1036,7 +1036,7 @@ fun FocusScreen(
 
                                     val pendingTasks = remember(tasks) { tasks.filter { !it.isCompleted }.take(5) }
                                     if (pendingTasks.isNotEmpty()) {
-                                        Text("Priorities", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                                        Text(stringResource(R.string.ui_priorities), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             pendingTasks.forEach { t ->
                                                 ExecutingPillChip(
@@ -1053,7 +1053,7 @@ fun FocusScreen(
                                     }
 
                                     if (goals.isNotEmpty()) {
-                                        Text("Goals", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                                        Text(stringResource(R.string.ui_goals), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             goals.take(5).forEach { gm ->
                                                 ExecutingPillChip(
@@ -1072,21 +1072,21 @@ fun FocusScreen(
                                     if (linkedHabitId != null) {
                                         ExecutingHairlineDivider()
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Auto-credit linked task", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                            Text(stringResource(R.string.ui_auto_credit_linked_task), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                                             Switch(checked = updateLinkedHabitOnComplete, onCheckedChange = { updateLinkedHabitOnComplete = it })
                                         }
                                     }
                                     if (linkedTaskId != null) {
                                         ExecutingHairlineDivider()
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Mark priority done on completion", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                            Text(stringResource(R.string.ui_mark_priority_done_on_completion), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                                             Switch(checked = completeLinkedTaskOnComplete, onCheckedChange = { completeLinkedTaskOnComplete = it })
                                         }
                                     }
                                     if (settings.activeFocusLinkedBlockId > 0L) {
                                         ExecutingHairlineDivider()
                                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Mark scheduled block done on completion", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                            Text(stringResource(R.string.ui_mark_scheduled_block_done_on_completion), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                                             Switch(
                                                 checked = settings.focusAutoCompletePlannerBlock,
                                                 onCheckedChange = { checked ->
@@ -1110,14 +1110,14 @@ fun FocusScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column {
-                                        Text("Today's Deep Work", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                                        Text(stringResource(R.string.ui_today_s_deep_work), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                                         Text(
                                             "${analytics.todayMinutes}m / ${settings.focusDailyGoalMinutes}m goal · ${analytics.focusStreakDays}d streak",
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                             color = colors.textPrimary
                                         )
                                     }
-                                    Text("Insights ->", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                    Text(stringResource(R.string.ui_insights_2), style = MaterialTheme.typography.labelLarge, color = colors.accent)
                                 }
                             }
                         }
@@ -1129,7 +1129,7 @@ fun FocusScreen(
                             ExecutingCard(elevated = true) {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                        Text("Daily Focus Target", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+                                        Text(stringResource(R.string.ui_daily_focus_target), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                         Text("${analytics.todayMinutes}m / ${settings.focusDailyGoalMinutes}m", style = MaterialTheme.typography.labelLarge, color = colors.accent)
                                     }
                                     LinearProgressIndicator(
@@ -1187,7 +1187,7 @@ fun FocusScreen(
                         item(key = "analytics_7day_bars") {
                             ExecutingCard {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Text("Last 7 Days", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+                                    Text(stringResource(R.string.ui_last_7_days), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                     val maxMin = (analytics.dailyMinutesLast7Days.maxOfOrNull { it.second } ?: 0).coerceAtLeast(30)
                                     Row(
                                         modifier = Modifier.fillMaxWidth().height(110.dp),
@@ -1223,7 +1223,7 @@ fun FocusScreen(
                             item(key = "analytics_top_targets") {
                                 ExecutingCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("Top Focus Targets", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+                                        Text(stringResource(R.string.ui_top_focus_targets), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
                                         analytics.topLinkedTargets.forEach { (label, mins) ->
                                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                                 Text(label, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
@@ -1273,7 +1273,7 @@ fun FocusScreen(
                                 OutlinedButton(onClick = { openProfileEditor(null) }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("New")
+                                    Text(stringResource(R.string.ui_new))
                                 }
                             }
                         }
@@ -1296,12 +1296,12 @@ fun FocusScreen(
                                             Text(prof.name, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = if (isSelected) colors.accent else colors.textPrimary)
                                             if (prof.id == settings.focusDefaultProfileId) {
                                                 Surface(shape = RoundedCornerShape(999.dp), color = colors.surfaceMuted) {
-                                                    Text("DEFAULT", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                                    Text(stringResource(R.string.ui_default), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
                                                 }
                                             }
                                             if (prof.provisionalProTag) {
                                                 Surface(shape = RoundedCornerShape(999.dp), color = colors.accentSoft) {
-                                                    Text("PLUS", style = MaterialTheme.typography.labelSmall, color = colors.accent, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                                    Text(stringResource(R.string.ui_plus), style = MaterialTheme.typography.labelSmall, color = colors.accent, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
                                                 }
                                             }
                                         }
@@ -1333,7 +1333,7 @@ fun FocusScreen(
                                 OutlinedButton(onClick = { showCreateSchedule = true }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Add")
+                                    Text(stringResource(R.string.a11y_add))
                                 }
                             }
                         }
@@ -1366,7 +1366,7 @@ fun FocusScreen(
                                             onClick = { effSkipScheduleToday(nextRule.id) },
                                             shape = RoundedCornerShape(ExecutingRadii.pill)
                                         ) {
-                                            Text("Skip Today")
+                                            Text(stringResource(R.string.ui_skip_today))
                                         }
                                     }
                                 }
@@ -1377,12 +1377,12 @@ fun FocusScreen(
                             item(key = "schedules_empty") {
                                 ExecutingCard {
                                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text("No recurring Focus windows yet", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                        Text(stringResource(R.string.ui_no_recurring_focus_windows_yet), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                         Button(
                                             onClick = { showCreateSchedule = true },
                                             shape = RoundedCornerShape(ExecutingRadii.pill)
                                         ) {
-                                            Text("Create First Schedule")
+                                            Text(stringResource(R.string.ui_create_first_schedule))
                                         }
                                     }
                                 }
@@ -1427,7 +1427,7 @@ fun FocusScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Icon(Icons.Outlined.Schedule, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                                            Text("Today's Timed Planner & Habit Windows", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                            Text(stringResource(R.string.ui_today_s_timed_planner_habit_windows), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                         }
                                         suggestions.forEach { s ->
                                             Text("• $s", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
@@ -1578,8 +1578,7 @@ private fun FocusCalendarHeatmapCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Focus Calendar Heatmap",
+                Text(stringResource(R.string.ui_focus_calendar_heatmap),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary
                 )
@@ -1595,8 +1594,7 @@ private fun FocusCalendarHeatmapCard(
             }
 
             if (sessions.none { it.phase == FocusSessionPhase.WORK && it.elapsedSeconds > 0 }) {
-                Text(
-                    text = "No focus sessions logged yet.",
+                Text(stringResource(R.string.ui_no_focus_sessions_logged_yet),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -1682,7 +1680,7 @@ private fun FocusCalendarHeatmapCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Less", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_less), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Spacer(Modifier.width(6.dp))
                 listOf(0f, 0.30f, 0.58f, 0.82f, 1f).forEach { alpha ->
                     Box(
@@ -1694,7 +1692,7 @@ private fun FocusCalendarHeatmapCard(
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                Text("More", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.a11y_more), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             }
 
             if (selectedCell != null) {
@@ -1706,7 +1704,7 @@ private fun FocusCalendarHeatmapCard(
                         color = colors.accent
                     )
                     if (selectedDaySessions.isEmpty()) {
-                        Text("No logged sessions on this date.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_no_logged_sessions_on_this_date), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
                         selectedDaySessions.take(5).forEach { s ->
                             val status = if (s.completed) "Completed" else "Saved early"

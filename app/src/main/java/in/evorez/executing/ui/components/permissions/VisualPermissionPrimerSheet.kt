@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.permissions
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -171,8 +173,7 @@ fun VisualPermissionPrimerSheet(
                         tint = colors.accent,
                         modifier = Modifier.size(14.dp)
                     )
-                    Text(
-                        text = "PRIVATE BY DESIGN",
+                    Text(stringResource(R.string.ui_private_by_design),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = colors.accent
                     )

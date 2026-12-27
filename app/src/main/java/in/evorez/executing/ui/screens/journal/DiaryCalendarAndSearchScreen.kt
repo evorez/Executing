@@ -133,7 +133,7 @@ fun DiaryCalendarScreen(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
-                title = { Text("Journal Calendar") },
+                title = { Text(stringResource(R.string.a11y_journal_calendar)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
@@ -150,7 +150,7 @@ fun DiaryCalendarScreen(
                             isYearMode = false
                         }
                     ) {
-                        Text("Today")
+                        Text(stringResource(R.string.a11y_today))
                     }
                     TextButton(onClick = { isYearMode = !isYearMode }) {
                         Text(if (isYearMode) "Month" else "Year")
@@ -333,7 +333,7 @@ fun DiaryCalendarScreen(
                     Button(onClick = { onWriteForDate(selectedDateIso) }) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Write")
+                        Text(stringResource(R.string.ui_write))
                     }
                 }
             }
@@ -341,8 +341,7 @@ fun DiaryCalendarScreen(
             val dayList = entriesByDate[selectedDateIso].orEmpty()
             if (dayList.isEmpty()) {
                 item {
-                    Text(
-                        "No entries recorded on this date.",
+                    Text(stringResource(R.string.ui_no_entries_recorded_on_this_date),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -456,7 +455,7 @@ fun DiarySearchScreen(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
-                title = { Text("Search Diary") },
+                title = { Text(stringResource(R.string.ui_search_diary)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back))
@@ -477,7 +476,7 @@ fun DiarySearchScreen(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search keyword, #tag, or date...") },
+                    placeholder = { Text(stringResource(R.string.ui_search_keyword_tag_or_date)) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
@@ -498,7 +497,7 @@ fun DiarySearchScreen(
                             FilterChip(
                                 selected = selectedNotebookId == null,
                                 onClick = { selectedNotebookId = null },
-                                label = { Text("All Notebooks") }
+                                label = { Text(stringResource(R.string.ui_all_notebooks)) }
                             )
                         }
                         items(
@@ -527,11 +526,11 @@ fun DiarySearchScreen(
                         }
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(selected = onlyFavorites, onClick = { onlyFavorites = !onlyFavorites }, label = { Text("Favorites") })
-                        FilterChip(selected = onlyBookmarked, onClick = { onlyBookmarked = !onlyBookmarked }, label = { Text("Bookmarked") })
-                        FilterChip(selected = onlyPhotos, onClick = { onlyPhotos = !onlyPhotos }, label = { Text("Photos") })
-                        FilterChip(selected = onlyVoice, onClick = { onlyVoice = !onlyVoice }, label = { Text("Voice") })
-                        FilterChip(selected = onlySketches, onClick = { onlySketches = !onlySketches }, label = { Text("Sketches") })
+                        FilterChip(selected = onlyFavorites, onClick = { onlyFavorites = !onlyFavorites }, label = { Text(stringResource(R.string.ui_favorites)) })
+                        FilterChip(selected = onlyBookmarked, onClick = { onlyBookmarked = !onlyBookmarked }, label = { Text(stringResource(R.string.ui_bookmarked)) })
+                        FilterChip(selected = onlyPhotos, onClick = { onlyPhotos = !onlyPhotos }, label = { Text(stringResource(R.string.ui_photos)) })
+                        FilterChip(selected = onlyVoice, onClick = { onlyVoice = !onlyVoice }, label = { Text(stringResource(R.string.ui_voice)) })
+                        FilterChip(selected = onlySketches, onClick = { onlySketches = !onlySketches }, label = { Text(stringResource(R.string.ui_sketches)) })
                         (1..5).forEach { lvl ->
                             FilterChip(
                                 selected = selectedMood == lvl,
@@ -660,7 +659,7 @@ fun DiaryTemplatesScreen(
                     TextButton(onClick = { showCreateDialog = true }) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Custom")
+                        Text(stringResource(R.string.ui_custom))
                     }
                 }
             )
@@ -676,7 +675,7 @@ fun DiaryTemplatesScreen(
         ) {
             if (customTemplates.isNotEmpty()) {
                 item {
-                    Text("Your Custom Templates", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.ui_your_custom_templates), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
                 }
                 items(customTemplates, key = { it.id }) { tpl ->
                     val style = runCatching { JournalStyle.valueOf(tpl.defaultStyleName) }
@@ -708,7 +707,7 @@ fun DiaryTemplatesScreen(
             }
 
             item {
-                Text("Built-In Stationery Templates (16)", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.ui_built_in_stationery_templates_16), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
             }
             items(DiaryTemplateCatalog.BUILT_IN_TEMPLATES, key = { it.id }) { tpl ->
                 Surface(
@@ -732,7 +731,7 @@ fun DiaryTemplatesScreen(
                             Text(tpl.name, fontWeight = FontWeight.SemiBold)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TextButton(onClick = { previewTemplate = Triple(tpl.name, tpl.bodyTemplate, tpl.defaultStyle) }) {
-                                    Text("Preview", fontSize = 11.sp)
+                                    Text(stringResource(R.string.ui_preview), fontSize = 11.sp)
                                 }
                                 TextButton(
                                     onClick = {
@@ -750,7 +749,7 @@ fun DiaryTemplatesScreen(
                                         )
                                     }
                                 ) {
-                                    Text("Duplicate", fontSize = 11.sp)
+                                    Text(stringResource(R.string.ui_duplicate), fontSize = 11.sp)
                                 }
                             }
                         }
@@ -767,12 +766,12 @@ fun DiaryTemplatesScreen(
         var body by remember { mutableStateOf("## Reflection\n\n\n## Key Takeaway\n") }
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            title = { Text("New Custom Template") },
+            title = { Text(stringResource(R.string.ui_new_custom_template)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Template Name") }, singleLine = true)
-                    OutlinedTextField(value = subtitle, onValueChange = { subtitle = it }, label = { Text("Subtitle") }, singleLine = true)
-                    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Starter Structure") }, minLines = 4)
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.ui_template_name)) }, singleLine = true)
+                    OutlinedTextField(value = subtitle, onValueChange = { subtitle = it }, label = { Text(stringResource(R.string.ui_subtitle)) }, singleLine = true)
+                    OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text(stringResource(R.string.ui_starter_structure)) }, minLines = 4)
                 }
             },
             confirmButton = {
@@ -793,11 +792,11 @@ fun DiaryTemplatesScreen(
                         showCreateDialog = false
                     }
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.ui_save))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showCreateDialog = false }) { Text(stringResource(R.string.a11y_cancel)) }
             }
         )
     }
@@ -815,11 +814,11 @@ fun DiaryTemplatesScreen(
                         previewTemplate = null
                     }
                 ) {
-                    Text("Use Template")
+                    Text(stringResource(R.string.ui_use_template))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { previewTemplate = null }) { Text("Close") }
+                TextButton(onClick = { previewTemplate = null }) { Text(stringResource(R.string.a11y_close)) }
             }
         )
     }

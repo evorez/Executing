@@ -348,8 +348,7 @@ fun VertexTaskCreatorSheet(
 
             // Live PREVIEW
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "PREVIEW",
+                Text(stringResource(R.string.ui_preview_2),
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.8.sp
@@ -441,8 +440,7 @@ fun VertexTaskCreatorSheet(
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "Habit or Task Name",
+                Text(stringResource(R.string.ui_habit_or_task_name),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
@@ -465,8 +463,7 @@ fun VertexTaskCreatorSheet(
                             .padding(horizontal = 14.dp, vertical = 14.dp),
                         decorationBox = { inner ->
                             if (title.isEmpty()) {
-                                Text(
-                                    text = "What needs to get done?",
+                                Text(stringResource(R.string.ui_what_needs_to_get_done),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = palette.inkMuted
                                 )
@@ -479,8 +476,7 @@ fun VertexTaskCreatorSheet(
 
             // Schedule (Hourly, Today, Daily, Weekly, Monthly, Yearly)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Schedule",
+                Text(stringResource(R.string.ui_schedule_2),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
@@ -638,8 +634,7 @@ fun VertexTaskCreatorSheet(
                             )
                         }
                         Column {
-                            Text(
-                                text = "Time & Reminder",
+                            Text(stringResource(R.string.ui_time_reminder_2),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.inkPrimary
                             )
@@ -663,7 +658,7 @@ fun VertexTaskCreatorSheet(
                             },
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Clear", style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
+                            Text(stringResource(R.string.a11y_clear), style = MaterialTheme.typography.labelMedium, color = palette.inkSecondary)
                         }
                     }
                     Switch(
@@ -694,8 +689,7 @@ fun VertexTaskCreatorSheet(
 
             // Goal Target
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Goal Target",
+                Text(stringResource(R.string.ui_goal_target),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
@@ -805,8 +799,7 @@ fun VertexTaskCreatorSheet(
 
             // Category grid
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Category",
+                Text(stringResource(R.string.ui_category_2),
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
@@ -905,13 +898,11 @@ fun VertexTaskCreatorSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Pin to Top 3 Priorities",
+                            Text(stringResource(R.string.ui_pin_to_top_3_priorities),
                                 style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                 color = palette.inkPrimary
                             )
-                            Text(
-                                text = "Feature this item in your daily Top 3.",
+                            Text(stringResource(R.string.ui_feature_this_item_in_your_daily_top_3),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
@@ -931,8 +922,7 @@ fun VertexTaskCreatorSheet(
 
                     // Color swatches
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "Color",
+                        Text(stringResource(R.string.ui_color),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
@@ -975,8 +965,7 @@ fun VertexTaskCreatorSheet(
                         val compatible = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
                         if (compatible.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = "Link to Personal Tracker (Optional)",
+                                Text(stringResource(R.string.ui_link_to_personal_tracker_optional),
                                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.inkPrimary
                                 )
@@ -1265,12 +1254,12 @@ fun VertexTaskCreatorSheet(
                         showDatePicker = false
                     }
                 ) {
-                    Text("Select", color = palette.accent, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_select), color = palette.accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         ) {
@@ -1282,8 +1271,8 @@ fun VertexTaskCreatorSheet(
         AlertDialog(
             onDismissRequest = { showDiscardDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("Discard unsaved changes?", color = palette.inkPrimary) },
-            text = { Text("Your current draft will be lost if you close now.", color = palette.inkSecondary) },
+            title = { Text(stringResource(R.string.ui_discard_unsaved_changes), color = palette.inkPrimary) },
+            text = { Text(stringResource(R.string.ui_your_current_draft_will_be_lost_if_you_close_now), color = palette.inkSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1291,12 +1280,12 @@ fun VertexTaskCreatorSheet(
                         onDismiss()
                     }
                 ) {
-                    Text("Discard", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_discard), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep Editing", color = palette.accent)
+                    Text(stringResource(R.string.ui_keep_editing), color = palette.accent)
                 }
             }
         )

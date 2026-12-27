@@ -69,11 +69,11 @@ Baseline 2026-12-24. `scripts/quality_bar.py` reproduces these numbers.
 
 | Metric | Baseline | Rule for new code |
 |---|---|---|
-| Files > 800 lines | 81 | no new file above 800; split when you touch one |
+| Files > 800 lines | 80 | no new file above 800; split when you touch one |
 | `!!` in source | 27 | zero new in backup / restore / onboarding / billing |
 | `runCatching` without `onFailure` | 735 vs 63 | every destructive op must surface failure |
 | Lazy `items(` without `key` | 10 | zero new |
-| Hardcoded `Text("…")` | 1,234 | new user-facing copy goes through `stringResource` |
+| Hardcoded `Text("…")` | 153 (was 1,234) | new user-facing copy goes through `stringResource` |
 | Hardcoded `contentDescription = "…"` | 31 | zero new — use `stringResource(R.string.a11y_*)` |
 | `@Preview` coverage | 15 (design system, all editions) | every new screen ships one |
 | Raw `Color(0x…)` outside `ui/theme` | 1,194 | chrome uses tokens; edition **art** may stay raw |
@@ -94,6 +94,14 @@ never an English literal. `scripts/extract_a11y_strings.py` moves literals out o
 is idempotent, but it **skips `semantics { }` / `clearAndSetSemantics { }` blocks on purpose** —
 those lambdas are not `@Composable`, so `stringResource` cannot be called inside them. When a
 label is needed there, hoist `val label = stringResource(...)` into the composable first.
+
+Visible copy follows the same seam: `scripts/extract_ui_strings.py` rewrites
+`Text("…")` / `Text(text = "…")` to `stringResource(R.string.ui_*)` and reuses an
+existing resource when the value already has one. 1,641 call sites went through it;
+what it deliberately leaves behind is string templates (`$…`, 589), one- or
+two-character literals (44) and text drawn with `Canvas`/`Paint` outside
+composition (35, e.g. share-card generators) — those need plurals or a `Context`,
+which is human work, not a rewrite.
 `contentDescription = null` is correct for purely decorative art and stays as is.
 
 ## Score (arithmetic, not adjectives)

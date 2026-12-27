@@ -308,7 +308,7 @@ fun RanksAndRewardsScreen(
                     ) {
                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Create Execution Flex Card")
+                        Text(stringResource(R.string.ui_create_execution_flex_card))
                     }
                 }
             }
@@ -761,7 +761,7 @@ fun RanksAndRewardsScreen(
                     ) {
                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Share Achievement Badge")
+                        Text(stringResource(R.string.ui_share_achievement_badge))
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
@@ -939,8 +939,7 @@ fun RanksAndRewardsScreen(
                             modifier = Modifier.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "REWARDS",
+                            Text(stringResource(R.string.ui_rewards),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.sp
@@ -1014,7 +1013,7 @@ fun RanksAndRewardsScreen(
                         ) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Share", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ui_share), fontWeight = FontWeight.Bold)
                         }
                     } else {
                         OutlinedButton(
@@ -1022,7 +1021,7 @@ fun RanksAndRewardsScreen(
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
-                            Text("Close")
+                            Text(stringResource(R.string.a11y_close))
                         }
                     }
                 }
@@ -1112,11 +1111,11 @@ fun RanksAndRewardsScreen(
                                 onClaimRewardWithAlternative(rewardId, true)
                             }
                         ) {
-                            Text("Claim Cosmetic", color = colors.accent)
+                            Text(stringResource(R.string.ui_claim_cosmetic), color = colors.accent)
                         }
                     }
                     TextButton(onClick = { pendingClaimRewardId = null }) {
-                        Text("Keep for Later", color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_keep_for_later), color = colors.textSecondary)
                     }
                 }
             }
@@ -1350,13 +1349,11 @@ private fun RankHeroCard(
                             )
                         }
                     } else {
-                        Text(
-                            text = "All 8 Discipline Milestones Unlocked",
+                        Text(stringResource(R.string.ui_all_8_discipline_milestones_unlocked),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = badgeColors.primary
                         )
-                        Text(
-                            text = "You hold The Executor title and exclusive Max Aura status.",
+                        Text(stringResource(R.string.ui_you_hold_the_executor_title_and_exclusive_max_aura_status),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -1382,7 +1379,7 @@ private fun RankHeroCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Streak Details", color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_streak_details), color = colors.textPrimary, fontWeight = FontWeight.SemiBold)
                 }
 
                 Button(
@@ -1516,8 +1513,7 @@ private fun MilestoneJourneyHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Milestone Journey",
+            Text(stringResource(R.string.ui_milestone_journey),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
             )
@@ -1707,8 +1703,7 @@ private fun MilestoneJourneyNodeRow(
                                     shape = RoundedCornerShape(999.dp),
                                     color = colors.accent.copy(alpha = 0.16f)
                                 ) {
-                                    Text(
-                                        text = "NEXT",
+                                    Text(stringResource(R.string.ui_next),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 10.sp
@@ -1722,8 +1717,7 @@ private fun MilestoneJourneyNodeRow(
                                     shape = RoundedCornerShape(999.dp),
                                     color = badgeColors.primary.copy(alpha = 0.18f)
                                 ) {
-                                    Text(
-                                        text = "CURRENT",
+                                    Text(stringResource(R.string.ui_current),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.ExtraBold,
                                             fontSize = 10.sp
@@ -1737,8 +1731,7 @@ private fun MilestoneJourneyNodeRow(
                                     shape = RoundedCornerShape(999.dp),
                                     color = badgeColors.primary.copy(alpha = 0.12f)
                                 ) {
-                                    Text(
-                                        text = "EARNED",
+                                    Text(stringResource(R.string.ui_earned),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 10.sp
@@ -1827,7 +1820,7 @@ private fun EntitlementVaultSummaryStrip(
                 )
             }
             TextButton(onClick = onOpenPremiumPlans) {
-                Text("Plans", color = colors.accent, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_plans), color = colors.accent, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1990,7 +1983,7 @@ private fun VaultRewardCard(
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                             ) {
-                                Text("Cosmetic Alt", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                                Text(stringResource(R.string.ui_cosmetic_alt), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
                             }
                         }
                         Surface(
@@ -1998,8 +1991,7 @@ private fun VaultRewardCard(
                             color = colors.surfaceElevated,
                             border = BorderStroke(1.dp, colors.borderSubtle)
                         ) {
-                            Text(
-                                text = "Offline",
+                            Text(stringResource(R.string.ui_offline),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = colors.textTertiary,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -2111,7 +2103,7 @@ private fun FeaturedBadgeStatusStrip(
             }
             if (featuredBadgeRank != null) {
                 TextButton(onClick = onResetFeatured) {
-                    Text("Reset", color = colors.accent, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_reset), color = colors.accent, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -2180,8 +2172,7 @@ private fun MaxAuraShowcaseCard(
                             tint = Color(0xFFFBBF24),
                             modifier = Modifier.size(16.dp)
                         )
-                        Text(
-                            text = "VIII · THE EXECUTOR",
+                        Text(stringResource(R.string.ui_viii_the_executor),
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 1.sp
@@ -2189,8 +2180,7 @@ private fun MaxAuraShowcaseCard(
                             color = Color(0xFFFBBF24)
                         )
                     }
-                    Text(
-                        text = "365-Day Celestial Max Aura",
+                    Text(stringResource(R.string.ui_365_day_celestial_max_aura),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = Color(0xFFF8FAFC)
                     )
@@ -2243,13 +2233,11 @@ private fun MaxAuraShowcaseCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Enable Max Aura",
+                        Text(stringResource(R.string.ui_enable_max_aura),
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = Color(0xFFF8FAFC)
                         )
-                        Text(
-                            text = "Respects Executing Motion Policy & Lite Mode",
+                        Text(stringResource(R.string.ui_respects_executing_motion_policy_lite_mode),
                             style = MaterialTheme.typography.labelSmall,
                             color = Color(0xFF94A3B8)
                         )
@@ -2468,8 +2456,7 @@ private fun AchievementSharePreviewSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Share Achievement Card",
+            Text(stringResource(R.string.ui_share_achievement_card),
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
             )
@@ -2522,8 +2509,7 @@ private fun AchievementSharePreviewSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Include numeric streak summary",
+                Text(stringResource(R.string.ui_include_numeric_streak_summary),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textPrimary
                 )

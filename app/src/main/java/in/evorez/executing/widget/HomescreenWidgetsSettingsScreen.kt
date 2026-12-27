@@ -120,8 +120,7 @@ fun HomescreenWidgetsSettingsScreen(
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Homescreen Widgets",
+                    Text(stringResource(R.string.ui_homescreen_widgets),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
@@ -169,13 +168,11 @@ fun HomescreenWidgetsSettingsScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Widget Gallery & Pinning",
+                    Text(stringResource(R.string.ui_widget_gallery_pinning),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
-                    Text(
-                        text = "Preview all 30 launcher widgets across compact, square, wide, tall, and expanded sizes, customize opacity and accents, and pin them to your Android home screen. Actual grid dimensions depend on your launcher.",
+                    Text(stringResource(R.string.ui_preview_all_30_launcher_widgets_across_compact_square_wid),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -201,7 +198,7 @@ fun HomescreenWidgetsSettingsScreen(
                         ) {
                             Icon(Icons.Outlined.Widgets, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Browse Gallery")
+                            Text(stringResource(R.string.ui_browse_gallery))
                         }
                         OutlinedButton(
                             onClick = {
@@ -215,15 +212,14 @@ fun HomescreenWidgetsSettingsScreen(
                         ) {
                             Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Refresh")
+                            Text(stringResource(R.string.ui_refresh))
                         }
                     }
                 }
             }
 
             item {
-                Text(
-                    text = "Installed Widgets",
+                Text(stringResource(R.string.ui_installed_widgets),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary
                 )
@@ -240,13 +236,11 @@ fun HomescreenWidgetsSettingsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = "No EXECUTING widgets placed yet",
+                        Text(stringResource(R.string.ui_no_executing_widgets_placed_yet),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.textPrimary
                         )
-                        Text(
-                            text = "Tap Browse Gallery above to pin a widget, or long-press your Android home screen and open Widgets → EXECUTING.",
+                        Text(stringResource(R.string.ui_tap_browse_gallery_above_to_pin_a_widget_or_long_press_yo),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -290,8 +284,7 @@ fun HomescreenWidgetsSettingsScreen(
                         .padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "Privacy & Default Theme",
+                    Text(stringResource(R.string.ui_privacy_default_theme),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
@@ -302,13 +295,11 @@ fun HomescreenWidgetsSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = "Hide Details on Home Widgets",
+                            Text(stringResource(R.string.ui_hide_details_on_home_widgets),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Mask habit, task, goal, and schedule titles on your home screen",
+                            Text(stringResource(R.string.ui_mask_habit_task_goal_and_schedule_titles_on_your_home_scr),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -325,8 +316,7 @@ fun HomescreenWidgetsSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                            Text(
-                                text = "Show Journal Previews",
+                            Text(stringResource(R.string.ui_show_journal_previews),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = colors.textPrimary
                             )
@@ -347,8 +337,7 @@ fun HomescreenWidgetsSettingsScreen(
                         )
                     }
 
-                    Text(
-                        text = "Default Theme for Follow-App Widgets",
+                    Text(stringResource(R.string.ui_default_theme_for_follow_app_widgets),
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.textSecondary
                     )
@@ -394,13 +383,11 @@ fun HomescreenWidgetsSettingsScreen(
                     )
                     Spacer(Modifier.width(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "How to Resize or Remove Widgets",
+                        Text(stringResource(R.string.ui_how_to_resize_or_remove_widgets),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.textPrimary
                         )
-                        Text(
-                            text = "Android launchers control widget size and removal. Long-press any EXECUTING widget on your home screen to drag its resize handles (2×1, 2×2, 4×1, 4×2, 2×4, 4×4) or remove it. If your launcher blocks direct pinning, open your home screen's Widgets picker and drag an EXECUTING widget onto a page.",
+                        Text(stringResource(R.string.ui_android_launchers_control_widget_size_and_removal_long_pr),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -470,7 +457,7 @@ private fun InstalledWidgetRowCard(
                 ) {
                     Icon(Icons.Outlined.AddToHomeScreen, null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Pin", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.ui_pin), style = MaterialTheme.typography.labelMedium)
                 }
                 Button(
                     onClick = onEdit,
@@ -483,7 +470,7 @@ private fun InstalledWidgetRowCard(
                 ) {
                     Icon(Icons.Outlined.Edit, null, modifier = Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Edit", style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.a11y_edit), style = MaterialTheme.typography.labelMedium)
                 }
             }
         }

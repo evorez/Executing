@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.rewards
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -54,8 +56,7 @@ fun GamificationControlsAndHistoryCard(
     }
 
     ExecutingCard(modifier = modifier) {
-        Text(
-            text = "OPTIONAL REWARDS",
+        Text(stringResource(R.string.ui_optional_rewards),
             style = MaterialTheme.typography.labelSmall,
             color = colors.textTertiary
         )
@@ -66,8 +67,8 @@ fun GamificationControlsAndHistoryCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Variable Rewards", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                Text("Bounded surprise XP, quotes & collectibles", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_variable_rewards), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_bounded_surprise_xp_quotes_collectibles), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
             }
             Switch(checked = settings.variableRewardsEnabled, onCheckedChange = onToggleVariableRewards)
         }
@@ -97,7 +98,7 @@ fun GamificationControlsAndHistoryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Celebration Motion", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_celebration_motion), style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                 Switch(checked = settings.variableRewardAnimationsEnabled, onCheckedChange = onToggleVariableAnim)
             }
             Row(
@@ -105,13 +106,13 @@ fun GamificationControlsAndHistoryCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Reward Sound Cue", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_reward_sound_cue), style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                 Switch(checked = settings.variableRewardSoundEnabled, onCheckedChange = onToggleVariableSound)
             }
 
             if (settings.variableRewardUnlockedAchievements.isNotEmpty() || settings.variableRewardUnlockedCosmetics.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("COLLECTIBLES", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_collectibles), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Spacer(modifier = Modifier.height(6.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     settings.variableRewardUnlockedAchievements.forEach { aid ->
@@ -138,7 +139,7 @@ fun GamificationControlsAndHistoryCard(
             Spacer(modifier = Modifier.height(10.dp))
             ExecutingHairlineDivider()
             Spacer(modifier = Modifier.height(8.dp))
-            Text("REWARD LEDGER", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text(stringResource(R.string.ui_reward_ledger), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             Spacer(modifier = Modifier.height(4.dp))
             recentLedger.forEach { item ->
                 Row(
@@ -221,7 +222,7 @@ fun HomePersonalGrowthStrip(
                         )
                     }
                     TextButton(onClick = state.onDismissVariableReward) {
-                        Text("Nice", color = colors.accent)
+                        Text(stringResource(R.string.ui_nice), color = colors.accent)
                     }
                 }
             }
@@ -229,8 +230,7 @@ fun HomePersonalGrowthStrip(
 
         if (firstChallenge != null) {
             ExecutingCard(recessed = true) {
-                Text(
-                    text = "RESET STEP",
+                Text(stringResource(R.string.ui_reset_step),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.accent
                 )

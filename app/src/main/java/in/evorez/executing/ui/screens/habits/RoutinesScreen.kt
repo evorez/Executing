@@ -195,7 +195,7 @@ fun RoutinesScreen(
                                     onClick = { onStopGuidedRoutine?.invoke() },
                                     shape = RoundedCornerShape(ExecutingRadii.pill)
                                 ) {
-                                    Text("Stop", color = colors.textSecondary)
+                                    Text(stringResource(R.string.ui_stop), color = colors.textSecondary)
                                 }
                                 Button(
                                     onClick = { showGuidedSheet = true },
@@ -257,8 +257,7 @@ fun RoutinesScreen(
                                             shape = RoundedCornerShape(ExecutingRadii.pill),
                                             color = colors.accentSoft
                                         ) {
-                                            Text(
-                                                text = "Guided",
+                                            Text(stringResource(R.string.ui_guided),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = colors.accent,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -522,7 +521,7 @@ private fun RoutineEditorSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Routine Name") },
+                label = { Text(stringResource(R.string.ui_routine_name)) },
                 singleLine = true,
                 shape = RoundedCornerShape(ExecutingRadii.sm),
                 colors = executingTextFieldColors(),
@@ -531,23 +530,23 @@ private fun RoutineEditorSheet(
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Description") },
+                label = { Text(stringResource(R.string.ui_description)) },
                 singleLine = true,
                 shape = RoundedCornerShape(ExecutingRadii.sm),
                 colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
             )
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Sequential Step Runner", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.ui_sequential_step_runner), color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = sequential, onCheckedChange = { sequential = it })
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Guided Timer Mode", color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.ui_guided_timer_mode), color = colors.textPrimary, style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = guidedMode, onCheckedChange = { guidedMode = it })
             }
             if (guidedMode) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Auto-advance Next Step", color = colors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.ui_auto_advance_next_step), color = colors.textPrimary, style = MaterialTheme.typography.bodySmall)
                     Switch(checked = autoNext, onCheckedChange = { autoNext = it })
                 }
                 Row(
@@ -555,7 +554,7 @@ private fun RoutineEditorSheet(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Countdown", color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.ui_countdown), color = colors.textSecondary, style = MaterialTheme.typography.bodySmall)
                     listOf(0, 3, 5).forEach { sec ->
                         ExecutingPillChip(
                             label = if (sec == 0) "Off" else "${sec}s",
@@ -565,16 +564,16 @@ private fun RoutineEditorSheet(
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Step Haptics", color = colors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.ui_step_haptics), color = colors.textPrimary, style = MaterialTheme.typography.bodySmall)
                     Switch(checked = stepHaptics, onCheckedChange = { stepHaptics = it })
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Step Completion Sound", color = colors.textPrimary, style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.ui_step_completion_sound), color = colors.textPrimary, style = MaterialTheme.typography.bodySmall)
                     Switch(checked = stepSound, onCheckedChange = { stepSound = it })
                 }
             }
             ExecutingHairlineDivider()
-            Text("SELECT TASKS (LINKED)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text(stringResource(R.string.ui_select_tasks_linked), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             allHabits.forEach { h ->
                 val checked = h.id in selectedIds
                 val isTimed = stepTimedMap[h.id] ?: false
@@ -662,7 +661,7 @@ private fun RoutineEditorSheet(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
-                Text("Save Routine")
+                Text(stringResource(R.string.ui_save_routine))
             }
             Spacer(modifier = Modifier.height(20.dp))
         }
@@ -737,7 +736,7 @@ private fun GuidedRoutineRunnerSheet(
 
             when {
                 state.phase == GuidedRoutinePhase.COMPLETED || step == null -> {
-                    Text("Routine Complete", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_routine_complete), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                     Text(
                         text = "${state.completedHabitIds.size} completed · ${state.skippedHabitIds.size} skipped · ${formatDurationClock(state.totalActiveDurationSeconds)} active",
                         style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
@@ -749,12 +748,12 @@ private fun GuidedRoutineRunnerSheet(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                     ) {
-                        Text("Finish")
+                        Text(stringResource(R.string.ui_finish))
                     }
                 }
                 state.phase == GuidedRoutinePhase.TRANSITION_COUNTDOWN -> {
                     val transSec = GuidedRoutineEngine.transitionRemainingSeconds(state, curRt, curWall)
-                    Text("Up Next", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_up_next), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                     Text(state.nextStep?.title.orEmpty(), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                     Text("Starting in ${transSec}s", style = MaterialTheme.typography.titleLarge, color = colors.accent)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
@@ -762,12 +761,12 @@ private fun GuidedRoutineRunnerSheet(
                             onClick = onPause,
                             modifier = Modifier.weight(1f).height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
-                        ) { Text("Pause", color = colors.textPrimary) }
+                        ) { Text(stringResource(R.string.a11y_pause), color = colors.textPrimary) }
                         OutlinedButton(
                             onClick = onStop,
                             modifier = Modifier.height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
-                        ) { Text("Stop", color = colors.danger) }
+                        ) { Text(stringResource(R.string.ui_stop), color = colors.danger) }
                     }
                 }
                 else -> {
@@ -854,7 +853,7 @@ private fun GuidedRoutineRunnerSheet(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
                         ) {
-                            Text("Complete")
+                            Text(stringResource(R.string.ui_complete))
                         }
                         IconButton(onClick = onSkipStep) {
                             Icon(Icons.Outlined.SkipNext, contentDescription = stringResource(R.string.a11y_skip_step), tint = colors.textSecondary)
@@ -895,13 +894,13 @@ private fun SequentialRoutineRunnerSheet(
         ) {
             Text(routine.routine.name.uppercase(), style = MaterialTheme.typography.labelSmall, color = colors.accent)
             if (current == null) {
-                Text("Routine complete!", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_routine_complete_2), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
                 Button(
                     onClick = onDismiss,
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
-                ) { Text("Done") }
+                ) { Text(stringResource(R.string.a11y_done)) }
             } else {
                 val isDone = logsToday[current.id]?.state == HabitDayState.COMPLETED
                 Text("Step ${stepIndex + 1} of ${habits.size}", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
@@ -933,7 +932,7 @@ private fun SequentialRoutineRunnerSheet(
                         modifier = Modifier.height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
-                        Text("Skip Step", color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_skip_step), color = colors.textSecondary)
                     }
                 }
             }

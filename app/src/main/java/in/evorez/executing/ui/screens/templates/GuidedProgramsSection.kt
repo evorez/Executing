@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.templates
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -309,7 +311,7 @@ fun GuidedProgramsSection(
                 Text(program.summary, style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
 
                 if (program.supportedDurations.size > 1) {
-                    Text("DURATION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_duration), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         program.supportedDurations.forEach { d ->
                             ExecutingPillChip(
@@ -321,13 +323,13 @@ fun GuidedProgramsSection(
                     }
                 }
 
-                Text("START DATE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_start_date), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ExecutingPillChip("Today ($today)", startToday, { startToday = true })
                     ExecutingPillChip("Tomorrow (${today.plusDays(1)})", !startToday, { startToday = false })
                 }
 
-                Text("DAILY TARGET INTENSITY", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_daily_target_intensity), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(75, 100, 125).forEach { pct ->
                         ExecutingPillChip("$pct%", scalePercent == pct, { scalePercent = pct })
@@ -355,7 +357,7 @@ fun GuidedProgramsSection(
                 }
 
                 if (activeHabits.isNotEmpty()) {
-                    Text("LINK EXISTING HABITS (NO DUPLICATION)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_link_existing_habits_no_duplication), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     activeHabits.take(6).forEach { h ->
                         val checked = h.id in linkedIds
                         Row(
@@ -443,7 +445,7 @@ fun GuidedProgramsSection(
                     }
                 }
 
-                Text("ADJUST DAILY TARGET", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_adjust_daily_target), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(50, 75, 100, 125, 150).forEach { pct ->
                         ExecutingPillChip("${pct}%", currentLive.dailyTargetScalePercent == pct, {
@@ -456,7 +458,7 @@ fun GuidedProgramsSection(
                 OutlinedTextField(
                     value = reflectionDraft,
                     onValueChange = { reflectionDraft = it },
-                    placeholder = { Text("What helped consistency this week?") },
+                    placeholder = { Text(stringResource(R.string.ui_what_helped_consistency_this_week)) },
                     colors = executingTextFieldColors(),
                     shape = RoundedCornerShape(ExecutingRadii.sm),
                     modifier = Modifier.fillMaxWidth()
@@ -467,7 +469,7 @@ fun GuidedProgramsSection(
                     },
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("Save Reflection", color = colors.accent)
+                    Text(stringResource(R.string.ui_save_reflection), color = colors.accent)
                 }
 
                 ExecutingHairlineDivider()
@@ -494,7 +496,7 @@ fun GuidedProgramsSection(
                         modifier = Modifier.weight(1f).height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
-                        Text("Restart", color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_restart), color = colors.textPrimary)
                     }
                 }
                 TextButton(
@@ -504,7 +506,7 @@ fun GuidedProgramsSection(
                     },
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
-                    Text("Leave Program (History Preserved)", color = colors.danger)
+                    Text(stringResource(R.string.ui_leave_program_history_preserved), color = colors.danger)
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }

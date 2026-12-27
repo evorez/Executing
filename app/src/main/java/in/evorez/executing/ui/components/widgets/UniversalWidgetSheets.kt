@@ -190,7 +190,7 @@ fun UniversalWidgetGallerySheet(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 singleLine = true,
-                placeholder = { Text("Search widgets, categories, or styles...") },
+                placeholder = { Text(stringResource(R.string.ui_search_widgets_categories_or_styles)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
@@ -212,8 +212,7 @@ fun UniversalWidgetGallerySheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Add to:",
+                    Text(stringResource(R.string.ui_add_to),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = colors.textTertiary,
                         modifier = Modifier.padding(end = 2.dp)
@@ -301,8 +300,7 @@ fun UniversalWidgetGallerySheet(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Style:",
+                Text(stringResource(R.string.ui_style),
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = colors.textTertiary,
                     modifier = Modifier.padding(end = 2.dp)
@@ -354,8 +352,7 @@ fun UniversalWidgetGallerySheet(
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = colors.textPrimary
                         )
-                        Text(
-                            text = "Tap the star on any widget card to save it to Favorites, or clear filters.",
+                        Text(stringResource(R.string.ui_tap_the_star_on_any_widget_card_to_save_it_to_favorites_o),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textSecondary
                         )
@@ -523,8 +520,7 @@ fun UniversalWidgetGallerySheet(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "Size:",
+                                        Text(stringResource(R.string.ui_size),
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                             color = colors.textTertiary
                                         )
@@ -551,8 +547,7 @@ fun UniversalWidgetGallerySheet(
                                             }
                                         }
                                         Spacer(Modifier.weight(1f))
-                                        Text(
-                                            text = "Pin to phone",
+                                        Text(stringResource(R.string.ui_pin_to_phone),
                                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                             color = previewTokens.accent,
                                             modifier = Modifier
@@ -668,8 +663,7 @@ fun UniversalWidgetPersonalizationSheet(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = colors.textPrimary
                     )
-                    Text(
-                        text = "Changes update live and save when you tap Done",
+                    Text(stringResource(R.string.ui_changes_update_live_and_save_when_you_tap_done),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
@@ -682,7 +676,7 @@ fun UniversalWidgetPersonalizationSheet(
                 ) {
                     Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Reset Style")
+                    Text(stringResource(R.string.ui_reset_style))
                 }
             }
 
@@ -712,7 +706,7 @@ fun UniversalWidgetPersonalizationSheet(
 
             // Size & Mode
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Size", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+                Text(stringResource(R.string.ui_size_2), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -739,8 +733,8 @@ fun UniversalWidgetPersonalizationSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Information Density", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
-                    Text("Compact shows essentials; Detailed adds context", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_information_density), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(R.string.ui_compact_shows_essentials_detailed_adds_context), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     UniversalWidgetMode.entries.forEach { mode ->
@@ -766,7 +760,7 @@ fun UniversalWidgetPersonalizationSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Widget Design Theme", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(R.string.ui_widget_design_theme), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     Text(
                         text = if (widget.useOriginStyle) "Preserving ${widget.kind.origin.label} original styling"
                         else "Following current ${hostEdition.name.lowercase().replaceFirstChar { it.uppercase() }} edition",
@@ -832,7 +826,7 @@ fun UniversalWidgetPersonalizationSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Border Visibility", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                Text(stringResource(R.string.ui_border_visibility), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 Switch(
                     checked = style.showBorder,
                     onCheckedChange = { checked ->
@@ -847,7 +841,7 @@ fun UniversalWidgetPersonalizationSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Show Widget Title", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                Text(stringResource(R.string.ui_show_widget_title), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                 Switch(
                     checked = style.showTitle,
                     onCheckedChange = { checked ->
@@ -859,7 +853,7 @@ fun UniversalWidgetPersonalizationSheet(
 
             if (supportsGraphStyle) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Graph Presentation", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(R.string.ui_graph_presentation), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         WidgetGraphStyle.entries.forEach { gs ->
                             GalleryFilterChip(
@@ -880,7 +874,7 @@ fun UniversalWidgetPersonalizationSheet(
 
             if (supportsDataSource) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Data Source", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    Text(stringResource(R.string.ui_data_source), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -916,8 +910,7 @@ fun UniversalWidgetPersonalizationSheet(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Apply & Close",
+                    Text(stringResource(R.string.ui_apply_close),
                         style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                         color = Color.White
                     )

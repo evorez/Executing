@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.preview
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,19 +51,18 @@ private fun PreviewKit(label: String) {
             style = MaterialTheme.typography.titleMedium,
             color = colors.textPrimary
         )
-        Text(
-            text = "Body copy at the default density — primary, secondary and tertiary ink.",
+        Text(stringResource(R.string.ui_body_copy_at_the_default_density_primary_secondary_and_te),
             style = MaterialTheme.typography.bodyMedium,
             color = colors.textSecondary
         )
         ExecutingCard {
-            Text("Default surface card", color = colors.textPrimary)
+            Text(stringResource(R.string.ui_default_surface_card), color = colors.textPrimary)
         }
         ExecutingCard(elevated = true) {
-            Text("Elevated card", color = colors.textPrimary)
+            Text(stringResource(R.string.ui_elevated_card), color = colors.textPrimary)
         }
         ExecutingCard(accentBorder = true) {
-            Text("Accent-bordered card", color = colors.textPrimary)
+            Text(stringResource(R.string.ui_accent_bordered_card), color = colors.textPrimary)
         }
         ExecutingSecondaryButton(label = "Secondary action", onClick = {})
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

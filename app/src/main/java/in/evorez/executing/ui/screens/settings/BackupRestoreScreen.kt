@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -776,8 +778,7 @@ fun BackupRestoreScreen(
             item {
                 val cloud = settings.cloudAccountV1
                 ExecutingCard(elevated = true) {
-                    Text(
-                        "GOOGLE ACCOUNT & AUTOMATIC CLOUD BACKUP",
+                    Text(stringResource(R.string.ui_google_account_automatic_cloud_backup),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.accent
                     )
@@ -821,8 +822,7 @@ fun BackupRestoreScreen(
                     }
                 }
                 ExecutingCard(elevated = true) {
-                    Text(
-                        "LOCAL STORAGE & BACKUP STATUS",
+                    Text(stringResource(R.string.ui_local_storage_backup_status),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.textSecondary
                     )
@@ -883,8 +883,7 @@ fun BackupRestoreScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "ENCRYPTED BACKUP (RECOMMENDED)",
+                        Text(stringResource(R.string.ui_encrypted_backup_recommended),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                             color = colors.accent
                         )
@@ -892,8 +891,7 @@ fun BackupRestoreScreen(
                             shape = RoundedCornerShape(ExecutingRadii.pill),
                             color = colors.accentSoft
                         ) {
-                            Text(
-                                text = "AES-256-GCM",
+                            Text(stringResource(R.string.ui_aes_256_gcm),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.accent,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -901,14 +899,12 @@ fun BackupRestoreScreen(
                         }
                     }
                     Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Protects your tasks, journal entries, notes, goals, streaks, ranks, rewards, and safe preferences with your own password so backups work safely across device replacements and reinstalls.",
+                    Text(stringResource(R.string.ui_protects_your_tasks_journal_entries_notes_goals_streaks_r),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Passwords are never saved or recoverable — keep your backup password somewhere safe.",
+                    Text(stringResource(R.string.ui_passwords_are_never_saved_or_recoverable_keep_your_backup),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.warning
                     )
@@ -919,13 +915,11 @@ fun BackupRestoreScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Include voice recordings",
+                            Text(stringResource(R.string.ui_include_voice_recordings),
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Optional audio bundle (capped at 10 MB; off by default)",
+                            Text(stringResource(R.string.ui_optional_audio_bundle_capped_at_10_mb_off_by_default),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary
                             )
@@ -949,7 +943,7 @@ fun BackupRestoreScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.size(8.dp))
-                        Text("Create Encrypted Backup")
+                        Text(stringResource(R.string.ui_create_encrypted_backup))
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
@@ -957,14 +951,14 @@ fun BackupRestoreScreen(
                         enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Share Encrypted Backup", color = colors.textPrimary) }
+                    ) { Text(stringResource(R.string.ui_share_encrypted_backup), color = colors.textPrimary) }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = { pendingPlaintextWarningTarget = PlaintextExportTarget.LOCAL_FILE },
                         enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Unencrypted Backup", color = colors.textSecondary) }
+                    ) { Text(stringResource(R.string.ui_unencrypted_backup), color = colors.textSecondary) }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = {
@@ -975,27 +969,25 @@ fun BackupRestoreScreen(
                         enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Export Task & Focus CSV", color = colors.textPrimary) }
+                    ) { Text(stringResource(R.string.ui_export_task_focus_csv), color = colors.textPrimary) }
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
                         onClick = onOpenMarkdownExport,
                         enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Markdown / Obsidian Export", color = colors.accent) }
+                    ) { Text(stringResource(R.string.ui_markdown_obsidian_export), color = colors.accent) }
                 }
             }
 
             item {
                 ExecutingCard {
-                    Text(
-                        "RESTORE FROM BACKUP",
+                    Text(stringResource(R.string.ui_restore_from_backup),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "Supports encrypted .execbak backups and .json backups. Files are authenticated and previewed before replacing any local data.",
+                    Text(stringResource(R.string.ui_supports_encrypted_execbak_backups_and_json_backups_files),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -1009,7 +1001,7 @@ fun BackupRestoreScreen(
                         enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Restore Backup (.execbak or .json)", color = colors.textPrimary) }
+                    ) { Text(stringResource(R.string.ui_restore_backup_execbak_or_json), color = colors.textPrimary) }
                 }
             }
 
@@ -1046,8 +1038,7 @@ fun BackupRestoreScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            "GOOGLE DRIVE & SAF SYNC",
+                        Text(stringResource(R.string.ui_google_drive_saf_sync),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                             color = colors.accent
                         )
@@ -1075,37 +1066,32 @@ fun BackupRestoreScreen(
                             onUpdateSettings { it.copy(cloudSyncEnabled = enabled) }
                         }
                     }
-                    Text(
-                        text = "Passwords are never retained for background sync — encrypted Drive backups prompt for your password each time, verify writes before pruning, and keep up to 5 app-managed backups.",
+                    Text(stringResource(R.string.ui_passwords_are_never_retained_for_background_sync_encrypte),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     when {
                         !isDriveLinked -> {
-                            Text(
-                                text = "No Google Drive file or folder linked yet.",
+                            Text(stringResource(R.string.ui_no_google_drive_file_or_folder_linked_yet),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
                         }
                         accessLost -> {
-                            Text(
-                                text = "Saved Drive link lost permission or the target was deleted. Re-link below.",
+                            Text(stringResource(R.string.ui_saved_drive_link_lost_permission_or_the_target_was_delete),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.danger
                             )
                         }
                         !isSyncActive -> {
-                            Text(
-                                text = "Linked Drive export is paused. Turn it on above to export.",
+                            Text(stringResource(R.string.ui_linked_drive_export_is_paused_turn_it_on_above_to_export),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
                         }
                         hasVerifiedDriveAccess == null -> {
-                            Text(
-                                text = "Checking Drive destination access…",
+                            Text(stringResource(R.string.ui_checking_drive_destination_access),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -1122,8 +1108,7 @@ fun BackupRestoreScreen(
                             )
                         }
                         else -> {
-                            Text(
-                                text = "Drive link verified, but no backup has been exported yet.",
+                            Text(stringResource(R.string.ui_drive_link_verified_but_no_backup_has_been_exported_yet),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -1170,15 +1155,14 @@ fun BackupRestoreScreen(
                             enabled = !isWorking,
                             modifier = Modifier.fillMaxWidth().height(44.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
-                        ) { Text("Unencrypted Backup to Drive", color = colors.textSecondary) }
+                        ) { Text(stringResource(R.string.ui_unencrypted_backup_to_drive), color = colors.textSecondary) }
                     }
                 }
             }
 
             item {
                 ExecutingCard {
-                    Text(
-                        "DANGER ZONE",
+                    Text(stringResource(R.string.ui_danger_zone),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
                         color = colors.danger
                     )
@@ -1188,7 +1172,7 @@ fun BackupRestoreScreen(
                         enabled = !isWorking,
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text("Delete All Local Data", color = colors.danger) }
+                    ) { Text(stringResource(R.string.ui_delete_all_local_data), color = colors.danger) }
                 }
             }
         }
@@ -1505,23 +1489,21 @@ private fun EncryptedBackupCreatePasswordDialog(
         containerColor = colors.surfaceElevated,
         shape = RoundedCornerShape(ExecutingRadii.lg),
         title = {
-            Text(
-                text = "Encrypt Backup with Password",
+            Text(stringResource(R.string.ui_encrypt_backup_with_password),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.textPrimary
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "This password protects your backup with AES-256-GCM + PBKDF2-SHA256. It is never stored or recoverable if lost.",
+                Text(stringResource(R.string.ui_this_password_protects_your_backup_with_aes_256_gcm_pbkdf),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Backup Password") },
+                    label = { Text(stringResource(R.string.ui_backup_password)) },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
@@ -1571,7 +1553,7 @@ private fun EncryptedBackupCreatePasswordDialog(
                 OutlinedTextField(
                     value = confirmPassword,
                     onValueChange = { confirmPassword = it },
-                    label = { Text("Confirm Password") },
+                    label = { Text(stringResource(R.string.ui_confirm_password)) },
                     singleLine = true,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(
@@ -1584,8 +1566,7 @@ private fun EncryptedBackupCreatePasswordDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (confirmPassword.isNotEmpty() && !passwordsMatch) {
-                    Text(
-                        text = "Passwords do not match.",
+                    Text(stringResource(R.string.ui_passwords_do_not_match),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.danger
                     )
@@ -1600,8 +1581,7 @@ private fun EncryptedBackupCreatePasswordDialog(
                         tint = colors.warning,
                         modifier = Modifier.size(16.dp)
                     )
-                    Text(
-                        text = "If you forget this password, no one — including Evorez — can recover your backup.",
+                    Text(stringResource(R.string.ui_if_you_forget_this_password_no_one_including_evorez_can_r),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.warning
                     )
@@ -1620,7 +1600,7 @@ private fun EncryptedBackupCreatePasswordDialog(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
-                Text("Continue")
+                Text(stringResource(R.string.ui_continue))
             }
         },
         dismissButton = {
@@ -1631,7 +1611,7 @@ private fun EncryptedBackupCreatePasswordDialog(
                     onDismiss()
                 }
             ) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
             }
         }
     )
@@ -1658,23 +1638,21 @@ internal fun EncryptedBackupDecryptPasswordDialog(
         containerColor = colors.surfaceElevated,
         shape = RoundedCornerShape(ExecutingRadii.lg),
         title = {
-            Text(
-                text = "Unlock Encrypted Backup",
+            Text(stringResource(R.string.ui_unlock_encrypted_backup),
                 style = MaterialTheme.typography.titleMedium,
                 color = colors.textPrimary
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Enter the password used when this backup was created. Key verification and integrity checks run before any data changes.",
+                Text(stringResource(R.string.ui_enter_the_password_used_when_this_backup_was_created_key),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Backup Password") },
+                    label = { Text(stringResource(R.string.ui_backup_password)) },
                     singleLine = true,
                     enabled = !isBusy,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
@@ -1700,8 +1678,7 @@ internal fun EncryptedBackupDecryptPasswordDialog(
                         modifier = Modifier.fillMaxWidth(),
                         color = colors.accent
                     )
-                    Text(
-                        text = "Verifying password and authenticating backup…",
+                    Text(stringResource(R.string.ui_verifying_password_and_authenticating_backup),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textSecondary
                     )
@@ -1737,7 +1714,7 @@ internal fun EncryptedBackupDecryptPasswordDialog(
                 },
                 enabled = !isBusy
             ) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
             }
         }
     )
@@ -1790,7 +1767,7 @@ private fun RestorePreviewDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surfaceElevated,
         shape = RoundedCornerShape(ExecutingRadii.lg),
-        title = { Text("Review this backup before restoring", style = MaterialTheme.typography.titleMedium) },
+        title = { Text(stringResource(R.string.ui_review_this_backup_before_restoring), style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(horizontalAlignment = Alignment.Start) {
                 Text("Created: $exportedText", style = MaterialTheme.typography.bodyMedium)
@@ -1817,7 +1794,7 @@ private fun RestorePreviewDialog(
                 Spacer(Modifier.height(12.dp))
                 Text("Restores into: $accountLabel", style = MaterialTheme.typography.bodyMedium, color = colors.accent)
                 Spacer(Modifier.height(12.dp))
-                Text("How should this be applied?", style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.ui_how_should_this_be_applied), style = MaterialTheme.typography.titleSmall)
                 TextButton(
                     onClick = { onModeChange(RestoreMode.MERGE) },
                     enabled = mode != RestoreMode.MERGE
@@ -1848,7 +1825,7 @@ private fun RestorePreviewDialog(
                         value = replaceConfirmText,
                         onValueChange = onReplaceConfirmTextChange,
                         singleLine = true,
-                        label = { Text("Type REPLACE to confirm") }
+                        label = { Text(stringResource(R.string.ui_type_replace_to_confirm)) }
                     )
                 }
             }
@@ -1865,7 +1842,7 @@ private fun RestorePreviewDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.a11y_cancel)) }
         }
     )
 }

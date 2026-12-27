@@ -213,7 +213,7 @@ fun DiaryPhotoCard(
                     OutlinedTextField(
                         value = captionDraft,
                         onValueChange = { captionDraft = it.take(80) },
-                        placeholder = { Text("Write caption...") },
+                        placeholder = { Text(stringResource(R.string.ui_write_caption)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -223,7 +223,7 @@ fun DiaryPhotoCard(
                             editingCaption = false
                         }
                     ) {
-                        Text("Save", fontSize = 11.sp)
+                        Text(stringResource(R.string.ui_save), fontSize = 11.sp)
                     }
                 }
             } else {
@@ -288,14 +288,14 @@ fun DiaryPhotoCard(
         var oy by remember(crop) { mutableFloatStateOf(crop.offsetY) }
         AlertDialog(
             onDismissRequest = { showCropDialog = false },
-            title = { Text("Crop & Reframe Photo") },
+            title = { Text(stringResource(R.string.ui_crop_reframe_photo)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Zoom: ${String.format("%.1fx", zoom)}", fontSize = 12.sp)
                     Slider(value = zoom, onValueChange = { zoom = it }, valueRange = 1.0f..2.6f)
-                    Text("Horizontal Offset", fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_horizontal_offset), fontSize = 12.sp)
                     Slider(value = ox, onValueChange = { ox = it }, valueRange = -1f..1f)
-                    Text("Vertical Offset", fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_vertical_offset), fontSize = 12.sp)
                     Slider(value = oy, onValueChange = { oy = it }, valueRange = -1f..1f)
                 }
             },
@@ -309,7 +309,7 @@ fun DiaryPhotoCard(
                         showCropDialog = false
                     }
                 ) {
-                    Text("Apply")
+                    Text(stringResource(R.string.ui_apply))
                 }
             },
             dismissButton = {
@@ -320,8 +320,8 @@ fun DiaryPhotoCard(
                             ox = 0f
                             oy = 0f
                         }
-                    ) { Text("Reset") }
-                    TextButton(onClick = { showCropDialog = false }) { Text("Cancel") }
+                    ) { Text(stringResource(R.string.a11y_reset)) }
+                    TextButton(onClick = { showCropDialog = false }) { Text(stringResource(R.string.a11y_cancel)) }
                 }
             }
         )
@@ -394,7 +394,7 @@ fun DiaryDecorationStrip(
         var zIdx by remember(target.id) { mutableStateOf(target.zIndex) }
         AlertDialog(
             onDismissRequest = { inspectingDec = null },
-            title = { Text("Adjust Decoration") },
+            title = { Text(stringResource(R.string.ui_adjust_decoration)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Horizontal Anchor: ${(posX * 100).toInt()}%", fontSize = 12.sp)
@@ -407,7 +407,7 @@ fun DiaryDecorationStrip(
                     Slider(value = rot, onValueChange = { rot = it }, valueRange = -25f..25f)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = false, onClick = { zIdx += 1 }, label = { Text("Bring Forward ($zIdx)") })
-                        FilterChip(selected = false, onClick = { zIdx = (zIdx - 1).coerceAtLeast(0) }, label = { Text("Send Back") })
+                        FilterChip(selected = false, onClick = { zIdx = (zIdx - 1).coerceAtLeast(0) }, label = { Text(stringResource(R.string.ui_send_back)) })
                     }
                 }
             },
@@ -427,7 +427,7 @@ fun DiaryDecorationStrip(
                         inspectingDec = null
                     }
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.ui_save))
                 }
             },
             dismissButton = {
@@ -440,8 +440,8 @@ fun DiaryDecorationStrip(
                             rot = 0f
                             zIdx = 0
                         }
-                    ) { Text("Reset") }
-                    TextButton(onClick = { inspectingDec = null }) { Text("Cancel") }
+                    ) { Text(stringResource(R.string.a11y_reset)) }
+                    TextButton(onClick = { inspectingDec = null }) { Text(stringResource(R.string.a11y_cancel)) }
                 }
             }
         )
@@ -473,7 +473,7 @@ fun DiaryStickersAndStationerySheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Stickers & Stationery", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_stickers_stationery), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.a11y_close))
                 }
@@ -523,7 +523,7 @@ fun DiaryStickersAndStationerySheet(
                 }
             }
 
-            Text("Washi Tape, Clips, Corners & Stamps", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_washi_tape_clips_corners_stamps), fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DiaryStickerCatalog.STATIONERY_PRESETS.filter { it.kind != DiaryDecorationKind.STICKY_NOTE }.forEach { preset ->
                     Surface(
@@ -553,7 +553,7 @@ fun DiaryStickersAndStationerySheet(
                 }
             }
 
-            Text("Add Sticky Note", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_add_sticky_note), fontWeight = FontWeight.SemiBold)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -561,7 +561,7 @@ fun DiaryStickersAndStationerySheet(
                 OutlinedTextField(
                     value = stickyNoteText,
                     onValueChange = { stickyNoteText = it.take(80) },
-                    placeholder = { Text("Quick margin note...") },
+                    placeholder = { Text(stringResource(R.string.ui_quick_margin_note)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
@@ -579,7 +579,7 @@ fun DiaryStickersAndStationerySheet(
                         onDismiss()
                     }
                 ) {
-                    Text("Stick")
+                    Text(stringResource(R.string.ui_stick))
                 }
             }
 

@@ -331,8 +331,7 @@ internal fun OnboardingScreen1WelcomeV2(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = "The offline-first habit tracker and deep focus engine.",
+                Text(stringResource(R.string.ui_the_offline_first_habit_tracker_and_deep_focus_engine),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.textSecondary,
                     textAlign = TextAlign.Center
@@ -372,7 +371,7 @@ internal fun OnboardingScreen1WelcomeV2(
                                 color = colors.textPrimary,
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = onDismissError) { Text("Dismiss", color = colors.accent) }
+                            TextButton(onClick = onDismissError) { Text(stringResource(R.string.a11y_dismiss), color = colors.accent) }
                         }
                     }
                     Spacer(modifier = Modifier.height(12.dp))
@@ -400,8 +399,7 @@ internal fun OnboardingScreen1WelcomeV2(
                         tint = colors.textTertiary,
                         modifier = Modifier.size(13.dp)
                     )
-                    Text(
-                        text = "Private Google Drive backup · Zero trackers",
+                    Text(stringResource(R.string.ui_private_google_drive_backup_zero_trackers),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.textTertiary
                     )
@@ -469,8 +467,7 @@ internal fun OnboardingScreen2DemoV2(
                     .widthIn(max = 460.dp)
                     .padding(top = 24.dp, bottom = 10.dp)
             ) {
-                Text(
-                    text = "Executing combines app blocking with habit tracking, so a distraction costs you a streak — not just a minute.",
+                Text(stringResource(R.string.ui_executing_combines_app_blocking_with_habit_tracking_so_a),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary,
                     textAlign = TextAlign.Center,
@@ -519,13 +516,11 @@ internal fun OnboardingScreen3PersonalizationV2(
             ) {
                 StepProgressTrack(step = 1, total = 3)
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "What do you want to build?",
+                    Text(stringResource(R.string.ui_what_do_you_want_to_build),
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = colors.textPrimary
                     )
-                    Text(
-                        text = "Pick the areas that matter. We turn them into starter habits.",
+                    Text(stringResource(R.string.ui_pick_the_areas_that_matter_we_turn_them_into_starter_habi),
                         style = MaterialTheme.typography.bodyMedium,
                         color = colors.textSecondary
                     )
@@ -591,8 +586,7 @@ internal fun OnboardingScreen3PersonalizationV2(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Skip for now",
+                    Text(stringResource(R.string.ui_skip_for_now),
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.textSecondary
                     )
@@ -654,13 +648,11 @@ internal fun OnboardingScreen4StyleV2(
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = "Make it yours.",
+            Text(stringResource(R.string.ui_make_it_yours),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
             )
-            Text(
-                text = "Swipe to explore each interactive dashboard.",
+            Text(stringResource(R.string.ui_swipe_to_explore_each_interactive_dashboard),
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.textSecondary
             )
@@ -784,7 +776,7 @@ internal fun OnboardingScreen4StyleV2(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(Icons.Outlined.Lock, contentDescription = null, modifier = Modifier.size(12.dp), tint = colors.textSecondary)
-                                        Text("Premium", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                        Text(stringResource(R.string.ui_premium), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                     }
                                 }
                             }
@@ -799,12 +791,12 @@ internal fun OnboardingScreen4StyleV2(
                                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
                                         Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(13.dp), tint = colors.onAccent)
-                                        Text("Selected", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.onAccent)
+                                        Text(stringResource(R.string.a11y_selected), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.onAccent)
                                     }
                                 }
                             }
                             else -> {
-                                Text("Tap to select", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                Text(stringResource(R.string.ui_tap_to_select), style = MaterialTheme.typography.labelSmall, color = colors.accent)
                             }
                         }
                     }
@@ -1054,8 +1046,7 @@ internal fun OnboardingScreen6ReadyV2(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "You're ready.",
+                Text(stringResource(R.string.ui_you_re_ready),
                     style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
                     color = style.inkPrimary
                 )

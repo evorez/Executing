@@ -363,8 +363,7 @@ fun PhoneMockupCard(
                                 .clip(CircleShape)
                                 .background(colors.accent)
                         )
-                        Text(
-                            text = "Focus shield active",
+                        Text(stringResource(R.string.ui_focus_shield_active),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = colors.accent
                         )
@@ -408,8 +407,7 @@ fun PhoneMockupCard(
                     modifier = Modifier.size(20.dp)
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "z z",
+                Text(stringResource(R.string.ui_z_z),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
                     color = colors.textSecondary
                 )

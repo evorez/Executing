@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -140,18 +142,16 @@ fun MarkdownExportSheet(
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Markdown Export",
+            Text(stringResource(R.string.ui_markdown_export),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = colors.textPrimary
             )
-            Text(
-                text = "Obsidian-compatible UTF-8 notes organized into Daily, Journal, Weekly, Monthly & Attachments.",
+            Text(stringResource(R.string.ui_obsidian_compatible_utf_8_notes_organized_into_daily_jour),
                 style = MaterialTheme.typography.bodySmall,
                 color = colors.textSecondary
             )
 
-            Text("SCOPE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text(stringResource(R.string.ui_scope), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -185,7 +185,7 @@ fun MarkdownExportSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("YAML Frontmatter", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_yaml_frontmatter), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                     Switch(
                         checked = settings.markdownIncludeFrontmatter,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(markdownIncludeFrontmatter = v) } }
@@ -196,7 +196,7 @@ fun MarkdownExportSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Include Voice Audio Links", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_include_voice_audio_links), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                     Switch(
                         checked = settings.markdownIncludeAudioLinks,
                         onCheckedChange = { v -> onUpdateSettings { it.copy(markdownIncludeAudioLinks = v) } }
@@ -208,7 +208,7 @@ fun MarkdownExportSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Daily Scheduled Export", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_daily_scheduled_export), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                         Text(
                             text = if (settings.markdownAutoExportEnabled) {
                                 "Scheduled once daily around ${formatTime12Hour(settings.markdownAutoExportTimeMinutes)} (timing may adjust for battery optimization)"
@@ -240,8 +240,7 @@ fun MarkdownExportSheet(
                     }
                 }
                 if (settings.appLockEnabled) {
-                    Text(
-                        text = "Note: App Lock protects in-app access; exported .md files are readable plaintext inside your chosen folder.",
+                    Text(stringResource(R.string.ui_note_app_lock_protects_in_app_access_exported_md_files_ar),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.warning
                     )
@@ -331,7 +330,7 @@ fun MarkdownExportSheet(
                     },
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("Save Single .md File Instead", color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_save_single_md_file_instead), color = colors.textSecondary)
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -342,10 +341,9 @@ fun MarkdownExportSheet(
         AlertDialog(
             onDismissRequest = { showPrivacyWarning = false },
             icon = { Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = colors.accent) },
-            title = { Text("Plaintext Markdown Notice", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_plaintext_markdown_notice), color = colors.textPrimary) },
             text = {
-                Text(
-                    "Exported Markdown notes and linked audio files are saved unencrypted inside your chosen folder so external editors like Obsidian can read them. Choose a private folder and use Encrypted Backup for password-protected archives.",
+                Text(stringResource(R.string.ui_exported_markdown_notes_and_linked_audio_files_are_saved),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.textSecondary
                 )
@@ -355,12 +353,12 @@ fun MarkdownExportSheet(
                     showPrivacyWarning = false
                     folderPickerLauncher.launch(null)
                 }) {
-                    Text("Choose Folder", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_choose_folder), color = colors.accent, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPrivacyWarning = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
             }
         )

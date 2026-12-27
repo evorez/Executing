@@ -70,7 +70,7 @@ fun FontStudioScreen(
                     haptics.buttonPress()
                     onResetFonts()
                 }) {
-                    Text("Reset", color = colors.accent)
+                    Text(stringResource(R.string.a11y_reset), color = colors.accent)
                 }
             }
         )
@@ -83,8 +83,7 @@ fun FontStudioScreen(
             item(key = "specimen") {
                 val ratio = (fontScaleDraft / settings.fontScaleMultiplier.coerceAtLeast(0.5f)).coerceIn(0.75f, 1.4f)
                 ExecutingCard(elevated = true) {
-                    Text(
-                        text = "Less intention. More execution.",
+                    Text(stringResource(R.string.brand_philosophy),
                         style = MaterialTheme.typography.headlineSmall.copy(
                             fontSize = MaterialTheme.typography.headlineSmall.fontSize * ratio
                         ),
@@ -143,7 +142,7 @@ fun FontStudioScreen(
             item(key = "text_scale") {
                 ExecutingCard {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Size", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_size_2), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                         Text(
                             text = "${(fontScaleDraft * 100).roundToInt()}%",
                             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),

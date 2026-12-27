@@ -185,8 +185,8 @@ fun BookDetailsScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("This book could not be loaded.")
-                    Button(onClick = onBack) { Text("Back to Library") }
+                    Text(stringResource(R.string.ui_this_book_could_not_be_loaded))
+                    Button(onClick = onBack) { Text(stringResource(R.string.ui_back_to_library)) }
                 }
             }
             return@Scaffold
@@ -277,7 +277,7 @@ fun BookDetailsScreen(
                 if (hasStarted && readingState?.isCompleted != true) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Reading Progress", style = MaterialTheme.typography.labelSmall)
+                            Text(stringResource(R.string.ui_reading_progress), style = MaterialTheme.typography.labelSmall)
                             Text(
                                 "${progressPct.roundToInt()}% • ~$remainingMinutes min left",
                                 style = MaterialTheme.typography.labelSmall,
@@ -326,7 +326,7 @@ fun BookDetailsScreen(
                 }
                 if (hasStarted) {
                     TextButton(onClick = { viewModel.markBookUnread(bookId) }) {
-                        Text("Reset / Mark Unread", style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.ui_reset_mark_unread), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -334,7 +334,7 @@ fun BookDetailsScreen(
             // 2. Reading Depth Selector
             item(key = "depth") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("READING DEPTH", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_reading_depth), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         ReadingDepth.entries.forEach { depth ->
                             val words = catalogItem?.let { LibraryCatalogRepository.wordCountForDepth(it, depth) }
@@ -361,7 +361,7 @@ fun BookDetailsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("WHAT YOU'LL LEARN", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ui_what_you_ll_learn), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                             book.learningOutcomes.forEach { outcome ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                                     Text("•", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
@@ -388,7 +388,7 @@ fun BookDetailsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Overview & Source Notes", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.ui_overview_source_notes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                             Icon(
                                 imageVector = if (overviewExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                                 contentDescription = null
@@ -422,7 +422,7 @@ fun BookDetailsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("7-DAY PRACTICAL CHALLENGE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ui_7_day_practical_challenge), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         if (challengeEnrollment == null) {
                             Text(
                                 "Turn ${book.title} into a guided 7-day execution challenge with daily actions.",
@@ -432,7 +432,7 @@ fun BookDetailsScreen(
                                 Text("Day ${step.day}: ${step.title}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Button(onClick = { showChallengeSetupSheet = true }) {
-                                Text("Start 7-Day Challenge")
+                                Text(stringResource(R.string.ui_start_7_day_challenge))
                             }
                         } else {
                             val summary = GuidedProgramEngine.summarize(challengeEnrollment)
@@ -469,19 +469,19 @@ fun BookDetailsScreen(
                                         onClick = {
                                             viewModel.updateGuidedProgramEnrollment(GuidedProgramEngine.pause(challengeEnrollment))
                                         }
-                                    ) { Text("Pause") }
+                                    ) { Text(stringResource(R.string.a11y_pause)) }
                                 } else if (challengeEnrollment.status == GuidedProgramEngine.STATUS_PAUSED) {
                                     Button(
                                         onClick = {
                                             viewModel.updateGuidedProgramEnrollment(GuidedProgramEngine.resume(challengeEnrollment))
                                         }
-                                    ) { Text("Resume") }
+                                    ) { Text(stringResource(R.string.a11y_resume)) }
                                 }
                                 TextButton(
                                     onClick = {
                                         viewModel.updateGuidedProgramEnrollment(GuidedProgramEngine.leavePreserveHistory(challengeEnrollment))
                                     }
-                                ) { Text("Leave") }
+                                ) { Text(stringResource(R.string.ui_leave)) }
                             }
                         }
                     }
@@ -492,7 +492,7 @@ fun BookDetailsScreen(
             if (book.applyActions.isNotEmpty()) {
                 item(key = "apply_actions") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("READ TO EXECUTE", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ui_read_to_execute), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                         book.applyActions.forEach { spec ->
                             val already = bookApplied.firstOrNull { it.lessonKey == spec.lessonKey }
                             Surface(
@@ -553,7 +553,7 @@ fun BookDetailsScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(sec.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                Text("Read →", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                                Text(stringResource(R.string.ui_read), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                             }
                         }
                     }
@@ -577,7 +577,7 @@ fun BookDetailsScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Start 7-Day Practical Challenge", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_start_7_day_practical_challenge), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     "Guided daily actions based on ${book.title}. You can pause, resume, or customize anytime.",
                     style = MaterialTheme.typography.bodySmall,
@@ -588,14 +588,14 @@ fun BookDetailsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Create companion daily habit", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.ui_create_companion_daily_habit), style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = createHabit, onCheckedChange = { createHabit = it })
                 }
                 if (createHabit) {
                     OutlinedTextField(
                         value = habitTitle,
                         onValueChange = { habitTitle = it },
-                        label = { Text("Companion Habit Name") },
+                        label = { Text(stringResource(R.string.ui_companion_habit_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -604,16 +604,16 @@ fun BookDetailsScreen(
                     FilterChip(
                         selected = startToday,
                         onClick = { startToday = true },
-                        label = { Text("Start Today") }
+                        label = { Text(stringResource(R.string.ui_start_today)) }
                     )
                     FilterChip(
                         selected = !startToday,
                         onClick = { startToday = false },
-                        label = { Text("Start Tomorrow") }
+                        label = { Text(stringResource(R.string.ui_start_tomorrow)) }
                     )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { showChallengeSetupSheet = false }) { Text("Cancel") }
+                    TextButton(onClick = { showChallengeSetupSheet = false }) { Text(stringResource(R.string.a11y_cancel)) }
                     Spacer(Modifier.width(8.dp))
                     Button(
                         onClick = {
@@ -626,7 +626,7 @@ fun BookDetailsScreen(
                             )
                             showChallengeSetupSheet = false
                         }
-                    ) { Text("Begin Challenge") }
+                    ) { Text(stringResource(R.string.ui_begin_challenge)) }
                 }
             }
         }

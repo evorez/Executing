@@ -457,7 +457,7 @@ fun FloatingSelectionActionBar(
                 TextButton(onClick = onOpenFullSheet) {
                     Icon(Icons.Filled.Tune, contentDescription = null, tint = theme.accent, modifier = Modifier.size(15.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Adjust / Note", color = theme.accent, fontSize = 11.5.sp)
+                    Text(stringResource(R.string.ui_adjust_note), color = theme.accent, fontSize = 11.5.sp)
                 }
             }
 

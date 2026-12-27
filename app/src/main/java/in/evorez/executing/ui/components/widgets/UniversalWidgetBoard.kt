@@ -1069,8 +1069,7 @@ private fun UniversalWidgetBoardGridCard(
                         )
                     )
                 }
-                Text(
-                    text = "Drop here",
+                Text(stringResource(R.string.ui_drop_here),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = cardTokens.accent
                 )
@@ -1321,7 +1320,7 @@ private fun UniversalWidgetCardContextMenu(
         }
     ) {
         DropdownMenuItem(
-            text = { Text("Edit Widget", fontWeight = FontWeight.SemiBold) },
+            text = { Text(stringResource(R.string.ui_edit_widget), fontWeight = FontWeight.SemiBold) },
             leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
             onClick = {
                 onDismiss()
@@ -1356,7 +1355,7 @@ private fun UniversalWidgetCardContextMenu(
             }
         }
         DropdownMenuItem(
-            text = { Text("Move To…") },
+            text = { Text(stringResource(R.string.ui_move_to)) },
             leadingIcon = { Icon(Icons.Outlined.Place, contentDescription = null, modifier = Modifier.size(18.dp)) },
             trailingIcon = { Icon(Icons.Outlined.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp)) },
             onClick = {
@@ -1367,7 +1366,7 @@ private fun UniversalWidgetCardContextMenu(
         if (showMoveSubmenu) {
             if (flatIndex > 0) {
                 DropdownMenuItem(
-                    text = { Text("↑ Move Earlier on Tab") },
+                    text = { Text(stringResource(R.string.ui_move_earlier_on_tab)) },
                     leadingIcon = { Icon(Icons.Outlined.ArrowUpward, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     onClick = {
                         onDismiss()
@@ -1381,7 +1380,7 @@ private fun UniversalWidgetCardContextMenu(
             }
             if (flatIndex < slotCount - 1) {
                 DropdownMenuItem(
-                    text = { Text("↓ Move Later on Tab") },
+                    text = { Text(stringResource(R.string.ui_move_later_on_tab)) },
                     leadingIcon = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     onClick = {
                         onDismiss()
@@ -1429,7 +1428,7 @@ private fun UniversalWidgetCardContextMenu(
             )
         }
         DropdownMenuItem(
-            text = { Text("Replace") },
+            text = { Text(stringResource(R.string.ui_replace)) },
             leadingIcon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp)) },
             onClick = {
                 onDismiss()
@@ -1437,7 +1436,7 @@ private fun UniversalWidgetCardContextMenu(
             }
         )
         DropdownMenuItem(
-            text = { Text("Duplicate") },
+            text = { Text(stringResource(R.string.ui_duplicate)) },
             leadingIcon = { Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp)) },
             onClick = {
                 onDismiss()
@@ -1446,7 +1445,7 @@ private fun UniversalWidgetCardContextMenu(
             }
         )
         DropdownMenuItem(
-            text = { Text("Reset Style") },
+            text = { Text(stringResource(R.string.ui_reset_style)) },
             leadingIcon = { Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp)) },
             onClick = {
                 onDismiss()
@@ -1456,7 +1455,7 @@ private fun UniversalWidgetCardContextMenu(
         )
         HorizontalDivider()
         DropdownMenuItem(
-            text = { Text("Remove", color = cardTokens.danger, fontWeight = FontWeight.SemiBold) },
+            text = { Text(stringResource(R.string.a11y_remove), color = cardTokens.danger, fontWeight = FontWeight.SemiBold) },
             leadingIcon = { Icon(Icons.Outlined.Close, contentDescription = null, tint = cardTokens.danger, modifier = Modifier.size(18.dp)) },
             onClick = {
                 onDismiss()
@@ -1842,8 +1841,7 @@ private fun UniversalWidgetAuraContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Execution Score",
+                        Text(stringResource(R.string.a11y_execution_score),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = tokens.inkPrimary
                         )
@@ -1989,8 +1987,7 @@ private fun UniversalWidgetAuraContent(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.Flag, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "Top Priorities",
+                            Text(stringResource(R.string.ui_top_priorities),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = tokens.inkPrimary
                             )
@@ -2177,7 +2174,7 @@ private fun UniversalWidgetAuraContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Focus", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                            Text(stringResource(R.string.shortcut_focus_short), style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
                             Text("${data.settings.defaultPomodoroWorkMin}:00", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         }
                         Icon(Icons.Outlined.PlayArrow, contentDescription = stringResource(R.string.a11y_focus), tint = tokens.accent, modifier = Modifier.size(18.dp))
@@ -2209,7 +2206,7 @@ private fun UniversalWidgetAuraContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Focus", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                            Text(stringResource(R.string.shortcut_focus_short), style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
                             Text("${data.settings.defaultPomodoroWorkMin}:00", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         }
                         Box(
@@ -2234,7 +2231,7 @@ private fun UniversalWidgetAuraContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Discipline", style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
+                            Text(stringResource(R.string.a11y_discipline), style = MaterialTheme.typography.labelSmall, color = tokens.inkSecondary)
                             Text(if (data.settings.disciplineModeEnabled) "Strict" else "On", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         }
                         Box(
@@ -2302,8 +2299,7 @@ private fun UniversalWidgetAuraTimelineContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Timeline",
+                        Text(stringResource(R.string.ui_timeline),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = tokens.inkPrimary
                         )
@@ -2316,8 +2312,7 @@ private fun UniversalWidgetAuraTimelineContent(
                                 .clickable { onOpenHabits() }
                                 .padding(horizontal = 9.dp, vertical = 4.dp)
                         ) {
-                            Text(
-                                text = "Tasks",
+                            Text(stringResource(R.string.ui_tasks),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                 color = tokens.accent
                             )
@@ -2599,8 +2594,7 @@ private fun UniversalWidgetAuraTimelineContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Add timed habits or planner blocks for capsule timeline.",
+                        Text(stringResource(R.string.ui_add_timed_habits_or_planner_blocks_for_capsule_timeline),
                             style = MaterialTheme.typography.bodySmall,
                             color = tokens.inkSecondary,
                             modifier = Modifier.weight(1f)
@@ -2689,7 +2683,7 @@ private fun UniversalWidgetMochiContent(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     if (showTitle) {
-                        Text("Consistency", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                        Text(stringResource(R.string.ui_consistency), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
                     }
                     Text("${metrics.weeklyRatePercent}%", style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
                     if (!compact) {
@@ -2719,7 +2713,7 @@ private fun UniversalWidgetMochiContent(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showTitle) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Weekly Activity", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.ui_weekly_activity), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         Text("${metrics.weeklyRatePercent}%", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.accent)
                     }
                 }
@@ -2812,7 +2806,7 @@ private fun UniversalWidgetMochiContent(
                         Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(20.dp))
                     }
                     if (showTitle) {
-                        Text("Focus", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                        Text(stringResource(R.string.shortcut_focus_short), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
                     }
                 }
                 Text(
@@ -2821,7 +2815,7 @@ private fun UniversalWidgetMochiContent(
                     color = tokens.inkPrimary
                 )
                 if (!compact) {
-                    Text("Tap to start sprint", style = MaterialTheme.typography.labelSmall, color = tokens.accent)
+                    Text(stringResource(R.string.ui_tap_to_start_sprint), style = MaterialTheme.typography.labelSmall, color = tokens.accent)
                 }
             }
         }
@@ -2831,7 +2825,7 @@ private fun UniversalWidgetMochiContent(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     if (showTitle) {
-                        Text("Today's Progress", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.ui_today_s_progress), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                     }
                     Text("${metrics.completedTodayCount} / ${metrics.totalTodayCount}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), color = tokens.accent)
                 }
@@ -2892,7 +2886,7 @@ private fun UniversalWidgetMochiContent(
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                         color = tokens.inkPrimary
                     )
-                    Text("Mood check-in", style = MaterialTheme.typography.labelSmall, color = tokens.sky)
+                    Text(stringResource(R.string.ui_mood_check_in), style = MaterialTheme.typography.labelSmall, color = tokens.sky)
                 } else {
                     Text("${metrics.hydrationCount} / ${metrics.hydrationTarget}", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
                     Text(if (compact) "Hydration" else "Tap to +1 glass", style = MaterialTheme.typography.labelSmall, color = tokens.sky)
@@ -2911,11 +2905,11 @@ private fun UniversalWidgetMochiContent(
                 if (showTitle) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Outlined.Schedule, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
-                        Text("Reminders", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.a11y_reminders), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                     }
                 }
                 if (withReminders.isEmpty()) {
-                    Text("No active habit reminders", style = MaterialTheme.typography.bodySmall, color = tokens.inkMuted)
+                    Text(stringResource(R.string.ui_no_active_habit_reminders), style = MaterialTheme.typography.bodySmall, color = tokens.inkMuted)
                 } else {
                     withReminders.forEach { h ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -2945,7 +2939,7 @@ private fun UniversalWidgetVertexNeonLuminaContent(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     if (showTitle) {
-                        Text("SCORE PULSE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                        Text(stringResource(R.string.ui_score_pulse), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
                     }
                     Text("${metrics.executionScore}%", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = tokens.accent)
                 }
@@ -2988,7 +2982,7 @@ private fun UniversalWidgetVertexNeonLuminaContent(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (showTitle) {
-                        Text("Target Lock", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.ui_target_lock), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                     }
                     Text(
                         text = if (metrics.totalTodayCount == 0) "No tasks today" else "${(metrics.totalTodayCount - metrics.completedTodayCount).coerceAtLeast(0)} remaining",
@@ -3064,18 +3058,18 @@ private fun UniversalWidgetVertexNeonLuminaContent(
         UniversalWidgetKind.NEON_TELEMETRY_STACK -> {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (showTitle) {
-                    Text("TELEMETRY", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                    Text(stringResource(R.string.ui_telemetry), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Score", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                    Text(stringResource(R.string.ui_score), style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                     Text("${metrics.executionScore}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = tokens.accent)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Streak", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                    Text(stringResource(R.string.a11y_streak), style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                     Text("${metrics.bestStreak}d", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = tokens.flame)
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Done", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                    Text(stringResource(R.string.a11y_done), style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                     Text("${metrics.completedTodayCount}/${metrics.totalTodayCount}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.ExtraBold), color = tokens.mint)
                 }
             }
@@ -3085,7 +3079,7 @@ private fun UniversalWidgetVertexNeonLuminaContent(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showTitle) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Energy Wave", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.ui_energy_wave), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         Text("${metrics.weeklyRatePercent}% avg", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = tokens.accent)
                     }
                 }
@@ -3112,12 +3106,12 @@ private fun UniversalWidgetVertexNeonLuminaContent(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Outlined.Bolt, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(18.dp))
                     if (showTitle) {
-                        Text("Peak Window", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
+                        Text(stringResource(R.string.ui_peak_window), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = tokens.inkSecondary)
                     }
                 }
                 Text(metrics.bestTimeLabel, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold), color = tokens.inkPrimary)
                 if (!compact) {
-                    Text("Optimal focus cadence", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
+                    Text(stringResource(R.string.ui_optimal_focus_cadence), style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                 }
             }
         }
@@ -3126,7 +3120,7 @@ private fun UniversalWidgetVertexNeonLuminaContent(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     if (showTitle) {
-                        Text("Sunrise Momentum", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.ui_sunrise_momentum), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                     }
                     Text("${metrics.completedTodayCount} of ${metrics.totalTodayCount} completed", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                 }
@@ -3162,7 +3156,7 @@ private fun UniversalWidgetClassicGoalsContent(
         UniversalWidgetKind.CLASSIC_QUICK_ACTIONS -> {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (showTitle) {
-                    Text("Quick Actions", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                    Text(stringResource(R.string.ui_quick_actions), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                 }
                 if (widget.size == UniversalWidgetSize.SMALL || widget.size == UniversalWidgetSize.MEDIUM) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3192,9 +3186,9 @@ private fun UniversalWidgetClassicGoalsContent(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     if (showTitle) {
-                        Text("Monthly Consistency", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.ui_monthly_consistency), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                     }
-                    Text("Last 30 days execution rate", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                    Text(stringResource(R.string.ui_last_30_days_execution_rate), style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                 }
                 Text("${metrics.consistency30Pct}%", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold), color = tokens.accent)
             }
@@ -3206,7 +3200,7 @@ private fun UniversalWidgetClassicGoalsContent(
             } ?: "Less intention. More execution."
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (showTitle) {
-                    Text("TODAY'S INTENTION", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
+                    Text(stringResource(R.string.ui_today_s_intention), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp), color = tokens.inkMuted)
                 }
                 Text(intention, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = tokens.inkPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -3222,13 +3216,13 @@ private fun UniversalWidgetClassicGoalsContent(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Outlined.Flag, contentDescription = null, tint = tokens.accent, modifier = Modifier.size(16.dp))
-                            Text("Active Goals", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                            Text(stringResource(R.string.ui_active_goals), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         }
                         Text("${activeGoals.size}", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                     }
                 }
                 if (activeGoals.isEmpty()) {
-                    Text("Create a goal to track target milestones here.", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                    Text(stringResource(R.string.ui_create_a_goal_to_track_target_milestones_here), style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                 } else {
                     activeGoals.take(limit).forEach { goal ->
                         val target = goal.targetValue?.takeIf { it > 0.0 } ?: 100.0
@@ -3254,7 +3248,7 @@ private fun UniversalWidgetClassicGoalsContent(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (showTitle) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Journal & Reflection", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.ui_journal_reflection), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         Text("${todayJournals.size} today", style = MaterialTheme.typography.labelSmall, color = tokens.inkMuted)
                     }
                 }
@@ -3273,7 +3267,7 @@ private fun UniversalWidgetClassicGoalsContent(
                         color = tokens.inkSecondary
                     )
                 } else {
-                    Text("No reflection logged yet today.", style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
+                    Text(stringResource(R.string.ui_no_reflection_logged_yet_today), style = MaterialTheme.typography.bodySmall, color = tokens.inkSecondary)
                 }
             }
         }
@@ -3317,8 +3311,7 @@ private fun UniversalWidgetClassicGoalsContent(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = "VS PAST YOU · 7D",
+                Text(stringResource(R.string.ui_vs_past_you_7d),
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.accent
                 )
@@ -3370,7 +3363,7 @@ private fun UniversalWidgetClassicGoalsContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Discipline Heatmap", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
+                        Text(stringResource(R.string.ui_discipline_heatmap), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = tokens.inkPrimary)
                         Text("${metrics.consistency30Pct}% 30d", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold), color = tokens.accent)
                     }
                 }

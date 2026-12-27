@@ -141,7 +141,7 @@ fun KnowledgeCardSheet(
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Share Knowledge Card", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.a11y_share_knowledge_card), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
             // Preview Image
             if (previewBitmap != null) {
@@ -226,7 +226,7 @@ fun KnowledgeCardSheet(
 
             // Quick pick from takeaways
             if (availableTakeaways.isNotEmpty()) {
-                Text("Select Takeaway", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.ui_select_takeaway), style = MaterialTheme.typography.labelMedium)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -246,7 +246,7 @@ fun KnowledgeCardSheet(
             OutlinedTextField(
                 value = primaryText,
                 onValueChange = { if (it.length <= 260) primaryText = it },
-                label = { Text("Card Message") },
+                label = { Text(stringResource(R.string.ui_card_message)) },
                 minLines = 2,
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth()
@@ -259,9 +259,8 @@ fun KnowledgeCardSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Include Personal Reflection", style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        "Off by default to protect private notes.",
+                    Text(stringResource(R.string.ui_include_personal_reflection), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.ui_off_by_default_to_protect_private_notes),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -273,7 +272,7 @@ fun KnowledgeCardSheet(
                 OutlinedTextField(
                     value = reflectionText,
                     onValueChange = { if (it.length <= 220) reflectionText = it },
-                    label = { Text("Personal Reflection to Share") },
+                    label = { Text(stringResource(R.string.ui_personal_reflection_to_share)) },
                     minLines = 2,
                     maxLines = 3,
                     modifier = Modifier.fillMaxWidth()
@@ -285,7 +284,7 @@ fun KnowledgeCardSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Show EXECUTING Branding", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.ui_show_executing_branding), style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = showBranding, onCheckedChange = { showBranding = it })
             }
 
@@ -315,7 +314,7 @@ fun KnowledgeCardSheet(
                 ) {
                     Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Save PNG")
+                    Text(stringResource(R.string.ui_save_png))
                 }
 
                 Button(
@@ -340,7 +339,7 @@ fun KnowledgeCardSheet(
                 ) {
                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Share")
+                    Text(stringResource(R.string.ui_share))
                 }
             }
         }

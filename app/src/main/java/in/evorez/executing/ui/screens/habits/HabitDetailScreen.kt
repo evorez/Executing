@@ -100,7 +100,7 @@ fun HabitDetailScreen(
         Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
             ExecutingTopBar(title = "Task Details", onBack = onBack)
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Task not found.", color = colors.textSecondary)
+                Text(stringResource(R.string.ui_task_not_found), color = colors.textSecondary)
             }
         }
         return
@@ -260,7 +260,7 @@ fun HabitDetailScreen(
                                 modifier = Modifier.height(46.dp),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Text("Log")
+                                Text(stringResource(R.string.ui_log))
                             }
                         }
                         if (habit.type == HabitType.DURATION && phase4Actions != null && todayState != HabitDayState.COMPLETED) {
@@ -272,7 +272,7 @@ fun HabitDetailScreen(
                                 modifier = Modifier.height(46.dp),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Text("Focus", color = colors.accent)
+                                Text(stringResource(R.string.shortcut_focus_short), color = colors.accent)
                             }
                         }
                         OutlinedButton(
@@ -280,7 +280,7 @@ fun HabitDetailScreen(
                             modifier = Modifier.height(46.dp),
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) {
-                            Text("Skip Rest", color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_skip_rest), color = colors.textSecondary)
                         }
                     }
                     if (habit.linkedTrackerId != null) {
@@ -290,13 +290,11 @@ fun HabitDetailScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Linked to Personal Tracker",
+                            Text(stringResource(R.string.ui_linked_to_personal_tracker),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.accent
                             )
-                            Text(
-                                text = "Unlink",
+                            Text(stringResource(R.string.ui_unlink),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textSecondary,
                                 modifier = Modifier.clickable {
@@ -316,8 +314,7 @@ fun HabitDetailScreen(
             if (activeCommitments.isNotEmpty()) {
                 item(key = "active_commitments") {
                     ExecutingCard(elevated = true, accentBorder = true) {
-                        Text(
-                            text = "SUPPORTIVE RESET COMMITMENTS",
+                        Text(stringResource(R.string.ui_supportive_reset_commitments),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.accent
                         )
@@ -366,8 +363,7 @@ fun HabitDetailScreen(
             if (resolvedCommitments.isNotEmpty()) {
                 item(key = "commitment_history") {
                     ExecutingCard(recessed = true) {
-                        Text(
-                            text = "COMMITMENT HISTORY",
+                        Text(stringResource(R.string.ui_commitment_history),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textTertiary
                         )
@@ -405,8 +401,8 @@ fun HabitDetailScreen(
             item(key = "heatmap") {
                 ExecutingCard {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("12-WEEK MATRIX", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                        Text("84 days", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_12_week_matrix), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_84_days), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     }
                     Spacer(modifier = Modifier.height(12.dp))
                     Canvas(
@@ -450,7 +446,7 @@ fun HabitDetailScreen(
             if (habit.notes.isNotBlank() || habit.description.isNotBlank()) {
                 item(key = "notes_cue") {
                     ExecutingCard(recessed = true) {
-                        Text("NOTES & CUE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_notes_cue), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Spacer(modifier = Modifier.height(6.dp))
                         if (habit.description.isNotBlank()) {
                             Text(habit.description, style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)

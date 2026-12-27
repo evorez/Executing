@@ -107,8 +107,7 @@ fun HabitAppearanceRow(
                 size = 38.dp
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Appearance",
+                Text(stringResource(R.string.ui_appearance),
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = colors.textPrimary
                 )
@@ -207,7 +206,7 @@ fun HabitAppearancePickerSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Customize Habit", style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_customize_habit), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
                 TextButton(
                     onClick = {
                         emoji = ""
@@ -219,7 +218,7 @@ fun HabitAppearancePickerSheet(
                 ) {
                     Icon(Icons.Outlined.RestartAlt, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Reset", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_reset), color = colors.textSecondary)
                 }
             }
 
@@ -285,8 +284,7 @@ fun HabitAppearancePickerSheet(
                                     showCustomSliders = false
                                 }
                         ) {
-                            Text(
-                                text = "Theme Default",
+                            Text(stringResource(R.string.ui_theme_default),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isDefaultSelected) colors.background else colors.textPrimary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -306,8 +304,7 @@ fun HabitAppearancePickerSheet(
                                     }
                                 }
                         ) {
-                            Text(
-                                text = "Custom",
+                            Text(stringResource(R.string.ui_custom),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (showCustomSliders) colors.background else colors.textPrimary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -353,7 +350,7 @@ fun HabitAppearancePickerSheet(
                     }
 
                     if (recentColorHexes.isNotEmpty()) {
-                        Text("RECENT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_recent), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             recentColorHexes.take(6).forEach { hex ->
                                 val selected = customColorHex == hex
@@ -424,7 +421,7 @@ fun HabitAppearancePickerSheet(
                         OutlinedTextField(
                             value = emojiSearch,
                             onValueChange = { emojiSearch = it },
-                            label = { Text("Search emoji") },
+                            label = { Text(stringResource(R.string.ui_search_emoji)) },
                             singleLine = true,
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = executingTextFieldColors(),
@@ -437,7 +434,7 @@ fun HabitAppearancePickerSheet(
                                 val first = HabitCustomizationCatalog.firstGraphemeOrEmpty(typed)
                                 if (first.isNotEmpty()) emoji = first
                             },
-                            label = { Text("Type") },
+                            label = { Text(stringResource(R.string.ui_type)) },
                             singleLine = true,
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = executingTextFieldColors(),
@@ -446,7 +443,7 @@ fun HabitAppearancePickerSheet(
                     }
 
                     if (recentEmojis.isNotEmpty() && emojiSearch.isBlank()) {
-                        Text("RECENT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_recent), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -508,7 +505,7 @@ fun HabitAppearancePickerSheet(
                     }
                     if (emoji.isNotBlank()) {
                         TextButton(onClick = { emoji = "" }) {
-                            Text("Use icon instead of emoji", color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_use_icon_instead_of_emoji), color = colors.textSecondary)
                         }
                     }
                 }
@@ -558,7 +555,7 @@ fun HabitAppearancePickerSheet(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
-                Text("Apply Appearance")
+                Text(stringResource(R.string.ui_apply_appearance))
             }
             Spacer(Modifier.height(8.dp))
         }

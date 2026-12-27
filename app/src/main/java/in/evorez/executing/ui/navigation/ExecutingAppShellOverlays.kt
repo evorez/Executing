@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.navigation
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import `in`.evorez.executing.ui.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -359,8 +361,7 @@ internal fun ExecutingAppShellOverlays(
                             )
                         }
                     } else {
-                        Text(
-                            "Select any habits you explicitly want to skip for today only. Unselected habits stay active, and all history, streaks, goals, rewards & schedules remain intact.",
+                        Text(stringResource(R.string.ui_select_any_habits_you_explicitly_want_to_skip_for_today_o),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -395,7 +396,7 @@ internal fun ExecutingAppShellOverlays(
                         shape = RoundedCornerShape(ExecutingRadii.pill),
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                     ) {
-                        Text("Customize Fresh Start")
+                        Text(stringResource(R.string.ui_customize_fresh_start))
                     }
                 } else {
                     Button(
@@ -419,15 +420,15 @@ internal fun ExecutingAppShellOverlays(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (showFreshStartChecklist) {
                         TextButton(onClick = { showFreshStartChecklist = false }) {
-                            Text("Back", color = colors.textSecondary)
+                            Text(stringResource(R.string.a11y_back), color = colors.textSecondary)
                         }
                     } else {
                         TextButton(onClick = { viewModel.resolveWelcomeBack(WelcomeBackAction.MAYBE_LATER) }) {
-                            Text("Maybe Later", color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_maybe_later), color = colors.textSecondary)
                         }
                     }
                     TextButton(onClick = { viewModel.resolveWelcomeBack(WelcomeBackAction.CONTINUE) }) {
-                        Text("Continue", color = colors.textPrimary)
+                        Text(stringResource(R.string.ui_continue), color = colors.textPrimary)
                     }
                 }
             }

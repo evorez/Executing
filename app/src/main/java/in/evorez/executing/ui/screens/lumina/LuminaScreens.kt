@@ -850,8 +850,7 @@ private fun LuminaTodayTab(
                                     onSelectDate(today.toString())
                                 }
                             ) {
-                                Text(
-                                    text = "Today",
+                                Text(stringResource(R.string.a11y_today),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = palette.violet,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -987,8 +986,7 @@ private fun LuminaTodayTab(
                                             color = palette.inkPrimary,
                                             maxLines = 1
                                         )
-                                        Text(
-                                            text = "Current Streak",
+                                        Text(stringResource(R.string.ui_current_streak),
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                                             color = palette.inkSecondary,
                                             maxLines = 1
@@ -1016,8 +1014,7 @@ private fun LuminaTodayTab(
                                             color = palette.inkPrimary,
                                             maxLines = 1
                                         )
-                                        Text(
-                                            text = "Energy & Focus",
+                                        Text(stringResource(R.string.ui_energy_focus),
                                             style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp),
                                             color = palette.inkSecondary,
                                             maxLines = 1
@@ -1041,8 +1038,7 @@ private fun LuminaTodayTab(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        text = "Weekly Trend",
+                                    Text(stringResource(R.string.ui_weekly_trend),
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = palette.inkPrimary
                                     )
@@ -1144,7 +1140,7 @@ private fun LuminaTodayTab(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
-                                    Text("New", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
+                                    Text(stringResource(R.string.ui_new), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = Color.White)
                                 }
                             }
                         }
@@ -1158,11 +1154,11 @@ private fun LuminaTodayTab(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet, modifier = Modifier.size(28.dp))
-                                Text("Make today count.", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("Create a habit or import a list to begin.", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_make_today_count), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_create_a_habit_or_import_a_list_to_begin), style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                                 if (phase4Actions != null) {
                                     TextButton(onClick = { phase4Actions.openSmartPaste(selectedDateIso) }) {
-                                        Text("Paste Multiple →", color = palette.violet)
+                                        Text(stringResource(R.string.ui_paste_multiple), color = palette.violet)
                                     }
                                 }
                             }
@@ -1262,8 +1258,7 @@ private fun LuminaTodayTab(
                                                     tint = palette.emerald,
                                                     modifier = Modifier.size(18.dp)
                                                 )
-                                                Text(
-                                                    text = "Today's done. Well executed.",
+                                                Text(stringResource(R.string.ui_today_s_done_well_executed),
                                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                                     color = palette.emerald
                                                 )
@@ -1275,7 +1270,7 @@ private fun LuminaTodayTab(
                                                         modifier = Modifier.weight(1f),
                                                         shape = RoundedCornerShape(999.dp)
                                                     ) {
-                                                        Text("Review Day")
+                                                        Text(stringResource(R.string.ui_review_day))
                                                     }
                                                 }
                                                 Button(
@@ -1284,7 +1279,7 @@ private fun LuminaTodayTab(
                                                     shape = RoundedCornerShape(999.dp),
                                                     colors = ButtonDefaults.buttonColors(containerColor = palette.violet, contentColor = Color.White)
                                                 ) {
-                                                    Text("Plan Tomorrow")
+                                                    Text(stringResource(R.string.ui_plan_tomorrow))
                                                 }
                                             }
                                         }
@@ -1780,8 +1775,7 @@ private fun LuminaTodayHabitRow(
                         phase4Actions.unskipHabit(habit, dateIso)
                     }
                 ) {
-                    Text(
-                        text = "Restore",
+                    Text(stringResource(R.string.ui_restore),
                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                         color = palette.violet,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -1952,15 +1946,13 @@ private fun LuminaCalendarTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Tasks",
+                Text(stringResource(R.string.ui_tasks),
                     style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp),
                     color = palette.inkPrimary
                 )
                 UniversalJournalPillChip(style = luminaTimelineStyle, onClick = onOpenJournal)
             }
-            Text(
-                text = "Build consistency and grow your streaks over time.",
+            Text(stringResource(R.string.ui_build_consistency_and_grow_your_streaks_over_time),
                 style = MaterialTheme.typography.bodySmall,
                 color = palette.inkSecondary
             )
@@ -2122,8 +2114,7 @@ private fun LuminaCalendarTab(
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
-                            Text(
-                                text = "Open →",
+                            Text(stringResource(R.string.ui_open),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.violet,
                                 modifier = Modifier.clickable { onOpenJournal() }
@@ -2237,7 +2228,7 @@ private fun LuminaCalendarTab(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.violet, modifier = Modifier.size(14.dp))
-                                    Text("Add Habit", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.violet)
+                                    Text(stringResource(R.string.ui_add_habit), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.violet)
                                 }
                             }
                         }
@@ -2245,8 +2236,7 @@ private fun LuminaCalendarTab(
 
                     val selectedDayTasks = tasksByDate[selectedDateIso].orEmpty()
                     if (selectedDayHabits.isEmpty() && selectedDayTasks.isEmpty()) {
-                        Text(
-                            text = "No habits or tasks scheduled on this date.",
+                        Text(stringResource(R.string.ui_no_habits_or_tasks_scheduled_on_this_date),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.inkSecondary
                         )
@@ -2477,8 +2467,7 @@ private fun LuminaCalendarTab(
                                                                 luminaPhase4.unskipTask(task)
                                                             }
                                                         ) {
-                                                            Text(
-                                                                text = "Restore",
+                                                            Text(stringResource(R.string.ui_restore),
                                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                                 color = palette.violet,
                                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -2672,16 +2661,14 @@ private fun LuminaCalendarTab(
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                                 color = Color.White
                             )
-                            Text(
-                                text = "DAYS",
+                            Text(stringResource(R.string.ui_days),
                                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp, fontWeight = FontWeight.Bold),
                                 color = Color.White.copy(alpha = 0.9f)
                             )
                         }
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            text = "Consistency Champion",
+                        Text(stringResource(R.string.ui_consistency_champion),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
                         )
@@ -2726,8 +2713,7 @@ private fun LuminaCalendarTab(
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Quick actions for this date",
+                    Text(stringResource(R.string.ui_quick_actions_for_this_date),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary
                     )
@@ -2746,7 +2732,7 @@ private fun LuminaCalendarTab(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.violet)
-                            Text("Create Task / Habit for this date", color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_create_task_habit_for_this_date), color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (targetDate != today) {
@@ -2764,7 +2750,7 @@ private fun LuminaCalendarTab(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = palette.inkSecondary)
-                                Text("Jump to Today", color = palette.inkPrimary, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.a11y_jump_to_today), color = palette.inkPrimary, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -2772,7 +2758,7 @@ private fun LuminaCalendarTab(
             },
             confirmButton = {
                 TextButton(onClick = { longPressedDate = null }) {
-                    Text("Close", color = palette.violet)
+                    Text(stringResource(R.string.a11y_close), color = palette.violet)
                 }
             }
         )
@@ -2902,13 +2888,11 @@ private fun LuminaInsightsTab(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = "Insights",
+                Text(stringResource(R.string.ui_insights),
                     style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp),
                     color = palette.inkPrimary
                 )
-                Text(
-                    text = "Discover your patterns, track your progress, and fuel your growth.",
+                Text(stringResource(R.string.ui_discover_your_patterns_track_your_progress_and_fuel_your),
                     style = MaterialTheme.typography.bodySmall,
                     color = palette.inkSecondary
                 )
@@ -3051,8 +3035,7 @@ private fun LuminaInsightsTab(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column {
-                            Text(
-                                text = "Completion Trend",
+                            Text(stringResource(R.string.ui_completion_trend),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
@@ -3106,8 +3089,7 @@ private fun LuminaInsightsTab(
             item(key = "lumina_habit_breakdown") {
                 LuminaGlassCard(cornerRadius = 20.dp) {
                     Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "Habit Breakdown",
+                        Text(stringResource(R.string.ui_habit_breakdown),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
                         )
@@ -3198,8 +3180,7 @@ private fun LuminaInsightsTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "More Insights",
+                    Text(stringResource(R.string.ui_more_insights),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = palette.inkPrimary
                     )
@@ -3229,18 +3210,16 @@ private fun LuminaInsightsTab(
                         cornerRadius = 20.dp
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Habit Categories",
+                            Text(stringResource(R.string.ui_habit_categories),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
-                            Text(
-                                text = "Completion Rate",
+                            Text(stringResource(R.string.ui_completion_rate),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
                             if (categoryRates.isEmpty()) {
-                                Text("Add habits to see category rates.", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                                Text(stringResource(R.string.ui_add_habits_to_see_category_rates), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                             } else {
                                 categoryRates.forEach { (cat, sampleHabit, rate) ->
                                     val catIconRes = fluentHabitIconRes(sampleHabit.iconKey, sampleHabit.category, sampleHabit.name)
@@ -3308,13 +3287,11 @@ private fun LuminaInsightsTab(
                         cornerRadius = 20.dp
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Consistency",
+                            Text(stringResource(R.string.ui_consistency),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
-                            Text(
-                                text = "Your habit activity by day",
+                            Text(stringResource(R.string.ui_your_habit_activity_by_day),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
@@ -3331,8 +3308,7 @@ private fun LuminaInsightsTab(
             // Smart Insights Row
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Smart Insights",
+                    Text(stringResource(R.string.ui_smart_insights),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = palette.inkPrimary
                     )
@@ -3351,7 +3327,7 @@ private fun LuminaInsightsTab(
                             onClick = { mostConsistent?.first?.let { onOpenHabitDetail(it.id) } }
                         ) {
                             Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("Most consistent", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_most_consistent), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                                 Text(
                                     text = mostConsistent?.first?.name ?: "Collecting data",
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
@@ -3377,7 +3353,7 @@ private fun LuminaInsightsTab(
                             borderColor = palette.violet.copy(alpha = 0.22f)
                         ) {
                             Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("Focus momentum", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_focus_momentum), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                                 Text(
                                     text = "$periodFocusMinutes minutes",
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
@@ -3403,7 +3379,7 @@ private fun LuminaInsightsTab(
                             onClick = { needsAttention?.first?.let { onOpenHabitDetail(it.id) } }
                         ) {
                             Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text("Needs attention", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_needs_attention), style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                                 Text(
                                     text = needsAttention?.first?.name ?: "All steady!",
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
@@ -3443,8 +3419,7 @@ private fun LuminaInsightsTab(
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "Insights Summary",
+                                Text(stringResource(R.string.ui_insights_summary),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = palette.inkPrimary
                                 )
@@ -3582,8 +3557,7 @@ private fun LuminaProfileTab(
 
         // Appearance
         item(key = "lumina_settings_appearance") {
-            Text(
-                text = "APPEARANCE",
+            Text(stringResource(R.string.ui_appearance_2),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -3602,7 +3576,7 @@ private fun LuminaProfileTab(
                                 contentDescription = null,
                                 tint = palette.violet
                             )
-                            Text("Dark Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_dark_mode), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = palette.isDark,
@@ -3619,8 +3593,7 @@ private fun LuminaProfileTab(
                     if (palette.isDark) {
                         HorizontalDivider(color = palette.divider)
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "AMOLED Glow",
+                            Text(stringResource(R.string.ui_amoled_glow),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
@@ -3669,8 +3642,8 @@ private fun LuminaProfileTab(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.violet)
                             Column {
-                                Text("Lite Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                                Text("Simplify surfaces for speed", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_lite_mode), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_simplify_surfaces_for_speed), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                             }
                         }
                         Switch(
@@ -3688,8 +3661,7 @@ private fun LuminaProfileTab(
 
         // Notifications
         item(key = "lumina_settings_notifications") {
-            Text(
-                text = "NOTIFICATIONS",
+            Text(stringResource(R.string.ui_notifications),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -3704,7 +3676,7 @@ private fun LuminaProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = palette.violet)
-                            Text("Habit Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_habit_reminders), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.notificationsEnabled,
@@ -3731,8 +3703,7 @@ private fun LuminaProfileTab(
 
         // Focus & Behavior
         item(key = "lumina_settings_behavior") {
-            Text(
-                text = "FOCUS & BEHAVIOR",
+            Text(stringResource(R.string.ui_focus_behavior),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -3747,7 +3718,7 @@ private fun LuminaProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = palette.violet)
-                            Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_sound_effects), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.focusSoundEnabled,
@@ -3768,7 +3739,7 @@ private fun LuminaProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
-                            Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_haptic_feedback), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.hapticsEnabled,
@@ -3804,8 +3775,7 @@ private fun LuminaProfileTab(
 
         // Data, Backup & About
         item(key = "lumina_settings_data_about") {
-            Text(
-                text = "DATA, BACKUP & ABOUT",
+            Text(stringResource(R.string.ui_data_backup_about),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -3832,13 +3802,13 @@ private fun LuminaProfileTab(
         AlertDialog(
             onDismissRequest = { showNameDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("Your Display Name", color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_your_display_name), color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = draftName,
                     onValueChange = { draftName = it },
                     singleLine = true,
-                    label = { Text("Name") }
+                    label = { Text(stringResource(R.string.ui_name)) }
                 )
             },
             confirmButton = {
@@ -3849,12 +3819,12 @@ private fun LuminaProfileTab(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = palette.violet)
                 ) {
-                    Text("Save", color = Color.White)
+                    Text(stringResource(R.string.ui_save), color = Color.White)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showNameDialog = false }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         )
@@ -4177,13 +4147,13 @@ private fun LuminaConsistencyHeatmap(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Low", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = palette.inkMuted)
+            Text(stringResource(R.string.ui_low), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = palette.inkMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 listOf(palette.violetSoft, palette.violet.copy(alpha = 0.28f), palette.violet.copy(alpha = 0.58f), palette.violet).forEach { c ->
                     Box(modifier = Modifier.size(10.dp).clip(RoundedCornerShape(3.dp)).background(c))
                 }
             }
-            Text("High", style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = palette.inkMuted)
+            Text(stringResource(R.string.ui_high), style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp), color = palette.inkMuted)
         }
     }
 }

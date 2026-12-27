@@ -234,15 +234,15 @@ fun DiaryCoverEditorSheet(
                     OutlinedTextField(
                         value = title,
                         onValueChange = { title = it.take(42) },
-                        label = { Text("Notebook Title") },
-                        placeholder = { Text("e.g. Midnight Thoughts") },
+                        label = { Text(stringResource(R.string.ui_notebook_title)) },
+                        placeholder = { Text(stringResource(R.string.ui_e_g_midnight_thoughts)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = subtitle,
                         onValueChange = { subtitle = it.take(64) },
-                        label = { Text("Subtitle (optional)") },
+                        label = { Text(stringResource(R.string.ui_subtitle_optional)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -264,17 +264,17 @@ fun DiaryCoverEditorSheet(
                     FilterChip(
                         selected = coverFilterTier == null,
                         onClick = { coverFilterTier = null },
-                        label = { Text("All") }
+                        label = { Text(stringResource(R.string.ui_all)) }
                     )
                     FilterChip(
                         selected = coverFilterTier == DiaryCoverTier.FREE,
                         onClick = { coverFilterTier = DiaryCoverTier.FREE },
-                        label = { Text("Free (8)") }
+                        label = { Text(stringResource(R.string.ui_free_8)) }
                     )
                     FilterChip(
                         selected = coverFilterTier == DiaryCoverTier.PREMIUM,
                         onClick = { coverFilterTier = DiaryCoverTier.PREMIUM },
-                        label = { Text("Designer (22)") }
+                        label = { Text(stringResource(R.string.ui_designer_22)) }
                     )
                 }
             }
@@ -359,9 +359,8 @@ fun DiaryCoverEditorSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Custom Cover Photo", fontWeight = FontWeight.SemiBold)
-                            Text(
-                                "EXIF location metadata is stripped automatically",
+                            Text(stringResource(R.string.ui_custom_cover_photo), fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_exif_location_metadata_is_stripped_automatically),
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -414,7 +413,7 @@ fun DiaryCoverEditorSheet(
                             onValueChange = { customConfig = customConfig.copy(cropZoom = it) },
                             valueRange = 1.0f..2.6f
                         )
-                        Text("Horizontal / Vertical Position", fontSize = 12.sp)
+                        Text(stringResource(R.string.ui_horizontal_vertical_position), fontSize = 12.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Slider(
                                 value = customConfig.cropOffsetX,
@@ -440,7 +439,7 @@ fun DiaryCoverEditorSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Show Title on Cover", fontSize = 13.sp)
+                            Text(stringResource(R.string.ui_show_title_on_cover), fontSize = 13.sp)
                             Switch(
                                 checked = customConfig.titleVisible,
                                 onCheckedChange = { customConfig = customConfig.copy(titleVisible = it) }
@@ -451,7 +450,7 @@ fun DiaryCoverEditorSheet(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Decorative Frame", fontSize = 13.sp)
+                            Text(stringResource(R.string.ui_decorative_frame), fontSize = 13.sp)
                             Switch(
                                 checked = customConfig.showDecorativeBorder,
                                 onCheckedChange = { customConfig = customConfig.copy(showDecorativeBorder = it) }
@@ -477,7 +476,7 @@ fun DiaryCoverEditorSheet(
                             TextButton(
                                 onClick = { customConfig = DiaryCustomCoverConfig() }
                             ) {
-                                Text("Reset Cover Adjustments")
+                                Text(stringResource(R.string.ui_reset_cover_adjustments))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 COVER_TEXT_COLORS.forEach { hex ->
@@ -501,7 +500,7 @@ fun DiaryCoverEditorSheet(
             }
 
             // Bookmark Ribbon Accent Color
-            Text("Bookmark Ribbon", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_bookmark_ribbon), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 RIBBON_SWATCHES.forEach { hex ->
                     Box(
@@ -548,9 +547,8 @@ fun DiaryCoverEditorSheet(
                         ) {
                             Icon(Icons.Rounded.Lock, contentDescription = null)
                             Column {
-                                Text("Lock This Notebook", fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "Require biometric or device PIN & hide cover/previews",
+                                Text(stringResource(R.string.ui_lock_this_notebook), fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.ui_require_biometric_or_device_pin_hide_cover_previews),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

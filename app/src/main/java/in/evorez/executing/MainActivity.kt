@@ -1,5 +1,7 @@
 package `in`.evorez.executing
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -239,7 +241,7 @@ class MainActivity : FragmentActivity() {
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                                 ) {
-                                    Text("Unlock")
+                                    Text(stringResource(R.string.ui_unlock))
                                 }
                             } else {
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -254,7 +256,7 @@ class MainActivity : FragmentActivity() {
                                         },
                                         shape = RoundedCornerShape(ExecutingRadii.pill)
                                     ) {
-                                        Text("Screen Lock Settings")
+                                        Text(stringResource(R.string.ui_screen_lock_settings))
                                     }
                                     Button(
                                         onClick = {
@@ -265,7 +267,7 @@ class MainActivity : FragmentActivity() {
                                         shape = RoundedCornerShape(ExecutingRadii.pill),
                                         colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                                     ) {
-                                        Text("Disable App Lock")
+                                        Text(stringResource(R.string.ui_disable_app_lock))
                                     }
                                 }
                             }

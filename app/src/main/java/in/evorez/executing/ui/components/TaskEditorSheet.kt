@@ -573,7 +573,7 @@ fun TaskEditorSheet(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    placeholder = { Text("What needs to get done?") },
+                    placeholder = { Text(stringResource(R.string.ui_what_needs_to_get_done)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submitCurrentDraft() }),
@@ -724,8 +724,7 @@ fun TaskEditorSheet(
                                 tint = if (isTopThree) colors.accent else colors.textSecondary,
                                 modifier = Modifier.size(16.dp)
                             )
-                            Text(
-                                text = "Top 3",
+                            Text(stringResource(R.string.ui_top_3),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = if (isTopThree) colors.textPrimary else colors.textSecondary
                             )
@@ -784,8 +783,7 @@ fun TaskEditorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "More Options",
+                        Text(stringResource(R.string.ui_more_options),
                             style = MaterialTheme.typography.labelLarge,
                             color = colors.textPrimary
                         )
@@ -804,7 +802,7 @@ fun TaskEditorSheet(
                     exit = `in`.evorez.executing.ui.theme.ExecutingMotionTokens.panelExit(editorPolicy)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("REPEAT & SCHEDULE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_repeat_schedule), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -858,7 +856,7 @@ fun TaskEditorSheet(
                             }
                         }
 
-                        Text("DURATION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_duration), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -878,7 +876,7 @@ fun TaskEditorSheet(
                             }
                         }
 
-                        Text("REMINDER", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_reminder), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -926,8 +924,7 @@ fun TaskEditorSheet(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(
-                                        text = "Allow notifications to receive reminders",
+                                    Text(stringResource(R.string.ui_allow_notifications_to_receive_reminders),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.warning,
                                         modifier = Modifier.weight(1f)
@@ -937,7 +934,7 @@ fun TaskEditorSheet(
                                         onClick = { notifController.requestEnable() },
                                         shape = RoundedCornerShape(ExecutingRadii.pill)
                                     ) {
-                                        Text("Allow", color = colors.textPrimary)
+                                        Text(stringResource(R.string.ui_allow), color = colors.textPrimary)
                                     }
                                 }
                             }
@@ -953,7 +950,7 @@ fun TaskEditorSheet(
                             )
                         }
 
-                        Text("GOAL TYPE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_goal_type), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -991,7 +988,7 @@ fun TaskEditorSheet(
                                 OutlinedTextField(
                                     value = targetStr,
                                     onValueChange = { targetStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                    label = { Text("Target") },
+                                    label = { Text(stringResource(R.string.ui_target)) },
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                     shape = RoundedCornerShape(ExecutingRadii.sm),
                                     colors = executingTextFieldColors(),
@@ -1000,7 +997,7 @@ fun TaskEditorSheet(
                                 OutlinedTextField(
                                     value = unit,
                                     onValueChange = { unit = it },
-                                    label = { Text("Unit (min, pages, L)") },
+                                    label = { Text(stringResource(R.string.ui_unit_min_pages_l)) },
                                     shape = RoundedCornerShape(ExecutingRadii.sm),
                                     colors = executingTextFieldColors(),
                                     modifier = Modifier.weight(1f)
@@ -1012,7 +1009,7 @@ fun TaskEditorSheet(
                                     .copy(type = type, unit = unit)
                                 val compatibleTrackers = LinkedTrackerEngine.compatibleTrackersForHabit(probeHabit, trackers)
                                 if (compatibleTrackers.isNotEmpty()) {
-                                    Text("LINK TO TRACKER (OPTIONAL)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                    Text(stringResource(R.string.ui_link_to_tracker_optional), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1029,8 +1026,7 @@ fun TaskEditorSheet(
                                             )
                                         }
                                     }
-                                    Text(
-                                        text = "Independent targets stay intact; logs stay synced with unit conversion.",
+                                    Text(stringResource(R.string.ui_independent_targets_stay_intact_logs_stay_synced_with_uni),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary
                                     )
@@ -1043,14 +1039,14 @@ fun TaskEditorSheet(
                         OutlinedTextField(
                             value = description,
                             onValueChange = { description = it },
-                            label = { Text("Cue or Notes (optional)") },
+                            label = { Text(stringResource(R.string.ui_cue_or_notes_optional)) },
                             shape = RoundedCornerShape(ExecutingRadii.sm),
                             colors = executingTextFieldColors(),
                             modifier = Modifier.fillMaxWidth()
                         )
 
                         if (goals.isNotEmpty()) {
-                            Text("LINK TO GOAL", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Text(stringResource(R.string.ui_link_to_goal), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1064,15 +1060,15 @@ fun TaskEditorSheet(
 
                         if (scheduleType != ScheduleType.ONCE) {
                             ExecutingHairlineDivider()
-                            Text("STREAK PROTECTION & RESET STEP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Text(stringResource(R.string.ui_streak_protection_reset_step), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Allow Streak Freeze", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                                    Text("Let freeze tokens protect missed days", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                    Text(stringResource(R.string.ui_allow_streak_freeze), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                    Text(stringResource(R.string.ui_let_freeze_tokens_protect_missed_days), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 }
                                 Switch(
                                     checked = streakProtectionEnabled,
@@ -1085,8 +1081,8 @@ fun TaskEditorSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Voluntary Reset Commitment", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
-                                    Text("Suggest a small reset step after a genuine miss", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                    Text(stringResource(R.string.ui_voluntary_reset_commitment), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                                    Text(stringResource(R.string.ui_suggest_a_small_reset_step_after_a_genuine_miss), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 }
                                 Switch(
                                     checked = commitmentEnabled,
@@ -1094,8 +1090,7 @@ fun TaskEditorSheet(
                                 )
                             }
                             if (commitmentEnabled) {
-                                Text(
-                                    text = "ACCOUNTABILITY STYLE (NO PENALTIES OR PAYMENTS)",
+                                Text(stringResource(R.string.ui_accountability_style_no_penalties_or_payments),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.textTertiary
                                 )
@@ -1112,8 +1107,7 @@ fun TaskEditorSheet(
                                     }
                                 }
                                 if (accountabilityKind == AccountabilityKind.VOLUNTARY_DONATION_REMINDER) {
-                                    Text(
-                                        text = "Voluntary reminder only — Executing never charges money, holds funds, or enforces financial penalties.",
+                                    Text(stringResource(R.string.ui_voluntary_reminder_only_executing_never_charges_money_hol),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.textSecondary
                                     )
@@ -1145,7 +1139,7 @@ fun TaskEditorSheet(
                                     OutlinedTextField(
                                         value = voluntaryDonationCauseLabel,
                                         onValueChange = { voluntaryDonationCauseLabel = it },
-                                        label = { Text("Optional charity or cause reminder") },
+                                        label = { Text(stringResource(R.string.ui_optional_charity_or_cause_reminder)) },
                                         singleLine = true,
                                         colors = executingTextFieldColors(),
                                         shape = RoundedCornerShape(ExecutingRadii.sm),
@@ -1168,7 +1162,7 @@ fun TaskEditorSheet(
                                 OutlinedTextField(
                                     value = commitmentText,
                                     onValueChange = { commitmentText = it },
-                                    label = { Text("Supportive reset step (e.g. 5-min minimum)") },
+                                    label = { Text(stringResource(R.string.ui_supportive_reset_step_e_g_5_min_minimum)) },
                                     singleLine = true,
                                     colors = executingTextFieldColors(),
                                     shape = RoundedCornerShape(ExecutingRadii.sm),
@@ -1212,7 +1206,7 @@ fun TaskEditorSheet(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     border = BorderStroke(1.dp, colors.border)
                 ) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
                 if (initial != null && phase4Actions != null) {
                     OutlinedButton(
@@ -1269,12 +1263,12 @@ fun TaskEditorSheet(
                         showDatePicker = false
                     }
                 ) {
-                    Text("Select", color = colors.accent, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_select), color = colors.accent, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
             }
         ) {
@@ -1287,8 +1281,8 @@ fun TaskEditorSheet(
             onDismissRequest = { showDiscardDialog = false },
             containerColor = colors.surfaceElevated,
             shape = RoundedCornerShape(ExecutingRadii.lg),
-            title = { Text("Discard changes?", color = colors.textPrimary) },
-            text = { Text("You have unsaved edits in this task.", color = colors.textSecondary) },
+            title = { Text(stringResource(R.string.ui_discard_changes), color = colors.textPrimary) },
+            text = { Text(stringResource(R.string.ui_you_have_unsaved_edits_in_this_task), color = colors.textSecondary) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -1296,12 +1290,12 @@ fun TaskEditorSheet(
                         onDismiss()
                     }
                 ) {
-                    Text("Discard", color = colors.danger, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.a11y_discard), color = colors.danger, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showDiscardDialog = false }) {
-                    Text("Keep Editing", color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_keep_editing), color = colors.textPrimary)
                 }
             }
         )

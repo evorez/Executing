@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.screens.settings
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -190,8 +192,7 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Interface & Smart Prompts",
+                            Text(stringResource(R.string.ui_interface_smart_prompts),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = colors.textPrimary
                             )
@@ -260,8 +261,7 @@ fun SettingsScreen(
                             if (settings.showDayClosingPrompt) {
                                 ExecutingHairlineDivider()
                                 Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                                    Text(
-                                        text = "Day Closing Prompt Time",
+                                    Text(stringResource(R.string.ui_day_closing_prompt_time),
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                         color = colors.textPrimary
                                     )
@@ -427,13 +427,11 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "More Behavior & Defaults",
+                            Text(stringResource(R.string.ui_more_behavior_defaults),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Haptics, quotes, week start, water cup & feed guard",
+                            Text(stringResource(R.string.ui_haptics_quotes_week_start_water_cup_feed_guard),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -500,8 +498,7 @@ fun SettingsScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "Saved Quotes",
+                                    Text(stringResource(R.string.ui_saved_quotes),
                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                         color = colors.textPrimary
                                     )
@@ -536,8 +533,7 @@ fun SettingsScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = "Week Starts On",
+                                Text(stringResource(R.string.ui_week_starts_on),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     color = colors.textPrimary,
                                     modifier = Modifier.weight(1f)
@@ -558,8 +554,7 @@ fun SettingsScreen(
                             }
                             ExecutingHairlineDivider()
                             Column(modifier = Modifier.padding(vertical = 8.dp)) {
-                                Text(
-                                    text = "Water Cup Size",
+                                Text(stringResource(R.string.ui_water_cup_size),
                                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                                     color = colors.textPrimary
                                 )

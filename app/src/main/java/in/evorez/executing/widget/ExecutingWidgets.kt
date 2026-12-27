@@ -1585,13 +1585,11 @@ private fun GlanceChecklistContent(
                 .clickable(actionStartActivity(addTaskIntent)),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Nothing scheduled yet",
+            Text(stringResource(R.string.ui_nothing_scheduled_yet),
                 style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1
             )
-            Text(
-                text = "Tap to add a habit or task",
+            Text(stringResource(R.string.ui_tap_to_add_a_habit_or_task),
                 style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp, fontWeight = FontWeight.Medium),
                 maxLines = 1
             )
@@ -1747,8 +1745,7 @@ private fun GlanceChecklistContent(
                     modifier = GlanceModifier.defaultWeight(),
                     maxLines = 1
                 )
-                Text(
-                    text = "+ Task",
+                Text(stringResource(R.string.ui_task_2),
                     style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold),
                     modifier = GlanceModifier.clickable(actionStartActivity(addTaskIntent))
                 )
@@ -2143,7 +2140,7 @@ private fun GlanceTrackerContent(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Text("+Cup", style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold))
+                Text(stringResource(R.string.ui_cup), style = TextStyle(color = ColorProvider(palette.onAccent), fontSize = 11.sp, fontWeight = FontWeight.Bold))
             }
         }
     } else {
@@ -2165,8 +2162,7 @@ private fun GlanceTrackerContent(
                     )
                     if (showSecondary) {
                         Spacer(modifier = GlanceModifier.height(3.dp))
-                        Text(
-                            text = "Details masked • Tap to view",
+                        Text(stringResource(R.string.ui_details_masked_tap_to_view),
                             style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 11.sp),
                             maxLines = 1
                         )
@@ -2268,8 +2264,7 @@ private fun GlanceWeeklyContent(
                 maxLines = 1
             )
             if (showSecondary) {
-                Text(
-                    text = "Today",
+                Text(stringResource(R.string.a11y_today),
                     style = TextStyle(color = ColorProvider(palette.accent), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 )
             }
@@ -2504,8 +2499,8 @@ private fun GlanceGoalsContent(
                 .clickable(actionStartActivity(deepLinkIntent(context, "goals"))),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("No active goals", style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold))
-            Text("Tap to create a goal", style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp))
+            Text(stringResource(R.string.ui_no_active_goals), style = TextStyle(color = ColorProvider(palette.textPrimary), fontSize = 13.sp, fontWeight = FontWeight.Bold))
+            Text(stringResource(R.string.ui_tap_to_create_a_goal), style = TextStyle(color = ColorProvider(palette.accent), fontSize = 11.sp))
         }
         return
     }
@@ -2655,8 +2650,7 @@ private fun GlanceScheduleAgendaContent(
                 .clickable(actionStartActivity(openCalendarIntent)),
             contentAlignment = Alignment.CenterStart
         ) {
-            Text(
-                text = "Clear schedule ahead • Tap to plan",
+            Text(stringResource(R.string.ui_clear_schedule_ahead_tap_to_plan),
                 style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 12.sp),
                 maxLines = 1
             )
@@ -2903,8 +2897,7 @@ private fun GlancePeakWindowContent(
         )
         if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1 && showSecondary) {
             Spacer(modifier = GlanceModifier.height(3.dp))
-            Text(
-                text = "Highest completion window",
+            Text(stringResource(R.string.ui_highest_completion_window),
                 style = TextStyle(color = ColorProvider(palette.textSecondary), fontSize = 10.sp),
                 maxLines = 1
             )
@@ -3063,8 +3056,7 @@ class QuickInboxWidget : GlanceAppWidget() {
                         modifier = GlanceModifier.defaultWeight(),
                         maxLines = 1
                     )
-                    Text(
-                        text = "+ Capture",
+                    Text(stringResource(R.string.ui_capture),
                         style = TextStyle(
                             color = ColorProvider(palette.accent),
                             fontSize = 12.sp,

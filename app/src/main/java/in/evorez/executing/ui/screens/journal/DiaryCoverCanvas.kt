@@ -220,8 +220,7 @@ fun DiaryCoverCanvas(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "Private Notebook",
+                    Text(stringResource(R.string.ui_private_notebook),
                         color = Color(0xFFF3EFE6),
                         fontFamily = ExecutingFonts.SourceSerif4Family,
                         fontWeight = FontWeight.SemiBold,
@@ -230,8 +229,7 @@ fun DiaryCoverCanvas(
                     )
                     if (!compactMode) {
                         Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = "Tap to unlock",
+                        Text(stringResource(R.string.ui_tap_to_unlock),
                             color = Color(0xFFBEB7A8),
                             fontSize = 11.sp,
                             textAlign = TextAlign.Center

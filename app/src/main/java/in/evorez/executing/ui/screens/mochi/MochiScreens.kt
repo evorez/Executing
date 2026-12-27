@@ -1019,8 +1019,7 @@ private fun MochiHabitsTab(
                                 onSelectDate(today.toString())
                             }
                         ) {
-                            Text(
-                                text = "Today",
+                            Text(stringResource(R.string.a11y_today),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.purpleBottom,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1088,7 +1087,7 @@ private fun MochiHabitsTab(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(Icons.Outlined.Adjust, contentDescription = stringResource(R.string.a11y_open_focus), tint = palette.purpleBottom, modifier = Modifier.size(14.dp))
-                                Text("Focus", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.shortcut_focus_short), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             }
                         }
                         Surface(
@@ -1165,8 +1164,7 @@ private fun MochiHabitsTab(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     MochiClayClipboard3D(size = 124.dp)
-                    Text(
-                        text = "Make today count.",
+                    Text(stringResource(R.string.ui_make_today_count),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                         color = palette.inkPrimary
                     )
@@ -1188,7 +1186,7 @@ private fun MochiHabitsTab(
                     )
                     if (phase4Actions != null) {
                         TextButton(onClick = { phase4Actions.openSmartPaste(selectedDateIso) }) {
-                            Text("Paste Multiple →", color = palette.purpleBottom)
+                            Text(stringResource(R.string.ui_paste_multiple), color = palette.purpleBottom)
                         }
                     }
                 }
@@ -1223,8 +1221,7 @@ private fun MochiHabitsTab(
                                     tint = palette.mint,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text(
-                                    text = "Today's done. Well executed.",
+                                Text(stringResource(R.string.ui_today_s_done_well_executed),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = palette.inkPrimary
                                 )
@@ -1236,7 +1233,7 @@ private fun MochiHabitsTab(
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(999.dp)
                                     ) {
-                                        Text("Review Day")
+                                        Text(stringResource(R.string.ui_review_day))
                                     }
                                 }
                                 Button(
@@ -1245,7 +1242,7 @@ private fun MochiHabitsTab(
                                     shape = RoundedCornerShape(999.dp),
                                     colors = ButtonDefaults.buttonColors(containerColor = palette.purpleBottom, contentColor = Color.White)
                                 ) {
-                                    Text("Plan Tomorrow")
+                                    Text(stringResource(R.string.ui_plan_tomorrow))
                                 }
                             }
                         }
@@ -1404,13 +1401,11 @@ private fun MochiHabitsTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "Widget Gallery",
+                            Text(stringResource(R.string.ui_widget_gallery),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
-                            Text(
-                                text = "Pin & drag widgets from any theme here",
+                            Text(stringResource(R.string.ui_pin_drag_widgets_from_any_theme_here),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
@@ -1420,8 +1415,7 @@ private fun MochiHabitsTab(
                             color = palette.purpleBottom,
                             shadowElevation = 0.dp
                         ) {
-                            Text(
-                                text = "+ Gallery",
+                            Text(stringResource(R.string.ui_gallery),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = Color.White,
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
@@ -1619,8 +1613,7 @@ private fun MochiHabitRowCard(
                             phase4Actions.unskipHabit(habit, dateIso)
                         }
                     ) {
-                        Text(
-                            text = "Restore",
+                        Text(stringResource(R.string.ui_restore),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                             color = palette.purpleBottom,
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -1842,8 +1835,8 @@ private fun MochiPlanTab(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         MochiClayClipboard3D(size = 84.dp)
-                        Text("Clear schedule", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        Text("No habits or tasks scheduled for this date.", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                        Text(stringResource(R.string.ui_clear_schedule), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        Text(stringResource(R.string.ui_no_habits_or_tasks_scheduled_for_this_date), style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
                     }
                 }
             }
@@ -1907,7 +1900,7 @@ private fun MochiPlanTab(
                                     ),
                                     color = if (task.isCompleted || isSkipped) palette.inkSecondary else palette.inkPrimary
                                 )
-                                Text("Task", style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
+                                Text(stringResource(R.string.ui_task), style = MaterialTheme.typography.labelSmall, color = palette.inkMuted)
                             }
                             if (isSkipped && canCompleteSelectedDate && phase4Actions != null) {
                                 Surface(
@@ -1915,8 +1908,7 @@ private fun MochiPlanTab(
                                     color = palette.purpleSoft,
                                     modifier = Modifier.clickable { phase4Actions.unskipTask(task) }
                                 ) {
-                                    Text(
-                                        text = "Restore",
+                                    Text(stringResource(R.string.ui_restore),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = palette.purpleBottom,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -2045,8 +2037,7 @@ private fun MochiPlanTab(
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.inkPrimary
                             )
-                            Text(
-                                text = "Open →",
+                            Text(stringResource(R.string.ui_open),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.purpleBottom,
                                 modifier = Modifier.clickable { onOpenJournal() }
@@ -2188,13 +2179,11 @@ private fun MochiStatusTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Status",
+                    Text(stringResource(R.string.ui_status),
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = palette.inkPrimary
                     )
-                    Text(
-                        text = "Your progress overview",
+                    Text(stringResource(R.string.ui_your_progress_overview),
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.inkSecondary
                     )
@@ -2256,8 +2245,7 @@ private fun MochiStatusTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "Consistency",
+                        Text(stringResource(R.string.ui_consistency),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.inkPrimary
                         )
@@ -2309,8 +2297,7 @@ private fun MochiStatusTab(
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.inkPrimary
                         )
-                        Text(
-                            text = "Streak / Best",
+                        Text(stringResource(R.string.ui_streak_best),
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.inkSecondary,
                             textAlign = TextAlign.Center
@@ -2339,8 +2326,7 @@ private fun MochiStatusTab(
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.inkPrimary
                         )
-                        Text(
-                            text = "Done",
+                        Text(stringResource(R.string.a11y_done),
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.inkSecondary,
                             textAlign = TextAlign.Center
@@ -2369,8 +2355,7 @@ private fun MochiStatusTab(
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                             color = palette.inkPrimary
                         )
-                        Text(
-                            text = "Total",
+                        Text(stringResource(R.string.a11y_total),
                             style = MaterialTheme.typography.labelSmall,
                             color = palette.inkSecondary,
                             textAlign = TextAlign.Center
@@ -2391,8 +2376,7 @@ private fun MochiStatusTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Weekly Activity",
+                    Text(stringResource(R.string.ui_weekly_activity),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
                         color = palette.inkPrimary
                     )
@@ -2522,8 +2506,7 @@ private fun MochiStatusTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "More Insights",
+                    Text(stringResource(R.string.ui_more_insights),
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = palette.inkPrimary
                     )
@@ -2709,27 +2692,26 @@ private fun MochiProfileTab(
                     MochiClayFlame3D(size = 24.dp, animate = bestStreak > 0)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("$bestStreak", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
-                    Text("Streak", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_streak), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
                 MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
                     MochiClayIcon3D(iconKey = "done_green", size = 24.dp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("$totalDone", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
-                    Text("Done", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_done), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
                 MochiClayCard(cornerRadius = 22.dp, padding = PaddingValues(14.dp), modifier = Modifier.weight(1f)) {
                     MochiClayIcon3D(iconKey = "target", size = 24.dp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("$overallSuccess%", style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold), color = palette.inkPrimary)
-                    Text("Success", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                    Text(stringResource(R.string.ui_success), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                 }
             }
         }
 
         // 3. Appearance
         item(key = "mochi_settings_appearance") {
-            Text(
-                text = "APPEARANCE",
+            Text(stringResource(R.string.ui_appearance_2),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -2768,8 +2750,7 @@ private fun MochiProfileTab(
 
         // 4. Notifications & Behavior
         item(key = "mochi_settings_notifications_behavior") {
-            Text(
-                text = "NOTIFICATIONS & BEHAVIOR",
+            Text(stringResource(R.string.ui_notifications_behavior),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -2808,8 +2789,7 @@ private fun MochiProfileTab(
 
         // 5. Data, Backup & About
         item(key = "mochi_settings_data_about") {
-            Text(
-                text = "DATA, BACKUP & ABOUT",
+            Text(stringResource(R.string.ui_data_backup_about),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -2833,8 +2813,7 @@ private fun MochiProfileTab(
 
         // 6. Productivity Suite
         item(key = "mochi_profile_suite") {
-            Text(
-                text = "TOOLS",
+            Text(stringResource(R.string.ui_tools),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.8.sp),
                 color = palette.inkSecondary,
                 modifier = Modifier.padding(horizontal = 4.dp)
@@ -2863,23 +2842,23 @@ private fun MochiProfileTab(
         AlertDialog(
             onDismissRequest = { showNameDialog = false },
             containerColor = palette.clayElevated,
-            title = { Text("Your Name", color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_your_name_2), color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = nameDraft,
                     onValueChange = { nameDraft = it },
                     singleLine = true,
-                    label = { Text("Display name") }
+                    label = { Text(stringResource(R.string.ui_display_name)) }
                 )
             },
             confirmButton = {
                 TextButton(onClick = {
                     onUpdateSettings { it.copy(userName = nameDraft.trim()) }
                     showNameDialog = false
-                }) { Text("Save", color = palette.purpleBottom, fontWeight = FontWeight.Bold) }
+                }) { Text(stringResource(R.string.ui_save), color = palette.purpleBottom, fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = { showNameDialog = false }) { Text("Cancel", color = palette.inkSecondary) }
+                TextButton(onClick = { showNameDialog = false }) { Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary) }
             }
         )
     }
@@ -3012,8 +2991,7 @@ private fun MochiAchievementsSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             MochiClayTrophy3D(size = 96.dp, animate = true)
-            Text(
-                text = "Achievements",
+            Text(stringResource(R.string.ui_achievements),
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
                 color = palette.inkPrimary
             )

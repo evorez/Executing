@@ -129,7 +129,7 @@ fun AccountCloudBackupScreen(
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(left = safeInsets.start, top = safeInsets.top, right = safeInsets.end, bottom = 0.dp),
-                title = { Text("Account & Cloud Backup", color = colors.textPrimary) },
+                title = { Text(stringResource(R.string.ui_account_cloud_backup), color = colors.textPrimary) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.a11y_back), tint = colors.textPrimary)
@@ -181,7 +181,7 @@ fun AccountCloudBackupScreen(
             // 1. Google Account Section
             ExecutingCard {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("GOOGLE ACCOUNT", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_google_account), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     if (profile != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -224,12 +224,11 @@ fun AccountCloudBackupScreen(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Text("Sign Out")
+                                Text(stringResource(R.string.ui_sign_out))
                             }
                         }
                     } else {
-                        Text(
-                            "No Google account linked on this device. Sign in to enable private Google Drive appDataFolder backups and seamless device recovery.",
+                        Text(stringResource(R.string.ui_no_google_account_linked_on_this_device_sign_in_to_enable),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -242,8 +241,7 @@ fun AccountCloudBackupScreen(
                             }
                         )
                         if (!uiState.isOAuthConfigured) {
-                            Text(
-                                "OAuth Web Client ID is not configured in this build yet (see GOOGLE_AUTH_SETUP.md).",
+                            Text(stringResource(R.string.ui_oauth_web_client_id_is_not_configured_in_this_build_yet_s),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.textTertiary
                             )
@@ -278,7 +276,7 @@ fun AccountCloudBackupScreen(
                                     contentDescription = null,
                                     tint = if (cloud.driveAuthorized) colors.accent else colors.textTertiary
                                 )
-                                Text("GOOGLE DRIVE BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                Text(stringResource(R.string.ui_google_drive_backup), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                             }
                             Text(
                                 text = cloudStatusLabel(statusEnum, cloud.driveAuthorized),
@@ -306,7 +304,7 @@ fun AccountCloudBackupScreen(
                             ) {
                                 Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Connect Google Drive Backup")
+                                Text(stringResource(R.string.ui_connect_google_drive_backup))
                             }
                         } else {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -329,7 +327,7 @@ fun AccountCloudBackupScreen(
                                 ) {
                                     Icon(Icons.Outlined.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Refresh List")
+                                    Text(stringResource(R.string.ui_refresh_list))
                                 }
                             }
                         }
@@ -339,7 +337,7 @@ fun AccountCloudBackupScreen(
                 // 3. Automatic Backup Schedule & Constraints
                 ExecutingCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("AUTOMATIC BACKUP", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_automatic_backup), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         CloudToggleRow(
                             title = "Enable Automatic Cloud Backup",
                             subtitle = "Keeps the latest 3 verified snapshots in your hidden Drive appDataFolder (snapshot backup, not live sync).",
@@ -431,7 +429,7 @@ fun AccountCloudBackupScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.EnhancedEncryption, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
-                            Text("CLOUD ENCRYPTION MODE", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                            Text(stringResource(R.string.ui_cloud_encryption_mode), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -446,9 +444,8 @@ fun AccountCloudBackupScreen(
                                 }
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Mode A · Standard Drive Backup", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text(
-                                    "Automatic seamless restore on new devices. Protected by your Google account & Drive appDataFolder permissions (no extra user-password encryption layer).",
+                                Text(stringResource(R.string.ui_mode_a_standard_drive_backup), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(stringResource(R.string.ui_automatic_seamless_restore_on_new_devices_protected_by_yo),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -469,9 +466,8 @@ fun AccountCloudBackupScreen(
                                 }
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Mode B · Password-Protected (AES-256-GCM)", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                                Text(
-                                    "Encrypted with your password before upload. Prompts on new devices. Switching replaces earlier unencrypted cloud snapshots after verification.",
+                                Text(stringResource(R.string.ui_mode_b_password_protected_aes_256_gcm), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                                Text(stringResource(R.string.ui_encrypted_with_your_password_before_upload_prompts_on_new),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -484,7 +480,7 @@ fun AccountCloudBackupScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Text("Update Cloud Backup Password / Auto-Backup Key")
+                                Text(stringResource(R.string.ui_update_cloud_backup_password_auto_backup_key))
                             }
                         }
                     }
@@ -495,8 +491,7 @@ fun AccountCloudBackupScreen(
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("AVAILABLE CLOUD GENERATIONS (${generations.size}/3)", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         if (generations.isEmpty()) {
-                            Text(
-                                "No cloud snapshots recorded yet. Tap Backup Now above to create your first snapshot.",
+                            Text(stringResource(R.string.ui_no_cloud_snapshots_recorded_yet_tap_backup_now_above_to_c),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -529,7 +524,7 @@ fun AccountCloudBackupScreen(
                                     ) {
                                         Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Restore")
+                                        Text(stringResource(R.string.ui_restore))
                                     }
                                 }
                             }
@@ -540,7 +535,7 @@ fun AccountCloudBackupScreen(
                 // 6. Disconnect / Delete Cloud
                 ExecutingCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("DRIVE & CLOUD DATA CONTROLS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_drive_cloud_data_controls), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         if (cloud.driveAuthorized) {
                             OutlinedButton(
                                 enabled = !uiState.isBusy,
@@ -548,7 +543,7 @@ fun AccountCloudBackupScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(ExecutingRadii.pill)
                             ) {
-                                Text("Disconnect Google Drive Backup")
+                                Text(stringResource(R.string.ui_disconnect_google_drive_backup))
                             }
                         }
                         OutlinedButton(
@@ -559,7 +554,7 @@ fun AccountCloudBackupScreen(
                         ) {
                             Icon(Icons.Outlined.DeleteForever, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Delete Cloud Backups", color = colors.danger)
+                            Text(stringResource(R.string.ui_delete_cloud_backups), color = colors.danger)
                         }
                     }
                 }
@@ -568,7 +563,7 @@ fun AccountCloudBackupScreen(
             // 7. Manual Backups & Local Wipe
             ExecutingCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("LOCAL & MANUAL TOOLS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                    Text(stringResource(R.string.ui_local_manual_tools), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                     OutlinedButton(
                         onClick = onOpenManualBackups,
                         modifier = Modifier.fillMaxWidth(),
@@ -576,7 +571,7 @@ fun AccountCloudBackupScreen(
                     ) {
                         Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Manual Backups (.json, .execbak, CSV & SAF)")
+                        Text(stringResource(R.string.ui_manual_backups_json_execbak_csv_saf))
                     }
                     OutlinedButton(
                         enabled = !uiState.isBusy,
@@ -589,7 +584,7 @@ fun AccountCloudBackupScreen(
                     ) {
                         Icon(Icons.Outlined.DeleteForever, contentDescription = null, tint = colors.danger, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Delete Local Data Only", color = colors.danger)
+                        Text(stringResource(R.string.ui_delete_local_data_only), color = colors.danger)
                     }
                 }
             }
@@ -603,10 +598,9 @@ fun AccountCloudBackupScreen(
         AlertDialog(
             onDismissRequest = { showSignOutConfirm = false },
             containerColor = colors.surfaceElevated,
-            title = { Text("Sign Out of Google?", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_sign_out_of_google), color = colors.textPrimary) },
             text = {
-                Text(
-                    "Automatic cloud backups will pause, but all local habits, journal entries, and settings on this device remain intact.",
+                Text(stringResource(R.string.ui_automatic_cloud_backups_will_pause_but_all_local_habits_j),
                     color = colors.textSecondary
                 )
             },
@@ -618,10 +612,10 @@ fun AccountCloudBackupScreen(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Sign Out") }
+                ) { Text(stringResource(R.string.ui_sign_out)) }
             },
             dismissButton = {
-                TextButton(onClick = { showSignOutConfirm = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showSignOutConfirm = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -630,10 +624,9 @@ fun AccountCloudBackupScreen(
         AlertDialog(
             onDismissRequest = { showDisconnectDriveConfirm = false },
             containerColor = colors.surfaceElevated,
-            title = { Text("Disconnect Google Drive?", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_disconnect_google_drive), color = colors.textPrimary) },
             text = {
-                Text(
-                    "Revokes Google Drive permission for Executing and pauses automatic cloud backups. Your local workspace and existing cloud snapshots remain untouched.",
+                Text(stringResource(R.string.ui_revokes_google_drive_permission_for_executing_and_pauses),
                     color = colors.textSecondary
                 )
             },
@@ -645,10 +638,10 @@ fun AccountCloudBackupScreen(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Disconnect") }
+                ) { Text(stringResource(R.string.ui_disconnect)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDisconnectDriveConfirm = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showDisconnectDriveConfirm = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -657,10 +650,9 @@ fun AccountCloudBackupScreen(
         AlertDialog(
             onDismissRequest = { showDeleteCloudConfirm = false },
             containerColor = colors.surfaceElevated,
-            title = { Text("Delete All Cloud Backups?", color = colors.danger) },
+            title = { Text(stringResource(R.string.ui_delete_all_cloud_backups), color = colors.danger) },
             text = {
-                Text(
-                    "Permanently removes all Executing backup snapshots stored in your Google Drive appDataFolder. Your local data on this device will NOT be deleted.",
+                Text(stringResource(R.string.ui_permanently_removes_all_executing_backup_snapshots_stored),
                     color = colors.textSecondary
                 )
             },
@@ -672,10 +664,10 @@ fun AccountCloudBackupScreen(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.danger, contentColor = colors.onAccent)
-                ) { Text("Delete Cloud Backups") }
+                ) { Text(stringResource(R.string.ui_delete_cloud_backups)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteCloudConfirm = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showDeleteCloudConfirm = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -684,11 +676,10 @@ fun AccountCloudBackupScreen(
         AlertDialog(
             onDismissRequest = { showDeleteLocalConfirm = false },
             containerColor = colors.surfaceElevated,
-            title = { Text("Delete Local Data?", color = colors.danger) },
+            title = { Text(stringResource(R.string.ui_delete_local_data), color = colors.danger) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Permanently deletes all local habits, tasks, goals, focus history, journal entries, voice recordings, and preferences on this device. Cloud snapshots in Google Drive are NOT deleted.",
+                    Text(stringResource(R.string.ui_permanently_deletes_all_local_habits_tasks_goals_focus_hi),
                         color = colors.textSecondary
                     )
                     if (profile != null) {
@@ -697,7 +688,7 @@ fun AccountCloudBackupScreen(
                                 checked = deleteLocalAlsoSignOut,
                                 onCheckedChange = { deleteLocalAlsoSignOut = it }
                             )
-                            Text("Also sign out of Google account", style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_also_sign_out_of_google_account), style = MaterialTheme.typography.bodySmall, color = colors.textPrimary)
                         }
                     }
                 }
@@ -710,10 +701,10 @@ fun AccountCloudBackupScreen(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.danger, contentColor = colors.onAccent)
-                ) { Text("Delete Local Data") }
+                ) { Text(stringResource(R.string.ui_delete_local_data_2)) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteLocalConfirm = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showDeleteLocalConfirm = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -724,7 +715,7 @@ fun AccountCloudBackupScreen(
         AlertDialog(
             onDismissRequest = { pendingRestoreGen = null },
             containerColor = colors.surfaceElevated,
-            title = { Text("Restore Cloud Snapshot?", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_restore_cloud_snapshot), color = colors.textPrimary) },
             text = {
                 Text(
                     "Restores the snapshot from $stamp (${gen.habitCount} habits, ${gen.journalCount} journal entries) with automatic rollback safety if interrupted.",
@@ -740,10 +731,10 @@ fun AccountCloudBackupScreen(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Restore") }
+                ) { Text(stringResource(R.string.ui_restore)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRestoreGen = null }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { pendingRestoreGen = null }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }

@@ -677,7 +677,7 @@ fun DiaryEditorScreen(
                                 )
                             }
                             TextButton(onClick = { showAaStudio = true }) {
-                                Text("Aa", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                Text(stringResource(R.string.ui_aa), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                             }
                             IconButton(onClick = { isDistractionFree = true }) {
                                 Icon(Icons.Rounded.Fullscreen, contentDescription = stringResource(R.string.a11y_distraction_free_mode))
@@ -823,7 +823,7 @@ fun DiaryEditorScreen(
                                     OutlinedTextField(
                                         value = pageInput,
                                         onValueChange = { pageInput = it.filter(Char::isDigit).take(4) },
-                                        label = { Text("Page Number") },
+                                        label = { Text(stringResource(R.string.ui_page_number)) },
                                         singleLine = true
                                     )
                                 },
@@ -836,10 +836,10 @@ fun DiaryEditorScreen(
                                             markDirty()
                                             showJumpToPageDialog = false
                                         }
-                                    ) { Text("Go") }
+                                    ) { Text(stringResource(R.string.ui_go)) }
                                 },
                                 dismissButton = {
-                                    TextButton(onClick = { showJumpToPageDialog = false }) { Text("Cancel") }
+                                    TextButton(onClick = { showJumpToPageDialog = false }) { Text(stringResource(R.string.a11y_cancel)) }
                                 }
                             )
                         }
@@ -874,8 +874,7 @@ fun DiaryEditorScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(
-                                        "Unsaved draft recovered",
+                                    Text(stringResource(R.string.ui_unsaved_draft_recovered),
                                         style = MaterialTheme.typography.labelMedium,
                                         modifier = Modifier.weight(1f)
                                     )
@@ -890,7 +889,7 @@ fun DiaryEditorScreen(
                                             dismissedDraftBanner = true
                                         }
                                     ) {
-                                        Text("Restore")
+                                        Text(stringResource(R.string.ui_restore))
                                     }
                                     TextButton(
                                         onClick = {
@@ -898,7 +897,7 @@ fun DiaryEditorScreen(
                                             dismissedDraftBanner = true
                                         }
                                     ) {
-                                        Text("Discard")
+                                        Text(stringResource(R.string.a11y_discard))
                                     }
                                 }
                             }
@@ -918,14 +917,14 @@ fun DiaryEditorScreen(
                                         OutlinedTextField(
                                             value = findQuery,
                                             onValueChange = { findQuery = it },
-                                            placeholder = { Text("Find...") },
+                                            placeholder = { Text(stringResource(R.string.ui_find)) },
                                             singleLine = true,
                                             modifier = Modifier.weight(1f)
                                         )
                                         OutlinedTextField(
                                             value = replaceQuery,
                                             onValueChange = { replaceQuery = it },
-                                            placeholder = { Text("Replace...") },
+                                            placeholder = { Text(stringResource(R.string.ui_replace_2)) },
                                             singleLine = true,
                                             modifier = Modifier.weight(1f)
                                         )
@@ -954,7 +953,7 @@ fun DiaryEditorScreen(
                                                         markDirty()
                                                     }
                                                 }
-                                            ) { Text("Replace 1") }
+                                            ) { Text(stringResource(R.string.ui_replace_1)) }
                                             TextButton(
                                                 enabled = matchCount > 0,
                                                 onClick = {
@@ -962,7 +961,7 @@ fun DiaryEditorScreen(
                                                     updateBodyWithUndo(TextFieldValue(replaced, TextRange(replaced.length)))
                                                     markDirty()
                                                 }
-                                            ) { Text("Replace All") }
+                                            ) { Text(stringResource(R.string.ui_replace_all)) }
                                         }
                                     }
                                 }
@@ -1092,8 +1091,7 @@ fun DiaryEditorScreen(
                                         ),
                                         decorationBox = { inner ->
                                             if (title.isEmpty()) {
-                                                Text(
-                                                    "Page Title (optional)",
+                                                Text(stringResource(R.string.ui_page_title_optional),
                                                     color = secondaryInk.copy(alpha = 0.6f),
                                                     fontFamily = resolveDiaryFontFamily(appearance.fontCategory),
                                                     fontSize = (appearance.fontSizeSp + 4f).sp,
@@ -1198,19 +1196,19 @@ fun DiaryEditorScreen(
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text("Photo removed", fontSize = 12.sp)
+                                                Text(stringResource(R.string.ui_photo_removed), fontSize = 12.sp)
                                                 Row {
                                                     TextButton(
                                                         onClick = {
                                                             deletedPhotoUndo = null
                                                         }
-                                                    ) { Text("Restore") }
+                                                    ) { Text(stringResource(R.string.ui_restore)) }
                                                     TextButton(
                                                         onClick = {
                                                             onDeleteAttachment(undoTarget)
                                                             deletedPhotoUndo = null
                                                         }
-                                                    ) { Text("Dismiss") }
+                                                    ) { Text(stringResource(R.string.a11y_dismiss)) }
                                                 }
                                             }
                                         }
@@ -1350,7 +1348,7 @@ fun DiaryEditorScreen(
                                                         TextButton(onClick = { showApplyReflectionSheet = true }) {
                                                             Icon(Icons.Rounded.CheckCircleOutline, contentDescription = null, modifier = Modifier.size(15.dp))
                                                             Spacer(Modifier.width(4.dp))
-                                                            Text("Apply", fontSize = 11.sp)
+                                                            Text(stringResource(R.string.ui_apply), fontSize = 11.sp)
                                                         }
                                                     }
                                                 }
@@ -1363,7 +1361,7 @@ fun DiaryEditorScreen(
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text("Mood:", fontSize = 11.sp, color = secondaryInk)
+                                                    Text(stringResource(R.string.ui_mood_2), fontSize = 11.sp, color = secondaryInk)
                                                     listOf(1 to "😔", 2 to "😕", 3 to "😌", 4 to "🙂", 5 to "✨").forEach { (lvl, em) ->
                                                         FilterChip(
                                                             selected = moodLevel == lvl,
@@ -1381,7 +1379,7 @@ fun DiaryEditorScreen(
                                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                     verticalAlignment = Alignment.CenterVertically
                                                 ) {
-                                                    Text("Weather:", fontSize = 11.sp, color = secondaryInk)
+                                                    Text(stringResource(R.string.ui_weather), fontSize = 11.sp, color = secondaryInk)
                                                     DiaryWeatherOption.entries.filter { it != DiaryWeatherOption.NONE }.forEach { w ->
                                                         FilterChip(
                                                             selected = weatherOption == w,
@@ -1400,7 +1398,7 @@ fun DiaryEditorScreen(
                                                         tagsCsv = it.take(120)
                                                         markDirty()
                                                     },
-                                                    label = { Text("Tags (comma separated)") },
+                                                    label = { Text(stringResource(R.string.ui_tags_comma_separated)) },
                                                     singleLine = true,
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
@@ -1628,7 +1626,7 @@ fun DiaryEditorScreen(
                     ) {
                         Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("New Page")
+                        Text(stringResource(R.string.ui_new_page))
                     }
                 }
                 if (activeEntryId > 0L) {
@@ -1673,12 +1671,12 @@ fun DiaryEditorScreen(
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Duplicate")
+                            Text(stringResource(R.string.ui_duplicate))
                         }
                         OutlinedButton(onClick = { showEntryDrawer = false; showMoveNotebookDialog = true }) {
                             Icon(Icons.Rounded.DriveFileMove, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Move Page")
+                            Text(stringResource(R.string.ui_move_page))
                         }
                         OutlinedButton(
                             onClick = {
@@ -1690,7 +1688,7 @@ fun DiaryEditorScreen(
                         ) {
                             Icon(Icons.Rounded.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Trash Page")
+                            Text(stringResource(R.string.ui_trash_page))
                         }
                     }
                 }
@@ -1770,7 +1768,7 @@ fun DiaryEditorScreen(
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                item { Text("Insert Diary Template", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+                item { Text(stringResource(R.string.ui_insert_diary_template), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
                 items(DiaryTemplateCatalog.BUILT_IN_TEMPLATES, key = { it.id }) { tpl ->
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -1801,11 +1799,11 @@ fun DiaryEditorScreen(
         val candidates = allNotebooks.filter { !it.isTrashed && it.id != notebook.id }
         AlertDialog(
             onDismissRequest = { showMoveNotebookDialog = false },
-            title = { Text("Move Page to Notebook") },
+            title = { Text(stringResource(R.string.ui_move_page_to_notebook)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (candidates.isEmpty()) {
-                        Text("Create another notebook first to move pages between notebooks.")
+                        Text(stringResource(R.string.ui_create_another_notebook_first_to_move_pages_between_noteb))
                     } else {
                         candidates.forEach { target ->
                             OutlinedButton(
@@ -1823,7 +1821,7 @@ fun DiaryEditorScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showMoveNotebookDialog = false }) { Text("Close") }
+                TextButton(onClick = { showMoveNotebookDialog = false }) { Text(stringResource(R.string.a11y_close)) }
             }
         )
     }
@@ -1835,13 +1833,13 @@ fun DiaryEditorScreen(
         }
         AlertDialog(
             onDismissRequest = { showApplyReflectionSheet = false },
-            title = { Text("Apply This Reflection") },
+            title = { Text(stringResource(R.string.ui_apply_this_reflection)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = actionText,
                         onValueChange = { actionText = it.take(100) },
-                        label = { Text("Action Title") },
+                        label = { Text(stringResource(R.string.ui_action_title)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -1852,7 +1850,7 @@ fun DiaryEditorScreen(
                             showApplyReflectionSheet = false
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Create Task") }
+                    ) { Text(stringResource(R.string.ui_create_task)) }
                     OutlinedButton(
                         enabled = actionText.isNotBlank(),
                         onClick = {
@@ -1860,7 +1858,7 @@ fun DiaryEditorScreen(
                             showApplyReflectionSheet = false
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Create Habit") }
+                    ) { Text(stringResource(R.string.ui_create_habit)) }
                     OutlinedButton(
                         enabled = actionText.isNotBlank(),
                         onClick = {
@@ -1868,18 +1866,18 @@ fun DiaryEditorScreen(
                             showApplyReflectionSheet = false
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Create Goal") }
+                    ) { Text(stringResource(R.string.a11y_create_goal)) }
                     OutlinedButton(
                         onClick = {
                             showApplyReflectionSheet = false
                             onOpenFocusFromEntry()
                         },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text("Start Focus Session") }
+                    ) { Text(stringResource(R.string.shortcut_focus_long)) }
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showApplyReflectionSheet = false }) { Text("Cancel") }
+                TextButton(onClick = { showApplyReflectionSheet = false }) { Text(stringResource(R.string.a11y_cancel)) }
             }
         )
     }
@@ -1893,11 +1891,10 @@ fun DiaryEditorScreen(
                     .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Export & Share", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_export_share), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (notebook.isLocked) {
                     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(10.dp)) {
-                        Text(
-                            "This notebook is protected. Exported files outside EXECUTING are not protected by App Lock.",
+                        Text(stringResource(R.string.ui_this_notebook_is_protected_exported_files_outside_executi),
                             color = MaterialTheme.colorScheme.onErrorContainer,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(10.dp)
@@ -1946,7 +1943,7 @@ fun DiaryEditorScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
-                ) { Text("Printable Clean PDF") }
+                ) { Text(stringResource(R.string.ui_printable_clean_pdf)) }
 
                 val snapshotEntry = existingEntry ?: JournalEntryEntity(
                     id = activeEntryId,
@@ -1967,7 +1964,7 @@ fun DiaryEditorScreen(
                             }
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Markdown (.md)") }
+                    ) { Text(stringResource(R.string.ui_markdown_md)) }
                     OutlinedButton(
                         onClick = {
                             scope.launch {
@@ -1979,7 +1976,7 @@ fun DiaryEditorScreen(
                             }
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text("Plain Text") }
+                    ) { Text(stringResource(R.string.ui_plain_text)) }
                     OutlinedButton(
                         onClick = {
                             scope.launch {
@@ -1991,7 +1988,7 @@ fun DiaryEditorScreen(
                             }
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text("PNG Page") }
+                    ) { Text(stringResource(R.string.ui_png_page)) }
                 }
                 Spacer(Modifier.height(16.dp))
             }
@@ -2004,7 +2001,7 @@ fun DiaryEditorScreen(
         }
         AlertDialog(
             onDismissRequest = { showWritingGoalDialog = false },
-            title = { Text("Page Writing Goal") },
+            title = { Text(stringResource(R.string.ui_page_writing_goal)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2023,7 +2020,7 @@ fun DiaryEditorScreen(
                     OutlinedTextField(
                         value = goalText,
                         onValueChange = { goalText = it.filter(Char::isDigit).take(5) },
-                        label = { Text("Custom Words") },
+                        label = { Text(stringResource(R.string.ui_custom_words)) },
                         singleLine = true
                     )
                 }
@@ -2035,10 +2032,10 @@ fun DiaryEditorScreen(
                         markDirty()
                         showWritingGoalDialog = false
                     }
-                ) { Text("Set") }
+                ) { Text(stringResource(R.string.ui_set)) }
             },
             dismissButton = {
-                TextButton(onClick = { showWritingGoalDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showWritingGoalDialog = false }) { Text(stringResource(R.string.a11y_cancel)) }
             }
         )
     }
@@ -2113,8 +2110,7 @@ private fun DiaryMarkdownPreviewContent(
         modifier = modifier
     ) {
         if (markdown.isBlank()) {
-            Text(
-                text = "Nothing to preview yet.",
+            Text(stringResource(R.string.ui_nothing_to_preview_yet),
                 color = secondaryInk.copy(alpha = 0.6f),
                 fontFamily = fontFamily,
                 fontSize = appearance.fontSizeSp.sp

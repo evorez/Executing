@@ -398,8 +398,7 @@ fun ExecutingTimePickerDialog(
                                 modifier = Modifier.size(16.dp)
                             )
                         }
-                        Text(
-                            text = "Executing",
+                        Text(stringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.ExtraBold,
                                 fontStyle = FontStyle.Italic,
@@ -581,7 +580,7 @@ fun ExecutingTimePickerDialog(
                                 onClearTime()
                             }
                         ) {
-                            Text("Clear", color = palette.accentBright, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.a11y_clear), color = palette.accentBright, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -668,7 +667,7 @@ fun ExecutingTimePickerDialog(
                                         selectedMinute = parsed.coerceIn(0, 59)
                                     }
                                 },
-                                label = { Text("Min (0-59)") },
+                                label = { Text(stringResource(R.string.ui_min_0_59)) },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Number,
@@ -762,8 +761,7 @@ fun ExecutingTimePickerDialog(
                                 modifier = Modifier.size(18.dp)
                             )
                         }
-                        Text(
-                            text = "Repeat",
+                        Text(stringResource(R.string.ui_repeat),
                             style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary,
                             modifier = Modifier.weight(1f)
@@ -933,8 +931,7 @@ fun ExecutingTimePickerDialog(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Cancel",
+                        Text(stringResource(R.string.a11y_cancel),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
@@ -968,8 +965,7 @@ fun ExecutingTimePickerDialog(
                             },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Save",
+                        Text(stringResource(R.string.ui_save),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                             color = palette.onAccent
                         )

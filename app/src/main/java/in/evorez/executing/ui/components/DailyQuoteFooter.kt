@@ -284,8 +284,7 @@ fun SavedQuotesSheet(
             }
 
             if (savedQuotes.isEmpty()) {
-                Text(
-                    text = "No saved quotes yet. Tap the heart icon on any daily quote to keep it here.",
+                Text(stringResource(R.string.ui_no_saved_quotes_yet_tap_the_heart_icon_on_any_daily_quote),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary,
                     modifier = Modifier.padding(vertical = 12.dp)

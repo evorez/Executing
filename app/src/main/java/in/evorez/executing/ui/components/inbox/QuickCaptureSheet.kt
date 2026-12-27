@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components.inbox
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,19 +104,17 @@ fun QuickCaptureSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text(
-                        text = "Quick Capture",
+                    Text(stringResource(R.string.shortcut_quick_capture_short),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
-                    Text(
-                        text = "Save now without picking a date or time.",
+                    Text(stringResource(R.string.ui_save_now_without_picking_a_date_or_time),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Close", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_close), color = colors.textSecondary)
                 }
             }
 
@@ -124,7 +124,7 @@ fun QuickCaptureSheet(
                     text = it.take(InboxEngine.MAX_ITEM_CHARS * 4)
                     errorText = null
                 },
-                placeholder = { Text("Capture a thought, task, link, or reminder...") },
+                placeholder = { Text(stringResource(R.string.ui_capture_a_thought_task_link_or_reminder)) },
                 minLines = 2,
                 maxLines = 5,
                 colors = executingTextFieldColors(),
@@ -199,7 +199,7 @@ fun QuickCaptureSheet(
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(InboxEngine.MAX_NOTE_CHARS) },
-                    label = { Text("Optional context or note") },
+                    label = { Text(stringResource(R.string.ui_optional_context_or_note)) },
                     singleLine = false,
                     maxLines = 3,
                     colors = executingTextFieldColors(),
@@ -211,7 +211,7 @@ fun QuickCaptureSheet(
                     onClick = { showNote = true },
                     modifier = Modifier.align(Alignment.Start)
                 ) {
-                    Text("+ Add optional note", color = colors.accent)
+                    Text(stringResource(R.string.ui_add_optional_note), color = colors.accent)
                 }
             }
 
@@ -244,7 +244,7 @@ fun QuickCaptureSheet(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     border = BorderStroke(ExecutingBorders.standard, colors.border)
                 ) {
-                    Text("Schedule Today", color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_schedule_today), color = colors.textPrimary)
                 }
 
                 Button(

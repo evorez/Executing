@@ -155,8 +155,7 @@ fun DiaryTypographyStudioSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Aa • Paper, Ink & Typography",
+                Text(stringResource(R.string.ui_aa_paper_ink_typography),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -211,8 +210,7 @@ fun DiaryTypographyStudioSheet(
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 fontSize = 13.sp
                             )
-                            Text(
-                                "Text may be hard to read on this paper.",
+                            Text(stringResource(R.string.ui_text_may_be_hard_to_read_on_this_paper),
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 fontSize = 11.sp
                             )
@@ -226,14 +224,14 @@ fun DiaryTypographyStudioSheet(
                         ) {
                             Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(15.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Fix", fontSize = 12.sp)
+                            Text(stringResource(R.string.ui_fix), fontSize = 12.sp)
                         }
                     }
                 }
             }
 
             // Paper Material & Color
-            Text("Paper Material & Color", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_paper_material_color), fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DiaryPaperMaterial.entries.forEach { mat ->
                     val selected = appState.paperMaterial == mat
@@ -280,14 +278,14 @@ fun DiaryTypographyStudioSheet(
                             appState = appState.copy(customPaperHex = hex)
                         }
                     },
-                    label = { Text("Custom Paper HEX (e.g. FAF3E3)") },
+                    label = { Text(stringResource(R.string.ui_custom_paper_hex_e_g_faf3e3)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
             // Paper Pattern
-            Text("Paper Ruling & Pattern", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_paper_ruling_pattern), fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiaryPaperPattern.entries.forEach { pat ->
                     FilterChip(
@@ -299,7 +297,7 @@ fun DiaryTypographyStudioSheet(
             }
 
             // Ink Palette
-            Text("Ink Color", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_ink_color), fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 DiaryInkOption.entries.forEach { ink ->
                     val selected = appState.inkColorHex == ink.hex
@@ -338,13 +336,13 @@ fun DiaryTypographyStudioSheet(
                         appState = appState.copy(inkColorHex = hex, hasExplicitCustomInk = true)
                     }
                 },
-                label = { Text("Custom Ink HEX") },
+                label = { Text(stringResource(R.string.ui_custom_ink_hex)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
 
             // Font Category
-            Text("Typeface", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_typeface), fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiaryFontCategory.entries.forEach { fc ->
                     FilterChip(
@@ -362,7 +360,7 @@ fun DiaryTypographyStudioSheet(
             }
 
             // Typography & Paper Sliders
-            Text("Text Weight", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.ui_text_weight), fontSize = 13.sp, fontWeight = FontWeight.Medium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(300 to "Light", 400 to "Regular", 500 to "Medium", 700 to "Bold").forEach { (wt, label) ->
                     FilterChip(
@@ -444,7 +442,7 @@ fun DiaryTypographyStudioSheet(
             )
 
             // Alignment & Reading Mode & Opening Animation
-            Text("Text Alignment", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_text_alignment), fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiaryTextAlignment.entries.forEach { al ->
                     FilterChip(
@@ -455,7 +453,7 @@ fun DiaryTypographyStudioSheet(
                 }
             }
 
-            Text("Reading Mode", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_reading_mode), fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiaryReadingMode.entries.forEach { mode ->
                     FilterChip(
@@ -466,7 +464,7 @@ fun DiaryTypographyStudioSheet(
                 }
             }
 
-            Text("Notebook Opening Transition", fontWeight = FontWeight.SemiBold)
+            Text(stringResource(R.string.ui_notebook_opening_transition), fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 DiaryOpeningAnimation.entries.forEach { anim ->
                     FilterChip(
@@ -483,7 +481,7 @@ fun DiaryTypographyStudioSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Custom Line Color", fontSize = 13.sp)
+                Text(stringResource(R.string.ui_custom_line_color), fontSize = 13.sp)
                 Switch(
                     checked = appState.useCustomLineColor,
                     onCheckedChange = { appState = appState.copy(useCustomLineColor = it) }
@@ -498,7 +496,7 @@ fun DiaryTypographyStudioSheet(
                             appState = appState.copy(customLineHex = hex)
                         }
                     },
-                    label = { Text("Line Color HEX") },
+                    label = { Text(stringResource(R.string.ui_line_color_hex)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -508,7 +506,7 @@ fun DiaryTypographyStudioSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Left Margin Rule", fontSize = 13.sp)
+                Text(stringResource(R.string.ui_left_margin_rule), fontSize = 13.sp)
                 Switch(
                     checked = appState.showLeftMarginLine,
                     onCheckedChange = { appState = appState.copy(showLeftMarginLine = it) }
@@ -519,7 +517,7 @@ fun DiaryTypographyStudioSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Decorative Page Border", fontSize = 13.sp)
+                Text(stringResource(R.string.ui_decorative_page_border), fontSize = 13.sp)
                 Switch(
                     checked = appState.showDecorativeBorder,
                     onCheckedChange = { appState = appState.copy(showDecorativeBorder = it) }
@@ -530,7 +528,7 @@ fun DiaryTypographyStudioSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Show Page Numbers", fontSize = 13.sp)
+                Text(stringResource(R.string.ui_show_page_numbers), fontSize = 13.sp)
                 Switch(
                     checked = appState.showPageNumbers,
                     onCheckedChange = { appState = appState.copy(showPageNumbers = it) }
@@ -541,7 +539,7 @@ fun DiaryTypographyStudioSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Subtle Ink Glow on Dark Paper", fontSize = 13.sp)
+                Text(stringResource(R.string.ui_subtle_ink_glow_on_dark_paper), fontSize = 13.sp)
                 Switch(
                     checked = appState.subtleGlowOnDarkPaper,
                     onCheckedChange = { appState = appState.copy(subtleGlowOnDarkPaper = it) }
@@ -554,7 +552,7 @@ fun DiaryTypographyStudioSheet(
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text("Apply Stationery Style")
+                Text(stringResource(R.string.ui_apply_stationery_style))
             }
 
             Spacer(Modifier.height(16.dp))

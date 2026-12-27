@@ -662,8 +662,7 @@ fun AuraEditionRoot(
             containerColor = palette.cardBg,
             title = { Text("Delete \"${habit.name}\"?", color = palette.inkPrimary) },
             text = {
-                Text(
-                    "This removes the habit and its logged history.",
+                Text(stringResource(R.string.ui_this_removes_the_habit_and_its_logged_history),
                     color = palette.inkSecondary
                 )
             },
@@ -672,12 +671,12 @@ fun AuraEditionRoot(
                     onDeleteHabit(habit)
                     habitPendingDelete = null
                 }) {
-                    Text("Delete", color = palette.danger, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.a11y_delete), color = palette.danger, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { habitPendingDelete = null }) {
-                    Text("Cancel", color = palette.inkSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
                 }
             }
         )
@@ -687,16 +686,15 @@ fun AuraEditionRoot(
         AlertDialog(
             onDismissRequest = { showScoreInfoDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("Execution Score", color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.a11y_execution_score), color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
             text = {
-                Text(
-                    "Your Execution Score (0–100) combines habit completion rate, priority task follow-through, and momentum consistency over your active window.",
+                Text(stringResource(R.string.ui_your_execution_score_0_100_combines_habit_completion_rate),
                     color = palette.inkSecondary
                 )
             },
             confirmButton = {
                 TextButton(onClick = { showScoreInfoDialog = false }) {
-                    Text("Got it", color = palette.accent, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_got_it), color = palette.accent, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -814,7 +812,7 @@ private fun AuraSearchPanel(
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
-                placeholder = { Text("Search habits & priorities...", color = palette.inkMuted) },
+                placeholder = { Text(stringResource(R.string.ui_search_habits_priorities), color = palette.inkMuted) },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.weight(1f)
@@ -894,7 +892,7 @@ private fun AuraSearchPanel(
                             }
                             if (isSkipped && phase4Actions != null) {
                                 TextButton(onClick = { phase4Actions.unskipHabit(habit, todayIso) }) {
-                                    Text("Restore", color = palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    Text(stringResource(R.string.ui_restore), color = palette.accent, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
                                 }
                             } else {
                                 Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = palette.inkMuted)
@@ -1222,8 +1220,7 @@ private fun AuraHabitsTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Tasks & Habits",
+                Text(stringResource(R.string.ui_tasks_habits),
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 26.sp
@@ -1402,8 +1399,7 @@ private fun AuraHabitsTab(
                             .padding(horizontal = 8.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "Today",
+                        Text(stringResource(R.string.a11y_today),
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (isTodaySelected) Color.White else palette.accent,
@@ -1430,8 +1426,7 @@ private fun AuraHabitsTab(
                                 fontSize = 15.sp
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Tap + below to create a new habit.",
+                            Text(stringResource(R.string.ui_tap_below_to_create_a_new_habit),
                                 color = palette.inkSecondary,
                                 fontSize = 13.sp
                             )
@@ -1675,8 +1670,7 @@ private fun AuraHabitMatrixCard(
                                 .clip(RoundedCornerShape(999.dp))
                                 .clickable { p4.unskipHabit(habit, selIso) }
                         ) {
-                            Text(
-                                text = "Restore",
+                            Text(stringResource(R.string.ui_restore),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.accent,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -1944,8 +1938,7 @@ private fun AuraPlannerTab(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Planner",
+                Text(stringResource(R.string.ui_planner),
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 28.sp
@@ -1970,8 +1963,7 @@ private fun AuraPlannerTab(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.accent, modifier = Modifier.size(15.dp))
-                        Text(
-                            text = "Block",
+                        Text(stringResource(R.string.ui_block),
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = palette.accent
@@ -2149,8 +2141,7 @@ private fun AuraPlannerTab(
                                     fontSize = 15.sp,
                                     color = palette.inkPrimary
                                 )
-                                Text(
-                                    text = "Add a time block or assign a time to a habit to build your hourly capsule timeline.",
+                                Text(stringResource(R.string.ui_add_a_time_block_or_assign_a_time_to_a_habit_to_build_you),
                                     fontSize = 13.sp,
                                     color = palette.inkSecondary,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -2163,7 +2154,7 @@ private fun AuraPlannerTab(
                                 ) {
                                     Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Schedule a block")
+                                    Text(stringResource(R.string.ui_schedule_a_block))
                                 }
                             }
                         }
@@ -2209,8 +2200,7 @@ private fun AuraPlannerTab(
                                         color = if (isActiveNow) palette.accent else palette.inkMuted
                                     )
                                     if (isActiveNow) {
-                                        Text(
-                                            text = "LIVE",
+                                        Text(stringResource(R.string.ui_live),
                                             fontSize = 9.5.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = palette.accent
@@ -2419,7 +2409,7 @@ private fun AuraPlannerTab(
                         val reduceMotion = ExecutingTheme.reduceMotion
                         AuraCard(cornerRadius = 20.dp) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Unscheduled Tasks", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_unscheduled_tasks), fontWeight = FontWeight.Bold, fontSize = 14.sp, color = palette.inkPrimary)
                                 dayTasks.forEach { task ->
                                     val isSkipped = !task.isCompleted &&
                                         "${task.id}|${task.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
@@ -2470,8 +2460,7 @@ private fun AuraPlannerTab(
                                                     color = palette.mintInk.copy(alpha = 0.14f),
                                                     modifier = Modifier.clickable { phase4Actions.unskipTask(task) }
                                                 ) {
-                                                    Text(
-                                                        text = "Restore",
+                                                    Text(stringResource(R.string.ui_restore),
                                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                         color = palette.mintInk,
                                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -2499,8 +2488,7 @@ private fun AuraPlannerTab(
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text(
-                                            text = "Mood",
+                                        Text(stringResource(R.string.ui_mood),
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
                                             color = palette.inkPrimary
@@ -2523,8 +2511,7 @@ private fun AuraPlannerTab(
                                             fontSize = 14.sp,
                                             color = palette.inkPrimary
                                         )
-                                        Text(
-                                            text = "Open →",
+                                        Text(stringResource(R.string.ui_open),
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             color = palette.accent,
@@ -2734,8 +2721,7 @@ private fun AuraPlannerTab(
                                         fontSize = 14.sp,
                                         color = palette.inkPrimary
                                     )
-                                    Text(
-                                        text = "Open →",
+                                    Text(stringResource(R.string.ui_open),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = palette.accent,
@@ -2826,7 +2812,7 @@ private fun AuraPlannerBlockSheet(
     AlertDialog(
         onDismissRequest = { if (!isSubmitting) onDismiss() },
         containerColor = palette.cardBg,
-        title = { Text("Schedule Time Block", color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.ui_schedule_time_block), color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 saveError?.let { err ->
@@ -2835,7 +2821,7 @@ private fun AuraPlannerBlockSheet(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Title") },
+                    label = { Text(stringResource(R.string.ui_title)) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -2864,7 +2850,7 @@ private fun AuraPlannerBlockSheet(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Start", fontSize = 11.sp, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_start), fontSize = 11.sp, color = palette.inkSecondary)
                             Text(auraFmtTime(startMin), fontWeight = FontWeight.Bold, color = palette.inkPrimary)
                         }
                     }
@@ -2877,7 +2863,7 @@ private fun AuraPlannerBlockSheet(
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("End", fontSize = 11.sp, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_end), fontSize = 11.sp, color = palette.inkSecondary)
                             Text(auraFmtTime(endMin), fontWeight = FontWeight.Bold, color = palette.inkPrimary)
                         }
                     }
@@ -2917,7 +2903,7 @@ private fun AuraPlannerBlockSheet(
         },
         dismissButton = {
             TextButton(enabled = !isSubmitting, onClick = onDismiss) {
-                Text("Cancel", color = palette.inkSecondary)
+                Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary)
             }
         }
     )
@@ -3074,8 +3060,7 @@ private fun AuraInsightsTab(
     ) {
         item {
             Column(modifier = Modifier.padding(top = 4.dp)) {
-                Text(
-                    text = "Insights",
+                Text(stringResource(R.string.ui_insights),
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontWeight = FontWeight.Bold,
                         fontSize = 30.sp
@@ -3083,8 +3068,7 @@ private fun AuraInsightsTab(
                     color = palette.inkPrimary
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Your progress, in perspective.",
+                Text(stringResource(R.string.ui_your_progress_in_perspective),
                     style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.5.sp),
                     color = palette.inkSecondary
                 )
@@ -3138,8 +3122,7 @@ private fun AuraInsightsTab(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.clickable { onShowScoreInfo() }
                     ) {
-                        Text(
-                            text = "Execution Score",
+                        Text(stringResource(R.string.a11y_execution_score),
                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 14.sp),
                             color = palette.inkPrimary
                         )
@@ -3285,8 +3268,7 @@ private fun AuraInsightsTab(
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = "Habit Breakdown",
+                        Text(stringResource(R.string.ui_habit_breakdown),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             color = palette.inkPrimary
@@ -3377,8 +3359,7 @@ private fun AuraInsightsTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "More Insights",
+                    Text(stringResource(R.string.ui_more_insights),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 14.5.sp,
                         color = palette.inkPrimary
@@ -3409,8 +3390,7 @@ private fun AuraInsightsTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Habit Heatmap · Last 30 Days",
+                            Text(stringResource(R.string.ui_habit_heatmap_last_30_days),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 color = palette.inkPrimary
@@ -3467,8 +3447,7 @@ private fun AuraInsightsTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "Category Performance",
+                            Text(stringResource(R.string.ui_category_performance),
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp,
                                 color = palette.inkPrimary
@@ -3477,7 +3456,7 @@ private fun AuraInsightsTab(
                         }
 
                         if (categoryRates.isEmpty()) {
-                            Text("Create habits to see category trends.", color = palette.inkSecondary, fontSize = 13.sp)
+                            Text(stringResource(R.string.ui_create_habits_to_see_category_trends), color = palette.inkSecondary, fontSize = 13.sp)
                         } else {
                             categoryRates.forEach { (cat, sampleHabit, pct) ->
                                 Row(

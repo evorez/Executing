@@ -26,7 +26,7 @@ BASELINE = {
     "run_catching": 735,
     "on_failure": 63,
     "items_no_key": 10,
-    "text_literals": 1234,
+    "text_literals": 153,
     "a11y_literals": 31,
     "previews": 15,
     "raw_colors": 1194,

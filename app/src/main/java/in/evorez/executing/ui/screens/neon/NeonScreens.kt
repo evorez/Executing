@@ -959,8 +959,7 @@ private fun NeonHomeTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             if (selectedDate != today) {
-                                Text(
-                                    text = "TODAY",
+                                Text(stringResource(R.string.ui_today),
                                     fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp,
@@ -974,8 +973,7 @@ private fun NeonHomeTab(
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
-                            Text(
-                                text = "FULL PLAN >",
+                            Text(stringResource(R.string.ui_full_plan),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
@@ -1100,11 +1098,10 @@ private fun NeonHomeTab(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Make today count.", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                        Text("Deploy a habit, add a task, or paste a list.", style = MaterialTheme.typography.bodySmall, color = palette.cyan)
+                        Text(stringResource(R.string.ui_make_today_count), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                        Text(stringResource(R.string.ui_deploy_a_habit_add_a_task_or_paste_a_list), style = MaterialTheme.typography.bodySmall, color = palette.cyan)
                         if (phase4Actions != null) {
-                            Text(
-                                text = "PASTE MULTIPLE >",
+                            Text(stringResource(R.string.ui_paste_multiple_2),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1193,8 +1190,7 @@ private fun NeonHomeTab(
                                     tint = palette.lime,
                                     modifier = Modifier.size(18.dp)
                                 )
-                                Text(
-                                    text = "Today's done. Well executed.",
+                                Text(stringResource(R.string.ui_today_s_done_well_executed),
                                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                     color = palette.lime
                                 )
@@ -1204,8 +1200,7 @@ private fun NeonHomeTab(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (phase4Actions != null) {
-                                    Text(
-                                        text = "REVIEW DAY >",
+                                    Text(stringResource(R.string.ui_review_day_2),
                                         fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp,
@@ -1219,8 +1214,7 @@ private fun NeonHomeTab(
                                             .padding(horizontal = 6.dp, vertical = 4.dp)
                                     )
                                 }
-                                Text(
-                                    text = "PLAN TOMORROW >",
+                                Text(stringResource(R.string.ui_plan_tomorrow_2),
                                     fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp,
@@ -1893,8 +1887,7 @@ private fun NeonHabitsTab(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                        Text(
-                            text = "Add Habit",
+                        Text(stringResource(R.string.ui_add_habit),
                             fontFamily = ExecutingFonts.ManropeFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp,
@@ -2076,8 +2069,7 @@ private fun NeonHabitsTab(
                             style = MaterialTheme.typography.titleSmall,
                             color = palette.inkPrimary
                         )
-                        Text(
-                            text = "Tap + Add Habit to create a new quest",
+                        Text(stringResource(R.string.ui_tap_add_habit_to_create_a_new_quest),
                             style = MaterialTheme.typography.bodySmall,
                             color = palette.cyan
                         )
@@ -2200,8 +2192,7 @@ private fun NeonHabitsTab(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 if (isSkipped && canCompleteTarget && phase4Actions != null) {
-                                    Text(
-                                        text = "Restore",
+                                    Text(stringResource(R.string.ui_restore),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                         color = palette.cyan,
                                         modifier = Modifier
@@ -2259,8 +2250,7 @@ private fun NeonHabitsTab(
                                     onArchiveHabit(habit.id, false)
                                 }
                             ) {
-                                Text(
-                                    text = "Resume",
+                                Text(stringResource(R.string.a11y_resume),
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                     color = palette.cyan,
                                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -2443,8 +2433,7 @@ private fun NeonPlanTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Plan",
+                    Text(stringResource(R.string.ui_plan),
                         fontFamily = ExecutingFonts.ManropeFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 26.sp,
@@ -2465,8 +2454,7 @@ private fun NeonPlanTab(
                             onOpenAddForDate()
                         }
                     ) {
-                        Text(
-                            text = "+ ADD",
+                        Text(stringResource(R.string.ui_add),
                             fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 11.sp,
@@ -2561,8 +2549,7 @@ private fun NeonPlanTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             NeonSectionHeader(title = "JOURNAL (${selDayJournals.size})")
-                            Text(
-                                text = "Open →",
+                            Text(stringResource(R.string.ui_open),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = palette.cyan,
                                 modifier = Modifier.clickable { onOpenJournal() }
@@ -2763,8 +2750,7 @@ private fun NeonPlanTab(
                             }
 
                             if (selectedDayHabits.isEmpty() && selectedDayTasks.isEmpty()) {
-                                Text(
-                                    text = "No habits or tasks scheduled for this date.",
+                                Text(stringResource(R.string.ui_no_habits_or_tasks_scheduled_for_this_date),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = palette.inkSecondary
                                 )
@@ -2894,8 +2880,7 @@ private fun NeonPlanTab(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             if (isSkipped && canCompleteSel && phase4Actions != null) {
-                                                Text(
-                                                    text = "Restore",
+                                                Text(stringResource(R.string.ui_restore),
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                     color = palette.cyan,
                                                     modifier = Modifier
@@ -2990,14 +2975,14 @@ private fun NeonPlanTab(
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenGoals) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.TrackChanges, contentDescription = null, tint = palette.cyan)
-                            Text("Goals", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_goals), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text("${goals.count { !it.goal.isCompleted }} active", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenRoutines) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.Repeat, contentDescription = null, tint = palette.magenta)
-                            Text("Routines", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_routines), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                             Text("${routines.size} stacks", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
@@ -3006,15 +2991,15 @@ private fun NeonPlanTab(
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenJournal) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.Book, contentDescription = null, tint = palette.lime)
-                            Text("Journal", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Daily debrief", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_journal), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_daily_debrief), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenTemplates) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.violet)
-                            Text("Templates", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Starter packs", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.a11y_templates), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_starter_packs), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                 }
@@ -3031,8 +3016,8 @@ private fun NeonPlanTab(
                     ) {
                         Icon(Icons.Outlined.Book, contentDescription = null, tint = palette.cyan)
                         Column {
-                            Text("EXECUTING Library", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
-                            Text("Books & applied learning", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                            Text(stringResource(R.string.ui_executing_library), style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_books_applied_learning), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                         }
                     }
                 }
@@ -3057,7 +3042,7 @@ private fun NeonPlanTab(
                     ) {
                         Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.Add, contentDescription = null, tint = palette.cyan)
-                            Text("Create Habit for this date", color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_create_habit_for_this_date), color = palette.inkPrimary, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (targetDate != today) {
@@ -3070,7 +3055,7 @@ private fun NeonPlanTab(
                         ) {
                             Row(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = palette.magenta)
-                                Text("Jump to Today", color = palette.inkPrimary, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.a11y_jump_to_today), color = palette.inkPrimary, fontWeight = FontWeight.Medium)
                             }
                         }
                     }
@@ -3078,7 +3063,7 @@ private fun NeonPlanTab(
             },
             confirmButton = {
                 TextButton(onClick = { longPressedDate = null }) {
-                    Text("Close", color = palette.cyan)
+                    Text(stringResource(R.string.a11y_close), color = palette.cyan)
                 }
             }
         )
@@ -3254,8 +3239,7 @@ private fun NeonStatusTab(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Status",
+                    Text(stringResource(R.string.ui_status),
                         fontFamily = ExecutingFonts.ManropeFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 26.sp,
@@ -3323,8 +3307,7 @@ private fun NeonStatusTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "EXECUTION SCORE",
+                            Text(stringResource(R.string.ui_execution_score),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
@@ -3569,8 +3552,7 @@ private fun NeonStatusTab(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "MORE INSIGHTS",
+                    Text(stringResource(R.string.ui_more_insights_2),
                         fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
@@ -3592,8 +3574,7 @@ private fun NeonStatusTab(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NeonGlassCard(cornerRadius = 18.dp, modifier = Modifier.weight(1.25f)) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "STREAK HEAT (30D)",
+                            Text(stringResource(R.string.ui_streak_heat_30d),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
@@ -3639,8 +3620,7 @@ private fun NeonStatusTab(
                         onClick = onOpenGoals
                     ) {
                         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = "GOALS",
+                            Text(stringResource(R.string.ui_goals_2),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp,
@@ -3654,8 +3634,7 @@ private fun NeonStatusTab(
                                 fontSize = 22.sp,
                                 color = palette.cyan
                             )
-                            Text(
-                                text = "Completed",
+                            Text(stringResource(R.string.a11y_completed),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = palette.inkSecondary
                             )
@@ -3676,13 +3655,13 @@ private fun NeonStatusTab(
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenWeeklyReview) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(18.dp))
-                            Text("Weekly Review", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.a11y_weekly_review), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                     }
                     NeonGlassCard(cornerRadius = 16.dp, modifier = Modifier.weight(1f), onClick = onOpenFocus) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = palette.lime, modifier = Modifier.size(18.dp))
-                            Text("Focus Studio", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_focus_studio), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = palette.inkPrimary)
                         }
                     }
                 }
@@ -3694,7 +3673,7 @@ private fun NeonStatusTab(
         AlertDialog(
             onDismissRequest = { showScoreInfoDialog = false },
             containerColor = palette.cardBg,
-            title = { Text("How Execution Score Works", color = palette.inkPrimary) },
+            title = { Text(stringResource(R.string.ui_how_execution_score_works), color = palette.inkPrimary) },
             text = {
                 Text(
                     text = if (!hasHistory) {
@@ -3708,7 +3687,7 @@ private fun NeonStatusTab(
             },
             confirmButton = {
                 TextButton(onClick = { showScoreInfoDialog = false }) {
-                    Text("Got it", color = palette.cyan)
+                    Text(stringResource(R.string.ui_got_it), color = palette.cyan)
                 }
             }
         )
@@ -3942,8 +3921,7 @@ private fun NeonProfileTab(
                                     )
                                     Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.a11y_edit_name), tint = palette.cyan, modifier = Modifier.size(16.dp))
                                 }
-                                Text(
-                                    text = "Build · Execute · Stay Locked In",
+                                Text(stringResource(R.string.ui_build_execute_stay_locked_in),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = palette.inkSecondary
                                 )
@@ -3984,7 +3962,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(if (palette.isDark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode, contentDescription = null, tint = palette.cyan)
-                            Text("Dark Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_dark_mode), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = palette.isDark,
@@ -4012,8 +3990,8 @@ private fun NeonProfileTab(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.cyan)
                             Column {
-                                Text("Lite Mode", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
-                                Text("Simplify glow & glass for speed", style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
+                                Text(stringResource(R.string.ui_lite_mode), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                                Text(stringResource(R.string.ui_simplify_glow_glass_for_speed), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
                             }
                         }
                         Switch(
@@ -4042,7 +4020,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Icon(Icons.Outlined.NotificationsActive, contentDescription = null, tint = palette.cyan)
-                            Text("Reminders", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.a11y_reminders), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = notifController.isChecked(settings),
@@ -4079,7 +4057,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.VolumeUp, contentDescription = null, tint = palette.violet)
-                            Text("Sound Effects", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_sound_effects), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.focusSoundEnabled,
@@ -4098,7 +4076,7 @@ private fun NeonProfileTab(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Outlined.Vibration, contentDescription = null, tint = palette.violet)
-                            Text("Haptic Feedback", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
+                            Text(stringResource(R.string.ui_haptic_feedback), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold), color = palette.inkPrimary)
                         }
                         Switch(
                             checked = settings.hapticsEnabled,
@@ -4198,8 +4176,7 @@ private fun NeonProfileTab(
                             Icon(Icons.Outlined.Bolt, contentDescription = null, tint = palette.magenta)
                         }
                         Column {
-                            Text(
-                                text = "EXECUTION SCORE",
+                            Text(stringResource(R.string.ui_execution_score),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontSize = 9.sp,
                                 color = palette.inkSecondary
@@ -4230,8 +4207,7 @@ private fun NeonProfileTab(
                             Icon(Icons.Outlined.Check, contentDescription = null, tint = palette.lime)
                         }
                         Column {
-                            Text(
-                                text = "HABITS COMPLETED",
+                            Text(stringResource(R.string.ui_habits_completed),
                                 fontFamily = ExecutingFonts.IbmPlexMonoFamily,
                                 fontSize = 9.sp,
                                 color = palette.inkSecondary
@@ -4254,12 +4230,12 @@ private fun NeonProfileTab(
         AlertDialog(
             onDismissRequest = { showEditName = false },
             containerColor = palette.cardBg,
-            title = { Text("Profile Name", color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_profile_name), color = palette.inkPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = draftName,
                     onValueChange = { draftName = it },
-                    label = { Text("Display Name") },
+                    label = { Text(stringResource(R.string.ui_display_name_2)) },
                     singleLine = true
                 )
             },
@@ -4267,10 +4243,10 @@ private fun NeonProfileTab(
                 TextButton(onClick = {
                     onUpdateSettings { it.copy(userName = draftName.trim()) }
                     showEditName = false
-                }) { Text("Save", color = palette.cyan) }
+                }) { Text(stringResource(R.string.ui_save), color = palette.cyan) }
             },
             dismissButton = {
-                TextButton(onClick = { showEditName = false }) { Text("Cancel", color = palette.inkSecondary) }
+                TextButton(onClick = { showEditName = false }) { Text(stringResource(R.string.a11y_cancel), color = palette.inkSecondary) }
             }
         )
     }

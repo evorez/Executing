@@ -1,5 +1,7 @@
 package `in`.evorez.executing.widget
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -414,8 +416,7 @@ private fun PreviewExecutionScore(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "Execution Score",
+                            Text(stringResource(R.string.a11y_execution_score),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = palette.textPrimary,
@@ -863,7 +864,7 @@ private fun PreviewDailyProgress(
                         color = palette.textPrimary
                     )
                     if (showSecondary) {
-                        Text("Done today", fontSize = 10.sp, color = palette.textSecondary)
+                        Text(stringResource(R.string.ui_done_today), fontSize = 10.sp, color = palette.textSecondary)
                     }
                 }
                 ComposeRing(frac, palette, 40.dp, "${sample.completionPct}%")
@@ -962,8 +963,7 @@ private fun PreviewTrackerWidget(
                     maxLines = 1
                 )
                 if (showSecondary) {
-                    Text(
-                        text = "Details masked • Tap to view",
+                    Text(stringResource(R.string.ui_details_masked_tap_to_view),
                         fontSize = 10.sp,
                         color = palette.textSecondary,
                         maxLines = 1
@@ -1071,8 +1071,7 @@ private fun PreviewWeeklyActivity(
                 maxLines = 1
             )
             if (showSecondary) {
-                Text(
-                    text = "Today",
+                Text(stringResource(R.string.a11y_today),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.accent
@@ -1281,8 +1280,7 @@ private fun PreviewDisciplineHeatmapWidget(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Discipline Heatmap",
+                Text(stringResource(R.string.ui_discipline_heatmap),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary,
@@ -1586,7 +1584,7 @@ private fun PreviewPeakWindow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.NotificationsActive, null, tint = palette.accent, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(5.dp))
-                Text("Peak Window", fontSize = 10.sp, color = palette.textSecondary, maxLines = 1)
+                Text(stringResource(R.string.ui_peak_window), fontSize = 10.sp, color = palette.textSecondary, maxLines = 1)
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -1598,8 +1596,7 @@ private fun PreviewPeakWindow(
             maxLines = 1
         )
         if (sizeTier != LauncherWidgetSizeTier.COMPACT_2X1 && showSecondary) {
-            Text(
-                text = "Based on recent completions",
+            Text(stringResource(R.string.ui_based_on_recent_completions),
                 fontSize = 10.sp,
                 color = palette.textSecondary,
                 maxLines = 1

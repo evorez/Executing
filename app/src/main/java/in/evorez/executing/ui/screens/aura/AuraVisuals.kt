@@ -604,7 +604,7 @@ fun AuraTopBrandBar(
                         }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Profile Photo", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_profile_photo), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onProfilePhotoClick() }
                         )
                         DropdownMenuItem(
@@ -616,49 +616,49 @@ fun AuraTopBrandBar(
                             onClick = { menuExpanded = false; onOpenRanksAndRewards() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Focus Timer", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_focus_timer), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenFocus() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Goals", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_goals), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenGoals() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Routines", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_routines), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenRoutines() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Templates & Programs", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_templates_programs), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenTemplates() }
                         )
                         val auraLibraryAction = LocalPhase4Actions.current?.openLibrary
                         DropdownMenuItem(
-                            text = { Text("EXECUTING Library", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_executing_library), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; auraLibraryAction?.invoke() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Appearance Studio", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_appearance_studio), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenAppearanceStudio() }
                         )
                         val auraCloudAction = LocalPhase4Actions.current?.openAccountCloudBackup
                         DropdownMenuItem(
-                            text = { Text("Account & Cloud Backup", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_account_cloud_backup), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; auraCloudAction?.invoke() ?: onOpenBackup() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Backup & Restore", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_backup_restore), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenBackup() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Executing Premium", color = palette.accent, fontWeight = FontWeight.SemiBold) },
+                            text = { Text(stringResource(R.string.ui_executing_premium), color = palette.accent, fontWeight = FontWeight.SemiBold) },
                             onClick = { menuExpanded = false; onOpenPremiumPlans() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Ranks & Rewards", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.ui_ranks_rewards), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenRanksAndRewards() }
                         )
                         DropdownMenuItem(
-                            text = { Text("Settings", color = palette.inkPrimary) },
+                            text = { Text(stringResource(R.string.a11y_settings), color = palette.inkPrimary) },
                             onClick = { menuExpanded = false; onOpenSettings() }
                         )
                     }

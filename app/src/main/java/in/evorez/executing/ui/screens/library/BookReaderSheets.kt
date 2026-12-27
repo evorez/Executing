@@ -112,14 +112,14 @@ fun ReaderAaSettingsSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Reading Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_reading_appearance), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 TextButton(onClick = { onUpdatePrefs { ReaderPreferencesState() } }) {
-                    Text("Reset")
+                    Text(stringResource(R.string.a11y_reset))
                 }
             }
 
             // 9 Original Reading Themes + Custom
-            Text("Paper & Theme", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_paper_theme), style = MaterialTheme.typography.labelLarge)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -154,7 +154,7 @@ fun ReaderAaSettingsSheet(
                             if (themeId == ReaderThemeId.CUSTOM) {
                                 Icon(Icons.Filled.Tune, contentDescription = null, tint = resolved.textPrimary, modifier = Modifier.size(18.dp))
                             } else {
-                                Text("Aa", color = resolved.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                Text(stringResource(R.string.ui_aa), color = resolved.textPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
                         Spacer(Modifier.height(4.dp))
@@ -179,7 +179,7 @@ fun ReaderAaSettingsSheet(
             HorizontalDivider()
 
             // Typography (independent from global app typography)
-            Text("Typeface", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_typeface), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ReaderFontFamilyOption.entries.forEach { opt ->
                     FilterChip(
@@ -249,7 +249,7 @@ fun ReaderAaSettingsSheet(
             }
 
             // Alignment & Text Direction
-            Text("Alignment & Reading Flow", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_alignment_reading_flow), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 ReaderTextAlignOption.entries.forEach { align ->
                     FilterChip(
@@ -267,7 +267,7 @@ fun ReaderAaSettingsSheet(
             }
 
             // Page Turn Animation & Scroll Mode
-            Text("Page Turn & Mode", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_page_turn_mode), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ReaderPageAnimation.entries.forEach { anim ->
                     FilterChip(
@@ -279,12 +279,11 @@ fun ReaderAaSettingsSheet(
                 FilterChip(
                     selected = prefs.verticalScrollMode,
                     onClick = { onUpdatePrefs { it.copy(verticalScrollMode = !it.verticalScrollMode) } },
-                    label = { Text("Vertical Scroll") }
+                    label = { Text(stringResource(R.string.ui_vertical_scroll)) }
                 )
             }
             if ((reduceMotion || liteMode) && prefs.pageAnimation == ReaderPageAnimation.PAPER_TURN && !prefs.verticalScrollMode) {
-                Text(
-                    "Reduced Motion / Lite Mode active: curl physics automatically softens to fade.",
+                Text(stringResource(R.string.ui_reduced_motion_lite_mode_active_curl_physics_automaticall),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -302,7 +301,7 @@ fun ReaderAaSettingsSheet(
                 Text("Reader Brightness: $bLabel", style = MaterialTheme.typography.bodyMedium)
                 if (prefs.brightnessOverride >= 0f) {
                     TextButton(onClick = { onUpdatePrefs { it.copy(brightnessOverride = -1f) } }) {
-                        Text("Use System")
+                        Text(stringResource(R.string.ui_use_system))
                     }
                 }
             }
@@ -318,9 +317,8 @@ fun ReaderAaSettingsSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Keep Screen Awake", style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        "Applies only while reading inside the reader.",
+                    Text(stringResource(R.string.ui_keep_screen_awake), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.ui_applies_only_while_reading_inside_the_reader),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -374,8 +372,7 @@ private fun CustomThemeEditorCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "Custom Theme Preview",
+                Text(stringResource(R.string.ui_custom_theme_preview),
                     color = Color(custom.headingHex),
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleSmall
@@ -393,8 +390,7 @@ private fun CustomThemeEditorCard(
                     )
                 }
             }
-            Text(
-                text = "Sample sentence: Small daily standards compound quietly into reliable identity.",
+            Text(stringResource(R.string.ui_sample_sentence_small_daily_standards_compound_quietly_in),
                 style = MaterialTheme.typography.bodyMedium.copy(
                     color = Color(custom.textHex),
                     shadow = if (custom.glowIntensity > 0.05f) {
@@ -409,29 +405,28 @@ private fun CustomThemeEditorCard(
                 shape = RoundedCornerShape(6.dp),
                 color = Color(custom.highlightHex).copy(alpha = 0.55f)
             ) {
-                Text(
-                    text = "Custom Highlight Preview",
+                Text(stringResource(R.string.ui_custom_highlight_preview),
                     color = Color(custom.textHex),
                     fontSize = 11.sp,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                 )
             }
 
-            Text("Background", color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
+            Text(stringResource(R.string.ui_background), color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 bgSwatches.forEach { (hex, _) ->
                     ColorDot(hex, custom.paperBgHex == hex) { onChange(custom.copy(paperBgHex = hex)) }
                 }
             }
 
-            Text("Text Ink", color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
+            Text(stringResource(R.string.ui_text_ink), color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 fgSwatches.forEach { (hex, _) ->
                     ColorDot(hex, custom.textHex == hex) { onChange(custom.copy(textHex = hex)) }
                 }
             }
 
-            Text("Heading & Accent", color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
+            Text(stringResource(R.string.ui_heading_accent), color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 headingSwatches.forEach { hex ->
                     ColorDot(hex, custom.headingHex == hex) { onChange(custom.copy(headingHex = hex)) }
@@ -442,19 +437,19 @@ private fun CustomThemeEditorCard(
                 }
             }
 
-            Text("Highlight Tint & Glow", color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
+            Text(stringResource(R.string.ui_highlight_tint_glow), color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 highlightSwatches.forEach { hex ->
                     ColorDot(hex, custom.highlightHex == hex) { onChange(custom.copy(highlightHex = hex)) }
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = { onChange(CustomReaderTheme()) }) {
-                    Text("Reset Custom", color = Color(custom.accentHex), fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_reset_custom), color = Color(custom.accentHex), fontSize = 12.sp)
                 }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Glow", color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
+                Text(stringResource(R.string.ui_glow), color = Color(custom.textHex).copy(alpha = 0.78f), fontSize = 11.sp)
                 glowSwatches.forEach { hex ->
                     ColorDot(hex, custom.glowHex == hex) { onChange(custom.copy(glowHex = hex)) }
                 }
@@ -557,8 +552,7 @@ fun ReaderTocAndNotesSheet(
                     }
 
                     1 -> if (bookmarks.isEmpty()) {
-                        Text(
-                            "No bookmarks yet. Tap the bookmark icon in the reader bar to save your spot.",
+                        Text(stringResource(R.string.ui_no_bookmarks_yet_tap_the_bookmark_icon_in_the_reader_bar),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -598,8 +592,7 @@ fun ReaderTocAndNotesSheet(
                     }
 
                     else -> if (highlights.isEmpty()) {
-                        Text(
-                            "Long-press any paragraph while reading to highlight, add notes, or apply a lesson.",
+                        Text(stringResource(R.string.ui_long_press_any_paragraph_while_reading_to_highlight_add_n),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -719,20 +712,20 @@ fun TextSelectionActionSheet(
                     TextButton(
                         enabled = startWordIdx > 0,
                         onClick = { startWordIdx = (startWordIdx - 1).coerceAtLeast(0) }
-                    ) { Text("-Start") }
+                    ) { Text(stringResource(R.string.ui_start_2)) }
                     TextButton(
                         enabled = startWordIdx < endWordIdx,
                         onClick = { startWordIdx = (startWordIdx + 1).coerceAtMost(endWordIdx) }
-                    ) { Text("+Start") }
+                    ) { Text(stringResource(R.string.ui_start_3)) }
                     Spacer(Modifier.weight(1f))
                     TextButton(
                         enabled = endWordIdx > startWordIdx,
                         onClick = { endWordIdx = (endWordIdx - 1).coerceAtLeast(startWordIdx) }
-                    ) { Text("-End") }
+                    ) { Text(stringResource(R.string.ui_end_2)) }
                     TextButton(
                         enabled = endWordIdx < words.lastIndex,
                         onClick = { endWordIdx = (endWordIdx + 1).coerceAtMost(words.lastIndex) }
-                    ) { Text("+End") }
+                    ) { Text(stringResource(R.string.ui_end_3)) }
                 }
             }
 
@@ -742,7 +735,7 @@ fun TextSelectionActionSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Highlight:", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.ui_highlight), style = MaterialTheme.typography.labelMedium)
                 HighlightColorOption.entries.forEach { color ->
                     val active = selectedColor == color
                     Box(
@@ -764,8 +757,8 @@ fun TextSelectionActionSheet(
                 OutlinedTextField(
                     value = noteText,
                     onValueChange = { noteText = it },
-                    label = { Text("Personal Note") },
-                    placeholder = { Text("How does this connect to your routine?") },
+                    label = { Text(stringResource(R.string.ui_personal_note)) },
+                    placeholder = { Text(stringResource(R.string.ui_how_does_this_connect_to_your_routine)) },
                     minLines = 2,
                     maxLines = 4,
                     modifier = Modifier.fillMaxWidth()
@@ -783,7 +776,7 @@ fun TextSelectionActionSheet(
                 ) {
                     Icon(Icons.Filled.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Copy", fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_copy), fontSize = 12.sp)
                 }
                 OutlinedButton(
                     onClick = { showNoteField = !showNoteField },
@@ -791,7 +784,7 @@ fun TextSelectionActionSheet(
                 ) {
                     Icon(Icons.Filled.EditNote, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Note", fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_note), fontSize = 12.sp)
                 }
                 OutlinedButton(
                     onClick = { onSystemLookup(selectedExcerpt) },
@@ -799,7 +792,7 @@ fun TextSelectionActionSheet(
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Lookup", fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_lookup), fontSize = 12.sp)
                 }
             }
 
@@ -811,7 +804,7 @@ fun TextSelectionActionSheet(
                     onClick = { onApplyLesson(selectedExcerpt) },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Apply This Lesson", fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_apply_this_lesson), fontSize = 12.sp)
                 }
                 if (canShareExcerpt) {
                     OutlinedButton(
@@ -820,7 +813,7 @@ fun TextSelectionActionSheet(
                     ) {
                         Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Share", fontSize = 12.sp)
+                        Text(stringResource(R.string.ui_share), fontSize = 12.sp)
                     }
                 }
             }
@@ -833,7 +826,7 @@ fun TextSelectionActionSheet(
                     TextButton(
                         onClick = { onDeleteHighlight(existingHighlight.id); onDismiss() }
                     ) {
-                        Text("Remove", color = MaterialTheme.colorScheme.error)
+                        Text(stringResource(R.string.a11y_remove), color = MaterialTheme.colorScheme.error)
                     }
                 }
                 Spacer(Modifier.weight(1f))
@@ -892,7 +885,7 @@ fun ApplyLessonSheet(
                 .padding(bottom = 26.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Apply This Lesson", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.ui_apply_this_lesson), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(
                 "Turn insight from $bookTitle into an active item in Executing.",
                 style = MaterialTheme.typography.bodySmall,
@@ -912,14 +905,14 @@ fun ApplyLessonSheet(
                             fontWeight = FontWeight.SemiBold
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Create another separate copy?", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                            Text(stringResource(R.string.ui_create_another_separate_copy), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                             Switch(checked = allowDupConfirmed, onCheckedChange = { allowDupConfirmed = it })
                         }
                     }
                 }
             }
 
-            Text("Create As", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_create_as), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 BookApplyActionType.entries.forEach { t ->
                     FilterChip(
@@ -933,7 +926,7 @@ fun ApplyLessonSheet(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
-                label = { Text("Title") },
+                label = { Text(stringResource(R.string.ui_title)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -941,7 +934,7 @@ fun ApplyLessonSheet(
             OutlinedTextField(
                 value = notes,
                 onValueChange = { notes = it },
-                label = { Text("Lesson / Action Notes") },
+                label = { Text(stringResource(R.string.ui_lesson_action_notes)) },
                 minLines = 2,
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth()
@@ -951,14 +944,14 @@ fun ApplyLessonSheet(
                 OutlinedTextField(
                     value = minutesText,
                     onValueChange = { v -> minutesText = v.filter { it.isDigit() }.take(3) },
-                    label = { Text("Minutes") },
+                    label = { Text(stringResource(R.string.ui_minutes)) },
                     singleLine = true,
                     modifier = Modifier.weight(1f)
                 )
                 OutlinedTextField(
                     value = scheduleHint,
                     onValueChange = { scheduleHint = it },
-                    label = { Text("Schedule") },
+                    label = { Text(stringResource(R.string.ui_schedule_2)) },
                     singleLine = true,
                     modifier = Modifier.weight(1.4f)
                 )
@@ -968,7 +961,7 @@ fun ApplyLessonSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.a11y_cancel)) }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     enabled = title.isNotBlank() && (existingDuplicate == null || allowDupConfirmed),

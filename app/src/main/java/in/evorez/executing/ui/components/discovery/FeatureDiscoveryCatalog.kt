@@ -214,7 +214,7 @@ fun FeatureDiscoveryTipCard(
                 },
                 modifier = Modifier.heightIn(min = 48.dp)
             ) {
-                Text("Preview", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_preview), color = colors.accent, fontWeight = FontWeight.SemiBold)
             }
             IconButton(
                 onClick = {
@@ -266,13 +266,11 @@ fun FeatureDiscoveryTourSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Interactive Feature Tour",
+                    Text(stringResource(R.string.ui_interactive_feature_tour),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = colors.textPrimary
                     )
-                    Text(
-                        text = "Safe visual sandbox — tap around without changing your real habits or stats.",
+                    Text(stringResource(R.string.ui_safe_visual_sandbox_tap_around_without_changing_your_real),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -383,7 +381,7 @@ fun FeatureDiscoveryTourSheet(
                         contentColor = colors.onAccent
                     )
                 ) {
-                    Text("Done")
+                    Text(stringResource(R.string.a11y_done))
                 }
             }
         }
@@ -566,7 +564,7 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                         }
                     }
                 }
-                Text("Tap any day tile to preview grid marking.", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_tap_any_day_tile_to_preview_grid_marking), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
             }
         }
 
@@ -669,8 +667,7 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                             color = colors.textPrimary
                         )
-                        Text(
-                            text = "Keeps a streak intact on an unexpected off day.",
+                        Text(stringResource(R.string.ui_keeps_a_streak_intact_on_an_unexpected_off_day),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary
                         )
@@ -699,10 +696,10 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
-                        Text("EXECUTING · MILESTONE", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.accent)
+                        Text(stringResource(R.string.ui_executing_milestone), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), color = colors.accent)
                     }
-                    Text("14-Day Streak · 92% Execution", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
-                    Text("Rendered locally when you choose to share.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_14_day_streak_92_execution), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_rendered_locally_when_you_choose_to_share), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                 }
             }
         }
@@ -731,7 +728,7 @@ private fun FeatureSandboxCanvas(selected: FeatureDiscoveryId) {
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill)
                 ) {
-                    Text("Preview Next Week")
+                    Text(stringResource(R.string.ui_preview_next_week))
                 }
             }
         }

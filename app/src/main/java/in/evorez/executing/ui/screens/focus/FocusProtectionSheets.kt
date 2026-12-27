@@ -221,8 +221,7 @@ fun FocusProtectionSettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Protection Settings",
+                        Text(stringResource(R.string.ui_protection_settings),
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                             color = colors.textPrimary
                         )
@@ -253,8 +252,7 @@ fun FocusProtectionSettingsSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Enable Focus Protection",
+                        Text(stringResource(R.string.ui_enable_focus_protection),
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                             color = colors.textPrimary
                         )
@@ -452,7 +450,7 @@ fun FocusProtectionSettingsSheet(
             title = { Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.textPrimary) },
             text = { Text(body, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary) },
             confirmButton = {
-                TextButton(onClick = { infoTopic = null }) { Text("Close") }
+                TextButton(onClick = { infoTopic = null }) { Text(stringResource(R.string.a11y_close)) }
             }
         )
     }
@@ -496,7 +494,7 @@ private fun SubSheetHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         TextButton(onClick = onBack) {
-            Text("<- Back", color = colors.accent)
+            Text(stringResource(R.string.ui_back), color = colors.accent)
         }
         Text(
             text = title,
@@ -540,16 +538,16 @@ private fun FocusDailyLimitsPanel(
         )
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Apply during Focus sessions", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            Text(stringResource(R.string.ui_apply_during_focus_sessions), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
             Switch(checked = settings.focusLimitDuringFocus, onCheckedChange = { on -> onUpdateSettings { it.copy(focusLimitDuringFocus = on) } })
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Apply during Focus schedules", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            Text(stringResource(R.string.ui_apply_during_focus_schedules), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
             Switch(checked = settings.focusLimitDuringSchedules, onCheckedChange = { on -> onUpdateSettings { it.copy(focusLimitDuringSchedules = on) } })
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                Text("Apply all-day limits", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_apply_all_day_limits), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                 IconButton(onClick = {
                     onInfo("All-Day Limits", "Only rules set to All Day apply outside Focus or Schedules when this toggle is on. Limits reset automatically at local midnight.")
                 }) {
@@ -559,7 +557,7 @@ private fun FocusDailyLimitsPanel(
             Switch(checked = settings.focusLimitAllDayEnabled, onCheckedChange = { on -> onUpdateSettings { it.copy(focusLimitAllDayEnabled = on) } })
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Approaching-limit warning", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+            Text(stringResource(R.string.ui_approaching_limit_warning), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
             Switch(checked = settings.focusLimitWarningEnabled, onCheckedChange = { on -> onUpdateSettings { it.copy(focusLimitWarningEnabled = on) } })
         }
 
@@ -568,9 +566,9 @@ private fun FocusDailyLimitsPanel(
         if (limits.isEmpty()) {
             ExecutingCard {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("No app limits configured", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_no_app_limits_configured), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                     Button(onClick = onAddLimit, shape = RoundedCornerShape(ExecutingRadii.pill)) {
-                        Text("Add App Limit")
+                        Text(stringResource(R.string.ui_add_app_limit))
                     }
                 }
             }
@@ -680,11 +678,11 @@ private fun FocusIntentionalOpeningPanel(
         }
 
         ExecutingHairlineDivider()
-        Text("Per-App Overrides", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+        Text(stringResource(R.string.ui_per_app_overrides), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            label = { Text("Search apps") },
+            label = { Text(stringResource(R.string.ui_search_apps)) },
             singleLine = true,
             colors = executingTextFieldColors(),
             modifier = Modifier.fillMaxWidth()
@@ -750,8 +748,7 @@ private fun FocusShortFormPanel(
         ExecutingCard {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Experimental · ${capabilities.shortFormFeedStatus.label}", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), color = colors.accent)
-                Text(
-                    "Inspects view container IDs only when Accessibility Guard is consented. Never reads messages, typed text, or normal video playback. Compatibility varies by app version.",
+                Text(stringResource(R.string.ui_inspects_view_container_ids_only_when_accessibility_guard),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -759,28 +756,28 @@ private fun FocusShortFormPanel(
         }
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Enable Short-Form Guard", style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary)
+            Text(stringResource(R.string.ui_enable_short_form_guard), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium), color = colors.textPrimary)
             Switch(checked = settings.focusShortFormGuardEnabled, onCheckedChange = { on -> onUpdateSettings { it.copy(focusShortFormGuardEnabled = on) } })
         }
 
         if (settings.focusShortFormGuardEnabled) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("YouTube Shorts", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_youtube_shorts), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                 Switch(checked = settings.focusShortFormYouTubeEnabled, onCheckedChange = { on -> onUpdateSettings { it.copy(focusShortFormYouTubeEnabled = on) } })
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Instagram Reels", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_instagram_reels), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                 Switch(checked = settings.focusShortFormInstagramEnabled, onCheckedChange = { on -> onUpdateSettings { it.copy(focusShortFormInstagramEnabled = on) } })
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Other Short-Form Feeds", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                Text(stringResource(R.string.ui_other_short_form_feeds), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                 Switch(checked = settings.focusShortFormOtherEnabled, onCheckedChange = { on -> onUpdateSettings { it.copy(focusShortFormOtherEnabled = on) } })
             }
         }
 
         if (settings.focusUnverifiedShortFormPackages.isNotEmpty()) {
             ExecutingHairlineDivider()
-            Text("Unverified App UI Detected", style = MaterialTheme.typography.labelLarge, color = colors.warning)
+            Text(stringResource(R.string.ui_unverified_app_ui_detected), style = MaterialTheme.typography.labelLarge, color = colors.warning)
             settings.focusUnverifiedShortFormPackages.forEach { pkg ->
                 val label = remember(pkg) { FocusCapabilities.resolveAppLabel(context, pkg) }
                 val alreadyBlocked = pkg in activeProfile.blockedPackages
@@ -789,14 +786,14 @@ private fun FocusShortFormPanel(
                         FocusAppIconBox(pkg, sizeDp = 30.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(label, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Short-form feed selectors could not be verified on this version.", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_short_form_feed_selectors_could_not_be_verified_on_this_v), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                         }
                         if (!alreadyBlocked) {
                             OutlinedButton(onClick = { onEnableFullAppFallback(pkg) }, shape = RoundedCornerShape(ExecutingRadii.pill)) {
-                                Text("Block App")
+                                Text(stringResource(R.string.ui_block_app))
                             }
                         } else {
-                            Text("Blocked", style = MaterialTheme.typography.labelSmall, color = colors.success)
+                            Text(stringResource(R.string.ui_blocked), style = MaterialTheme.typography.labelSmall, color = colors.success)
                         }
                     }
                 }
@@ -828,15 +825,14 @@ private fun FocusAllowedAppsPanel(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         SubSheetHeader(title = "Allowed Apps", onBack = onBack)
-        Text(
-            "Essential system safety (Emergency calling, Dialer, Settings, Permissions, Accessibility, Uninstaller, Biometrics) is always allowed.",
+        Text(stringResource(R.string.ui_essential_system_safety_emergency_calling_dialer_settings),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textSecondary
         )
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            label = { Text("Search apps to allowlist") },
+            label = { Text(stringResource(R.string.ui_search_apps_to_allowlist)) },
             singleLine = true,
             colors = executingTextFieldColors(),
             modifier = Modifier.fillMaxWidth()
@@ -976,7 +972,7 @@ fun FocusAppLimitEditorDialog(
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    label = { Text("Search installed apps") },
+                    label = { Text(stringResource(R.string.ui_search_installed_apps)) },
                     singleLine = true,
                     colors = executingTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -1054,7 +1050,7 @@ fun FocusAppLimitEditorDialog(
                     }
                 }
 
-                Text("When Limit Applies", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_when_limit_applies), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FocusLimitScope.entries.forEach { sc ->
                         ExecutingPillChip(
@@ -1065,7 +1061,7 @@ fun FocusAppLimitEditorDialog(
                     }
                 }
 
-                Text("Category", style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
+                Text(stringResource(R.string.ui_category_2), style = MaterialTheme.typography.labelLarge, color = colors.textSecondary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     FocusDistractionCategory.entries.forEach { cat ->
                         ExecutingPillChip(
@@ -1098,7 +1094,7 @@ fun FocusAppLimitEditorDialog(
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                 ) {
-                    Text("Save Limit")
+                    Text(stringResource(R.string.ui_save_limit))
                 }
             }
         }
@@ -1127,11 +1123,11 @@ fun FocusAppRestrictionDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Allow intentional opening", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_allow_intentional_opening), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                     Switch(checked = allowIntentional, onCheckedChange = { allowIntentional = it })
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Short-form feed only", style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
+                    Text(stringResource(R.string.ui_short_form_feed_only), style = MaterialTheme.typography.bodyMedium, color = colors.textPrimary)
                     Switch(checked = shortFormOnly, onCheckedChange = { shortFormOnly = it })
                 }
                 Text("Breathing pause: ${delaySec}s", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
@@ -1161,11 +1157,11 @@ fun FocusAppRestrictionDialog(
                 },
                 shape = RoundedCornerShape(ExecutingRadii.pill)
             ) {
-                Text("Save")
+                Text(stringResource(R.string.ui_save))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.a11y_cancel)) }
         }
     )
 }
@@ -1187,21 +1183,19 @@ fun FocusScreenTimeSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Screen Time & App Limits",
+                Text(stringResource(R.string.ui_screen_time_app_limits),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = colors.textPrimary
                 )
                 if (insights.hasUsageAccess || insights.mostUsedApps.isNotEmpty() || insights.totalInterventionsWeek > 0) {
                     TextButton(onClick = { confirmClear = true }) {
-                        Text("Clear Stats", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_clear_stats), style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
                     }
                 }
             }
 
             if (!insights.hasUsageAccess) {
-                Text(
-                    text = "Usage Access is not granted. Enable Usage Access to read local foreground app duration and enforce daily limits.",
+                Text(stringResource(R.string.ui_usage_access_is_not_granted_enable_usage_access_to_read_l),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -1209,7 +1203,7 @@ fun FocusScreenTimeSection(
                     onClick = onGrantUsageAccess,
                     shape = RoundedCornerShape(ExecutingRadii.pill)
                 ) {
-                    Text("Grant Usage Access")
+                    Text(stringResource(R.string.ui_grant_usage_access))
                 }
             } else {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1300,8 +1294,7 @@ fun FocusScreenTimeSection(
                         }
                     }
                 } else {
-                    Text(
-                        text = "No foreground app usage recorded yet today.",
+                    Text(stringResource(R.string.ui_no_foreground_app_usage_recorded_yet_today),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
@@ -1314,10 +1307,9 @@ fun FocusScreenTimeSection(
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             containerColor = colors.surfaceElevated,
-            title = { Text("Clear Distraction Statistics?", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_clear_distraction_statistics), color = colors.textPrimary) },
             text = {
-                Text(
-                    "Clears locally stored daily usage logs and intervention history. Your Focus sessions and app limits are kept.",
+                Text(stringResource(R.string.ui_clears_locally_stored_daily_usage_logs_and_intervention_h),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textSecondary
                 )
@@ -1330,11 +1322,11 @@ fun FocusScreenTimeSection(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.danger)
                 ) {
-                    Text("Clear")
+                    Text(stringResource(R.string.a11y_clear))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+                TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.a11y_cancel)) }
             }
         )
     }

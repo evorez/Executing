@@ -262,8 +262,7 @@ fun DiaryLibraryScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Digital Diary",
+                        Text(stringResource(R.string.ui_digital_diary),
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
                         )
@@ -325,8 +324,7 @@ fun DiaryLibraryScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Today's Page",
+                                Text(stringResource(R.string.ui_today_s_page),
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleSmall
                                 )
@@ -352,7 +350,7 @@ fun DiaryLibraryScreen(
                             ) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Write")
+                                Text(stringResource(R.string.ui_write))
                             }
                         }
                     }
@@ -400,7 +398,7 @@ fun DiaryLibraryScreen(
                     OutlinedTextField(
                         value = notebookQuery,
                         onValueChange = { notebookQuery = it },
-                        placeholder = { Text("Filter notebooks…") },
+                        placeholder = { Text(stringResource(R.string.ui_filter_notebooks)) },
                         singleLine = true,
                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                         modifier = Modifier.fillMaxWidth()
@@ -428,7 +426,7 @@ fun DiaryLibraryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         item {
-                            Text("Sort:", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(stringResource(R.string.ui_sort), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         items(DiarySortOrder.entries, key = { it.name }) { ord ->
                             FilterChip(
@@ -450,8 +448,7 @@ fun DiaryLibraryScreen(
                 if (suggestions.isNotEmpty()) {
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Optional Starter Notebooks",
+                            Text(stringResource(R.string.ui_optional_starter_notebooks),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -535,7 +532,7 @@ fun DiaryLibraryScreen(
                             )
                             if (filter == NotebookLibraryFilter.ACTIVE) {
                                 Button(onClick = { showCreateSheet = true }) {
-                                    Text("Create Notebook")
+                                    Text(stringResource(R.string.ui_create_notebook))
                                 }
                             }
                         }
@@ -717,7 +714,7 @@ fun DiaryLibraryScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
                 ) {
-                    Text("Delete Everything")
+                    Text(stringResource(R.string.ui_delete_everything))
                 }
             },
             dismissButton = {
@@ -729,11 +726,11 @@ fun DiaryLibraryScreen(
                                 deleteConfirmNotebook = null
                             }
                         ) {
-                            Text("Move Pages & Delete")
+                            Text(stringResource(R.string.ui_move_pages_delete))
                         }
                     }
                     TextButton(onClick = { deleteConfirmNotebook = null }) {
-                        Text("Cancel")
+                        Text(stringResource(R.string.a11y_cancel))
                     }
                 }
             }
@@ -968,7 +965,7 @@ private fun NotebookContextMenu(
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         if (isTrash) {
             DropdownMenuItem(
-                text = { Text("Restore Notebook") },
+                text = { Text(stringResource(R.string.ui_restore_notebook)) },
                 leadingIcon = { Icon(Icons.Rounded.RestoreFromTrash, contentDescription = null) },
                 onClick = {
                     onDismiss()
@@ -976,7 +973,7 @@ private fun NotebookContextMenu(
                 }
             )
             DropdownMenuItem(
-                text = { Text("Delete Permanently") },
+                text = { Text(stringResource(R.string.ui_delete_permanently)) },
                 leadingIcon = { Icon(Icons.Rounded.DeleteForever, contentDescription = null) },
                 onClick = {
                     onDismiss()
@@ -985,7 +982,7 @@ private fun NotebookContextMenu(
             )
         } else {
             DropdownMenuItem(
-                text = { Text("Customize Cover & Lock") },
+                text = { Text(stringResource(R.string.ui_customize_cover_lock)) },
                 leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
                 onClick = {
                     onDismiss()
@@ -1015,7 +1012,7 @@ private fun NotebookContextMenu(
             )
             if (notebook.isLocked && isUnlocked) {
                 DropdownMenuItem(
-                    text = { Text("Lock Now") },
+                    text = { Text(stringResource(R.string.ui_lock_now)) },
                     leadingIcon = { Icon(Icons.Rounded.Lock, contentDescription = null) },
                     onClick = {
                         onDismiss()
@@ -1024,7 +1021,7 @@ private fun NotebookContextMenu(
                 )
             }
             DropdownMenuItem(
-                text = { Text("Export Notebook PDF") },
+                text = { Text(stringResource(R.string.ui_export_notebook_pdf)) },
                 leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
                 onClick = {
                     onDismiss()
@@ -1032,7 +1029,7 @@ private fun NotebookContextMenu(
                 }
             )
             DropdownMenuItem(
-                text = { Text("Duplicate Cover & Paper") },
+                text = { Text(stringResource(R.string.ui_duplicate_cover_paper)) },
                 leadingIcon = { Icon(Icons.Rounded.ContentCopy, contentDescription = null) },
                 onClick = {
                     onDismiss()
@@ -1041,7 +1038,7 @@ private fun NotebookContextMenu(
             )
             if (onMoveUp != null) {
                 DropdownMenuItem(
-                    text = { Text("Move Earlier") },
+                    text = { Text(stringResource(R.string.ui_move_earlier)) },
                     leadingIcon = { Icon(Icons.Rounded.ArrowUpward, contentDescription = null) },
                     onClick = {
                         onDismiss()
@@ -1051,7 +1048,7 @@ private fun NotebookContextMenu(
             }
             if (onMoveDown != null) {
                 DropdownMenuItem(
-                    text = { Text("Move Later") },
+                    text = { Text(stringResource(R.string.ui_move_later)) },
                     leadingIcon = { Icon(Icons.Rounded.ArrowDownward, contentDescription = null) },
                     onClick = {
                         onDismiss()
@@ -1068,7 +1065,7 @@ private fun NotebookContextMenu(
                 }
             )
             DropdownMenuItem(
-                text = { Text("Move to Recently Deleted") },
+                text = { Text(stringResource(R.string.ui_move_to_recently_deleted)) },
                 leadingIcon = { Icon(Icons.Rounded.DeleteOutline, contentDescription = null) },
                 onClick = {
                     onDismiss()

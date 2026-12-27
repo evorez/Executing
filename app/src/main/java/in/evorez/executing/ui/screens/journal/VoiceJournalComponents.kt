@@ -483,7 +483,7 @@ fun VoiceJournalEditorSection(
                         )
                         runCatching { context.startActivity(intent) }
                     }) {
-                        Text("Settings", color = colors.accent)
+                        Text(stringResource(R.string.a11y_settings), color = colors.accent)
                     }
                 }
             }
@@ -519,7 +519,7 @@ fun VoiceJournalEditorSection(
                         onUndoDeleteVoiceAttachment(deleted)
                         pendingUndoAttachment = null
                     }) {
-                        Text("Undo", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.a11y_undo), color = colors.accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -626,7 +626,7 @@ fun VoiceJournalEditorSection(
         val target = renameSnapshot
         AlertDialog(
             onDismissRequest = { renamingAttachment = null },
-            title = { Text("Rename Voice Note", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_rename_voice_note), color = colors.textPrimary) },
             text = {
                 OutlinedTextField(
                     value = renameDraft,
@@ -645,12 +645,12 @@ fun VoiceJournalEditorSection(
                     }
                     renamingAttachment = null
                 }) {
-                    Text("Save", color = colors.accent)
+                    Text(stringResource(R.string.ui_save), color = colors.accent)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { renamingAttachment = null }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
             }
         )

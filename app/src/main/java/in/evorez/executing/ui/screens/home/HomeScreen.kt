@@ -673,8 +673,7 @@ fun HomeScreen(
                                         weekOffset = 0
                                     }
                             ) {
-                                Text(
-                                    text = "Today",
+                                Text(stringResource(R.string.a11y_today),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = colors.accent,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -732,8 +731,7 @@ fun HomeScreen(
                                                     weekOffset = 0
                                                 }
                                         ) {
-                                            Text(
-                                                text = "Today",
+                                            Text(stringResource(R.string.a11y_today),
                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                                 color = colors.accent,
                                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -977,10 +975,9 @@ fun HomeScreen(
                                         .clip(RoundedCornerShape(2.dp))
                                         .background(Brush.verticalGradient(listOf(colors.accent, lavenderTint)))
                                 )
-                                Text("Top 3 Priorities", style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
+                                Text(stringResource(R.string.ui_top_3_priorities), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
                             }
-                            Text(
-                                text = "All Tasks →",
+                            Text(stringResource(R.string.ui_all_tasks),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.accent,
                                 modifier = Modifier
@@ -1239,7 +1236,7 @@ fun HomeScreen(
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                                 ) {
-                                    Text("Create Habit", maxLines = 1)
+                                    Text(stringResource(R.string.ui_create_habit), maxLines = 1)
                                 }
                                 OutlinedButton(
                                     onClick = onOpenTasks,
@@ -1247,7 +1244,7 @@ fun HomeScreen(
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     border = BorderStroke(1.dp, colors.border)
                                 ) {
-                                    Text("Open Tasks", color = colors.textPrimary, maxLines = 1)
+                                    Text(stringResource(R.string.ui_open_tasks), color = colors.textPrimary, maxLines = 1)
                                 }
                             }
                             if (phase4Actions != null) {
@@ -1255,7 +1252,7 @@ fun HomeScreen(
                                     onClick = { phase4Actions.openSmartPaste(selectedDateIso) },
                                     modifier = Modifier.align(Alignment.End)
                                 ) {
-                                    Text("Paste Multiple →", color = colors.accent)
+                                    Text(stringResource(R.string.ui_paste_multiple), color = colors.accent)
                                 }
                             }
                         }
@@ -1273,8 +1270,7 @@ fun HomeScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(Icons.Outlined.Check, contentDescription = null, tint = emeraldTint, modifier = Modifier.size(18.dp))
-                                Text(
-                                    text = "Today's done. Well executed.",
+                                Text(stringResource(R.string.ui_today_s_done_well_executed),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                     color = emeraldTint
                                 )
@@ -1296,7 +1292,7 @@ fun HomeScreen(
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     border = BorderStroke(1.dp, colors.border)
                                 ) {
-                                    Text("Review Day", color = colors.textPrimary, maxLines = 1)
+                                    Text(stringResource(R.string.ui_review_day), color = colors.textPrimary, maxLines = 1)
                                 }
                                 Button(
                                     onClick = onOpenTasks,
@@ -1304,7 +1300,7 @@ fun HomeScreen(
                                     shape = RoundedCornerShape(ExecutingRadii.pill),
                                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
                                 ) {
-                                    Text("Plan Tomorrow", maxLines = 1)
+                                    Text(stringResource(R.string.ui_plan_tomorrow), maxLines = 1)
                                 }
                             }
                         }
@@ -1378,7 +1374,7 @@ fun HomeScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("TODAY'S EXECUTION", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                                    Text(stringResource(R.string.ui_today_s_execution_2), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                                     Text(
                                         text = if (remainingToday.isEmpty()) "All done" else "${remainingToday.size} active",
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -1697,8 +1693,7 @@ fun HomeScreen(
                                                                             phase4Actions.unskipHabit(task, selectedIso)
                                                                         }
                                                                 ) {
-                                                                    Text(
-                                                                        text = "Restore",
+                                                                    Text(stringResource(R.string.ui_restore),
                                                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                                         color = colors.accent,
                                                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
@@ -1839,8 +1834,7 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = "Profile",
+                Text(stringResource(R.string.a11y_profile),
                     style = MaterialTheme.typography.headlineSmall,
                     color = colors.textPrimary,
                     modifier = Modifier.align(Alignment.Start)
@@ -1894,7 +1888,7 @@ fun HomeScreen(
                             draftPhotoPath = ""
                             sheetBitmap = null
                         }) {
-                            Text("Remove", color = colors.textSecondary)
+                            Text(stringResource(R.string.a11y_remove), color = colors.textSecondary)
                         }
                     }
                 }
@@ -1910,8 +1904,8 @@ fun HomeScreen(
                 OutlinedTextField(
                     value = draftName,
                     onValueChange = { draftName = it },
-                    label = { Text("Your name") },
-                    placeholder = { Text("Used in your Home greeting") },
+                    label = { Text(stringResource(R.string.ui_your_name)) },
+                    placeholder = { Text(stringResource(R.string.ui_used_in_your_home_greeting)) },
                     singleLine = true,
                     shape = RoundedCornerShape(ExecutingRadii.sm),
                     colors = executingTextFieldColors(),
@@ -1944,13 +1938,11 @@ fun HomeScreen(
                     ) {
                         `in`.evorez.executing.ui.components.premium.ExecutingMonogramMark(size = 32.dp)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Executing Premium",
+                            Text(stringResource(R.string.ui_executing_premium),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Free",
+                            Text(stringResource(R.string.ui_free),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -1985,13 +1977,11 @@ fun HomeScreen(
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "EXECUTING Library",
+                            Text(stringResource(R.string.ui_executing_library),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Books & applied learning",
+                            Text(stringResource(R.string.ui_books_applied_learning),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -2026,13 +2016,11 @@ fun HomeScreen(
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Settings",
+                            Text(stringResource(R.string.a11y_settings),
                                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary
                             )
-                            Text(
-                                text = "Appearance, Lite Mode, Backup & Preferences",
+                            Text(stringResource(R.string.ui_appearance_lite_mode_backup_preferences),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
@@ -2056,7 +2044,7 @@ fun HomeScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Save Profile")
+                    Text(stringResource(R.string.ui_save_profile))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
             }

@@ -304,8 +304,8 @@ fun BookReaderScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Could not open this book.", color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
-                Button(onClick = onBack) { Text("Back to Library") }
+                Text(stringResource(R.string.ui_could_not_open_this_book), color = theme.textPrimary, fontWeight = FontWeight.SemiBold)
+                Button(onClick = onBack) { Text(stringResource(R.string.ui_back_to_library)) }
             }
         }
         return
@@ -907,8 +907,7 @@ fun BookReaderScreen(
                                     Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.a11y_contents_notes), tint = theme.chromeForeground)
                                 }
                                 TextButton(onClick = { showAaSheet = true }) {
-                                    Text(
-                                        "Aa",
+                                    Text(stringResource(R.string.ui_aa),
                                         color = theme.chromeForeground,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp
@@ -938,7 +937,7 @@ fun BookReaderScreen(
                                         }
                                         HorizontalDivider()
                                         DropdownMenuItem(
-                                            text = { Text("Apply a Lesson") },
+                                            text = { Text(stringResource(R.string.ui_apply_a_lesson)) },
                                             onClick = {
                                                 showMoreMenu = false
                                                 val firstSpec = book.applyActions.firstOrNull()
@@ -960,7 +959,7 @@ fun BookReaderScreen(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Share Knowledge Card") },
+                                            text = { Text(stringResource(R.string.a11y_share_knowledge_card)) },
                                             onClick = {
                                                 showMoreMenu = false
                                                 knowledgeCardInitialText = book.takeaways.firstOrNull() ?: book.overview
@@ -980,7 +979,7 @@ fun BookReaderScreen(
                                             }
                                         )
                                         DropdownMenuItem(
-                                            text = { Text("Book Details & 7-Day Plan") },
+                                            text = { Text(stringResource(R.string.ui_book_details_7_day_plan)) },
                                             onClick = {
                                                 showMoreMenu = false
                                                 onOpenDetails(bookId)
@@ -1462,8 +1461,7 @@ private fun EndOfBookActionsFooter(
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp
             )
-            Text(
-                text = "Turn your insights into action or mark this book completed when you're ready.",
+            Text(stringResource(R.string.ui_turn_your_insights_into_action_or_mark_this_book_complete),
                 color = theme.textSecondary,
                 fontSize = 12.5.sp
             )
@@ -1481,11 +1479,11 @@ private fun EndOfBookActionsFooter(
                     Text(if (isCompleted) "Completed ✓" else "Mark Completed", fontSize = 12.sp)
                 }
                 TextButton(onClick = onOpenKnowledgeCard) {
-                    Text("Knowledge Card", color = theme.accent, fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_knowledge_card), color = theme.accent, fontSize = 12.sp)
                 }
             }
             TextButton(onClick = onOpenBookDetails) {
-                Text("Open 7-Day Plan & Applied Actions →", color = theme.accent, fontSize = 12.sp)
+                Text(stringResource(R.string.ui_open_7_day_plan_applied_actions), color = theme.accent, fontSize = 12.sp)
             }
         }
     }

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.ui.components
 
+import androidx.compose.ui.res.stringResource
+import `in`.evorez.executing.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -297,8 +299,7 @@ fun RankUnlockCelebrationOverlay(
                                             onContinue()
                                         }
                                 ) {
-                                    Text(
-                                        text = "Skip",
+                                    Text(stringResource(R.string.ui_skip),
                                         style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                         color = Color(0xFFCBD5E1),
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -432,8 +433,7 @@ fun RankUnlockCelebrationOverlay(
                                     modifier = Modifier.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = "EARNED REWARDS",
+                                    Text(stringResource(R.string.ui_earned_rewards),
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontWeight = FontWeight.Bold,
                                             letterSpacing = 1.1.sp
@@ -508,7 +508,7 @@ fun RankUnlockCelebrationOverlay(
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("View Rewards", fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.ui_view_rewards), fontWeight = FontWeight.Bold)
                             }
                         }
                     }

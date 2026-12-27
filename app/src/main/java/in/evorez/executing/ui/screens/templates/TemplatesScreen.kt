@@ -153,7 +153,7 @@ fun TemplatesScreen(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Smart Paste", color = colors.accent, style = MaterialTheme.typography.labelLarge)
+                        Text(stringResource(R.string.a11y_smart_paste), color = colors.accent, style = MaterialTheme.typography.labelLarge)
                     }
                 }
                 IconButton(onClick = { showCreateCustom = true }, modifier = Modifier.size(40.dp)) {
@@ -232,13 +232,11 @@ fun TemplatesScreen(
                                     }
                                 }
                                 Column {
-                                    Text(
-                                        text = "Smart Paste",
+                                    Text(stringResource(R.string.a11y_smart_paste),
                                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = colors.textPrimary
                                     )
-                                    Text(
-                                        text = "Turn checklists, lists, or pasted text into tasks or reusable templates offline",
+                                    Text(stringResource(R.string.ui_turn_checklists_lists_or_pasted_text_into_tasks_or_reusab),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = colors.textSecondary
                                     )
@@ -333,13 +331,12 @@ fun TemplatesScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "All starter blueprints hidden.",
+                            Text(stringResource(R.string.ui_all_starter_blueprints_hidden),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textSecondary
                             )
                             TextButton(onClick = onRestoreDefaultTemplates) {
-                                Text("Restore defaults", color = colors.accent)
+                                Text(stringResource(R.string.ui_restore_defaults), color = colors.accent)
                             }
                         }
                     }
@@ -424,12 +421,12 @@ fun TemplatesScreen(
             onDismissRequest = { showCreateCustom = false },
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("Save Workspace as Template", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_save_workspace_as_template), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Saves your ${activeHabits.size} active tasks as a reusable offline blueprint.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Template Name") }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
-                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text("Description") }, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.ui_template_name)) }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = desc, onValueChange = { desc = it }, label = { Text(stringResource(R.string.ui_description)) }, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
                 }
             },
             confirmButton = {
@@ -474,10 +471,10 @@ fun TemplatesScreen(
                     enabled = name.isNotBlank() && activeHabits.isNotEmpty(),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateCustom = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showCreateCustom = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -513,11 +510,11 @@ private fun EditCustomTemplateSheet(
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Edit Template", style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
+            Text(stringResource(R.string.ui_edit_template), style = MaterialTheme.typography.headlineSmall, color = colors.textPrimary)
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Template Name") },
+                label = { Text(stringResource(R.string.ui_template_name)) },
                 singleLine = true,
                 shape = RoundedCornerShape(ExecutingRadii.sm),
                 colors = executingTextFieldColors(),
@@ -526,7 +523,7 @@ private fun EditCustomTemplateSheet(
             OutlinedTextField(
                 value = description,
                 onValueChange = { description = it },
-                label = { Text("Description (optional)") },
+                label = { Text(stringResource(R.string.ui_description_optional)) },
                 shape = RoundedCornerShape(ExecutingRadii.sm),
                 colors = executingTextFieldColors(),
                 modifier = Modifier.fillMaxWidth()
@@ -590,7 +587,7 @@ private fun EditCustomTemplateSheet(
                 OutlinedTextField(
                     value = newTaskTitle,
                     onValueChange = { newTaskTitle = it },
-                    placeholder = { Text("Add task to template...") },
+                    placeholder = { Text(stringResource(R.string.ui_add_task_to_template)) },
                     singleLine = true,
                     shape = RoundedCornerShape(ExecutingRadii.sm),
                     colors = executingTextFieldColors(),
@@ -613,7 +610,7 @@ private fun EditCustomTemplateSheet(
                     enabled = newTaskTitle.isNotBlank(),
                     shape = RoundedCornerShape(ExecutingRadii.pill)
                 ) {
-                    Text("Add")
+                    Text(stringResource(R.string.a11y_add))
                 }
             }
 
@@ -644,7 +641,7 @@ private fun EditCustomTemplateSheet(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
             ) {
-                Text("Save Changes")
+                Text(stringResource(R.string.ui_save_changes))
             }
             Spacer(modifier = Modifier.height(16.dp))
         }
@@ -693,7 +690,7 @@ private fun TemplatePreviewSheet(
             Text(template.description, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
 
             ExecutingHairlineDivider()
-            Text("TASKS · EDIT NAME, ICON, COLOR, TARGET, SCHEDULE OR LINK EXISTING", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+            Text(stringResource(R.string.ui_tasks_edit_name_icon_color_target_schedule_or_link_existi), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             editableHabits.forEachIndexed { idx, item ->
                 val checked = idx in selectedIndices
                 val linkedHabit = linkedHabitsByIdx[idx]?.let { lid -> activeHabits.firstOrNull { it.id == lid } }
@@ -851,7 +848,7 @@ private fun TemplatePreviewSheet(
                                     onClick = { linkedHabitsByIdx.remove(idx) },
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
-                                    Text("Create new instead", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                    Text(stringResource(R.string.ui_create_new_instead), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 }
                             }
                         }
@@ -883,7 +880,7 @@ private fun TemplatePreviewSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Target", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_target), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -995,7 +992,7 @@ private fun TemplatePreviewSheet(
 
             if (template.timeBlocks.isNotEmpty()) {
                 ExecutingHairlineDivider()
-                Text("TIMED TASKS", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_timed_tasks), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                 template.timeBlocks.forEach { b ->
                     val checked = b.title in selectedBlocks
                     Row(
@@ -1047,7 +1044,7 @@ private fun TemplatePreviewSheet(
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.textPrimary, contentColor = colors.background)
             ) {
-                Text("Import Selected")
+                Text(stringResource(R.string.ui_import_selected))
             }
             Spacer(modifier = Modifier.height(20.dp))
         }

@@ -329,8 +329,7 @@ fun TrackersScreen(
                                     color = if (loggedInt == null) colors.textTertiary else colors.accent
                                 )
                                 if (dateEntry != null) {
-                                    Text(
-                                        text = "Clear",
+                                    Text(stringResource(R.string.a11y_clear),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = colors.danger,
                                         modifier = Modifier
@@ -559,7 +558,7 @@ fun TrackersScreen(
                                                     .coerceIn(tracker.minScale.toFloat(), tracker.maxScale.toFloat())
                                             }
                                         ) {
-                                            Text("Cancel", color = colors.textSecondary)
+                                            Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                                         }
                                         Button(
                                             onClick = {
@@ -573,7 +572,7 @@ fun TrackersScreen(
                                                 contentColor = colors.onAccent
                                             )
                                         ) {
-                                            Text("Save")
+                                            Text(stringResource(R.string.ui_save))
                                         }
                                     }
                                 }
@@ -666,10 +665,10 @@ fun TrackersScreen(
                     enabled = inRange,
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { directInputTracker = null }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { directInputTracker = null }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -689,7 +688,7 @@ fun TrackersScreen(
                     value = targetDraft,
                     onValueChange = { targetDraft = it },
                     label = { Text("Target (${tracker.unit.ifBlank { "units" }})") },
-                    placeholder = { Text("Leave blank for no target") },
+                    placeholder = { Text(stringResource(R.string.ui_leave_blank_for_no_target)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(ExecutingRadii.sm),
@@ -709,10 +708,10 @@ fun TrackersScreen(
                     },
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { editTargetTracker = null }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { editTargetTracker = null }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -727,13 +726,13 @@ fun TrackersScreen(
             onDismissRequest = { showCreateCustom = false },
             shape = RoundedCornerShape(ExecutingRadii.lg),
             containerColor = colors.surfaceElevated,
-            title = { Text("New Custom Tracker", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_new_custom_tracker), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Tracker Name") }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
-                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit (e.g., km, pages)") }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
-                    OutlinedTextField(value = targetStr, onValueChange = { targetStr = it }, label = { Text("Daily Target") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
-                    OutlinedTextField(value = maxStr, onValueChange = { maxStr = it }, label = { Text("Max Scale") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(stringResource(R.string.ui_tracker_name)) }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text(stringResource(R.string.ui_unit_e_g_km_pages)) }, singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = targetStr, onValueChange = { targetStr = it }, label = { Text(stringResource(R.string.ui_daily_target)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
+                    OutlinedTextField(value = maxStr, onValueChange = { maxStr = it }, label = { Text(stringResource(R.string.ui_max_scale)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, shape = RoundedCornerShape(ExecutingRadii.sm), colors = executingTextFieldColors())
                 }
             },
             confirmButton = {
@@ -761,10 +760,10 @@ fun TrackersScreen(
                     enabled = name.isNotBlank(),
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Create") }
+                ) { Text(stringResource(R.string.a11y_create)) }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateCustom = false }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { showCreateCustom = false }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -882,7 +881,7 @@ private fun TrackerPeriodChart(
                     else -> "Scale ${formatTrackerNumber(tracker.minScale)}–${formatTrackerNumber(tracker.maxScale)}"
                 }
                 Text(targetText, style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                Text("Tap bar/dot to inspect", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
+                Text(stringResource(R.string.ui_tap_bar_dot_to_inspect), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
             }
 
             Canvas(

@@ -627,7 +627,7 @@ fun CalendarScreen(
                         haptics.buttonPress()
                         phase4Actions.openDayClosing()
                     }) {
-                        Text("Close Day", color = colors.accent, style = MaterialTheme.typography.labelMedium)
+                        Text(stringResource(R.string.ui_close_day), color = colors.accent, style = MaterialTheme.typography.labelMedium)
                     }
                 }
                 UniversalJournalPillChip(
@@ -880,12 +880,11 @@ fun CalendarScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "Add task or schedule for this date",
+                                Text(stringResource(R.string.ui_add_task_or_schedule_for_this_date),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = colors.accent
                                 )
-                                Text("+ Add →", style = MaterialTheme.typography.labelLarge, color = colors.accent)
+                                Text(stringResource(R.string.ui_add_2), style = MaterialTheme.typography.labelLarge, color = colors.accent)
                             }
                         }
                     }
@@ -922,14 +921,12 @@ fun CalendarScreen(
                     AnimatedVisibility(visible = tasksExpanded) {
                         Column(modifier = Modifier.padding(top = 10.dp)) {
                             if (selectedDay == null) {
-                                Text(
-                                    text = "Loading scheduled tasks…",
+                                Text(stringResource(R.string.ui_loading_scheduled_tasks),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textTertiary
                                 )
                             } else if (selHabitItems.isEmpty()) {
-                                Text(
-                                    text = "No tasks scheduled for this date.",
+                                Text(stringResource(R.string.ui_no_tasks_scheduled_for_this_date),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.textSecondary
                                 )
@@ -1027,8 +1024,7 @@ fun CalendarScreen(
                                                     Text(subText, style = MaterialTheme.typography.labelSmall, color = stateColor)
                                                 }
                                                 if (canCompleteSelectedDate && (h.type == HabitType.NUMERICAL || h.type == HabitType.DURATION)) {
-                                                    Text(
-                                                        text = "Log",
+                                                    Text(stringResource(R.string.ui_log),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = colors.accent,
                                                         modifier = Modifier
@@ -1045,8 +1041,7 @@ fun CalendarScreen(
                                                     )
                                                 }
                                                 if (canCompleteSelectedDate && displayState != HabitDayState.INTENTIONALLY_SKIPPED && displayState != HabitDayState.COMPLETED) {
-                                                    Text(
-                                                        text = "Skip",
+                                                    Text(stringResource(R.string.ui_skip),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = colors.textTertiary,
                                                         modifier = Modifier
@@ -1137,7 +1132,7 @@ fun CalendarScreen(
                     AnimatedVisibility(visible = planExpanded) {
                         Column(modifier = Modifier.padding(top = 10.dp)) {
                     if (selectedDay == null) {
-                        Text("Loading daily plan…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_loading_daily_plan), style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (selTasks.isEmpty() && selBlocks.isEmpty() && selFocus.isEmpty()) {
                         Text(
                             text = if (isFutureDate) "No priorities or timed tasks scheduled for this upcoming date yet."
@@ -1148,7 +1143,7 @@ fun CalendarScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (top3.isNotEmpty()) {
-                                Text("Top Priorities", style = MaterialTheme.typography.labelSmall, color = colors.accent)
+                                Text(stringResource(R.string.ui_top_priorities), style = MaterialTheme.typography.labelSmall, color = colors.accent)
                                 top3.forEach { t ->
                                     val isSkipped = !t.isCompleted &&
                                         "${t.id}|${t.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
@@ -1222,8 +1217,7 @@ fun CalendarScreen(
                                                 }
                                             }
                                             if (isSkipped && phase4Actions != null) {
-                                                Text(
-                                                    text = "Restore",
+                                                Text(stringResource(R.string.ui_restore),
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                     color = colors.accent,
                                                     modifier = Modifier
@@ -1240,7 +1234,7 @@ fun CalendarScreen(
                                 }
                             }
                             if (generalTasks.isNotEmpty()) {
-                                Text("Planned Tasks", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text(stringResource(R.string.ui_planned_tasks), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 generalTasks.forEach { t ->
                                     val isSkipped = !t.isCompleted &&
                                         "${t.id}|${t.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
@@ -1298,8 +1292,7 @@ fun CalendarScreen(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             if (isSkipped && phase4Actions != null) {
-                                                Text(
-                                                    text = "Restore",
+                                                Text(stringResource(R.string.ui_restore),
                                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                     color = colors.accent,
                                                     modifier = Modifier
@@ -1317,7 +1310,7 @@ fun CalendarScreen(
                             }
                             if (selBlocks.isNotEmpty()) {
                                 ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 2.dp))
-                                Text("Scheduled Times", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text(stringResource(R.string.ui_scheduled_times), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 selBlocks.forEach { b ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -1350,7 +1343,7 @@ fun CalendarScreen(
                             }
                             if (selFocus.isNotEmpty()) {
                                 ExecutingHairlineDivider(modifier = Modifier.padding(vertical = 2.dp))
-                                Text("Focus Sessions", style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
+                                Text(stringResource(R.string.ui_focus_sessions), style = MaterialTheme.typography.labelSmall, color = colors.textSecondary)
                                 selFocus.forEach { f ->
                                     val mins = (f.elapsedSeconds / 60).coerceAtLeast(1)
                                     Text(
@@ -1384,8 +1377,7 @@ fun CalendarScreen(
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     if (timetableBatches.isNotEmpty()) {
-                                        Text(
-                                            text = "Manage",
+                                        Text(stringResource(R.string.a11y_manage),
                                             style = MaterialTheme.typography.labelMedium,
                                             color = colors.textSecondary,
                                             modifier = Modifier
@@ -1395,8 +1387,7 @@ fun CalendarScreen(
                                         )
                                     }
                                     if (onOpenTimetableImport != null) {
-                                        Text(
-                                            text = "+ Manage",
+                                        Text(stringResource(R.string.ui_manage),
                                             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                             color = colors.accent,
                                             modifier = Modifier
@@ -1465,8 +1456,7 @@ fun CalendarScreen(
                                             )
                                         }
                                         if (occ.isSkippedForDate) {
-                                            Text(
-                                                text = "Restore",
+                                            Text(stringResource(R.string.ui_restore),
                                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                                 color = colors.accent,
                                                 modifier = Modifier
@@ -1475,8 +1465,7 @@ fun CalendarScreen(
                                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                                             )
                                         } else {
-                                            Text(
-                                                text = "Skip",
+                                            Text(stringResource(R.string.ui_skip),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = colors.textTertiary,
                                                 modifier = Modifier
@@ -1524,9 +1513,9 @@ fun CalendarScreen(
                     AnimatedVisibility(visible = trackersExpanded) {
                         Column(modifier = Modifier.padding(top = 10.dp)) {
                     if (selectedDay == null) {
-                        Text("Loading trackers…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_loading_trackers), style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (enabledTrackers.isEmpty()) {
-                        Text("No trackers enabled.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_no_trackers_enabled), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             enabledTrackers.forEach { tracker ->
@@ -1608,8 +1597,7 @@ fun CalendarScreen(
                     ) {
                         Text("JOURNAL & DEBRIEF (${selJournals.size})", style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                text = "Open Journal",
+                            Text(stringResource(R.string.ui_open_journal),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = colors.accent,
                                 modifier = Modifier
@@ -1631,9 +1619,9 @@ fun CalendarScreen(
                     AnimatedVisibility(visible = journalExpanded) {
                         Column(modifier = Modifier.padding(top = 8.dp)) {
                     if (selectedDay == null) {
-                        Text("Loading journal entries…", style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
+                        Text(stringResource(R.string.ui_loading_journal_entries), style = MaterialTheme.typography.bodySmall, color = colors.textTertiary)
                     } else if (selJournals.isEmpty()) {
-                        Text("No journal or debrief entries recorded on this date.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_no_journal_or_debrief_entries_recorded_on_this_date), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else if (appLockEnabled || !settings.showJournalPreviews) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -1743,10 +1731,10 @@ fun CalendarScreen(
                     enabled = draft.trim().toDoubleOrNull() != null,
                     shape = RoundedCornerShape(ExecutingRadii.pill),
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                ) { Text("Save") }
+                ) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
-                TextButton(onClick = { trackerEdit = null }) { Text("Cancel", color = colors.textSecondary) }
+                TextButton(onClick = { trackerEdit = null }) { Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary) }
             }
         )
     }
@@ -1788,8 +1776,8 @@ fun CalendarScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Add Task", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Includes time, reminder & alarm options", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_add_task_2), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_includes_time_reminder_alarm_options), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                         Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                     }
@@ -1807,8 +1795,8 @@ fun CalendarScreen(
                     ) {
                         Icon(Icons.Outlined.EditNote, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Open Journal", style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
-                            Text("Capture notes or intentions", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_open_journal), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                            Text(stringResource(R.string.ui_capture_notes_or_intentions), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                         }
                         Text("→", color = colors.accent, style = MaterialTheme.typography.titleMedium)
                     }
@@ -1817,7 +1805,7 @@ fun CalendarScreen(
                     onClick = { showFutureActionsSheet = false },
                     modifier = Modifier.align(Alignment.End)
                 ) {
-                    Text("View Day Summary", color = colors.textSecondary)
+                    Text(stringResource(R.string.ui_view_day_summary), color = colors.textSecondary)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
             }
@@ -1893,11 +1881,11 @@ fun CalendarScreen(
         AlertDialog(
             onDismissRequest = { showManageTimetablesDialog = false },
             containerColor = colors.surface,
-            title = { Text("Manage Timetables", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_manage_timetables), color = colors.textPrimary) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (timetableBatches.isEmpty()) {
-                        Text("No timetables created yet.", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_no_timetables_created_yet), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
                     } else {
                         timetableBatches.forEach { batch ->
                             Column(
@@ -1931,7 +1919,7 @@ fun CalendarScreen(
                                         Text(if (batch.isArchived) "Unarchive" else "Archive", color = colors.textSecondary)
                                     }
                                     TextButton(onClick = { onDeleteTimetableBatch(batch.id) }) {
-                                        Text("Delete", color = colors.danger)
+                                        Text(stringResource(R.string.a11y_delete), color = colors.danger)
                                     }
                                 }
                             }
@@ -1941,7 +1929,7 @@ fun CalendarScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showManageTimetablesDialog = false }) {
-                    Text("Done", color = colors.accent)
+                    Text(stringResource(R.string.a11y_done), color = colors.accent)
                 }
             }
         )
@@ -1973,7 +1961,7 @@ private fun TimetableOccurrenceEditDialog(
                 OutlinedTextField(
                     value = subject,
                     onValueChange = { subject = it.take(120) },
-                    label = { Text("Subject") },
+                    label = { Text(stringResource(R.string.ui_subject)) },
                     singleLine = true,
                     colors = executingTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
@@ -1982,7 +1970,7 @@ private fun TimetableOccurrenceEditDialog(
                     OutlinedTextField(
                         value = room,
                         onValueChange = { room = it.take(40) },
-                        label = { Text("Room") },
+                        label = { Text(stringResource(R.string.ui_room)) },
                         singleLine = true,
                         colors = executingTextFieldColors(),
                         modifier = Modifier.weight(1f)
@@ -1990,7 +1978,7 @@ private fun TimetableOccurrenceEditDialog(
                     OutlinedTextField(
                         value = instructor,
                         onValueChange = { instructor = it.take(60) },
-                        label = { Text("Instructor") },
+                        label = { Text(stringResource(R.string.ui_instructor)) },
                         singleLine = true,
                         colors = executingTextFieldColors(),
                         modifier = Modifier.weight(1f)
@@ -2011,8 +1999,7 @@ private fun TimetableOccurrenceEditDialog(
                         border = BorderStroke(1.dp, if (!applyFuture) colors.accent else colors.border),
                         modifier = Modifier.clickable { applyFuture = false }
                     ) {
-                        Text(
-                            text = "This Date Only",
+                        Text(stringResource(R.string.ui_this_date_only),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textPrimary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -2024,8 +2011,7 @@ private fun TimetableOccurrenceEditDialog(
                         border = BorderStroke(1.dp, if (applyFuture) colors.accent else colors.border),
                         modifier = Modifier.clickable { applyFuture = true }
                     ) {
-                        Text(
-                            text = "This & Future",
+                        Text(stringResource(R.string.ui_this_future),
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.textPrimary,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -2043,15 +2029,15 @@ private fun TimetableOccurrenceEditDialog(
                 },
                 shape = RoundedCornerShape(ExecutingRadii.pill),
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-            ) { Text("Save") }
+            ) { Text(stringResource(R.string.ui_save)) }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onSkipDate) {
-                    Text("Skip Date", color = colors.danger)
+                    Text(stringResource(R.string.ui_skip_date), color = colors.danger)
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.a11y_cancel), color = colors.textSecondary)
                 }
             }
         }
