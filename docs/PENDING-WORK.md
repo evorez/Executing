@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**279 open items** — impl 37 · test 208 · owner 34  |  🟡 219 · 🔧 4 · ⬜ 36 · 💎 20
+**279 open items** — impl 38 · test 207 · owner 34  |  🟡 219 · 🔧 4 · ⬜ 36 · 💎 20
 
 ## P0 — 8 open
 
@@ -377,7 +377,7 @@ _owner (2)_
 
 ## P13 — 22 open
 
-_impl (15)_
+_impl (16)_
 
 - ⬜ Current Play Billing library and target API requirements verified — dependency present, version vs current Play policy not verified here
 - ⬜ Product IDs, subscriptions and base plans
@@ -393,14 +393,14 @@ _impl (15)_
 - ⬜ Current Play Console policy compliance
 - ⬜ APK/AAB release validation
 - ⬜ Maintain agreed 50MB application-size ceiling
+- 🟡 CI compile, lint, debug/release unit tests and security checks — **measured on `4f76413` (run #504)**: main + androidTest + unit-test sources all compile, `testDebugUnitTest` **651/671** and `testReleaseUnitTest` **651/671**, `lintRelease` **0 errors** (the 1387 `MissingTranslation` errors are gone now that hi/ur/ru are at 1588/1588). 20 failures remain, all pre-existing tree/test drift, not this cycle's code: `DiaryTextMetricsTest` ×4, `BackupStatusTest`, `CloudBackupRetentionTest`, `PasswordFreedomTest` ×2, `StreakLeaderboardEngineTest`, `TimetableConflictDetectorTest`, `Phase11PortableBackupRecoveryTest`, `P1b1004FocusAndBackupTest` (reads the deleted `MochiScreens.kt`), `P1b1004cFocusProtectionTest` (`SYSTEM_ALERT_WINDOW` back in the manifest), `P1b1003aBehaviorAndInvariantsTest`, `P1b1005SmartProductivityTest`, `P1b1005cAuditAndRegressionTest`, `P1b1009aLibraryTest`, `P3ThemeTokenSafetyTest`, `P21GoogleAuthAndCloudBackupTest` ×2 — `.github/workflows/android-build.yml:91`, `.github/workflows/repo-gates.yml:1`
 - ⬜ Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
 
-_test (5)_
+_test (4)_
 
 - 🟡 Billing unavailable/offline handling
 - 🟡 Production FULL_PRO_UNLOCK disabled — `InternalAccessPolicy.kt:1` debug-only
 - 🟡 Premium users not shown unwanted ads — vacuous until ads exist
-- 🟡 CI compile, lint, debug/release unit tests and security checks — `.github/workflows/android-build.yml:91` compiles KSP+debug/release, lints release and runs both unit-test suites with per-class reports; `.github/workflows/repo-gates.yml:1` (added) runs the six repo gates plus the deep audit on every push/PR and blocks on any failure. Last *measured* CI result is still the `838671e` run (compile PASS, unit tests/lint FAILED); nothing has been compiled since, and this workspace has no JDK — the next push is the measurement
 - 🟡 Signed production release only after required gates pass
 
 _owner (2)_
