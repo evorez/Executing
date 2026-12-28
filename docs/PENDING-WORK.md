@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**279 open items** — impl 38 · test 207 · owner 34  |  🟡 219 · 🔧 4 · ⬜ 36 · 💎 20
+**277 open items** — impl 38 · test 206 · owner 33  |  🟡 217 · 🔧 4 · ⬜ 36 · 💎 20
 
 ## P0 — 8 open
 
@@ -21,7 +21,7 @@ _owner (5)_
 - 🟡 Separate Dev application — package suffixes `build.gradle.kts:77`, `:90`; not installed on a device here
 - 🟡 Google Cloud project and OAuth production configuration — console side is the owner's; app side now takes a per-variant id `build.gradle.kts:67`
 
-## P1 — 34 open
+## P1 — 33 open
 
 _test (21)_
 
@@ -47,13 +47,12 @@ _test (21)_
 - 🟡 Automatic development checkpoints — tool built and tested (15 assertions) `scripts/checkpoint.py:1`, `scripts/test_checkpoint.py:1`; not scheduled automatically
 - 🔧 Stable release preservation — guard proven, release not exercised
 
-_owner (13)_
+_owner (12)_
 
 - 🟡 Access existing account data offline after initial authentication — local DB per account; needs a phone
 - 🟡 Persist independently isolated account storage across sequential logins — `AccountWorkspace.kt:58`, device test pending
 - 🟡 Preserve previous account data after sign-out — sign-out clears session, not data; device test pending
 - 🟡 Handle cancelled/failed sign-in safely — diagnostics cover it `GoogleAuthConfig.kt:20`, device test pending
-- 🟡 Cross-account leakage tests — `P1CrossAccountLeakageTest.kt:1` (14 Robolectric tests: distinct files, A's rows invisible to B and to the locked workspace, switch-and-return, `getInstance` follows the pointer, attachment folders, per-account legacy decisions, device-wide decline); written here, executed in CI
 - 🟡 Widget, cache, attachment and background-worker isolation — widgets read the account-scoped DB `ExecutingWidgets.kt:1031`; device test pending
 - 🟡 Stop stale background jobs and timers on sign-out — refresh/sign-out paths exist `BackupManager.kt:1877`; device test pending
 - 🟡 No unintended account-data deletion — no destructive path found in sign-out; device test pending
@@ -354,9 +353,9 @@ _test (14)_
 - 🟡 Returning-user handling
 - 🟡 Preserve user choices without overwriting restored data
 
-## P12 — 13 open
+## P12 — 12 open
 
-_test (11)_
+_test (10)_
 
 - 🟡 Secure token and sensitive-data storage
 - 🟡 FileProvider, exported components and intent validation
@@ -366,7 +365,6 @@ _test (11)_
 - 🟡 Dependency and permission audit
 - 🟡 Error classification and recovery
 - 🟡 No swallowed critical failures — `audit.py` section D reports 19 reviewed-benign sites, 0 unexplained
-- 🟡 Database race-condition and concurrency tests — `P12DatabaseConcurrencyTest.kt:1` (7 real-thread tests: one row per habit-day under 16 racing writers, unique index under 24 direct inserts, 200 concurrent inserts all land, reads during a write storm, `getInstance` one instance across 48 threads, two workspaces never mix, transition keeps A's rows and hides them from B); executed in CI, not here
 - 🟡 Accurate error messages without hardcoded user-facing strings — `audit.py` §B: 138 sites, now classified: **95 genuine copy** (LauncherWidgetModels 51, PremiumPlanCatalog 25, ProgramCompletionBadges 5, SmartNextActionEngine 4, ExecutingWidgets 2, SmartPasteParser 2, HomescreenWidgetsSettingsScreen 1, VsPastYouEngine 1, AchievementShareCardGenerator 1) and **43 proper names that must not be translated** (28 book titles `LibraryRightsRegistry.kt:27`, 9 rank emblems `DisciplineRankingEngine.kt:38`, 9 achievement titles `GuidedProgramCatalog.kt:79`). Smart Paste already moved (4 enums → `@StringRes`, 3 call sites, 21 strings ×4 locales, parity 1586/1586) — its chip labels were never counted by the heuristic, so the 138 number did not move
 - 🟡 Accessibility-related functional checks — 370 content descriptions exist; TalkBack run pending
 
@@ -393,7 +391,7 @@ _impl (16)_
 - ⬜ Current Play Console policy compliance
 - ⬜ APK/AAB release validation
 - ⬜ Maintain agreed 50MB application-size ceiling
-- 🟡 CI compile, lint, debug/release unit tests and security checks — **measured on `4f76413` (run #504)**: main + androidTest + unit-test sources all compile, `testDebugUnitTest` **651/671** and `testReleaseUnitTest` **651/671**, `lintRelease` **0 errors** (the 1387 `MissingTranslation` errors are gone now that hi/ur/ru are at 1588/1588). 20 failures remain, all pre-existing tree/test drift, not this cycle's code: `DiaryTextMetricsTest` ×4, `BackupStatusTest`, `CloudBackupRetentionTest`, `PasswordFreedomTest` ×2, `StreakLeaderboardEngineTest`, `TimetableConflictDetectorTest`, `Phase11PortableBackupRecoveryTest`, `P1b1004FocusAndBackupTest` (reads the deleted `MochiScreens.kt`), `P1b1004cFocusProtectionTest` (`SYSTEM_ALERT_WINDOW` back in the manifest), `P1b1003aBehaviorAndInvariantsTest`, `P1b1005SmartProductivityTest`, `P1b1005cAuditAndRegressionTest`, `P1b1009aLibraryTest`, `P3ThemeTokenSafetyTest`, `P21GoogleAuthAndCloudBackupTest` ×2 — `.github/workflows/android-build.yml:91`, `.github/workflows/repo-gates.yml:1`
+- 🟡 CI compile, lint, debug/release unit tests and security checks — **measured on `4f76413` (run #504)**: main + androidTest + unit-test sources all compile, `testDebugUnitTest` **651/671** and `testReleaseUnitTest` **651/671**, `lintRelease` **0 errors** (the 1387 `MissingTranslation` errors are gone now that hi/ur/ru are at 1588/1588). 20 failures remain, all pre-existing tree/test drift, not this cycle's code: `DiaryTextMetricsTest` ×4, `BackupStatusTest`, `CloudBackupRetentionTest`, `PasswordFreedomTest` ×2, `StreakLeaderboardEngineTest`, `TimetableConflictDetectorTest`, `Phase11PortableBackupRecoveryTest`, `P1b1004FocusAndBackupTest` (reads the deleted `MochiScreens.kt`), `P1b1004cFocusProtectionTest` (`SYSTEM_ALERT_WINDOW` back in the manifest), `P1b1003aBehaviorAndInvariantsTest`, `P1b1005SmartProductivityTest`, `P1b1005cAuditAndRegressionTest`, `P1b1009aLibraryTest`, `P3ThemeTokenSafetyTest`, `P21GoogleAuthAndCloudBackupTest` ×2. The new gates are proven *running*, not just present: `CloudFailurePolicyTest` 7/7, `P12DatabaseConcurrencyTest` 7/7, `P1CrossAccountLeakageTest` 14/14 in both variants — `.github/workflows/android-build.yml:91`, `.github/workflows/repo-gates.yml:1`
 - ⬜ Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
 
 _test (4)_
