@@ -10,7 +10,6 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 
 /**
  * P5.3 / P8.3 · lockscreen, headset and Bluetooth controls.
@@ -38,12 +37,14 @@ class P5FocusLockscreenControlsTest {
 
     @Test
     fun `locking the screen offers pause and end, using the notification's own actions`() {
-        assertThat(shadowOf(FocusMediaSession.pauseIntent(context)).savedIntent.action)
-            .isEqualTo(FocusForegroundService.ACTION_PAUSE)
-        assertThat(shadowOf(FocusMediaSession.endIntent(context)).savedIntent.action)
-            .isEqualTo(FocusForegroundService.ACTION_END)
-        assertThat(shadowOf(FocusMediaSession.pauseIntent(context)).savedIntent.component?.className)
-            .isEqualTo(FocusForegroundService::class.java.name)
+        val pause = FocusForegroundService.buildActionIntent(context, FocusForegroundService.ACTION_PAUSE)
+        val end = FocusForegroundService.buildActionIntent(context, FocusForegroundService.ACTION_END)
+
+        assertThat(pause.action).isEqualTo(FocusForegroundService.ACTION_PAUSE)
+        assertThat(end.action).isEqualTo(FocusForegroundService.ACTION_END)
+        // Same component, so a lockscreen tap re-enters the running service rather than a new one.
+        assertThat(pause.component?.className).isEqualTo(FocusForegroundService::class.java.name)
+        assertThat(end.component?.className).isEqualTo(FocusForegroundService::class.java.name)
     }
 
     @Test

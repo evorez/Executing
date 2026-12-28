@@ -96,9 +96,7 @@ class FocusForegroundService : Service() {
 
     /** Lockscreen buttons re-enter the service through exactly the same actions as the notification. */
     private fun dispatchSessionAction(action: String) {
-        val intent: Intent = Intent(this, FocusForegroundService::class.java)
-        intent.action = action
-        startService(intent)
+        startService(buildActionIntent(this, action))
     }
 
     private fun handlePauseAction() {
@@ -404,6 +402,16 @@ class FocusForegroundService : Service() {
     }
 
     companion object {
+
+        /**
+         * The one place a Focus action intent is built. The notification, the lockscreen session and
+         * the Quick Settings tile all re-enter the service through it, so a button cannot drift.
+         */
+        fun buildActionIntent(context: Context, action: String): Intent {
+            val intent: Intent = Intent(context, FocusForegroundService::class.java)
+            intent.action = action
+            return intent
+        }
         const val NOTIFICATION_ID = 9001
         const val ACTION_START = "in.evorez.executing.FOCUS_START"
         const val ACTION_STOP = "in.evorez.executing.FOCUS_STOP"

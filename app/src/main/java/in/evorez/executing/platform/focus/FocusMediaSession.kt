@@ -1,8 +1,6 @@
 package `in`.evorez.executing.platform.focus
 
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -111,23 +109,5 @@ object FocusMediaSession {
     ) : MediaSession.Callback() {
         override fun onPause() = onPause()
         override fun onStop() = onEnd()
-    }
-
-    /** Builds the intents the session's buttons dispatch, so tests can assert on them directly. */
-    internal fun pauseIntent(context: Context): PendingIntent =
-        servicePendingIntent(context, requestCode = 912, action = FocusForegroundService.ACTION_PAUSE)
-
-    internal fun endIntent(context: Context): PendingIntent =
-        servicePendingIntent(context, requestCode = 913, action = FocusForegroundService.ACTION_END)
-
-    private fun servicePendingIntent(context: Context, requestCode: Int, action: String): PendingIntent {
-        val target: Intent = Intent(context, FocusForegroundService::class.java)
-        target.action = action
-        return PendingIntent.getService(
-            context,
-            requestCode,
-            target,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
     }
 }
