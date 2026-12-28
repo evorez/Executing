@@ -2,7 +2,6 @@ package `in`.evorez.executing.ui.screens.settings
 
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import `in`.evorez.executing.ui.components.AvatarImageHelper
 import `in`.evorez.executing.ui.components.rememberSafeAreaInsets
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -78,7 +78,6 @@ import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -116,8 +115,9 @@ fun AccountCloudBackupScreen(
             val path = cloud.cachedPhotoPath
             if (path.isBlank()) null
             else runCatching {
-                val f = File(path)
-                if (f.exists()) BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() else null
+                // Downsampled on purpose: the cached photo is a phone-camera image, and decoding it at
+                // full resolution for a 48 dp avatar is the classic "open settings, drop frames" bug.
+                AvatarImageHelper.decodeSampledAvatarBitmap(path)?.asImageBitmap()
             }.getOrNull()
         }
     }

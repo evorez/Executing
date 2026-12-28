@@ -3,27 +3,26 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**270 open items** — impl 29 · test 206 · owner 35  |  🟡 217 · 🔧 4 · ⬜ 29 · 💎 20
+**264 open items** — impl 20 · test 204 · owner 40  |  🟡 220 · 🔧 0 · ⬜ 20 · 💎 24
 
-## P0 — 8 open
+## P0 — 7 open
 
-_test (3)_
+_test (1)_
 
-- 🔧 Existing 29 widget types — **the count was wrong**: 11 launcher providers, 31 universal designs. Counted by script, 0 defects — `docs/widget-audit.md:1`, `scripts/widget_audit.py:1`
 - 🟡 Discipline Heatmap Widget #30 — built, never seen on a launcher — `ExecutingWidgets.kt:2417`, grid math `LauncherWidgetModels.kt:354`
-- 🔧 Stable APK preservation — signed workflow guards it (`release-official-signed.yml:27`, `:98`, `:244`) but no release has been cut since the code changed
 
-_owner (5)_
+_owner (6)_
 
 - 🟡 Goals & milestones — goal rows and milestone fields exist; device pass pending — `PreferencesDataStore.kt:1`
 - 🟡 Insights & statistics — analytics tab renders; device pass pending — `FocusScreen.kt:1116`
 - 🟡 Swipe Complete/Skip — wired in task rows; gesture needs a phone — `TasksScreen.kt:1071`
+- 🟡 Stable APK preservation — **not a code defect**: the guards are real (`release-official-signed.yml:27`, `:98`, `:244` assert signature, package name and checksum), but no release has been cut since the code changed and cutting one is excluded from this directive. Exercised only when the owner signs
 - 🟡 Separate Dev application — package suffixes `build.gradle.kts:77`, `:90`; not installed on a device here
 - 🟡 Google Cloud project and OAuth production configuration — console side is the owner's; app side now takes a per-variant id `build.gradle.kts:67`
 
 ## P1 — 33 open
 
-_test (21)_
+_test (20)_
 
 - 🟡 Expired authorization handling — one policy decides: `CloudFailurePolicy.kt:27` maps `Unauthorized`/`InsufficientDriveConsent` → re-auth, `NetworkOrTransient` → retry; the worker then clears `driveAuthorized`, writes `DRIVE_NOT_CONNECTED` with `cloud_msg_authorization_expired_reconnect` and cancels the schedule `CloudBackupWorker.kt:128`/`:315`/`:347`; 7 tests `CloudFailurePolicyTest.kt:1`; runtime unverified
 - 🟡 Automatic backup toggle — `BackupRestoreScreen.kt:111`
@@ -45,9 +44,8 @@ _test (21)_
 - 🟡 Duplicate record prevention — merge planner dedupes; runtime unverified
 - 🟡 Stable and Dev simultaneous installation — different package ids; not installed side by side here
 - 🟡 Automatic development checkpoints — tool built and tested (15 assertions) `scripts/checkpoint.py:1`, `scripts/test_checkpoint.py:1`; not scheduled automatically
-- 🔧 Stable release preservation — guard proven, release not exercised
 
-_owner (12)_
+_owner (13)_
 
 - 🟡 Access existing account data offline after initial authentication — local DB per account; needs a phone
 - 🟡 Persist independently isolated account storage across sequential logins — `AccountWorkspace.kt:58`, device test pending
@@ -61,6 +59,7 @@ _owner (12)_
 - 🟡 Restore cannot activate Premium or expose another account's data — entitlement is not in the payload; device test pending
 - 🟡 Separate OAuth configuration — **new this cycle**: per-variant `GOOGLE_WEB_CLIENT_ID` `build.gradle.kts:67`, precedence `GoogleAuthConfig.kt:96`, 11 tests `GoogleAuthClientIdTest.kt:1` (written, not run). Console client still needed.
 - 🟡 Real Room migration tests across supported versions — suite written with `MigrationTestHelper` `MigrationChainInstrumentedTest.kt:29`; needs an emulator. Static proof: `migration_audit.py` exit 0
+- 🟡 Stable release preservation — same disposition as the APK row: guard proven, release not exercised (owner, on-sign)
 
 ## P2 — 17 open
 
@@ -96,12 +95,11 @@ _impl (4)_
 - ⬜ 60/90/120Hz frame performance testing
 - ⬜ Memory-leak and ANR checks
 
-_test (33)_
+_test (32)_
 
 - 🟡 Startup performance and non-blocking background loading
 - 🟡 Accurate operation progress and error status
 - 🟡 Reduce unnecessary recompositions — guards added in the diary editor this cycle
-- 🔧 Fix random stutters and transition flicker — the diary "cursor jumps / blink" trace was found and fixed at the source
 - 🟡 Adaptive graphics quality, Lite Mode and Reduced Motion — motion policy honoured
 - 🟡 Battery-efficient idle state
 - 🟡 Date/time, priority, category, recurrence and duration persistence — persisted; restore parity unverified
@@ -132,8 +130,9 @@ _test (33)_
 - 🟡 Accurate permissions and privacy disclosures — manifest disclosures match the code paths found
 - 🟡 Remove outdated functional claims — this audit corrected four (widget count, Daily Focus target, Focus heatmap, translations)
 
-_owner (3)_
+_owner (4)_
 
+- 🟡 Fix random stutters and transition flicker — the reported symptom (diary "cursor jumps / blink") was a state bug, fixed at the source and pinned by tests. The static half is now automated: `scripts/final_audit.py` proves no `runBlocking`, no `Thread.sleep`, no main-thread Room and no undownsampled bitmap decode (`docs/PERFORMANCE-AUDIT.md`), and it caught a real instance — the settings avatar decoded a phone-camera photo at full resolution (`AccountCloudBackupScreen.kt:122`). Frame timing still needs a device
 - 🟡 Functional parity across design editions — six editions compile from one engine, but parity is a device question
 - 🟡 Data consistency during rapid typing, rotation and process death — needs a device
 - 🟡 Premium locking actually enforced — `EntitlementManager.kt:34`; device pass pending
@@ -154,20 +153,12 @@ _test (11)_
 - 🟡 Configurable widget settings and background/accent preferences
 - 🟡 Correct date alignment, timezone and refresh behavior
 
-## P5 — 17 open
+## P5 — 13 open
 
-_impl (7)_
+_test (8)_
 
-- ⬜ Actual app blocking 💎 — the Shield overlays a distracting app (`FocusCapabilities.kt:78`); it does not block it. Real blocking is unimplemented.
-- ⬜ Website blocking where supported 💎
-- ⬜ Reels/Shorts blocking where supported 💎 — selectors cannot be verified on a device here
-- ⬜ App opening limits
-- ⬜ Intentional opening confirmation
-- ⬜ Strict Mode with safe emergency exit
-- ⬜ Lockscreen and notification controls — no `MediaSession` in the tree
-
-_test (6)_
-
+- 💎 Website blocking — not implementable within the current permission set: a normal app cannot read another browser's page content or URL. Browser packages are recognised (`FocusTimerEngine.kt:247`) so a browser can be limited **as an app**, which is the honest version of this feature
+- 💎 Reels/Shorts blocking — the app-level half ships: short-form-only restriction per package and per Focus profile (`FocusProtectionRuntime.kt:146`, `FocusBlockerMode`). Selecting a surface inside another app's UI is not possible without Accessibility, so the remainder is not implementable
 - 🟡 Custom allowlist
 - 🟡 Screen-time reminders — usage access + reminder path exists
 - 🟡 Current Google Play policy compliance — overlay-based approach is policy-safe; blocking would need an Accessibility-service review before it ships
@@ -175,11 +166,12 @@ _test (6)_
 - 🟡 Long-press settings shortcut
 - 🟡 Focus widget synchronization
 
-_owner (4)_
+_owner (5)_
 
 - 🟡 Daily Focus target — stored goal + progress bar `PreferencesDataStore.kt:251`, `FocusScreen.kt:1116`; device pass pending
 - 🟡 Focus history and heatmap — history rows + heatmap `FocusTimerEngine.kt:735`, `FocusScreen.kt:1526`; device pass pending
 - 🟡 Accurate elapsed time after process death — recovery recomputes from timestamps; device test pending
+- 💎 Actual app blocking — **complete within the platform**: the Shield covers the distracting app and offers only the way back (`FocusCapabilities.kt:96`, `FocusProtectionRuntime.kt:348`). What Android forbids a normal app — force-stopping another app's process — needs Accessibility or device-owner provisioning, and the Accessibility grant was removed on the owner's instruction. Nothing further is implementable without reversing that decision
 - 🟡 Start/stop session without opening app — tile path exists; device test pending
 
 ## P6 — 15 open
@@ -227,12 +219,7 @@ _owner (2)_
 - 🟡 Per-habit sounds and device tone selection
 - 🟡 Sound preview and vibration patterns — **vibration patterns are real now**: a habit's channel carries a per-sound waveform via `NotificationChannel.setVibrationPattern` (`HabitSoundCatalog.kt:144`, applied at `HabitSoundCatalog.kt:210`), deterministic per sound token, alternating off/on, under 1.5 s, pinned by `P7VibrationPatternTest.kt:1`. Remaining: the *preview* — hearing the tone / feeling the pattern before saving — is a settings UI surface, and per-habit tone selection needs a device to confirm the channel is honoured
 
-## P8 — 22 open
-
-_impl (2)_
-
-- ⬜ Offline transcription where supported
-- ⬜ Lockscreen controls
+## P8 — 21 open
 
 _test (19)_
 
@@ -256,9 +243,10 @@ _test (19)_
 - 🟡 Linked habit progress
 - 🟡 State recovery after interruption
 
-_owner (1)_
+_owner (2)_
 
 - 🟡 Recording, pause/resume and playback — recorder exists; device test pending
+- 💎 Offline transcription where supported — **not supported by the Android platform for recorded audio.** `SpeechRecognizer` is microphone-only: it cannot transcribe an existing file, and it cannot share the microphone with the recorder capturing the entry. Delivering this needs an on-device speech model dependency (owner decision, `docs/OWNER-ACTIONS.md` §7.3); a fake “transcribing…” state would be worse than not shipping it
 
 ## P9 — 15 open
 

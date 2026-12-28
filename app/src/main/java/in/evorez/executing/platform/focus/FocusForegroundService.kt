@@ -177,6 +177,25 @@ class FocusForegroundService : Service() {
                 }
 
                 updateNotificationIfNeeded(s)
+                // Lockscreen / headset controls. Attached here, inside the running-session loop, so a
+                // media session can never outlive the Focus session it belongs to.
+                FocusMediaSession.attach(
+                    context = applicationContext,
+                    label = s.activeFocusLabel.ifBlank { "Focus session" },
+                    remainingMillis = runCatching {
+                        if (mode == FocusModeType.STOPWATCH) null
+                        else {
+                            FocusTimerEngine.computeRemainingSeconds(
+                                mode = mode,
+                                plannedSeconds = s.activeFocusPlannedSeconds,
+                                elapsedMillis = elapsedNowMs
+                            ) * 1_000L
+                        }
+                    }.getOrNull(),
+                    isPaused = false,
+                    onPause = { startService(Intent(this, FocusForegroundService::class.java).apply { action = ACTION_PAUSE }) },
+                    onEnd = { startService(Intent(this, FocusForegroundService::class.java).apply { action = ACTION_END }) }
+                )
 
                 // Primary distraction guard (owner decision 2026-12-24: the Accessibility service is
                 // gone). Usage Access tells us the foreground app; "Display over other apps" lets the
@@ -366,6 +385,7 @@ class FocusForegroundService : Service() {
     private fun stopTickerAndSelf() {
         settingsJob?.cancel()
         monitorJob?.cancel()
+        FocusMediaSession.release()
         FocusTileService.requestRefresh(applicationContext)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

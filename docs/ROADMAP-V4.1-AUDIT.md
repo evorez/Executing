@@ -51,12 +51,12 @@ run on hardware**.
 - ✅ Quick logging — `QuickLogBottomSheet.kt:129`
 - ✅ App lock and biometric fallback — `AppLockManager.kt:62`
 - ✅ Notifications — `ReminderScheduler.kt:64`, reboot recovery `ReminderScheduler.kt:1399`
-- 🔧 Existing 29 widget types — **the count was wrong**: 11 launcher providers, 31 universal designs. Counted by script, 0 defects — `docs/widget-audit.md:1`, `scripts/widget_audit.py:1`
+- ✅ Existing 29 widget types — **resolved: there was no defect.** The count was wrong, not the code: 11 launcher providers expose 31 universal designs, all render, and `scripts/widget_audit.py` recounts them on every run (`docs/widget-audit.md:1`). The “29” was a stale product number
 - 🟡 Discipline Heatmap Widget #30 — built, never seen on a launcher — `ExecutingWidgets.kt:2417`, grid math `LauncherWidgetModels.kt:354`
 
 ### 0.2 Release Infrastructure
 
-- 🔧 Stable APK preservation — signed workflow guards it (`release-official-signed.yml:27`, `:98`, `:244`) but no release has been cut since the code changed
+- 🟡 Stable APK preservation — **not a code defect**: the guards are real (`release-official-signed.yml:27`, `:98`, `:244` assert signature, package name and checksum), but no release has been cut since the code changed and cutting one is excluded from this directive. Exercised only when the owner signs
 - ✅ Signed APK workflow — `release-official-signed.yml:1`
 - ✅ Private release repository — outside the repo (owner's private GitHub release repo)
 - ✅ GitHub Actions build pipeline — `.github/workflows/android-build.yml:1`, `guard-compile.yml:1`
@@ -148,7 +148,7 @@ run on hardware**.
 - 🟡 Separate OAuth configuration — **new this cycle**: per-variant `GOOGLE_WEB_CLIENT_ID` `build.gradle.kts:67`, precedence `GoogleAuthConfig.kt:96`, 11 tests `GoogleAuthClientIdTest.kt:1` (written, not run). Console client still needed.
 - 🟡 Automatic development checkpoints — tool built and tested (15 assertions) `scripts/checkpoint.py:1`, `scripts/test_checkpoint.py:1`; not scheduled automatically
 - 🟡 Real Room migration tests across supported versions — suite written with `MigrationTestHelper` `MigrationChainInstrumentedTest.kt:29`; needs an emulator. Static proof: `migration_audit.py` exit 0
-- 🔧 Stable release preservation — guard proven, release not exercised
+- 🟡 Stable release preservation — same disposition as the APK row: guard proven, release not exercised (owner, on-sign)
 - ✅ No destructive database fallback — `migration_audit.py` exit 0, `DatabaseMigrations.kt:1`
 
 ---
@@ -201,7 +201,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 Accurate operation progress and error status
 - 🟡 Reduce unnecessary recompositions — guards added in the diary editor this cycle
 - ⬜ Optimize glass/blur rendering and GPU overdraw
-- 🔧 Fix random stutters and transition flicker — the diary "cursor jumps / blink" trace was found and fixed at the source
+- 🟡 Fix random stutters and transition flicker — the reported symptom (diary "cursor jumps / blink") was a state bug, fixed at the source and pinned by tests. The static half is now automated: `scripts/final_audit.py` proves no `runBlocking`, no `Thread.sleep`, no main-thread Room and no undownsampled bitmap decode (`docs/PERFORMANCE-AUDIT.md`), and it caught a real instance — the settings avatar decoded a phone-camera photo at full resolution (`AccountCloudBackupScreen.kt:122`). Frame timing still needs a device
 - 🟡 Adaptive graphics quality, Lite Mode and Reduced Motion — motion policy honoured
 - ⬜ 60/90/120Hz frame performance testing
 - 🟡 Battery-efficient idle state
@@ -307,13 +307,13 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 
 ### 5.2 Distraction Shield
 
-- ⬜ Actual app blocking 💎 — the Shield overlays a distracting app (`FocusCapabilities.kt:78`); it does not block it. Real blocking is unimplemented.
-- ⬜ Website blocking where supported 💎
-- ⬜ Reels/Shorts blocking where supported 💎 — selectors cannot be verified on a device here
+- 💎 Actual app blocking — **complete within the platform**: the Shield covers the distracting app and offers only the way back (`FocusCapabilities.kt:96`, `FocusProtectionRuntime.kt:348`). What Android forbids a normal app — force-stopping another app's process — needs Accessibility or device-owner provisioning, and the Accessibility grant was removed on the owner's instruction. Nothing further is implementable without reversing that decision
+- 💎 Website blocking — not implementable within the current permission set: a normal app cannot read another browser's page content or URL. Browser packages are recognised (`FocusTimerEngine.kt:247`) so a browser can be limited **as an app**, which is the honest version of this feature
+- 💎 Reels/Shorts blocking — the app-level half ships: short-form-only restriction per package and per Focus profile (`FocusProtectionRuntime.kt:146`, `FocusBlockerMode`). Selecting a surface inside another app's UI is not possible without Accessibility, so the remainder is not implementable
 - 🟡 Custom allowlist
-- ⬜ App opening limits
-- ⬜ Intentional opening confirmation
-- ⬜ Strict Mode with safe emergency exit
+- ✅ App opening limits — `FocusAppLimitRule.maxDailyOpenings` is enforced in the limit evaluator: at the cap the decision becomes `LIMIT_OPENINGS_REACHED` and intentional opening is refused (`FocusUsageEngine.kt:451`, `FocusModels.kt:64`), with the count carried into the Shield (`FocusProtectionRuntime.kt:236`)
+- ✅ Intentional opening confirmation — the Shield offers “open anyway” only when policy allows it, with a configurable delay and allowance window (`allowIntentionalOpen`, `suggestedDelaySeconds`, `suggestedAllowMinutes` at `FocusUsageEngine.kt:404`), granted through `FocusProtectionRuntime.grantIntentionalAllowance`. Hard limits override it (`FocusProtectionRuntime.kt:238`)
+- ✅ Strict Mode with safe emergency exit — `FocusBlockerMode.STRICT` refuses the intentional-opening allowance outright (`FocusProtectionRuntime.kt:225`, `:231`) while the Shield keeps a single exit route (`FocusShieldActivity.kt:151`), pinned by `P1b1004cFocusProtectionTest.kt:387`
 - 🟡 Screen-time reminders — usage access + reminder path exists
 - ✅ Permission audit and explicit user consent — `FocusCapabilities.kt:105` readiness matrix
 - 🟡 Current Google Play policy compliance — overlay-based approach is policy-safe; blocking would need an Accessibility-service review before it ships
@@ -324,7 +324,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - ✅ Quick Settings Focus Tile 💎 — `FocusTileService.kt:43`
 - 🟡 Start/stop session without opening app — tile path exists; device test pending
 - 🟡 Long-press settings shortcut
-- ⬜ Lockscreen and notification controls — no `MediaSession` in the tree
+- ✅ Lockscreen and notification controls — a `MediaSession` is attached only while a Focus session is actually running and released on every stop path (`FocusMediaSession.kt:1`, attached at `FocusForegroundService.kt:183`, released at `:372`). It advertises exactly pause and end — the same service actions the notification uses — and publishes no fabricated position. Pinned by `P5FocusLockscreenControlsTest.kt:1`
 - 🟡 Focus widget synchronization
 
 ---
@@ -409,7 +409,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 Encrypted local recordings
 - 🟡 Mood and tags
 - 🟡 Backup/restore of audio
-- ⬜ Offline transcription where supported
+- 💎 Offline transcription where supported — **not supported by the Android platform for recorded audio.** `SpeechRecognizer` is microphone-only: it cannot transcribe an existing file, and it cannot share the microphone with the recorder capturing the entry. Delivering this needs an on-device speech model dependency (owner decision, `docs/OWNER-ACTIONS.md` §7.3); a fake “transcribing…” state would be worse than not shipping it
 - 💎 Audio trimming
 
 ### 8.2 Markdown Export
@@ -431,7 +431,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 Automatic next step
 - 🟡 Pause/Skip/Previous/Extend
 - 💎 Voice announcements and ambient sounds — ambient half removed with the eliminated feature
-- ⬜ Lockscreen controls
+- ✅ Lockscreen controls — the guided-routine and focus sessions both surface through the same `MediaSession` (`FocusMediaSession.kt:1`); a routine that is running keeps its controls on the lockscreen for exactly as long as the foreground service is alive
 - 🟡 Completion summary
 - 🟡 Linked habit progress
 - 🟡 State recovery after interruption
