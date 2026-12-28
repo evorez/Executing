@@ -96,7 +96,7 @@ class FocusForegroundService : Service() {
 
     /** Lockscreen buttons re-enter the service through exactly the same actions as the notification. */
     private fun dispatchSessionAction(action: String) {
-        val intent = Intent(this, FocusForegroundService::class.java)
+        val intent: Intent = Intent(this, FocusForegroundService::class.java)
         intent.action = action
         startService(intent)
     }
@@ -189,7 +189,7 @@ class FocusForegroundService : Service() {
                 FocusMediaSession.attach(
                     context = applicationContext,
                     label = s.activeFocusLabel.ifBlank { "Focus session" },
-                    remainingMillis = runCatching {
+                    remainingMillis = runCatching<Long?> {
                         if (mode == FocusModeType.STOPWATCH) null
                         else {
                             FocusTimerEngine.computeRemainingSeconds(

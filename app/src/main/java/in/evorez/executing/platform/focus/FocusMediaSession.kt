@@ -114,21 +114,20 @@ object FocusMediaSession {
     }
 
     /** Builds the intents the session's buttons dispatch, so tests can assert on them directly. */
-    internal fun pauseIntent(context: Context): PendingIntent = PendingIntent.getService(
-        context,
-        912,
-        Intent(context, FocusForegroundService::class.java).apply {
-            action = FocusForegroundService.ACTION_PAUSE
-        },
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
+    internal fun pauseIntent(context: Context): PendingIntent =
+        servicePendingIntent(context, requestCode = 912, action = FocusForegroundService.ACTION_PAUSE)
 
-    internal fun endIntent(context: Context): PendingIntent = PendingIntent.getService(
-        context,
-        913,
-        Intent(context, FocusForegroundService::class.java).apply {
-            action = FocusForegroundService.ACTION_END
-        },
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-    )
+    internal fun endIntent(context: Context): PendingIntent =
+        servicePendingIntent(context, requestCode = 913, action = FocusForegroundService.ACTION_END)
+
+    private fun servicePendingIntent(context: Context, requestCode: Int, action: String): PendingIntent {
+        val target: Intent = Intent(context, FocusForegroundService::class.java)
+        target.action = action
+        return PendingIntent.getService(
+            context,
+            requestCode,
+            target,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
 }
