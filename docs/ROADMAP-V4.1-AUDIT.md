@@ -575,7 +575,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 Correct package name, versionCode and signing — `build.gradle.kts:14`, `:17`
 - ⬜ APK/AAB release validation
 - ⬜ Maintain agreed 50MB application-size ceiling
-- 🔧 CI compile, lint, debug/release unit tests and security checks — last read: Compile Guard PASS, `testDebugUnitTest` / `testReleaseUnitTest` / `lintRelease` FAILED (`838671e`), logs expired; nothing compiled since
+- 🟡 CI compile, lint, debug/release unit tests and security checks — `.github/workflows/android-build.yml:91` compiles KSP+debug/release, lints release and runs both unit-test suites with per-class reports; `.github/workflows/repo-gates.yml:1` (added) runs the six repo gates plus the deep audit on every push/PR and blocks on any failure. Last *measured* CI result is still the `838671e` run (compile PASS, unit tests/lint FAILED); nothing has been compiled since, and this workspace has no JDK — the next push is the measurement
 - ⬜ Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
 - 🟡 Signed production release only after required gates pass
 - 🟡 No public APK promotion in place of the official Play Store release — nothing in the repo promotes an APK; this is a process statement, not code
