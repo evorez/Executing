@@ -133,7 +133,9 @@ object StreakLeaderboardEngine {
         a.streak.longestExecutionStreak.compareTo(b.streak.longestExecutionStreak).let { if (it != 0) return -it }
         a.streak.totalQualifyingDays.compareTo(b.streak.totalQualifyingDays).let { if (it != 0) return -it }
         a.periodScore.compareTo(b.periodScore).let { if (it != 0) return -it }
-        compareDates(a.streak.lastQualifyingDateIso, b.streak.lastQualifyingDateIso).let { if (it != 0) return -it }
+        // compareDates already means "more recent first" (negative when a is newer), so it must
+        // not be negated again — that inversion put yesterday above today on a tie.
+        compareDates(a.streak.lastQualifyingDateIso, b.streak.lastQualifyingDateIso).let { if (it != 0) return it }
         // the last rule: a stable id, so two identical players keep a fixed order
         return a.participantId.compareTo(b.participantId)
     }

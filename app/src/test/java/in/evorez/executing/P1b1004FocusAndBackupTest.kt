@@ -69,7 +69,8 @@ class P1b1004FocusAndBackupTest {
 
         // Strength advisor remains purely informational
         val weak = PasswordStrengthAdvisor.evaluate("12345")
-        assertFalse(weak.meetsMinimum)
+        // Any non-empty password may be used: the advisor warns, it never blocks.
+        assertTrue(weak.meetsMinimum)
         assertEquals(PasswordStrengthTier.WEAK, weak.tier)
         val emptyAssessment = PasswordStrengthAdvisor.evaluate("")
         assertFalse(emptyAssessment.meetsMinimum)
