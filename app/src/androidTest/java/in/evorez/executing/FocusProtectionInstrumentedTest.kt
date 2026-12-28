@@ -50,7 +50,6 @@ class FocusProtectionInstrumentedTest {
             appBlockerStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
             intentionalOpeningStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
             shortFormFeedStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
-            websiteProtectionStatus = FocusCapabilityStatus.POLICY_BOUNDED,
             protectionReadiness = FocusProtectionReadiness.PERMISSION_REQUIRED,
             protectionReadinessReason = "Grant optional Accessibility Guard or Usage Access.",
             canDisplayCompliantReminderNotification = true

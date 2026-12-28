@@ -106,7 +106,9 @@ class P1b1008ExperienceInstrumentedTest {
         composeRule.setContent {
             ExecutingTheme(settings = AppSettings(appEdition = AppEdition.CLASSIC)) {
                 VisualPermissionPrimerSheet(
-                    kind = VisualPermissionKind.ACCESSIBILITY_GUARD,
+                    // Usage Access is the screen-reading guard the Shield can actually use;
+                    // the old ACCESSIBILITY_GUARD kind no longer exists.
+                    kind = VisualPermissionKind.USAGE_ACCESS,
                     onConfirmContinue = {},
                     onDecline = { declined = true }
                 )
