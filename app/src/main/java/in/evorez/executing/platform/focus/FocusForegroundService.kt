@@ -1,5 +1,7 @@
 package `in`.evorez.executing.platform.focus
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -41,7 +43,7 @@ import kotlinx.coroutines.launch
  */
 class FocusForegroundService : Service() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BackgroundWork.exceptionHandler)
     private var settingsJob: Job? = null
     private var monitorJob: Job? = null
 

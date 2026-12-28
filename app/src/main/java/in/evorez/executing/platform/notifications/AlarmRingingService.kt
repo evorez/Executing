@@ -77,7 +77,7 @@ class AlarmRingingService : Service() {
         }
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + BackgroundWork.exceptionHandler)
     private var mediaPlayer: MediaPlayer? = null
     private var vibrator: Vibrator? = null
     private var autoStopJob: Job? = null

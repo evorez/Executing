@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import `in`.evorez.executing.R
+import `in`.evorez.executing.core.AppLog
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupPreview
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -20,6 +21,7 @@ import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import `in`.evorez.executing.platform.notifications.ReminderScheduler
 import `in`.evorez.executing.widget.WidgetRefresher
 import `in`.evorez.executing.platform.security.AppLockManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,6 +85,32 @@ class CloudAccountController(
     private val remoteStorage: CloudBackupRemoteStorage = HttpGoogleDriveAppDataClient(),
     private val onAfterDataMutated: suspend () -> Unit = {}
 ) {
+
+    /**
+     * Every fire-and-forget task in this controller goes through here.
+     *
+     * A plain `scope.launch(…)` on an injected scope has no exception handler: a throw escapes to
+     * the thread's uncaught handler, which crashes the process on a device and is reported against
+     * whichever test starts next in a JVM run. Cloud work talks to Play services, the network, the
+     * database and DataStore — all of which can fail — so a failure has to land in the controller's
+     * own state instead of escaping.
+     */
+    private fun launchSafely(block: suspend CoroutineScope.() -> Unit): Job =
+        scope.launch {
+            try {
+                block()
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (failure: Throwable) {
+                AppLog.warn(TAG, "cloud account task failed", failure)
+                _uiState.update { it.copy(isBusy = false, busyLabel = "") }
+            }
+        }
+
+    private companion object {
+        private const val TAG = "CloudAccountController"
+    }
+
     private val _uiState = MutableStateFlow(
         CloudAccountUiState(isOAuthConfigured = googleAuthClient.isConfigured(appContext))
     )
@@ -137,7 +165,7 @@ class CloudAccountController(
                     isRetryableError = false
                 )
             }
-            activeAuthJob = scope.launch {
+            activeAuthJob = launchSafely {
                 AppLockManager.beginExternalAuthFlow()
                 val outcome = try {
                     if (forceAccountChooser) {
@@ -197,7 +225,7 @@ class CloudAccountController(
 
                 // Cache profile avatar asynchronously in noBackupFilesDir
                 if (profile.photoUrl.isNotBlank()) {
-                    scope.launch {
+                    launchSafely {
                         val cachedPath = ProfileAvatarDownloader.downloadAndCache(
                             context = appContext,
                             accountKey = profile.accountKey,
@@ -328,7 +356,7 @@ class CloudAccountController(
 
     fun bypassUnconfiguredAuthForDev() {
         if (!GoogleAuthConfig.isDevUnconfiguredBypassAllowed() || googleAuthClient.isConfigured(appContext)) return
-        scope.launch {
+        launchSafely {
             prefs.update { cur ->
                 cur.copy(
                     cloudAccountV1 = cur.cloudAccountV1.copy(
@@ -346,7 +374,7 @@ class CloudAccountController(
     }
 
     fun continueLocalSignedInWithoutDrive() {
-        scope.launch {
+        launchSafely {
             prefs.update { cur ->
                 cur.copy(
                     cloudAccountV1 = cur.cloudAccountV1.copy(
@@ -385,7 +413,7 @@ class CloudAccountController(
                     statusMessage = null
                 )
             }
-            activeAuthJob = scope.launch {
+            activeAuthJob = launchSafely {
                 val profile = prefs.getSnapshot().cloudAccountV1.toProfileOrNull()
                 if (profile == null) {
                     _uiState.update { it.copy(isBusy = false, busyLabel = "") }
@@ -477,7 +505,7 @@ class CloudAccountController(
     }
 
     fun handleDriveConsentResult(data: Intent?) {
-        scope.launch {
+        launchSafely {
             val snap = prefs.getSnapshot()
             val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
             _uiState.update { it.copy(activeModal = null, isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_verifying_google_drive_access)) }
@@ -712,7 +740,7 @@ class CloudAccountController(
     }
 
     fun keepLocalAndSyncNow(context: Context = appContext) {
-        scope.launch {
+        launchSafely {
             prefs.update { cur ->
                 cur.copy(
                     cloudAccountV1 = cur.cloudAccountV1.copy(
@@ -730,7 +758,7 @@ class CloudAccountController(
         passwordChars: CharArray? = null,
         includeVoiceAudio: Boolean? = null
     ) {
-        scope.launch {
+        launchSafely {
             val snap = prefs.getSnapshot()
             val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
             val mode = snap.cloudAccountV1.encryptionModeEnum()
@@ -929,7 +957,7 @@ class CloudAccountController(
         passwordChars: CharArray? = null,
         navigateHomeOnSuccess: Boolean = false
     ) {
-        scope.launch {
+        launchSafely {
             val snap = prefs.getSnapshot()
             val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
             if (generation.encryptionMode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED &&
@@ -1095,7 +1123,7 @@ class CloudAccountController(
         rememberForAutomaticBackups: Boolean,
         runImmediateEncryptedBackup: Boolean = true
     ) {
-        scope.launch {
+        launchSafely {
             val snap = prefs.getSnapshot()
             val accountKey = snap.cloudAccountV1.signedInAccountKey
             if (accountKey.isBlank()) {
@@ -1160,7 +1188,7 @@ class CloudAccountController(
     }
 
     fun switchToStandardEncryptionMode() {
-        scope.launch {
+        launchSafely {
             val snap = prefs.getSnapshot()
             val accountKey = snap.cloudAccountV1.signedInAccountKey
             if (accountKey.isNotBlank()) {
@@ -1188,7 +1216,7 @@ class CloudAccountController(
         changeTriggeredEnabled: Boolean? = null,
         wifiOnly: Boolean? = null
     ) {
-        scope.launch {
+        launchSafely {
             prefs.update { cur ->
                 val c = cur.cloudAccountV1
                 cur.copy(
@@ -1205,7 +1233,7 @@ class CloudAccountController(
     }
 
     fun disconnectDrive() {
-        scope.launch {
+        launchSafely {
             val snap = prefs.getSnapshot()
             val cloud = snap.cloudAccountV1
             if (cloud.signedInAccountKey.isNotBlank()) {
@@ -1229,7 +1257,7 @@ class CloudAccountController(
     }
 
     fun deleteAllCloudBackups() {
-        scope.launch {
+        launchSafely {
             val snap = prefs.getSnapshot()
             val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
             _uiState.update { it.copy(isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_deleting_cloud_backups), errorMessage = null) }
@@ -1315,7 +1343,7 @@ class CloudAccountController(
      * remain separate operations.
      */
     fun signOut() {
-        scope.launch {
+        launchSafely {
             val snap = prefs.getSnapshot()
             val accountKey = snap.cloudAccountV1.signedInAccountKey
             if (accountKey.isNotBlank()) {
@@ -1356,7 +1384,7 @@ class CloudAccountController(
     }
 
     fun deleteLocalDataOnly(alsoSignOut: Boolean = false) {
-        scope.launch {
+        launchSafely {
             _uiState.update { it.copy(isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_deleting_local_workspace)) }
             val snap = prefs.getSnapshot()
             val accountKey = snap.cloudAccountV1.signedInAccountKey

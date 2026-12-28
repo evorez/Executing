@@ -1,5 +1,7 @@
 package `in`.evorez.executing.platform.focus
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
@@ -29,7 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class FocusTileService : TileService() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + BackgroundWork.exceptionHandler)
     private val clickInFlight = AtomicBoolean(false)
 
     override fun onTileAdded() {

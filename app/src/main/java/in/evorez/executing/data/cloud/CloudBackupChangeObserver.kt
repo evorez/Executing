@@ -1,5 +1,7 @@
 package `in`.evorez.executing.data.cloud
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import `in`.evorez.executing.core.AppLog
 
 import android.content.Context
@@ -26,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object CloudBackupChangeObserver {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + BackgroundWork.exceptionHandler)
     private val installed = AtomicBoolean(false)
     private val suppressed = AtomicBoolean(false)
     private var debounceJob: Job? = null

@@ -1,5 +1,7 @@
 package `in`.evorez.executing
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import android.app.Application
 import android.content.ComponentCallbacks2
 import `in`.evorez.executing.data.backup.BackupManager
@@ -47,7 +49,7 @@ class ExecutingApplication : Application() {
     val currentActivity: android.app.Activity?
         get() = resumedActivity?.get()
 
-    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + BackgroundWork.exceptionHandler)
 
     // Workspace-backed singletons are resettable on purpose. An account switch moves the Room
     // pointer to another file, so the previously created database/repository must be dropped or
