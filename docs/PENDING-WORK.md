@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**261 open items** — impl 20 · test 201 · owner 40  |  🟡 217 · 🔧 0 · ⬜ 20 · 💎 24
+**260 open items** — impl 19 · test 201 · owner 40  |  🟡 217 · 🔧 0 · ⬜ 19 · 💎 24
 
 ## P0 — 7 open
 
@@ -340,9 +340,9 @@ _owner (2)_
 - 🟡 Secrets and credentials excluded from repository/APK — no signing material in the tree; OAuth ids are public by design
 - 🟡 Account deletion and privacy policy behavior consistent
 
-## P13 — 21 open
+## P13 — 20 open
 
-_impl (15)_
+_impl (14)_
 
 - ⬜ Current Play Billing library and target API requirements verified — dependency present, version vs current Play policy not verified here
 - ⬜ Product IDs, subscriptions and base plans
@@ -357,7 +357,6 @@ _impl (15)_
 - ⬜ No intrusive ads or fake reward completion
 - ⬜ Current Play Console policy compliance
 - ⬜ APK/AAB release validation
-- ⬜ Maintain agreed 50MB application-size ceiling
 - ⬜ Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
 
 _test (4)_

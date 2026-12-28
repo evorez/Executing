@@ -57,9 +57,16 @@ Legend: 🔴 required before the next public release · 🟡 required before the
 
 ## 6. Device QA passes 🟡
 
-These items are marked *runtime unverified* in `docs/PENDING-WORK.md` because no emulator or phone
-is attached to this environment. Each needs a 10-minute manual pass; a checklist per item already
-exists in the roadmap text.
+These items are marked *runtime unverified* in `docs/PENDING-WORK.md` because no phone is attached to
+this environment. Each needs a 10-minute manual pass; a checklist per item already exists in the
+roadmap text.
+
+**Reconciliation (217 vs 206).** The old “206-item device list” was a hand count that mixed verification,
+owner and premium rows. The authoritative breakdown is in `docs/VERIFICATION-MATRIX.md` →
+*Reconciliation*: 29 rows genuinely need a phone, 17 need the owner or an external service, and the
+other 215 of the 261 open rows are automatable here. Emulator instrumentation is **not** device-only —
+it already runs in CI (`connectedDebugAndroidTest`, 38/56 executed), so the “no emulator attached”
+wording above refers to this coding sandbox only.
 
 | Area | What to do on the device |
 |------|--------------------------|

@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/roadmap_checkboxes.py`.
 Titles only — the evidence (`path:line`) lives in the master roadmap.
 
-**383 items** — [x] done **103** · [ ] pending **261** (🟡 217 · 🔧 0 · ⬜ 20 · 💎 24) · [-] eliminated **19**
+**383 items** — [x] done **104** · [ ] pending **260** (🟡 217 · 🔧 0 · ⬜ 19 · 💎 24) · [-] eliminated **19**
 
 P3 (UI/UX redesign) and P13 (monetization) are excluded from the current completion mandate; the OCR / timetable-scanning family is eliminated outright.
 
@@ -490,7 +490,7 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [ ] Current Play Console policy compliance _(not implemented)_
 - [ ] Correct package name, versionCode and signing _(wired, needs a device pass)_
 - [ ] APK/AAB release validation _(not implemented)_
-- [ ] Maintain agreed 50MB application-size ceiling _(not implemented)_
+- [x] Maintain agreed 50MB application-size ceiling
 - [x] CI compile, lint, debug/release unit tests and security checks
 - [ ] Device smoke tests and upgrade/migration tests _(not implemented)_
 - [ ] Signed production release only after required gates pass _(wired, needs a device pass)_

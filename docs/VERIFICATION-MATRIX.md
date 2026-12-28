@@ -4,7 +4,7 @@ Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/verification_matrix.py`.
 Every pending row is assigned exactly one way it can be proven, in this precedence:
 owner/external → physical device → emulator → Robolectric → JVM unit.
 
-**261 pending items classified**
+**260 pending items classified**
 
 | Bucket | Items | Share |
 |---|---|---|
@@ -12,7 +12,7 @@ owner/external → physical device → emulator → Robolectric → JVM unit.
 | Robolectric | 163 | 62% |
 | Emulator instrumentation | 46 | 17% |
 | Physical device only | 29 | 11% |
-| Owner / external service | 17 | 6% |
+| Owner / external service | 16 | 6% |
 
 ## Per phase
 
@@ -31,16 +31,16 @@ owner/external → physical device → emulator → Robolectric → JVM unit.
 | P10 | 0 | 23 | 1 | 0 | 0 | 24 |
 | P11 | 0 | 11 | 4 | 0 | 0 | 15 |
 | P12 | 0 | 9 | 1 | 0 | 2 | 12 |
-| P13 | 0 | 11 | 1 | 0 | 9 | 21 |
+| P13 | 0 | 11 | 1 | 0 | 8 | 20 |
 
 ## Reconciliation: the “217 pending” headline vs the “206-item device list”
 
 The two numbers measured different axes, and neither was a device count. With this run:
 
-- **217** rows are marked 🟡 (“code exists, needs confirmation”) — the roadmap headline. The other **44** pending rows are ⬜ not-started or 💎 premium, which are not verification at all.
-- **261** rows are still open in total. The superseded “206-item device list” was a hand count that mixed verification rows, owner rows and premium rows; the only defensible device figure is the classification below.
-- Of the 261 open rows, **29** need real hardware, **17** need the owner or an external service, and **215** are automatable here (JVM + Robolectric + emulator).
-- Device + owner together are **46** rows — that, not 206, is the honest “cannot be finished by an agent alone” number, and every one of them is listed by name below.
+- **217** rows are marked 🟡 (“code exists, needs confirmation”) — the roadmap headline. The other **43** pending rows are ⬜ not-started or 💎 premium, which are not verification at all.
+- **260** rows are still open in total. The superseded “206-item device list” was a hand count that mixed verification rows, owner rows and premium rows; the only defensible device figure is the classification below.
+- Of the 260 open rows, **29** need real hardware, **16** need the owner or an external service, and **215** are automatable here (JVM + Robolectric + emulator).
+- Device + owner together are **45** rows — that, not 206, is the honest “cannot be finished by an agent alone” number, and every one of them is listed by name below.
 
 ## Items by bucket
 
@@ -337,7 +337,7 @@ _P8_
 _P9_
 - [ ] **P9** Historical performance data — mentions “performance”
 
-### Owner / external service — 17
+### Owner / external service — 16
 
 _P0_
 - [ ] **P0** Google Cloud project and OAuth production configuration — mentions “oauth”
@@ -357,7 +357,6 @@ _P13_
 - [ ] **P13** AdMob account/app readiness verification — mentions “admob”
 - [ ] **P13** Current Play Console policy compliance — mentions “play console”
 - [ ] **P13** Correct package name, versionCode and signing — mentions “signing”
-- [ ] **P13** Maintain agreed 50MB application-size ceiling — mentions “50mb”
 - [ ] **P13** Device smoke tests and upgrade/migration tests — mentions “device smoke”
 - [ ] **P13** Signed production release only after required gates pass — mentions “release only”
 - [ ] **P13** No public APK promotion in place of the official Play Store release — mentions “play store”
