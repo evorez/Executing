@@ -1593,4 +1593,6 @@
     <string name="smart_paste_done_as_pending">Import as Pending</string>
     <string name="smart_paste_done_skip">Skip Completed Items</string>
     <string name="smart_paste_analyzing">Analyzing…</string>
+    <string name="a11y_website">Evorez website</string>
+    <string name="backup_restore_skipped_items">Restore finished with %1$d skipped item(s) — see logs.</string>
 </resources>

@@ -125,7 +125,10 @@ class CloudBackupWorker(
                     }
                 }
                 is RemoteCloudResult.Failure -> {
-                    if (CloudFailurePolicy.requiresUserReauthorization(emailCheck.error)) {
+                    val error = emailCheck.error
+                    // A dead grant is not a network problem: stop the schedule and ask for a
+                    // reconnect instead of retrying a call that cannot succeed.
+                    if (CloudFailurePolicy.requiresUserReauthorization(error)) {
                         pauseUntilReauthorized(prefs, requestedAccountKey)
                         return Result.success()
                     }
@@ -133,8 +136,6 @@ class CloudBackupWorker(
                     // token, a dead network or a full Drive could still finish with the status
                     // reading SYNCED - a green light over a backup that never happened. Refuse the
                     // upload, record the real reason, and let WorkManager back off.
-                    val error = emailCheck.error
-                    // Unauthorized never reaches here: it is handled above as a re-auth.
                     val retryable = error is RemoteCloudError.NetworkOrTransient
                     prefs.update {
                         it.copy(
@@ -160,7 +161,7 @@ class CloudBackupWorker(
                 it.copy(
                     cloudAccountV1 = it.cloudAccountV1.copy(
                         lastCloudStatus = CloudBackupSyncStatus.BACKING_UP.name,
-                        lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_backing_up_to_google_drive)
+                        lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_backing_up_to_google)
                     )
                 )
             }

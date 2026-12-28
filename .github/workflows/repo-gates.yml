@@ -59,6 +59,7 @@ jobs:
 
           # Blocking gates: these must be green before anything ships.
           run_gate preflight   scripts/preflight.py
+          run_gate resources   scripts/res_ref_check.py
           run_gate strings     scripts/strings_audit.py
           run_gate roadmap     scripts/roadmap_verify.py
           run_gate v41-audit   scripts/v41_verify.py

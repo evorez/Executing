@@ -372,7 +372,7 @@ object CloudBackupCoordinator {
                 passwordChars.fill('\u0000')
                 return res.fold(
                     onSuccess = { preview ->
-                        markRestoreCompleted(prefs, generation, preview)
+                        markRestoreCompleted(prefs, generation, preview, context)
                         CloudRestoreOutcome.Success(preview)
                     },
                     onFailure = { err ->
@@ -396,7 +396,7 @@ object CloudBackupCoordinator {
                 )
                 return res.fold(
                     onSuccess = { preview ->
-                        markRestoreCompleted(prefs, generation, preview)
+                        markRestoreCompleted(prefs, generation, preview, context)
                         CloudRestoreOutcome.Success(preview)
                     },
                     onFailure = { err ->
@@ -449,7 +449,8 @@ object CloudBackupCoordinator {
     private suspend fun markRestoreCompleted(
         prefs: PreferencesRepository,
         generation: CloudBackupGenerationSummary,
-        preview: BackupPreview
+        preview: BackupPreview,
+        context: Context?
     ) {
         val isPasswordEncrypted = generation.encryptionMode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED
         prefs.update { cur ->

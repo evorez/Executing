@@ -1587,4 +1587,6 @@
     <string name="smart_paste_done_as_pending">Импортировать как ожидающие</string>
     <string name="smart_paste_done_skip">Пропустить выполненные</string>
     <string name="smart_paste_analyzing">Анализ…</string>
+    <string name="a11y_website">Сайт Evorez</string>
+    <string name="backup_restore_skipped_items">Восстановление завершено, пропущено элементов: %1$d — подробности в журнале.</string>
 </resources>

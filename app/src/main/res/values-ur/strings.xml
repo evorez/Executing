@@ -1587,4 +1587,6 @@
     <string name="smart_paste_done_as_pending">زیرِ التوا کے طور پر درآمد کریں</string>
     <string name="smart_paste_done_skip">مکمل شدہ آئٹمز چھوڑ دیں</string>
     <string name="smart_paste_analyzing">تجزیہ ہو رہا ہے…</string>
+    <string name="a11y_website">Evorez ویب سائٹ</string>
+    <string name="backup_restore_skipped_items">بحالی مکمل ہوئی، %1$d آئٹمز چھوڑ دیے گئے — لاگز دیکھیں۔</string>
 </resources>

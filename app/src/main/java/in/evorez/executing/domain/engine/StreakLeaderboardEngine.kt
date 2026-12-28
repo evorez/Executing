@@ -74,7 +74,7 @@ object StreakLeaderboardEngine {
             isLive(last, today, activeWindowDays)
         }
 
-        val ordered = live.sortedWith(comparator()).map { it.first }
+        val ordered = live.map { it.first }.sortedWith(comparator())
         val rows = ordered.mapIndexed { index, entrant ->
             row(index + 1, entrant, decidedBy = decisionAgainst(ordered.getOrNull(index - 1), entrant))
         }

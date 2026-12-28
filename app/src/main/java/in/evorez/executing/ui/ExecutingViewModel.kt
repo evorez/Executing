@@ -2925,7 +2925,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         if (droppedVoice > 0) {
             _messages.tryEmit(app.getString(R.string.backup_restore_skipped_voice_clips, droppedVoice))
         } else {
-            _messages.tryEmit("Restore finished with ${entries.size} skipped item(s) — see logs.")
+            _messages.tryEmit(app.getString(R.string.backup_restore_skipped_items, entries.size))
         }
     }
 
