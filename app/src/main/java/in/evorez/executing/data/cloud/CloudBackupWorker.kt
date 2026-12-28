@@ -2,8 +2,8 @@ package `in`.evorez.executing.data.cloud
 
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.content.Context
-import android.util.Log
 import `in`.evorez.executing.R
+import `in`.evorez.executing.core.AppLog
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -212,7 +212,7 @@ class CloudBackupWorker(
                 // status still reading BACKING_UP, so the UI spun forever. A full disk also arrived
                 // here - and a full disk is not worth five exponential retries.
                 val diskFull = isStorageFull(t)
-                Log.w(
+                AppLog.warn(
                     TAG,
                     "Cloud backup aborted before upload (diskFull=$diskFull): ${t.javaClass.simpleName}",
                     t

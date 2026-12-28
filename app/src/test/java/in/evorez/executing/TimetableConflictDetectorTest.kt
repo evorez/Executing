@@ -101,8 +101,13 @@ class TimetableConflictDetectorTest {
         val open = entry(1, "Maths", day = 1, start = 540, end = 600, from = "2026-01-01")
         assertTrue(TimetableConflictDetector.isInForceOn(open, LocalDate.parse("2030-01-01")))
 
+        // A corrupted start date fails open: the conflict list is advisory, so showing a class
+        // that may not run is better than hiding one that does. Only a *valid* future date
+        // withholds the entry.
         val broken = entry(2, "Maths", day = 1, start = 540, end = 600, from = "not-a-date")
         assertTrue(TimetableConflictDetector.isInForceOn(broken, LocalDate.parse("2026-05-05")))
-        assertFalse(TimetableConflictDetector.isInForceOn(broken, LocalDate.parse("2025-12-31")))
+        assertTrue(TimetableConflictDetector.isInForceOn(broken, LocalDate.parse("2025-12-31")))
+        val future = entry(3, "Maths", day = 1, start = 540, end = 600, from = "2027-01-01")
+        assertFalse(TimetableConflictDetector.isInForceOn(future, LocalDate.parse("2026-05-05")))
     }
 }

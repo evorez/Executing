@@ -111,9 +111,11 @@ class P1b1005cAuditAndRegressionTest {
             "app/src/main/java/in/evorez/executing/ui/screens/rewards/PremiumPlansScreen.kt"
         ).readText()
 
-        assertThat(premium).contains("Choose your ")
-        assertThat(premium).contains("experience")
-        assertThat(premium).contains("Continue Free")
+        // Copy moved into res/values/strings.xml (hi/ur/ru as well); the layout invariant is that
+        // this screen reads those three strings from resources.
+        assertThat(premium).contains("R.string.ui_choose_your")
+        assertThat(premium).contains("R.string.ui_experience")
+        assertThat(premium).contains("R.string.ui_continue_free")
         assertThat(premium).contains("R.drawable.executing_logo")
         assertThat(premium).contains("EditionPreviewCarousel(")
         assertThat(premium).contains("FullScreenEditionPreview(")

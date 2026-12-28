@@ -68,10 +68,13 @@ object PasswordStrengthAdvisor {
             )
         }
         if (len < MIN_PASSWORD_LENGTH) {
+            // Weak, never blocking: the owner rule is that any non-empty password may be used.
+            // Reporting meetsMinimum = false here made a 4-character password look unusable even
+            // though acceptsForBackup() would take it.
             return PasswordStrengthAssessment(
                 tier = PasswordStrengthTier.WEAK,
                 label = PasswordStrengthTier.WEAK.label,
-                meetsMinimum = false,
+                meetsMinimum = true,
                 guidance = "Short password ($len chars). $RECOMMENDED_PASSWORD_LENGTH+ characters recommended, though any non-empty password is accepted."
             )
         }

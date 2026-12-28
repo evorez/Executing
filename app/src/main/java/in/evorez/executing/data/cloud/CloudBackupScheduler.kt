@@ -1,7 +1,8 @@
 package `in`.evorez.executing.data.cloud
 
+import `in`.evorez.executing.core.AppLog
+
 import android.content.Context
-import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.Data
@@ -59,7 +60,7 @@ object CloudBackupScheduler {
         val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: run {
             // Without WorkManager there is no schedule at all: the toggle would stay on and
             // nothing would ever run. That has to be visible in logcat, not inferred later.
-            Log.w(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
+            AppLog.warn(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
             return
         }
         if (accountKey.isBlank() || !isEligibleForAutoBackup(settings) || !cloud.dailyScheduleEnabled) {
@@ -105,7 +106,7 @@ object CloudBackupScheduler {
         val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: run {
             // Without WorkManager there is no schedule at all: the toggle would stay on and
             // nothing would ever run. That has to be visible in logcat, not inferred later.
-            Log.w(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
+            AppLog.warn(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
             return
         }
 
@@ -136,7 +137,7 @@ object CloudBackupScheduler {
         val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: run {
             // Without WorkManager there is no schedule at all: the toggle would stay on and
             // nothing would ever run. That has to be visible in logcat, not inferred later.
-            Log.w(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
+            AppLog.warn(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
             return
         }
         wm.cancelAllWorkByTag(accountTag(clean))

@@ -822,12 +822,15 @@ class P21GoogleAuthAndCloudBackupTest {
             "android.permission.CAMERA",
             "android.permission.READ_CONTACTS",
             "android.permission.ACCESS_FINE_LOCATION",
-            "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.BIND_VPN_SERVICE",
             "android.permission.WRITE_SETTINGS"
         ).forEach { forbidden ->
             assertThat(manifest).doesNotContain(forbidden)
         }
+        // SYSTEM_ALERT_WINDOW is declared for the opt-in Focus Shield overlay, which cannot read
+        // the screen; the screen-reading Accessibility route is what must never appear.
+        assertThat(manifest).doesNotContain("BIND_ACCESSIBILITY_SERVICE")
+        assertThat(manifest).doesNotContain("android.accessibilityservice")
 
         val libsToml = File(root, "gradle/libs.versions.toml").readText()
         val buildGradle = File(root, "app/build.gradle.kts").readText()

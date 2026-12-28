@@ -1,7 +1,8 @@
 package `in`.evorez.executing.data.cloud
 
+import `in`.evorez.executing.core.AppLog
+
 import android.content.Context
-import android.util.Log
 import androidx.room.InvalidationTracker
 import `in`.evorez.executing.data.db.ExecutingDatabase
 import `in`.evorez.executing.data.preferences.AppSettings
@@ -164,7 +165,7 @@ object CloudBackupChangeObserver {
             delay(2_500L)
             if (suppressed.get()) return@launch
             val settings = runCatching { prefs.getSnapshot() }.getOrNull() ?: run {
-                    Log.w("CloudBackupChangeObserver", "settings snapshot unavailable - skipped the " +
+                    AppLog.warn("CloudBackupChangeObserver", "settings snapshot unavailable - skipped the " +
                         "change-triggered backup")
                     return@launch
                 }
