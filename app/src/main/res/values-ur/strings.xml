@@ -1566,4 +1566,25 @@
     <string name="ui_exported_markdown_notes_and_linked_audio_files_are_saved">نکالے گئے Markdown نوٹس اور منسلک آڈیو فائلیں آپ کے چنے فولڈر میں بغیر انکرپشن محفوظ کی جاتی ہیں، تاکہ Obsidian جیسے بیرونی ایڈیٹر پڑھ سکیں۔ نجی فولڈر چنیں اور پاس ورڈ محفوظ آرکائیو کے لیے Encrypted Backup استعمال کریں۔</string>
     <string name="ui_weights_normalize_automatically_to_100" formatted="false">وزن خود بخود 100% پر معمول بن جاتے ہیں۔</string>
     <string name="cloud_msg_authorization_expired_reconnect">Google کی اجازت ختم ہو گئی۔ بیک اپ دوبارہ شروع کرنے کے لیے Settings میں Google Drive دوبارہ جوڑیں۔</string>
+    <string name="smart_paste_sep_auto">خودکار شناخت</string>
+    <string name="smart_paste_sep_new_lines">نئی سطریں</string>
+    <string name="smart_paste_sep_paragraphs">پیراگراف</string>
+    <string name="smart_paste_sep_commas">کامے</string>
+    <string name="smart_paste_sep_semicolons">سیمی کولن</string>
+    <string name="smart_paste_sep_custom">حسبِ ضرورت جداکنندہ</string>
+    <string name="smart_paste_fmt_empty">کوئی متن نہیں</string>
+    <string name="smart_paste_fmt_structured_list">منظم فہرست</string>
+    <string name="smart_paste_fmt_checklist">چیک لسٹ</string>
+    <string name="smart_paste_fmt_paragraphs">پیراگراف</string>
+    <string name="smart_paste_fmt_line_by_line">سطر بہ سطر</string>
+    <string name="smart_paste_fmt_comma_separated">کامے سے الگ</string>
+    <string name="smart_paste_fmt_semicolon_separated">سیمی کولن سے الگ</string>
+    <string name="smart_paste_fmt_mixed">ملی جلی فارمیٹنگ</string>
+    <string name="smart_paste_fmt_custom_separator">حسبِ ضرورت جداکنندہ</string>
+    <string name="smart_paste_dup_keep_all">سب رکھیں</string>
+    <string name="smart_paste_dup_skip_suggested">تجویز کردہ نقول چھوڑ دیں</string>
+    <string name="smart_paste_dup_review">ایک ایک کر کے دیکھیں</string>
+    <string name="smart_paste_done_as_pending">زیرِ التوا کے طور پر درآمد کریں</string>
+    <string name="smart_paste_done_skip">مکمل شدہ آئٹمز چھوڑ دیں</string>
+    <string name="smart_paste_analyzing">تجزیہ ہو رہا ہے…</string>
 </resources>

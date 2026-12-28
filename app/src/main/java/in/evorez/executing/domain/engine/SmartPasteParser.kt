@@ -1,38 +1,45 @@
 package `in`.evorez.executing.domain.engine
 
+import `in`.evorez.executing.R
 import `in`.evorez.executing.data.db.HabitEntity
+import androidx.annotation.StringRes
 import java.time.LocalDate
 
-enum class SmartPasteSeparatorMode(val label: String) {
-    AUTO_DETECT("Auto Detect"),
-    NEW_LINES("New Lines"),
-    PARAGRAPHS("Paragraphs"),
-    COMMAS("Commas"),
-    SEMICOLONS("Semicolons"),
-    CUSTOM("Custom Separator")
+/*
+ * Labels are resource ids, never English text: these chips render in Hindi, Urdu and Russian too.
+ * The parser itself stays language-free — only the chip text is localized.
+ */
+
+enum class SmartPasteSeparatorMode(@StringRes val labelRes: Int) {
+    AUTO_DETECT(R.string.smart_paste_sep_auto),
+    NEW_LINES(R.string.smart_paste_sep_new_lines),
+    PARAGRAPHS(R.string.smart_paste_sep_paragraphs),
+    COMMAS(R.string.smart_paste_sep_commas),
+    SEMICOLONS(R.string.smart_paste_sep_semicolons),
+    CUSTOM(R.string.smart_paste_sep_custom)
 }
 
-enum class SmartPasteDetectedFormat(val label: String) {
-    EMPTY("No Text"),
-    STRUCTURED_LIST("Structured List"),
-    CHECKLIST("Checklist"),
-    PARAGRAPHS("Paragraphs"),
-    NEW_LINES("Line by Line"),
-    COMMA_SEPARATED("Comma Separated"),
-    SEMICOLON_SEPARATED("Semicolon Separated"),
-    MIXED_FORMATTING("Mixed Formatting"),
-    CUSTOM_SEPARATOR("Custom Separator")
+enum class SmartPasteDetectedFormat(@StringRes val labelRes: Int) {
+    EMPTY(R.string.smart_paste_fmt_empty),
+    STRUCTURED_LIST(R.string.smart_paste_fmt_structured_list),
+    CHECKLIST(R.string.smart_paste_fmt_checklist),
+    PARAGRAPHS(R.string.smart_paste_fmt_paragraphs),
+    NEW_LINES(R.string.smart_paste_fmt_line_by_line),
+    COMMA_SEPARATED(R.string.smart_paste_fmt_comma_separated),
+    SEMICOLON_SEPARATED(R.string.smart_paste_fmt_semicolon_separated),
+    MIXED_FORMATTING(R.string.smart_paste_fmt_mixed),
+    CUSTOM_SEPARATOR(R.string.smart_paste_fmt_custom_separator)
 }
 
-enum class DuplicateHandlingMode(val label: String) {
-    KEEP_ALL("Keep All"),
-    SKIP_SUGGESTED("Skip Suggested Duplicates"),
-    REVIEW_INDIVIDUALLY("Review Individually")
+enum class DuplicateHandlingMode(@StringRes val labelRes: Int) {
+    KEEP_ALL(R.string.smart_paste_dup_keep_all),
+    SKIP_SUGGESTED(R.string.smart_paste_dup_skip_suggested),
+    REVIEW_INDIVIDUALLY(R.string.smart_paste_dup_review)
 }
 
-enum class CompletedHandlingMode(val label: String) {
-    IMPORT_AS_PENDING("Import as Pending"),
-    SKIP_COMPLETED("Skip Completed Items")
+enum class CompletedHandlingMode(@StringRes val labelRes: Int) {
+    IMPORT_AS_PENDING(R.string.smart_paste_done_as_pending),
+    SKIP_COMPLETED(R.string.smart_paste_done_skip)
 }
 
 data class SmartPasteCandidate(

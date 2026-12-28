@@ -1566,4 +1566,25 @@
     <string name="ui_exported_markdown_notes_and_linked_audio_files_are_saved">Экспортированные Markdown-заметки и аудио сохраняются без шифрования, чтобы их читал Obsidian. Выберите приватную папку, а для архива с паролем — «Шифрованная копия».</string>
     <string name="ui_weights_normalize_automatically_to_100" formatted="false">Веса автоматически нормализуются до 100%.</string>
     <string name="cloud_msg_authorization_expired_reconnect">Срок авторизации Google истёк. Подключите Google Drive заново в настройках, чтобы возобновить копии.</string>
+    <string name="smart_paste_sep_auto">Автоопределение</string>
+    <string name="smart_paste_sep_new_lines">Новые строки</string>
+    <string name="smart_paste_sep_paragraphs">Абзацы</string>
+    <string name="smart_paste_sep_commas">Запятые</string>
+    <string name="smart_paste_sep_semicolons">Точки с запятой</string>
+    <string name="smart_paste_sep_custom">Свой разделитель</string>
+    <string name="smart_paste_fmt_empty">Нет текста</string>
+    <string name="smart_paste_fmt_structured_list">Структурированный список</string>
+    <string name="smart_paste_fmt_checklist">Чек-лист</string>
+    <string name="smart_paste_fmt_paragraphs">Абзацы</string>
+    <string name="smart_paste_fmt_line_by_line">Построчно</string>
+    <string name="smart_paste_fmt_comma_separated">Через запятую</string>
+    <string name="smart_paste_fmt_semicolon_separated">Через точку с запятой</string>
+    <string name="smart_paste_fmt_mixed">Смешанное форматирование</string>
+    <string name="smart_paste_fmt_custom_separator">Свой разделитель</string>
+    <string name="smart_paste_dup_keep_all">Сохранить все</string>
+    <string name="smart_paste_dup_skip_suggested">Пропустить предложенные дубли</string>
+    <string name="smart_paste_dup_review">Проверить по одному</string>
+    <string name="smart_paste_done_as_pending">Импортировать как ожидающие</string>
+    <string name="smart_paste_done_skip">Пропустить выполненные</string>
+    <string name="smart_paste_analyzing">Анализ…</string>
 </resources>

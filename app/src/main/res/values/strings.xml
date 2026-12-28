@@ -1572,4 +1572,25 @@
     <string name="ui_period_start">Start</string>
     <string name="ui_period_end">End</string>
     <string name="cloud_msg_authorization_expired_reconnect">Google authorization expired. Reconnect Google Drive in Settings to resume backups.</string>
+    <string name="smart_paste_sep_auto">Auto Detect</string>
+    <string name="smart_paste_sep_new_lines">New Lines</string>
+    <string name="smart_paste_sep_paragraphs">Paragraphs</string>
+    <string name="smart_paste_sep_commas">Commas</string>
+    <string name="smart_paste_sep_semicolons">Semicolons</string>
+    <string name="smart_paste_sep_custom">Custom Separator</string>
+    <string name="smart_paste_fmt_empty">No Text</string>
+    <string name="smart_paste_fmt_structured_list">Structured List</string>
+    <string name="smart_paste_fmt_checklist">Checklist</string>
+    <string name="smart_paste_fmt_paragraphs">Paragraphs</string>
+    <string name="smart_paste_fmt_line_by_line">Line by Line</string>
+    <string name="smart_paste_fmt_comma_separated">Comma Separated</string>
+    <string name="smart_paste_fmt_semicolon_separated">Semicolon Separated</string>
+    <string name="smart_paste_fmt_mixed">Mixed Formatting</string>
+    <string name="smart_paste_fmt_custom_separator">Custom Separator</string>
+    <string name="smart_paste_dup_keep_all">Keep All</string>
+    <string name="smart_paste_dup_skip_suggested">Skip Suggested Duplicates</string>
+    <string name="smart_paste_dup_review">Review Individually</string>
+    <string name="smart_paste_done_as_pending">Import as Pending</string>
+    <string name="smart_paste_done_skip">Skip Completed Items</string>
+    <string name="smart_paste_analyzing">Analyzing…</string>
 </resources>

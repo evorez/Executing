@@ -675,7 +675,7 @@ fun SmartPasteSheet(
                                     color = tokens.inkMuted
                                 )
                                 Text(
-                                    text = if (isParsing) "Analyzing..." else liveParse.detectedFormat.label,
+                                    text = if (isParsing) stringResource(R.string.smart_paste_analyzing) else stringResource(liveParse.detectedFormat.labelRes),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = tokens.inkPrimary
                                 )
@@ -717,7 +717,7 @@ fun SmartPasteSheet(
                     ) {
                         SmartPasteSeparatorMode.entries.forEach { mode ->
                             SmartPasteChip(
-                                label = mode.label,
+                                label = stringResource(mode.labelRes),
                                 selected = separatorMode == mode,
                                 tokens = tokens,
                                 onClick = {
@@ -889,7 +889,7 @@ fun SmartPasteSheet(
                                         ) {
                                             DuplicateHandlingMode.entries.forEach { mode ->
                                                 SmartPasteChip(
-                                                    label = mode.label,
+                                                    label = stringResource(mode.labelRes),
                                                     selected = duplicateMode == mode,
                                                     tokens = tokens,
                                                     onClick = {
@@ -925,7 +925,7 @@ fun SmartPasteSheet(
                                         ) {
                                             CompletedHandlingMode.entries.forEach { mode ->
                                                 SmartPasteChip(
-                                                    label = mode.label,
+                                                    label = stringResource(mode.labelRes),
                                                     selected = completedMode == mode,
                                                     tokens = tokens,
                                                     onClick = {
