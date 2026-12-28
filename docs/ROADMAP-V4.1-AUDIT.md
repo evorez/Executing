@@ -84,8 +84,8 @@ run on hardware**.
 - 🟡 Preserve previous account data after sign-out — sign-out clears session, not data; device test pending
 - ✅ Protect legacy local data during migration — `LegacyDataImporter.kt:56`
 - 🟡 Handle cancelled/failed sign-in safely — diagnostics cover it `GoogleAuthConfig.kt:20`, device test pending
-- 🔧 Expired authorization handling — owner-confirmed as open
-- ⬜ Cross-account leakage tests — no test file asserts account isolation end to end
+- 🟡 Expired authorization handling — one policy decides: `CloudFailurePolicy.kt:27` maps `Unauthorized`/`InsufficientDriveConsent` → re-auth, `NetworkOrTransient` → retry; the worker then clears `driveAuthorized`, writes `DRIVE_NOT_CONNECTED` with `cloud_msg_authorization_expired_reconnect` and cancels the schedule `CloudBackupWorker.kt:128`/`:315`/`:347`; 7 tests `CloudFailurePolicyTest.kt:1`; runtime unverified
+- 🟡 Cross-account leakage tests — `P1CrossAccountLeakageTest.kt:1` (14 Robolectric tests: distinct files, A's rows invisible to B and to the locked workspace, switch-and-return, `getInstance` follows the pointer, attachment folders, per-account legacy decisions, device-wide decline); written here, executed in CI
 - 🟡 Widget, cache, attachment and background-worker isolation — widgets read the account-scoped DB `ExecutingWidgets.kt:1031`; device test pending
 - 🟡 Stop stale background jobs and timers on sign-out — refresh/sign-out paths exist `BackupManager.kt:1877`; device test pending
 - 🟡 No unintended account-data deletion — no destructive path found in sign-out; device test pending
@@ -106,11 +106,11 @@ run on hardware**.
 - 🟡 Interrupted upload recovery — resume path exists; runtime unverified
 - 🟡 Retry and exponential backoff — worker backoff configured; runtime unverified
 - 🟡 Offline pending backup — queued; runtime unverified
-- 🟡 Storage-full and expired-token handling — handled in the coordinator `CloudBackupCoordinator.kt:130`; runtime unverified
+- 🟡 Storage-full and expired-token handling — quota → `REPORT`, expired token → re-auth `CloudFailurePolicy.kt:27`, coordinator `CloudBackupCoordinator.kt:130`; runtime unverified
 - 🟡 Accurate timestamps and backup status — status written after verification `BackupManager.kt:621`; runtime unverified
 - 🟡 Snapshot retention verification — delete side only runs on a device `CloudBackupWriter.kt:172`
 - ✅ Background battery optimization — `setRequiresBatteryNotLow(true)`, `CloudBackupCoordinator.kt:130`
-- 🟡 Verify correct Drive account before upload, including refreshed tokens — guarded `CloudBackupCoordinator.kt:130`; runtime unverified
+- 🟡 Verify correct Drive account before upload, including refreshed tokens — preflight `verifyAccountEmail` `CloudBackupWorker.kt:128`, single silent refresh then re-auth; runtime unverified
 - ✅ Never report SYNCED unless upload actually succeeds — status is written only after confirmation `BackupManager.kt:954`
 - ✅ Never prune the last valid backup before verifying its replacement — write-then-prune order `CloudBackupWriter.kt:248`, test-pinned
 - 🟡 Automatic backup device/runtime testing — needs a phone
@@ -540,7 +540,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 Dependency and permission audit
 - 🟡 Error classification and recovery
 - 🟡 No swallowed critical failures — `audit.py` section D reports 19 reviewed-benign sites, 0 unexplained
-- ⬜ Database race-condition and concurrency tests
+- 🟡 Database race-condition and concurrency tests — `P12DatabaseConcurrencyTest.kt:1` (7 real-thread tests: one row per habit-day under 16 racing writers, unique index under 24 direct inserts, 200 concurrent inserts all land, reads during a write storm, `getInstance` one instance across 48 threads, two workspaces never mix, transition keeps A's rows and hides them from B); executed in CI, not here
 - ✅ Hindi/Urdu/Russian translation completeness and placeholder parity — **1564/1564 in all three, 0 missing**, `values-hi/strings.xml:1`, `strings_audit.py:1`
 - 🟡 Accurate error messages without hardcoded user-facing strings — `audit.py` section B still lists 138 hardcoded copy sites outside `res/` (rank names, share cards, programme titles)
 - 🟡 Accessibility-related functional checks — 370 content descriptions exist; TalkBack run pending
