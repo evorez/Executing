@@ -66,7 +66,7 @@ exists in the roadmap text.
 | Backup/Drive (P1) | Connect Drive, force a backup, edit a task, watch the change-driven backup, restore on a second device |
 | Focus (P5) | Start a session, kill the app, confirm elapsed time recomputes; start/stop from the tile |
 | Widgets (P0/P4) | Add each widget family, confirm read-only rendering on Free, edit-mode lock on Free |
-| Timetable (P6) | Paste a real timetable, confirm the AM/PM confirmation prompt, import, check conflicts |
+| Timetable (P6) | Paste a real timetable, confirm the AM/PM confirmation prompt, import, check conflicts. **Scanning is cancelled — do not look for a camera flow** |
 | Editions (P3) | Switch between the six editions and confirm no blank screen |
 | Migration (P1/P13) | Install the previous build, upgrade in place, confirm data survives (`MigrationChainInstrumentedTest`) |
 | Transcription/voice (P8) | Record, pause, resume, play back |
@@ -78,5 +78,6 @@ exists in the roadmap text.
 |---|----------|--------|
 | 7.1 | Ship the Premium focus features (real app/website/reels blocking, opening limits, strict mode, lockscreen controls) | P5 — each needs an Accessibility/UsageStats permission flow plus on-device verification, and they are Premium features |
 | 7.2 | Adopt the Play In-App Review API (adds `play:review`) | P11 |
+| 7.5 | Lockscreen media controls: `MediaSession` may be treated as media-session abuse by Play policy when nothing is playing | P5/P8 lockscreen controls |
 | 7.3 | Introduce on-device transcription (model download, storage budget) | P8 |
 | 7.4 | Release after the gates pass | P12/P13 |

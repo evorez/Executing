@@ -53,7 +53,7 @@ UI/screens (P3) excluded by owner's instruction. Every line below was checked in
 7. **No web filtering** — website blocking would need a `VpnService`/DNS layer; none exists.
 8. **Insights holes** — no yesterday/yearly/custom-period window, no recovery suggestion (reasons only), skip events are not tracked separately from misses.
 9. **Widgets have no actions** — zero `PendingIntent` action constants in `widget/`; every widget surface only opens the app.
-10. **OCR import is one missing dependency** — the ten Timetable scan items all need ML Kit + an image picker; nothing else blocks them.
+10. **OCR import is eliminated, not missing** — the owner removed timetable scanning permanently on 2026-12-24. No ML Kit, Tesseract, CameraX or camera permission ships; the manual importer and paste parser are the supported path (`TimetableParsingEngine.kt`, `OCRRemovalDirectiveTest.kt:1`).
 11. **138 user-facing strings live outside `res/`** (`audit §B`) — mostly engine output (`DisciplineRankingEngine`, `GuidedProgramCatalog`), so they can never be translated to hi/ur/ru.
 12. **87 public functions with no call site** (`audit §C`) — dead back-end code that still compiles and still has to be maintained.
 13. **No performance instrumentation** — no `:benchmark` module, no baseline profile, no `lint {}` block; low-end behaviour is unmeasured.

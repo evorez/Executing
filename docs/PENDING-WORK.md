@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**273 open items** — impl 33 · test 206 · owner 34  |  🟡 216 · 🔧 4 · ⬜ 33 · 💎 20
+**270 open items** — impl 29 · test 206 · owner 35  |  🟡 217 · 🔧 4 · ⬜ 29 · 💎 20
 
 ## P0 — 8 open
 
@@ -182,13 +182,7 @@ _owner (4)_
 - 🟡 Accurate elapsed time after process death — recovery recomputes from timestamps; device test pending
 - 🟡 Start/stop session without opening app — tile path exists; device test pending
 
-## P6 — 18 open
-
-_impl (3)_
-
-- ⬜ Reading list
-- ⬜ Camera and Gallery import
-- ⬜ Editable scan results and conflict detection
+## P6 — 15 open
 
 _test (15)_
 
@@ -210,10 +204,6 @@ _test (15)_
 
 ## P7 — 17 open
 
-_impl (1)_
-
-- ⬜ Sound preview and vibration patterns — no vibration-pattern API in the tree
-
 _test (15)_
 
 - 🟡 Custom emojis, built-in icons and individual colours
@@ -232,9 +222,10 @@ _test (15)_
 - 🟡 Single morning summary
 - 🟡 Important reminder exceptions
 
-_owner (1)_
+_owner (2)_
 
 - 🟡 Per-habit sounds and device tone selection
+- 🟡 Sound preview and vibration patterns — **vibration patterns are real now**: a habit's channel carries a per-sound waveform via `NotificationChannel.setVibrationPattern` (`HabitSoundCatalog.kt:144`, applied at `HabitSoundCatalog.kt:210`), deterministic per sound token, alternating off/on, under 1.5 s, pinned by `P7VibrationPatternTest.kt:1`. Remaining: the *preview* — hearing the tone / feeling the pattern before saving — is a settings UI surface, and per-habit tone selection needs a device to confirm the channel is honoured
 
 ## P8 — 22 open
 

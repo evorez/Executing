@@ -15,6 +15,16 @@ evidence added per item.
 | 💎 | works, or would work, behind the Premium matrix |
 | ❌ | eliminated by the owner — not to be reintroduced |
 
+**Permanent eliminations (owner directives, not pending work)**
+
+- **2026-12-24 — OCR is removed for good.** The timetable scanner, OCR processing, camera/gallery
+  scanning and every scan-specific dependency are cancelled, not deferred. Nothing had to be deleted
+  because nothing shipped: no Tesseract/ML Kit/CameraX dependency, no `tessdata`, no image analyser,
+  no `PickVisualMedia`/`TakePicture` in the importer, no camera permission or camera feature in the
+  manifest, and no scan-only resource. Manual creation, pasting, parsing, conflict detection,
+  scheduling and the timetable schema are all preserved (`OCRRemovalDirectiveTest.kt:1` is the
+  machine check).
+
 **Verification available in this sandbox:** static only. `preflight.py`, `roadmap_verify.py`,
 `strings_audit.py`, `audit.py`, `widget_audit.py`, `migration_audit.py`, `test_checkpoint.py` all run
 here. No JDK, no Android SDK, no emulator, no device — so **nothing below is claimed as compiled or
@@ -339,7 +349,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 WhatsApp text, browser URLs and notes import
 - 🟡 Save to Inbox
 - 🟡 Create task or Journal entry
-- ⬜ Reading list
+- ✅ Reading list — saved items are `InboxItemKind.READ_LATER`: captured from the quick-capture sheet (`QuickCaptureSheet.kt:145`), from a share (`ShareReceiverActivity.kt:377`), filtered in the Inbox (`InboxScreen.kt:262`, predicate `InboxEngine.kt:349`) and settable in bulk (`InboxScreen.kt:339`). No separate screen is needed
 - ✅ Duplicate detection — `RestoreMergePlanner.kt:75` dedupes; import path reuses it
 
 ### 6.3 Timetable
@@ -348,12 +358,13 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 Add/edit/delete period — `TimetableOccurrenceEditDialog.kt:1`
 - 🟡 Classroom, teacher, recurring days and reminders
 - 🟡 Delete timetable safely
-- ⬜ Camera and Gallery import
+- ❌ Camera and Gallery import — **permanently removed by owner directive (2026-12-24)**. There is nothing left to delete: no camera or gallery scan path, no `PickVisualMedia`/`TakePicture` in the importer, no camera permission in the manifest (`AndroidManifest.xml`), and no scan code in the tree. Manual entry is the only way in, by design (`TimetableImportScreen.kt` manual draft slots) and the removal is enforced by `OCRRemovalDirectiveTest.kt:1`
 - ❌ Offline OCR
 - ❌ English & Hindi recognition where supported
 - ✅ Subject, classroom and time-slot extraction — `TimetableParsingEngine.extractSubjectRoomInstructor` (`TimetableParsingEngine.kt:311`) splits subject / room / instructor out of a pasted cell (pipe, newline, `Lab 3`, `LH-12`, `B-204` forms), `parseTimeRange` (`TimetableParsingEngine.kt:130`) extracts the slot and never invents AM/PM — a bare `9:00 - 10:30` comes back `isAmbiguous = true` for confirmation instead of guessing. Pinned by `P6TimetableExtractionTest.kt:1`, including a full paste where the lunch break is excluded rather than imported as a class
 - 🟡 Semester duration
-- ⬜ Editable scan results and conflict detection
+- ❌ Editable scan results — removed together with OCR (owner directive 2026-12-24): there are no scan results to edit. Manual slots stay editable in the existing timetable editor
+- ✅ Timetable conflict detection — `TimetableConflictDetector.kt:1` flags overlapping periods before they are saved, pinned by `TimetableConflictDetectorTest.kt:1`
 - 💎 Multiple timetables
 
 ---
@@ -377,7 +388,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 ### 7.3 Notifications
 
 - 🟡 Per-habit sounds and device tone selection
-- ⬜ Sound preview and vibration patterns — no vibration-pattern API in the tree
+- 🟡 Sound preview and vibration patterns — **vibration patterns are real now**: a habit's channel carries a per-sound waveform via `NotificationChannel.setVibrationPattern` (`HabitSoundCatalog.kt:144`, applied at `HabitSoundCatalog.kt:210`), deterministic per sound token, alternating off/on, under 1.5 s, pinned by `P7VibrationPatternTest.kt:1`. Remaining: the *preview* — hearing the tone / feeling the pattern before saving — is a settings UI surface, and per-habit tone selection needs a device to confirm the channel is honoured
 - 🟡 Category-based sounds
 - 💎 Exclusive sound packs
 - 🟡 Silent mode
