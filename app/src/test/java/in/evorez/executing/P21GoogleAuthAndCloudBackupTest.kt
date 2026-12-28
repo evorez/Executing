@@ -727,6 +727,11 @@ class P21GoogleAuthAndCloudBackupTest {
     @Test
     fun `18 encrypted Mode B duplicate detection skips unchanged payloads without losing encryption randomness`() = runTest {
         val acct = "acct_mode_b_dedupe"
+        // The DataStore is application-scoped and shared by every test in this class, so the cloud
+        // metadata left by the previous test depends on execution order — which differs between the
+        // debug and release variants. Start from a clean cloud state so this test proves dedupe for
+        // a fresh account on its own evidence, not on whatever ran before it.
+        prefs.update { it.copy(cloudAccountV1 = CloudAccountExtensionSettings()) }
         db.habitDao().insert(HabitEntity(id = 1L, name = "Read 20 pages", startDateIso = "2026-12-11"))
         val first = CloudBackupCoordinator.performBackup(
             db = db,

@@ -1,5 +1,7 @@
 package `in`.evorez.executing.platform.notifications
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.app.PendingIntent
 import android.app.Service
@@ -370,7 +372,7 @@ class AlarmRingingService : Service() {
         stopAudioAndVibration()
         _activeAlarm.value = null
         if (reschedule) {
-            CoroutineScope(Dispatchers.IO).launch {
+            BackgroundWork.launch {
                 runCatching { ReminderScheduler.rescheduleAll(applicationContext) }
             }
         }

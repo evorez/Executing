@@ -1,5 +1,7 @@
 package `in`.evorez.executing.platform.notifications
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.Manifest
 import android.app.AlarmManager
@@ -815,7 +817,7 @@ class ReminderSyncWorker(
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        BackgroundWork.launch {
             try {
                 val prefsRepo = PreferencesRepository(context)
                 // After sign-out (or a reboot with no session) no reminder may read any data.
@@ -1246,7 +1248,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         val notifId = intent.getIntExtra(EXTRA_NOTIF_ID, -1)
 
-        CoroutineScope(Dispatchers.IO).launch {
+        BackgroundWork.launch {
             try {
                 when (intent.action) {
                     ACTION_COMPLETE_HABIT -> {
@@ -1400,7 +1402,7 @@ class BootTimezoneReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (!isSupportedAction(intent.action)) return
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        BackgroundWork.launch {
             try {
                 // Recover timer state / deadline alarms safely without silently enabling Accessibility/sensitive guards
                 FocusSessionCoordinator.recoverOnStart(context)
