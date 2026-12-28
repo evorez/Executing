@@ -94,6 +94,13 @@ class FocusForegroundService : Service() {
         return START_STICKY
     }
 
+    /** Lockscreen buttons re-enter the service through exactly the same actions as the notification. */
+    private fun dispatchSessionAction(action: String) {
+        val intent = Intent(this, FocusForegroundService::class.java)
+        intent.action = action
+        startService(intent)
+    }
+
     private fun handlePauseAction() {
         serviceScope.launch {
             FocusSessionCoordinator.pause(applicationContext)
@@ -193,8 +200,8 @@ class FocusForegroundService : Service() {
                         }
                     }.getOrNull(),
                     isPaused = false,
-                    onPause = { startService(Intent(this, FocusForegroundService::class.java).apply { action = ACTION_PAUSE }) },
-                    onEnd = { startService(Intent(this, FocusForegroundService::class.java).apply { action = ACTION_END }) }
+                    onPause = { dispatchSessionAction(ACTION_PAUSE) },
+                    onEnd = { dispatchSessionAction(ACTION_END) }
                 )
 
                 // Primary distraction guard (owner decision 2026-12-24: the Accessibility service is
