@@ -31,7 +31,15 @@ data class PeriodComparison(
     val previousPeriodPercent: Int,
     val deltaPercent: Int,
     val focusMinutesCurrent: Int,
-    val focusMinutesPrevious: Int
+    val focusMinutesPrevious: Int,
+    /**
+     * Whether the current window actually had anything scheduled. A period with no scheduled habits
+     * has no completion rate — reading it as "0%" invents a failure and makes the delta below look
+     * like a real decline. P9: surface the absence instead of filling it in.
+     */
+    val currentPeriodHasData: Boolean = true,
+    /** As [currentPeriodHasData], for the comparison window. */
+    val previousPeriodHasData: Boolean = true
 )
 
 object AnalyticsCalculator {
@@ -101,8 +109,11 @@ object AnalyticsCalculator {
         val prevEnd = curStart.minusDays(1)
         val prevStart = prevEnd.minusDays(6)
 
-        val curPct = completionRateForRange(habits, logs, curStart, today, today) ?: 0
-        val prevPct = completionRateForRange(habits, logs, prevStart, prevEnd, today) ?: 0
+        val curRate = completionRateForRange(habits, logs, curStart, today, today)
+        val prevRate = completionRateForRange(habits, logs, prevStart, prevEnd, today)
+        // Never turn "nothing was scheduled" into "you scored 0%".
+        val curPct = curRate ?: 0
+        val prevPct = prevRate ?: 0
 
         val curFocus = ExecutionStatsCalculator.summarizeFocus(focusSessions, curStart, today).totalMinutes
         val prevFocus = ExecutionStatsCalculator.summarizeFocus(focusSessions, prevStart, prevEnd).totalMinutes
@@ -112,7 +123,9 @@ object AnalyticsCalculator {
             previousPeriodPercent = prevPct,
             deltaPercent = curPct - prevPct,
             focusMinutesCurrent = curFocus,
-            focusMinutesPrevious = prevFocus
+            focusMinutesPrevious = prevFocus,
+            currentPeriodHasData = curRate != null,
+            previousPeriodHasData = prevRate != null
         )
     }
 
