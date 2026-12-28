@@ -638,7 +638,15 @@ class P1b1004cFocusProtectionTest {
         // invasive/VPN/overlay/tracking permissions remain banned.
         assertTrue(manifest.contains("android.permission.INTERNET"))
         assertFalse("AD_ID must not be added", manifest.contains("com.google.android.gms.permission.AD_ID"))
-        assertFalse("SYSTEM_ALERT_WINDOW must not be added", manifest.contains("android.permission.SYSTEM_ALERT_WINDOW"))
+        // The Focus Shield draws an overlay over a blocked app, on purpose: an overlay cannot read
+        // the screen, while an Accessibility service could. SYSTEM_ALERT_WINDOW is therefore
+        // required for Settings.canDrawOverlays; what stays banned is the Accessibility route.
+        assertTrue(
+            "the overlay Shield needs SYSTEM_ALERT_WINDOW",
+            manifest.contains("android.permission.SYSTEM_ALERT_WINDOW")
+        )
+        assertFalse("no Accessibility service may be declared", manifest.contains("BIND_ACCESSIBILITY_SERVICE"))
+        assertFalse("no accessibility-service element", manifest.contains("android.accessibilityservice"))
         assertFalse("BIND_VPN_SERVICE must not be added", manifest.contains("android.permission.BIND_VPN_SERVICE"))
         assertTrue(manifest.contains("android.permission.PACKAGE_USAGE_STATS"))
 

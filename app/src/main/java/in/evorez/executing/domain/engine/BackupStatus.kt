@@ -78,10 +78,11 @@ object BackupStatus {
         val age = (nowMillis - lastBackupAtMillis).coerceAtLeast(0L)
 
         return when {
-            age < 5 * MINUTE_MS -> BackupStatusDescriptor(BackupFreshness.JUST_NOW)
+            // Under an hour is still "just now": telling someone their backup is "0 h old" or
+            // "1 h old" a few minutes after it ran overstates the staleness.
+            age < HOUR_MS -> BackupStatusDescriptor(BackupFreshness.JUST_NOW)
             age < DAY_MS -> BackupStatusDescriptor(
                 BackupFreshness.HOURS_AGO,
-                // 5 min → "1 h" would overstate freshness; floor to whole hours, minimum 1
                 (age / HOUR_MS).coerceAtLeast(1L)
             )
 

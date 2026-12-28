@@ -290,7 +290,7 @@ class P1b1004FocusAndBackupTest {
 
         listOf(
             "app/src/main/java/in/evorez/executing/ui/screens/lumina/LuminaScreens.kt",
-            "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiScreens.kt",
+            "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiEditionRoot.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/vertex/VertexScreens.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/neon/NeonScreens.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/aura/AuraScreens.kt"

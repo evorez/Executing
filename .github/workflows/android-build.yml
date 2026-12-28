@@ -187,7 +187,8 @@ jobs:
               "output": {
                   "title": f"Debug {dbg_t - dbg_f - dbg_s}/{dbg_t} | Release {rel_t - rel_f - rel_s}/{rel_t} | Lint {lint_warnings}W/{lint_errors}E",
                   "summary": summary[:60000],
-                  "text": ("\n".join(tail_lines) or "no gradle logs")[:60000]
+                  "text": (("\n".join(tail_lines) or "no gradle logs") +
+                           ("\n\n=== every failing test ===\n" + "\n".join(dbg_fails + rel_fails) if (dbg_fails or rel_fails) else ""))[:60000]
               }
           }
           print(f"::notice title=H3 Summary::{body['output']['title']} | Benchmarks={'; '.join(bench_lines) or 'none'}")

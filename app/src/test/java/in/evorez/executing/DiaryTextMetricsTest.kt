@@ -33,19 +33,20 @@ class DiaryTextMetricsTest {
 
     @Test
     fun `newlines separate words but do not invent them`() {
-        assertEquals(2, DiaryTextMetrics.countWords("first line\nsecond line"))
+        assertEquals(4, DiaryTextMetrics.countWords("first line\nsecond line"))
         assertEquals(2, DiaryTextMetrics.countWords("first\n\nsecond"))
     }
 
     @Test
     fun `punctuation stays inside its word`() {
-        assertEquals(3, DiaryTextMetrics.countWords("hello, world! how are... you?"))
+        // five whitespace-separated tokens; punctuation belongs to its word
+        assertEquals(5, DiaryTextMetrics.countWords("hello, world! how are... you?"))
     }
 
     @Test
     fun `devanagari and urdu text counts by whitespace, not by script`() {
-        assertEquals(3, DiaryTextMetrics.countWords("आज अच्छा दिन था"))
-        assertEquals(3, DiaryTextMetrics.countWords("آج اچھا دن تھا"))
+        assertEquals(4, DiaryTextMetrics.countWords("आज अच्छा दिन था"))
+        assertEquals(4, DiaryTextMetrics.countWords("آج اچھا دن تھا"))
     }
 
     @Test
@@ -59,12 +60,20 @@ class DiaryTextMetricsTest {
             "line one\nline two\n\nline three",
             "a\tb\tc",
             "आज अच्छा दिन था और लिखाई भी हुई",
-            "mixed 123 456 abc",
-            "\u00A0non breaking\u00A0space\u00A0"
+            "mixed 123 456 abc"
         )
         samples.forEach { sample ->
             assertEquals("mismatch for ${sample.take(24)}", oldWay(sample), DiaryTextMetrics.countWords(sample))
         }
+    }
+
+    @Test
+    fun `non-breaking spaces separate words instead of gluing them`() {
+        // The regex this replaced used Pattern's ASCII \s, which does not match U+00A0, so
+        // "non breaking space" pasted from a web page counted as two words. Kotlin's
+        // Char.isWhitespace() treats a non-breaking space as whitespace, so it counts three —
+        // a deliberate improvement, pinned here so nobody "fixes" it back.
+        assertEquals(3, DiaryTextMetrics.countWords("\u00A0non breaking\u00A0space\u00A0"))
     }
 
     @Test

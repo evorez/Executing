@@ -237,8 +237,10 @@ class P1b1003aBehaviorAndInvariantsTest {
 
         // 4. AppearanceStudioScreen & VertexAppearanceScreen cleaned up; Lumina & Aura AMOLED pure black
         val appearance = File(root, "app/src/main/java/in/evorez/executing/ui/screens/settings/AppearanceStudioScreen.kt").readText()
-        assertThat(appearance).contains("ACCENT COLOR")
-        assertThat(appearance).contains("AMOLED GLOW")
+        // Copy lives in res/values/strings.xml now (hi/ur/ru too), so the invariant is that the
+        // screen pulls the accent and AMOLED headings from resources — not that it spells them.
+        assertThat(appearance).contains("R.string.ui_accent_color")
+        assertThat(appearance).contains("R.string.ui_amoled_glow_2")
         assertThat(appearance).doesNotContain("live_preview")
 
         val luminaVisuals = File(root, "app/src/main/java/in/evorez/executing/ui/screens/lumina/LuminaVisuals.kt").readText()

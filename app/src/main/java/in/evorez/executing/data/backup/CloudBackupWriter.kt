@@ -287,9 +287,15 @@ object CloudBackupWriter {
                     .thenByDescending { it.displayName }
             )
         if (versioned.size <= max) return emptyList()
-        return versioned.drop(max)
+        // The file that was just written is never a candidate — even when a clock that jumped
+        // backwards makes it look like the oldest on Drive. It keeps its slot, so the *other*
+        // oldest files have to give theirs up, or the folder would quietly grow past the limit.
+        val kept = versioned.count { it.uriString == keepUriString }
+        val survivors = (max - kept).coerceAtLeast(0)
+        return versioned
+            .filter { it.uriString != keepUriString }
+            .drop(survivors)
             .map { it.uriString }
-            .filter { it != keepUriString }
     }
 
     private fun pruneOldVersionedBackups(
