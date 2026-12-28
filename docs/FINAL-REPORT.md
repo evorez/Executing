@@ -199,8 +199,10 @@ the build. No functionality was removed to reach it.
 - 17 owner/external items (OAuth production config, Play Console, Drive, signing).
 - One licence state: `RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW` is the owner's legal
   call, not a code fact. The code proves what ships; it cannot prove the review happened.
-- Instrumented coverage is 38 of 56 — the remaining 18 did not execute on the emulator and are
-  logged as work, not as passes.
+- Instrumented coverage is 38 of 56. Some skips are by design (`MigrationChainInstrumentedTest.kt:41`
+  assumes in schema JSONs and skips without them); the rest cannot be attributed yet because
+  Gradle logs are on a blob host this sandbox cannot reach. The 18 unexecuted tests are logged as
+  work, never as passes.
 
 Regenerate every figure above with:
 
