@@ -168,18 +168,26 @@ def render(items: list[Item]) -> str:
         cells = [str(row[b]) for b in BUCKETS]
         lines.append(f"| {phase} | " + " | ".join(cells) + f" | {sum(row.values())} |")
 
+    yellow = sum(1 for item in items if item.mark == "🟡")
+    others = total - yellow
+    device = len(by_bucket.get(DEVICE, []))
+    owner = len(by_bucket.get(OWNER, []))
+    automated = total - device - owner
     lines += [
         "",
-        "## Reconciliation: “217 verification items” vs “206-item device list”",
+        "## Reconciliation: the “217 pending” headline vs the “206-item device list”",
         "",
-        "Those two numbers measure different axes and neither was a device count:",
+        "The two numbers measured different axes, and neither was a device count. With this run:",
         "",
-        "- **217** is the number of rows marked 🟡 (“code exists, needs confirmation”) across *all* kinds —",
-        "  implementation, verification and owner rows together.",
-        "- **206** is the number of rows of kind *test* (the roadmap's `_test_` sections) in any mark, which",
-        "  includes ⬜ not-implemented and 💎 premium rows that are not verification at all.",
-        "- The device-only subset is **" + str(len(by_bucket.get(DEVICE, []))) + "** rows, and the owner subset is **" + str(len(by_bucket.get(OWNER, []))) + "**.",
-        "  Everything else in this document is automatable here (JVM + Robolectric + emulator).",
+        f"- **{yellow}** rows are marked 🟡 (“code exists, needs confirmation”) — the roadmap headline. "
+        f"The other **{others}** pending rows are ⬜ not-started or 💎 premium, which are not verification at all.",
+        f"- **{total}** rows are still open in total. The superseded “206-item device list” was a hand count that "
+        "mixed verification rows, owner rows and premium rows; the only defensible device figure is the "
+        "classification below.",
+        f"- Of the {total} open rows, **{device}** need real hardware, **{owner}** need the owner or an external "
+        f"service, and **{automated}** are automatable here (JVM + Robolectric + emulator).",
+        f"- Device + owner together are **{device + owner}** rows — that, not 206, is the honest "
+        "“cannot be finished by an agent alone” number, and every one of them is listed by name below.",
         "",
         "## Items by bucket",
         "",

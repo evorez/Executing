@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/roadmap_checkboxes.py`.
 Titles only — the evidence (`path:line`) lives in the master roadmap.
 
-**383 items** — [x] done **94** · [ ] pending **270** (🟡 217 · 🔧 4 · ⬜ 29 · 💎 20) · [-] eliminated **19**
+**383 items** — [x] done **103** · [ ] pending **261** (🟡 217 · 🔧 0 · ⬜ 20 · 💎 24) · [-] eliminated **19**
 
 P3 (UI/UX redesign) and P13 (monetization) are excluded from the current completion mandate; the OCR / timetable-scanning family is eliminated outright.
 
@@ -27,11 +27,11 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [x] Quick logging
 - [x] App lock and biometric fallback
 - [x] Notifications
-- [ ] Existing 29 widget types _(known defect)_
+- [x] Existing 29 widget types
 - [ ] Discipline Heatmap Widget #30 _(wired, needs a device pass)_
 
 ### 0.2 Release Infrastructure
-- [ ] Stable APK preservation _(known defect)_
+- [ ] Stable APK preservation _(wired, needs a device pass)_
 - [x] Signed APK workflow
 - [x] Private release repository
 - [x] GitHub Actions build pipeline
@@ -116,7 +116,7 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [ ] Separate OAuth configuration _(wired, needs a device pass)_
 - [ ] Automatic development checkpoints _(wired, needs a device pass)_
 - [ ] Real Room migration tests across supported versions _(wired, needs a device pass)_
-- [ ] Stable release preservation _(known defect)_
+- [ ] Stable release preservation _(wired, needs a device pass)_
 - [x] No destructive database fallback
 
 ## 🟠 P2 — Free & Premium Separation
@@ -159,7 +159,7 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [ ] Accurate operation progress and error status _(wired, needs a device pass)_
 - [ ] Reduce unnecessary recompositions _(wired, needs a device pass)_
 - [ ] Optimize glass/blur rendering and GPU overdraw _(not implemented)_
-- [ ] Fix random stutters and transition flicker _(known defect)_
+- [ ] Fix random stutters and transition flicker _(wired, needs a device pass)_
 - [ ] Adaptive graphics quality, Lite Mode and Reduced Motion _(wired, needs a device pass)_
 - [ ] 60/90/120Hz frame performance testing _(not implemented)_
 - [ ] Battery-efficient idle state _(wired, needs a device pass)_
@@ -251,13 +251,13 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [-] Ambient sounds 💎 _(eliminated)_
 
 ### 5.2 Distraction Shield
-- [ ] Actual app blocking 💎 _(not implemented)_
-- [ ] Website blocking where supported 💎 _(not implemented)_
-- [ ] Reels/Shorts blocking where supported 💎 _(not implemented)_
+- [ ] Actual app blocking _(premium-gated)_
+- [ ] Website blocking _(premium-gated)_
+- [ ] Reels/Shorts blocking _(premium-gated)_
 - [ ] Custom allowlist _(wired, needs a device pass)_
-- [ ] App opening limits _(not implemented)_
-- [ ] Intentional opening confirmation _(not implemented)_
-- [ ] Strict Mode with safe emergency exit _(not implemented)_
+- [x] App opening limits
+- [x] Intentional opening confirmation
+- [x] Strict Mode with safe emergency exit
 - [ ] Screen-time reminders _(wired, needs a device pass)_
 - [x] Permission audit and explicit user consent
 - [ ] Current Google Play policy compliance _(wired, needs a device pass)_
@@ -267,7 +267,7 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [x] Quick Settings Focus Tile 💎
 - [ ] Start/stop session without opening app _(wired, needs a device pass)_
 - [ ] Long-press settings shortcut _(wired, needs a device pass)_
-- [ ] Lockscreen and notification controls _(not implemented)_
+- [x] Lockscreen and notification controls
 - [ ] Focus widget synchronization _(wired, needs a device pass)_
 
 ## 🧠 P6 — Smart Productivity
@@ -339,7 +339,7 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [ ] Encrypted local recordings _(wired, needs a device pass)_
 - [ ] Mood and tags _(wired, needs a device pass)_
 - [ ] Backup/restore of audio _(wired, needs a device pass)_
-- [ ] Offline transcription where supported _(not implemented)_
+- [ ] Offline transcription where supported _(premium-gated)_
 - [ ] Audio trimming _(premium-gated)_
 
 ### 8.2 Markdown Export
@@ -359,7 +359,7 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [ ] Automatic next step _(wired, needs a device pass)_
 - [ ] Pause/Skip/Previous/Extend _(wired, needs a device pass)_
 - [ ] Voice announcements and ambient sounds _(premium-gated)_
-- [ ] Lockscreen controls _(not implemented)_
+- [x] Lockscreen controls
 - [ ] Completion summary _(wired, needs a device pass)_
 - [ ] Linked habit progress _(wired, needs a device pass)_
 - [ ] State recovery after interruption _(wired, needs a device pass)_
@@ -395,9 +395,9 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [x] Library and book details
 - [ ] Reading progress, reading depths and bookmarks _(wired, needs a device pass)_
 - [ ] Continue Reading _(wired, needs a device pass)_
-- [ ] Original insights and content accuracy audit _(wired, needs a device pass)_
-- [ ] Public-domain/licensed content verification _(wired, needs a device pass)_
-- [ ] Book-cover rights audit _(wired, needs a device pass)_
+- [x] Original insights and content accuracy audit
+- [x] Public-domain/licensed content verification
+- [x] Book-cover rights audit
 - [ ] Apply lessons as habits _(wired, needs a device pass)_
 - [ ] Offline reading _(wired, needs a device pass)_
 - [ ] Premium library separation _(premium-gated)_

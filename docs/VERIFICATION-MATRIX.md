@@ -4,45 +4,43 @@ Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/verification_matrix.py`.
 Every pending row is assigned exactly one way it can be proven, in this precedence:
 owner/external → physical device → emulator → Robolectric → JVM unit.
 
-**270 pending items classified**
+**261 pending items classified**
 
 | Bucket | Items | Share |
 |---|---|---|
 | JVM unit | 6 | 2% |
-| Robolectric | 166 | 61% |
-| Emulator instrumentation | 47 | 17% |
-| Physical device only | 31 | 11% |
-| Owner / external service | 20 | 7% |
+| Robolectric | 163 | 62% |
+| Emulator instrumentation | 46 | 17% |
+| Physical device only | 29 | 11% |
+| Owner / external service | 17 | 6% |
 
 ## Per phase
 
 | Phase | JVM unit | Robolectric | Emulator | Physical device | Owner / external | Total |
 |---|---|---|---|---|---|---|
-| P0 | 0 | 2 | 4 | 1 | 1 | 8 |
+| P0 | 0 | 2 | 3 | 1 | 1 | 7 |
 | P1 | 2 | 19 | 6 | 2 | 4 | 33 |
 | P2 | 0 | 15 | 1 | 1 | 0 | 17 |
 | P3 | 4 | 15 | 10 | 11 | 0 | 40 |
 | P4 | 0 | 3 | 8 | 0 | 0 | 11 |
-| P5 | 0 | 6 | 6 | 4 | 1 | 17 |
+| P5 | 0 | 4 | 6 | 2 | 1 | 13 |
 | P6 | 0 | 13 | 2 | 0 | 0 | 15 |
 | P7 | 0 | 11 | 2 | 4 | 0 | 17 |
-| P8 | 0 | 15 | 0 | 7 | 0 | 22 |
+| P8 | 0 | 14 | 0 | 7 | 0 | 21 |
 | P9 | 0 | 13 | 1 | 1 | 0 | 15 |
-| P10 | 0 | 23 | 1 | 0 | 3 | 27 |
+| P10 | 0 | 23 | 1 | 0 | 0 | 24 |
 | P11 | 0 | 11 | 4 | 0 | 0 | 15 |
 | P12 | 0 | 9 | 1 | 0 | 2 | 12 |
 | P13 | 0 | 11 | 1 | 0 | 9 | 21 |
 
-## Reconciliation: “217 verification items” vs “206-item device list”
+## Reconciliation: the “217 pending” headline vs the “206-item device list”
 
-Those two numbers measure different axes and neither was a device count:
+The two numbers measured different axes, and neither was a device count. With this run:
 
-- **217** is the number of rows marked 🟡 (“code exists, needs confirmation”) across *all* kinds —
-  implementation, verification and owner rows together.
-- **206** is the number of rows of kind *test* (the roadmap's `_test_` sections) in any mark, which
-  includes ⬜ not-implemented and 💎 premium rows that are not verification at all.
-- The device-only subset is **31** rows, and the owner subset is **20**.
-  Everything else in this document is automatable here (JVM + Robolectric + emulator).
+- **217** rows are marked 🟡 (“code exists, needs confirmation”) — the roadmap headline. The other **44** pending rows are ⬜ not-started or 💎 premium, which are not verification at all.
+- **261** rows are still open in total. The superseded “206-item device list” was a hand count that mixed verification rows, owner rows and premium rows; the only defensible device figure is the classification below.
+- Of the 261 open rows, **29** need real hardware, **17** need the owner or an external service, and **215** are automatable here (JVM + Robolectric + emulator).
+- Device + owner together are **46** rows — that, not 206, is the honest “cannot be finished by an agent alone” number, and every one of them is listed by name below.
 
 ## Items by bucket
 
@@ -57,7 +55,7 @@ _P3_
 - [ ] **P3** Timeline opens at selected date — section is logic
 - [ ] **P3** Functional parity across design editions — section is logic
 
-### Robolectric — 166
+### Robolectric — 163
 
 _P0_
 - [ ] **P0** Stable APK preservation — default: framework behaviour observable under Robolectric
@@ -119,12 +117,10 @@ _P4_
 - [ ] **P4** Individual habit and overall activity heatmaps — default: framework behaviour observable under Robolectric
 - [ ] **P4** Insights integration — default: framework behaviour observable under Robolectric
 _P5_
-- [ ] **P5** Website blocking where supported 💎 — default: framework behaviour observable under Robolectric
-- [ ] **P5** Reels/Shorts blocking where supported 💎 — default: framework behaviour observable under Robolectric
+- [ ] **P5** Actual app blocking — default: framework behaviour observable under Robolectric
+- [ ] **P5** Website blocking — default: framework behaviour observable under Robolectric
+- [ ] **P5** Reels/Shorts blocking — default: framework behaviour observable under Robolectric
 - [ ] **P5** Custom allowlist — default: framework behaviour observable under Robolectric
-- [ ] **P5** App opening limits — default: framework behaviour observable under Robolectric
-- [ ] **P5** Intentional opening confirmation — default: framework behaviour observable under Robolectric
-- [ ] **P5** Strict Mode with safe emergency exit — default: framework behaviour observable under Robolectric
 _P6_
 - [ ] **P6** Evening review — default: framework behaviour observable under Robolectric
 - [ ] **P6** Today/Tomorrow sorting — default: framework behaviour observable under Robolectric
@@ -153,7 +149,6 @@ _P7_
 - [ ] **P7** Important reminder exceptions — default: framework behaviour observable under Robolectric
 _P8_
 - [ ] **P8** Mood and tags — default: framework behaviour observable under Robolectric
-- [ ] **P8** Offline transcription where supported — default: framework behaviour observable under Robolectric
 - [ ] **P8** Obsidian compatibility — default: framework behaviour observable under Robolectric
 - [ ] **P8** Custom destination folder — default: framework behaviour observable under Robolectric
 - [ ] **P8** Automatic daily export — default: framework behaviour observable under Robolectric
@@ -240,12 +235,11 @@ _P13_
 - [ ] **P13** Premium users not shown unwanted ads — default: framework behaviour observable under Robolectric
 - [ ] **P13** APK/AAB release validation — default: framework behaviour observable under Robolectric
 
-### Emulator instrumentation — 47
+### Emulator instrumentation — 46
 
 _P0_
 - [ ] **P0** Insights & statistics — mentions “screen”
 - [ ] **P0** Swipe Complete/Skip — mentions “screen”
-- [ ] **P0** Existing 29 widget types — mentions “widget”
 - [ ] **P0** Discipline Heatmap Widget #30 — mentions “widget”
 _P1_
 - [ ] **P1** Widget, cache, attachment and background-worker isolation — mentions “widget”
@@ -303,7 +297,7 @@ _P12_
 _P13_
 - [ ] **P13** Restore purchases — mentions “restore”
 
-### Physical device only — 31
+### Physical device only — 29
 
 _P0_
 - [ ] **P0** Goals & milestones — mentions “tone”
@@ -317,7 +311,7 @@ _P3_
 - [ ] **P3** Accurate operation progress and error status — section is behaviour/polish on hardware
 - [ ] **P3** Reduce unnecessary recompositions — section is behaviour/polish on hardware
 - [ ] **P3** Optimize glass/blur rendering and GPU overdraw — section is behaviour/polish on hardware
-- [ ] **P3** Fix random stutters and transition flicker — mentions “stutter”
+- [ ] **P3** Fix random stutters and transition flicker — mentions “performance”
 - [ ] **P3** Adaptive graphics quality, Lite Mode and Reduced Motion — section is behaviour/polish on hardware
 - [ ] **P3** 60/90/120Hz frame performance testing — mentions “performance”
 - [ ] **P3** Battery-efficient idle state — mentions “battery”
@@ -325,10 +319,8 @@ _P3_
 - [ ] **P3** Reset dashboard and preserve per-edition preferences — section is behaviour/polish on hardware
 - [ ] **P3** Accurate progress and statistics — section is behaviour/polish on hardware
 _P5_
-- [ ] **P5** Actual app blocking 💎 — mentions “overlay”
 - [ ] **P5** Never block necessary system/emergency controls — mentions “overlay”
 - [ ] **P5** Start/stop session without opening app — mentions “tile”
-- [ ] **P5** Lockscreen and notification controls — mentions “lockscreen”
 _P7_
 - [ ] **P7** Per-habit sounds and device tone selection — mentions “sound”
 - [ ] **P7** Sound preview and vibration patterns — mentions “vibration”
@@ -339,13 +331,13 @@ _P8_
 - [ ] **P8** Accurate waveform data — mentions “waveform”
 - [ ] **P8** Encrypted local recordings — mentions “recording”
 - [ ] **P8** Backup/restore of audio — mentions “audio”
+- [ ] **P8** Offline transcription where supported — mentions “audio”
 - [ ] **P8** Audio trimming — mentions “audio”
 - [ ] **P8** Voice announcements and ambient sounds — mentions “sound”
-- [ ] **P8** Lockscreen controls — mentions “lockscreen”
 _P9_
 - [ ] **P9** Historical performance data — mentions “performance”
 
-### Owner / external service — 20
+### Owner / external service — 17
 
 _P0_
 - [ ] **P0** Google Cloud project and OAuth production configuration — mentions “oauth”
@@ -356,10 +348,6 @@ _P1_
 - [ ] **P1** Separate OAuth configuration — mentions “oauth”
 _P5_
 - [ ] **P5** Current Google Play policy compliance — mentions “policy compliance”
-_P10_
-- [ ] **P10** Original insights and content accuracy audit — mentions “content accuracy”
-- [ ] **P10** Public-domain/licensed content verification — mentions “public-domain”
-- [ ] **P10** Book-cover rights audit — mentions “book-cover”
 _P12_
 - [ ] **P12** Secrets and credentials excluded from repository/APK — mentions “oauth”
 - [ ] **P12** Account deletion and privacy policy behavior consistent — mentions “privacy policy”

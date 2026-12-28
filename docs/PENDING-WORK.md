@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**264 open items** — impl 20 · test 204 · owner 40  |  🟡 220 · 🔧 0 · ⬜ 20 · 💎 24
+**261 open items** — impl 20 · test 201 · owner 40  |  🟡 217 · 🔧 0 · ⬜ 20 · 💎 24
 
 ## P0 — 7 open
 
@@ -268,15 +268,12 @@ _test (15)_
 - 🟡 Preserve historical data
 - 🟡 Respect widget activity
 
-## P10 — 27 open
+## P10 — 24 open
 
-_test (27)_
+_test (24)_
 
 - 🟡 Reading progress, reading depths and bookmarks
 - 🟡 Continue Reading
-- 🟡 Original insights and content accuracy audit
-- 🟡 Public-domain/licensed content verification
-- 🟡 Book-cover rights audit
 - 🟡 Apply lessons as habits
 - 🟡 Offline reading — books are bundled assets
 - 💎 Premium library separation

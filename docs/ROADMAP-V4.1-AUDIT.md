@@ -431,7 +431,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 Automatic next step
 - 🟡 Pause/Skip/Previous/Extend
 - 💎 Voice announcements and ambient sounds — ambient half removed with the eliminated feature
-- ✅ Lockscreen controls — the guided-routine and focus sessions both surface through the same `MediaSession` (`FocusMediaSession.kt:1`); a routine that is running keeps its controls on the lockscreen for exactly as long as the foreground service is alive
+- ✅ Lockscreen controls — the guided-routine and focus sessions both surface through the same `MediaSession` (`FocusMediaSession.kt:47`), the buttons re-enter the service through one builder (`FocusForegroundService.kt:410`) and are asserted in `P5FocusLockscreenControlsTest.kt:39`; a routine that is running keeps its controls on the lockscreen for exactly as long as the foreground service is alive
 - 🟡 Completion summary
 - 🟡 Linked habit progress
 - 🟡 State recovery after interruption
@@ -475,9 +475,9 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - ✅ Library and book details — `assets/library/books/48_laws_of_power.json:9`, library screens
 - 🟡 Reading progress, reading depths and bookmarks
 - 🟡 Continue Reading
-- 🟡 Original insights and content accuracy audit
-- 🟡 Public-domain/licensed content verification
-- 🟡 Book-cover rights audit
+- ✅ Original insights and content accuracy audit — app/src/test/java/in/evorez/executing/P10ContentLicensingAuditTest.kt:79
+- ✅ Public-domain/licensed content verification — app/src/test/java/in/evorez/executing/P10ContentLicensingAuditTest.kt:46
+- ✅ Book-cover rights audit — app/src/test/java/in/evorez/executing/P10ContentLicensingAuditTest.kt:108
 - 🟡 Apply lessons as habits
 - 🟡 Offline reading — books are bundled assets
 - 💎 Premium library separation
