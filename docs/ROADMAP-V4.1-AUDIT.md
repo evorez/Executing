@@ -129,7 +129,7 @@ run on hardware**.
 
 - ✅ Password-protected backup and encrypted restore — `PortableEncryptedBackupEngine.kt:49`
 - ✅ Password-free backup option and Password Freedom verification — `PasswordStrengthAdvisor.acceptsForBackup` refuses only an empty password; `PasswordFreedomTest.kt:1` (8 tests, written not run)
-- 🟡 Weak password warning — warning text exists; behaviour unverified
+- ✅ Weak password warning — a short password is flagged weak and still accepted, never blocked: `app/src/test/java/in/evorez/executing/PasswordFreedomTest.kt:36` (green in CI, 738/738)
 - 🟡 Local/cloud conflict detection — `RestoreMergePlanner.kt:75`; runtime unverified
 - ✅ Existing backup compatibility — legacy JSON + `.execbak` both parsed `BackupManager.kt:174`
 - ✅ Corrupted backup rejection — checksum + decode rejects `BackupManager.kt:591`
@@ -138,7 +138,7 @@ run on hardware**.
 - ✅ Destructive-operation confirmation — the destructive restore path demands the word REPLACE typed by hand `BackupRestoreScreen.kt:1942`
 - 🟡 Atomic transaction and rollback on failure — planner applies in one transaction; fault injection not run
 - 🟡 Attachment restoration parity — restore path exists; parity unverified
-- 🟡 Duplicate record prevention — merge planner dedupes; runtime unverified
+- ✅ Duplicate record prevention — re-applying a template's day blocks cannot duplicate the tasks (`app/src/test/java/in/evorez/executing/ExecutingDatabaseAndBackupTest.kt:98`) and the repository refuses duplicates outright (`app/src/test/java/in/evorez/executing/ExecutingDatabaseAndBackupTest.kt:278`)
 - 🟡 Restore cannot activate Premium or expose another account's data — entitlement is not in the payload; device test pending
 
 ### 1.4 Development Environment
@@ -585,7 +585,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - ⬜ Current Play Console policy compliance
 - 🟡 Correct package name, versionCode and signing — `build.gradle.kts:14`, `:17`
 - ⬜ APK/AAB release validation
-- ✅ Maintain agreed 50MB application-size ceiling — measured QA release build: 10 032 867 B (`docs/FINAL-REPORT.md:180`), roughly one fifth of the ceiling with every feature in the build
+- ✅ Maintain agreed 50MB application-size ceiling — measured QA release build: 10 032 867 B (`docs/FINAL-REPORT.md:183`), roughly one fifth of the ceiling with every feature in the build
 - ✅ CI compile, lint, debug/release unit tests and security checks — **run #519 (`44914be`)**: `testDebugUnitTest` **722/722**, `testReleaseUnitTest` **722/722**, **0 failed, 0 skipped in both variants**; `lintRelease` **0 errors** (196 warnings, none fatal); `combined_verification`, `H3-Combined-Report` and `Repo Gates` all green; main, androidTest and both unit-test variants compile. **Both release-only flakes are fixed at the root, not silenced:** (1) `P21GoogleAuthAndCloudBackupTest` #18 now starts from a clean cloud state because the application-scoped DataStore leaked account metadata into whichever test ran next, and the two variants order differently (`P21GoogleAuthAndCloudBackupTest.kt:732`); (2) the `SmartPasteTest` `UncaughtExceptionsBeforeTest` came from fire-and-forget broadcast coroutines — a bare `CoroutineScope(Dispatchers.IO).launch` has no `CoroutineExceptionHandler`, so a throw outside the inner `try` became an uncaught exception that also kills the process on a real device. They now run on `BackgroundWork`, a supervised scope that logs every failure through `AppLog` (`BackgroundWork.kt:21`, applied at `ReminderScheduler.kt:820`, `AlarmRingingService.kt:375`, `LauncherWidgetBindings.kt:381`). A third, rarer instance of the same class surfaced in run #517 (a doc-only commit, release variant only): `Phase7RegressionAndStressTest` was poisoned by an unguarded `scope.launch` in `CloudAccountController` running after its test finished. Fixed at the source — every controller task goes through `launchSafely`, which logs the failure and clears the busy state (`CloudAccountController.kt:98`), test scopes now `cancelAndJoin` (`P21GoogleAuthAndCloudBackupTest.kt:1007`), and every app-lifetime scope is built with `BackgroundWork.exceptionHandler`; the invariant is machine-enforced by `CoroutineScopeHygieneTest.kt:1`. Fixed this cycle as well: 10 compile errors and 20 failing suites, including three real defects — the leaderboard date tie-break negated twice, a short backup password reporting `meetsMinimum = false`, and retention not backfilling when the new file looked oldest (`StreakLeaderboardEngine.kt:146`, `PortableEncryptedBackupEngine.kt:70`, `CloudBackupWriter.kt:278`)
 - ⬜ Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
 - 🟡 Signed production release only after required gates pass

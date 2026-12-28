@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/roadmap_checkboxes.py`.
 Titles only — the evidence (`path:line`) lives in the master roadmap.
 
-**383 items** — [x] done **104** · [ ] pending **260** (🟡 217 · 🔧 0 · ⬜ 19 · 💎 24) · [-] eliminated **19**
+**383 items** — [x] done **106** · [ ] pending **258** (🟡 215 · 🔧 0 · ⬜ 19 · 💎 24) · [-] eliminated **19**
 
 P3 (UI/UX redesign) and P13 (monetization) are excluded from the current completion mandate; the OCR / timetable-scanning family is eliminated outright.
 
@@ -98,7 +98,7 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 ### 1.3 Backup & Restore Safety
 - [x] Password-protected backup and encrypted restore
 - [x] Password-free backup option and Password Freedom verification
-- [ ] Weak password warning _(wired, needs a device pass)_
+- [x] Weak password warning
 - [ ] Local/cloud conflict detection _(wired, needs a device pass)_
 - [x] Existing backup compatibility
 - [x] Corrupted backup rejection
@@ -107,7 +107,7 @@ P3 (UI/UX redesign) and P13 (monetization) are excluded from the current complet
 - [x] Destructive-operation confirmation
 - [ ] Atomic transaction and rollback on failure _(wired, needs a device pass)_
 - [ ] Attachment restoration parity _(wired, needs a device pass)_
-- [ ] Duplicate record prevention _(wired, needs a device pass)_
+- [x] Duplicate record prevention
 - [ ] Restore cannot activate Premium or expose another account's data _(wired, needs a device pass)_
 
 ### 1.4 Development Environment

@@ -4,12 +4,12 @@ Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/verification_matrix.py`.
 Every pending row is assigned exactly one way it can be proven, in this precedence:
 owner/external → physical device → emulator → Robolectric → JVM unit.
 
-**260 pending items classified**
+**258 pending items classified**
 
 | Bucket | Items | Share |
 |---|---|---|
-| JVM unit | 6 | 2% |
-| Robolectric | 163 | 62% |
+| JVM unit | 4 | 1% |
+| Robolectric | 163 | 63% |
 | Emulator instrumentation | 46 | 17% |
 | Physical device only | 29 | 11% |
 | Owner / external service | 16 | 6% |
@@ -19,7 +19,7 @@ owner/external → physical device → emulator → Robolectric → JVM unit.
 | Phase | JVM unit | Robolectric | Emulator | Physical device | Owner / external | Total |
 |---|---|---|---|---|---|---|
 | P0 | 0 | 2 | 3 | 1 | 1 | 7 |
-| P1 | 2 | 19 | 6 | 2 | 4 | 33 |
+| P1 | 0 | 19 | 6 | 2 | 4 | 31 |
 | P2 | 0 | 15 | 1 | 1 | 0 | 17 |
 | P3 | 4 | 15 | 10 | 11 | 0 | 40 |
 | P4 | 0 | 3 | 8 | 0 | 0 | 11 |
@@ -37,18 +37,15 @@ owner/external → physical device → emulator → Robolectric → JVM unit.
 
 The two numbers measured different axes, and neither was a device count. With this run:
 
-- **217** rows are marked 🟡 (“code exists, needs confirmation”) — the roadmap headline. The other **43** pending rows are ⬜ not-started or 💎 premium, which are not verification at all.
-- **260** rows are still open in total. The superseded “206-item device list” was a hand count that mixed verification rows, owner rows and premium rows; the only defensible device figure is the classification below.
-- Of the 260 open rows, **29** need real hardware, **16** need the owner or an external service, and **215** are automatable here (JVM + Robolectric + emulator).
+- **215** rows are marked 🟡 (“code exists, needs confirmation”) — the roadmap headline. The other **43** pending rows are ⬜ not-started or 💎 premium, which are not verification at all.
+- **258** rows are still open in total. The superseded “206-item device list” was a hand count that mixed verification rows, owner rows and premium rows; the only defensible device figure is the classification below.
+- Of the 258 open rows, **29** need real hardware, **16** need the owner or an external service, and **213** are automatable here (JVM + Robolectric + emulator).
 - Device + owner together are **45** rows — that, not 206, is the honest “cannot be finished by an agent alone” number, and every one of them is listed by name below.
 
 ## Items by bucket
 
-### JVM unit — 6
+### JVM unit — 4
 
-_P1_
-- [ ] **P1** Weak password warning — section is logic
-- [ ] **P1** Duplicate record prevention — section is logic
 _P3_
 - [ ] **P3** Custom duration input and reminder scheduling — section is logic
 - [ ] **P3** Notes and Smart Paste preservation — section is logic

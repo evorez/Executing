@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**260 open items** — impl 19 · test 201 · owner 40  |  🟡 217 · 🔧 0 · ⬜ 19 · 💎 24
+**258 open items** — impl 19 · test 199 · owner 40  |  🟡 215 · 🔧 0 · ⬜ 19 · 💎 24
 
 ## P0 — 7 open
 
@@ -20,9 +20,9 @@ _owner (6)_
 - 🟡 Separate Dev application — package suffixes `build.gradle.kts:77`, `:90`; not installed on a device here
 - 🟡 Google Cloud project and OAuth production configuration — console side is the owner's; app side now takes a per-variant id `build.gradle.kts:67`
 
-## P1 — 33 open
+## P1 — 31 open
 
-_test (20)_
+_test (18)_
 
 - 🟡 Expired authorization handling — one policy decides: `CloudFailurePolicy.kt:27` maps `Unauthorized`/`InsufficientDriveConsent` → re-auth, `NetworkOrTransient` → retry; the worker then clears `driveAuthorized`, writes `DRIVE_NOT_CONNECTED` with `cloud_msg_authorization_expired_reconnect` and cancels the schedule `CloudBackupWorker.kt:128`/`:315`/`:347`; 7 tests `CloudFailurePolicyTest.kt:1`; runtime unverified
 - 🟡 Automatic backup toggle — `BackupRestoreScreen.kt:111`
@@ -37,11 +37,9 @@ _test (20)_
 - 🟡 Storage-full and expired-token handling — quota → `REPORT`, expired token → re-auth `CloudFailurePolicy.kt:27`, coordinator `CloudBackupCoordinator.kt:130`; runtime unverified
 - 🟡 Accurate timestamps and backup status — status written after verification `BackupManager.kt:621`; runtime unverified
 - 🟡 Verify correct Drive account before upload, including refreshed tokens — preflight `verifyAccountEmail` `CloudBackupWorker.kt:128`, single silent refresh then re-auth; runtime unverified
-- 🟡 Weak password warning — warning text exists; behaviour unverified
 - 🟡 Local/cloud conflict detection — `RestoreMergePlanner.kt:75`; runtime unverified
 - 🟡 Atomic transaction and rollback on failure — planner applies in one transaction; fault injection not run
 - 🟡 Attachment restoration parity — restore path exists; parity unverified
-- 🟡 Duplicate record prevention — merge planner dedupes; runtime unverified
 - 🟡 Stable and Dev simultaneous installation — different package ids; not installed side by side here
 - 🟡 Automatic development checkpoints — tool built and tested (15 assertions) `scripts/checkpoint.py:1`, `scripts/test_checkpoint.py:1`; not scheduled automatically
 

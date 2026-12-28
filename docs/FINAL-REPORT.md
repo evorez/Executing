@@ -6,7 +6,7 @@ derived from a script in `scripts/` that can be re-run; nothing is estimated.
 | | |
 |---|---|
 | Branch | `arena/c10a585d-executing` |
-| Roadmap size | **383 items** — 103 done · 261 open · 19 eliminated |
+| Roadmap size | **383 items** — 106 done · 258 open · 19 eliminated |
 | Unit tests | **738** debug + **738** release, 0 failed |
 | Instrumented tests | 38 of 56 executed on the emulator, 0 failed |
 | Lint | 196 warnings, **0 errors** |
@@ -38,10 +38,13 @@ derived from a script in `scripts/` that can be re-run; nothing is estimated.
   `docs/VERIFICATION-MATRIX.md`, all regenerable.
 - **Coroutine hygiene** — every app-lifetime scope has an exception handler; cloud launches are
   guarded, so a failed backup can no longer take the process down.
+- **Two more rows earned green from tests that already existed and already run in CI**: weak
+  passwords are flagged but never blocked (`PasswordFreedomTest.kt:36`), and the planner cannot
+  create duplicate tasks (`ExecutingDatabaseAndBackupTest.kt:98`, `:278`).
 
-## 3. Remaining implementation items — 20
+## 3. Remaining implementation items — 19
 
-16 of these are excluded monetization/store work (§7); the other 4 are measurements that need a
+15 of these are excluded monetization/store work (§7); the other 4 are measurements that need a
 device trace rather than new code.
 
 - Eliminate blank screens and stuck loading states — no device trace, cannot be claimed
@@ -65,11 +68,11 @@ device trace rather than new code.
 - Maintain agreed 50MB application-size ceiling
 - Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
 
-## 4. Remaining automated verification — 215 rows
+## 4. Remaining automated verification — 213 rows
 
 | Kind | Rows | How it runs |
 |---|---|---|
-| JVM unit | 6 | `gradle testDebugUnitTest` |
+| JVM unit | 4 | `gradle testDebugUnitTest` |
 | Robolectric | 163 | same task, `@RunWith(RobolectricTestRunner)`, no device |
 | Emulator instrumentation | 46 | CI `connectedDebugAndroidTest` (API 34, x86_64) |
 
