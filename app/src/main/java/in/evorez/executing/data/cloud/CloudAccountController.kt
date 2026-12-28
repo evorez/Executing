@@ -417,7 +417,7 @@ class CloudAccountController(
                 val profile = prefs.getSnapshot().cloudAccountV1.toProfileOrNull()
                 if (profile == null) {
                     _uiState.update { it.copy(isBusy = false, busyLabel = "") }
-                    return@launch
+                    return@launchSafely
                 }
                 authorizeDriveAndDiscoverInternal(context, profile)
             }
@@ -507,14 +507,14 @@ class CloudAccountController(
     fun handleDriveConsentResult(data: Intent?) {
         launchSafely {
             val snap = prefs.getSnapshot()
-            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
+            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launchSafely
             _uiState.update { it.copy(activeModal = null, isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_verifying_google_drive_access)) }
             when (val outcome = driveAuthClient.parseConsentActivityResult(appContext, profile.accountKey, data)) {
                 is DriveAuthOutcome.Authorized -> {
                     val mismatchMsg = verifyTokenAccountMatchesProfile(profile, outcome.accessToken)
                     if (mismatchMsg != null) {
                         handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
-                        return@launch
+                        return@launchSafely
                     }
                     prefs.update {
                         it.copy(
@@ -760,7 +760,7 @@ class CloudAccountController(
     ) {
         launchSafely {
             val snap = prefs.getSnapshot()
-            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
+            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launchSafely
             val mode = snap.cloudAccountV1.encryptionModeEnum()
             val withVoice = includeVoiceAudio ?: snap.voiceJournalIncludeInBackup
 
@@ -773,7 +773,7 @@ class CloudAccountController(
                     _uiState.update {
                         it.copy(activeModal = CloudAccountFlowModal.PasswordPromptForBackup())
                     }
-                    return@launch
+                    return@launchSafely
                 }
             }
 
@@ -959,14 +959,14 @@ class CloudAccountController(
     ) {
         launchSafely {
             val snap = prefs.getSnapshot()
-            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
+            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launchSafely
             if (generation.encryptionMode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED &&
                 (passwordChars == null || passwordChars.isEmpty())
             ) {
                 _uiState.update {
                     it.copy(activeModal = CloudAccountFlowModal.PasswordPromptForRestore(generation))
                 }
-                return@launch
+                return@launchSafely
             }
             _uiState.update {
                 it.copy(
@@ -1128,7 +1128,7 @@ class CloudAccountController(
             val accountKey = snap.cloudAccountV1.signedInAccountKey
             if (accountKey.isBlank()) {
                 passwordChars.fill('\u0000')
-                return@launch
+                return@launchSafely
             }
             if (passwordChars.isEmpty()) {
                 _uiState.update {
@@ -1139,7 +1139,7 @@ class CloudAccountController(
                         )
                     )
                 }
-                return@launch
+                return@launchSafely
             }
 
             if (rememberForAutomaticBackups) {
@@ -1157,7 +1157,7 @@ class CloudAccountController(
                             errorMessage = appContext.getString(R.string.cloud_msg_keystore_unavailable_explained)
                         )
                     }
-                    return@launch
+                    return@launchSafely
                 }
             } else {
                 CloudBackupCredentialStore.clearForAccount(appContext, accountKey)
@@ -1259,14 +1259,14 @@ class CloudAccountController(
     fun deleteAllCloudBackups() {
         launchSafely {
             val snap = prefs.getSnapshot()
-            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
+            val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launchSafely
             _uiState.update { it.copy(isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_deleting_cloud_backups), errorMessage = null) }
             when (val auth = driveAuthClient.authorizeDriveAppData(appContext, profile.email, profile.accountKey)) {
                 is DriveAuthOutcome.Authorized -> {
                     val mismatchMsg = verifyTokenAccountMatchesProfile(profile, auth.accessToken)
                     if (mismatchMsg != null) {
                         handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
-                        return@launch
+                        return@launchSafely
                     }
                     var res = CloudBackupCoordinator.deleteAllCloudBackups(
                         prefs, remoteStorage, auth.accessToken, profile.accountKey, context = appContext
