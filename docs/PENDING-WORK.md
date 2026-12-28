@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**274 open items** — impl 33 · test 207 · owner 34  |  🟡 217 · 🔧 4 · ⬜ 33 · 💎 20
+**273 open items** — impl 33 · test 206 · owner 34  |  🟡 216 · 🔧 4 · ⬜ 33 · 💎 20
 
 ## P0 — 8 open
 
@@ -364,7 +364,7 @@ _owner (2)_
 - 🟡 Secrets and credentials excluded from repository/APK — no signing material in the tree; OAuth ids are public by design
 - 🟡 Account deletion and privacy policy behavior consistent
 
-## P13 — 22 open
+## P13 — 21 open
 
 _impl (15)_
 
@@ -384,12 +384,11 @@ _impl (15)_
 - ⬜ Maintain agreed 50MB application-size ceiling
 - ⬜ Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
 
-_test (5)_
+_test (4)_
 
 - 🟡 Billing unavailable/offline handling
 - 🟡 Production FULL_PRO_UNLOCK disabled — `InternalAccessPolicy.kt:1` debug-only
 - 🟡 Premium users not shown unwanted ads — vacuous until ads exist
-- 🟡 CI compile, lint, debug/release unit tests and security checks — **run #509 (`9769353`)**: main, androidTest and both unit-test variants compile; `testDebugUnitTest` **672/672 green**; `testReleaseUnitTest` **670/672**; `lintRelease` **0 errors**; Repo Gates green. Two release-only, order-dependent failures remain and are the next task: `P21GoogleAuthAndCloudBackupTest` #18 (dedupe returns Uploaded instead of SkippedDuplicate) and `SmartPasteTest` (uncaught exception leaked from a previous test in the class). Fixed this cycle: 10 compile errors, 20 failing suites' causes — including three real defects: the leaderboard date tie-break was negated twice, a short backup password reported `meetsMinimum = false` (which would have blocked it), and retention did not backfill when the just-written file looked oldest — `CloudBackupFailurePolicy`/`StreakLeaderboardEngine.kt:146`, `PortableEncryptedBackupEngine.kt:70`, `CloudBackupWriter.kt:278`, `.github/workflows/android-build.yml:91`, `.github/workflows/repo-gates.yml:1`
 - 🟡 Signed production release only after required gates pass
 
 _owner (2)_
