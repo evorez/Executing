@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**277 open items** — impl 38 · test 206 · owner 33  |  🟡 217 · 🔧 4 · ⬜ 36 · 💎 20
+**277 open items** — impl 37 · test 207 · owner 33  |  🟡 217 · 🔧 4 · ⬜ 36 · 💎 20
 
 ## P0 — 8 open
 
@@ -375,7 +375,7 @@ _owner (2)_
 
 ## P13 — 22 open
 
-_impl (16)_
+_impl (15)_
 
 - ⬜ Current Play Billing library and target API requirements verified — dependency present, version vs current Play policy not verified here
 - ⬜ Product IDs, subscriptions and base plans
@@ -391,14 +391,14 @@ _impl (16)_
 - ⬜ Current Play Console policy compliance
 - ⬜ APK/AAB release validation
 - ⬜ Maintain agreed 50MB application-size ceiling
-- 🟡 CI compile, lint, debug/release unit tests and security checks — **measured on `4f76413` (run #504)**: main + androidTest + unit-test sources all compile, `testDebugUnitTest` **651/671** and `testReleaseUnitTest` **651/671**, `lintRelease` **0 errors** (the 1387 `MissingTranslation` errors are gone now that hi/ur/ru are at 1588/1588). 20 failures remain, all pre-existing tree/test drift, not this cycle's code: `DiaryTextMetricsTest` ×4, `BackupStatusTest`, `CloudBackupRetentionTest`, `PasswordFreedomTest` ×2, `StreakLeaderboardEngineTest`, `TimetableConflictDetectorTest`, `Phase11PortableBackupRecoveryTest`, `P1b1004FocusAndBackupTest` (reads the deleted `MochiScreens.kt`), `P1b1004cFocusProtectionTest` (`SYSTEM_ALERT_WINDOW` back in the manifest), `P1b1003aBehaviorAndInvariantsTest`, `P1b1005SmartProductivityTest`, `P1b1005cAuditAndRegressionTest`, `P1b1009aLibraryTest`, `P3ThemeTokenSafetyTest`, `P21GoogleAuthAndCloudBackupTest` ×2. The new gates are proven *running*, not just present: `CloudFailurePolicyTest` 7/7, `P12DatabaseConcurrencyTest` 7/7, `P1CrossAccountLeakageTest` 14/14 in both variants — `.github/workflows/android-build.yml:91`, `.github/workflows/repo-gates.yml:1`
 - ⬜ Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
 
-_test (4)_
+_test (5)_
 
 - 🟡 Billing unavailable/offline handling
 - 🟡 Production FULL_PRO_UNLOCK disabled — `InternalAccessPolicy.kt:1` debug-only
 - 🟡 Premium users not shown unwanted ads — vacuous until ads exist
+- 🟡 CI compile, lint, debug/release unit tests and security checks — **run #509 (`9769353`)**: main, androidTest and both unit-test variants compile; `testDebugUnitTest` **672/672 green**; `testReleaseUnitTest` **670/672**; `lintRelease` **0 errors**; Repo Gates green. Two release-only, order-dependent failures remain and are the next task: `P21GoogleAuthAndCloudBackupTest` #18 (dedupe returns Uploaded instead of SkippedDuplicate) and `SmartPasteTest` (uncaught exception leaked from a previous test in the class). Fixed this cycle: 10 compile errors, 20 failing suites' causes — including three real defects: the leaderboard date tie-break was negated twice, a short backup password reported `meetsMinimum = false` (which would have blocked it), and retention did not backfill when the just-written file looked oldest — `CloudBackupFailurePolicy`/`StreakLeaderboardEngine.kt:146`, `PortableEncryptedBackupEngine.kt:70`, `CloudBackupWriter.kt:278`, `.github/workflows/android-build.yml:91`, `.github/workflows/repo-gates.yml:1`
 - 🟡 Signed production release only after required gates pass
 
 _owner (2)_
