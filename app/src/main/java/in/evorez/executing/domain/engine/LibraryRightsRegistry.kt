@@ -29,7 +29,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2018",
             editionOrTranslationNote = "Original independent educational commentary and applied habit exercises (Avery / Penguin Random House, 2018); zero full-text or copyrighted prose reproduction.",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "power_of_habit",
@@ -251,7 +252,7 @@ object LibraryRightsRegistry {
             editionOrTranslationNote = "Original independent educational synthesis of specific knowledge, leverage, and happiness themes (Magrathea Publishing, 2020; official free digital edition at navalmanack.com).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
             commercialDistributionAllowedWithoutReview = false,
-            limitationsNote = "Author/publisher provides free digital download; commercial print/derivative packaging requires owner review."
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "zero_to_one",
