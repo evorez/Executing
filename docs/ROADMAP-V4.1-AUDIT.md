@@ -151,11 +151,11 @@ run on hardware**.
 - 🟡 No production Premium bypass — `InternalAccessPolicy.kt:1` restricts dev unlock to debug; needs a device
 - ✅ Centralized entitlement manager — `EntitlementManager.kt:34`
 - 🟡 Locked Premium features and non-activating previews — `FocusPremiumPolicy.kt:1`; device pass pending
-- ⬜ Purchase-based unlocking and expiration handling — billing client exists (`BillingClient`, 6 files) but purchase→entitlement is not proven end to end
+- 🟡 Purchase-based unlocking and expiration handling — **the resolver half is proven**: a trusted grant unlocks every gated surface, an expired one unlocks nothing, the boundary is exclusive (`now == expiresAt` is already expired), a future-dated grant does not unlock early, a lifetime grant never expires, a `PREMIUM_LITE` grant keeps ads, and the shipped authority still refuses unverified claims (`app/src/test/java/in/evorez/executing/P2EntitlementExpiryTest.kt:1`, `EntitlementEngine.kt:223`, `EntitlementEngine.kt:236`). Remaining: the Play round-trip itself — a real purchase on a license-tester account (👤 owner action)
 - 🟡 Safe fallback when Premium expires — fallback path exists; unverified
 - ✅ Restore cannot grant Premium — entitlement not carried in the backup payload `RestoreMergePlanner.kt:75`
 - 🟡 Offline entitlement handling — cached entitlement; unverified
-- ⬜ Audit every Free/Premium gate — no matrix frozen, so no gate can be called correct
+- ✅ Audit every Free/Premium gate — the matrix is frozen and derived from the live state, so it cannot drift: `PremiumGateMatrix.kt:47` answers every gate (six editions, widget customization, task cap, ad-free) with `allowed`, `enforced` and a reason, and `denials()` lists exactly what withholds something (Free: five editions + widget customization; Premium: nothing). It also records the deliberate non-enforcement of the 6-task cap and of the ad flag. Pinned by `P2PremiumGateMatrixTest.kt:1`. Merge-forward still blocks an empty matrix (`scripts/roadmap_verify.py` PASS)
 - 🟡 Internal full-Pro testing isolated from production builds — debug-only policy `InternalAccessPolicy.kt:1`
 
 ### 2.2 Proposed Free Features
@@ -351,7 +351,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - ⬜ Camera and Gallery import
 - ❌ Offline OCR
 - ❌ English & Hindi recognition where supported
-- ⬜ Subject, classroom and time-slot extraction
+- ✅ Subject, classroom and time-slot extraction — `TimetableParsingEngine.extractSubjectRoomInstructor` (`TimetableParsingEngine.kt:311`) splits subject / room / instructor out of a pasted cell (pipe, newline, `Lab 3`, `LH-12`, `B-204` forms), `parseTimeRange` (`TimetableParsingEngine.kt:130`) extracts the slot and never invents AM/PM — a bare `9:00 - 10:30` comes back `isAmbiguous = true` for confirmation instead of guessing. Pinned by `P6TimetableExtractionTest.kt:1`, including a full paste where the lunch break is excluded rather than imported as a class
 - 🟡 Semester duration
 - ⬜ Editable scan results and conflict detection
 - 💎 Multiple timetables
@@ -436,7 +436,7 @@ Owner excluded the visual overhaul; every item here is behaviour/perf only.
 - 🟡 Consistency improvement calculation
 - 🟡 Focus time comparison
 - 🟡 Historical performance data
-- 🟡 Handle missing data without inventing values
+- ✅ Handle missing data without inventing values — `completionRateForRange` returns `null` when nothing was scheduled (`ExecutionStatsCalculator.kt:192`), and `compareWeekly` no longer reports an empty window as a 0% score: `PeriodComparison` now carries `currentPeriodHasData` / `previousPeriodHasData` (`AnalyticsCalculator.kt:29`, `AnalyticsCalculator.kt:121`), so an empty week reads as *no data* rather than a fabricated decline. Goal progress likewise stays `null` with nothing to measure (`AnalyticsCalculator.kt:169`). Pinned by `P9MissingDataTest.kt:1`
 
 ### 9.2 Habit Risk Radar
 

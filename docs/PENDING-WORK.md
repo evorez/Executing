@@ -3,7 +3,7 @@
 Generated from `docs/ROADMAP-V4.1-AUDIT.md` by `scripts/pending_work.py`.
 Regenerate after every batch: `python3 scripts/pending_work.py --write`.
 
-**277 open items** — impl 37 · test 207 · owner 33  |  🟡 217 · 🔧 4 · ⬜ 36 · 💎 20
+**274 open items** — impl 33 · test 207 · owner 34  |  🟡 217 · 🔧 4 · ⬜ 33 · 💎 20
 
 ## P0 — 8 open
 
@@ -62,12 +62,7 @@ _owner (12)_
 - 🟡 Separate OAuth configuration — **new this cycle**: per-variant `GOOGLE_WEB_CLIENT_ID` `build.gradle.kts:67`, precedence `GoogleAuthConfig.kt:96`, 11 tests `GoogleAuthClientIdTest.kt:1` (written, not run). Console client still needed.
 - 🟡 Real Room migration tests across supported versions — suite written with `MigrationTestHelper` `MigrationChainInstrumentedTest.kt:29`; needs an emulator. Static proof: `migration_audit.py` exit 0
 
-## P2 — 18 open
-
-_impl (2)_
-
-- ⬜ Purchase-based unlocking and expiration handling — billing client exists (`BillingClient`, 6 files) but purchase→entitlement is not proven end to end
-- ⬜ Audit every Free/Premium gate — no matrix frozen, so no gate can be called correct
+## P2 — 17 open
 
 _test (13)_
 
@@ -85,11 +80,12 @@ _test (13)_
 - 💎 Multiple timetables
 - 💎 Full Execution Library and exclusive guided programs
 
-_owner (3)_
+_owner (4)_
 
 - 🟡 Free access by default, including owner — baseline resolved in `EntitlementManager.kt:34`; matrix not frozen, so unverified
 - 🟡 No production Premium bypass — `InternalAccessPolicy.kt:1` restricts dev unlock to debug; needs a device
 - 🟡 Locked Premium features and non-activating previews — `FocusPremiumPolicy.kt:1`; device pass pending
+- 🟡 Purchase-based unlocking and expiration handling — **the resolver half is proven**: a trusted grant unlocks every gated surface, an expired one unlocks nothing, the boundary is exclusive (`now == expiresAt` is already expired), a future-dated grant does not unlock early, a lifetime grant never expires, a `PREMIUM_LITE` grant keeps ads, and the shipped authority still refuses unverified claims (`app/src/test/java/in/evorez/executing/P2EntitlementExpiryTest.kt:1`, `EntitlementEngine.kt:223`, `EntitlementEngine.kt:236`). Remaining: the Play round-trip itself — a real purchase on a license-tester account (👤 owner action)
 
 ## P3 — 40 open
 
@@ -186,13 +182,12 @@ _owner (4)_
 - 🟡 Accurate elapsed time after process death — recovery recomputes from timestamps; device test pending
 - 🟡 Start/stop session without opening app — tile path exists; device test pending
 
-## P6 — 19 open
+## P6 — 18 open
 
-_impl (4)_
+_impl (3)_
 
 - ⬜ Reading list
 - ⬜ Camera and Gallery import
-- ⬜ Subject, classroom and time-slot extraction
 - ⬜ Editable scan results and conflict detection
 
 _test (15)_
@@ -274,11 +269,7 @@ _owner (1)_
 
 - 🟡 Recording, pause/resume and playback — recorder exists; device test pending
 
-## P9 — 16 open
-
-_impl (1)_
-
-- 🟡 Handle missing data without inventing values
+## P9 — 15 open
 
 _test (15)_
 
